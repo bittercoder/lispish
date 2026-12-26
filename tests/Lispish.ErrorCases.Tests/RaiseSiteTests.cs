@@ -68,9 +68,9 @@ public class RaiseSiteTests
     }
 
     [Theory]
-    [InlineData("(define (f x) (raise-error \"new\" :blame x))", "(raise-error \"new\" :blame x)")]
-    [InlineData("(define (f x) (check-arg x (> x 0) \"positive\"))", "(check-arg x (> x 0) \"positive\")")]
-    [InlineData("(define (f x) (if x 1\n  (throw (new System.Exception \"new\"))))", "(throw (new System.Exception \"new\"))")]
+    [InlineData("(defn f [x] (raise-error \"new\" :blame x))", "(raise-error \"new\" :blame x)")]
+    [InlineData("(defn f [x] (check-arg x (> x 0) \"positive\"))", "(check-arg x (> x 0) \"positive\")")]
+    [InlineData("(defn f [x] (if x 1\n(throw (new System.Exception \"new\"))))", "(throw (new System.Exception \"new\"))")]
     [InlineData("(defn f [x] (let [y (raise-error \"new\" :blame x)] y))", "(raise-error \"new\" :blame x)")]
     [InlineData("(def x #{(raise-error \"new\" :blame x)})", "(raise-error \"new\" :blame x)")]
     [InlineData("(def x {:a (raise-error \"new\" :blame x)})", "(raise-error \"new\" :blame x)")]

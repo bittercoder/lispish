@@ -20,7 +20,7 @@ public class DotNetOverloadCacheTests
     [InlineData("1 2.5 1 2.5", "(8 8 8 8)")]
     [InlineData("2.5 (cast System.Single 2.5) 2.5", "(8 4 8)")]
     public void TheSameCallWithAnotherShapeChoosesAgain(string values, string expected) => Assert.Equal(expected,
-        Eval($"(map (lambda (x) (.Length (System.BitConverter:GetBytes x))) (list {values}))"));
+        Eval($"(map (fn [x] (.Length (System.BitConverter:GetBytes x))) (list {values}))"));
 
     [Fact]
     public void ACastChoosesAgainAmongCallsOfOtherShapes() => Assert.Equal("(4 8 2 8 4)", Eval("""
@@ -32,14 +32,14 @@ public class DotNetOverloadCacheTests
     // LeadingZeroCount has a uint overload, which a small integer prefers, and a ulong one for one that is too big.
     [Fact]
     public void AnIntegerChoosesByHowBigItIs() => Assert.Equal("(31 30 31 30 29)", Eval("""
-        (define (zeros x) (System.Numerics.BitOperations:LeadingZeroCount x))
+        (defn zeros [x] (System.Numerics.BitOperations:LeadingZeroCount x))
         (list (zeros 1) (zeros 8589934592) (zeros 1) (zeros 8589934592) (zeros 17179869184))
         """));
 
     [Fact]
     public void AnInstanceMethodChoosesPerShape() => Assert.Equal("(\"ab\" \"c\" \"5\" \"ab\")", Eval("""
-        (define (go x) (.ToString (.Append (new System.Text.StringBuilder) x)))
-        (list (go "ab") (go #\c) (go 5) (go "ab"))
+        (defn go [x] (.ToString (.Append (new System.Text.StringBuilder) x)))
+        (list (go "ab") (go \c) (go 5) (go "ab"))
         """));
 
     [Fact]
@@ -52,7 +52,7 @@ public class DotNetOverloadCacheTests
 
     [Fact]
     public void ADelegateIsMadeForEachFunctionWrittenInALoop() => Assert.Equal("(3 2 1 0)", Eval("""
-        (define (count-over n) (.Count (.Where (list 1 2 3) (lambda (x) (> x n)))))
+        (defn count-over [n] (.Count (.Where (list 1 2 3) (fn [x] (> x n)))))
         (list (count-over 0) (count-over 1) (count-over 2) (count-over 3))
         """));
 }

@@ -55,7 +55,7 @@ public class FlowDiagnosticTests
     {
         using var own = new Evaluator();
         var caught = own.EvalAll(
-            "(try (flow f (a (flow/map inc) :in zz)) (catch FlowInvalid e (map (lambda (p) (get p :code)) (.Problems e))))");
+            "(try (flow f (a (flow/map inc) :in zz)) (catch FlowInvalid e (map (fn [p] (get p :code)) (.Problems e))))");
         // The data has every problem, though the one that follows from the first is not shown.
         Assert.Equal("(:unbound-input :unread-output)", caught.ToSyntax());
     }

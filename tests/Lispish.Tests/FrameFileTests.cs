@@ -35,7 +35,7 @@ public sealed class FrameFileTests : IDisposable
         Assert.Equal("nil", Run($"(f/write (f/columns :n [1] :s [\"a b\"]) {At(file)})").ToSyntax());
         Assert.Equal(written, File.ReadAllText(Path.Combine(_folder, file)));
         Assert.Equal("({:n 1 :s \"a b\"})",
-            Run($"(map (=> r {{:n (get r :n) :s (get r :s)}}) (f/read {At(file)}))").ToSyntax()
+            Run($"(map (fn [r] {{:n (get r :n) :s (get r :s)}}) (f/read {At(file)}))").ToSyntax()
                 .Replace("{:s \"a b\" :n 1}", "{:n 1 :s \"a b\"}"));
     }
 
@@ -99,7 +99,7 @@ public sealed class FrameFileTests : IDisposable
                 .Select(i => $"{i},name {i},{i}.5,true,2026-12-24,007,\"a, b\"")
                 .Prepend("id,name,score,ok,day,code,note"));
             var clock = Stopwatch.StartNew();
-            var shape = evaluator.EvalAll($"(define big (f/read {At($"{rows}.csv")})) (f/shape big)").ToSyntax();
+            var shape = evaluator.EvalAll($"(def big (f/read {At($"{rows}.csv")})) (f/shape big)").ToSyntax();
             var read = clock.ElapsedMilliseconds;
             Assert.Equal($"[{rows} 7]", shape);
             foreach (var format in (string[])["csv", "md", "html", "json"])

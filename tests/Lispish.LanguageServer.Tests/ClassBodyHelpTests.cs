@@ -54,7 +54,7 @@ public class ClassBodyHelpTests
     public void WhatIsTypedNarrowsTheForms()
     {
         Assert.Equal(["method"], Labels("(defclass MyClass (me|"));
-        Assert.Equal(["property"], Labels("(defclass MyClass (method Foo (this) void 1)\n  (pro|"));
+        Assert.Equal(["property"], Labels("(defclass MyClass (method Foo [this] void 1)\n  (pro|"));
     }
 
     [Fact]
@@ -83,13 +83,13 @@ public class ClassBodyHelpTests
     public void OutsideAClassNothingIsOfferedWhereNoNameIsStarted()
     {
         Assert.Empty(Labels("(|"));
-        Assert.Empty(Labels("(define (f) (|"));
+        Assert.Empty(Labels("(defn f [] (|"));
     }
 
     [Fact]
     public void AnExpressionInAMethodBodyOffersNamesNotMemberForms()
     {
-        var labels = Labels("(defclass MyClass (method Foo (this) void (ma|");
+        var labels = Labels("(defclass MyClass (method Foo [this] void (ma|");
         Assert.Contains("map", labels);
         Assert.DoesNotContain("method", labels);
     }
@@ -153,11 +153,11 @@ public class ClassBodyHelpTests
     [Fact]
     public void WhereATypeIsWrittenOnlyTypesAreOffered()
     {
-        var items = Items("(define (incr x) x)\n(defclass Person)\n(defclass C (property P in|");
+        var items = Items("(defn incr [x] x)\n(defclass Person)\n(defclass C (property P in|");
         Assert.DoesNotContain("incr", items.Select(i => (string)i!["label"]!));
         Assert.DoesNotContain("inc", items.Select(i => (string)i!["label"]!));
         Assert.Equal(7, (int?)items.Single(i => (string?)i!["label"] == "int")!["kind"]);
-        var all = Labels("(define (incr x) x)\n(defclass Person)\n(defclass C (property P |");
+        var all = Labels("(defn incr [x] x)\n(defclass Person)\n(defclass C (property P |");
         Assert.Contains("Person", all);
         Assert.Contains("string", all);
         Assert.DoesNotContain("incr", all);

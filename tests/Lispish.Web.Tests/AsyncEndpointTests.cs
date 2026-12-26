@@ -7,18 +7,18 @@ public class AsyncEndpointTests
     {
         using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("""
-            (define-async (greet name)
+            (defn-async greet [name]
               (await (System.Threading.Tasks.Task:Delay 1))
               (System.String:Concat "Hello " name))
             (defendpoints AsyncEndpoints
-              (get "/async/await/{name}" ((name string)) System.Threading.Tasks.Task<string>
+              (get "/async/await/{name}" [(name string)] System.Threading.Tasks.Task<string>
                 (System.String:Concat (await (greet name)) "!"))
-              (get "/async/function/{name}" ((name string)) System.Threading.Tasks.Task<string>
+              (get "/async/function/{name}" [(name string)] System.Threading.Tasks.Task<string>
                 (greet name))
-              (get "/async/result" () System.Threading.Tasks.Task<Microsoft.AspNetCore.Http.IResult>
+              (get "/async/result" [] System.Threading.Tasks.Task<Microsoft.AspNetCore.Http.IResult>
                 (await (System.Threading.Tasks.Task:Delay 1))
                 (not-found))
-              (delete "/async/nothing" () System.Threading.Tasks.Task
+              (delete "/async/nothing" [] System.Threading.Tasks.Task
                 (await (System.Threading.Tasks.Task:Delay 1))))
             """);
         await using var server = await LispishWeb.Start(evaluator);

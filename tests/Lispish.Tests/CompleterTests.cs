@@ -21,7 +21,7 @@ public class CompleterTests
     [Fact]
     public void TheMembersOfAnAliasThatAMacroDefinedAtTheTopLevelAreCompleted()
     {
-        const string setup = "(defmacro m () `(import System.Math :as sums)) (m)";
+        const string setup = "(defmacro m [] `(import System.Math :as sums)) (m)";
         Assert.Contains("Max", Complete("(sums:Ma", setup).Items);
     }
 
@@ -30,10 +30,10 @@ public class CompleterTests
     [InlineData("(my/th")]
     public void ANameWithASlash_IsStillMatchedOnceTheSlashIsTyped(string source)
     {
-        var (replaced, items) = Complete(source, "(define (my/thing) 1) (define (my/other) 2)");
+        var (replaced, items) = Complete(source, "(defn my/thing [] 1) (defn my/other [] 2)");
         Assert.Equal(source[1..], replaced);
         Assert.Contains("my/thing", items);
-        Assert.DoesNotContain("my/other", Complete("(my/th", "(define (my/thing) 1) (define (my/other) 2)").Items);
+        Assert.DoesNotContain("my/other", Complete("(my/th", "(defn my/thing [] 1) (defn my/other [] 2)").Items);
     }
 
     // What each suggestion is said to be, by name.
@@ -47,7 +47,7 @@ public class CompleterTests
 
     [Fact]
     public void ADefinedFunction_IsDescribedByItsParameters() => Assert.Equal(
-        "(area-of r)", Details("(area", "(define (area-of r) r)")["area-of"]);
+        "(area-of r)", Details("(area", "(defn area-of [r] r)")["area-of"]);
 
     [Fact]
     public void ABuiltInFunction_IsDescribedByItsParameters() => Assert.StartsWith("(map f coll & colls) - Gives a lazy sequence of f called", Details("(ma")["map"]);
@@ -57,8 +57,8 @@ public class CompleterTests
     {
         Assert.Equal("(quote x) - Gives x as it is written, without evaluating it. 'x is short for it.", Details("(quot")["quote"]);
         Assert.StartsWith("macro - Compares x with each value", Details("(cas")["case"]);
-        Assert.Equal("macro", Details("(m", "(defmacro mac (x) x)")["mac"]);
-        Assert.Equal("value", Details("(pi", "(define pie 3)")["pie"]);
+        Assert.Equal("macro", Details("(m", "(defmacro mac [x] x)")["mac"]);
+        Assert.Equal("value", Details("(pi", "(def pie 3)")["pie"]);
         Assert.Equal("REPL command", Details("(in-m")["in-module"]);
     }
 
@@ -69,15 +69,15 @@ public class CompleterTests
     [Fact]
     public void WhatTheTextDefines_IsOffered_ThoughNothingHasBeenEvaluated()
     {
-        Assert.Contains("squarer", Complete("(define (squarer x) x)\n(define total 3)\n(defrecord point (x y))\n(squ").Items);
-        Assert.Contains("squarer", Complete("(define (squarer x\n(squa").Items); // even where the text does not parse
-        Assert.Contains("total", Complete("(define total 3)\n(tot").Items);
-        Assert.Contains("point", Complete("(defrecord point (x y))\n(poi").Items);
+        Assert.Contains("squarer", Complete("(defn squarer [x] x)\n(def total 3)\n(defrecord point [x y])\n(squ").Items);
+        Assert.Contains("squarer", Complete("(defn squarer [x\n(squa").Items); // even where the text does not parse
+        Assert.Contains("total", Complete("(def total 3)\n(tot").Items);
+        Assert.Contains("point", Complete("(defrecord point [x y])\n(poi").Items);
     }
 
     [Fact]
     public void WhatTheTextDefines_IsDescribedByItsFirstLine() =>
-        Assert.Equal("(define (squarer x)", Details("(define (squarer x)\n  (* x x))\n(squa")["squarer"]);
+        Assert.Equal("(defn squarer [x]", Details("(defn squarer [x]\n  (* x x))\n(squa")["squarer"]);
 
     // What each suggestion is, by name.
     private static Dictionary<string, string?> Kinds(string source, string setup = "")
@@ -94,11 +94,11 @@ public class CompleterTests
         Assert.Equal("function", Kinds("(ma")["map"]);
         Assert.Equal("macro", Kinds("(whe")["when"]);
         Assert.Equal("special-form", Kinds("(quot")["quote"]);
-        Assert.Equal("value", Kinds("(pi", "(define pie 3)")["pie"]);
+        Assert.Equal("value", Kinds("(pi", "(def pie 3)")["pie"]);
         Assert.Equal("command", Kinds("(in-m")["in-module"]);
-        Assert.Equal("function", Kinds("(define (sq x) x)\n(s")["sq"]);
-        Assert.Equal("value", Kinds("(define total 3)\n(to")["total"]);
-        Assert.Equal("record-type", Kinds("(defrecord point (x y))\n(poi")["point"]);
+        Assert.Equal("function", Kinds("(defn sq [x] x)\n(s")["sq"]);
+        Assert.Equal("value", Kinds("(def total 3)\n(to")["total"]);
+        Assert.Equal("record-type", Kinds("(defrecord point [x y])\n(poi")["point"]);
         Assert.Equal("class", Kinds("(defclass shape)\n(sha")["shape"]);
         Assert.Equal("member", Kinds("(System.Math:Ab")["Abs"]);
     }
@@ -109,11 +109,11 @@ public class CompleterTests
     [Fact]
     public void TheNamesBoundAroundTheCursor_AreOffered()
     {
-        Assert.Equal("local", Kinds("(define (area radius) (* ra")["radius"]);
-        Assert.Equal("parameter", Details("(define (area radius) (* ra")["radius"]);
-        Assert.Equal("let name", Details("(let (total 0) (to")["total"]);
-        Assert.DoesNotContain("radius", Complete("(define (area radius) radius)\n(ra").Items);
-        Assert.Equal("local", Kinds("(define (f map) (ma")["map"]); // hiding the built-in
+        Assert.Equal("local", Kinds("(defn area [radius] (* ra")["radius"]);
+        Assert.Equal("parameter", Details("(defn area [radius] (* ra")["radius"]);
+        Assert.Equal("let name", Details("(let [total 0] (to")["total"]);
+        Assert.DoesNotContain("radius", Complete("(defn area [radius] radius)\n(ra").Items);
+        Assert.Equal("local", Kinds("(defn f [map] (ma")["map"]); // hiding the built-in
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class CompleterTests
         Assert.Equal(":ref", Complete("(require \"lib.lsp\" :ref").Replaced);
         Assert.Contains(":refer", Complete("(require \"lib.lsp\" :ref").Items);
         Assert.Contains(":implements", Complete("(defclass shape (:imp").Items);
-        Assert.Contains(":priority", Complete("(define job (list :priority 1))\n(get job :pri").Items);
+        Assert.Contains(":priority", Complete("(def job (list :priority 1))\n(get job :pri").Items);
         Assert.Equal("keyword", Kinds("(match x :el")[":else"]);
         Assert.DoesNotContain(Complete("(re").Items, i => i.StartsWith(':'));
     }
@@ -130,7 +130,7 @@ public class CompleterTests
     [Fact]
     public void WhatIsNearerComesFirst_ThenWhatMatchesInCase()
     {
-        var (_, items) = Complete("(define max-width 1)\n(define (f maxi) (ma");
+        var (_, items) = Complete("(def max-width 1)\n(defn f [maxi] (ma");
         Assert.Equal(["maxi", "max-width"], items.Take(2));
         Assert.True(items.ToList().IndexOf("map") > 1);
     }
@@ -146,13 +146,13 @@ public class CompleterTests
         Assert.Contains("Gives a lazy sequence of f called", map);
         Assert.Contains("(if test then [else])", completer.Documentation("if"));
         Assert.Null(completer.Documentation("not-a-name"));
-        Assert.Equal("(define (squarer x)", completer.Documentation("squarer", "(define (squarer x)\n  (* x x))")?.Split('\n')[0]);
+        Assert.Equal("(defn squarer [x]", completer.Documentation("squarer", "(defn squarer [x]\n  (* x x))")?.Split('\n')[0]);
     }
 
     [Fact]
     public void AClassOfTheTextOffersItsStaticMembers()
     {
-        var (replaced, items) = Complete("(defclass Counter (static Make (n) Counter 1) (static Zero () Counter 0) (method Bump (this) void 1))\n(Counter:");
+        var (replaced, items) = Complete("(defclass Counter (static Make [n] Counter 1) (static Zero [] Counter 0) (method Bump [this] void 1))\n(Counter:");
         Assert.Equal("", replaced);
         Assert.Equal(["Make", "Zero"], items);
     }
@@ -188,7 +188,7 @@ public class CompleterTests
     [Fact]
     public void TheTypesTheTextDefinesAreOfferedFirst()
     {
-        var text = "(defclass Person (property Name string))\n(definterface IShape (property Area double get))\n(defrecord point (x y))\n(defclass C (property P ";
+        var text = "(defclass Person (property Name string))\n(definterface IShape (property Area double get))\n(defrecord point [x y])\n(defclass C (property P ";
         var (_, items) = Complete(text);
         Assert.Equal(["C", "IShape", "Person", "point"], items.Take(4).Order(StringComparer.Ordinal)); // C is the class being written, which may name itself
         Assert.Equal("class", Kinds(text)["Person"]);
@@ -222,7 +222,7 @@ public class CompleterTests
         var items = Complete("(defexception MyError :base ").Items;
         Assert.Contains("int", items);
         Assert.DoesNotContain("map", items);
-        Assert.Contains("map", Complete("(defexception MyError (ma").Items);
+        Assert.Contains("map", Complete("(defexception MyError [ma").Items);
     }
 
     [Fact]
@@ -239,20 +239,20 @@ public class CompleterTests
     [Fact]
     public void TypesAreWrittenAfterTheNameOfAMethodsReturnAndOfAParameter()
     {
-        Assert.Contains("void", Complete("(defclass C (method M (this) ").Items);
-        Assert.Contains("int", Complete("(defclass C (method M (this (n ").Items);
-        Assert.Contains("int", Complete("(defclass C (static S ((n ").Items);
+        Assert.Contains("void", Complete("(defclass C (method M [this] ").Items);
+        Assert.Contains("int", Complete("(defclass C (method M [this (n ").Items);
+        Assert.Contains("int", Complete("(defclass C (static S [(n ").Items);
         Assert.Contains("string", Complete("(defclass C (event E ").Items);
         Assert.Contains("string", Complete("(defclass C (:extends ").Items);
-        Assert.DoesNotContain("map", Complete("(defclass C (method M (this (n ").Items);
+        Assert.DoesNotContain("map", Complete("(defclass C (method M [this (n ").Items);
     }
 
     [Fact]
     public void ThingsThatAreNotTypesStayNormal()
     {
         Assert.DoesNotContain("int", Complete("(defclass C (property ").Items); // a name
-        Assert.DoesNotContain("int", Complete("(defclass C (method M (this) void ").Items); // a body
-        Assert.Contains("map", Complete("(defclass C (method M (this) void (ma").Items);
+        Assert.DoesNotContain("int", Complete("(defclass C (method M [this] void ").Items); // a body
+        Assert.Contains("map", Complete("(defclass C (method M [this] void (ma").Items);
         Assert.Contains("string", Complete("(new str").Items);
         Assert.Contains("string", Complete("(cast str").Items);
         Assert.DoesNotContain("map", Complete("(cast ").Items);
@@ -339,11 +339,11 @@ public class CompleterTests
     [Fact]
     public void SuggestsWhatHasBeenDefined() => Assert.Equal(
         ["area-of-circle", "area-of-square"],
-        Complete("(+ 1 (area-", "(define (area-of-circle r) r) (define area-of-square 1)").Items);
+        Complete("(+ 1 (area-", "(defn area-of-circle [r] r) (def area-of-square 1)").Items);
 
     [Fact]
     public void SuggestsRecordTypesOnceEvenWhenAFunctionSharesTheName() => Assert.Equal(
-        ["point", "point-x", "point?"], Complete("(poi", "(defrecord point (x))").Items);
+        ["point", "point-x", "point?"], Complete("(poi", "(defrecord point [x])").Items);
 
     [Theory]
     [InlineData("(define-a", "define-async")]
@@ -352,7 +352,7 @@ public class CompleterTests
     public void SuggestsTheAsyncForms(string source, string name) => Assert.Contains(name, Complete(source).Items);
 
     [Fact]
-    public void SuggestsBuiltInTypes() => Assert.Contains("bigint", Complete("(defmethod area ((x big").Items);
+    public void SuggestsBuiltInTypes() => Assert.Contains("bigint", Complete("(defmethod area [(x big").Items);
 
     [Fact]
     public void IgnoresCase() => Assert.Contains("lambda", Complete("(LAM").Items);
@@ -379,7 +379,7 @@ public class CompleterTests
     [InlineData("#| def")]
     [InlineData(":def")]
     [InlineData("12")]
-    [InlineData("#\\d")]
+    [InlineData("\\d")]
     [InlineData("(lambda")] // the only suggestion would be what is already there
     [InlineData("(zzz")]
     public void SuggestsNothing(string source) => Assert.Empty(Complete(source).Items);
@@ -470,7 +470,7 @@ public class CompleterTests
     [InlineData("(+ config.po")]
     public void SuggestsDefinedNamesThatHaveADot(string source)
     {
-        var (replaced, items) = Complete(source, "(define config.port 80)");
+        var (replaced, items) = Complete(source, "(def config.port 80)");
         Assert.Equal(source[3..], replaced);
         Assert.Equal(["config.port"], items);
     }
@@ -479,7 +479,7 @@ public class CompleterTests
     public void SuggestsWhatAModuleExportsAfterItsAlias()
     {
         var path = Path.Combine(Path.GetTempPath(), $"cmod-{Guid.NewGuid():N}.lsp");
-        File.WriteAllText(path, "(module cmod.test (export shout shush)) (define (shout) 1) (define (shush) 2) (define (hidden) 3)");
+        File.WriteAllText(path, "(module cmod.test (export shout shush)) (defn shout [] 1) (defn shush [] 2) (defn hidden [] 3)");
         try
         {
             var (replaced, items) = Complete("(sx/sh", $"(require \"{path}\" :as sx)");

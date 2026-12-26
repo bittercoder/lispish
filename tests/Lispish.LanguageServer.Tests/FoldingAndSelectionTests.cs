@@ -65,13 +65,13 @@ public class FoldingAndSelectionTests
 
     [Fact]
     public void ListsOverSeveralLinesFold() =>
-        Assert.Equal(["0-3", "1-2"], Folds("(define (f x)\n  (let ((y 1))\n    y)\n  )\n(g 1)\n").OrderBy(f => f).ToArray());
+        Assert.Equal(["0-3", "1-2"], Folds("(defn f [x]\n  (let [y 1]\n    y)\n  )\n(g 1)\n").OrderBy(f => f).ToArray());
 
     [Fact]
-    public void AListOnOneLineDoesNotFold() => Assert.Empty(Folds("(define x 1)\n(+ 1 2)"));
+    public void AListOnOneLineDoesNotFold() => Assert.Empty(Folds("(def x 1)\n(+ 1 2)"));
 
     [Fact]
-    public void AnUnclosedListFoldsToTheEnd() => Assert.Equal(["0-2"], Folds("(define (f)\n  1\n  2"));
+    public void AnUnclosedListFoldsToTheEnd() => Assert.Equal(["0-2"], Folds("(defn f []\n  1\n  2"));
 
     [Fact]
     public void BlockCommentsFold() => Assert.Equal(["0-2 comment"], Folds("#| a\n b\n c |#\n(f)"));
@@ -85,7 +85,7 @@ public class FoldingAndSelectionTests
 
     [Fact]
     public void SelectionGrowsFromTheAtomThroughEachList() =>
-        Assert.Equal(["0:17-0:18", "0:15-0:20", "0:14-0:21", "0:1-0:21", "0:0-0:22"], Select("(define (f x) (+ x 1))", 0, 17));
+        Assert.Equal(["0:15-0:16", "0:13-0:18", "0:12-0:19", "0:1-0:19", "0:0-0:20"], Select("(defn f [x] (+ x 1))", 0, 15));
 
     [Fact]
     public void SelectionInAStringStartsWithTheString() =>

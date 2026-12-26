@@ -25,9 +25,9 @@ public class FormattingTests
     {
         using var client = new TestClient();
         client.Initialize();
-        client.Open(Uri, "(define   x\n 1)\n");
+        client.Open(Uri, "(def   x\n 1)\n");
         var edit = Assert.Single(Format(client).AsArray())!;
-        Assert.Equal("(define x\n  1)\n", (string?)edit["newText"]);
+        Assert.Equal("(def x\n  1)\n", (string?)edit["newText"]);
         Assert.Equal(0, (int?)edit["range"]!["start"]!["line"]);
         Assert.Equal(0, (int?)edit["range"]!["start"]!["character"]);
         Assert.Equal(2, (int?)edit["range"]!["end"]!["line"]); // just past the final line break

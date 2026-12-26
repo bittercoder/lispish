@@ -41,8 +41,8 @@ public class FormReviewTests
 
     [Theory]
     // A type that a union of types is made of is a use of it, and the union's name is where it is defined.
-    [InlineData("(defrecord A (x))\n(defunion-types U ^A)\n", 2)]
-    [InlineData("(defunion-types U System.String)\n(define (f) ^U)\n", 2)]
+    [InlineData("(defrecord A [x])\n(defunion-types U ^A)\n", 2)]
+    [InlineData("(defunion-types U System.String)\n(defn f [] ^U)\n", 2)]
     public void ReferencesSeeTheNamesOfAUnionOfTypes(string marked, int places) =>
         Assert.Equal(places, Ask("textDocument/references", marked).AsArray().Count);
 
@@ -52,12 +52,12 @@ public class FormReviewTests
 
     [Fact]
     public void AProgramsOwnDefinitionOfAHostsNameDefinesNothingByTheHostsParts() =>
-        Assert.Equal(["def-twice"], Outline("(define (def-twice a b) a)\n(def-twice width 1)\n"));
+        Assert.Equal(["def-twice"], Outline("(defn def-twice [a b] a)\n(def-twice width 1)\n"));
 
     [Fact]
     public void SignatureHelpGoesByAProgramsOwnDefinitionOfAHostsName()
     {
-        var found = Ask("textDocument/signatureHelp", "(define (for-range a b c) a)\n(for-range 1 :by ^)\n");
+        var found = Ask("textDocument/signatureHelp", "(defn for-range [a b c] a)\n(for-range 1 :by ^)\n");
         Assert.Equal(2, (int)found["activeParameter"]!);
     }
 }

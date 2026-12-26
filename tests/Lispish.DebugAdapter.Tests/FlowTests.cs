@@ -8,18 +8,18 @@ public sealed partial class AdapterTests
     // A flow of a source, a map and a sink that waits at a gate, so that its state is held still: the sink is working on
     // the first item, and the stages behind it are full. The breakpoint is the println, line 13.
     private const string Jammed = """
-        (define-async (settle! pred) (while (not (pred)) (<! (timeout 2))))
-        (define (state-of id) (get (get (flow/%node-stats fl) id) :state))
-        (define gate (promise-chan))
-        (define src (chan 100))
-        (define g (flow gated
-          (defaults :buffer 1)
-          (in (flow/source src))
-          (map-1 (flow/map inc) :in in)
-          (snk (flow/sink (async-lambda (x) (<! gate) nil)) :in map-1)))
-        (define fl (flow/start g :name "demo"))
+        (defn-async settle! [pred] (while (not (pred)) (<! (timeout 2))))
+        (defn state-of [id] (get (get (flow/%node-stats fl) id) :state))
+        (def gate (promise-chan))
+        (def src (chan 100))
+        (def g (flow gated
+        (defaults :buffer 1)
+        (in (flow/source src))
+        (map-1 (flow/map inc) :in in)
+        (snk (flow/sink (fn-async [x] (<! gate) nil)) :in map-1)))
+        (def fl (flow/start g :name "demo"))
         (await (onto-chan! src (range 8) :keep-open))
-        (await (settle! (lambda () (and (= :running (state-of 'snk)) (= :blocked-on-put (state-of 'map-1)) (= :blocked-on-put (state-of 'in))))))
+        (await (settle! (fn [] (and (= :running (state-of 'snk)) (= :blocked-on-put (state-of 'map-1)) (= :blocked-on-put (state-of 'in))))))
         (println "jammed")
         (close! gate)
         (close! src)
@@ -52,8 +52,8 @@ public sealed partial class AdapterTests
     public void TheFlowsScopeCallsTheLanguagesFunctionsWhateverTheProgramDefines()
     {
         var path = Program(Jammed.Replace(
-            "(define gate (promise-chan))",
-            "(define gate (promise-chan)) (define (flow/registered) (list)) (define (flow/inspect fl) nil)"));
+            "(def gate (promise-chan))",
+            "(def gate (promise-chan)) (defn flow/registered [] (list)) (defn flow/inspect [fl] nil)"));
         Start(path, null, (path, [JammedLine]));
         _client.Event("stopped");
 

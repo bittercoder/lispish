@@ -25,32 +25,32 @@ public partial class AsyncTests
     [InlineData("(+ (cast System.Int32 (await (later 1))) 1)", "2")]
     [InlineData("(as System.String (await (later 1)))", "nil")]
     [InlineData("(Lispish.Tests.Holder:Which (cast System.Object (await (later \"s\"))))", "\"object\"")]
-    [InlineData("(define h (new Lispish.Tests.Holder)) (set! (.Number h) (await (later 5))) (.Number h)", "5")]
+    [InlineData("(def h (new Lispish.Tests.Holder)) (set! (.Number h) (await (later 5))) (.Number h)", "5")]
     [InlineData("(set! Lispish.Tests.Holder:Shared (await (later 7))) Lispish.Tests.Holder:Shared", "7")]
     [InlineData("(System.Math.Max 3 (await (later 7)))", "7")]
-    [InlineData("(let (s \"abc\") (s.Substring 1 (await (later 1))))", "\"b\"")]
-    [InlineData("(let (s nil) (s?.Substring (await (later 1))))", "nil")]
+    [InlineData("(let [s \"abc\"] (s.Substring 1 (await (later 1))))", "\"b\"")]
+    [InlineData("(let [s nil] (s?.Substring (await (later 1))))", "nil")]
     [InlineData("(set! Lispish.Tests.Holder.DottedShared (await (later 8))) Lispish.Tests.Holder.DottedShared", "8")]
-    [InlineData("(define h (new Lispish.Tests.Holder)) (set! (.Number (await (later h))) 6) (.Number h)", "6")]
-    [InlineData("(define h (new Lispish.Tests.Holder)) (add! (.Raised h) (await (A:Ready (lambda (s e) (note \"x\"))))) "
+    [InlineData("(def h (new Lispish.Tests.Holder)) (set! (.Number (await (later h))) 6) (.Number h)", "6")]
+    [InlineData("(def h (new Lispish.Tests.Holder)) (add! (.Raised h) (await (A:Ready (fn [s e] (note \"x\"))))) "
         + "(.Raise h) " + Logged, "(\"x\")")]
-    [InlineData("(define h (new Lispish.Tests.Holder)) (define (on s e) (note \"x\")) "
+    [InlineData("(def h (new Lispish.Tests.Holder)) (defn on [s e] (note \"x\")) "
         + "(add! (.Raised (await (A:Ready h))) on) (remove! (.Raised (await (A:Ready h))) on) (.Raise h) " + Logged, "()")]
     [InlineData("(case (await (later 2)) 1 :one 2 (await (later :two)))", ":two")]
-    [InlineData("(unless false (when-let (x (await (later 1))) (->> x (+ (await (later 2))))))", "3")]
+    [InlineData("(unless false (when-let [x (await (later 1))] (->> x (+ (await (later 2))))))", "3")]
     public async Task Await_WorksInFormsThatEvaluateTheirArguments(string body, string expected) =>
-        Assert.Equal(expected, await Eval($"{Logging}(define-async (f) {body}) (f)"));
+        Assert.Equal(expected, await Eval($"{Logging}(defn-async f [] {body}) (f)"));
 
     [Theory]
     [InlineData("(set! (.X (.Where h)) (await (later 1)))", ".X cannot be set on a copy of a struct")]
     [InlineData("(throw (await (later 1)))", "throw expects an exception, got 1")]
     [InlineData("(new (await (later 1)))", "new expects (new Type argument...)")]
     [InlineData("(set! 5 (await (later 1)))", "set! expects (set! place value)")]
-    [InlineData("`(1 ,(await (later 1)))", "await is not supported inside quasiquote")]
+    [InlineData("`(1 ~(await (later 1)))", "await is not supported inside quasiquote")]
     [InlineData("(reflect (await (later 1)))", "reflect expects (reflect type option...)")]
     public async Task Await_InFormsThatCannotTakeIt_SaysWhy(string body, string expected)
     {
-        var error = await Fails($"{Logging}(define h (new Lispish.Tests.Holder)) (define-async (f) {body}) (f)");
+        var error = await Fails($"{Logging}(def h (new Lispish.Tests.Holder)) (defn-async f [] {body}) (f)");
         Assert.StartsWith(expected, error.Detail);
         Assert.True(error.Position.IsKnown);
     }
@@ -64,39 +64,39 @@ public partial class AsyncTests
     [InlineData("(require \"x.lsp\" :refr (nope (await (later 1))))", "require expects")]
     [InlineData("(defclass C (:extends System.Object (:args (nope (await (later 1))))))", "defclass: ")]
     public async Task Await_AfterAMisspelledOption_IsNotEvaluated(string body, string expected) =>
-        Assert.StartsWith(expected, (await Fails($"{Logging}(define-async (f) {body}) (f)")).Detail);
+        Assert.StartsWith(expected, (await Fails($"{Logging}(defn-async f [] {body}) (f)")).Detail);
 
     // What is underlined is the await that cannot be waited for, not one that is data or is run later.
     [Theory]
-    [InlineData("`(1 (await 2)\n,(await (later 3)))")]
-    [InlineData("`(1 (await 2)\n,(await (my-identity (later 3))))")]
-    [InlineData("(defclass C (M (this) (await 2))\n(:attributes (System.Obsolete (await (later \"x\")))))")]
+    [InlineData("`(1 (await 2)\n~(await (later 3)))")]
+    [InlineData("`(1 (await 2)\n~(await (my-identity (later 3))))")]
+    [InlineData("(defclass C (M [this] (await 2))\n(:attributes (System.Obsolete (await (later \"x\")))))")]
     public async Task Await_Refused_IsTheOneUnderlined(string body)
     {
-        var error = await Fails($"{Logging}(defmacro my-identity (x) x)\n(define-async (f)\n{body}) (f)");
-        var first = $"{Logging}(defmacro my-identity (x) x)\n(define-async (f)\n".Count(c => c == '\n') + 2; // after the line that Eval puts first
+        var error = await Fails($"{Logging}(defmacro my-identity [x] x)\n(defn-async f []\n{body}) (f)");
+        var first = $"{Logging}(defmacro my-identity [x] x)\n(defn-async f []\n".Count(c => c == '\n') + 2; // after the line that Eval puts first
         Assert.Contains($"line {first + 1}, column", DiagnosticRenderer.Render(error));
     }
 
     // The type is looked at before anything for its constructor is evaluated.
     [Theory]
     [InlineData("(reify (:extends System.String (:args (await (later (note \"made\"))))))")]
-    [InlineData("(reify (:extends System.Exception (:args (await (later (note \"made\")))) (NoSuch (this) 1)))")]
+    [InlineData("(reify (:extends System.Exception (:args (await (later (note \"made\")))) (NoSuch [this] 1)))")]
     public async Task Await_ForAReifyThatCannotBeMade_IsNotEvaluated(string reify) =>
         Assert.Equal("()", await Eval(
-            $"{Logging}(define-async (f) (try {reify} (catch System.Exception e nil)) " + Logged + ") (f)"));
+            $"{Logging}(defn-async f [] (try {reify} (catch System.Exception e nil)) " + Logged + ") (f)"));
 
     // A macro that fails is not remembered as expanded, so shows whether the methods are looked through each time.
     [Fact]
     public async Task Await_InAReifyMadeAgain_DoesNotLookThroughItsMethodsAgain() =>
         Assert.Equal("true", await Eval($"{Logging}" + """
-            (define expansions 0)
-            (defmacro broken () (set! expansions (+ expansions 1)) (throw (new System.Exception "broken")))
-            (define-async (f)
-              (reify (:extends System.Exception (:args (await (later "m"))) (ToString (this) (broken)))))
-            (define-async (g)
+            (def expansions 0)
+            (defmacro broken [] (set! expansions (+ expansions 1)) (throw (new System.Exception "broken")))
+            (defn-async f []
+              (reify (:extends System.Exception (:args (await (later "m"))) (ToString [this] (broken)))))
+            (defn-async g []
               (await (f))
-              (let (once expansions)
+              (let [once expansions]
                 (await (f))
                 (await (f))
                 (= once expansions)))
@@ -108,11 +108,11 @@ public partial class AsyncTests
     public async Task Await_RefusedOnceAMacroAddsIt_IsNoticed()
     {
         var error = await Fails($"{Logging}" + """
-            (defmacro wait () 1)
-            (define-async (f) (await (later 0)) `(,(wait)))
-            (define (run) (f))
-            (define before (await (run)))
-            (defmacro wait () '(await (later 2)))
+            (defmacro wait [] 1)
+            (defn-async f [] (await (later 0)) `(~(wait)))
+            (defn run [] (f))
+            (def before (await (run)))
+            (defmacro wait [] '(await (later 2)))
             (run)
             """);
         Assert.Equal("await is not supported inside quasiquote yet", error.Detail);

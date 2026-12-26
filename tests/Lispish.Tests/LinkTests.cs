@@ -42,9 +42,9 @@ public class LinkTests : IDisposable
     public async Task AProcessThatCrashesEndsTheOneLinkedToItWithTheSameReason()
     {
         var reason = await Run($$"""
-            (define parent (spawn (async-lambda ()
-                                    (spawn-link (async-lambda () {{Boom}}))
-                                    (receive :never nil))))
+            (def parent (spawn (fn-async []
+                                 (spawn-link (fn-async [] {{Boom}}))
+                                 (receive :never nil))))
             (await (wait-exit parent))
             """);
         AssertBoom(reason);
@@ -54,9 +54,9 @@ public class LinkTests : IDisposable
     public async Task OnlyTheCrashIsReportedAndNotTheEndOfTheOneLinkedToIt()
     {
         await Run($$"""
-            (define parent (spawn (async-lambda ()
-                                    (spawn-link (async-lambda () {{Boom}}))
-                                    (receive :never nil))))
+            (def parent (spawn (fn-async []
+                                 (spawn-link (fn-async [] {{Boom}}))
+                                 (receive :never nil))))
             (await (wait-exit parent))
             """);
         Assert.Single(_crashes);
@@ -66,9 +66,9 @@ public class LinkTests : IDisposable
     public async Task AProcessThatEndsNormallyDoesNotEndTheOneLinkedToIt()
     {
         await Run("""
-            (define parent (spawn (async-lambda ()
-                                    (spawn-link (async-lambda () nil))
-                                    (receive :go (log "still here")))))
+            (def parent (spawn (fn-async []
+                                 (spawn-link (fn-async [] nil))
+                                 (receive :go (log "still here")))))
             (send parent :go)
             (await (wait-exit parent))
             """);
@@ -79,10 +79,10 @@ public class LinkTests : IDisposable
     public async Task ALinkWorksBothWays()
     {
         var reason = await Run($$"""
-            (define child (spawn (async-lambda () (receive :never nil))))
-            (define parent (spawn (async-lambda ()
-                                    (link child)
-                                    {{Boom}})))
+            (def child (spawn (fn-async [] (receive :never nil))))
+            (def parent (spawn (fn-async []
+                                 (link child)
+                                 {{Boom}})))
             (await (wait-exit parent))
             (await (wait-exit child))
             """);
@@ -93,9 +93,9 @@ public class LinkTests : IDisposable
     public async Task EndsPassAlongAChainOfLinks()
     {
         var reason = await Run($$"""
-            (define c (spawn (async-lambda () (receive :never nil))))
-            (define b (spawn (async-lambda () (link c) (receive :never nil))))
-            (define a (spawn (async-lambda () (link b) {{Boom}})))
+            (def c (spawn (fn-async [] (receive :never nil))))
+            (def b (spawn (fn-async [] (link c) (receive :never nil))))
+            (def a (spawn (fn-async [] (link b) {{Boom}})))
             (await (wait-exit c))
             """);
         AssertBoom(reason);
@@ -105,11 +105,11 @@ public class LinkTests : IDisposable
     public async Task AProcessThatIsUnlinkedIsNotEnded()
     {
         await Run($$"""
-            (define parent (spawn (async-lambda ()
-                                    (let (child (spawn-link (async-lambda () (receive :go {{Boom}}))))
-                                      (unlink child)
-                                      (send child :go)
-                                      (receive :done (log "parent lives"))))))
+            (def parent (spawn (fn-async []
+                                 (let [child (spawn-link (fn-async [] (receive :go {{Boom}})))]
+                                   (unlink child)
+                                   (send child :go)
+                                   (receive :done (log "parent lives"))))))
             (send parent :done)
             (await (wait-exit parent))
             """);
@@ -120,9 +120,9 @@ public class LinkTests : IDisposable
     public async Task LinkingToAProcessThatHasEndedEndsTheLinkerWithNoproc()
     {
         var reason = await Run("""
-            (define gone (spawn (async-lambda () nil)))
+            (def gone (spawn (fn-async [] nil)))
             (await (wait-exit gone))
-            (define p (spawn (async-lambda () (link gone) (receive :never nil))))
+            (def p (spawn (fn-async [] (link gone) (receive :never nil))))
             (await (wait-exit p))
             """);
         Assert.Equal(":noproc", reason);
@@ -134,11 +134,11 @@ public class LinkTests : IDisposable
     public async Task AProcessThatTrapsExitsIsToldWhyALinkedOneEnded()
     {
         await Run($$"""
-            (define parent (spawn (async-lambda ()
-                                    (trap-exit true)
-                                    (let (child (spawn-link (async-lambda () {{Boom}})))
-                                      (receive (list :exit from reason)
-                                               (log "exit" (equals from child) reason))))))
+            (def parent (spawn (fn-async []
+                                 (trap-exit true)
+                                 (let [child (spawn-link (fn-async [] {{Boom}}))]
+                                   (receive (list :exit from reason)
+                                            (log "exit" (equals from child) reason))))))
             (await (wait-exit parent))
             """);
         var line = Assert.Single(Log);
@@ -149,10 +149,10 @@ public class LinkTests : IDisposable
     public async Task AProcessThatTrapsExitsIsToldOfANormalEndToo()
     {
         await Run("""
-            (define parent (spawn (async-lambda ()
-                                    (trap-exit true)
-                                    (spawn-link (async-lambda () nil))
-                                    (receive (list :exit from reason) (log "reason" reason)))))
+            (def parent (spawn (fn-async []
+                                 (trap-exit true)
+                                 (spawn-link (fn-async [] nil))
+                                 (receive (list :exit from reason) (log "reason" reason)))))
             (await (wait-exit parent))
             """);
         Assert.Equal(["reason :normal"], Log);
@@ -162,10 +162,10 @@ public class LinkTests : IDisposable
     public async Task TrapExitGivesWhatItWasBefore()
     {
         var result = await Run("""
-            (define p (spawn (async-lambda ()
-                               (log (trap-exit true))
-                               (log (trap-exit false))
-                               (log (trap-exit false)))))
+            (def p (spawn (fn-async []
+                            (log (trap-exit true))
+                            (log (trap-exit false))
+                            (log (trap-exit false)))))
             (await (wait-exit p))
             """);
         Assert.Equal(["false", "true", "false"], Log);
@@ -175,11 +175,11 @@ public class LinkTests : IDisposable
     public async Task AProcessThatTrapsExitsGoesOnAfterALinkedOneCrashes()
     {
         await Run($$"""
-            (define parent (spawn (async-lambda ()
-                                    (trap-exit true)
-                                    (spawn-link (async-lambda () {{Boom}}))
-                                    (receive (list :exit from reason) nil)
-                                    (receive :go (log "went on")))))
+            (def parent (spawn (fn-async []
+                                 (trap-exit true)
+                                 (spawn-link (fn-async [] {{Boom}}))
+                                 (receive (list :exit from reason) nil)
+                                 (receive :go (log "went on")))))
             (send parent :go)
             (await (wait-exit parent))
             """);
@@ -192,7 +192,7 @@ public class LinkTests : IDisposable
     public async Task ExitWithAReasonEndsTheProcessWithIt()
     {
         var reason = await Run("""
-            (define p (spawn (async-lambda () (exit :done) (log "not reached"))))
+            (def p (spawn (fn-async [] (exit :done) (log "not reached"))))
             (await (wait-exit p))
             """);
         Assert.Equal(":done", reason);
@@ -203,7 +203,7 @@ public class LinkTests : IDisposable
     [Fact]
     public async Task ExitNormalEndsTheProcessNormally() =>
         Assert.Equal(":normal", await Run("""
-            (define p (spawn (async-lambda () (exit :normal) (log "not reached"))))
+            (def p (spawn (fn-async [] (exit :normal) (log "not reached"))))
             (await (wait-exit p))
             """));
 
@@ -211,8 +211,8 @@ public class LinkTests : IDisposable
     public async Task ExitingAProcessEndsItWhereItWaits()
     {
         var reason = await Run("""
-            (define p (spawn (async-lambda () (receive :never nil))))
-            (define killer (spawn (async-lambda () (exit p :shutdown))))
+            (def p (spawn (fn-async [] (receive :never nil))))
+            (def killer (spawn (fn-async [] (exit p :shutdown))))
             (await (wait-exit p))
             """);
         Assert.Equal(":shutdown", reason);
@@ -223,8 +223,8 @@ public class LinkTests : IDisposable
     public async Task ExitingAProcessWithNormalDoesNothingToIt()
     {
         await Run("""
-            (define p (spawn (async-lambda () (receive :go (log "alive")))))
-            (define killer (spawn (async-lambda () (exit p :normal))))
+            (def p (spawn (fn-async [] (receive :go (log "alive")))))
+            (def killer (spawn (fn-async [] (exit p :normal))))
             (await (wait-exit killer))
             (send p :go)
             (await (wait-exit p))
@@ -236,10 +236,10 @@ public class LinkTests : IDisposable
     public async Task AProcessThatTrapsExitsIsToldOfAnExitSignalAndNotEnded()
     {
         await Run("""
-            (define p (spawn (async-lambda ()
-                               (trap-exit true)
-                               (receive (list :exit from reason) (log "told" reason)))))
-            (define killer (spawn (async-lambda () (exit p :please))))
+            (def p (spawn (fn-async []
+                            (trap-exit true)
+                            (receive (list :exit from reason) (log "told" reason)))))
+            (def killer (spawn (fn-async [] (exit p :please))))
             (await (wait-exit p))
             """);
         Assert.Equal(["told :please"], Log);
@@ -249,10 +249,10 @@ public class LinkTests : IDisposable
     public async Task KillEndsAProcessThatTrapsExitsAndItsReasonIsKilled()
     {
         var reason = await Run("""
-            (define p (spawn (async-lambda ()
-                               (trap-exit true)
-                               (receive :never nil))))
-            (define killer (spawn (async-lambda () (exit p :kill))))
+            (def p (spawn (fn-async []
+                            (trap-exit true)
+                            (receive :never nil))))
+            (def killer (spawn (fn-async [] (exit p :kill))))
             (await (wait-exit p))
             """);
         Assert.Equal(":killed", reason);
@@ -262,9 +262,9 @@ public class LinkTests : IDisposable
     public async Task AProcessThatLoopsWithoutWaitingCanBeEnded()
     {
         var reason = await Run("""
-            (define-async (spin) (await (spin)))
-            (define p (spawn spin))
-            (define killer (spawn (async-lambda () (exit p :stop))))
+            (defn-async spin [] (await (spin)))
+            (def p (spawn spin))
+            (def killer (spawn (fn-async [] (exit p :stop))))
             (await (wait-exit p))
             """);
         Assert.Equal(":stop", reason);
@@ -274,9 +274,9 @@ public class LinkTests : IDisposable
     public async Task ThoseLinkedToAProcessThatWasExitedAreEndedWithItsReason()
     {
         var reason = await Run("""
-            (define b (spawn (async-lambda () (receive :never nil))))
-            (define a (spawn (async-lambda () (link b) (receive :never nil))))
-            (define killer (spawn (async-lambda () (exit a :shutdown))))
+            (def b (spawn (fn-async [] (receive :never nil))))
+            (def a (spawn (fn-async [] (link b) (receive :never nil))))
+            (def killer (spawn (fn-async [] (exit a :shutdown))))
             (await (wait-exit b))
             """);
         Assert.Equal(":shutdown", reason);
@@ -286,9 +286,9 @@ public class LinkTests : IDisposable
     public async Task ATryDoesNotCatchTheEndOfItsProcess()
     {
         var reason = await Run("""
-            (define p (spawn (async-lambda ()
-                               (try (exit :x) (catch System.Exception e (log "caught")))
-                               (log "after"))))
+            (def p (spawn (fn-async []
+                            (try (exit :x) (catch System.Exception e (log "caught")))
+                            (log "after"))))
             (await (wait-exit p))
             """);
         Assert.Equal(":x", reason);
@@ -299,8 +299,8 @@ public class LinkTests : IDisposable
     public async Task AFinallyStillRunsWhenTheProcessEnds()
     {
         await Run("""
-            (define p (spawn (async-lambda ()
-                               (try (exit :x) (finally (log "cleaned up"))))))
+            (def p (spawn (fn-async []
+                            (try (exit :x) (finally (log "cleaned up"))))))
             (await (wait-exit p))
             """);
         Assert.Equal(["cleaned up"], Log);
@@ -310,10 +310,10 @@ public class LinkTests : IDisposable
     public async Task ATryDoesNotCatchASignalThatEndsTheProcessWhereItWaits()
     {
         var reason = await Run("""
-            (define p (spawn (async-lambda ()
-                               (try (receive :never nil) (catch System.Exception e (log "caught")))
-                               (log "after"))))
-            (define killer (spawn (async-lambda () (exit p :stop))))
+            (def p (spawn (fn-async []
+                            (try (receive :never nil) (catch System.Exception e (log "caught")))
+                            (log "after"))))
+            (def killer (spawn (fn-async [] (exit p :stop))))
             (await (wait-exit p))
             """);
         Assert.Equal(":stop", reason);
@@ -324,8 +324,8 @@ public class LinkTests : IDisposable
     public async Task KillEndsAProcessThatWaitsForATaskAtOnce()
     {
         var reason = await Run("""
-            (define p (spawn (async-lambda () (await (System.Threading.Tasks.Task:Delay 60000)))))
-            (define killer (spawn (async-lambda () (exit p :kill))))
+            (def p (spawn (fn-async [] (await (System.Threading.Tasks.Task:Delay 60000)))))
+            (def killer (spawn (fn-async [] (exit p :kill))))
             (await (wait-exit p))
             """);
         Assert.Equal(":killed", reason);
@@ -335,8 +335,8 @@ public class LinkTests : IDisposable
     public async Task ASignalEndsAProcessThatWaitsForATaskAtOnce()
     {
         var reason = await Run("""
-            (define p (spawn (async-lambda () (await (System.Threading.Tasks.Task:Delay 60000)))))
-            (define killer (spawn (async-lambda () (exit p :stop))))
+            (def p (spawn (fn-async [] (await (System.Threading.Tasks.Task:Delay 60000)))))
+            (def killer (spawn (fn-async [] (exit p :stop))))
             (await (wait-exit p))
             """);
         Assert.Equal(":stop", reason);
@@ -346,9 +346,9 @@ public class LinkTests : IDisposable
     public async Task ThoseLinkedToAProcessThatWaitsForATaskAreEndedAtOnce()
     {
         var reason = await Run("""
-            (define a (spawn (async-lambda () (await (System.Threading.Tasks.Task:Delay 60000)))))
-            (define b (spawn (async-lambda () (link a) (receive :never nil))))
-            (define killer (spawn (async-lambda () (exit a :stop))))
+            (def a (spawn (fn-async [] (await (System.Threading.Tasks.Task:Delay 60000)))))
+            (def b (spawn (fn-async [] (link a) (receive :never nil))))
+            (def killer (spawn (fn-async [] (exit a :stop))))
             (await (wait-exit b))
             """);
         Assert.Equal(":stop", reason);
@@ -358,11 +358,11 @@ public class LinkTests : IDisposable
     public async Task APidSentByTheHostIsNotAProcessToLinkOrMonitorTo()
     {
         await Run("""
-            (define p (spawn (async-lambda ()
-                               (trap-exit true)
-                               (receive (list :exit from reason)
-                                        (log (try (monitor from) "no error" (catch System.Exception e "error"))
-                                             (try (link from) "no error" (catch System.Exception e "error")))))))
+            (def p (spawn (fn-async []
+                            (trap-exit true)
+                            (receive (list :exit from reason)
+                                     (log (try (monitor from) "no error" (catch System.Exception e "error"))
+                                          (try (link from) "no error" (catch System.Exception e "error")))))))
             (exit p :from-outside)
             (await (wait-exit p))
             """);
@@ -375,12 +375,12 @@ public class LinkTests : IDisposable
     public async Task AMonitorTellsOfAnEndWithTheRefTheProcessAndTheReason()
     {
         await Run("""
-            (define child (spawn (async-lambda () (receive :go nil))))
-            (define watcher (spawn (async-lambda ()
-                                     (let (ref (monitor child))
-                                       (send child :go)
-                                       (receive (list :down r pid reason)
-                                                (log "down" (equals r ref) (equals pid child) reason))))))
+            (def child (spawn (fn-async [] (receive :go nil))))
+            (def watcher (spawn (fn-async []
+                                  (let [ref (monitor child)]
+                                    (send child :go)
+                                    (receive (list :down r pid reason)
+                                             (log "down" (equals r ref) (equals pid child) reason))))))
             (await (wait-exit watcher))
             """);
         Assert.Equal(["down true true :normal"], Log);
@@ -390,11 +390,11 @@ public class LinkTests : IDisposable
     public async Task AMonitorTellsOfACrashAndDoesNotEndTheWatcher()
     {
         await Run($$"""
-            (define watcher (spawn (async-lambda ()
-                                     (let (child (spawn (async-lambda () {{Boom}})))
-                                       (monitor child)
-                                       (receive (list :down r pid reason) (log "reason" reason))
-                                       (log "still here")))))
+            (def watcher (spawn (fn-async []
+                                  (let [child (spawn (fn-async [] {{Boom}}))]
+                                    (monitor child)
+                                    (receive (list :down r pid reason) (log "reason" reason))
+                                    (log "still here")))))
             (await (wait-exit watcher))
             """);
         Assert.Equal(2, Log.Length);
@@ -406,11 +406,11 @@ public class LinkTests : IDisposable
     public async Task MonitoringAProcessThatHasEndedSaysNoproc()
     {
         await Run("""
-            (define gone (spawn (async-lambda () nil)))
+            (def gone (spawn (fn-async [] nil)))
             (await (wait-exit gone))
-            (define watcher (spawn (async-lambda ()
-                                     (monitor gone)
-                                     (receive (list :down r pid reason) (log "reason" reason)))))
+            (def watcher (spawn (fn-async []
+                                  (monitor gone)
+                                  (receive (list :down r pid reason) (log "reason" reason)))))
             (await (wait-exit watcher))
             """);
         Assert.Equal(["reason :noproc"], Log);
@@ -420,12 +420,12 @@ public class LinkTests : IDisposable
     public async Task ADemonitoredProcessIsNotTold()
     {
         await Run("""
-            (define child (spawn (async-lambda () (receive :go nil))))
-            (define watcher (spawn (async-lambda ()
-                                     (demonitor (monitor child))
-                                     (send child :go)
-                                     (receive (list :down r pid reason) (log "told")
-                                              (after 50 (log "not told"))))))
+            (def child (spawn (fn-async [] (receive :go nil))))
+            (def watcher (spawn (fn-async []
+                                  (demonitor (monitor child))
+                                  (send child :go)
+                                  (receive (list :down r pid reason) (log "told")
+                                           (after 50 (log "not told"))))))
             (await (wait-exit watcher))
             """);
         Assert.Equal(["not told"], Log);
@@ -435,12 +435,12 @@ public class LinkTests : IDisposable
     public async Task SpawnMonitorGivesThePidAndTheRef()
     {
         await Run("""
-            (define watcher (spawn (async-lambda ()
-                                     (let (started (spawn-monitor (async-lambda () nil))
-                                           pid (first started)
-                                           ref (second started))
-                                       (receive (list :down r p reason)
-                                                (log (equals r ref) (equals p pid) reason))))))
+            (def watcher (spawn (fn-async []
+                                  (let [started (spawn-monitor (fn-async [] nil))
+                                        pid (first started)
+                                        ref (second started)]
+                                    (receive (list :down r p reason)
+                                             (log (equals r ref) (equals p pid) reason))))))
             (await (wait-exit watcher))
             """);
         Assert.Equal(["true true :normal"], Log);
@@ -449,12 +449,12 @@ public class LinkTests : IDisposable
     [Fact]
     public async Task ARefIsNotAPid() =>
         Assert.Equal("(false true)", await Run("""
-            (define p (spawn (async-lambda () (receive :never nil))))
-            (define r (spawn (async-lambda () (receive :never nil))))
-            (define result nil)
-            (define w (spawn (async-lambda ()
-                               (let (ref (monitor p))
-                                 (set! result (list (pid? ref) (ref? ref)))))))
+            (def p (spawn (fn-async [] (receive :never nil))))
+            (def r (spawn (fn-async [] (receive :never nil))))
+            (def result nil)
+            (def w (spawn (fn-async []
+                            (let [ref (monitor p)]
+                              (set! result (list (pid? ref) (ref? ref)))))))
             (await (wait-exit w))
             result
             """));
@@ -463,13 +463,13 @@ public class LinkTests : IDisposable
     public async Task TwoMonitorsOfOneProcessEachGetAMessage()
     {
         await Run("""
-            (define child (spawn (async-lambda () (receive :go nil))))
-            (define watcher (spawn (async-lambda ()
-                                     (monitor child)
-                                     (monitor child)
-                                     (send child :go)
-                                     (receive (list :down a b c) (log "one"))
-                                     (receive (list :down a b c) (log "two")))))
+            (def child (spawn (fn-async [] (receive :go nil))))
+            (def watcher (spawn (fn-async []
+                                  (monitor child)
+                                  (monitor child)
+                                  (send child :go)
+                                  (receive (list :down a b c) (log "one"))
+                                  (receive (list :down a b c) (log "two")))))
             (await (wait-exit watcher))
             """);
         Assert.Equal(["one", "two"], Log);
@@ -478,8 +478,8 @@ public class LinkTests : IDisposable
     // ---- outside a process
 
     [Theory]
-    [InlineData("(link (spawn (async-lambda () nil)))", "link: not in a process")]
-    [InlineData("(monitor (spawn (async-lambda () nil)))", "monitor: not in a process")]
+    [InlineData("(link (spawn (fn-async [] nil)))", "link: not in a process")]
+    [InlineData("(monitor (spawn (fn-async [] nil)))", "monitor: not in a process")]
     [InlineData("(trap-exit true)", "trap-exit: not in a process")]
     [InlineData("(exit :done)", "exit: not in a process")]
     [InlineData("(link 5)", "link: expected a pid, got 5")]

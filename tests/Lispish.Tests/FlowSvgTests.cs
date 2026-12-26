@@ -56,7 +56,7 @@ public class FlowSvgTests
     public void ANodeHoverSaysWhatItDoesWhenItHasADocstring()
     {
         var svg = Svg("""
-            (define documented
+            (def documented
               (-> (flow/graph 'd)
                   (flow/append-node 'src (flow/node (flow/source (list 1)) '() {:id 'src :doc "Where the numbers come from."}))
                   (flow/append-node 'out (flow/node (flow/sink fn1) '(src) {:id 'out}))))

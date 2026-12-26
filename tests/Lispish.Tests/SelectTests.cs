@@ -22,33 +22,33 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task Alts_takes_from_the_channel_that_is_ready() =>
         Assert.Equal("(7 true)", await Run("""
-            (define a (chan 1)) (define b (chan 1))
+            (def a (chan 1)) (def b (chan 1))
             (offer! b 7)
-            (let (r (await (alts (list a b))))
+            (let [r (await (alts (list a b)))]
               (list (nth 0 r) (equals (nth 1 r) b)))
             """));
 
     [Fact]
     public async Task Alts_puts_to_the_channel_that_has_room() =>
         Assert.Equal("(true true 5)", await Run("""
-            (define a (chan)) (define b (chan 1))
-            (let (r (await (alts (list [a 4] [b 5]))))
+            (def a (chan)) (def b (chan 1))
+            (let [r (await (alts (list [a 4] [b 5])))]
               (list (nth 0 r) (equals (nth 1 r) b) (poll! b)))
             """));
 
     [Fact]
     public async Task Alts_waits_for_a_value_to_arrive() =>
         Assert.Equal("(:x true)", await Run("""
-            (define a (chan)) (define b (chan))
+            (def a (chan)) (def b (chan))
             (go (await (chan-take (timeout 20))) (>! b :x))
-            (let (r (await (alts (list a b))))
+            (let [r (await (alts (list a b)))]
               (list (nth 0 r) (equals (nth 1 r) b)))
             """));
 
     [Fact]
     public async Task Priority_picks_the_first_ready_operation() =>
         Assert.Equal("(:a)", await Run("""
-            (define a (chan 1)) (define b (chan 1))
+            (def a (chan 1)) (def b (chan 1))
             (offer! a :a) (offer! b :b)
             (list (nth 0 (await (alts (list a b) :priority true))))
             """));
@@ -56,12 +56,12 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task Without_priority_every_ready_operation_gets_chosen_sometimes() =>
         Assert.Equal("2", await Run("""
-            (define a (chan 1)) (define b (chan 1))
-            (define seen (atom #{}))
-            (doseq (i (range 200))
+            (def a (chan 1)) (def b (chan 1))
+            (def seen (atom #{}))
+            (doseq [i (range 200)]
               (offer! a :a) (offer! b :b)
-              (let (r (await (alts (list a b))))
-                (swap! seen (lambda (s) (conj s (nth 0 r))))
+              (let [r (await (alts (list a b)))]
+                (swap! seen (fn [s] (conj s (nth 0 r))))
                 (poll! a) (poll! b)))
             (count (deref seen))
             """));
@@ -69,22 +69,22 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task Default_is_given_when_nothing_is_ready() =>
         Assert.Equal("[:none :default]", await Run("""
-            (define a (chan))
+            (def a (chan))
             (await (alts (list a [a 1]) :default :none))
             """));
 
     [Fact]
     public async Task Default_is_not_used_when_something_is_ready() =>
         Assert.Equal("(1 true)", await Run("""
-            (define a (chan 1))
+            (def a (chan 1))
             (offer! a 1)
-            (let (r (await (alts (list a) :default :none))) (list (nth 0 r) (equals (nth 1 r) a)))
+            (let [r (await (alts (list a) :default :none))] (list (nth 0 r) (equals (nth 1 r) a)))
             """));
 
     [Fact]
     public async Task A_closed_channel_is_ready_and_gives_nil_to_a_take_and_false_to_a_put() =>
         Assert.Equal("(nil false)", await Run("""
-            (define a (chan)) (define b (chan))
+            (def a (chan)) (def b (chan))
             (close! a) (close! b)
             (list (nth 0 (await (alts (list a) :default :none)))
                   (nth 0 (await (alts (list [b 1]) :default :none))))
@@ -93,7 +93,7 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task A_channel_closed_with_an_error_throws_it_on_take() =>
         await Assert.ThrowsAnyAsync<Exception>(() => Run("""
-            (define a (chan))
+            (def a (chan))
             (close! a "boom")
             (await (alts (list a)))
             """));
@@ -110,17 +110,17 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task Two_selects_meet_on_a_rendezvous_channel() =>
         Assert.Equal("(:hello true)", await Run("""
-            (define c (chan)) (define other (chan))
-            (define taker (go (nth 0 (await (alts (list other c))))))
-            (define putter (go (nth 0 (await (alts (list [c :hello] other))))))
+            (def c (chan)) (def other (chan))
+            (def taker (go (nth 0 (await (alts (list other c))))))
+            (def putter (go (nth 0 (await (alts (list [c :hello] other))))))
             (list (await taker) (await putter))
             """));
 
     [Fact]
     public async Task Losers_are_withdrawn_so_nothing_stays_pending() =>
         Assert.Equal("(0 0 0 0 1000)", await Run("""
-            (define a (chan)) (define b (chan)) (define c (chan 1000))
-            (doseq (i (range 1000))
+            (def a (chan)) (def b (chan)) (def c (chan 1000))
+            (doseq [i (range 1000)]
               (offer! c i)
               (await (alts (list a b [a 1] [b 1] c))))
             (list (get (chan-info a) :pending-takes) (get (chan-info a) :pending-puts)
@@ -132,21 +132,21 @@ public class SelectTests : IDisposable
     public async Task Many_competing_selectors_each_take_a_value_exactly_once()
     {
         var result = await Run("""
-            (define a (chan)) (define b (chan))
-            (define out (chan 400))
-            (define workers
-              (apply list (map (lambda (n)
-                     (go (doseq (i (range 5))
-                           (let (r (await (alts (list a b))))
+            (def a (chan)) (def b (chan))
+            (def out (chan 400))
+            (def workers
+              (apply list (map (fn [n]
+                     (go (doseq [i (range 5)]
+                           (let [r (await (alts (list a b)))]
                              (>! out (nth 0 r))))))
                    (range 40))))
-            (define feeder
-              (go (doseq (i (range 200))
+            (def feeder
+              (go (doseq [i (range 200)]
                     (await (alts (list [a i] [b (+ i 1000)]))))))
             (await feeder)
-            (doseq (w workers) (await w))
-            (define got (atom '()))
-            (doseq (i (range 200)) (swap! got (lambda (l) (cons (poll! out) l))))
+            (doseq [w workers] (await w))
+            (def got (atom '()))
+            (doseq [i (range 200)] (swap! got (fn [l] (cons (poll! out) l))))
             (list (count (deref got)) (count (reduce conj #{} (deref got)))
                   (get (chan-info a) :pending-takes) (get (chan-info b) :pending-takes)
                   (get (chan-info a) :pending-puts) (get (chan-info b) :pending-puts))
@@ -170,9 +170,9 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task Alts_works_in_a_process() =>
         Assert.Equal("(:b)", await Run("""
-            (define a (chan)) (define b (chan)) (define out (chan 1))
-            (define worker (spawn (async-lambda ()
-                                    (>! out (nth 0 (await (alts (list a b))))))))
+            (def a (chan)) (def b (chan)) (def out (chan 1))
+            (def worker (spawn (fn-async []
+                                 (>! out (nth 0 (await (alts (list a b))))))))
             (await (go (>! b :b)))
             (await (wait-exit worker))
             (list (poll! out))
@@ -183,7 +183,7 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task Select_runs_the_clause_of_the_channel_that_gives_a_value() =>
         Assert.Equal("(:from-b 5)", await Run("""
-            (define a (chan 1)) (define b (chan 1))
+            (def a (chan 1)) (def b (chan 1))
             (offer! b 5)
             (await (go (select ((<! a) v (list :from-a v))
                                ((<! b) v (list :from-b v)))))
@@ -192,16 +192,16 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task Select_binds_the_channel_as_well_when_the_binding_is_a_pair() =>
         Assert.Equal("(5 true)", await Run("""
-            (define a (chan 1)) (define b (chan 1))
+            (def a (chan 1)) (def b (chan 1))
             (offer! b 5)
-            (await (go (select ((<! a) (v ch) (list v (equals ch a)))
-                               ((<! b) (v ch) (list v (equals ch b))))))
+            (await (go (select ((<! a) [v ch] (list v (equals ch a)))
+                               ((<! b) [v ch] (list v (equals ch b))))))
             """));
 
     [Fact]
     public async Task A_bare_channel_expression_is_a_take() =>
         Assert.Equal("9", await Run("""
-            (define a (chan 1))
+            (def a (chan 1))
             (offer! a 9)
             (await (go (select (a v v))))
             """));
@@ -209,7 +209,7 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task A_put_clause_binds_whether_it_was_accepted() =>
         Assert.Equal("(:put true 3)", await Run("""
-            (define a (chan)) (define b (chan 1))
+            (def a (chan)) (def b (chan 1))
             (await (go (select ((<! a) v (list :take v))
                                ((>! b 3) ok (list :put ok (poll! b))))))
             """));
@@ -217,21 +217,21 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task A_put_to_a_closed_channel_is_false() =>
         Assert.Equal("false", await Run("""
-            (define b (chan)) (close! b)
+            (def b (chan)) (close! b)
             (await (go (select ((>! b 3) ok ok))))
             """));
 
     [Fact]
     public async Task A_take_from_a_closed_channel_is_nil() =>
         Assert.Equal("(:closed)", await Run("""
-            (define a (chan)) (close! a)
+            (def a (chan)) (close! a)
             (list (await (go (select ((<! a) v (if (nil? v) :closed v))))))
             """));
 
     [Fact]
     public async Task A_timeout_clause_ends_the_wait() =>
         Assert.Equal(":timed-out", await Run("""
-            (define a (chan))
+            (def a (chan))
             (await (go (select ((<! a) v v)
                                ((timeout 20) _ :timed-out))))
             """));
@@ -239,7 +239,7 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task The_default_clause_runs_when_nothing_is_ready() =>
         Assert.Equal("(:nothing :value)", await Run("""
-            (define a (chan 1))
+            (def a (chan 1))
             (list (await (go (select ((<! a) v v) (:default :nothing))))
                   (do (offer! a :value) (await (go (select ((<! a) v v) (:default :nothing))))))
             """));
@@ -247,39 +247,39 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task Priority_prefers_the_earlier_clause() =>
         Assert.Equal("(:a :a :a :a :a)", await Run("""
-            (define a (chan 5)) (define b (chan 5))
-            (doseq (i (range 5)) (offer! a :a) (offer! b :b))
-            (define got (atom '()))
-            (doseq (i (range 5))
-              (let (v (await (go (select :priority ((<! a) v v) ((<! b) v v)))))
-                (swap! got (lambda (l) (cons v l)))))
+            (def a (chan 5)) (def b (chan 5))
+            (doseq [i (range 5)] (offer! a :a) (offer! b :b))
+            (def got (atom '()))
+            (doseq [i (range 5)]
+              (let [v (await (go (select :priority ((<! a) v v) ((<! b) v v))))]
+                (swap! got (fn [l] (cons v l)))))
             (deref got)
             """));
 
     [Fact]
     public async Task Select_waits_for_both_sides_of_a_rendezvous_to_meet() =>
         Assert.Equal("(:sent :hello)", await Run("""
-            (define c (chan)) (define idle (chan))
-            (define sender (go (select ((>! c :hello) ok (if ok :sent :refused))
-                                       ((<! idle) v :idle))))
-            (define receiver (go (select ((<! c) v v) ((<! idle) v :idle))))
+            (def c (chan)) (def idle (chan))
+            (def sender (go (select ((>! c :hello) ok (if ok :sent :refused))
+                                    ((<! idle) v :idle))))
+            (def receiver (go (select ((<! c) v v) ((<! idle) v :idle))))
             (list (await sender) (await receiver))
             """));
 
     [Fact]
     public async Task A_channel_closed_with_an_error_throws_it_in_select() =>
         await Assert.ThrowsAnyAsync<Exception>(() => Run("""
-            (define a (chan)) (close! a "boom")
+            (def a (chan)) (close! a "boom")
             (await (go (select ((<! a) v v))))
             """));
 
     [Fact]
     public async Task Select_works_in_a_process_and_clause_bodies_can_await() =>
         Assert.Equal("(:got 1 :after)", await Run("""
-            (define a (chan)) (define out (chan 1))
-            (define worker (spawn (async-lambda ()
-                                    (select ((<! a) v
-                                             (>! out (list :got v (await (go :after))))))))) 
+            (def a (chan)) (def out (chan 1))
+            (def worker (spawn (fn-async []
+                                 (select ((<! a) v
+                                          (>! out (list :got v (await (go :after))))))))) 
             (await (go (>! a 1)))
             (await (wait-exit worker))
             (poll! out)

@@ -26,7 +26,7 @@ public sealed class ProjectTests : IDisposable
     {
         var errors = new StringWriter();
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define log (new System.Text.StringBuilder)) (define (say x) (.Append log x))");
+        evaluator.EvalAll("(def log (new System.Text.StringBuilder)) (defn say [x] (.Append log x))");
         var code = Script.Run(Path.Combine(_folder.Path, path), args, errors, evaluator);
         return (code, ((StringValue)evaluator.EvalAll("(.ToString log)")).Value, errors.ToString().ReplaceLineEndings("\n"));
     }
@@ -43,7 +43,7 @@ public sealed class ProjectTests : IDisposable
     [Fact]
     public void The_arguments_are_passed_on()
     {
-        Write(Project(Today), "(doseq (a *args*) (say a))");
+        Write(Project(Today), "(doseq [a *args*] (say a))");
         Assert.Equal((0, "xy", ""), Run("", "x", "y"));
     }
 
@@ -165,7 +165,7 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(define x 1)")]
+    [InlineData("(def x 1)")]
     [InlineData("(project (:lispish \"0.1\"))")]
     [InlineData("(project a \"b\")")]
     [InlineData("(project a (:lispish))")]

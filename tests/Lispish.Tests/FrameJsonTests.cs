@@ -32,8 +32,8 @@ public class FrameJsonTests
     [Theory]
     [InlineData("""(list {:b "x" :a 1} {:a 2})""", "a,b\n1,x\n2,\n")]
     [InlineData("""[[:b :a] ["x" 1]]""", "b,a\nx,1\n")]
-    [InlineData("""{:columns #("b" "a") :rows #(#("x" 1))}""", "b,a\nx,1\n")]
-    [InlineData("""{:b #("x") :a '(1)}""", "a,b\n1,x\n")]
+    [InlineData("""{:columns ["b" "a"] :rows [["x" 1]]}""", "b,a\nx,1\n")]
+    [InlineData("""{:b ["x"] :a '(1)}""", "a,b\n1,x\n")]
     public void DataOfTheSameShapesIsRead(string data, string csv) => Assert.Equal(csv, Csv($"(f/parse-json {data})"));
 
     [Fact]
@@ -107,9 +107,9 @@ public class FrameJsonTests
     public void AFrameComesBackFromItsJson(string shape)
     {
         var source = $$"""
-            (define one (f/columns :i [1 nil -3] :d [1.0 0.1 nil] :s ["007" "" nil] :b [true false nil]
-                                   :day (list (new System.DateOnly 2026 12 24) nil nil)))
-            (define two (f/parse-json (f/to-json one :shape {{shape}}) :types {:day :date}))
+            (def one (f/columns :i [1 nil -3] :d [1.0 0.1 nil] :s ["007" "" nil] :b [true false nil]
+                                :day (list (new System.DateOnly 2026 12 24) nil nil)))
+            (def two (f/parse-json (f/to-json one :shape {{shape}}) :types {:day :date}))
 
             """;
         Assert.Equal(Eval(source + "(map identity (f/schema one))"), Eval(source + "(map identity (f/schema two))"));

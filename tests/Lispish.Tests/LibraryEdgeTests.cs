@@ -56,9 +56,9 @@ public class LibraryEdgeTests
     [InlineData("(dec \"a\")", "\"a\"", "dec")]
     [InlineData("(pos? nil)", "nil", "pos?")]
     [InlineData("(neg? nil)", "nil", "neg?")]
-    [InlineData("(doseq (x 5) x)", "5", "doseq")]
-    [InlineData("(define-async (f) (doseq (x 5) (await (go x))))\n(await (f))", "5", "doseq")]
-    [InlineData("(dotimes (i \"a\") i)", "\"a\"", "dotimes")]
+    [InlineData("(doseq [x 5] x)", "5", "doseq")]
+    [InlineData("(defn-async f [] (doseq [x 5] (await (go x))))\n(await (f))", "5", "doseq")]
+    [InlineData("(dotimes [i \"a\"] i)", "\"a\"", "dotimes")]
     public void Blames_the_argument_in_the_name_that_was_written(string source, string underlined, string name)
     {
         var (at, shown, error) = Fail(source);
@@ -79,7 +79,7 @@ public class LibraryEdgeTests
     [Fact]
     public void A_concat_is_checked_before_any_of_it_is_read()
     {
-        var (at, _, _) = Fail("(define c (concat (range) 5))");
+        var (at, _, _) = Fail("(def c (concat (range) 5))");
 
         Assert.Equal("5", at);
     }
@@ -123,21 +123,21 @@ public class LibraryProcessEdgeTests : IDisposable
     [InlineData("(call 5 :x)", "5", "call: expected a pid or a registered name")]
     [InlineData("(tell 5 :x)", "5", "tell: expected a pid or a registered name")]
     [InlineData("(call :s :x \"5\")", "\"5\"", "call: expected a number of milliseconds")]
-    [InlineData("(define p (spawn (async-lambda () (await (call 5 :x)))))", "5", "call: ")]
-    [InlineData("(define p (spawn (async-lambda () (receive :a 1 (after \"5\" 2)))))", "\"5\"", "receive: after")]
-    [InlineData("(define s (spawn supervisor :one-for-one (list 5)))", "(list 5)", "supervisor: a child is made with")]
-    [InlineData("(define s (spawn supervisor :one-for-one 5))", "5", "supervisor: expected a list of child specs")]
-    [InlineData("(define s (spawn supervisor :one-for-onee (list)))", ":one-for-onee", "supervisor: the strategy")]
-    [InlineData("(define s (spawn supervisor :one-for-one (list) :max-restart 1))", ":max-restart", "unknown option")]
-    [InlineData("(define s (spawn supervisor :one-for-one (list) :max-restarts -1))", "-1", "supervisor: :max-restarts")]
-    [InlineData("(defserver s (init () 1) (tell :go n (reply 1 n)))", "(reply 1 n)", "no caller to reply to")]
-    [InlineData("(defserver s (init () 1) (tell :go n (if true (reply 1 n) (noreply n))))\n(tell (spawn s) :go)", "s", "no caller to reply to")]
-    [InlineData("(defserver s (init () 1) (call :get n (reply n n)))\n(define-async (f) (await (call (spawn s) :gett 2000)))\n(await (f))", "s", "no call clause fits :gett")]
+    [InlineData("(def p (spawn (fn-async [] (await (call 5 :x)))))", "5", "call: ")]
+    [InlineData("(def p (spawn (fn-async [] (receive :a 1 (after \"5\" 2)))))", "\"5\"", "receive: after")]
+    [InlineData("(def s (spawn supervisor :one-for-one (list 5)))", "(list 5)", "supervisor: a child is made with")]
+    [InlineData("(def s (spawn supervisor :one-for-one 5))", "5", "supervisor: expected a list of child specs")]
+    [InlineData("(def s (spawn supervisor :one-for-onee (list)))", ":one-for-onee", "supervisor: the strategy")]
+    [InlineData("(def s (spawn supervisor :one-for-one (list) :max-restart 1))", ":max-restart", "unknown option")]
+    [InlineData("(def s (spawn supervisor :one-for-one (list) :max-restarts -1))", "-1", "supervisor: :max-restarts")]
+    [InlineData("(defserver s (init [] 1) (tell :go n (reply 1 n)))", "(reply 1 n)", "no caller to reply to")]
+    [InlineData("(defserver s (init [] 1) (tell :go n (if true (reply 1 n) (noreply n))))\n(tell (spawn s) :go)", "s", "no caller to reply to")]
+    [InlineData("(defserver s (init [] 1) (call :get n (reply n n)))\n(defn-async f [] (await (call (spawn s) :gett 2000)))\n(await (f))", "s", "no call clause fits :gett")]
     [InlineData("(select :default)", ":default", "select: a clause is")]
-    [InlineData("(define ch (chan))\n(select (<! ch) x x)", "(<! ch)", "select: a clause is")]
-    [InlineData("(define ch (chan))\n(select (<! ch))", "(<! ch)", "select: a clause is")]
-    [InlineData("(define ch (chan))\n(select ((<! ch) 5 1))", "5", "select: ")]
-    [InlineData("(define ch (chan))\n(select ((>! ch) x 1))", "(>! ch)", "select: ")]
+    [InlineData("(def ch (chan))\n(select (<! ch) x x)", "(<! ch)", "select: a clause is")]
+    [InlineData("(def ch (chan))\n(select (<! ch))", "(<! ch)", "select: a clause is")]
+    [InlineData("(def ch (chan))\n(select ((<! ch) 5 1))", "5", "select: ")]
+    [InlineData("(def ch (chan))\n(select ((>! ch) x 1))", "(>! ch)", "select: ")]
     [InlineData("(select ((chan) x 1) :priority)", ":priority", "select: ")]
     [InlineData("(select (:default 1) (:default 2))", "(:default 2)", "select: ")]
     [InlineData("(ch/map 5 (to-chan (list 1)))", "5", "ch/map: expected a function")]
@@ -163,8 +163,8 @@ public class LibraryProcessEdgeTests : IDisposable
     [Fact]
     public void A_message_that_no_clause_fits_lists_what_the_clauses_take()
     {
-        var (_, shown) = Fail("(defserver s (init () 1) (call :get n (reply n n)))\n" +
-            "(define-async (f) (await (call (spawn s) :gett)))\n(await (f))");
+        var (_, shown) = Fail("(defserver s (init [] 1) (call :get n (reply n n)))\n" +
+            "(defn-async f [] (await (call (spawn s) :gett)))\n(await (f))");
 
         Assert.Contains("Did you mean :get? The call clauses take :get.", shown);
     }

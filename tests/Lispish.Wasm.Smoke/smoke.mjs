@@ -23,7 +23,7 @@ const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 const tests = {
     async 'the brackets that unfinished code is missing are given'() {
-        assert.equal(lispish.Closers('(define (f x) (+ x 1\n(g)', 19), '))');
+        assert.equal(lispish.Closers('(defn f [x] (+ x 1\n(g)', 19), '))');
         assert.equal(lispish.Closers('(a)', 3), '');
         assert.deepEqual(JSON.parse(lispish.ApplyParinfer('indent', '', '(a (b', 5, -1)), { text: '(a (b))', cursor: 5, success: true });
         assert.equal(lispish.ParinferIndent('(defn f', 7), '  ');
@@ -31,28 +31,28 @@ const tests = {
     },
     async 'an error that can be put right says how, with the whole source put right'() {
         const seen = [];
-        await lispish.RunAsync('(define total 1)\n(+ totl 1)', 0, (kind, text, shape) => seen.push([kind, shape]));
+        await lispish.RunAsync('(def total 1)\n(+ totl 1)', 0, (kind, text, shape) => seen.push([kind, shape]));
         const [kind, shape] = seen.at(-1);
         assert.equal(kind, 'error');
-        assert.deepEqual(JSON.parse(shape).fixes, [{ title: 'Did you mean total?', source: '(define total 1)\n(+ total 1)' }]);
+        assert.deepEqual(JSON.parse(shape).fixes, [{ title: 'Did you mean total?', source: '(def total 1)\n(+ total 1)' }]);
     },
     async 'code that never ends is stopped at the limit of steps, and what follows is run'() {
         const output = await collect((code, shown) => lispish.RunAsync(code, 100_000, shown),
-            '(define (spin n) (spin (+ n 1))) (spin 0)');
+            '(defn spin [n] (spin (+ n 1))) (spin 0)');
         assert.equal(output.at(-1)[0], 'error');
         assert.match(output.at(-1)[1], /^Stopped: this took more than 100000 steps/);
         assert.deepEqual(await once('(+ 1 2)'), [['value', '3']]);
     },
 
     async 'the types of System.Threading.Channels are found, as the page on channels and .NET uses them'() {
-        assert.deepEqual(await once(`(define sink (System.Threading.Channels.Channel:CreateUnbounded<System.Int32>))
+        assert.deepEqual(await once(`(def sink (System.Threading.Channels.Channel:CreateUnbounded<System.Int32>))
             (await (to-writer (to-chan '(1 2 3)) (.Writer sink)))
             (.Count (.Reader sink))`).then(o => o.at(-1)), ['value', '3']);
     },
     async 'a fresh run prints and returns values'() {
         assert.deepEqual(await once('(System.Console:WriteLine "hi") (+ 1 2)'),
             [['printed', 'hi\n'], ['value', 'nil'], ['value', '3']]);
-        await once('(define x 1)');
+        await once('(def x 1)');
         assert.equal((await once('x'))[0][0], 'error');
     },
     async 'a go block that fails with nothing looking at it is told of'() {
@@ -72,9 +72,9 @@ const tests = {
         assert.deepEqual(await once('1'), [['value', '1']]);
     },
     async 'the REPL keeps what was defined until it is reset'() {
-        await repl('(define y 41)');
+        await repl('(def y 41)');
         assert.deepEqual(await repl('(+ y 1)'), [['value', '42']]);
-        await repl(`(System.IO.File:WriteAllText "shapes.lsp" "(module shapes (export)) (define secret 42)")`);
+        await repl(`(System.IO.File:WriteAllText "shapes.lsp" "(module shapes (export)) (def secret 42)")`);
         await repl('(require "shapes.lsp") (in-module shapes)');
         assert.equal(lispish.ReplModuleName(), 'shapes');
         lispish.ReplReset();
@@ -89,8 +89,8 @@ const tests = {
         const output = await once(`
             (defclass Greeter
               (property Name System.String)
-              (constructor (this (name System.String)) (set! (.Name this) name))
-              (method Greet (this) System.String (System.String:Concat "Hello " (.Name this))))
+              (constructor [this (name System.String)] (set! (.Name this) name))
+              (method Greet [this] System.String (System.String:Concat "Hello " (.Name this))))
             (.Greet (new Greeter "Ada"))`);
         assert.deepEqual(output.at(-1), ['value', '"Hello Ada"']);
     },
@@ -103,9 +103,9 @@ const tests = {
     },
     async 'processes run on the browser\'s one thread'() {
         const output = await once(`
-            (define server (spawn (async-lambda ()
+            (def server (spawn (fn-async []
                                     (receive (list :ping from) (send from :pong)))))
-            (define client (spawn (async-lambda ()
+            (def client (spawn (fn-async []
                                     (send server (list :ping (self)))
                                     (receive :pong (System.Console:WriteLine "pong")))))
             (await (wait-exit client))`);
@@ -115,19 +115,19 @@ const tests = {
     async 'servers and supervisors run in the browser'() {
         const output = await once(`
             (defserver counter
-              (init (n) n)
+              (init [n] n)
               (call :get n (reply n n))
               (tell :bump n (noreply (+ n 1))))
-            (define-async (worker) (receive :never nil))
-            (define me (spawn (async-lambda ()
-                                (let (sup (spawn supervisor :one-for-one (list (child :c counter 5))))
+            (defn-async worker [] (receive :never nil))
+            (def me (spawn (fn-async []
+                                (let [sup (spawn supervisor :one-for-one (list (child :c counter 5)))]
                                   (await (System.Threading.Tasks.Task:Delay 50))
-                                  (let (c (second (first (await (call sup :which-children)))))
+                                  (let [c (second (first (await (call sup :which-children))))]
                                     (tell c :bump)
                                     (System.Console:WriteLine (str "n=" (await (call c :get))))
                                     (exit c :boom)
                                     (await (System.Threading.Tasks.Task:Delay 50))
-                                    (let (c2 (second (first (await (call sup :which-children)))))
+                                    (let [c2 (second (first (await (call sup :which-children))))]
                                       (System.Console:WriteLine (str "again n=" (await (call c2 :get)))))
                                     (exit sup :shutdown))))))
             (await (wait-exit me))`);
@@ -141,16 +141,16 @@ const tests = {
     },
     async 'output of what is not awaited still arrives'() {
         const output = await once(`
-            (define-async (later)
+            (defn-async later []
               (await (System.Threading.Tasks.Task:Delay 20))
               (System.Console:WriteLine "later"))
-            (define task (later))`);
+            (def task (later))`);
         await sleep(200);
         assert.ok(output.some(([, text]) => text === 'later\n'), JSON.stringify(output));
     },
     async 'recursion that is too deep says the stack is full'() {
         const [[kind, text]] = (await once(
-            '(define (sum n) (if (= n 0) 0 (+ n (sum (- n 1))))) (sum 100000)')).slice(-1);
+            '(defn sum [n] (if (= n 0) 0 (+ n (sum (- n 1))))) (sum 100000)')).slice(-1);
         assert.equal(kind, 'error');
         assert.match(text, /The stack is full after \d+ nested calls/);
         assert.deepEqual(await once('(+ 1 1)'), [['value', '2']]);
@@ -180,9 +180,9 @@ const tests = {
     async 'data frames are read and written, to text and to files kept in memory'() {
         const output = await once(`
             (require lispish.frames :as f)
-            (define df (f/parse-html "<table><tr><th>a &amp; b<th>code<tr><td>1.5<td>007</table>"))
-            (map (lambda (name) (f/write df name) (f/to-csv (f/read name)))
-                 #("x.csv" "x.tsv" "x.md" "x.html" "x.json"))
+            (def df (f/parse-html "<table><tr><th>a &amp; b<th>code<tr><td>1.5<td>007</table>"))
+            (map (fn [name] (f/write df name) (f/to-csv (f/read name)))
+                 ["x.csv" "x.tsv" "x.md" "x.html" "x.json"])
             (f/to-json (f/parse-markdown (f/to-markdown df)))`);
         assert.deepEqual(output.filter(([kind]) => kind === 'error'), []);
         assert.equal(output.at(-1)[1], JSON.stringify('[{"a & b":1.5,"code":"007"}]'));
@@ -191,7 +191,7 @@ const tests = {
     async 'data frames are filtered, added to and sorted'() {
         const output = await once(`
             (require lispish.frames :as f)
-            (-> (f/columns :fruit #("pear" "apple" "fig") :units #(3 12 0) :price #(0.75M 0.50M 0.20M))
+            (-> (f/columns :fruit ["pear" "apple" "fig"] :units [3 12 0] :price [0.75M 0.50M 0.20M])
                 (f/where (> :units 0))
                 (f/with :label (str (.ToUpper :fruit) " " (* :units :price)))
                 (f/sort-by :fruit)
@@ -202,8 +202,8 @@ const tests = {
     async 'data frames are grouped, joined and reshaped'() {
         const output = await once(`
             (require lispish.frames :as f)
-            (define sales (f/columns :fruit #("fig" "fig" "plum") :quarter #("q1" "q2" "q2") :sold #(1.50M 2M 3M)))
-            (define totals (f/agg (f/group-by sales :fruit) :sold (sum :sold) :mid (median :sold)))
+            (def sales (f/columns :fruit ["fig" "fig" "plum"] :quarter ["q1" "q2" "q2"] :sold [1.50M 2M 3M]))
+            (def totals (f/agg (f/group-by sales :fruit) :sold (sum :sold) :mid (median :sold)))
             (f/to-json (f/join totals (f/pivot-wider sales :names-from :quarter :values-from :sold) :on :fruit))`);
         assert.deepEqual(output.filter(([kind]) => kind === 'error'), []);
         assert.match(output.at(-1)[1], /fig.*3\.50.*plum/);
@@ -223,11 +223,11 @@ const tests = {
         assert.equal(lispish.Format('(when', 60), null);
     },
     async 'the repl completes what it has defined'() {
-        await repl('(define smoke-completion-name 1)');
+        await repl('(def smoke-completion-name 1)');
         assert.deepEqual(JSON.parse(lispish.Complete('(smoke-comp', 11, false)), { start: 1, items: ['smoke-completion-name'], details: ['value'], kinds: ['value'] });
     },
     async 'the repl completes what a docstring says'() {
-        await repl('(define (smoke-documented x) "Says it.\\nMore." x)');
+        await repl('(defn smoke-documented [x] "Says it.\\nMore." x)');
         assert.deepEqual(JSON.parse(lispish.Complete('(smoke-doc', 10, false)), { start: 1, items: ['smoke-documented'], details: ['(smoke-documented x) - Says it.'], kinds: ['function'] });
         assert.match(JSON.parse(lispish.Complete('(filte', 6, false)).details[0], /^\(filter pred coll\) - /);
     },

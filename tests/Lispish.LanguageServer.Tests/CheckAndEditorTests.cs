@@ -7,20 +7,20 @@ public class CheckAndEditorTests
 {
     private const string Shapes = """
         (module shapes (export area unit double))
-        (define (area w h) (* w h))
-        (define unit 1)
-        (defmacro double (x) `(+ ,x ,x))
+        (defn area [w h] (* w h))
+        (def unit 1)
+        (defmacro double [x] `(+ ~x ~x))
         """;
 
     private const string App = """
         (require shapes :refer (area unit double) :as s)
-        (define v 1)
+        (def v 1)
         (area unit)
         (s/area 1 2 3)
         (double 1 2)
         (if)
-        (define 1 2)
-        (define (f) (await (task-delay 1)))
+        (def 1 2)
+        (defn f [] (await (task-delay 1)))
         (nowhere v)
         (first 1 2)
         (s/missing)
@@ -35,7 +35,7 @@ public class CheckAndEditorTests
         ("app.lsp", App));
 
     [Fact]
-    public void OfTextThatDoesNotRead() => Same(("app.lsp", "(define (f x)\n  (+ x 1)\n(f 1)"));
+    public void OfTextThatDoesNotRead() => Same(("app.lsp", "(defn f [x]\n  (+ x 1)\n(f 1)"));
 
     // check reads a project file and does not look through it, so the editor has nothing to say of a good one.
     [Fact]

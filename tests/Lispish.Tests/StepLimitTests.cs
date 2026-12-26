@@ -11,7 +11,7 @@ public class StepLimitTests : IDisposable
         foreach (var evaluator in _made) evaluator.Dispose();
     }
 
-    private const string Forever = "(define (spin n) (spin (+ n 1)))";
+    private const string Forever = "(defn spin [n] (spin (+ n 1)))";
 
     private Evaluator Limited(long steps)
     {
@@ -32,7 +32,7 @@ public class StepLimitTests : IDisposable
     public void WithNoLimit_ACountedLoopRunsToTheEnd()
     {
         using var evaluator = new Evaluator();
-        Assert.Equal("100000", Eval(evaluator, "(define (count n) (if (< n 100000) (count (+ n 1)) n)) (count 0)").ToSyntax());
+        Assert.Equal("100000", Eval(evaluator, "(defn count [n] (if (< n 100000) (count (+ n 1)) n)) (count 0)").ToSyntax());
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class StepLimitTests : IDisposable
     public async Task ALoopWithAnAwaitInIt_StopsAtTheLimitToo()
     {
         var evaluator = Limited(10_000);
-        Eval(evaluator, "(define-async (spin n) (await System.Threading.Tasks.Task:CompletedTask) (await (spin (+ n 1))))");
+        Eval(evaluator, "(defn-async spin [n] (await System.Threading.Tasks.Task:CompletedTask) (await (spin (+ n 1))))");
         var spinning = Parser.ParseAll("(await (spin 0))")[0];
         var error = await Assert.ThrowsAnyAsync<Exception>(() => evaluator.EvalAsync(spinning));
         Assert.True(StepLimitExceeded.IsIn(error));
@@ -66,7 +66,7 @@ public class StepLimitTests : IDisposable
     public void AFinallyStillRuns()
     {
         var evaluator = Limited(10_000);
-        Eval(evaluator, Forever + "(define seen (atom false))");
+        Eval(evaluator, Forever + "(def seen (atom false))");
         Assert.Throws<StepLimitExceeded>(() => Eval(evaluator, "(try (spin 0) (finally (reset! seen true)))"));
         Assert.Equal("true", Eval(evaluator, "(deref seen)").ToSyntax());
     }
@@ -75,14 +75,14 @@ public class StepLimitTests : IDisposable
     public void WorkThatFitsInTheLimit_IsNotStopped()
     {
         var evaluator = Limited(1_000_000);
-        Assert.Equal("1000", Eval(evaluator, "(define (count n) (if (< n 1000) (count (+ n 1)) n)) (count 0)").ToSyntax());
+        Assert.Equal("1000", Eval(evaluator, "(defn count [n] (if (< n 1000) (count (+ n 1)) n)) (count 0)").ToSyntax());
     }
 
     [Fact]
     public void EachCallToLimitSteps_StartsTheCountAgain()
     {
         var evaluator = Limited(5_000);
-        Eval(evaluator, "(define (count n) (if (< n 1000) (count (+ n 1)) n))");
+        Eval(evaluator, "(defn count [n] (if (< n 1000) (count (+ n 1)) n))");
         for (var i = 0; i < 10; i++)
         {
             evaluator.LimitSteps(5_000);
@@ -95,6 +95,6 @@ public class StepLimitTests : IDisposable
     {
         var evaluator = Limited(1_000);
         evaluator.LimitSteps(null);
-        Assert.Equal("5000", Eval(evaluator, "(define (count n) (if (< n 5000) (count (+ n 1)) n)) (count 0)").ToSyntax());
+        Assert.Equal("5000", Eval(evaluator, "(defn count [n] (if (< n 5000) (count (+ n 1)) n)) (count 0)").ToSyntax());
     }
 }

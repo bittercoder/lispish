@@ -14,13 +14,13 @@ public class ArrowLambdaTests
     }
 
     [Theory]
-    [InlineData("((=> x (* x 10)) 2)", "20")]
-    [InlineData("((=> (a b) (+ a b)) 1 2)", "3")]
-    [InlineData("((=> () 5))", "5")]
-    [InlineData("((=> (a & more) more) 1 2 3)", "(2 3)")]
-    [InlineData("((=> x (define y x) (+ y 1)) 1)", "2")] // more than one body form
-    [InlineData("(map (=> x (+ x 1)) '(1 2))", "(2 3)")]
-    [InlineData("(let (n 3) ((=> x (+ x n)) 1))", "4")]
-    [InlineData("(macroexpand-1 '(=> x x))", "(fn (x) x)")]
+    [InlineData("((fn [x] (* x 10)) 2)", "20")]
+    [InlineData("((fn [a b] (+ a b)) 1 2)", "3")]
+    [InlineData("((fn [] 5))", "5")]
+    [InlineData("((fn [a & more] more) 1 2 3)", "(2 3)")]
+    [InlineData("((fn [x] (def y x) (+ y 1)) 1)", "2")] // more than one body form
+    [InlineData("(map (fn [x] (+ x 1)) '(1 2))", "(2 3)")]
+    [InlineData("(let [n 3] ((fn [x] (+ x n)) 1))", "4")]
+    [InlineData("(macroexpand-1 '(fn [x] x))", "(fn [x] x)")]
     public void Works(string source, string expected) => Assert.Equal(expected, Eval(source));
 }

@@ -13,9 +13,9 @@ public class FixTests
     [Fact]
     public async Task AFixGivesTheWholeSourceWithTheChangeMade()
     {
-        var error = await Fails("; adds\n(define total 1)\n(+ totl 1)");
+        var error = await Fails("; adds\n(def total 1)\n(+ totl 1)");
         var fix = Assert.Single(error.Fixes);
-        Assert.Equal(new PlaygroundFix("Did you mean total?", "; adds\n(define total 1)\n(+ total 1)"), fix);
+        Assert.Equal(new PlaygroundFix("Did you mean total?", "; adds\n(def total 1)\n(+ total 1)"), fix);
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public class FixTests
         Assert.Equal("(+ 1 2)", Assert.Single((await Fails("(+ 1 2))")).Fixes).Source);
 
     [Fact]
-    public async Task AFixWithAPartToFillInIsNotOffered() => Assert.Empty((await Fails("(define (f n) (check-arg n false \"a name\" :fix \"<name>\")) (f 1)")).Fixes);
+    public async Task AFixWithAPartToFillInIsNotOffered() => Assert.Empty((await Fails("(defn f [n] (check-arg n false \"a name\" :fix \"<name>\")) (f 1)")).Fixes);
 
     [Fact]
     public async Task AnErrorWithoutAFixHasNone() => Assert.Empty((await Fails("(/ 1 0)")).Fixes);
@@ -34,7 +34,7 @@ public class FixTests
     {
         var output = new List<PlaygroundOutput>();
         var session = new PlaygroundSession(output.Add);
-        await session.RunAsync("(define n (atom 0))");
+        await session.RunAsync("(def n (atom 0))");
         await session.RunAsync("(swap! n inc) (prinln \"hi\")");
         var fix = Assert.Single(Assert.Single(output, o => o.Kind == OutputKind.Error).Fixes);
         Assert.Equal("(println \"hi\")", fix.Source);

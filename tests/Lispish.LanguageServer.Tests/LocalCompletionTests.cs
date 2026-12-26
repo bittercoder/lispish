@@ -29,51 +29,51 @@ public class LocalCompletionTests
     [Fact]
     public void AFunctionsParametersAreOfferedInItsBody()
     {
-        Assert.Equal(Variable, Complete("(define (area radius height) (* ra")["radius"]);
-        Assert.Contains("height", Complete("(define (area radius height) (* hei").Keys);
-        Assert.Contains("item", Complete("(lambda (acc item) (+ it").Keys);
-        Assert.Contains("rest", Complete("(define (f a & rest) (re").Keys);
-        Assert.Contains("typed", Complete("(define (f (typed Int32)) (ty").Keys);
+        Assert.Equal(Variable, Complete("(defn area [radius height] (* ra")["radius"]);
+        Assert.Contains("height", Complete("(defn area [radius height] (* hei").Keys);
+        Assert.Contains("item", Complete("(fn [acc item] (+ it").Keys);
+        Assert.Contains("rest", Complete("(defn f [a & rest] (re").Keys);
+        Assert.Contains("typed", Complete("(defn f [(typed Int32)] (ty").Keys);
     }
 
     [Fact]
     public void AParameterIsOfferedOnlyWhereItCanBeSeen()
     {
-        Assert.DoesNotContain("radius", Complete("(define (area radius) radius)\n(ra").Keys);
-        Assert.DoesNotContain("radius", Complete("(define (area radi|us) radius)").Keys); // the name being written is no parameter yet
-        Assert.DoesNotContain("radius", Complete("(define (area (ra").Keys);
+        Assert.DoesNotContain("radius", Complete("(defn area [radius] radius)\n(ra").Keys);
+        Assert.DoesNotContain("radius", Complete("(defn area [radi|us] radius)").Keys); // the name being written is no parameter yet
+        Assert.DoesNotContain("radius", Complete("(defn area [(ra").Keys);
     }
 
     [Fact]
     public void ALetsNamesAreOfferedAfterTheirValues()
     {
-        var items = Complete("(let (count 0 counter (cou");
+        var items = Complete("(let [count 0 counter (cou");
         Assert.Contains("count", items.Keys);
         Assert.DoesNotContain("counter", items.Keys); // its value is being written
-        Assert.Contains("counter", Complete("(let (count 0 counter 1) (cou").Keys);
-        Assert.DoesNotContain("counter", Complete("(let (count 0 counter 1) counter)\n(cou").Keys);
+        Assert.Contains("counter", Complete("(let [count 0 counter 1] (cou").Keys);
+        Assert.DoesNotContain("counter", Complete("(let [count 0 counter 1] counter)\n(cou").Keys);
     }
 
     [Fact]
     public void TheNamesOfLoopsAndClausesAreOffered()
     {
-        Assert.Contains("item", Complete("(doseq (item items) (print ite").Keys);
-        Assert.Contains("i", Complete("(dotimes (i 3) (print i").Keys);
-        Assert.Contains("found", Complete("(if-let (found (lookup 1)) (print fou").Keys);
+        Assert.Contains("item", Complete("(doseq [item items] (print ite").Keys);
+        Assert.Contains("i", Complete("(dotimes [i 3] (print i").Keys);
+        Assert.Contains("found", Complete("(if-let [found (lookup 1)] (print fou").Keys);
         Assert.Contains("ex", Complete("(try (work) (catch Exception ex (print e").Keys);
     }
 
     [Fact]
     public void ADefineInABodyIsOfferedThroughTheBody()
     {
-        Assert.Contains("helper", Complete("(define (outer) (define (helper) 1) (hel").Keys);
-        Assert.Contains("helper", Complete("(define (outer) (hel|p) (define helper 1))").Keys); // defines are hoisted
+        Assert.Contains("helper", Complete("(defn outer [] (defn helper [] 1) (hel").Keys);
+        Assert.Contains("helper", Complete("(defn outer [] (hel|p) (def helper 1))").Keys); // defines are hoisted
     }
 
     [Fact]
     public void ALocalShadowsAGlobalOfTheSameName()
     {
-        var items = Complete("(define (f map) (ma");
+        var items = Complete("(defn f [map] (ma");
         Assert.Equal(Variable, items["map"]);
         Assert.Contains("max", items.Keys);
     }
@@ -83,7 +83,7 @@ public class LocalCompletionTests
     {
         using var client = new TestClient();
         client.Initialize();
-        const string text = "(define max-width 1)\n(define (f maxi) (ma";
+        const string text = "(def max-width 1)\n(defn f [maxi] (ma";
         client.Open(Uri, text);
         var items = client.Request("textDocument/completion", new JsonObject
         {
@@ -116,15 +116,15 @@ public class MemberLocalCompletionTests
     }
 
     [Theory]
-    [InlineData("(defclass C (method Scale (this (factor double)) double (* fac|")]
-    [InlineData("(defclass C (static Make ((factor double)) C (fac|")]
-    [InlineData("(defclass C (constructor (this (factor double)) (fac|")]
-    [InlineData("(defclass C (property P int (get (this) (th|")]
-    [InlineData("(defclass C (property P int (set (this value) (val|")]
-    [InlineData("(defclass C (:implements System.IDisposable (Dispose (this factor) (fac|")]
-    [InlineData("(definterface I (Area (this factor) double (fac|")]
-    [InlineData("(extend Shape Drawable (draw (this factor) (fac|")]
-    [InlineData("(define o (reify (method Scale (this factor) double (fac|")]
+    [InlineData("(defclass C (method Scale [this (factor double)] double (* fac|")]
+    [InlineData("(defclass C (static Make [(factor double)] C (fac|")]
+    [InlineData("(defclass C (constructor [this (factor double)] (fac|")]
+    [InlineData("(defclass C (property P int (get [this] (th|")]
+    [InlineData("(defclass C (property P int (set [this value] (val|")]
+    [InlineData("(defclass C (:implements System.IDisposable (Dispose [this factor] (fac|")]
+    [InlineData("(definterface I (Area [this factor] double (fac|")]
+    [InlineData("(extend Shape Drawable (draw [this factor] (fac|")]
+    [InlineData("(def o (reify (method Scale [this factor] double (fac|")]
     public void AMembersParametersAreOfferedInItsBody(string text)
     {
         var typed = text[(text.LastIndexOf('(') + 1)..^1];

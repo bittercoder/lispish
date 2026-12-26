@@ -13,7 +13,7 @@ public static class ForRange
         Signature = "(for-range (name from to) [:by step] [body...] [(until test)] [(then result...)])",
         Doc = "Evaluates the body with name bound to each whole number from from up to, not including, to. "
             + "It stops early once the test of until is true, and gives the last result of then, or nil.",
-        Example = "(for-range (i 0 10) (print i))",
+        Example = "(for-range [i 0 10] (print i))",
         Parts =
         [
             FormPart.Group("range", FormPart.Binds("name"), FormPart.Value("from"), FormPart.Value("to")),

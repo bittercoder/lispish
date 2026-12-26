@@ -19,7 +19,7 @@ public class MailboxTests
     public void ALargeBacklogIsTakenInTimeThatGrowsWithItsSize()
     {
         using var evaluator = new Evaluator();
-        var any = evaluator.EvalAll("(lambda (m) m)");
+        var any = evaluator.EvalAll("(fn [m] m)");
         var mailbox = Filled(evaluator, 600_000);
 
         var time = Stopwatch.StartNew();
@@ -39,7 +39,7 @@ public class MailboxTests
         while (expected.Count > 50)
         {
             var next = expected[random.Next(expected.Count)];
-            Assert.Equal(next, Take(mailbox, evaluator.EvalAll($"(lambda (m) (if (= m {next}) m false))")));
+            Assert.Equal(next, Take(mailbox, evaluator.EvalAll($"(fn [m] (if (= m {next}) m false))")));
             expected.Remove(next);
             Assert.Equal(expected, mailbox.Snapshot().Select(m => ((IntValue)m).Value));
             Assert.Equal(expected.Count, mailbox.Count);

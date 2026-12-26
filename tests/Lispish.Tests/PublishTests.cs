@@ -26,7 +26,7 @@ public sealed class PublishTests : IDisposable
     {
         _folder.Write("app/project.lsp", $"(project app (:lispish \"{Today}\") (:main \"src/app.lsp\"))");
         _folder.Write("app/src/app.lsp", main);
-        _folder.Write("app/src/lib.lsp", "(define (answer) 7)");
+        _folder.Write("app/src/lib.lsp", "(defn answer [] 7)");
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class PublishTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(defendpoints E (get \"/a\" () int 1))\n(serve)")]
+    [InlineData("(defendpoints E (get \"/a\" [] int 1))\n(serve)")]
     [InlineData("(serve)")]
     [InlineData("(when true (serve))")]
     [InlineData("(require \"web.lsp\")")]
@@ -124,12 +124,12 @@ public sealed class PublishTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(define (serve) 1)\n(serve)")]
+    [InlineData("(defn serve [] 1)\n(serve)")]
     [InlineData("(require \"lib.lsp\")\n(quote (serve))")]
     // Names of the program's own that are only written as a call of the host would be.
-    [InlineData("(define (run serve) (serve))")]
-    [InlineData("(define (f service) service)\n(define g (lambda (serve service) 1))")]
-    [InlineData("(define (f) (let (serve 1 service 2) serve))")]
+    [InlineData("(defn run [serve] (serve))")]
+    [InlineData("(defn f [service] service)\n(def g (fn [serve service] 1))")]
+    [InlineData("(defn f [] (let [serve 1 service 2] serve))")]
     public void A_program_with_a_serve_of_its_own_is_not_a_web_program(string main)
     {
         Project(main);
@@ -196,7 +196,7 @@ public sealed class PublishTests : IDisposable
         var workspace = new Lispish.LanguageServer.Workspace();
         workspace.AddFolder(new Uri(At("app")).AbsoluteUri);
         var uri = new Uri(At("app/dist/src/app.lsp")).AbsoluteUri;
-        workspace.SetOpen(uri, "(define x 1)");
+        workspace.SetOpen(uri, "(def x 1)");
 
         workspace.Close(uri);
 
@@ -224,7 +224,7 @@ public sealed class PublishTests : IDisposable
     {
         Project("(require \"lib.lsp\")");
         Assert.Equal(0, Publish("app/dist").Code);
-        const string Untidy = "(define   x 1)";
+        const string Untidy = "(def   x 1)";
         string[] others = ["app/dist/src/app.lsp", "app/bin/a.lsp", "app/.hidden/a.lsp", "app/.#a.lsp"];
         foreach (var name in others) _folder.Write(name, Untidy);
         _folder.Write("app/src/lib.lsp", Untidy);
@@ -253,7 +253,7 @@ public sealed class PublishTests : IDisposable
     [Fact]
     public void Errors_that_check_finds_stop_it_and_nothing_is_written()
     {
-        Project("(define x 1");
+        Project("(def x 1");
 
         var (code, output, errors) = Publish("out");
 
@@ -266,7 +266,7 @@ public sealed class PublishTests : IDisposable
     [Fact]
     public void Warnings_are_shown_and_do_not_stop_it()
     {
-        Project("(require \"lib.lsp\")\n(define (f x) x)\n(f 1 2)");
+        Project("(require \"lib.lsp\")\n(defn f [x] x)\n(f 1 2)");
 
         var (code, _, errors) = Publish("out");
 
@@ -280,8 +280,8 @@ public sealed class PublishTests : IDisposable
     public void A_program_that_needs_a_file_that_is_not_published_is_refused(string main)
     {
         Project(main);
-        _folder.Write("shared.lsp", "(define shared 1)");
-        _folder.Write("app/tests/helper.lsp", "(define helper 1)");
+        _folder.Write("shared.lsp", "(def shared 1)");
+        _folder.Write("app/tests/helper.lsp", "(def helper 1)");
 
         var (code, _, errors) = Publish("out");
 

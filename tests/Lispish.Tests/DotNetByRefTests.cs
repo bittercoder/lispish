@@ -24,7 +24,7 @@ public class DotNetByRefTests
     [InlineData("(System.Int32:TryParse \"42\")", "(true 42)")]
     [InlineData("(System.Int32:TryParse \"x\")", "(false 0)")]
     [InlineData("(map System.Int32:TryParse '(\"1\" \"2\"))", "((true 1) (true 2))")]
-    [InlineData("(define d (new System.Collections.Generic.Dictionary<System.String,System.String>)) "
+    [InlineData("(def d (new System.Collections.Generic.Dictionary<System.String,System.String>)) "
         + "(set! (.Item d \"a\") \"b\") (list (.TryGetValue d \"a\") (.TryGetValue d \"z\"))",
         "((true \"b\") (false nil))")]
     [InlineData("(Lispish.Tests.ByRefFixture:Two 5)", "(6 7)")] // a void method gives only the outputs

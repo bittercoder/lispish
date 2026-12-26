@@ -15,24 +15,24 @@ public class DotNetEventTests
 {
     // The handler appends what it hears to a list.
     private const string Setup =
-        "(define f (new Lispish.Tests.EventFixture)) "
-        + "(define heard (new System.Collections.Generic.List<System.String>)) "
-        + "(define (hear sender words) (.Add heard words)) ";
+        "(def f (new Lispish.Tests.EventFixture)) "
+        + "(def heard (new System.Collections.Generic.List<System.String>)) "
+        + "(defn hear [sender words] (.Add heard words)) ";
 
-    private const string Heard = " (map (lambda (x) x) heard)";
+    private const string Heard = " (map (fn [x] x) heard)";
 
     [Theory]
     [InlineData("(add! (.Said f) hear) (.Say f \"a\")", "(\"a\")")]
     [InlineData("(add! (.Said f) hear) (add! (.Said f) hear) (.Say f \"a\")", "(\"a\" \"a\")")]
     [InlineData("(add! (.Said f) hear) (remove! (.Said f) hear) (.Say f \"a\")", "()")]
     [InlineData("(remove! (.Said f) hear) (.Say f \"a\")", "()")]
-    [InlineData("(add! (.Said f) (lambda (s w) (.Add heard (.ToUpper w)))) (.Say f \"a\")", "(\"A\")")]
+    [InlineData("(add! (.Said f) (fn [s w] (.Add heard (.ToUpper w)))) (.Say f \"a\")", "(\"A\")")]
     public void Subscribes(string source, string expected) =>
         Assert.Equal(expected, Eval(Setup + source + Heard));
 
     [Fact]
     public void Static_events() => Assert.Equal("(\"2\")", Eval(Setup
-        + "(define (count n) (.Add heard (.ToString n))) "
+        + "(defn count [n] (.Add heard (.ToString n))) "
         + "(add! Lispish.Tests.EventFixture:Shouted count) (Lispish.Tests.EventFixture:Shout 2) "
         + "(remove! Lispish.Tests.EventFixture:Shouted count) (Lispish.Tests.EventFixture:Shout 3)" + Heard));
 

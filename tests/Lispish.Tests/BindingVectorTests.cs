@@ -19,9 +19,9 @@ public class BindingVectorTests
     [InlineData("(def a (atom 0)) (dotimes [i 4] (swap! a + i)) @a", "6")]
     [InlineData("(dotimes [i 4 i] i)", "4")]
     [InlineData("(def c (chan 3)) (>! c 1) (close! c) (def a (atom 0)) (doseq-chan [x c] (swap! a + x)) @a", "1")]
-    [InlineData("(define-async (f) (let [x (await (System.Threading.Tasks.Task:FromResult 1))] x)) (.Result (f))", "1")]
-    [InlineData("(define-async (f) (using [r (new System.IO.StringReader \"a\")] (await (System.Threading.Tasks.Task:FromResult (.ReadLine r))))) (.Result (f))", "\"a\"")]
-    [InlineData("(define-async (f) (doseq [x [(await (System.Threading.Tasks.Task:FromResult 1))]] x)) (.Result (f))", "nil")]
+    [InlineData("(defn-async f [] (let [x (await (System.Threading.Tasks.Task:FromResult 1))] x)) (.Result (f))", "1")]
+    [InlineData("(defn-async f [] (using [r (new System.IO.StringReader \"a\")] (await (System.Threading.Tasks.Task:FromResult (.ReadLine r))))) (.Result (f))", "\"a\"")]
+    [InlineData("(defn-async f [] (doseq [x [(await (System.Threading.Tasks.Task:FromResult 1))]] x)) (.Result (f))", "nil")]
     public void BindingsMayBeAVector(string code, string result) => Assert.Equal(result, Eval(code));
 
     [Theory]
@@ -34,7 +34,7 @@ public class BindingVectorTests
     [InlineData("((=> [a b] (+ a b)) 1 2)", "3")]
     [InlineData("((=> x (+ x 1)) 1)", "2")]
     [InlineData("(.Result ((async-lambda [a] a) 4))", "4")]
-    [InlineData("(define-async (f) (await ((fn-async [a] a) 4))) (.Result (f))", "4")]
+    [InlineData("(defn-async f [] (await ((fn-async [a] a) 4))) (.Result (f))", "4")]
     public void ParametersMayBeAVector(string code, string result) => Assert.Equal(result, Eval(code));
 
     [Theory]
@@ -42,7 +42,7 @@ public class BindingVectorTests
     [InlineData("(defmacro bind [name value & body] `(let [~name ~value] ~@body)) (bind a 1 a)", "1")]
     [InlineData("(defmacro m [] 1) (let [m (fn [] 2)] (m))", "2")]
     [InlineData("(defmacro m [] 1) (macroexpand-all '(let [a (m)] a))", "(let [a 1] a)")]
-    [InlineData("(defmacro m [] 1) (define (f) (let [a (m)] a)) (f)", "1")]
+    [InlineData("(defmacro m [] 1) (defn f [] (let [a (m)] a)) (f)", "1")]
     public void VectorsWorkWithMacros(string code, string result) => Assert.Equal(result, Eval(code));
 
     [Theory]

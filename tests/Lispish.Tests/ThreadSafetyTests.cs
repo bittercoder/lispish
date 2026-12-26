@@ -55,7 +55,7 @@ public class ThreadSafetyTests
             Together(t =>
             {
                 for (var i = 0; i < 200; i++)
-                    Assert.Equal($"{i}", Eval(evaluator, $"(define x{t}-{i} {i}) x{t}-{i}").ToSyntax());
+                    Assert.Equal($"{i}", Eval(evaluator, $"(def x{t}-{i} {i}) x{t}-{i}").ToSyntax());
             });
             for (var t = 0; t < Threads; t++) Assert.Equal("199", Eval(evaluator, $"x{t}-199").ToSyntax());
         }
@@ -105,7 +105,7 @@ public class ThreadSafetyTests
             Together(t =>
             {
                 for (var i = 0; i < 100; i++)
-                    Eval(evaluator, $"(import System.Int32 :as I{t}-{i}) (defrecord R{t}-{i} (a)) "
+                    Eval(evaluator, $"(import System.Int32 :as I{t}-{i}) (defrecord R{t}-{i} [a]) "
                         + $"(cast I{t}-{i} 1) (R{t}-{i} 1)");
             });
         }
@@ -117,12 +117,12 @@ public class ThreadSafetyTests
         for (var round = 0; round < 20; round++)
         {
             using var evaluator = new Evaluator();
-            Eval(evaluator, "(defgeneric f (a)) (defmethod f (a) 0)");
+            Eval(evaluator, "(defgeneric f [a]) (defmethod f [a] 0)");
             Together(t =>
             {
                 for (var i = 0; i < 200; i++)
                 {
-                    if (t == 0) Eval(evaluator, $"(defrecord R{i} ()) (defmethod f ((a R{i})) {i})");
+                    if (t == 0) Eval(evaluator, $"(defrecord R{i} []) (defmethod f [(a R{i})] {i})");
                     else Assert.Equal("0", Eval(evaluator, "(f 1)").ToSyntax());
                 }
             });
@@ -137,8 +137,8 @@ public class ThreadSafetyTests
             using var evaluator = new Evaluator();
             Counter.Reset();
             Eval(evaluator,
-                "(define (from n) (lazy-seq (if (< n 200) (do (Lispish.Tests.Counter:Next) (cons n (from (+ n 1))))))) "
-                + "(define s (map (lambda (x) x) (from 0)))");
+                "(defn from [n] (lazy-seq (if (< n 200) (do (Lispish.Tests.Counter:Next) (cons n (from (+ n 1))))))) "
+                + "(def s (map (fn [x] x) (from 0)))");
             Together(_ => Assert.Equal("19900", Eval(evaluator, "(apply + s)").ToSyntax()));
             Assert.Equal(200, Counter.Count);
         }
@@ -160,7 +160,7 @@ public class ThreadSafetyTests
     public void Macros_can_be_expanded_at_once()
     {
         using var evaluator = new Evaluator();
-        Eval(evaluator, "(defmacro fail () `(/ 1 0))");
+        Eval(evaluator, "(defmacro fail [] `(/ 1 0))");
         Together(t =>
         {
             var source = new string('\n', t) + "(fail)";

@@ -27,7 +27,7 @@ public sealed class ScriptFolder : IDisposable
     {
         var errors = new StringWriter();
         using var evaluator = new Evaluator();
-        evaluator.Eval(Parser.Parse("(define log (new System.Text.StringBuilder))"));
+        evaluator.Eval(Parser.Parse("(def log (new System.Text.StringBuilder))"));
         var code = Script.Run(System.IO.Path.Combine(Path, file), args, errors, evaluator);
         return (code, evaluator.Eval(Parser.Parse("(.ToString log)")) is StringValue s ? s.Value : "", errors.ToString());
     }
@@ -38,7 +38,7 @@ public sealed class ScriptTests : IDisposable
     private readonly ScriptFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    private const string Setup = "(define (say x) (.Append log x))\n\n";
+    private const string Setup = "(defn say [x] (.Append log x))\n\n";
 
     private (int Code, string Log, string Errors) Run(string source, params string[] args)
     {
@@ -95,7 +95,7 @@ public sealed class ScriptTests : IDisposable
 
     [Fact]
     public void Gives_the_arguments_as_args() =>
-        Assert.Equal((0, "xy", ""), Run("(doseq (a *args*) (say a))", "x", "y"));
+        Assert.Equal((0, "xy", ""), Run("(doseq [a *args*] (say a))", "x", "y"));
 
     [Fact]
     public void A_first_line_starting_with_a_shebang_is_skipped()

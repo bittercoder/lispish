@@ -162,7 +162,7 @@ public sealed class FormatCommandTests : IDisposable
 
     [Fact]
     public void TheReplFormatsTheLastInput() =>
-        Assert.Contains("(define (f x)\n  x)\n", Repl("(define (f x)", "x)", "(fmt)"));
+        Assert.Contains("(defn f [x]\n  x)\n", Repl("(defn f [x]", "x)", "(fmt)"));
 
     [Fact]
     public void TheReplFormatsToAWidth() => Assert.Contains("(list 1\n      2)\n", Repl("(list 1 2)", "(fmt 7)"));

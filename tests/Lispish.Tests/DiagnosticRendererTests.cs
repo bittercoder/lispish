@@ -35,7 +35,7 @@ public class DiagnosticRendererTests
             Did you mean total?
 
                 (+ total 1)
-            """), Render("(define total 1)\n(+ totl 1)"));
+            """), Render("(def total 1)\n(+ totl 1)"));
 
     [Fact]
     public void A_whole_call_is_underlined() =>
@@ -110,11 +110,11 @@ public class DiagnosticRendererTests
     {
         using var limits = SourceStoreLimits.AsShipped();
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define (f) nope)");
+        evaluator.EvalAll("(defn f [] nope)");
         for (var i = 0; i < SourceStore.MaxEntries; i++) evaluator.EvalAll("1");
         Assert.Equal(Text("""
             error: Unbound symbol
-              ┌─ line 1, column 13
+              ┌─ line 1, column 12
 
             Nothing is named nope.
 
@@ -134,7 +134,7 @@ public class DiagnosticRendererTests
     [Fact]
     public void Every_part_of_a_diagnostic_is_laid_out()
     {
-        var source = new SourceText("a.lsp", "(define o 1)\n\n\n\n\n\n\n\n\n  (+ 100 x))");
+        var source = new SourceText("a.lsp", "(def o 1)\n\n\n\n\n\n\n\n\n  (+ 100 x))");
         var diagnostic = new Diagnostic("Type mismatch")
         {
             Source = source,
@@ -151,7 +151,7 @@ public class DiagnosticRendererTests
             error: Type mismatch
                ┌─ a.lsp:10:10
                │
-             1 │ (define o 1)
+             1 │ (def o 1)
                │         - made here
                ⋮
             10 │   (+ 100 x))

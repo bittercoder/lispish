@@ -39,11 +39,11 @@ public class QuickFixTests
     [Fact]
     public void AParseFixIsAnActionThatNamesItsDiagnostic()
     {
-        const string text = "(define m {:a 1))";
+        const string text = "(def m {:a 1))";
         var (diagnostics, actions) = Open(text);
         var action = Assert.Single(actions)!;
         Assert.Equal("Replace ) with }", (string?)action["title"]);
-        Assert.Equal("(define m {:a 1})", Apply(text, action));
+        Assert.Equal("(def m {:a 1})", Apply(text, action));
         Assert.Equal((string?)diagnostics[0]!["message"], (string?)action["diagnostics"]![0]!["message"]);
         Assert.False((bool?)action["isPreferred"] ?? false); // only a likely one
     }
@@ -51,7 +51,7 @@ public class QuickFixTests
     [Fact]
     public void OtherPlacesAreRelatedInformation()
     {
-        var (diagnostics, _) = Open("(define (f x)\n  (+ x 1)\n(define y 2)");
+        var (diagnostics, _) = Open("(defn f [x]\n  (+ x 1)\n(def y 2)");
         var related = Assert.Single(diagnostics[0]!["relatedInformation"]!.AsArray())!;
         Assert.Equal("a ) is probably missing here", (string?)related["message"]);
         Assert.Equal(Uri, (string?)related["location"]!["uri"]);
@@ -79,8 +79,8 @@ public class QuickFixTests
     }
 
     [Theory]
-    [InlineData("(define total 1)\n(print totl)", "undefined-symbol", "(define total 1)\n(print total)")]
-    [InlineData("(define (f count-of) (print count-fo))\n(f 1)", "undefined-symbol", "(define (f count-of) (print count-of))\n(f 1)")]
+    [InlineData("(def total 1)\n(print totl)", "undefined-symbol", "(def total 1)\n(print total)")]
+    [InlineData("(defn f [count-of] (print count-fo))\n(f 1)", "undefined-symbol", "(defn f [count-of] (print count-of))\n(f 1)")]
     [InlineData("(print (new System.StringBuilder))", "unknown-type", "(print (new System.Text.StringBuilder))")]
     [InlineData("(print (System.Math:Abz -1))", "unknown-member", "(print (System.Math:Abs -1))")]
     [InlineData("(flow f\n  (numbers (flow/source (ch/range 3)))\n  (out (flow/sink print) :in numbrs))", "flow-unbound-input",
@@ -96,12 +96,12 @@ public class QuickFixTests
     [Fact]
     public void AnUndefinedNameSaysWhatWasProbablyMeant() =>
         Assert.Equal("'totl' is not defined\nDid you mean total?",
-            Warned("(define total 1)\n(print totl)", "undefined-symbol").Message);
+            Warned("(def total 1)\n(print totl)", "undefined-symbol").Message);
 
     [Fact]
     public void ANameThatABuiltInModuleExportsOffersTheRequire()
     {
-        var (message, titles, fixedText) = Warned("(print (mapcar (lambda (x) x) (list 1)))", "undefined-symbol");
+        var (message, titles, fixedText) = Warned("(print (mapcar (fn [x] x) (list 1)))", "undefined-symbol");
         Assert.Contains("(require lispish.common-lisp :refer (mapcar))", titles[0]);
         Assert.StartsWith("(require lispish.common-lisp :refer (mapcar))\n(print", fixedText);
     }
@@ -137,10 +137,10 @@ public class QuickFixTests
 
     [Theory]
     [InlineData("(print (if 1 2 3 4))", "this is one more than if takes")]
-    [InlineData("(print (lambda x x))", "this is not a list of parameters")]
+    [InlineData("(print (fn x x))", "this is not a list of parameters")]
     [InlineData("(print (cond ((= 1 1) 2)))", "this test has no result")]
-    [InlineData("(define (f a a) a)\n(f 1 2)", "Duplicate parameter: a")]
-    [InlineData("(define (f) (await 5))\n(f)", "this waits, and the function around it cannot")]
+    [InlineData("(defn f [a a] a)\n(f 1 2)", "Duplicate parameter: a")]
+    [InlineData("(defn f [] (await 5))\n(f)", "this waits, and the function around it cannot")]
     [InlineData("(print (first 1 2))", "The function first takes 1 argument but is given 2")]
     [InlineData("(print (count))", "The function count takes 1 argument but is given 0")]
     [InlineData("(require lispish.frame :as f)", "require: there is no built-in module lispish.frame\nDid you mean lispish.frames?")]
@@ -152,17 +152,17 @@ public class QuickFixTests
     [InlineData("(flow f\n  {:a 1})", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
     [InlineData("(flow f\n  \"doc\" \"more\")", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
     [InlineData("(flow f\n  #(a (flow/source (range 3))))", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
-    [InlineData("(define-async (f) (receive))", "there is nothing to wait for")]
-    [InlineData("(define-async (f) (select))", "select has no operation here")]
+    [InlineData("(defn-async f [] (receive))", "there is nothing to wait for")]
+    [InlineData("(defn-async f [] (select))", "select has no operation here")]
     public void WhatFailsEveryTimeItRunsIsWarnedOf(string text, string message) =>
         // The message is the label, with the hint under it where there is one.
         Assert.StartsWith(message, Assert.Single(Messages(text)));
 
     [Theory]
-    [InlineData("(define-async (f) (await (delay-async 1)))\n(f)")]
-    [InlineData("(define (f) (async-lambda () (await (delay-async 1))))\n(f)")]
-    [InlineData("(define x '(if 1 2 3 4))\n(print x (count (list 1)) (first (list 1)))")]
-    [InlineData("(defmacro m (a) `(if ,a 1 2 3))\n(define (then) 1)\n(print (if true (then) 2))")]
+    [InlineData("(defn-async f [] (await (delay-async 1)))\n(f)")]
+    [InlineData("(defn f [] (fn-async [] (await (delay-async 1))))\n(f)")]
+    [InlineData("(def x '(if 1 2 3 4))\n(print x (count (list 1)) (first (list 1)))")]
+    [InlineData("(defmacro m [a] `(if ~a 1 2 3))\n(defn then [] 1)\n(print (if true (then) 2))")]
     public void CodeThatRunsIsNot(string text) => Assert.DoesNotContain(Messages(text), m => !m.Contains("never used"));
 
     [Fact]

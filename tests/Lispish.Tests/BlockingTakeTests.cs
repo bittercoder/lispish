@@ -13,8 +13,8 @@ public class BlockingTakeTests
     public void They_work_at_the_top_level_and_in_a_function_that_is_not_async()
     {
         Assert.Equal("(true 1)", Run("""
-            (define ch (chan 1))
-            (define (round-trip x) (list (>!! ch x) (<!! ch)))
+            (def ch (chan 1))
+            (defn round-trip [x] (list (>!! ch x) (<!! ch)))
             (round-trip 1)
             """));
     }
@@ -23,8 +23,8 @@ public class BlockingTakeTests
     public void They_wait_for_the_other_side()
     {
         Assert.Equal("2", Run("""
-            (define in (chan))
-            (define out (chan))
+            (def in (chan))
+            (def out (chan))
             (go (>! out (+ 1 (<! in))))
             (>!! in 1)
             (<!! out)
@@ -34,14 +34,14 @@ public class BlockingTakeTests
     [Fact]
     public void A_closed_channel_gives_nil_and_takes_nothing()
     {
-        Assert.Equal("(nil false)", Run("(define ch (chan)) (close! ch) (list (<!! ch) (>!! ch 1))"));
+        Assert.Equal("(nil false)", Run("(def ch (chan)) (close! ch) (list (<!! ch) (>!! ch 1))"));
     }
 
     [Fact]
     public async Task A_host_that_never_waits_can_use_them_when_nothing_has_to_wait()
     {
         using var evaluator = new Evaluator();
-        var result = await evaluator.EvalAllAsync("(define ch (chan 1)) (>!! ch 1) (<!! ch)");
+        var result = await evaluator.EvalAllAsync("(def ch (chan 1)) (>!! ch 1) (<!! ch)");
         Assert.Equal("1", result.ToSyntax());
     }
 
@@ -50,7 +50,7 @@ public class BlockingTakeTests
     {
         using var evaluator = new Evaluator();
         var error = await Assert.ThrowsAsync<EvalException>(
-            () => evaluator.EvalAllAsync("(define ch (chan 1))\n(<!! ch)"));
+            () => evaluator.EvalAllAsync("(def ch (chan 1))\n(<!! ch)"));
         Assert.Equal(
             """
             error: Cannot block here
@@ -78,10 +78,10 @@ public class BlockingTakeTests
     public async Task A_process_that_blocks_lets_the_others_on_its_thread_run()
     {
         Assert.Equal("1", await InProcesses("""
-            (define in (chan))
-            (define out (chan))
-            (spawn (lambda () (>!! out (<!! in))))
-            (spawn (lambda () (>!! in 1)))
+            (def in (chan))
+            (def out (chan))
+            (spawn (fn [] (>!! out (<!! in))))
+            (spawn (fn [] (>!! in 1)))
             (<!! out)
             """));
     }
@@ -90,12 +90,12 @@ public class BlockingTakeTests
     public async Task Many_can_be_blocked_at_once_and_each_carries_on()
     {
         Assert.Equal("1275", await InProcesses("""
-            (define in (chan))
-            (define out (chan))
-            (dotimes (i 50) (spawn (lambda () (>!! out (<!! in)))))
-            (dotimes (i 50) (spawn (lambda () (>!! in (+ i 1)))))
-            (define total (atom 0))
-            (dotimes (i 50) (swap! total + (<!! out)))
+            (def in (chan))
+            (def out (chan))
+            (dotimes [i 50] (spawn (fn [] (>!! out (<!! in)))))
+            (dotimes [i 50] (spawn (fn [] (>!! in (+ i 1)))))
+            (def total (atom 0))
+            (dotimes [i 50] (swap! total + (<!! out)))
             (deref total)
             """));
     }
@@ -104,8 +104,8 @@ public class BlockingTakeTests
     public async Task A_process_can_block_on_its_own_go_block()
     {
         Assert.Equal("2", await InProcesses("""
-            (define out (chan))
-            (spawn (lambda () (>!! out (<!! (let (c (chan)) (go (>! c 2)) c)))))
+            (def out (chan))
+            (spawn (fn [] (>!! out (<!! (let [c (chan)] (go (>! c 2)) c)))))
             (<!! out)
             """));
     }
@@ -114,17 +114,17 @@ public class BlockingTakeTests
     public async Task A_blocked_process_can_be_killed_and_its_take_is_withdrawn()
     {
         Assert.Equal("(:killed 0 false)", await InProcesses("""
-            (define ch (chan))
-            (define ran (atom false))
-            (define p (spawn (lambda () (<!! ch) (reset! ran true))))
-            (define (waiting) (get (chan-info ch) :pending-takes))
+            (def ch (chan))
+            (def ran (atom false))
+            (def p (spawn (fn [] (<!! ch) (reset! ran true))))
+            (defn waiting [] (get (chan-info ch) :pending-takes))
             (while (= (waiting) 0) (<! (timeout 5)))
-            (define out (chan))
-            (spawn (async-lambda ()
+            (def out (chan))
+            (spawn (fn-async []
                      (monitor p)
                      (exit p :kill)
                      (>!! out (receive (list :down ref pid reason) reason))))
-            (define down (<!! out))
+            (def down (<!! out))
             (list down (waiting) (deref ran))
             """));
     }
@@ -134,8 +134,8 @@ public class BlockingTakeTests
     {
         var evaluator = new Evaluator { ProcessThreads = 1 };
         evaluator.EvalAll("""
-            (define ch (chan))
-            (dotimes (i 3) (spawn (lambda () (<!! ch))))
+            (def ch (chan))
+            (dotimes [i 3] (spawn (fn [] (<!! ch))))
             (while (< (get (chan-info ch) :pending-takes) 3) (<! (timeout 5)))
             """);
         var dispose = Task.Run(evaluator.Dispose, TestContext.Current.CancellationToken);

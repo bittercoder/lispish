@@ -8,13 +8,13 @@ public class SymbolTests
 
     private const string Source = """
         ; constants
-        (define pi 3.14)
+        (def pi 3.14)
 
-        (define (square x)
+        (defn square [x]
           (* x x))
 
-        (defrecord point (x y))
-        (defmacro twice (x) `(do ,x ,x))
+        (defrecord point [x y])
+        (defmacro twice [x] `(do ~x ~x))
         (square 4)
         """;
 
@@ -50,14 +50,14 @@ public class SymbolTests
         Assert.Equal(4, (int?)square["range"]!["end"]!["line"]);
         Assert.Equal(10, (int?)square["range"]!["end"]!["character"]);
         Assert.Equal(3, (int?)square["selectionRange"]!["start"]!["line"]);
-        Assert.Equal(9, (int?)square["selectionRange"]!["start"]!["character"]);
-        Assert.Equal(15, (int?)square["selectionRange"]!["end"]!["character"]);
+        Assert.Equal(6, (int?)square["selectionRange"]!["start"]!["character"]);
+        Assert.Equal(12, (int?)square["selectionRange"]!["end"]!["character"]);
     }
 
     [Fact]
     public void ADocumentThatDoesNotParseHasNoSymbols()
     {
-        using var client = Open("(define x");
+        using var client = Open("(def x");
         var symbols = client.Request("textDocument/documentSymbol", new JsonObject { ["textDocument"] = TestClient.Uri(Uri) })["result"]!;
         Assert.Empty(symbols.AsArray());
     }
@@ -69,7 +69,7 @@ public class SymbolTests
         var location = client.Request("textDocument/definition", At(8, 3))["result"]!; // in (square 4)
         Assert.Equal(Uri, (string?)location["uri"]);
         Assert.Equal(3, (int?)location["range"]!["start"]!["line"]);
-        Assert.Equal(9, (int?)location["range"]!["start"]!["character"]);
+        Assert.Equal(6, (int?)location["range"]!["start"]!["character"]);
     }
 
     [Fact]
@@ -83,10 +83,10 @@ public class SymbolTests
     [Fact]
     public void GoesToTheBindingOfALocalName()
     {
-        using var client = Open("(define x 1)\n(define (f x)\n  (let (y x)\n    (+ x y)))");
+        using var client = Open("(def x 1)\n(defn f [x]\n  (let [y x]\n    (+ x y)))");
         var parameter = client.Request("textDocument/definition", At(3, 7))["result"]!; // x in (+ x y), the parameter
         Assert.Equal(1, (int?)parameter["range"]!["start"]!["line"]);
-        Assert.Equal(11, (int?)parameter["range"]!["start"]!["character"]);
+        Assert.Equal(9, (int?)parameter["range"]!["start"]!["character"]);
         var local = client.Request("textDocument/definition", At(3, 9))["result"]!; // y
         Assert.Equal(2, (int?)local["range"]!["start"]!["line"]);
         Assert.Equal(8, (int?)local["range"]!["start"]!["character"]);
@@ -95,8 +95,8 @@ public class SymbolTests
     [Fact]
     public void ALocalNameThatShadowsAGlobalGoesToTheLocal()
     {
-        using var client = Open("(define x 1)\n(define (f x) x)\nx");
-        Assert.Equal(1, (int?)client.Request("textDocument/definition", At(1, 15))["result"]!["range"]!["start"]!["line"]);
+        using var client = Open("(def x 1)\n(defn f [x] x)\nx");
+        Assert.Equal(1, (int?)client.Request("textDocument/definition", At(1, 13))["result"]!["range"]!["start"]!["line"]);
         Assert.Equal(0, (int?)client.Request("textDocument/definition", At(2, 0))["result"]!["range"]!["start"]!["line"]);
     }
 }

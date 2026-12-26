@@ -100,7 +100,7 @@ public sealed class ReferenceTests
     [Fact]
     public void ShownCodeIsColouredAndFramedButNotRun()
     {
-        var page = Page.Parse("a.md", "# T\n\n```lisp show\n(define x \"s\") ; note\n```\n");
+        var page = Page.Parse("a.md", "# T\n\n```lisp show\n(def x \"s\") ; note\n```\n");
         Assert.Contains("<div class=\"lispish-code\"><pre><code>", page.Body);
         Assert.Contains("class=\"lispish-string\"", page.Body);
         Assert.Contains("class=\"lispish-comment\"", page.Body);

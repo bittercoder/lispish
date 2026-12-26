@@ -12,31 +12,31 @@ public class NativeFormAroundTests
 
     [Fact]
     public void MacrosAreExpandedWhereThePartsSayThereIsCode() => Assert.Equal(
-        "(for-range (i (+ 0 0) (+ 3 3)) :by (+ 1 1) (+ i i) (until (+ i i)) (then (+ i i)))",
-        Run("(defmacro twice (x) `(+ ,x ,x))\n"
-            + "(macroexpand-all '(for-range (i (twice 0) (twice 3)) :by (twice 1) (twice i) (until (twice i)) "
+        "(for-range [i (+ 0 0) (+ 3 3)] :by (+ 1 1) (+ i i) (until (+ i i)) (then (+ i i)))",
+        Run("(defmacro twice [x] `(+ ~x ~x))\n"
+            + "(macroexpand-all '(for-range [i (twice 0) (twice 3)] :by (twice 1) (twice i) (until (twice i)) "
             + "(then (twice i))))"));
 
     [Fact]
     public void TheNameThatIsBoundHidesAMacroOfTheSameName() => Assert.Equal(
-        "(for-range (m 0 3) (m 1) (then (m 1)))",
-        Run("(defmacro m (x) `(list ,x))\n(macroexpand-all '(for-range (m 0 3) (m 1) (then (m 1))))"));
+        "(for-range [m 0 3] (m 1) (then (m 1)))",
+        Run("(defmacro m [x] `(list ~x))\n(macroexpand-all '(for-range [m 0 3] (m 1) (then (m 1))))"));
 
     [Fact]
     public void AMacroMayWriteIt() => Assert.Equal("3",
-        Run("(defmacro last-of (n) `(for-range (i# 0 ,n) (until (= i# (- ,n 1))) (then (+ i# 1))))\n(last-of 3)"));
+        Run("(defmacro last-of [n] `(for-range [i# 0 ~n] (until (= i# (- ~n 1))) (then (+ i# 1))))\n(last-of 3)"));
 
     [Fact]
     public void ItsValuesAreAwaitedBeforeItIsRun() => Assert.Equal("(2 4)", Run(
-        "(define-async (later x) (delay-async 1) x)\n"
-        + "(define-async (f)\n  (define seen (atom (list)))\n"
-        + "  (for-range (i (await (later 4)) (await (later 0))) :by (await (later -2))\n"
-        + "    (swap! seen (lambda (l) (cons i l))))\n  (deref seen))\n(await (f))"));
+        "(defn-async later [x] (delay-async 1) x)\n"
+        + "(defn-async f []\n  (def seen (atom (list)))\n"
+        + "  (for-range [i (await (later 4)) (await (later 0))] :by (await (later -2))\n"
+        + "    (swap! seen (fn [l] (cons i l))))\n  (deref seen))\n(await (f))"));
 
     [Theory]
-    [InlineData("(define-async (f) (for-range (i 0 3) (await (delay-async 1))))\n(await (f))")]
-    [InlineData("(define-async (f) (for-range (i 0 3) (until (await (delay-async 1))) i))\n(await (f))")]
-    [InlineData("(define-async (f) (for-range (i 0 3) (then (await (delay-async 1)))))\n(await (f))")]
+    [InlineData("(defn-async f [] (for-range [i 0 3] (await (delay-async 1))))\n(await (f))")]
+    [InlineData("(defn-async f [] (for-range [i 0 3] (until (await (delay-async 1))) i))\n(await (f))")]
+    [InlineData("(defn-async f [] (for-range [i 0 3] (then (await (delay-async 1)))))\n(await (f))")]
     public void AnAwaitInWhatItEvaluatesItselfIsRefused(string source)
     {
         var error = Assert.Throws<EvalException>(() => Run(source));
@@ -48,14 +48,14 @@ public class NativeFormAroundTests
     public void AMistakeInHowItIsWrittenIsReportedBeforeAnythingIsAwaited()
     {
         var error = Assert.Throws<EvalException>(() => Run(
-            "(define-async (f) (for-range (i (await (delay-async 60000)))) 1)\n(await (f))"));
+            "(defn-async f [] (for-range [i (await (delay-async 60000))]) 1)\n(await (f))"));
         Assert.Equal("for-range: to is missing from the range", error.Detail);
     }
 
     [Fact]
     public void AnAsyncFunctionRunsOneThatHasNoAwaitInIt() => Assert.Equal(":done", Run(
-        "(define (down n) (for-range (i 0 0) (then (if (= n 0) :done (down (- n 1))))))\n"
-        + "(define-async (start) (delay-async 1) (for-range (i 0 1) i) (down 100000))\n(await (start))"));
+        "(defn down [n] (for-range [i 0 0] (then (if (= n 0) :done (down (- n 1))))))\n"
+        + "(defn-async start [] (delay-async 1) (for-range [i 0 1] i) (down 100000))\n(await (start))"));
 
     [Fact]
     public void AStepLimitStopsOneThatGoesRound()
@@ -63,7 +63,7 @@ public class NativeFormAroundTests
         using var evaluator = new Evaluator();
         evaluator.DefineForm(ForRange.Form);
         evaluator.LimitSteps(1000);
-        Assert.Throws<StepLimitExceeded>(() => evaluator.EvalAll("(for-range (i 0 100000000) i)"));
+        Assert.Throws<StepLimitExceeded>(() => evaluator.EvalAll("(for-range [i 0 100000000] i)"));
     }
 }
 
@@ -92,13 +92,13 @@ public class NativeFormAwaitedValueTests
     [InlineData("(pick (await (k)) 2 :or 3)", ":or 2 3")]
     [InlineData("(pick 1 2 :or (await (k)))", "1 2 :or")]
     public void AKeywordThatAValueComesToIsNotReadAsAnOption(string call, string given) => Assert.Equal(given,
-        Run($"(define-async (k) :or)\n(define-async (f) {call})\n(await (f))"));
+        Run($"(defn-async k [] :or)\n(defn-async f [] {call})\n(await (f))"));
 
     [Fact]
     public void ValuesAreAwaitedInTheOrderWritten() => Assert.Equal("1 2 3", Run(
-        "(define seen (mutable-dict (\"n\" 0)))\n"
-        + "(define-async (k) (delay-async 1) (set! (.Item seen \"n\") (+ (get seen \"n\") 1)) (get seen \"n\"))\n"
-        + "(define-async (f) (pick (await (k)) (await (k)) :or (await (k))))\n(await (f))"));
+        "(def seen (mutable-dict (\"n\" 0)))\n"
+        + "(defn-async k [] (delay-async 1) (set! (.Item seen \"n\") (+ (get seen \"n\") 1)) (get seen \"n\"))\n"
+        + "(defn-async f [] (pick (await (k)) (await (k)) :or (await (k))))\n(await (f))"));
 }
 
 public class NativeFormRepeatingOptionTests
@@ -141,6 +141,6 @@ public class NativeFormNestedGroupTests
         });
 
         Assert.Equal("(nest ((m) 1) (m 2))", evaluator.EvalAll(
-            "(defmacro m (x) :expanded)\n(macroexpand-all '(nest ((m) 1) (m 2)))").ToSyntax());
+            "(defmacro m [x] :expanded)\n(macroexpand-all '(nest ((m) 1) (m 2)))").ToSyntax());
     }
 }

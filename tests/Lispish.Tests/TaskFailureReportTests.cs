@@ -33,11 +33,11 @@ public sealed class TaskFailureReportTests : IDisposable
     }
 
     [Theory]
-    [InlineData("ch/each", "(ch/each (lambda (x) (first x)) (to-chan (list 5)))")]
-    [InlineData("ch/sink", "(ch/sink (lambda (x) (first x)) (to-chan (list 5)))")]
-    [InlineData("ch/sink", "(define c (chan 1))\n(close! c (new System.InvalidOperationException \"broken\"))\n(ch/sink (chan 1) c)")]
-    [InlineData("ch/each", "(->> (to-chan (list 5)) (ch/each (lambda (x) (first x))))")]
-    [InlineData("ch/each", "(apply ch/each (list (lambda (x) (first x)) (to-chan (list 5))))")]
+    [InlineData("ch/each", "(ch/each (fn [x] (first x)) (to-chan (list 5)))")]
+    [InlineData("ch/sink", "(ch/sink (fn [x] (first x)) (to-chan (list 5)))")]
+    [InlineData("ch/sink", "(def c (chan 1))\n(close! c (new System.InvalidOperationException \"broken\"))\n(ch/sink (chan 1) c)")]
+    [InlineData("ch/each", "(->> (to-chan (list 5)) (ch/each (fn [x] (first x))))")]
+    [InlineData("ch/each", "(apply ch/each (list (fn [x] (first x)) (to-chan (list 5))))")]
     public void The_task_of_each_or_sink_is_told_of(string what, string program)
     {
         var said = Run(program + "\n(<! (timeout 300))");
@@ -51,29 +51,29 @@ public sealed class TaskFailureReportTests : IDisposable
     [Fact]
     public void A_go_block_made_by_a_macro_or_inside_a_function_is_told_of()
     {
-        Assert.Equal(1, Reports(Run("(define (start) (go (first 5)))\n(start)\n1")));
+        Assert.Equal(1, Reports(Run("(defn start [] (go (first 5)))\n(start)\n1")));
         _errors.GetStringBuilder().Clear();
-        Assert.Equal(1, Reports(Run("(defmacro later (x) `(go ,x))\n(later (first 5))")));
+        Assert.Equal(1, Reports(Run("(defmacro later [x] `(go ~x))\n(later (first 5))")));
     }
 
     [Theory]
-    [InlineData("(define t (go (first 5)))\n(try (await t) (catch System.Exception e nil))")]
+    [InlineData("(def t (go (first 5)))\n(try (await t) (catch System.Exception e nil))")]
     [InlineData("(try (await (go (first 5))) (catch System.Exception e nil))")]
-    [InlineData("(define t (go (first 5)))\n(.IsFaulted t)")]
-    [InlineData("(define t (go (first 5)))\nt.Exception")]
-    [InlineData("(define t (go (first 5)))\n(.IsCompleted t)")]
+    [InlineData("(def t (go (first 5)))\n(.IsFaulted t)")]
+    [InlineData("(def t (go (first 5)))\nt.Exception")]
+    [InlineData("(def t (go (first 5)))\n(.IsCompleted t)")]
     [InlineData("(try (await (System.Threading.Tasks.Task:WhenAll (list (go (first 5)) (go 1)))) (catch System.Exception e nil))")]
     [InlineData("(try (await (System.Threading.Tasks.Task:WhenAll (vector (go (first 5))))) (catch System.Exception e nil))")]
-    [InlineData("(try (await (System.Threading.Tasks.Task:WhenAll (map (lambda (x) (go (first x))) (list 5 6)))) (catch System.Exception e nil))")]
-    [InlineData("(define ts (map (lambda (x) (go (first x))) (list 5)))\n(doseq (t ts) (try (await t) (catch System.Exception e nil)))")]
-    [InlineData("(define-async (f) (await (go (first 5))))\n(try (await (f)) (catch System.Exception e nil))")]
+    [InlineData("(try (await (System.Threading.Tasks.Task:WhenAll (map (fn [x] (go (first x))) (list 5 6)))) (catch System.Exception e nil))")]
+    [InlineData("(def ts (map (fn [x] (go (first x))) (list 5)))\n(doseq [t ts] (try (await t) (catch System.Exception e nil)))")]
+    [InlineData("(defn-async f [] (await (go (first 5))))\n(try (await (f)) (catch System.Exception e nil))")]
     [InlineData("(try (await (await (go (go (first 5))))) (catch System.Exception e nil))")]
-    [InlineData("(define t (ch/each (lambda (x) (first x)) (to-chan (list 5))))\n(try (await t) (catch System.Exception e nil))")]
-    [InlineData("(define-async (f x) (first x))\n(f 5)")]
-    [InlineData("(define s (new System.Threading.CancellationTokenSource))\n(.Cancel s)\n(go (.ThrowIfCancellationRequested (.Token s)))")]
-    [InlineData("(define s (new System.Threading.CancellationTokenSource))\n(.Cancel s)\n(go (await (System.Threading.Tasks.Task:Delay 10 (.Token s))))\n(<! (timeout 200))")]
-    [InlineData("(define p (spawn (async-lambda () (go (exit :done)) (<! (timeout 50)))))\n(<! (timeout 300))")]
-    [InlineData("(define out (ch/map (lambda (x) (first x)) (to-chan (list 5))))\n(try (<! out) (catch System.Exception e nil))")]
+    [InlineData("(def t (ch/each (fn [x] (first x)) (to-chan (list 5))))\n(try (await t) (catch System.Exception e nil))")]
+    [InlineData("(defn-async f [x] (first x))\n(f 5)")]
+    [InlineData("(def s (new System.Threading.CancellationTokenSource))\n(.Cancel s)\n(go (.ThrowIfCancellationRequested (.Token s)))")]
+    [InlineData("(def s (new System.Threading.CancellationTokenSource))\n(.Cancel s)\n(go (await (System.Threading.Tasks.Task:Delay 10 (.Token s))))\n(<! (timeout 200))")]
+    [InlineData("(def p (spawn (fn-async [] (go (exit :done)) (<! (timeout 50)))))\n(<! (timeout 300))")]
+    [InlineData("(def out (ch/map (fn [x] (first x)) (to-chan (list 5))))\n(try (<! out) (catch System.Exception e nil))")]
     [InlineData("(go (try (first 5) (catch System.Exception e nil)))")]
     public void A_program_that_looks_or_has_nothing_to_tell_is_not_told(string program) =>
         Assert.Equal("", Run(program));
@@ -86,9 +86,9 @@ public sealed class TaskFailureReportTests : IDisposable
     public void A_flow_that_fails_in_an_each_stage_is_told_of_once_as_a_flow()
     {
         var said = Run("""
-            (define f (flow/start (flow adder
-              (numbers (flow/source (list 1)))
-              (show (flow/each (lambda (x) (first x))) :in numbers))))
+            (def f (flow/start (flow adder
+            (numbers (flow/source (list 1)))
+            (show (flow/each (fn [x] (first x))) :in numbers))))
             (<! (timeout 300))
             """);
         Assert.Equal(1, Reports(said));

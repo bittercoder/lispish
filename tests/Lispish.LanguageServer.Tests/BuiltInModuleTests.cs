@@ -7,7 +7,7 @@ public class BuiltInModuleTests
 {
     private const string Uri = "file:///a.lsp";
 
-    private const string Require = "(require lispish.frames :as f)\n(define df (f/columns :a #(1)))\n";
+    private const string Require = "(require lispish.frames :as f)\n(def df (f/columns :a [1]))\n";
 
     private static TestClient Open(string text)
     {

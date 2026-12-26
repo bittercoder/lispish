@@ -15,18 +15,18 @@ public class JsonTests
     [Theory]
     [InlineData("(list 1 2)", "[1,2]")]
     [InlineData("'()", "[]")]
-    [InlineData("#(1 \"a\" true nil)", "[1,\"a\",true,null]")]
-    [InlineData("(list :a 'b #\\c)", "[\"a\",\"b\",\"c\"]")]
+    [InlineData("[1 \"a\" true nil]", "[1,\"a\",true,null]")]
+    [InlineData("(list :a 'b \\c)", "[\"a\",\"b\",\"c\"]")]
     [InlineData("{:a (list {\"c\" 2.5})}", "{\"a\":[{\"c\":2.5}]}")]
     [InlineData("#{1}", "[1]")]
     [InlineData("(map inc (list 1 2))", "[2,3]")]
     [InlineData("(list 100000000000000000000 1/2 1.5M)", "[100000000000000000000,\"1/2\",1.5]")]
-    [InlineData("(let (d (mutable-dict)) (put! d :k (list 1)) d)", "{\"k\":[1]}")]
+    [InlineData("(let [d (mutable-dict)] (put! d :k (list 1)) d)", "{\"k\":[1]}")]
     public void DataIsWrittenAsData(string source, string expected) => Assert.Equal(expected, Json(source));
 
     [Fact]
     public void ARecordIsAnObjectOfItsFields() =>
-        Assert.Equal("{\"x\":1,\"next\":{\"x\":2,\"next\":null}}", Json("(P 1 (P 2 nil))", "(defrecord P (x next))"));
+        Assert.Equal("{\"x\":1,\"next\":{\"x\":2,\"next\":null}}", Json("(P 1 (P 2 nil))", "(defrecord P [x next])"));
 
     [Fact]
     public void EveryKindOfValueSaysHowItIsWritten()

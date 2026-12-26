@@ -55,7 +55,7 @@ public class ServiceTests
     {
         await using var served = await Serve("D", """
             (service Counter (new Counter 7))
-            (service Plain :transient (lambda (provider) (.GetRequiredService<Counter> provider) (new Plain)))
+            (service Plain :transient (fn [provider] (.GetRequiredService<Counter> provider) (new Plain)))
             """);
         Assert.NotNull(served.Get("Plain"));
     }
@@ -65,7 +65,7 @@ public class ServiceTests
     {
         await using var served = await Serve("E", """
             (service Counter (new Counter 1))
-            (configure-services (lambda (services) (.AddSingleton<Plain> services)))
+            (configure-services (fn [services] (.AddSingleton<Plain> services)))
             """);
         Assert.NotNull(served.Get("Plain"));
         Assert.Equal(1, served.CountOf(served.Get("Counter")));
@@ -93,9 +93,9 @@ public class ServiceEndpointTests
     {
         using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll($"""
-            (defclass Clock{id} (method Now (this) string "noon"))
-            (service Clock{id} {lifetime} (lambda (provider) (new Clock{id})))
-            (defendpoints Times{id} (get "/now{id}" ((clock Clock{id})) string (.Now clock)))
+            (defclass Clock{id} (method Now [this] string "noon"))
+            (service Clock{id} {lifetime} (fn [provider] (new Clock{id})))
+            (defendpoints Times{id} (get "/now{id}" [(clock Clock{id})] string (.Now clock)))
             """);
         await using var server = await LispishWeb.Start(evaluator);
         using var client = new HttpClient { BaseAddress = server.BaseAddress };
@@ -114,14 +114,14 @@ public class RequestScopeTests
             (import Microsoft.AspNetCore.Builder)
             (import Microsoft.Extensions.DependencyInjection)
             (defclass Tag1 (property Id int))
-            (define made (new System.Collections.Generic.List<Tag1>))
-            (define seen (new System.Collections.Generic.List<System.Int32>))
-            (service Tag1 :scoped (lambda (provider) (let (tag (new Tag1 (+ 1 (.Count made)))) (.Add made tag) tag)))
-            (configure-app (lambda (app)
-              (.Use app (cast System.Func<Microsoft.AspNetCore.Http.HttpContext,Microsoft.AspNetCore.Http.RequestDelegate,System.Threading.Tasks.Task> (lambda (context next)
+            (def made (new System.Collections.Generic.List<Tag1>))
+            (def seen (new System.Collections.Generic.List<System.Int32>))
+            (service Tag1 :scoped (fn [provider] (let [tag (new Tag1 (+ 1 (.Count made)))] (.Add made tag) tag)))
+            (configure-app (fn [app]
+              (.Use app (cast System.Func<Microsoft.AspNetCore.Http.HttpContext,Microsoft.AspNetCore.Http.RequestDelegate,System.Threading.Tasks.Task> (fn [context next]
                 (.Add seen (.Id (.GetRequiredService<Tag1> (.RequestServices context))))
                 (.Invoke next context))))))
-            (defendpoints Tags1 (get "/tag" ((tag Tag1)) string
+            (defendpoints Tags1 (get "/tag" [(tag Tag1)] string
               (System.String:Concat (.ToString (first seen)) " " (.ToString (.Id tag)))))
             """);
         await using var server = await LispishWeb.Start(evaluator);
@@ -134,8 +134,8 @@ public class RequestScopeTests
     {
         using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("""
-            (defendpoints Dup1 (get "/dup" () string "old"))
-            (defendpoints Dup1 (get "/dup" () string "new"))
+            (defendpoints Dup1 (get "/dup" [] string "old"))
+            (defendpoints Dup1 (get "/dup" [] string "new"))
             """);
         await using var server = await LispishWeb.Start(evaluator);
         using var client = new HttpClient { BaseAddress = server.BaseAddress };

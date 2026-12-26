@@ -32,14 +32,15 @@ public sealed class Inventory : ILispishExtension
         }, "item", "Looks up the price of the item.");
 
         lispish.Source("inventory.lsp", """
-            (define (in-stock? item)
+            (defn in-stock?
               "Returns true if there is at least one of the item."
+              [item]
               (> (stock item) 0))
 
-            (defmacro when-in-stock (item & body)
+            (defmacro when-in-stock [item & body]
               "Evaluates the body if the item is in stock."
               (declare (shape item & body))
-              `(when (in-stock? ,item) ,@body))
+              `(when (in-stock? ~item) ~@body))
             """);
     }
 

@@ -36,16 +36,16 @@ public class DotNetInteropBugTests
         "No Lispish.Tests.BugFixture:Sum method takes ((\"a\"))", "(Lispish.Tests.BugFixture:Sum (list \"a\"))");
 
     [Theory]
-    [InlineData("(define h (new Lispish.Tests.BugFixture)) (set! (.X (.Point h)) 5)")]
+    [InlineData("(def h (new Lispish.Tests.BugFixture)) (set! (.X (.Point h)) 5)")]
     [InlineData("(set! (.X Lispish.Tests.BugFixture:Shared) 5)")]
-    [InlineData("(define h (new Lispish.Tests.BugFixture)) (set! (.X (.GetPoint h)) 5)")]
+    [InlineData("(def h (new Lispish.Tests.BugFixture)) (set! (.X (.GetPoint h)) 5)")]
     public void SettingAMemberOfAStructCopyIsRefused(string source) => Fails(
         ".X cannot be set on a copy of a struct; give the copy a name, change it, and set it back", source);
 
     [Theory]
-    [InlineData("(define h (new Lispish.Tests.BugFixture)) (define p (.Point h)) (set! (.X p) 5) "
+    [InlineData("(def h (new Lispish.Tests.BugFixture)) (def p (.Point h)) (set! (.X p) 5) "
         + "(set! (.Point h) p) (.X (.Point h))", "5")]
-    [InlineData("(define h (new Lispish.Tests.BugFixture)) (set! (.Name (.Child h)) \"c\") (.Name (.Child h))",
+    [InlineData("(def h (new Lispish.Tests.BugFixture)) (set! (.Name (.Child h)) \"c\") (.Name (.Child h))",
         "\"c\"")] // a class is not copied
     public void OtherMembersCanStillBeSet(string source, string expected) => Assert.Equal(expected, Eval(source));
 

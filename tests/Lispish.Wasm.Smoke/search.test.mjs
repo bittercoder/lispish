@@ -13,10 +13,10 @@ const data = {
     entries: [
         { page: 0, id: 'welcome', heading: 'Welcome', text: 'Lispish is a Lisp for .NET.', code: '' },
         { page: 1, id: 'functions', heading: 'Functions', text: 'Functions are values you name with define.', code: '' },
-        { page: 1, id: 'defining', heading: 'Defining a function', text: 'define defines a function. It returns the last expression.', code: '(define (area w h) (* w h))' },
-        { page: 1, id: 'optional', heading: 'Optional and keyword parameters', text: 'After the required parameters, &optional starts parameters that may be left out.', code: '(define (greet name &optional greeting) name)' },
+        { page: 1, id: 'defining', heading: 'Defining a function', text: 'define defines a function. It returns the last expression.', code: '(defn area [w h] (* w h))' },
+        { page: 1, id: 'optional', heading: 'Optional and keyword parameters', text: 'After the required parameters, &optional starts parameters that may be left out.', code: '(defn greet [name &optional greeting] name)' },
         { page: 2, id: 'collections', heading: 'Collections', text: 'Lists, vectors, dictionaries and sets.', code: '' },
-        { page: 2, id: 'atoms', heading: 'Atoms', text: 'An atom holds a value that changes.', code: '(define counter (atom 0))\n(swap! counter inc)' },
+        { page: 2, id: 'atoms', heading: 'Atoms', text: 'An atom holds a value that changes.', code: '(def counter (atom 0))\n(swap! counter inc)' },
         { page: 2, id: 'string-join', heading: 'Joining strings', text: 'Use string-join to put strings together.', code: '(string-join ", " (list "a" "b"))' },
         { page: 3, id: 'macros', heading: 'Macros', text: 'A macro rewrites code before it is run. Functions are not macros.', code: '' },
     ],

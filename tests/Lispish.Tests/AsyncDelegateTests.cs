@@ -23,20 +23,20 @@ public partial class AsyncTests
     private const string Calls = "(import Lispish.Tests.Callers :as C)\n";
 
     [Theory]
-    [InlineData("(C:Number (async-lambda () (await (A:Later 1))))", "2")]
-    [InlineData("(C:Number (async-lambda () 2))", "3")]
-    [InlineData("(C:Text (async-lambda (n) (await (A:Later \"a\"))))", "\"a!\"")]
-    [InlineData("(C:Value (async-lambda () (await (A:Later 4))))", "4")]
-    [InlineData("(C:Run (async-lambda () (await (A:Nothing))))", "nil")]
-    [InlineData("(C:RunValue (async-lambda () (await (A:Nothing))))", "nil")]
-    [InlineData("(C:Number (lambda () (A:Later 5)))", "6")]
-    [InlineData("(C:Number (cast System.Func<System.Threading.Tasks.Task<System.Int32>> (async-lambda () 6)))", "7")]
+    [InlineData("(C:Number (fn-async [] (await (A:Later 1))))", "2")]
+    [InlineData("(C:Number (fn-async [] 2))", "3")]
+    [InlineData("(C:Text (fn-async [n] (await (A:Later \"a\"))))", "\"a!\"")]
+    [InlineData("(C:Value (fn-async [] (await (A:Later 4))))", "4")]
+    [InlineData("(C:Run (fn-async [] (await (A:Nothing))))", "nil")]
+    [InlineData("(C:RunValue (fn-async [] (await (A:Nothing))))", "nil")]
+    [InlineData("(C:Number (fn [] (A:Later 5)))", "6")]
+    [InlineData("(C:Number (cast System.Func<System.Threading.Tasks.Task<System.Int32>> (fn-async [] 6)))", "7")]
     public async Task AsyncFunctions_AreGivenAsDelegatesThatGiveTasks(string body, string expected) =>
-        Assert.Equal(expected, await Eval($"{Calls}(define-async (f) (await {body})) (f)"));
+        Assert.Equal(expected, await Eval($"{Calls}(defn-async f [] (await {body})) (f)"));
 
     [Theory]
-    [InlineData("(C:Which (async-lambda () 1))", "\"task\"")]
-    [InlineData("(C:Best (async-lambda () 1))", "\"task of object\"")]
+    [InlineData("(C:Which (fn-async [] 1))", "\"task\"")]
+    [InlineData("(C:Best (fn-async [] 1))", "\"task of object\"")]
     public void AnAsyncFunction_PrefersTheDelegateThatGivesATask(string source, string expected)
     {
         using var own = new Evaluator();
@@ -46,12 +46,12 @@ public partial class AsyncTests
     [Fact]
     public async Task TaskRun_TakesAnAsyncFunction() =>
         Assert.Equal("1", await Eval(
-            "(define-async (f) (await (System.Threading.Tasks.Task:Run (async-lambda () (await (A:Later 1)))))) (f)"));
+            "(defn-async f [] (await (System.Threading.Tasks.Task:Run (fn-async [] (await (A:Later 1)))))) (f)"));
 
     [Theory]
-    [InlineData("(C:Number (async-lambda (x) 1))")]
-    [InlineData("(C:Text (async-lambda () \"a\"))")]
-    [InlineData("(C:Sync (async-lambda () 1))")]
+    [InlineData("(C:Number (fn-async [x] 1))")]
+    [InlineData("(C:Text (fn-async [] \"a\"))")]
+    [InlineData("(C:Sync (fn-async [] 1))")]
     public void AnAsyncFunction_MustFitTheDelegate(string source)
     {
         using var own = new Evaluator();
@@ -60,17 +60,17 @@ public partial class AsyncTests
     }
 
     [Theory]
-    [InlineData("(C:Number (async-lambda () \"x\"))")]
-    [InlineData("(C:Number (async-lambda () (await (A:Later \"x\"))))")]
+    [InlineData("(C:Number (fn-async [] \"x\"))")]
+    [InlineData("(C:Number (fn-async [] (await (A:Later \"x\"))))")]
     public async Task AResultOfTheWrongType_FaultsTheTask(string body)
     {
-        var error = await Fails($"{Calls}(define-async (f) (await {body})) (f)");
+        var error = await Fails($"{Calls}(defn-async f [] (await {body})) (f)");
         Assert.Equal("A task of System.Int32 was expected, but its result was \"x\"", error.Detail);
     }
 
     [Theory]
-    [InlineData("(C:Start (async-lambda () (nope)))")]
-    [InlineData("(C:Start (async-lambda () (await (A:Nothing)) (nope)))")]
+    [InlineData("(C:Start (fn-async [] (nope)))")]
+    [InlineData("(C:Start (fn-async [] (await (A:Nothing)) (nope)))")]
     public async Task AnErrorInADelegate_FaultsItsTask(string source)
     {
         using var own = new Evaluator();
@@ -83,9 +83,9 @@ public partial class AsyncTests
         Assert.IsAssignableFrom<Task>(Assert.IsType<DotNetObject>(Run(evaluator, source)).Value);
 
     [Theory]
-    [InlineData("(C:Fire (async-lambda () (nope)))")]
-    [InlineData("(C:Fire (async-lambda () (await (A:Nothing)) (nope)))")]
-    [InlineData("(define h (new Lispish.Tests.Holder)) (add! (.Raised h) (async-lambda (s e) (await (A:Nothing)) (nope))) (.Raise h)")]
+    [InlineData("(C:Fire (fn-async [] (nope)))")]
+    [InlineData("(C:Fire (fn-async [] (await (A:Nothing)) (nope)))")]
+    [InlineData("(def h (new Lispish.Tests.Holder)) (add! (.Raised h) (fn-async [s e] (await (A:Nothing)) (nope))) (.Raise h)")]
     public async Task AnErrorInAnAsyncEventHandler_IsReported(string source)
     {
         var reported = new TaskCompletionSource<Exception>();
@@ -100,14 +100,14 @@ public partial class AsyncTests
     {
         using var evaluator = new Evaluator();
         var task = TaskFrom(evaluator, """
-            (define source (new System.Threading.Tasks.TaskCompletionSource<System.Int32>))
-            (define h (new Lispish.Tests.Holder))
-            (define done (new System.Threading.Tasks.TaskCompletionSource<System.Int32>))
-            (define (on s e) nil)
-            (add! (.Raised h) (async-lambda (s e) (.SetResult done (await (.Task source)))))
+            (def source (new System.Threading.Tasks.TaskCompletionSource<System.Int32>))
+            (def h (new Lispish.Tests.Holder))
+            (def done (new System.Threading.Tasks.TaskCompletionSource<System.Int32>))
+            (defn on [s e] nil)
+            (add! (.Raised h) (fn-async [s e] (.SetResult done (await (.Task source)))))
             (.Raise h)
             (.SetResult source 3)
-            (define-async (f) (await (.Task done)))
+            (defn-async f [] (await (.Task done)))
             (f)
             """);
         Assert.Equal(3L, await task);

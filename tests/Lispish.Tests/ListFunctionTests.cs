@@ -20,7 +20,7 @@ public class ListFunctionTests
     [InlineData("(cons '(1) '(2))", "((1) 2)")]
     [InlineData("(cons nil '())", "(nil)")]
     [InlineData("(cons 1 (cons 2 (cons 3 '())))", "(1 2 3)")]
-    [InlineData("(define xs '(2 3)) (cons 1 xs) xs", "(2 3)")] // the original is unchanged
+    [InlineData("(def xs '(2 3)) (cons 1 xs) xs", "(2 3)")] // the original is unchanged
     [InlineData("(first '(1 2 3))", "1")]
     [InlineData("(first '((1 2) 3))", "(1 2)")]
     [InlineData("(first '())", "nil")]
@@ -37,8 +37,8 @@ public class ListFunctionTests
     [InlineData("(equals car first)", "true")]
     [InlineData("(equals cdr rest)", "true")]
     // first-class functions
-    [InlineData("(define head car) (head '(9 8))", "9")]
-    [InlineData("(define (apply-to f x) (f x)) (apply-to rest '(1 2))", "(2)")]
+    [InlineData("(def head car) (head '(9 8))", "9")]
+    [InlineData("(defn apply-to [f x] (f x)) (apply-to rest '(1 2))", "(2)")]
     // consed lists compare like any other list
     [InlineData("(= (cons 1 '(2)) '(1 2))", "true")]
     [InlineData("(= (rest '(1)) '())", "true")]
@@ -52,9 +52,9 @@ public class ListFunctionTests
     [InlineData("(empty? '(1))", "false")]
     [InlineData("(empty? '(nil))", "false")]
     [InlineData("(empty? (rest '(1)))", "true")]
-    [InlineData("(define (sum xs) (if (empty? xs) 0 (+ (car xs) (sum (cdr xs))))) (sum (list 1 2 3))", "6")]
-    [InlineData("(define (range a b) (if (> a b) '() (cons a (range (+ a 1) b)))) (range 1 5)", "(1 2 3 4 5)")]
-    [InlineData("(define (map f xs) (if (empty? xs) '() (cons (f (first xs)) (map f (rest xs))))) (map (lambda (n) (* n n)) '(1 2 3))", "(1 4 9)")]
+    [InlineData("(defn sum [xs] (if (empty? xs) 0 (+ (car xs) (sum (cdr xs))))) (sum (list 1 2 3))", "6")]
+    [InlineData("(defn range [a b] (if (> a b) '() (cons a (range (+ a 1) b)))) (range 1 5)", "(1 2 3 4 5)")]
+    [InlineData("(defn map [f xs] (if (empty? xs) '() (cons (f (first xs)) (map f (rest xs))))) (map (fn [n] (* n n)) '(1 2 3))", "(1 4 9)")]
     public void Evaluates(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]

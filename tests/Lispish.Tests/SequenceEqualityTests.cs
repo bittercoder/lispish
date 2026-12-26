@@ -5,8 +5,8 @@ namespace Lispish.Tests;
 public class SequenceEqualityTests
 {
     private const string Definitions = """
-        (define (numbers-from n) (lazy-seq (cons n (numbers-from (+ n 1)))))
-        (define (deeper) (lazy-seq (list (deeper))))
+        (defn numbers-from [n] (lazy-seq (cons n (numbers-from (+ n 1)))))
+        (defn deeper [] (lazy-seq (list (deeper))))
         """;
 
     private static SExprBase Eval(string expression)
@@ -33,7 +33,7 @@ public class SequenceEqualityTests
     [InlineData("(equals (lazy-seq '(1 2)) '(1 2))", "true")]
     [InlineData("(equals (lazy-seq '(1)) '(1b))", "false")]
     [InlineData("(equals (list (cons 1 (lazy-seq nil))) '((1)))", "true")]
-    [InlineData("(define s (numbers-from 0)) (= s s)", "true")] // the same sequence needs no walking
+    [InlineData("(def s (numbers-from 0)) (= s s)", "true")] // the same sequence needs no walking
     public void SequencesCompareByTheirContents(string source, string expected) =>
         Assert.Equal(expected, Eval(source).ToSyntax());
 

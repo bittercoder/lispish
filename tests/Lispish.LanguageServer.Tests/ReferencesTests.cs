@@ -74,38 +74,38 @@ public class ReferencesTests
 
     [Fact]
     public void FindsAParameterAndItsUses()
-        => Found("(define (f §^x) (+ §x (* §x 2)))", dropsDeclaration: true);
+        => Found("(defn f [§^x] (+ §x (* §x 2)))", dropsDeclaration: true);
 
     [Fact]
     public void AskingAtTheEndOfANameWorks()
-        => Found("(define (f §x) (+ §x^ 1))");
+        => Found("(defn f [§x] (+ §x^ 1))");
 
     [Fact]
     public void AnInnerBindingShadowsAnOuterOne()
     {
-        Found("(let (§x 1) (let (x 2) x) §^x)");
-        Found("(let (x 1) (let (§x 2) §^x) x)");
+        Found("(let [§x 1] (let [x 2] x) §^x)");
+        Found("(let [x 1] (let [§x 2] §^x) x)");
     }
 
     [Fact]
     public void ALetValueSeesTheOuterNameNotItsOwn()
-        => Found("(define §x 1)\n(let (x §x) x)\n§^x");
+        => Found("(def §x 1)\n(let [x §x] x)\n§^x");
 
     [Fact]
     public void LaterLetBindingsSeeEarlierOnes()
-        => Found("(let (§a 1 b §^a) b §a)");
+        => Found("(let [§a 1 b §^a] b §a)");
 
     [Fact]
     public void AFunctionBoundByLetCanCallItself()
-        => Found("(let (§^go (lambda (n) (§go (- n 1)))) (§go 3))");
+        => Found("(let [§^go (fn [n] (§go (- n 1)))] (§go 3))");
 
     [Fact]
     public void AGlobalFunctionIsFoundAcrossTheDocument()
-        => Found("(define (§^square x) (* x x))\n(§square 4)\n(map §square xs)", dropsDeclaration: true);
+        => Found("(defn §^square [x] (* x x))\n(§square 4)\n(map §square xs)", dropsDeclaration: true);
 
     [Fact]
     public void AMatchPatternBindsItsFieldsForItsResultOnly()
-        => Found("(define §^r 10)\n(defunion shape (circle r))\n(match s (circle r) (* r r) :else §r)");
+        => Found("(def §^r 10)\n(defunion shape (circle r))\n(match s (circle r) (* r r) :else §r)");
 
     [Fact]
     public void AMatchPatternsNamesAreLocalToTheirClause()
@@ -120,27 +120,27 @@ public class ReferencesTests
 
     [Fact]
     public void AUnionOfTypesIsFoundWhereItIsDefinedAndUsed()
-        => Found("(defunion §^IntOrText long string)\n(define u (new §IntOrText 1))");
+        => Found("(defunion §^IntOrText long string)\n(def u (new §IntOrText 1))");
 
     [Fact]
     public void ATypePatternBindsItsNameForItsResultOnly()
-        => Found("(define §^n 10)\n(match v (long n) (+ n 1) :else §n)");
+        => Found("(def §^n 10)\n(match v (long n) (+ n 1) :else §n)");
 
     [Fact]
     public void ALocalNameThatShadowsAGlobalIsNotThatGlobal()
-        => Found("(define §^x 1)\n(define (f x) x)\n§x");
+        => Found("(def §^x 1)\n(defn f [x] x)\n§x");
 
     [Fact]
     public void AGlobalAskedFromInsideAShadowingFunctionIsStillTheLocal()
-        => Found("(define x 1)\n(define (f §x) §^x)\nx");
+        => Found("(def x 1)\n(defn f [§x] §^x)\nx");
 
     [Fact]
     public void ParametersOfMacrosAreSeenInsideUnquotes()
-        => Found("(defmacro twice (§^x) `(do ,§x ,§x))");
+        => Found("(defmacro twice [§^x] `(do ~§x ~§x))");
 
     [Fact]
     public void QuotedNamesAreNotReferences()
-        => Found("(define (f §^x) (list 'x §x))");
+        => Found("(defn f [§^x] (list 'x §x))");
 
     [Fact]
     public void ACatchNameIsLocalToItsBody()
@@ -149,61 +149,61 @@ public class ReferencesTests
     [Fact]
     public void LoopsBindTheirNameInTheBody()
     {
-        Found("(doseq (§^item items) (f §item))");
-        Found("(dotimes (§^i 3) (f §i))");
+        Found("(doseq [§^item items] (f §item))");
+        Found("(dotimes [§^i 3] (f §i))");
     }
 
     [Fact]
     public void ADoseqCollectionDoesNotSeeTheItem()
-        => Found("(define §items 1)\n(doseq (item §^items) (f item))");
+        => Found("(def §items 1)\n(doseq [item §^items] (f item))");
 
     [Fact]
     public void AnIfLetNameIsOnlyInItsThenBranch()
     {
-        Found("(if-let (§^v (f)) §v v2)");
-        Found("(define §v 1)\n(if-let (v (f)) v §^v)");
-        Found("(when-let (§^v (f)) (g §v) (h §v))");
+        Found("(if-let [§^v (f)] §v v2)");
+        Found("(def §v 1)\n(if-let [v (f)] v §^v)");
+        Found("(when-let [§^v (f)] (g §v) (h §v))");
     }
 
     [Fact]
     public void AnInnerDefineIsLocalAndCanBeUsedBeforeItIsWritten()
-        => Found("(define (f) (§h) (define (§^h) 1) (§h))");
+        => Found("(defn f [] (§h) (defn §^h [] 1) (§h))");
 
     [Fact]
     public void ALambdaAndTheArrowShorthandBindTheirParameters()
     {
-        Found("(lambda (§^a b) (+ §a b))");
-        Found("(=> §^a (f §a))");
-        Found("(=> (§^a b) (f §a b))");
+        Found("(fn [§^a b] (+ §a b))");
+        Found("(fn [§^a] (f §a))");
+        Found("(fn [§^a b] (f §a b))");
     }
 
     [Fact]
     public void ARestParameterIsBound()
-        => Found("(define (f a & §^more) (g §more))");
+        => Found("(defn f [a & §^more] (g §more))");
 
     [Fact]
     public void ADefmethodsParametersAreLocalAndItsTypeIsAReference()
     {
-        Found("(defmethod area ((§^s Square)) (side §s))");
-        Found("(defrecord §^Square (side))\n(defmethod area ((s §Square)) 1)");
+        Found("(defmethod area [(§^s Square)] (side §s))");
+        Found("(defrecord §^Square [side])\n(defmethod area [(s §Square)] 1)");
     }
 
     [Fact]
     public void AClassMethodsParametersAreLocal()
-        => Found("(defclass Box\n  (method Grow (this (§^by int)) int\n    (+ §by 1)))");
+        => Found("(defclass Box\n  (method Grow [this (§^by int)] int\n    (+ §by 1)))");
 
     [Fact]
     public void ATypeNameLooksLikeAnyOtherName()
-        => Found("(defclass §^Box\n  (method Make (this) §Box (new §Box)))");
+        => Found("(defclass §^Box\n  (method Make [this] §Box (new §Box)))");
 
     [Fact]
     public void AUsingNameIsBoundInItsBody()
-        => Found("(using (§^s (open)) (read §s))");
+        => Found("(using [§^s (open)] (read §s))");
 
     [Fact]
     public void NoReferencesWhereTheTextDoesNotParse()
     {
-        var at = new Marked("(define (f ^x) (+ x");
+        var at = new Marked("(defn f [^x] (+ x");
         using var client = new TestClient();
         client.Initialize();
         client.Open(Uri, at.Text);

@@ -29,10 +29,10 @@ public sealed class DebuggerTests : IDisposable
     }
 
     private const string Program = """
-        (define (add a b)
+        (defn add [a b]
           (+ a b))
-        (define x (add 1 2))
-        (define y (add x 4))
+        (def x (add 1 2))
+        (def y (add x 4))
         y
         """;
 
@@ -145,7 +145,7 @@ public sealed class DebuggerTests : IDisposable
     [Fact]
     public void SteppingInToTheLibraryIsSkippedUnlessAsked()
     {
-        var path = Write("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");
+        var path = Write("(def a 1)\n(second '(1 2 3))\n(def b 2)\n");
         using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [2]);
@@ -157,7 +157,7 @@ public sealed class DebuggerTests : IDisposable
     [Fact]
     public void SteppingInToTheLibraryCanBeAskedFor()
     {
-        var path = Write("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");
+        var path = Write("(def a 1)\n(second '(1 2 3))\n(def b 2)\n");
         using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator) { StepIntoLibrary = true };
         debugger.SetBreakpoints(path, [2]);
@@ -168,7 +168,7 @@ public sealed class DebuggerTests : IDisposable
     [Fact]
     public void ABreakpointInTheLibraryStopsEvenWhenNotSteppingIntoIt()
     {
-        var path = Write("(define a 1)\n(second '(1 2 3))\n");
+        var path = Write("(def a 1)\n(second '(1 2 3))\n");
         using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints("lispish-embedded:/core/lists.lsp", [4]);
@@ -182,8 +182,8 @@ internal static class DebuggerPrograms
     // Waits, a turn at a time, until a process is waiting in receive, as it is not when it has only been started or has
     // given up its turn at some call, and fails if that does not come to be, rather than waiting for ever.
     public const string WaitUntilWaiting = """
-        (define-async (wait-until-waiting pid)
-          (let (tries 0)
+        (defn-async wait-until-waiting [pid]
+          (let [tries 0]
             (while (not (= :waiting (get (await (process-info pid)) :status)))
               (when (> tries 10000) (throw "the process never waited"))
               (set! tries (+ tries 1))
@@ -226,7 +226,7 @@ public sealed class DebuggerAsyncTests : IDisposable
     public void ABreakpointInAnAsyncFunctionStops()
     {
         var path = Write("""
-            (define-async (work x)
+            (defn-async work [x]
               (await (System.Threading.Tasks.Task:Delay 5))
               (+ x 1))
             (await (work 1))
@@ -239,11 +239,11 @@ public sealed class DebuggerAsyncTests : IDisposable
     public void AnAsyncFunctionKeepsItsFramesAcrossAnAwait()
     {
         var path = Write("""
-            (define-async (inner x)
+            (defn-async inner [x]
               (await (System.Threading.Tasks.Task:Delay 5))
               (+ x 1))
-            (define-async (outer x)
-              (let (y (await (inner x)))
+            (defn-async outer [x]
+              (let [y (await (inner x))]
                 (* y 2)))
             (await (outer 1))
             """);
@@ -255,13 +255,13 @@ public sealed class DebuggerAsyncTests : IDisposable
     public void SteppingGoesThroughTheFormsThatWait()
     {
         var path = Write("""
-            (define-async (work x)
-              (define a
+            (defn-async work [x]
+              (def a
                 (await (System.Threading.Tasks.Task:FromResult x)))
               (if (and a
                        (or false (await (System.Threading.Tasks.Task:FromResult true))))
-                  (let (b (await (System.Threading.Tasks.Task:FromResult a))
-                        c (+ b 1))
+                  (let [b (await (System.Threading.Tasks.Task:FromResult a))
+                        c (+ b 1)]
                     (try
                       (await (System.Threading.Tasks.Task:Delay 5))
                       (+ c 1)
@@ -280,10 +280,10 @@ public sealed class DebuggerAsyncTests : IDisposable
     public void ProcessesThatTakeTurnsKeepTheirOwnFrames()
     {
         var path = Write("""
-            (define-async (handle name)
+            (defn-async handle [name]
               (receive :go (println name)))
-            (define a (spawn (async-lambda () (await (handle "a")))))
-            (define b (spawn (async-lambda () (await (handle "b")))))
+            (def a (spawn (fn-async [] (await (handle "a")))))
+            (def b (spawn (fn-async [] (await (handle "b")))))
             (send b :go)
             (send a :go)
             (await (wait-exit a))
@@ -299,13 +299,13 @@ public sealed class DebuggerAsyncTests : IDisposable
     {
         // The worker is waiting in receive when the message arrives, which the helper makes sure of by asking.
         var path = Write($"""
-            (define-async (handle)
+            (defn-async handle []
               (receive :go (println "went")))
             {DebuggerPrograms.WaitUntilWaiting}
-            (define worker (spawn (async-lambda () (await (handle)))))
-            (define helper (spawn (async-lambda ()
-              (await (wait-until-waiting worker))
-              (send worker :go))))
+            (def worker (spawn (fn-async [] (await (handle)))))
+            (def helper (spawn (fn-async []
+            (await (wait-until-waiting worker))
+            (send worker :go))))
             (await (wait-exit worker))
             """);
         var stops = Run(path, d => d.SetBreakpoints(path, [2]));
@@ -328,11 +328,11 @@ public sealed class DebuggerProcessTests : IDisposable
     }
 
     private const string TwoWorkers = """
-        (define-async (handle name)
+        (defn-async handle [name]
           (receive :go (println "got" name))
           (println name))
-        (define a (spawn (async-lambda () (await (handle "a")))))
-        (define b (spawn (async-lambda () (await (handle "b")))))
+        (def a (spawn (fn-async [] (await (handle "a")))))
+        (def b (spawn (fn-async [] (await (handle "b")))))
         (send b :go)
         (await (wait-exit b))
         (send a :go)
@@ -371,12 +371,12 @@ public sealed class DebuggerProcessTests : IDisposable
         // The program carries on only when a is waiting in receive, which it asks of the process, as a process may give
         // up its turn at any call and has not necessarily got there because it has been running for a while.
         var path = Write($"""
-            (define-async (handle name)
+            (defn-async handle [name]
               (receive :go (println "got" name))
               (println name))
             {DebuggerPrograms.WaitUntilWaiting}
-            (define a (spawn (async-lambda () (await (handle "a")))))
-            (define b (spawn (async-lambda () (await (handle "b")))))
+            (def a (spawn (fn-async [] (await (handle "a")))))
+            (def b (spawn (fn-async [] (await (handle "b")))))
             (await (wait-until-waiting a))
             (send b :go)
             (await (wait-exit b))
@@ -422,7 +422,7 @@ public sealed class DebuggerProcessTests : IDisposable
     [Fact]
     public void TheProgramsOwnStopsAreNotInAProcess()
     {
-        var path = Write("(define x 1)\n(define y 2)\n");
+        var path = Write("(def x 1)\n(def y 2)\n");
         using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [2]);
@@ -438,10 +438,10 @@ public sealed class DebuggerProcessTests : IDisposable
     public async Task TheHandlerIsCalledForOneStopAtATime()
     {
         var path = Write("""
-            (define (work)
+            (defn work []
               (+ 1 1))
-            (define a (spawn work))
-            (define b (spawn work))
+            (def a (spawn work))
+            (def b (spawn work))
             (await (wait-exit a))
             (await (wait-exit b))
             """);

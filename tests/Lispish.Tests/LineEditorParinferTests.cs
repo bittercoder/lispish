@@ -39,11 +39,11 @@ public class LineEditorParinferTests
 
     [Fact]
     public void AltEnter_LeavesTheBracketsOffSoThatTheFormContinues() =>
-        Assert.Equal("(defn f (x", Read("", true, [.. Type("(defn f (x"), AltEnter]));
+        Assert.Equal("(defn f [x", Read("", true, [.. Type("(defn f [x"), AltEnter]));
 
     [Fact]
     public void ALineThatContinuesAForm_StartsIndentedAndTheBracketsAreAddedForTheWholeForm() =>
-        Assert.Equal("  (* x 2))", Read("(defn f (x)", true, [.. Type("(* x 2"), Enter]));
+        Assert.Equal("  (* x 2))", Read("(defn f [x)", true, [.. Type("(* x 2"), Enter]));
 
     [Fact]
     public void ALineThatContinuesAString_IsNotIndented() =>

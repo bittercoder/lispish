@@ -16,7 +16,7 @@ public class CompareTests
 
     [Fact]
     public void Clojure_IsALanguageToo() =>
-        Assert.Contains("<span>Clojure</span><span>Lispish</span>", Body("clojure", "[1 2]\n---\n#(1 2)"));
+        Assert.Contains("<span>Clojure</span><span>Lispish</span>", Body("clojure", "[1 2]\n---\n(f [1 2])"));
 
     [Fact]
     public void CommonLisp_IsALanguageToo() =>

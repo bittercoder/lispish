@@ -33,7 +33,7 @@ public class FormRegistryTests
     public void AFormEvaluatesInTheScopeItIsWrittenIn()
     {
         using var evaluator = With("run", (context, form) => Step.Value(context.Eval(form.Rest.First)));
-        Assert.Equal("3", Run(evaluator, "(let (x 2) (run (+ x 1)))"));
+        Assert.Equal("3", Run(evaluator, "(let [x 2] (run (+ x 1)))"));
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class FormRegistryTests
     {
         using var evaluator = With("then", (context, form) => context.TailBody(form.Rest));
         Assert.Equal("done", Run(evaluator,
-            "(define (f n) (if (= n 0) 'done (then 1 (f (- n 1))))) (f 100000)"));
+            "(defn f [n] (if (= n 0) 'done (then 1 (f (- n 1))))) (f 100000)"));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class FormRegistryTests
             child.Bind(new Symbol("it"), child.Eval(form.Rest.First));
             return child.Tail(form.Rest.Rest.First);
         });
-        Assert.Equal("14", Run(evaluator, "(define it 7) (+ (with-it 2 (+ it 5)) it)"));
+        Assert.Equal("14", Run(evaluator, "(def it 7) (+ (with-it 2 (+ it 5)) it)"));
     }
 
     [Fact]
@@ -152,12 +152,12 @@ public class FormRegistryTests
     {
         using var evaluator = WithForm("mine", Mine((_, _) =>
             Step.Value(Evaluator.FromDotNet(Task.FromResult(7L)))));
-        Assert.Equal("7", Run(evaluator, "(define-async (f) (await (mine 1))) (.Result (f))"));
+        Assert.Equal("7", Run(evaluator, "(defn-async f [] (await (mine 1))) (.Result (f))"));
     }
 
     [Theory]
     [InlineData("(mine)")]
-    [InlineData("(define-async (f) (mine (await 1))) (.Result (f))")]
+    [InlineData("(defn-async f [] (mine (await 1))) (.Result (f))")]
     public void AFormsCheckIsMadeBeforeItIsRun(string source)
     {
         using var evaluator = WithForm("mine", Mine((_, _) => throw new InvalidOperationException("ran")) with
@@ -205,10 +205,10 @@ public class FormRegistryTests
 
     [Theory]
     [InlineData("(mine 1)", "\"form\"")]
-    [InlineData("(define (mine x) x) (mine 1)", "1")]
-    [InlineData("(let (mine (lambda (x) x)) (mine 2))", "2")]
-    [InlineData("(defmacro mine (x) x) (mine 3)", "3")]
-    [InlineData("(define (mine x) x) (lisp/mine 4)", "\"form\"")]
+    [InlineData("(defn mine [x] x) (mine 1)", "1")]
+    [InlineData("(let [mine (fn [x] x)] (mine 2))", "2")]
+    [InlineData("(defmacro mine [x] x) (mine 3)", "3")]
+    [InlineData("(defn mine [x] x) (lisp/mine 4)", "\"form\"")]
     public void AnAddedFormGivesWayToABinding(string source, string expected)
     {
         using var evaluator = WithForm("mine", Mine());
@@ -225,7 +225,7 @@ public class FormRegistryTests
 
     [Theory]
     [InlineData("", "mine")]
-    [InlineData("(define (mine) 1)", "")]
+    [InlineData("(defn mine [] 1)", "")]
     public void AnEditorIsToldNothingOfAProgramsOwnFunction(string run, string defined)
     {
         using var evaluator = WithForm("mine", Mine() with
@@ -311,9 +311,9 @@ public class FormRegistryTests
 
     [Theory]
     [InlineData("(twice 1)", "(1 1)")]
-    [InlineData("(define-async (f) (twice (await (System.Threading.Tasks.Task:FromResult 2)))) (.Result (f))", "(2 2)")]
+    [InlineData("(defn-async f [] (twice (await (System.Threading.Tasks.Task:FromResult 2)))) (.Result (f))", "(2 2)")]
     [InlineData("(last-of 1 2)", "2")]
-    [InlineData("(define-async (f) (last-of (await (System.Threading.Tasks.Task:FromResult 1)) "
+    [InlineData("(defn-async f [] (last-of (await (System.Threading.Tasks.Task:FromResult 1)) "
         + "(await (System.Threading.Tasks.Task:FromResult 3)))) (.Result (f))", "3")]
     public void AFormsClassIsAddedToARegistry(string source, string expected)
     {

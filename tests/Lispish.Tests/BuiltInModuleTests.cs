@@ -10,7 +10,7 @@ public sealed class BuiltInModuleTests : IDisposable
 
     private (int Code, string Log, string Errors) Run(string source)
     {
-        _folder.Write("main.lsp", "(define (say x) (.Append log x))\n" + source);
+        _folder.Write("main.lsp", "(defn say [x] (.Append log x))\n" + source);
         return _folder.Run("main.lsp");
     }
 
@@ -30,8 +30,8 @@ public sealed class BuiltInModuleTests : IDisposable
     [Fact]
     public void AFileCannotTakeTheNameOfABuiltInModule()
     {
-        _folder.Write("lispish/frames.lsp", "(define (frame? x) \"mine\")");
-        _folder.Write("lispish.frames.lsp", "(define (frame? x) \"mine\")");
+        _folder.Write("lispish/frames.lsp", "(defn frame? [x] \"mine\")");
+        _folder.Write("lispish.frames.lsp", "(defn frame? [x] \"mine\")");
         Assert.Equal((0, "False", ""), Run("(require lispish.frames :as f) (say (f/frame? 1))"));
     }
 
@@ -63,7 +63,7 @@ public sealed class BuiltInModuleTests : IDisposable
     [InlineData("\"frames.lsp\"")]
     public void AFileOfYourOwnWithAnOldNameIsLoaded(string written)
     {
-        _folder.Write("frames.lsp", "(module mine.frames (export who)) (define who \"mine\")");
+        _folder.Write("frames.lsp", "(module mine.frames (export who)) (def who \"mine\")");
         Assert.Equal((0, "mine", ""), Run($"(require {written} :as f) (say f/who)"));
     }
 
@@ -79,11 +79,11 @@ public sealed class BuiltInModuleTests : IDisposable
 
     [Fact]
     public void AHintNamesABuiltInModuleByItsName() =>
-        Fails("(require lispish.frames :refer (columns))", "(require lispish.frames) (columns :a #(1))");
+        Fails("(require lispish.frames :refer (columns))", "(require lispish.frames) (columns :a [1])");
 
     // A library's own lines are not the program's, so an error raised in one is shown where the program called it.
     [Theory]
-    [InlineData("(require lispish.frames :as f)\n(define df (f/columns :a #(1)))\n\n(f/column df :zzz)", 4)]
+    [InlineData("(require lispish.frames :as f)\n(def df (f/columns :a [1]))\n\n(f/column df :zzz)", 4)]
     [InlineData("(require lispish.frames :as f)\n(f/columns\n  :a 5)", 3)]
     [InlineData("(require lispish.frames :as f)\n\n(f/shape 5)", 3)]
     [InlineData("(require lispish.common-lisp :as cl)\n\n(cl/elt 5 0)", 3)]

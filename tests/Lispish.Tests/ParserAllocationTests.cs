@@ -35,9 +35,9 @@ public class ParserAllocationTests
     [InlineData("200b")]
     [InlineData("12345.678")]
     [InlineData("12345.678M")]
-    [InlineData(@"#\a")]
-    [InlineData(@"#\space")]
-    [InlineData(@"#\😀")]
+    [InlineData(@"\a")]
+    [InlineData(@"\space")]
+    [InlineData(@"\😀")]
     [InlineData("()")]
     [InlineData("  #| block #| nested |# comment |# foo ")]
     public void Atom_AllocatesOnlyItsOwnNode(string text)
@@ -123,9 +123,9 @@ public class ParserAllocationTests
     public void RealisticProgram_StaysWithinBudget()
     {
         const string program = """
-            (define (fib n) ; comment
+            (defn fib [n] ; comment
               (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
-            (define greeting "hello world")
+            (def greeting "hello world")
             (display (string-append greeting "!") 42 1.5 -7 foo bar baz)
             """;
 

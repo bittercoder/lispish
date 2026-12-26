@@ -5,7 +5,7 @@ namespace Lispish.Tests;
 public class ImportGroupTests
 {
     [Theory]
-    [InlineData("(import (System.Collections.Generic List)) (define l (new List<System.Int32>)) (.Add l 4) (.Count l)", "1")]
+    [InlineData("(import (System.Collections.Generic List)) (def l (new List<System.Int32>)) (.Add l 4) (.Count l)", "1")]
     [InlineData("(import (System.Collections.Generic Dictionary)) (.Count (new Dictionary<System.String,System.Int32>))", "0")]
     [InlineData("(import (System.Collections.Generic List HashSet)) (.Count (new HashSet<System.Int32>))", "0")]
     [InlineData("(import (System Math)) (Math:Max 2 3)", "3")]

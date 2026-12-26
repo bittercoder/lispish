@@ -29,20 +29,20 @@ public sealed class NativeFormNameTests : IDisposable
 
     [Theory]
     [InlineData("(step)", "\"form\"")]
-    [InlineData("(let (step (lambda (x) x)) (step 1))", "1")]
-    [InlineData("(define (f step) (step 1)) (f (lambda (x) x))", "1")]
-    [InlineData("(define (f) (define (step x) x) (step 2)) (f)", "2")]
-    [InlineData("(define (f) (step)) (define (step) \"mine\") (f)", "\"mine\"")]
-    [InlineData("(defmacro m () :expanded) (define (f step) (step (m))) (macroexpand-all '(lambda (step) (step (m))))",
-        "(lambda (step) (step :expanded))")]
-    [InlineData("(define-async (f step) (await (step 1))) (define-async (g x) x) (await (f g))", "1")]
-    [InlineData("(define-async (g x) x) (define-async (f step) (step (await (g 3)))) (await (f (lambda (x) x)))", "3")]
+    [InlineData("(let [step (fn [x] x)] (step 1))", "1")]
+    [InlineData("(defn f [step] (step 1)) (f (fn [x] x))", "1")]
+    [InlineData("(defn f [] (defn step [x] x) (step 2)) (f)", "2")]
+    [InlineData("(defn f [] (step)) (defn step [] \"mine\") (f)", "\"mine\"")]
+    [InlineData("(defmacro m [] :expanded) (defn f [step] (step (m))) (macroexpand-all '(fn [step] (step (m))))",
+        "(fn [step] (step :expanded))")]
+    [InlineData("(defn-async f [step] (await (step 1))) (defn-async g [x] x) (await (f g))", "1")]
+    [InlineData("(defn-async g [x] x) (defn-async f [step] (step (await (g 3)))) (await (f (fn [x] x)))", "3")]
     public void WhatTheProgramBindsIsCalledInsteadOfTheForm(string source, string result) =>
         Assert.Equal(result, Run(source));
 
     [Fact]
     public void AnAsyncFunctionThatCallsItsOwnParameterStillUsesNoStack() => Assert.Equal(":done", Run(
-        "(define-async (loop step n) (if (= n 0) :done (await (step step (- n 1))))) (await (loop loop 100000))"));
+        "(defn-async loop [step n] (if (= n 0) :done (await (step step (- n 1))))) (await (loop loop 100000))"));
 }
 
 public sealed class NativeFormTemplateTests : IDisposable
@@ -55,7 +55,7 @@ public sealed class NativeFormTemplateTests : IDisposable
     public void ATemplateMayCallAPrivateHelperWhoseNameIsNearAClause()
     {
         var module = Path.Combine(_folder, "m.lsp");
-        File.WriteAllText(module, "(module acme.m (export run))\n(define (thne x) x)\n(defmacro run () `(for-range (i# 0 1) (thne i#)))\n");
+        File.WriteAllText(module, "(module acme.m (export run))\n(defn thne [x] x)\n(defmacro run [] `(for-range [i# 0 1] (thne i#)))\n");
         using var evaluator = new Evaluator();
         evaluator.DefineForm(ForRange.Form);
         Assert.Equal("nil", evaluator.EvalAll($"(require \"{module.Replace("\\", "/")}\" :as m) (m/run)").ToSyntax());

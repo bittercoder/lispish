@@ -304,16 +304,16 @@ public class FrameAccelerationTests
 
     private const string Frame = """
         (require lispish.frames :as f)
-        (define n 1000)
-        (define (holes k v) (if (= (mod k 7) 0) nil v))
-        (define ks (apply vector (range n)))
-        (define t (f/columns
-          :i (map (lambda (k) (- (mod (* k 37) 101) 50)) ks)
-          :ni (map (lambda (k) (holes k (mod k 13))) ks)
-          :x (map (lambda (k) (double (- (mod (* k 17) 29) 14))) ks)
-          :m (map (lambda (k) (* 1.25M (mod k 9))) ks)
-          :s (map (lambda (k) (str "s" (mod k 5))) ks)
-          :day (map (lambda (k) (new System.DateOnly 2026 (+ 1 (mod k 12)) (+ 1 (mod k 28)))) ks)))
+        (def n 1000)
+        (defn holes [k v] (if (= (mod k 7) 0) nil v))
+        (def ks (apply vector (range n)))
+        (def t (f/columns
+        :i (map (fn [k] (- (mod (* k 37) 101) 50)) ks)
+        :ni (map (fn [k] (holes k (mod k 13))) ks)
+        :x (map (fn [k] (double (- (mod (* k 17) 29) 14))) ks)
+        :m (map (fn [k] (* 1.25M (mod k 9))) ks)
+        :s (map (fn [k] (str "s" (mod k 5))) ks)
+        :day (map (fn [k] (new System.DateOnly 2026 (+ 1 (mod k 12)) (+ 1 (mod k 28)))) ks)))
 
         """;
 
@@ -358,8 +358,8 @@ public class FrameAccelerationTests
     {
         // The type as well as the values, since a column says what it holds.
         Assert.Equal("true", Eval($$"""
-            (define a (f/with t :r {{columns}}))
-            (define b (f/with t :r (lambda (row) {{row}})))
+            (def a (f/with t :r {{columns}}))
+            (def b (f/with t :r (fn [row] {{row}})))
             (and (= (str (f/column a :r)) (str (f/column b :r))) (= (str (f/schema a)) (str (f/schema b))))
             """));
     }
@@ -373,6 +373,6 @@ public class FrameAccelerationTests
     public void WhereKeepsTheRowsThatARowAtATimeKeeps(string test)
     {
         var byRow = test.Replace(":x", "(get row :x)").Replace(":ni", "(get row :ni)").Replace(":i", "(get row :i)");
-        Assert.Equal("true", Eval($"(= (str (map identity (f/where t {test}))) (str (map identity (f/where t (lambda (row) {byRow})))))"));
+        Assert.Equal("true", Eval($"(= (str (map identity (f/where t {test}))) (str (map identity (f/where t (fn [row] {byRow})))))"));
     }
 }

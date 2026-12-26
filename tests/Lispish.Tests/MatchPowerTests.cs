@@ -16,7 +16,7 @@ public class MatchPowerTests
     private static void Fails(string message, string source) =>
         Assert.Contains(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
 
-    private const string Point = "(defrecord point (x y))\n";
+    private const string Point = "(defrecord point [x y])\n";
 
     [Theory]
     [InlineData("(match (point 1 2) (point x y) (+ x y))", "3")]
@@ -32,7 +32,7 @@ public class MatchPowerTests
 
     [Fact]
     public void ARecordPatternNestsInsideARecord() =>
-        Assert.Equal("4", Eval(Point + "(defrecord seg (a b))(match (seg (point 1 2) (point 3 4)) (seg _ (point _ y)) y)"));
+        Assert.Equal("4", Eval(Point + "(defrecord seg [a b])(match (seg (point 1 2) (point 3 4)) (seg _ (point _ y)) y)"));
 
     [Theory]
     [InlineData("(match '(1 2 3) (list a b c) (+ a b c))", "6")]
@@ -63,18 +63,18 @@ public class MatchPowerTests
     [Theory]
     [InlineData("(match 5 (? even? n) :even (? odd? n) n)", "5")]
     [InlineData("(match 4 (? even?) :even :else :odd)", ":even")]
-    [InlineData("(match 4 (? (lambda (x) (> x 3)) n) n)", "4")]
-    [InlineData("(match \"a\" (and (string s) (? (lambda (x) (= (count x) 1)))) s :else :no)", "\"a\"")]
+    [InlineData("(match 4 (? (fn [x] (> x 3)) n) n)", "4")]
+    [InlineData("(match \"a\" (and (string s) (? (fn [x] (= (count x) 1)))) s :else :no)", "\"a\"")]
     [InlineData("(match 3 (and (long n) (? odd?)) n :else :no)", "3")]
     [InlineData("(match 3 (not 4) :not4 :else :four)", ":not4")]
     [InlineData("(match 4 (not 4) :not4 :else :four)", ":four")]
     [InlineData("(match 4 (not (or 1 2)) :other :else :low)", ":other")]
-    [InlineData("(match 4 (app (lambda (x) (* x x)) n) n)", "16")]
+    [InlineData("(match 4 (app (fn [x] (* x x)) n) n)", "16")]
     [InlineData("(match '(1 2) (app count 2) :two :else :other)", ":two")]
     [InlineData("(match 'a 'a :yes :else :no)", ":yes")]
     [InlineData("(match '(1 2) '(1 2) :yes :else :no)", ":yes")]
-    [InlineData("(let (limit 10) (match 10 (== limit) :at :else :no))", ":at")]
-    [InlineData("(match 5 (and n (? (lambda (x) (> x 3)))) n)", "5")]
+    [InlineData("(let [limit 10] (match 10 (== limit) :at :else :no))", ":at")]
+    [InlineData("(match 5 (and n (? (fn [x] (> x 3)))) n)", "5")]
     public void TheCombinators(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
@@ -99,28 +99,28 @@ public class MatchPowerTests
     [Fact]
     public void ADefpatternRewritesToOtherPatterns() =>
         Assert.Equal(":pos", Eval("""
-            (defpattern positive (p) `(and (number ,p) (? (lambda (x#) (> x# 0)))))
+            (defpattern positive [p] `(and (number ~p) (? (fn [x#] (> x# 0)))))
             (match 3 (positive n) :pos :else :no)
             """));
 
     [Fact]
     public void ADefpatternCanUseSeveralParametersAndBeUsedInsideOthers() =>
         Assert.Equal("3", Eval("""
-            (defpattern pair (a b) `(list ,a ,b))
+            (defpattern pair [a b] `(list ~a ~b))
             (match '(1 (2 3)) (pair x (pair _ y)) y)
             """));
 
     [Fact]
     public void ADefpatternCanBeRecursive() =>
         Assert.Equal("2", Eval("""
-            (defpattern second-of (p) `(list _ ,p & _))
+            (defpattern second-of [p] `(list _ ~p & _))
             (match '(1 2 3) (second-of x) x)
             """));
 
     [Fact]
     public void ADefpatternCanBeUsedWithAGuardAndAlternatives() =>
         Assert.Equal(":ok", Eval("""
-            (defpattern small (p) `(and (number ,p) (? (lambda (x#) (< x# 10)))))
+            (defpattern small [p] `(and (number ~p) (? (fn [x#] (< x# 10)))))
             (match 20 (or (small _) 20) :ok :else :no)
             """));
 
@@ -177,13 +177,13 @@ public class MatchPowerTests
     [Fact]
     public void ARecursiveFunctionOverAList() =>
         Assert.Equal("6", Eval("""
-            (define (total xs) (match xs (list) 0 (list x & more) (+ x (total more))))
+            (defn total [xs] (match xs (list) 0 (list x & more) (+ x (total more))))
             (total '(1 2 3))
             """));
 
     [Theory] // the case's constructor still works, so it is still a record
     [InlineData("(defunion u (circle r)) (defunion u (rect w h))")]
-    [InlineData("(defrecord circle (r)) (defunion u (circle r)) (defunion u (rect w h))")]
+    [InlineData("(defrecord circle [r]) (defunion u (circle r)) (defunion u (rect w h))")]
     [InlineData("(defunion u (circle r)) (macroexpand '(defunion u (rect w h)))")]
     public void ACaseOfAReplacedUnionIsStillARecordPattern(string definitions) =>
         Assert.Equal("1", Eval(definitions + " (match (circle 1) (circle n) n :else 0)"));

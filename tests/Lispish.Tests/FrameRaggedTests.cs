@@ -112,7 +112,7 @@ public sealed class FrameRaggedTests : IDisposable
     public void TheFixOfAScanIsMadeToTheScan()
     {
         var file = File_("s.csv", "a,b\n1\n");
-        var source = $"(define p (f/scan {file}))\n(f/collect p)";
+        var source = $"(def p (f/scan {file}))\n(f/collect p)";
         var fix = Error(source).Diagnostic.Fixes[0];
         Assert.Contains($"(f/scan {file} :short-rows :fill))", Fix.Apply(Require + source, fix.Edits));
     }

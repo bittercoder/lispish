@@ -67,10 +67,10 @@ public class RenameTests
     [Fact]
     public void PrepareGivesTheRangeAndPlaceholder()
     {
-        var result = Prepare("(define (f x) (+ x^ 1))")["result"]!;
+        var result = Prepare("(defn f [x] (+ x^ 1))")["result"]!;
         Assert.Equal("x", (string)result["placeholder"]!);
-        Assert.Equal(17, (int)result["range"]!["start"]!["character"]!);
-        Assert.Equal(18, (int)result["range"]!["end"]!["character"]!);
+        Assert.Equal(15, (int)result["range"]!["start"]!["character"]!);
+        Assert.Equal(16, (int)result["range"]!["end"]!["character"]!);
     }
 
     [Theory]
@@ -92,25 +92,25 @@ public class RenameTests
 
     [Fact]
     public void PrepareRefusesWithAMessage()
-        => Assert.NotNull(Prepare("(define (f x) (^map f x))")["error"]?["message"]);
+        => Assert.NotNull(Prepare("(defn f [x] (^map f x))")["error"]?["message"]);
 
     [Fact]
     public void RenamesAParameterAndItsUses()
-        => Assert.Equal("(define (f y) (+ y (* y 2)))", Renamed("(define (f ^x) (+ x (* x 2)))", "y"));
+        => Assert.Equal("(defn f [y] (+ y (* y 2)))", Renamed("(defn f [^x] (+ x (* x 2)))", "y"));
 
     [Fact]
     public void ALocalRenameLeavesOtherScopesAlone()
-        => Assert.Equal("(define x 1)\n(define (f y) y)\nx", Renamed("(define x 1)\n(define (f ^x) x)\nx", "y"));
+        => Assert.Equal("(def x 1)\n(defn f [y] y)\nx", Renamed("(def x 1)\n(defn f [^x] x)\nx", "y"));
 
     [Fact]
     public void RenamesAGlobalEverywhereItIsNotShadowed()
-        => Assert.Equal("(define (cube n) 1)\n(cube 2)\n(define (g square) square)\n(map cube xs)",
-            Renamed("(define (^square n) 1)\n(square 2)\n(define (g square) square)\n(map square xs)", "cube"));
+        => Assert.Equal("(defn cube [n] 1)\n(cube 2)\n(defn g [square] square)\n(map cube xs)",
+            Renamed("(defn ^square [n] 1)\n(square 2)\n(defn g [square] square)\n(map square xs)", "cube"));
 
     [Fact]
     public void ReturnsEditsForTheDocument()
     {
-        var edits = Rename("(define (f ^x) x)", "y")["result"]!["changes"]![Uri]!.AsArray();
+        var edits = Rename("(defn f [^x] x)", "y")["result"]!["changes"]![Uri]!.AsArray();
         Assert.Equal(2, edits.Count);
         Assert.All(edits, e => Assert.Equal("y", (string)e!["newText"]!));
     }
@@ -129,37 +129,37 @@ public class RenameTests
     [InlineData("a;b")]
     [InlineData("'a")]
     public void RefusesNamesThatAreNotSymbols(string newName)
-        => Refused("(define (f ^x) x)", newName, "name");
+        => Refused("(defn f [^x] x)", newName, "name");
 
     [Fact]
     public void RefusesANameInTheSameScope()
-        => Refused("(define (f ^x y) (+ x y))", "y", "y");
+        => Refused("(defn f [^x y] (+ x y))", "y", "y");
 
     [Fact]
     public void RefusesANameThatWouldCaptureAUse()
-        => Refused("(define y 1)\n(define (f ^x) (+ x y))", "y", "capture");
+        => Refused("(def y 1)\n(defn f [^x] (+ x y))", "y", "capture");
 
     [Fact]
     public void RefusesANameThatWouldBeShadowedAtAUse()
-        => Refused("(define (^f) 1)\n(define (g f2) (f))", "f2", "f2");
+        => Refused("(defn ^f [] 1)\n(defn g [f2] (f))", "f2", "f2");
 
     [Fact]
     public void RefusesAGlobalThatWouldBeCapturedByALocal()
-        => Refused("(define ^x 1)\n(let (y 2) x)", "y", "y");
+        => Refused("(def ^x 1)\n(let [y 2] x)", "y", "y");
 
     [Fact]
     public void RefusesAGlobalNameThatIsAlreadyDefined()
-        => Refused("(define ^x 1)\n(define y 2)", "y", "y");
+        => Refused("(def ^x 1)\n(def y 2)", "y", "y");
 
     [Fact]
     public void RefusesABuiltInName()
-        => Refused("(define (f ^x) x)", "if", "built-in");
+        => Refused("(defn f [^x] x)", "if", "built-in");
 
     [Fact]
     public void AllowsRenamingToItself()
-        => Assert.Equal("(define (f x) x)", Renamed("(define (f ^x) x)", "x"));
+        => Assert.Equal("(defn f [x] x)", Renamed("(defn f [^x] x)", "x"));
 
     [Fact]
     public void AllowsAnInnerNameThatOnlyHidesAnUnusedOuterOne()
-        => Assert.Equal("(define y 1)\n(define (f z) z)", Renamed("(define y 1)\n(define (f ^x) x)", "z"));
+        => Assert.Equal("(def y 1)\n(defn f [z] z)", Renamed("(def y 1)\n(defn f [^x] x)", "z"));
 }

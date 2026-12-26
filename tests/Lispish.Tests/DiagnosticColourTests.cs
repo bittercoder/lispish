@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 [TestClass(DisableParallelization = true)]
 public class DiagnosticColourTests
 {
-    private const string Code = "(define (area width height)\n  (* width height))\n(area \"a(\")\n";
+    private const string Code = "(defn area [width height]\n  (* width height))\n(area \"a(\")\n";
 
     private static Diagnostic Fail()
     {
@@ -62,12 +62,12 @@ public class DiagnosticColourTests
     {
         var shown = DiagnosticRenderer.Style(Fail());
 
-        // define and area in the source, area at the call, and area in the signature
-        Assert.Equal(3, Of(shown, "head").Count(name => name == "area"));
+        // area at the call, and area in the signature
+        Assert.Equal(2, Of(shown, "head").Count(name => name == "area"));
         Assert.Equal(["\"a(\""], Of(shown, "string"));
         Assert.Contains("width", Of(shown, "variable"));
         Assert.Contains("(", Of(shown, "bracket1"));
-        Assert.Contains("(", Of(shown, "bracket2"));
+        Assert.Contains("[", Of(shown, "bracket2"));
     }
 
     [Fact]

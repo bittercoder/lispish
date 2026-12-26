@@ -21,14 +21,14 @@ public class ExtensionTests
     [InlineData("(greet-all '(\"a\" \"b\"))", "(\"Hello, a\" \"Hello, b\")")]
     [InlineData("(greeting-of \"Ada\")", "\"Hello, Ada\"")]
     [InlineData("(def-twice width 21)\nwidth", "42")]
-    [InlineData("(greet-with (lambda (s) s) 1)", "\"1\"")]
+    [InlineData("(greet-with (fn [s] s) 1)", "\"1\"")]
     [InlineData("(await (greet-later \"Ada\"))", "\"Hello, Ada\"")]
-    [InlineData("(define-async (f) (await (greet-later \"Ada\")))\n(await (f))", "\"Hello, Ada\"")]
+    [InlineData("(defn-async f [] (await (greet-later \"Ada\")))\n(await (f))", "\"Hello, Ada\"")]
     public void WhatAnExtensionAddsIsPartOfTheLanguage(string source, string result) => Assert.Equal(result, Eval(source));
 
     [Fact]
     public void WhatAProgramDefinesDoesNotChangeWhatTheExtensionItselfCalls() =>
-        Assert.Equal("(\"Hello, a\")", Eval("(define (greet x) x)\n(greet-all '(\"a\"))"));
+        Assert.Equal("(\"Hello, a\")", Eval("(defn greet [x] x)\n(greet-all '(\"a\"))"));
 
     [Fact]
     public void EachEvaluatorHasItsOwnState()
@@ -145,7 +145,7 @@ public class ExtensionTests
     {
         using var evaluator = With(out _);
 
-        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(define task (greet-later 5))"));
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(def task (greet-later 5))"));
 
         Assert.Contains("this is an Integer", DiagnosticRenderer.Render(error));
     }
@@ -174,7 +174,7 @@ public class ExtensionTests
         Assert.Equal("the extension mine: there is a form named for-range already",
             Refused(l => { l.Form(ForRange.Form); l.Form(ForRange.Form); }));
         Assert.Equal("the extension mine: map is defined already, so greetings.lsp cannot define it",
-            Refused(l => l.Source("greetings.lsp", "(define (map x) x)")));
+            Refused(l => l.Source("greetings.lsp", "(defn map [x] x)")));
         Assert.Equal("an extension's name is letters, digits, '-', '.' and '_', not \"my things\"",
             Refused(_ => { }, "my things"));
     }
@@ -183,9 +183,9 @@ public class ExtensionTests
     public void SourceThatFailsSaysWhichExtensionAndWhere()
     {
         Assert.StartsWith("the extension mine: bad.lsp could not be loaded, at line 2, column 1: ",
-            Refused(l => l.Source("bad.lsp", "(define x 1)\n(define y")));
-        Assert.Equal("the extension mine: bad.lsp could not be loaded, in (define y (+ 1 nothing)): Unbound symbol: nothing",
-            Refused(l => l.Source("bad.lsp", "(define y (+ 1 nothing))")));
+            Refused(l => l.Source("bad.lsp", "(def x 1)\n(def y")));
+        Assert.Equal("the extension mine: bad.lsp could not be loaded, in (def y (+ 1 nothing)): Unbound symbol: nothing",
+            Refused(l => l.Source("bad.lsp", "(def y (+ 1 nothing))")));
     }
 
     [Fact]
@@ -262,10 +262,10 @@ public class ExtensionTests
     }
 
     [Theory]
-    [InlineData("(define (map x) x)")]
-    [InlineData("(if true (define map 1))")]
-    [InlineData("(do (defrecord map (x)))")]
-    [InlineData("(defmacro mine-too () '(define map 1))\n(mine-too)")]
+    [InlineData("(defn map [x] x)")]
+    [InlineData("(if true (def map 1))")]
+    [InlineData("(do (defrecord map [x]))")]
+    [InlineData("(defmacro mine-too [] '(def map 1))\n(mine-too)")]
     public void HoweverSourceDefinesANameTheLanguageHasItIsRefused(string source)
     {
         using var evaluator = new Evaluator();
@@ -274,7 +274,7 @@ public class ExtensionTests
             () => evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", source))));
 
         Assert.Equal("the extension mine: map is defined already, so mine.lsp cannot define it", error.Message);
-        Assert.Equal("(2)", evaluator.EvalAll("(map (lambda (x) (+ x 1)) '(1))").ToSyntax());
+        Assert.Equal("(2)", evaluator.EvalAll("(map (fn [x] (+ x 1)) '(1))").ToSyntax());
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public class ExtensionTests
     {
         using var evaluator = new Evaluator();
 
-        evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", "(define mine 1)\n(define mine 2)")));
+        evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", "(def mine 1)\n(def mine 2)")));
 
         Assert.Equal("2", evaluator.EvalAll("mine").ToSyntax());
     }
@@ -385,7 +385,7 @@ public class ExtensionTests
             () => evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", source))));
 
         Assert.Equal($"the extension mine: {refusal}", error.Message);
-        Assert.Equal("(2)", evaluator.EvalAll("(map (lambda (x) (+ x 1)) '(1))").ToSyntax());
+        Assert.Equal("(2)", evaluator.EvalAll("(map (fn [x] (+ x 1)) '(1))").ToSyntax());
     }
 
     [Theory]
@@ -410,7 +410,7 @@ public class ExtensionTests
     {
         using var evaluator = new Evaluator();
 
-        evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", "(define mine 1)\n(set! mine 2)")));
+        evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", "(def mine 1)\n(set! mine 2)")));
 
         Assert.Equal("2", evaluator.EvalAll("mine").ToSyntax());
     }

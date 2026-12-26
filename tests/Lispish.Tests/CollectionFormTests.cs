@@ -16,7 +16,7 @@ public class DictTests
     [InlineData("(mutable-dict (\"a\" 1) (\"b\" \"two\"))", "#<System.Collections.Generic.Dictionary<System.String,System.Object>>")]
     [InlineData("(mutable-dict (\"a\" nil) (\"b\" \"two\"))", "#<System.Collections.Generic.Dictionary<System.String,System.String>>")]
     [InlineData("(mutable-dict (\"a\" nil) (\"b\" 2))", "#<System.Collections.Generic.Dictionary<System.String,System.Object>>")]
-    [InlineData("(define k \"a\") (define v 1) (mutable-dict (k v))", StringLong)]
+    [InlineData("(def k \"a\") (def v 1) (mutable-dict (k v))", StringLong)]
     [InlineData("(.Item (mutable-dict (string int) (\"Ada\" (+ 30 6))) \"Ada\")", "36")]
     [InlineData("(.Item (mutable-dict (:a 1)) :a)", "1")]
     [InlineData("(.Count (mutable-dict (string long) (\"a\" 1) (\"b\" 2)))", "2")]
@@ -40,7 +40,7 @@ public class HashSetTests
     [InlineData("(mutable-set 1 \"b\")", "#<System.Collections.Generic.HashSet<System.Object>>")]
     [InlineData("(mutable-set)", "#<System.Collections.Generic.HashSet<System.Object>>")]
     [InlineData("(.Count (mutable-set \"a\" \"b\" \"a\"))", "2")]
-    [InlineData("(define x 1) (.Count (mutable-set x 2))", "2")]
+    [InlineData("(def x 1) (.Count (mutable-set x 2))", "2")]
     public void Makes(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
@@ -49,15 +49,15 @@ public class HashSetTests
 
 public class CollectionAccessTests
 {
-    private const string Ages = "(define ages (mutable-dict (\"Ada\" 36))) ";
+    private const string Ages = "(def ages (mutable-dict (\"Ada\" 36))) ";
 
     [Theory]
     [InlineData("(get (list 1 2) 0)", "get")]
-    [InlineData("(get #(1 2) 0)", "get")]
+    [InlineData("(get [1 2] 0)", "get")]
     [InlineData("(get \"ab\" 0)", "get")]
     [InlineData("(get (map inc (list 1)) 0)", "get")]
     [InlineData("(has? (list 1 2) 0)", "has?")]
-    [InlineData("(has? #(1 2) 0)", "has?")]
+    [InlineData("(has? [1 2] 0)", "has?")]
     public void ASequenceIsNotADictionary(string source, string name)
     {
         using var evaluator = new Evaluator();
@@ -88,5 +88,5 @@ public class AsyncCollectionFormTests
     [InlineData("(mutable-dict (string long) (\"a\" (await (System.Threading.Tasks.Task:FromResult<long> 1))))", "a")]
     [InlineData("(mutable-set (await (System.Threading.Tasks.Task:FromResult<string> \"a\")))", "a")]
     public void CanAwait(string form, string key) => Assert.Equal(
-        "true", Eval($"(define-async (f) (has? {form} \"{key}\")) (await (f))"));
+        "true", Eval($"(defn-async f [] (has? {form} \"{key}\")) (await (f))"));
 }

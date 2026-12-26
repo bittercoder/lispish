@@ -10,10 +10,10 @@ public sealed class FlowFailureReportTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     private const string Start = """
-        (define f (flow/start (flow adder
-          (numbers (flow/source (list 1)))
-          (add (flow/map (lambda (x) (+ x "a"))) :in numbers)
-          (show (flow/sink (lambda (x) x)) :in add))))
+        (def f (flow/start (flow adder
+        (numbers (flow/source (list 1)))
+        (add (flow/map (fn [x] (+ x "a"))) :in numbers)
+        (show (flow/sink (fn [x] x)) :in add))))
 
         """;
 
@@ -30,7 +30,7 @@ public sealed class FlowFailureReportTests : IDisposable
         var said = Run(Start + "(await (System.Threading.Tasks.Task:Delay 100))");
         Assert.StartsWith("Flow adder failed at node add, with the item 1, and nothing was waiting for it:\nerror: ", said);
         Assert.Contains("a.lsp:3:", said);
-        Assert.Contains("(add (flow/map (lambda (x) (+ x \"a\"))) :in numbers)", said);
+        Assert.Contains("(add (flow/map (fn [x] (+ x \"a\"))) :in numbers)", said);
         Assert.EndsWith("To handle it, wait for the flow with flow/result, or give the node :on-error.\n", said);
         Assert.Equal(2, said.Split("nothing was waiting").Length);
     }

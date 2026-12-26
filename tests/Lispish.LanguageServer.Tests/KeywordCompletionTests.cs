@@ -44,7 +44,7 @@ public class KeywordCompletionTests
     [Fact]
     public void KeywordsUsedInTheTextAreOffered()
     {
-        Assert.Contains(":priority", Labels("(define job (list :priority 1))\n(get job :pri"));
+        Assert.Contains(":priority", Labels("(def job (list :priority 1))\n(get job :pri"));
     }
 
     [Fact]

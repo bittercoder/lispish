@@ -10,16 +10,16 @@ public class CoreScopeTests
     {
         using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("""
-            (define (first x) "mine")
-            (define (second x) "mine")
-            (define (map f x) "mine")
-            (define (filter f x) "mine")
-            (define (append-all x) "mine")
-            (define (endpoint-name verb route) "mine")
-            (define (configure-services f) "mine")
+            (defn first [x] "mine")
+            (defn second [x] "mine")
+            (defn map [f x] "mine")
+            (defn filter [f x] "mine")
+            (defn append-all [x] "mine")
+            (defn endpoint-name [verb route] "mine")
+            (defn configure-services [f] "mine")
             (service System.Text.StringBuilder)
             (defendpoints Mine
-              (get "/hello/{name}" ((name string)) string
+              (get "/hello/{name}" [(name string)] string
                 (System.String:Concat "Hello " name " " (first '()))))
             """);
         await using var server = await LispishWeb.Start(evaluator);

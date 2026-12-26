@@ -37,19 +37,19 @@ public sealed class MacroBlameTests
 
                 5
             """.ReplaceLineEndings("\n"),
-            Shown("(defmacro m (x) (check-arg x (symbol? x) \"a symbol\") x)\n(m 5)"));
+            Shown("(defmacro m [x] (check-arg x (symbol? x) \"a symbol\") x)\n(m 5)"));
 
     [Theory]
-    [InlineData("(defmacro m ((a b)) (check-arg b (symbol? b) \"a name\") b)\n(m (x 5))", 7)]
-    [InlineData("(defmacro m (& body) (check-arg body false \"nothing\"))\n(m 5)", 4)]
-    [InlineData("(defmacro m (a & body) (check-arg body false \"nothing\" :item 1))\n(m 1 2 3)", 8)]
+    [InlineData("(defmacro m [[a b]] (check-arg b (symbol? b) \"a name\") b)\n(m (x 5))", 7)]
+    [InlineData("(defmacro m [& body] (check-arg body false \"nothing\"))\n(m 5)", 4)]
+    [InlineData("(defmacro m [a & body] (check-arg body false \"nothing\" :item 1))\n(m 1 2 3)", 8)]
     public void Parts_of_a_pattern_and_the_rest_can_be_blamed(string source, int column) =>
         Assert.Equal((2, column), (At(source).Line, At(source).Column));
 
     [Theory]
-    [InlineData("(defmacro m (x) (raise-error \"m: expected a name\"))\n(m 5)")]
-    [InlineData("(defmacro m (x) (throw (new System.ArgumentException \"m wants a name\")))\n(m 5)")]
-    [InlineData("(define (check x) (raise-error \"m: expected a name\"))\n(defmacro m (x) (check x))\n  (m 5)")]
+    [InlineData("(defmacro m [x] (raise-error \"m: expected a name\"))\n(m 5)")]
+    [InlineData("(defmacro m [x] (throw (new System.ArgumentException \"m wants a name\")))\n(m 5)")]
+    [InlineData("(defn check [x] (raise-error \"m: expected a name\"))\n(defmacro m [x] (check x))\n  (m 5)")]
     public void What_a_macro_raises_is_shown_at_its_call(string source)
     {
         var (line, column, label) = At(source);
@@ -59,11 +59,11 @@ public sealed class MacroBlameTests
 
     [Fact]
     public void A_fault_in_the_macro_itself_is_shown_in_it() =>
-        Assert.Equal((1, 26), (At("(defmacro bad (x) (first 5))\n(bad 1)").Line, At("(defmacro bad (x) (first 5))\n(bad 1)").Column));
+        Assert.Equal((1, 26), (At("(defmacro bad [x] (first 5))\n(bad 1)").Line, At("(defmacro bad [x] (first 5))\n(bad 1)").Column));
 
     [Fact]
     public void A_pattern_within_a_pattern_underlines_what_did_not_match() =>
-        Assert.Equal((2, 4, "m takes [a b] here, and this has 1"), At("(defmacro m ((a b)) a)\n(m (1))"));
+        Assert.Equal((2, 4, "m takes [a b] here, and this has 1"), At("(defmacro m [[a b]] a)\n(m (1))"));
 
     [Fact]
     public void Code_that_fails_in_an_expansion_says_how_to_see_it() =>
@@ -85,5 +85,5 @@ public sealed class MacroBlameTests
 
             (macroexpand-1 '(bad ...)) shows the code that was made.
             """.ReplaceLineEndings("\n"),
-            Shown("(defmacro bad (x) `(+ ,x \"a\"))\n(bad 1)"));
+            Shown("(defmacro bad [x] `(+ ~x \"a\"))\n(bad 1)"));
 }

@@ -15,7 +15,7 @@ public class DotNetReflectionCacheTests
 
     [Fact]
     public void AnOperatorOnOtherTypesIsLookedUpAgain() => Assert.Equal("(\"2020-01-02\" \"3\" \"1.5\")", Eval("""
-        (define (show x) (.ToString x))
+        (defn show [x] (.ToString x))
         (list (.ToString (.AddDays (+ (System.DateTime:Parse "2020-01-01") System.TimeSpan:Zero) 1) "yyyy-MM-dd")
               (show (+ (System.Numerics.BigInteger:Parse "1") (System.Numerics.BigInteger:Parse "2")))
               (show (+ (System.Decimal:Parse "1") (System.Decimal:Parse "0.5"))))
@@ -23,9 +23,9 @@ public class DotNetReflectionCacheTests
 
     [Fact]
     public void ARepeatedOperatorGivesTheSameAnswer() => Assert.Equal("(true true true)", Eval("""
-        (define a (System.TimeSpan:FromSeconds 1))
-        (define b (System.TimeSpan:FromSeconds 2))
-        (map (lambda (_) (= (.TotalSeconds (+ a b)) 3)) (list 1 2 3))
+        (def a (System.TimeSpan:FromSeconds 1))
+        (def b (System.TimeSpan:FromSeconds 2))
+        (map (fn [_] (= (.TotalSeconds (+ a b)) 3)) (list 1 2 3))
         """));
 
     [Fact]

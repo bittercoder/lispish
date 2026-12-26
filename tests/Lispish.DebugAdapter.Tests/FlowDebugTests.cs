@@ -7,17 +7,17 @@ public sealed partial class AdapterTests
 {
     // dbl is on line 4 (its function on line 5), inc1 on line 6.
     private const string Chain = """
-        (define out (chan 100))
-        (define g (flow chain
-          (src (flow/source (list 1 2 3)))
-          (dbl (flow/map (lambda (x)
-                           (* x 2))) :in src)
-          (inc1 (flow/map (lambda (x) (+ x 1))) :in dbl)
-          (snk (flow/sink out) :in inc1)))
-        (define fl (flow/start g :name "chain"))
-        (define status (await (flow/wait fl)))
+        (def out (chan 100))
+        (def g (flow chain
+        (src (flow/source (list 1 2 3)))
+        (dbl (flow/map (fn [x]
+                        (* x 2))) :in src)
+        (inc1 (flow/map (fn [x] (+ x 1))) :in dbl)
+        (snk (flow/sink out) :in inc1)))
+        (def fl (flow/start g :name "chain"))
+        (def status (await (flow/wait fl)))
         (close! out)
-        (define result (await (ch/into [] out)))
+        (def result (await (ch/into [] out)))
         """;
 
     private const int DblLine = 4, Inc1Line = 6;
@@ -273,13 +273,13 @@ public sealed partial class AdapterTests
     // ---- breaking on a failing node
 
     private const string Failing = """
-        (define out (chan 100))
-        (define g (flow chain
-          (src (flow/source (list 1 2 3)))
-          (dbl (flow/map (lambda (x) (if (= x 2) (raise-error "boom") (* x 2))) :on-error :skip) :in src)
-          (snk (flow/sink out) :in dbl)))
-        (define fl (flow/start g :name "chain"))
-        (define status (await (flow/wait fl)))
+        (def out (chan 100))
+        (def g (flow chain
+        (src (flow/source (list 1 2 3)))
+        (dbl (flow/map (fn [x] (if (= x 2) (raise-error "boom") (* x 2))) :on-error :skip) :in src)
+        (snk (flow/sink out) :in dbl)))
+        (def fl (flow/start g :name "chain"))
+        (def status (await (flow/wait fl)))
         """;
 
     [Fact]
@@ -315,20 +315,20 @@ public sealed partial class AdapterTests
     // ---- stepping items
 
     private const string Steppable = """
-        (define src (chan 10))
-        (define log (atom '()))
-        (define ready (atom false))
-        (define g (flow chain
-          (in (flow/source src))
-          (dbl (flow/map (lambda (x) (swap! log append (list "dbl" x)) (* x 2))) :in in)
-          (inc1 (flow/map (lambda (x) (swap! log append (list "inc1" x)) (+ x 1))) :in dbl)
-          (snk (flow/sink (lambda (x) (swap! log append (list "snk" x)))) :in inc1)))
-        (define fl (flow/start g :name "chain"))
+        (def src (chan 10))
+        (def log (atom '()))
+        (def ready (atom false))
+        (def g (flow chain
+        (in (flow/source src))
+        (dbl (flow/map (fn [x] (swap! log append (list "dbl" x)) (* x 2))) :in in)
+        (inc1 (flow/map (fn [x] (swap! log append (list "inc1" x)) (+ x 1))) :in dbl)
+        (snk (flow/sink (fn [x] (swap! log append (list "snk" x)))) :in inc1)))
+        (def fl (flow/start g :name "chain"))
         (flow/pause fl)
         (reset! ready true)
         (await (onto-chan! src (list 1 2) :keep-open))
         (close! src)
-        (define status (await (flow/wait fl)))
+        (def status (await (flow/wait fl)))
         """;
 
     private long PausedFlow()
@@ -423,27 +423,27 @@ public sealed partial class AdapterTests
     }
 
     private const string Parallel = """
-        (define src (chan 10))
-        (define live (atom 0))
-        (define log (atom '()))
-        (define ready (atom false))
-        (define peak (atom 0))
-        (define g (flow par
-          (in (flow/source src))
-          (w (flow/map (async-lambda (x)
-                         (swap! live inc)
-                         (swap! peak (lambda (p) (max p (deref live))))
-                         (<! (timeout 20))
-                         (swap! live dec)
-                         (* x 10))
-                       :parallel 3) :in in)
-          (snk (flow/sink (lambda (x) (swap! log append (list "got" x)))) :in w)))
-        (define fl (flow/start g :name "par"))
+        (def src (chan 10))
+        (def live (atom 0))
+        (def log (atom '()))
+        (def ready (atom false))
+        (def peak (atom 0))
+        (def g (flow par
+        (in (flow/source src))
+        (w (flow/map (fn-async [x]
+                      (swap! live inc)
+                      (swap! peak (fn [p] (max p (deref live))))
+                      (<! (timeout 20))
+                      (swap! live dec)
+                      (* x 10))
+                    :parallel 3) :in in)
+        (snk (flow/sink (fn [x] (swap! log append (list "got" x)))) :in w)))
+        (def fl (flow/start g :name "par"))
         (flow/pause fl)
         (reset! ready true)
         (await (onto-chan! src (list 1 2 3) :keep-open))
         (close! src)
-        (define status (await (flow/wait fl)))
+        (def status (await (flow/wait fl)))
         """;
 
     [Fact]

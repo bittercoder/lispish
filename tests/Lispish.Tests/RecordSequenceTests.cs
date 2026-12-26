@@ -12,13 +12,13 @@ public class RecordSequenceTests : IDisposable
     }
 
     private const string Definitions = """
-        (defrecord range-seq (from to))
-        (defmethod empty? ((r range-seq)) (>= (range-seq-from r) (range-seq-to r)))
-        (defmethod first ((r range-seq)) (if (empty? r) nil (range-seq-from r)))
-        (defmethod rest ((r range-seq))
+        (defrecord range-seq [from to])
+        (defmethod empty? [(r range-seq)] (>= (range-seq-from r) (range-seq-to r)))
+        (defmethod first [(r range-seq)] (if (empty? r) nil (range-seq-from r)))
+        (defmethod rest [(r range-seq)]
           (if (empty? r) '() (range-seq (+ (range-seq-from r) 1) (range-seq-to r))))
-        (define (square n) (* n n))
-        (defrecord plain (a))
+        (defn square [n] (* n n))
+        (defrecord plain [a])
         """;
 
     private Evaluator Load(string definitions, int maxDepth = 100)
@@ -54,7 +54,7 @@ public class RecordSequenceTests : IDisposable
     [InlineData("(cons -1 (range-seq 0 3))", "(-1 0 1 2)")]
     [InlineData("(first (rest (cons -1 (range-seq 0 3))))", "0")]
     [InlineData("(drop 2 (range-seq 0 4))", "(2 3)")]
-    [InlineData("(filter (lambda (n) (> n 1)) (range-seq 0 4))", "(2 3)")]
+    [InlineData("(filter (fn [n] (> n 1)) (range-seq 0 4))", "(2 3)")]
     [InlineData("(lazy-seq (range-seq 0 2))", "(0 1)")]
     [InlineData("(list (range-seq 0 2) (range-seq 0 0))", "((0 1) ())")]
     [InlineData("(plain (range-seq 0 2))", "#<plain :a (0 1)>")]
@@ -76,10 +76,10 @@ public class RecordSequenceTests : IDisposable
     [InlineData("(equals (plain 1) (range-seq 0 2))", "false")]
     // another record sequence with the same items is equal
     [InlineData("""
-        (defrecord one (x))
-        (defmethod empty? ((o one)) false)
-        (defmethod first ((o one)) (one-x o))
-        (defmethod rest ((o one)) nil)
+        (defrecord one [x])
+        (defmethod empty? [(o one)] false)
+        (defmethod first [(o one)] (one-x o))
+        (defmethod rest [(o one)] nil)
         (= (one 0) (range-seq 0 1))
         """, "true")]
     public void TheyCompareByTheirContents(string source, string expected) => Assert.Equal(expected, Eval(source));
@@ -105,11 +105,11 @@ public class RecordSequenceTests : IDisposable
     [Fact]
     public void ARecordsHashCode_DoesNotChangeWhenItBecomesASequence()
     {
-        var evaluator = Load("(defrecord r ()) (define x (r))");
+        var evaluator = Load("(defrecord r []) (def x (r))");
         var value = evaluator.Eval(Parser.Parse("x"));
         var before = value.GetHashCode();
         foreach (var e in Parser.ParseAll(
-                     "(defmethod empty? ((a r)) true) (defmethod first ((a r)) nil) (defmethod rest ((a r)) nil)"))
+                     "(defmethod empty? [(a r)] true) (defmethod first [(a r)] nil) (defmethod rest [(a r)] nil)"))
             evaluator.Eval(e);
 
         Assert.Equal(before, value.GetHashCode());
@@ -119,15 +119,15 @@ public class RecordSequenceTests : IDisposable
     public void ARecordBecomesASequence_OnceItHasAllThreeMethods()
     {
         var evaluator = Load("""
-            (defrecord r ())
-            (define x (r))
-            (defmethod empty? ((a r)) true)
-            (defmethod first ((a r)) nil)
+            (defrecord r [])
+            (def x (r))
+            (defmethod empty? [(a r)] true)
+            (defmethod first [(a r)] nil)
             """);
         string Run(string source) => evaluator.Eval(Parser.Parse(source)).ToSyntax();
 
         Assert.Equal(("#<r>", "false"), (Run("x"), Run("(equals x '())")));
-        Run("(defmethod rest ((a r)) nil)");
+        Run("(defmethod rest [(a r)] nil)");
         Assert.Equal(("()", "true"), (Run("x"), Run("(equals x '())")));
     }
 
@@ -139,22 +139,22 @@ public class RecordSequenceTests : IDisposable
     [InlineData("(first (plain 1))", "first: expected a list, got #<plain :a 1>")]
     [InlineData("(car 1)", "first: expected a list, got 1")]
     [InlineData("(rest (range-seq 0 1) 2)", "rest takes exactly one argument")]
-    [InlineData("(defmethod first ((x list)) 1)", "defmethod: the built-in method of first for list cannot be replaced")]
-    [InlineData("(defmethod car ((x nil)) 1)", "defmethod: the built-in method of first for nil cannot be replaced")]
-    [InlineData("(defmethod empty? ((x lazy-seq)) 1)", "defmethod: the built-in method of empty? for lazy-seq cannot be replaced")]
+    [InlineData("(defmethod first [(x list)] 1)", "defmethod: the built-in method of first for list cannot be replaced")]
+    [InlineData("(defmethod car [(x nil)] 1)", "defmethod: the built-in method of first for nil cannot be replaced")]
+    [InlineData("(defmethod empty? [(x lazy-seq)] 1)", "defmethod: the built-in method of empty? for lazy-seq cannot be replaced")]
     public void Rejects(string source, string message) => Fails(message, source);
 
     [Theory]
     // other types may be given methods, but that does not make them sequences
-    [InlineData("(defmethod first ((n int)) n) (first 5)", "5")]
-    [InlineData("(defmethod first (x) 'any) (list (first 5) (first '(1)) (first nil))", "(any 1 nil)")]
+    [InlineData("(defmethod first [(n int)] n) (first 5)", "5")]
+    [InlineData("(defmethod first [x] 'any) (list (first 5) (first '(1)) (first nil))", "(any 1 nil)")]
     public void MethodsForOtherTypes(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
     public void OtherTypesAreNeverSequences() => Fails("cons: expected a list, got 5", """
-        (defmethod empty? (x) true)
-        (defmethod first (x) nil)
-        (defmethod rest (x) nil)
+        (defmethod empty? [x] true)
+        (defmethod first [x] nil)
+        (defmethod rest [x] nil)
         (cons 0 5)
         """);
 
@@ -170,11 +170,11 @@ public class RecordSequenceTests : IDisposable
         var error = Assert.Throws<EvalException>(() =>
         {
             var text = Eval("""
-                (defrecord bad ())
-                (defmethod empty? ((b bad)) false)
-                (defmethod first ((b bad)) 1)
-                (defmethod rest ((b bad)) 5)
-                (define (forward x) (rest x))
+                (defrecord bad [])
+                (defmethod empty? [(b bad)] false)
+                (defmethod first [(b bad)] 1)
+                (defmethod rest [(b bad)] 5)
+                (defn forward [x] (rest x))
                 """ + use);
             Assert.Fail(text);
         });
@@ -187,10 +187,10 @@ public class RecordSequenceTests : IDisposable
     [InlineData("(rest (r))", "nil")]
     [InlineData("(take 5 (r))", "(1)")]
     public void ARestMethodMayReturnNil(string use, string expected) => Assert.Equal(expected, Eval("""
-        (defrecord r ())
-        (defmethod empty? ((a r)) false)
-        (defmethod first ((a r)) 1)
-        (defmethod rest ((a r)) nil)
+        (defrecord r [])
+        (defmethod empty? [(a r)] false)
+        (defmethod first [(a r)] 1)
+        (defmethod rest [(a r)] nil)
         """ + use));
 
     [Fact]
@@ -203,8 +203,8 @@ public class RecordSequenceTests : IDisposable
 
     [Fact]
     public void RestMethodsInTailPosition_DoNotNest() => Assert.Equal("(2)", Eval("""
-        (defrecord skip (n))
-        (defmethod rest ((s skip)) (if (= (skip-n s) 0) '(2) (rest (skip (- (skip-n s) 1)))))
+        (defrecord skip [n])
+        (defmethod rest [(s skip)] (if (= (skip-n s) 0) '(2) (rest (skip (- (skip-n s) 1)))))
         (rest (skip 100000))
         """, maxDepth: 1));
 
@@ -217,10 +217,10 @@ public class RecordSequenceTests : IDisposable
         new string('(', 10) + "..." + new string(')', 10), Eval(Deeper + "(deeper)"));
 
     private const string Deeper = """
-        (defrecord deeper ())
-        (defmethod empty? ((d deeper)) false)
-        (defmethod first ((d deeper)) (deeper))
-        (defmethod rest ((d deeper)) nil)
+        (defrecord deeper [])
+        (defmethod empty? [(d deeper)] false)
+        (defmethod first [(d deeper)] (deeper))
+        (defmethod rest [(d deeper)] nil)
         """;
 
     [Fact]
@@ -229,14 +229,14 @@ public class RecordSequenceTests : IDisposable
 
     [Theory]
     // each method needs itself again, by way of C#
-    [InlineData("(defmethod empty? ((a r)) (+ 1 (empty? a)))", "(empty? (r))")]
-    [InlineData("(defmethod empty? ((a r)) (= a '()))", "(= (r) '())")]
-    [InlineData("(defmethod empty? ((a r)) (equals (list a) '(())))", "(equals (r) '())")]
-    [InlineData("(defmethod empty? ((a r)) (first (take 1 a)))", "(first (take 1 (r)))")]
-    [InlineData("(defmethod empty? ((a r)) (first (map empty? (list a))))", "(empty? (r))")]
+    [InlineData("(defmethod empty? [(a r)] (+ 1 (empty? a)))", "(empty? (r))")]
+    [InlineData("(defmethod empty? [(a r)] (= a '()))", "(= (r) '())")]
+    [InlineData("(defmethod empty? [(a r)] (equals (list a) '(())))", "(equals (r) '())")]
+    [InlineData("(defmethod empty? [(a r)] (first (take 1 a)))", "(first (take 1 (r)))")]
+    [InlineData("(defmethod empty? [(a r)] (first (map empty? (list a))))", "(empty? (r))")]
     public void UnboundedRecursionThroughMethods_IsReportedNotCrashed(string empty, string use) => Fails(
         "Call depth exceeded 100",
-        $"(defrecord r ()) (defmethod first ((a r)) 1) (defmethod rest ((a r)) nil) {empty} {use}");
+        $"(defrecord r []) (defmethod first [(a r)] 1) (defmethod rest [(a r)] nil) {empty} {use}");
 
     [Theory]
     [InlineData("(= (r) '())")]
@@ -244,10 +244,10 @@ public class RecordSequenceTests : IDisposable
     public void TheDefaultDepthLimit_IsReportedEvenOnASmallStack(string use)
     {
         var evaluator = Load("""
-            (defrecord r ())
-            (defmethod empty? ((a r)) (equals a '()))
-            (defmethod first ((a r)) 1)
-            (defmethod rest ((a r)) nil)
+            (defrecord r [])
+            (defmethod empty? [(a r)] (equals a '()))
+            (defmethod first [(a r)] 1)
+            (defmethod rest [(a r)] nil)
             """, maxDepth: 1_000_000);
         EvalException? error = null;
         var thread = new Thread(
@@ -266,10 +266,10 @@ public class RecordSequenceTests : IDisposable
     {
         // the error message shows the record, which runs the failing method again
         var evaluator = Load("""
-            (defrecord r ())
-            (defmethod empty? ((a r)) (+ 1 a))
-            (defmethod first ((a r)) 1)
-            (defmethod rest ((a r)) nil)
+            (defrecord r [])
+            (defmethod empty? [(a r)] (+ 1 a))
+            (defmethod first [(a r)] 1)
+            (defmethod rest [(a r)] nil)
             """);
 
         var error = Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse(use)).ToSyntax());
@@ -279,14 +279,14 @@ public class RecordSequenceTests : IDisposable
 
     [Fact]
     public void ShadowingTheNames_DoesNotChangeWhatASequenceIs() => Assert.Equal("(1)", Eval("""
-        (defrecord once (x))
-        (defmethod empty? ((o once)) (= (once-x o) nil))
-        (defmethod first ((o once)) (once-x o))
-        (defmethod rest ((o once)) (if (once-x o) (once nil) nil))
-        (define r (once 1))
-        (define first 1)
-        (define (rest x) x)
-        (defgeneric empty? (x))
+        (defrecord once [x])
+        (defmethod empty? [(o once)] (= (once-x o) nil))
+        (defmethod first [(o once)] (once-x o))
+        (defmethod rest [(o once)] (if (once-x o) (once nil) nil))
+        (def r (once 1))
+        (def first 1)
+        (defn rest [x] x)
+        (defgeneric empty? [x])
         r
         """));
 }

@@ -71,11 +71,11 @@ public class PageTests
     [Fact]
     public void ThePage_IsSplitIntoSearchEntries_ByItsHeadings()
     {
-        var page = Parse("# T\n\nintro *text*\n\n## Part one\n\nabout `define`\n\n```lisp\n(define x 1)\n```\n\n### Deeper\n\n- a\n- b\n");
+        var page = Parse("# T\n\nintro *text*\n\n## Part one\n\nabout `define`\n\n```lisp\n(def x 1)\n```\n\n### Deeper\n\n- a\n- b\n");
 
         Assert.Equal(
             [new SearchEntry("t", "T", "intro text", ""),
-             new SearchEntry("part-one", "Part one", "about define", "(define x 1)"),
+             new SearchEntry("part-one", "Part one", "about define", "(def x 1)"),
              new SearchEntry("deeper", "Deeper", "a b", "")],
             page.Entries);
     }

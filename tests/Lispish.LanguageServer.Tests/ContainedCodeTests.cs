@@ -11,8 +11,8 @@ public class ContainedCodeTests
     [InlineData("(fstr \"a\" (if))")]
     [InlineData("($ (x (if)) \"{x}\")")]
     [InlineData("(fstr (:each (x (if)) x))")]
-    [InlineData("(define (f) (fstr (await 1)))")]
-    [InlineData("(define (f) ($ (x (await 1)) \"{x}\"))")]
+    [InlineData("(defn f [] (fstr (await 1)))")]
+    [InlineData("(defn f [] ($ (x (await 1)) \"{x}\"))")]
     public void WhatTheArgumentsOfFstrAndInterpolationRunIsReported(string source) =>
         Assert.Equal(["bad-form"], Codes(source));
 
@@ -24,11 +24,11 @@ public class ContainedCodeTests
 
     [Fact]
     public void AnFstrOfTheProgramsOwnIsNotLookedInto() =>
-        Assert.Empty(Codes("(defmacro fstr (& parts) `(quote ,parts))\n(fstr (if))"));
+        Assert.Empty(Codes("(defmacro fstr [& parts] `(quote ~parts))\n(fstr (if))"));
 
     [Theory]
-    [InlineData("(define-async (f) (map (=> (x) (await x)) (list 1)))")]
-    [InlineData("(define-async (f) (map (=> x (<! x)) (list 1)))")]
+    [InlineData("(defn-async f [] (map (fn [x] (await x)) (list 1)))")]
+    [InlineData("(defn-async f [] (map (fn [x] (<! x)) (list 1)))")]
     public void AnArrowFunctionCannotWait(string source) => Assert.Equal(["bad-form"], Codes(source));
 
     [Theory]
@@ -36,11 +36,11 @@ public class ContainedCodeTests
     [InlineData("(m(old 1))")]
     [InlineData("(m 1 (old 1))")]
     public void NothingIsSaidOfADeprecatedNameGivenToWhatCannotBeRead(string call) =>
-        Assert.Equal(["module"], Codes("(require \"missing.lsp\")\n(define (old x) x)\n(deprecate old :since \"1\")\n" + call));
+        Assert.Equal(["module"], Codes("(require \"missing.lsp\")\n(defn old [x] x)\n(deprecate old :since \"1\")\n" + call));
 
     [Theory]
     [InlineData("(m(if))")]
-    [InlineData("(define (g a) a)\n(m(g 1 2))")]
+    [InlineData("(defn g [a] a)\n(m(g 1 2))")]
     public void AnArgumentWrittenAgainstTheHeadIsLeftAlone(string call) =>
         Assert.Equal(["module"], Codes("(require \"missing.lsp\")\n" + call));
 }

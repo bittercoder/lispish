@@ -24,7 +24,7 @@ public class WebEvaluatorLeakTests
     private static WeakReference Discard()
     {
         var evaluator = LispishWeb.NewEvaluator();
-        evaluator.EvalAll("(configure-services (lambda (services) nil))");
+        evaluator.EvalAll("(configure-services (fn [services] nil))");
         return new WeakReference(evaluator);
     }
 }

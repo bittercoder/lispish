@@ -28,7 +28,7 @@ public partial class FrameStreamTests
         }
     }
 
-    private static string Threaded(string steps) => steps.Length == 0 ? "" : $"((lambda (in) (-> in {steps})))";
+    private static string Threaded(string steps) => steps.Length == 0 ? "" : $"((fn [in] (-> in {steps})))";
 
     private static string Eager(Data data, string steps) => Written(data,
         $"(f/write (->> (f/read SALES) (identity) {Threaded(steps).Replace("f/scan", "f/read")}) \"{data.Path("eager.csv")}\")",
@@ -120,8 +120,8 @@ public partial class FrameStreamTests
     [InlineData("a\n0.1\n0.2\n0.3\n1e16\n1.0\n-1e16\n", "(f/agg :s (sum :a) :m (mean :a) :md (median :a))")]
     [InlineData("a,b\n1,2\n3,4\n5,6\n", "(f/head 0)")]
     [InlineData("a,b\n1,2\n3,4\n5,6\n", "(f/tail 2) (f/agg :s (sum :a))")]
-    [InlineData("a,b\n1,2\n3,4\n1,6\n", "(f/group-by :a) (f/agg :s (/ (sum :b) (count)) :l (let (t (sum :b)) (+ t 1)))")]
-    [InlineData("a,b\n1,2\n3,4\n", "(f/agg :v ((lambda (xs) (count xs)) :a))")]
+    [InlineData("a,b\n1,2\n3,4\n1,6\n", "(f/group-by :a) (f/agg :s (/ (sum :b) (count)) :l (let [t (sum :b)] (+ t 1)))")]
+    [InlineData("a,b\n1,2\n3,4\n", "(f/agg :v ((fn [xs] (count xs)) :a))")]
     public void A_sink_of_an_edge_case_is_the_same(string text, string steps)
     {
         using var data = new Data();
@@ -158,14 +158,14 @@ public partial class FrameStreamTests
 
     [Theory]
     // Ints in the first batches and doubles later, or the other way round, read by a later step.
-    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
-    [InlineData("(f/with :b (if (> :n 4) 0 1.5)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
-    [InlineData("(f/with :b (if (> :n 4) 1.5 0) :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
-    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/where (= (str :b) \"0.0\")) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/with :t ((fn [v] (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 0 1.5)) (f/with :t ((fn [v] (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0) :t ((fn [v] (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/where (= (str :b) \"0.0\")) (f/with :t ((fn [v] (str (.GetTypeCode v))) :b))")]
     [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/head 3)")]
     [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/tail 7)")]
-    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/head 3) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
-    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/sort-by :b) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/head 3) (f/with :t ((fn [v] (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/sort-by :b) (f/with :t ((fn [v] (str (.GetTypeCode v))) :b))")]
     [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/agg :s (sum :b) :l (max :b) :f (first :b) :d (n-distinct :b))")]
     [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/group-by :b) (f/agg :c (count))")]
     [InlineData("(f/agg :s (sum (if (> :n 4) 1.5 0)) :f (first (if (> :n 4) 1.5 0)))")]
@@ -176,23 +176,23 @@ public partial class FrameStreamTests
     [InlineData("(f/group-by (:k (str (if (> :n 4) 1.5 0)))) (f/agg :c (count))")]
     [InlineData("(f/agg :s (first (str (if (> :n 4) 1.5 0))))")]
     // Arithmetic on a column whose type varies, and on one with no values in the first batches.
-    [InlineData("(f/with :b (+ (if (> :n 4) 1.5 :n) 1)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
-    [InlineData("(f/with :b (if (> :n 4) 1.5 :a)) (f/with :c (* :b 2)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :c))")]
+    [InlineData("(f/with :b (+ (if (> :n 4) 1.5 :n) 1)) (f/with :t ((fn [v] (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 :a)) (f/with :c (* :b 2)) (f/with :t ((fn [v] (str (.GetTypeCode v))) :c))")]
     [InlineData("(f/with :b (if (> :n 4) :a nil)) (f/with :c (str :b))")]
     // Missing values filled with another type.
-    [InlineData("(f/fill-missing :a 0.5) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :a))")]
+    [InlineData("(f/fill-missing :a 0.5) (f/with :t ((fn [v] (str (.GetTypeCode v))) :a))")]
     [InlineData("(f/fill-missing :a \"none\")")]
     // Branches of different types that nothing reads.
     [InlineData("(f/with :b (if (> :n 4) \"many\" 0.5))")]
     [InlineData("(f/with :b (if (> :n 4) \"many\" (if (> :n 2) 0.5 1)))")]
     // A function of the program's, whose type is not known before it is run.
-    [InlineData("(f/with :b (double :n)) (f/with :c ((lambda (x) (if (> x 4) 1.5 0)) :n)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :c))")]
+    [InlineData("(f/with :b (double :n)) (f/with :c ((fn [x] (if (> x 4) 1.5 0)) :n)) (f/with :t ((fn [v] (str (.GetTypeCode v))) :c))")]
     public void A_made_column_of_two_types_is_what_it_is_eagerly(string steps) => SinksAsEager(Late, steps);
 
     // Columns put into one, of which the first batches have no values of one.
     [Theory]
-    [InlineData("(f/pivot-longer [:n :d]) (f/with :t ((lambda (v) (if (nil? v) \"-\" (str (.GetTypeCode v)))) :value))")]
-    [InlineData("(f/pivot-longer [:n :d] :values-to :v) (f/with :t ((lambda (v) (if (nil? v) \"-\" (str (.GetTypeCode v)))) :v))")]
+    [InlineData("(f/pivot-longer [:n :d]) (f/with :t ((fn [v] (if (nil? v) \"-\" (str (.GetTypeCode v)))) :value))")]
+    [InlineData("(f/pivot-longer [:n :d] :values-to :v) (f/with :t ((fn [v] (if (nil? v) \"-\" (str (.GetTypeCode v)))) :v))")]
     [InlineData("(f/pivot-longer [:n :d])")]
     public void Columns_of_two_types_put_into_one_are_as_they_are_eagerly(string steps) =>
         SinksAsEager("n,d\n1,\n2,\n3,1.5\n", steps);
@@ -218,8 +218,8 @@ public partial class FrameStreamTests
     {
         using var data = new Data();
         var types = Eval(data, $"""
-            (define batches (await (ch/into [] (f/batch 1 (-> (f/scan SALES) {steps})))))
-            (apply str (map (lambda (b) (str (get (last (f/schema b)) :type))) batches))
+            (def batches (await (ch/into [] (f/batch 1 (-> (f/scan SALES) {steps})))))
+            (apply str (map (fn [b] (str (get (last (f/schema b)) :type))) batches))
             """);
         Assert.Contains("double", types);
         Assert.DoesNotContain("int", types);
@@ -290,7 +290,7 @@ public partial class FrameStreamTests
     [InlineData("(f/sink (f/with (f/scan SALES) :x (/ 1 (- (int :units) 1))) OUT :batch 2)", "line 7 of")]
     [InlineData("(f/sink (f/scan SALES :types {:product :int}) OUT :batch 2)", "line 2")]
     // Which row a function of the program's fails on is only found by calling it again, so the lines of the batch are said.
-    [InlineData("(define (check x) (if (= x \"fig\") (throw (new System.Exception \"no figs\")) x))\n(f/sink (f/with (f/scan SALES) :x (check :product)) OUT :batch 4)", "lines 2 to 5 of")]
+    [InlineData("(defn check [x] (if (= x \"fig\") (throw (new System.Exception \"no figs\")) x))\n(f/sink (f/with (f/scan SALES) :x (check :product)) OUT :batch 4)", "lines 2 to 5 of")]
     public void A_failed_sink_says_the_line_and_leaves_the_file(string source, string line)
     {
         using var data = new Data();
@@ -302,9 +302,9 @@ public partial class FrameStreamTests
     [Theory]
     [InlineData("(f/with (f/scan SALES) :x (check (seen :units)))")]
     [InlineData("(f/with (f/scan SALES) :x (seen :units) :y (/ 1 (- (int :x) 1)))")]
-    [InlineData("(f/with (f/scan SALES) :x ((lambda (u) (check (seen u))) :units))")]
-    [InlineData("(f/where (f/scan SALES) (lambda (row) (check (seen (get row :units)))))")]
-    [InlineData("(f/with (f/scan SALES) :x (map (lambda (u) (check (seen u))) (list :units)))")]
+    [InlineData("(f/with (f/scan SALES) :x ((fn [u] (check (seen u))) :units))")]
+    [InlineData("(f/where (f/scan SALES) (fn [row] (check (seen (get row :units)))))")]
+    [InlineData("(f/with (f/scan SALES) :x (map (fn [u] (check (seen u))) (list :units)))")]
     [InlineData("(-> (f/scan SALES) (f/with :x (seen :units)) (f/where (> (/ 1 (- (int :x) 1)) 0)))")]
     [InlineData("(f/agg (f/group-by (f/scan SALES) (:k (check (seen :units)))) :n (count))")]
     public void Finding_the_line_that_failed_does_not_call_the_programs_functions_again(string plan)
@@ -312,9 +312,9 @@ public partial class FrameStreamTests
         using var data = new Data();
         using var evaluator = new Evaluator();
         evaluator.EvalAll(data.Program("""
-            (define asked (atom 0))
-            (define (seen x) (swap! asked inc) x)
-            (define (check x) (if (= x 1) (throw (new System.Exception "one")) x))
+            (def asked (atom 0))
+            (defn seen [x] (swap! asked inc) x)
+            (defn check [x] (if (= x 1) (throw (new System.Exception "one")) x))
             """));
         Assert.Throws<EvalException>(() => evaluator.EvalAll($"(f/sink {plan.Replace("SALES", $"\"{data.Path("sales.csv")}\"")} \"{data.Path("out.csv")}\" :batch 100)"));
         var rows = File.ReadAllLines(data.Path("sales.csv")).Length - 1;
@@ -342,8 +342,8 @@ public partial class FrameStreamTests
     {
         using var data = new Data();
         var made = Eval(data, $$"""
-            (define asked (atom 0))
-            (define (seen x) (swap! asked inc) x)
+            (def asked (atom 0))
+            (defn seen [x] (swap! asked inc) x)
             (f/sink (-> (f/scan SALES) (f/where (seen :units)) (f/head 1)) "{{data.Path("out.csv")}}" :batch 2)
             (deref asked)
             """);
@@ -369,8 +369,8 @@ public partial class FrameStreamTests
     {
         using var data = new Data();
         Assert.Equal(shapes, Eval(data, $"""
-            (define plan (-> (f/scan SALES) (f/where (/= :product "fig")) (f/select :region :product :units :price)))
-            (define batches (await (ch/into [] (f/batch {size} plan))))
+            (def plan (-> (f/scan SALES) (f/where (/= :product "fig")) (f/select :region :product :units :price)))
+            (def batches (await (ch/into [] (f/batch {size} plan))))
             (apply vector (map f/shape batches))
             """));
     }

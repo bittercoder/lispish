@@ -15,9 +15,9 @@ public class FormatStringTests
 
     [Theory]
     [InlineData("(pad-left 4 7)", "\"   7\"")]
-    [InlineData("(pad-right 4 \"ab\" #\\.)", "\"ab..\"")]
+    [InlineData("(pad-right 4 \"ab\" \\.)", "\"ab..\"")]
     [InlineData("(center 6 \"ab\")", "\"  ab  \"")]
-    [InlineData("(center 5 \"ab\" #\\*)", "\"*ab**\"")]
+    [InlineData("(center 5 \"ab\" \\*)", "\"*ab**\"")]
     [InlineData("(pad-left 1 \"abc\")", "\"abc\"")]
     public void Padding(string source, string expected) => Assert.Equal(expected, Eval(source));
 
@@ -34,7 +34,7 @@ public class FormatStringTests
     [InlineData("(cj-format \"%f %.2f %,.1f %.0f\" 1.5 3.14159 1234.56M 1/2)", "\"1.500000 3.14 1,234.6 0\"")]
     [InlineData("(cj-format \"%8.3f|%-8.1f|\" -1.5 2)", "\"  -1.500|2.0     |\"")]
     [InlineData("(cj-format \"%.2e\" 12345.0)", "\"1.23e+04\"")]
-    [InlineData("(cj-format \"%c%c\" #\\h #\\i)", "\"hi\"")]
+    [InlineData("(cj-format \"%c%c\" \\h \\i)", "\"hi\"")]
     [InlineData("(cj-format \"100%% %n.\")", "\"100% \\n.\"")]
     public void Format(string source, string expected) => Assert.Equal(expected, Eval(source));
 

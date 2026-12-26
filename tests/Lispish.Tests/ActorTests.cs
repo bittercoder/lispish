@@ -38,7 +38,7 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task ANameFindsTheProcessItWasGiven() =>
         Assert.Equal("true", await Run("""
-            (define p (spawn (async-lambda () (receive :never nil))))
+            (def p (spawn (fn-async [] (receive :never nil))))
             (register :db p)
             (equals (whereis :db) p)
             """));
@@ -51,7 +51,7 @@ public class ActorTests : IDisposable
     public async Task AMessageCanBeSentToAName()
     {
         await Run("""
-            (define p (spawn (async-lambda () (receive m (log "got" m)))))
+            (def p (spawn (fn-async [] (receive m (log "got" m)))))
             (register :db p)
             (send :db :hello)
             (await (wait-exit p))
@@ -62,7 +62,7 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task ANameIsFreeAgainWhenItsProcessEnds() =>
         Assert.Equal("nil", await Run("""
-            (define p (spawn (async-lambda () (receive :go nil))))
+            (def p (spawn (fn-async [] (receive :go nil))))
             (register :db p)
             (send p :go)
             (await (wait-exit p))
@@ -73,8 +73,8 @@ public class ActorTests : IDisposable
     public async Task ANameThatIsTakenCannotBeGivenAgain()
     {
         var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
-            (define a (spawn (async-lambda () (receive :never nil))))
-            (define b (spawn (async-lambda () (receive :never nil))))
+            (def a (spawn (fn-async [] (receive :never nil))))
+            (def b (spawn (fn-async [] (receive :never nil))))
             (register :db a)
             (register :db b)
             """));
@@ -85,7 +85,7 @@ public class ActorTests : IDisposable
     public async Task AProcessThatHasEndedCannotBeGivenAName()
     {
         var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
-            (define p (spawn (async-lambda () nil)))
+            (def p (spawn (fn-async [] nil)))
             (await (wait-exit p))
             (register :db p)
             """));
@@ -96,7 +96,7 @@ public class ActorTests : IDisposable
     public async Task AProcessCanBeGivenOnlyOneName()
     {
         var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
-            (define p (spawn (async-lambda () (receive :never nil))))
+            (def p (spawn (fn-async [] (receive :never nil))))
             (register :one p)
             (register :two p)
             """));
@@ -106,7 +106,7 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task UnregisterFreesTheName() =>
         Assert.Equal("nil", await Run("""
-            (define p (spawn (async-lambda () (receive :never nil))))
+            (def p (spawn (fn-async [] (receive :never nil))))
             (register :db p)
             (unregister :db)
             (whereis :db)
@@ -115,8 +115,8 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task RegisteredListsTheNames() =>
         Assert.Equal("(:a :b)", await Run("""
-            (define p (spawn (async-lambda () (receive :never nil))))
-            (define q (spawn (async-lambda () (receive :never nil))))
+            (def p (spawn (fn-async [] (receive :never nil))))
+            (def q (spawn (fn-async [] (receive :never nil))))
             (register :b q)
             (register :a p)
             (registered)
@@ -130,7 +130,7 @@ public class ActorTests : IDisposable
 
     private const string Counter = """
         (defserver counter
-          (init (n) n)
+          (init [n] n)
           (call :get state (reply state state))
           (call (list :add k) state (reply :ok (+ state k)))
           (call :slow state (noreply state))
@@ -145,7 +145,7 @@ public class ActorTests : IDisposable
     private async Task InProcess(string body)
     {
         await Run(Counter + $$"""
-            (define me (spawn (async-lambda () {{body}})))
+            (def me (spawn (fn-async [] {{body}})))
             (await (wait-exit me))
             """);
     }
@@ -154,7 +154,7 @@ public class ActorTests : IDisposable
     public async Task ACallGetsTheReplyAndTheStateIsKept()
     {
         await InProcess("""
-            (let (c (spawn counter 5))
+            (let [c (spawn counter 5)]
               (log (await (call c :get)))
               (log (await (call c (list :add 3))))
               (log (await (call c :get))))
@@ -166,7 +166,7 @@ public class ActorTests : IDisposable
     public async Task ATellChangesTheStateAndGivesNoReply()
     {
         await InProcess("""
-            (let (c (spawn counter 5))
+            (let [c (spawn counter 5)]
               (log (tell c :reset))
               (log (await (call c :get)))
               (tell c (list :set 9))
@@ -179,7 +179,7 @@ public class ActorTests : IDisposable
     public async Task AnyOtherMessageIsInfo()
     {
         await InProcess("""
-            (let (c (spawn counter 0))
+            (let [c (spawn counter 0)]
               (send c :tick)
               (send c :tick)
               (send c :unknown)
@@ -192,7 +192,7 @@ public class ActorTests : IDisposable
     public async Task AHandlerCanAwait()
     {
         await InProcess("""
-            (let (c (spawn counter 1))
+            (let [c (spawn counter 1)]
               (log (await (call c :later))))
             """);
         Assert.Equal([":done"], Log);
@@ -202,7 +202,7 @@ public class ActorTests : IDisposable
     public async Task ACallThatIsNotRepliedToTimesOut()
     {
         await InProcess("""
-            (let (c (spawn counter 1))
+            (let [c (spawn counter 1)]
               (log (try (await (call c :slow 30)) (catch System.TimeoutException e "timed out"))))
             """);
         Assert.Equal(["timed out"], Log);
@@ -212,7 +212,7 @@ public class ActorTests : IDisposable
     public async Task ACallToAServerThatCrashesIsAnErrorForTheCaller()
     {
         await InProcess("""
-            (let (c (spawn counter 1))
+            (let [c (spawn counter 1)]
               (log (try (await (call c :fail)) (catch System.InvalidOperationException e "server ended"))))
             """);
         Assert.Equal(["server ended"], Log);
@@ -222,8 +222,8 @@ public class ActorTests : IDisposable
     public async Task ACallToAServerThatHasEndedIsAnError()
     {
         await InProcess("""
-            (let (c (spawn counter 1))
-              (await (wait-exit (spawn (async-lambda () nil))))
+            (let [c (spawn counter 1)]
+              (await (wait-exit (spawn (fn-async [] nil))))
               (exit c :kill)
               (await (wait-exit c))
               (log (try (await (call c :get)) (catch System.InvalidOperationException e "no server"))))
@@ -235,7 +235,7 @@ public class ActorTests : IDisposable
     public async Task AServerThatStopsRepliesFirstAndEndsWithTheReason()
     {
         await InProcess("""
-            (let (c (spawn counter 1))
+            (let [c (spawn counter 1)]
               (log (await (call c :stop)))
               (log (await (wait-exit c))))
             """);
@@ -246,7 +246,7 @@ public class ActorTests : IDisposable
     public async Task AServerIsCalledByItsName()
     {
         await InProcess("""
-            (let (c (spawn counter 7))
+            (let [c (spawn counter 7)]
               (register :counter c)
               (log (await (call :counter :get)))
               (tell :counter :reset)
@@ -259,7 +259,7 @@ public class ActorTests : IDisposable
     public async Task AServerThatReceivesARequestNoClauseFitsCrashes()
     {
         await InProcess("""
-            (let (c (spawn counter 1))
+            (let [c (spawn counter 1)]
               (log (try (await (call c :unheard-of)) (catch System.InvalidOperationException e "crashed")))
               (log (process-alive? c)))
             """);
@@ -270,16 +270,16 @@ public class ActorTests : IDisposable
     public async Task ManyClientsCallOneServer()
     {
         await Run(Counter + """
-            (define-async (wait-downs n)
+            (defn-async wait-downs [n]
               (if (> n 0)
                   (do (receive (list :down a b c) nil)
                       (await (wait-downs (- n 1))))))
-            (define me (spawn (async-lambda ()
-                                (let (c (spawn counter 0))
-                                  (doseq (i (range 0 100))
-                                    (spawn-monitor (async-lambda () (await (call c (list :add 1))))))
-                                  (await (wait-downs 100))
-                                  (log (await (call c :get))))))) 
+            (def me (spawn (fn-async []
+                             (let [c (spawn counter 0)]
+                               (doseq [i (range 0 100)]
+                                 (spawn-monitor (fn-async [] (await (call c (list :add 1))))))
+                               (await (wait-downs 100))
+                               (log (await (call c :get))))))) 
             (await (wait-exit me))
             """);
         Assert.Equal(["100"], Log);
@@ -288,21 +288,21 @@ public class ActorTests : IDisposable
     // ---- supervisors
 
     private const string Workers = """
-        (define-async (worker name) (log "start" name) (receive :never nil))
-        (define-async (quitter name) (log "start" name) (receive :go nil))
-        (define result nil)
-        (define-async (children-of sup)
-          (let (p (spawn (async-lambda () (set! result (await (call sup :which-children))))))
+        (defn-async worker [name] (log "start" name) (receive :never nil))
+        (defn-async quitter [name] (log "start" name) (receive :go nil))
+        (def result nil)
+        (defn-async children-of [sup]
+          (let [p (spawn (fn-async [] (set! result (await (call sup :which-children)))))]
             (await (wait-exit p))
             result))
-        (define (pid-of kids id) (second (first (filter (lambda (k) (equals (first k) id)) kids))))
+        (defn pid-of [kids id] (second (first (filter (fn [k] (equals (first k) id)) kids))))
         """;
 
     [Fact]
     public async Task ChildrenAreStartedInOrderAndLinkedToTheSupervisor()
     {
         await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
+            (def sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
             (await (log-count 2))
             """);
         Assert.Equal(["start :a", "start :b"], Log);
@@ -316,7 +316,7 @@ public class ActorTests : IDisposable
     public async Task ASupervisorsLimitsNeedNotBeWholeNumbers(string options)
     {
         await Run(Workers + $"""
-            (define sup (spawn supervisor :one-for-one (list (child :a worker :a)) {options}))
+            (def sup (spawn supervisor :one-for-one (list (child :a worker :a)) {options}))
             (await (log-count 1))
             """);
         Assert.Equal(["start :a"], Log);
@@ -326,9 +326,9 @@ public class ActorTests : IDisposable
     public async Task AChildsFunctionMayBeAGenericOne()
     {
         await Run(Workers + """
-            (defgeneric start (name))
-            (defmethod start (name) (log "generic" name))
-            (define sup (spawn supervisor :one-for-one (list (temporary (child :g start :g)))))
+            (defgeneric start [name])
+            (defmethod start [name] (log "generic" name))
+            (def sup (spawn supervisor :one-for-one (list (temporary (child :g start :g)))))
             (await (log-count 1))
             """);
         Assert.Equal(["generic :g"], Log);
@@ -338,9 +338,9 @@ public class ActorTests : IDisposable
     public async Task WhichChildrenGivesTheIdsAndPids()
     {
         var kids = await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
+            (def sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
             (await (log-count 2))
-            (map (lambda (k) (list (first k) (pid? (second k)))) (await (children-of sup)))
+            (map (fn [k] (list (first k) (pid? (second k)))) (await (children-of sup)))
             """);
         Assert.Equal("((:a true) (:b true))", kids);
     }
@@ -349,12 +349,12 @@ public class ActorTests : IDisposable
     public async Task OneForOneRestartsOnlyTheChildThatEnded()
     {
         await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
+            (def sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
             (await (log-count 2))
-            (define before (await (children-of sup)))
+            (def before (await (children-of sup)))
             (exit (pid-of before :a) :boom)
             (await (log-count 3))
-            (define after (await (children-of sup)))
+            (def after (await (children-of sup)))
             (log (equals (pid-of before :a) (pid-of after :a)) (equals (pid-of before :b) (pid-of after :b)))
             """);
         Assert.Equal(["start :a", "start :b", "start :a", "false true"], Log);
@@ -364,9 +364,9 @@ public class ActorTests : IDisposable
     public async Task OneForAllRestartsEveryChild()
     {
         await Run(Workers + """
-            (define sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b))))
+            (def sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b))))
             (await (log-count 2))
-            (define before (await (children-of sup)))
+            (def before (await (children-of sup)))
             (exit (pid-of before :a) :boom)
             (await (log-count 4))
             """);
@@ -377,9 +377,9 @@ public class ActorTests : IDisposable
     public async Task OneForAllEndsTheOthersBeforeItRestartsThem()
     {
         var reason = await Run(Workers + """
-            (define sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b))))
+            (def sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b))))
             (await (log-count 2))
-            (define before (await (children-of sup)))
+            (def before (await (children-of sup)))
             (exit (pid-of before :a) :boom)
             (await (log-count 4))
             (await (wait-exit (pid-of before :b)))
@@ -391,13 +391,13 @@ public class ActorTests : IDisposable
     public async Task OneForAllKeepsTheChildrenInTheOrderTheyWereStarted()
     {
         await Run(Workers + """
-            (define sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b) (child :c worker :c))))
+            (def sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b) (child :c worker :c))))
             (await (log-count 3))
-            (define before (await (children-of sup)))
+            (def before (await (children-of sup)))
             (exit (pid-of before :b) :boom)
             (await (log-count 6))
-            (define-async (ids) (map first (await (call sup :which-children))))
-            (define asker (spawn (async-lambda () (log (await (ids))))))
+            (defn-async ids [] (map first (await (call sup :which-children))))
+            (def asker (spawn (fn-async [] (log (await (ids))))))
             (await (wait-exit asker))
             """);
         Assert.Equal(["start :a", "start :b", "start :c", "start :a", "start :b", "start :c", "(:a :b :c)"], Log);
@@ -407,13 +407,13 @@ public class ActorTests : IDisposable
     public async Task RestForOneRestartsTheChildThatEndedAndThoseStartedAfterIt()
     {
         await Run(Workers + """
-            (define sup (spawn supervisor :rest-for-one
-                               (list (child :a worker :a) (child :b worker :b) (child :c worker :c))))
+            (def sup (spawn supervisor :rest-for-one
+                            (list (child :a worker :a) (child :b worker :b) (child :c worker :c))))
             (await (log-count 3))
-            (define before (await (children-of sup)))
+            (def before (await (children-of sup)))
             (exit (pid-of before :b) :boom)
             (await (log-count 5))
-            (define after (await (children-of sup)))
+            (def after (await (children-of sup)))
             (log (equals (pid-of before :a) (pid-of after :a)))
             """);
         Assert.Equal(["start :a", "start :b", "start :c", "start :b", "start :c", "true"], Log);
@@ -423,7 +423,7 @@ public class ActorTests : IDisposable
     public async Task APermanentChildIsRestartedEvenWhenItEndsNormally()
     {
         await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :a quitter :a))))
+            (def sup (spawn supervisor :one-for-one (list (child :a quitter :a))))
             (await (log-count 1))
             (send (pid-of (await (children-of sup)) :a) :go)
             (await (log-count 2))
@@ -435,10 +435,10 @@ public class ActorTests : IDisposable
     public async Task ATransientChildIsNotRestartedWhenItEndsNormally()
     {
         var kids = await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one
-                               (list (transient (child :a quitter :a)) (child :b worker :b))))
+            (def sup (spawn supervisor :one-for-one
+                            (list (transient (child :a quitter :a)) (child :b worker :b))))
             (await (log-count 2))
-            (define pid (pid-of (await (children-of sup)) :a))
+            (def pid (pid-of (await (children-of sup)) :a))
             (send pid :go)
             (await (wait-exit pid))
             (map first (await (children-of sup)))
@@ -451,7 +451,7 @@ public class ActorTests : IDisposable
     public async Task ATransientChildIsRestartedWhenItCrashes()
     {
         await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one (list (transient (child :a worker :a)))))
+            (def sup (spawn supervisor :one-for-one (list (transient (child :a worker :a)))))
             (await (log-count 1))
             (exit (pid-of (await (children-of sup)) :a) :boom)
             (await (log-count 2))
@@ -463,10 +463,10 @@ public class ActorTests : IDisposable
     public async Task ATemporaryChildIsNeverRestarted()
     {
         var kids = await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one
-                               (list (temporary (child :a worker :a)) (child :b worker :b))))
+            (def sup (spawn supervisor :one-for-one
+                            (list (temporary (child :a worker :a)) (child :b worker :b))))
             (await (log-count 2))
-            (define pid (pid-of (await (children-of sup)) :a))
+            (def pid (pid-of (await (children-of sup)) :a))
             (exit pid :boom)
             (await (wait-exit pid))
             (map first (await (children-of sup)))
@@ -479,15 +479,15 @@ public class ActorTests : IDisposable
     public async Task TooManyRestartsEndTheSupervisorAndItsChildren()
     {
         var reason = await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :a worker :a)) :max-restarts 2 :per 10000))
+            (def sup (spawn supervisor :one-for-one (list (child :a worker :a)) :max-restarts 2 :per 10000))
             (await (log-count 1))
-            (define-async (kill-and-wait n)
-              (let (kids (await (children-of sup)))
+            (defn-async kill-and-wait [n]
+              (let [kids (await (children-of sup))]
                 (exit (pid-of kids :a) :boom)
                 (await (log-count n))))
             (await (kill-and-wait 2))
             (await (kill-and-wait 3))
-            (define last-child (pid-of (await (children-of sup)) :a))
+            (def last-child (pid-of (await (children-of sup)) :a))
             (exit last-child :boom)
             (await (wait-exit last-child))
             (await (wait-exit sup))
@@ -500,10 +500,10 @@ public class ActorTests : IDisposable
     public async Task RestartsOlderThanThePeriodDoNotCount()
     {
         await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :a worker :a)) :max-restarts 1 :per 50))
+            (def sup (spawn supervisor :one-for-one (list (child :a worker :a)) :max-restarts 1 :per 50))
             (await (log-count 1))
-            (define-async (kill-and-wait n)
-              (let (kids (await (children-of sup)))
+            (defn-async kill-and-wait [n]
+              (let [kids (await (children-of sup))]
                 (exit (pid-of kids :a) :boom)
                 (await (log-count n))
                 (await (System.Threading.Tasks.Task:Delay 120))))
@@ -518,9 +518,9 @@ public class ActorTests : IDisposable
     public async Task ASupervisorThatIsToldToShutDownEndsItsChildrenWithTheReason()
     {
         var reason = await Run(Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
+            (def sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
             (await (log-count 2))
-            (define kids (await (children-of sup)))
+            (def kids (await (children-of sup)))
             (exit sup :shutdown)
             (await (wait-exit sup))
             (list (await (wait-exit (pid-of kids :a))) (await (wait-exit (pid-of kids :b))))
@@ -532,11 +532,11 @@ public class ActorTests : IDisposable
     public async Task ASupervisorCanSuperviseASupervisor()
     {
         await Run(Workers + """
-            (define-async (inner) (await (supervisor :one-for-one (list (child :a worker :a)))))
-            (define outer (spawn supervisor :one-for-one (list (child :inner inner))))
+            (defn-async inner [] (await (supervisor :one-for-one (list (child :a worker :a)))))
+            (def outer (spawn supervisor :one-for-one (list (child :inner inner))))
             (await (log-count 1))
-            (define inner-pid (pid-of (await (children-of outer)) :inner))
-            (define a (pid-of (await (children-of inner-pid)) :a))
+            (def inner-pid (pid-of (await (children-of outer)) :inner))
+            (def a (pid-of (await (children-of inner-pid)) :a))
             (exit inner-pid :boom)
             (await (log-count 2))
             """);
@@ -547,10 +547,10 @@ public class ActorTests : IDisposable
     public async Task AServerThatCrashesIsRestartedByItsSupervisor()
     {
         await Run(Counter + Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :counter counter 10))))
-            (define answer nil)
-            (define-async (ask)
-              (let (p (spawn (async-lambda () (set! answer (await (call (pid-of (await (children-of sup)) :counter) :get))))))
+            (def sup (spawn supervisor :one-for-one (list (child :counter counter 10))))
+            (def answer nil)
+            (defn-async ask []
+              (let [p (spawn (fn-async [] (set! answer (await (call (pid-of (await (children-of sup)) :counter) :get)))))]
                 (await (wait-exit p))
                 answer))
             (log (await (ask)))
@@ -566,36 +566,36 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task ProcessesListsThoseThatAreAlive() =>
         Assert.Equal("(true nil)", await Run("""
-            (define a (spawn (async-lambda () (receive :never nil))))
-            (define b (spawn (async-lambda () nil)))
+            (def a (spawn (fn-async [] (receive :never nil))))
+            (def b (spawn (fn-async [] nil)))
             (await (wait-exit b))
-            (list (some (lambda (p) (equals p a)) (processes))
-                  (some (lambda (p) (equals p b)) (processes)))
+            (list (some (fn [p] (equals p a)) (processes))
+                  (some (fn [p] (equals p b)) (processes)))
             """));
 
     [Fact]
     public async Task AProcessThatWaitsIsWaiting() =>
         Assert.Equal("(:waiting nil true)", await Run("""
-            (define p (spawn (async-lambda () (receive :never nil))))
+            (def p (spawn (fn-async [] (receive :never nil))))
             (await (System.Threading.Tasks.Task:Delay 30))
-            (define info (await (process-info p)))
+            (def info (await (process-info p)))
             (list (get info :status) (get info :reason) (equals (get info :pid) p))
             """));
 
     [Fact]
     public async Task AProcessThatHasEndedSaysSoAndWhy() =>
         Assert.Equal("(:exited :done)", await Run("""
-            (define p (spawn (async-lambda () (exit :done))))
+            (def p (spawn (fn-async [] (exit :done))))
             (await (wait-exit p))
-            (define info (await (process-info p)))
+            (def info (await (process-info p)))
             (list (get info :status) (get info :reason))
             """));
 
     [Fact]
     public async Task AProcessThatIsRunningSaysSo() =>
         Assert.Equal(":running", await Run("""
-            (define seen nil)
-            (define p (spawn (async-lambda () (set! seen (get (await (process-info (self))) :status)))))
+            (def seen nil)
+            (def p (spawn (fn-async [] (set! seen (get (await (process-info (self))) :status)))))
             (await (wait-exit p))
             seen
             """));
@@ -604,16 +604,16 @@ public class ActorTests : IDisposable
     public async Task InfoHasTheNameTheLinksAndWhoWatches()
     {
         await Run("""
-            (define child (spawn (async-lambda () (receive :never nil))))
-            (define p (spawn (async-lambda ()
-                               (link child)
-                               (monitor child)
-                               (trap-exit true)
-                               (receive :never nil))))
+            (def child (spawn (fn-async [] (receive :never nil))))
+            (def p (spawn (fn-async []
+                            (link child)
+                            (monitor child)
+                            (trap-exit true)
+                            (receive :never nil))))
             (register :worker p)
             (await (System.Threading.Tasks.Task:Delay 30))
-            (define info (await (process-info p)))
-            (define childinfo (await (process-info child)))
+            (def info (await (process-info p)))
+            (def childinfo (await (process-info child)))
             (log (get info :name) (get info :trap-exit) (equals (first (get info :links)) child)
                  (count (get info :monitoring)) (equals (first (get childinfo :links)) p)
                  (count (get childinfo :monitored-by)))
@@ -625,11 +625,11 @@ public class ActorTests : IDisposable
     public async Task InfoSaysHowManyMessagesAreWaitingAndWhatTheyAre()
     {
         await Run("""
-            (define p (spawn (async-lambda () (receive :go nil))))
+            (def p (spawn (fn-async [] (receive :go nil))))
             (send p :a)
             (send p (list :b 2))
             (await (System.Threading.Tasks.Task:Delay 30))
-            (define info (await (process-info p)))
+            (def info (await (process-info p)))
             (log (get info :mailbox-length) (await (process-mailbox p)))
             """);
         Assert.Equal(["2 (:a (:b 2))"], Log);
@@ -638,8 +638,8 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task InfoCountsReductions() =>
         Assert.Equal("true", await Run("""
-            (define-async (spin n) (if (> n 0) (await (spin (- n 1))) :done))
-            (define p (spawn spin 10000))
+            (defn-async spin [n] (if (> n 0) (await (spin (- n 1))) :done))
+            (def p (spawn spin 10000))
             (await (wait-exit p))
             (> (get (await (process-info p)) :reductions) 9000)
             """));
@@ -647,10 +647,10 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task AProcessKnowsItsParent() =>
         Assert.Equal("true", await Run("""
-            (define seen nil)
-            (define outer (spawn (async-lambda ()
-                                   (let (inner (spawn (async-lambda () (send (parent) (list :parent-is (parent))))))
-                                     (receive (list :parent-is who) (set! seen (equals who (self))))))))
+            (def seen nil)
+            (def outer (spawn (fn-async []
+                                (let [inner (spawn (fn-async [] (send (parent) (list :parent-is (parent)))))]
+                                  (receive (list :parent-is who) (set! seen (equals who (self))))))))
             (await (wait-exit outer))
             seen
             """));
@@ -658,15 +658,15 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task AProcessStartedByTheHostHasNoParent() =>
         Assert.Equal("nil", await Run("""
-            (define seen :unset)
-            (define p (spawn (async-lambda () (set! seen (parent)))))
+            (def seen :unset)
+            (def p (spawn (fn-async [] (set! seen (parent)))))
             (await (wait-exit p))
             seen
             """));
 
     private const string Guarded = """
         (defserver gate
-          (init (limit) limit)
+          (init [limit] limit)
           (call (list :take n) limit :when (> n limit) (reply :too-many limit))
           (call (list :take n) limit (reply n (- limit n)))
           (call :open limit :when (pos? limit) (reply :open limit))
@@ -679,7 +679,7 @@ public class ActorTests : IDisposable
     private async Task WithGate(string body)
     {
         await Run(Guarded + $$"""
-            (define me (spawn (async-lambda () (let (g (spawn gate 5)) {{body}}))))
+            (def me (spawn (fn-async [] (let [g (spawn gate 5)] {{body}}))))
             (await (wait-exit me))
             """);
     }
@@ -728,7 +728,7 @@ public class ActorTests : IDisposable
     [InlineData("(terminate reason state :when true (log reason))", "a terminate clause cannot have a :when guard")]
     public async Task AGuardThatCannotBeUsedSaysWhy(string clause, string message)
     {
-        var error = await Assert.ThrowsAnyAsync<Exception>(() => Run($"(defserver guarded (init () 1) {clause})"));
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Run($"(defserver guarded (init [] 1) {clause})"));
         Assert.Contains($"defserver: {message}", error.Message);
     }
 
@@ -736,7 +736,7 @@ public class ActorTests : IDisposable
 
     private const string Db = """
         (defserver db
-          (init (n) n)
+          (init [n] n)
           (call :get state (reply state state))
           (call :quit state (stop-server :normal :bye state))
           (call :fail state (throw (new System.InvalidOperationException "broke")))
@@ -750,8 +750,8 @@ public class ActorTests : IDisposable
     public async Task TerminateRunsWhenAServerStopsAndItEndsWithTheReason()
     {
         var reason = await Run(Db + Workers + """
-            (define d (spawn db 5))
-            (define me (spawn (async-lambda () (log (await (call d :quit))))))
+            (def d (spawn db 5))
+            (def me (spawn (fn-async [] (log (await (call d :quit))))))
             (await (wait-exit me))
             (await (wait-exit d))
             """);
@@ -763,7 +763,7 @@ public class ActorTests : IDisposable
     public async Task TerminateRunsWhenTheSupervisorShutsTheServerDown()
     {
         await Run(Db + Workers + """
-            (define sup (spawn supervisor :one-for-one (list (child :db db 7))))
+            (def sup (spawn supervisor :one-for-one (list (child :db db 7))))
             (await (System.Threading.Tasks.Task:Delay 50))
             (exit sup :shutdown)
             (await (wait-exit sup))
@@ -775,9 +775,9 @@ public class ActorTests : IDisposable
     public async Task TerminateRunsWhenAClauseCrashesAndTheServerStillCrashes()
     {
         var reason = await Run(Db + Workers + """
-            (define d (spawn db 3))
-            (define me (spawn (async-lambda ()
-                                (try (await (call d :fail)) (catch System.InvalidOperationException e nil)))))
+            (def d (spawn db 3))
+            (def me (spawn (fn-async []
+                             (try (await (call d :fail)) (catch System.InvalidOperationException e nil)))))
             (await (wait-exit me))
             (await (wait-exit d))
             """);
@@ -791,8 +791,8 @@ public class ActorTests : IDisposable
     public async Task TerminateRunsWhenAClauseGivesSomethingThatIsNotAResult()
     {
         var reason = await Run("""
-            (defserver s (init () 3) (tell :go state 5) (terminate reason state (log "terminate" state)))
-            (define p (spawn s))
+            (defserver s (init [] 3) (tell :go state 5) (terminate reason state (log "terminate" state)))
+            (def p (spawn s))
             (tell p :go)
             (await (wait-exit p))
             """);
@@ -803,7 +803,7 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task AServerWithoutTerminateDoesNotTrapExits() =>
         Assert.Equal("false", await Run(Counter + """
-            (define c (spawn counter 1))
+            (def c (spawn counter 1))
             (await (System.Threading.Tasks.Task:Delay 30))
             (get (await (process-info c)) :trap-exit)
             """));
@@ -812,8 +812,8 @@ public class ActorTests : IDisposable
     public async Task AServerWithTerminateTrapsExitsAndTakesThoseOfOthersAsInfo()
     {
         await Run(Db + Workers + """
-            (define d (spawn db 1))
-            (define p (spawn (async-lambda () (link d) (exit :gone))))
+            (def d (spawn db 1))
+            (def p (spawn (fn-async [] (link d) (exit :gone))))
             (await (wait-exit p))
             (await (log-count 1))
             (log (process-alive? d))
@@ -823,16 +823,16 @@ public class ActorTests : IDisposable
 
     // ---- groups
 
-    private const string Waiting = "(define-async (waiter) (receive :go nil))";
+    private const string Waiting = "(defn-async waiter [] (receive :go nil))";
 
     [Fact]
     public async Task AProcessCanJoinAGroupAndTheGroupListsItsMembersInOrder() =>
         Assert.Equal("(true true)", await Run(Waiting + """
-            (define a (spawn waiter))
-            (define b (spawn waiter))
+            (def a (spawn waiter))
+            (def b (spawn waiter))
             (group-join :workers b)
             (group-join :workers a)
-            (define members (group-members :workers))
+            (def members (group-members :workers))
             (list (equals (first members) a) (equals (second members) b))
             """));
 
@@ -840,9 +840,9 @@ public class ActorTests : IDisposable
     public async Task AProcessThatJoinsWithoutAPidJoinsItself()
     {
         await Run(Waiting + """
-            (define p (spawn (async-lambda ()
-                               (group-join :g)
-                               (receive :go (log (equals (first (group-members :g)) (self)))))))
+            (def p (spawn (fn-async []
+                            (group-join :g)
+                            (receive :go (log (equals (first (group-members :g)) (self)))))))
             (await (log-count 0))
             (await (System.Threading.Tasks.Task:Delay 30))
             (send p :go)
@@ -854,7 +854,7 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task JoiningTwiceIsOneMembership() =>
         Assert.Equal("1", await Run(Waiting + """
-            (define a (spawn waiter))
+            (def a (spawn waiter))
             (group-join :g a)
             (group-join :g a)
             (count (group-members :g))
@@ -863,7 +863,7 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task LeavingTakesAProcessOutOfTheGroup() =>
         Assert.Equal("0", await Run(Waiting + """
-            (define a (spawn waiter))
+            (def a (spawn waiter))
             (group-join :g a)
             (group-leave :g a)
             (count (group-members :g))
@@ -872,7 +872,7 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task AProcessThatEndsLeavesItsGroups() =>
         Assert.Equal("(0 0)", await Run(Waiting + """
-            (define a (spawn waiter))
+            (def a (spawn waiter))
             (group-join :one a)
             (group-join :two a)
             (send a :go)
@@ -883,8 +883,8 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task AGroupThatHasNoMembersIsNotListed() =>
         Assert.Equal("((:one) ())", await Run(Waiting + """
-            (define a (spawn waiter))
-            (define b (spawn waiter))
+            (def a (spawn waiter))
+            (def b (spawn waiter))
             (group-join :one a)
             (group-join :two b)
             (send b :go)
@@ -896,13 +896,13 @@ public class ActorTests : IDisposable
     public async Task ASendToAGroupReachesEveryMemberAndSaysHowMany()
     {
         var sent = await Run("""
-            (define-async (listener name) (receive m (log name m)))
-            (define a (spawn listener :a))
-            (define b (spawn listener :b))
-            (define c (spawn listener :c))
+            (defn-async listener [name] (receive m (log name m)))
+            (def a (spawn listener :a))
+            (def b (spawn listener :b))
+            (def c (spawn listener :c))
             (group-join :all a)
             (group-join :all b)
-            (define count (group-send :all :hello))
+            (def count (group-send :all :hello))
             (await (wait-exit a))
             (await (wait-exit b))
             count
@@ -915,12 +915,12 @@ public class ActorTests : IDisposable
     public async Task EachMemberOfAGroupGetsItsOwnCopyOfWhatIsChangeable()
     {
         await Run("""
-            (define-async (listener) (receive m (log (.Count m))))
-            (define a (spawn listener))
-            (define b (spawn listener))
+            (defn-async listener [] (receive m (log (.Count m))))
+            (def a (spawn listener))
+            (def b (spawn listener))
             (group-join :all a)
             (group-join :all b)
-            (define d (mutable-dict (:x 1)))
+            (def d (mutable-dict (:x 1)))
             (group-send :all d)
             (.Add d "y" 2)
             (await (wait-exit a))
@@ -937,7 +937,7 @@ public class ActorTests : IDisposable
     public async Task ADeadProcessCannotJoinAGroup()
     {
         var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
-            (define p (spawn (async-lambda () nil)))
+            (def p (spawn (fn-async [] nil)))
             (await (wait-exit p))
             (group-join :g p)
             """));

@@ -4,7 +4,7 @@ namespace Lispish.Tests;
 
 public class ReplPagingTests
 {
-    private const string Setup = "(define (from n) (lazy-seq (cons n (from (+ n 1)))))\n";
+    private const string Setup = "(defn from [n] (lazy-seq (cons n (from (+ n 1)))))\n";
 
     private static string Run(string input)
     {
@@ -64,7 +64,7 @@ public class ReplPagingTests
     [Fact]
     public void AnErrorWhileFetchingAPageIsReported()
     {
-        var output = Run("(define (f n) (lazy-seq (if (= n 60) (/ 1 0) (cons n (f (+ n 1))))))\n(f 1)\n(more)\n(more)\n");
+        var output = Run("(defn f [n] (lazy-seq (if (= n 60) (/ 1 0) (cons n (f (+ n 1))))))\n(f 1)\n(more)\n(more)\n");
         Assert.Contains("error: Division by zero", output);
         Assert.Contains("Nothing more to show.", output);
     }

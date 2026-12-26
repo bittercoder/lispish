@@ -10,7 +10,7 @@ public class EvaluatorDisposeTests
     public async Task ADisposedEvaluatorRunsNoMoreCode()
     {
         using var evaluator = new Evaluator();
-        var function = evaluator.EvalAll("(define f (lambda () 1)) f");
+        var function = evaluator.EvalAll("(def f (fn [] 1)) f");
         evaluator.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => evaluator.EvalAll("(f)"));
@@ -31,7 +31,7 @@ public class EvaluatorDisposeTests
     public void DisposingEndsProcesses()
     {
         using var evaluator = new Evaluator { ProcessThreads = 1 };
-        evaluator.EvalAll("(define p (spawn (async-lambda () (receive :never nil))))");
+        evaluator.EvalAll("(def p (spawn (fn-async [] (receive :never nil))))");
         Assert.True(evaluator.HasLiveProcesses);
         evaluator.Dispose();
 
@@ -40,8 +40,8 @@ public class EvaluatorDisposeTests
 
     private const string Calc = """
         (defclass Calc
-          (static Add ((a int) (b int)) int (+ a b))
-          (static Touch () void (raise-error "ran")))
+          (static Add [(a int) (b int)] int (+ a b))
+          (static Touch [] void (raise-error "ran")))
         """;
 
     [Fact]
@@ -63,8 +63,8 @@ public class EvaluatorDisposeTests
     public void ADelegateNoLongerCallsInOnceDisposed()
     {
         using var evaluator = new Evaluator();
-        var function = (Func<int, int>)Holder.Keep(evaluator, "(lambda (x) x)");
-        var action = (Action<int>)Holder.KeepAction(evaluator, "(lambda (x) (raise-error \"ran\"))");
+        var function = (Func<int, int>)Holder.Keep(evaluator, "(fn [x] x)");
+        var action = (Action<int>)Holder.KeepAction(evaluator, "(fn [x] (raise-error \"ran\"))");
         Assert.Equal(3, function(3));
         evaluator.Dispose();
 
@@ -109,8 +109,8 @@ public class EvaluatorDisposeTests
         using var evaluator = new Evaluator();
         evaluator.Define("bell", _ => Evaluator.FromDotNet(bell));
         evaluator.EvalAll("""
-            (define b (bell))
-            (define f (lambda () nil))
+            (def b (bell))
+            (def f (fn [] nil))
             (add! (.Rang b) f)
             (add! Lispish.Tests.EvaluatorDisposeTests+Bell:Tolled f)
             """);

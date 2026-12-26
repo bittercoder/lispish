@@ -5,7 +5,7 @@ namespace Lispish.LanguageServer.Tests;
 /// <summary>A call to a function defined with define-async, whose task is neither awaited nor kept, as CS4014 finds in C#.</summary>
 public class DroppedTaskTests
 {
-    private const string Handle = "(define-async (handle x) (await (delay 1)) x)\n";
+    private const string Handle = "(defn-async handle [x] (await (delay 1)) x)\n";
 
     private static List<JsonNode> Of(string text)
     {
@@ -17,9 +17,9 @@ public class DroppedTaskTests
     }
 
     [Theory]
-    [InlineData("(define-async (run) (handle \"a\"))")]
-    [InlineData("(define r (async-lambda () (handle \"a\")))")]
-    [InlineData("(define-async (run) (handle \"a\") (await (handle \"b\")))")]
+    [InlineData("(defn-async run [] (handle \"a\"))")]
+    [InlineData("(def r (fn-async [] (handle \"a\")))")]
+    [InlineData("(defn-async run [] (handle \"a\") (await (handle \"b\")))")]
     public void ADroppedTaskIsAWarningOnTheCall(string body)
     {
         var found = Assert.Single(Of(Handle + body));
@@ -29,20 +29,20 @@ public class DroppedTaskTests
     }
 
     [Theory]
-    [InlineData("(define-async (run) (await (handle \"a\")))")]
-    [InlineData("(define-async (run) (define t (handle \"a\")) (await t))")]
-    [InlineData("(define-async (run) (list (handle \"a\")))")]
-    [InlineData("(define (run) (handle \"a\"))")]
-    [InlineData("(define r (async-lambda (handle) (handle \"a\")))")]
-    [InlineData("(define-async (run) (if true (await (handle \"a\")) nil))")]
-    [InlineData("(define-async (run) (let (handle inc) (handle 1)))")]
+    [InlineData("(defn-async run [] (await (handle \"a\")))")]
+    [InlineData("(defn-async run [] (def t (handle \"a\")) (await t))")]
+    [InlineData("(defn-async run [] (list (handle \"a\")))")]
+    [InlineData("(defn run [] (handle \"a\"))")]
+    [InlineData("(def r (fn-async [handle] (handle \"a\")))")]
+    [InlineData("(defn-async run [] (if true (await (handle \"a\")) nil))")]
+    [InlineData("(defn-async run [] (let [handle inc] (handle 1)))")]
     public void ATaskThatIsAwaitedKeptOrReturnedFromAFunctionIsNotFlagged(string body) => Assert.Empty(Of(Handle + body));
 
     [Fact]
     public void ARecursiveCallThatIsNotAwaitedIsFlagged() =>
-        Assert.Single(Of("(define-async (again) (again))"));
+        Assert.Single(Of("(defn-async again [] (again))"));
 
     [Fact]
     public void AFunctionThatIsNotAsyncIsNotFlagged() =>
-        Assert.Empty(Of("(define (f x) x)\n(define-async (run) (f 1))"));
+        Assert.Empty(Of("(defn f [x] x)\n(defn-async run [] (f 1))"));
 }

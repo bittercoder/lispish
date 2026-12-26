@@ -8,7 +8,7 @@ namespace Lispish.Tests;
 /// </summary>
 public sealed class CheckAsRunTests
 {
-    private const string Before = "(define v 1)\n";
+    private const string Before = "(def v 1)\n";
 
     // Values that evaluate, so that what running raises is about the form and not about them.
     private static readonly string[] Items = ["1", "\"s\"", "v", "(v)", "()", ":k"];
@@ -104,7 +104,7 @@ public sealed class CheckAsRunTests
     {
         var server = Server.ForCheck(() => new Evaluator());
         string[] calls = definition.Length > 0
-            ? ["(g)", "(g 1)", "(g 1 2)", "(g 1 2 3)", "(g #(1 2))", "(g :a 1 :b 2)"]
+            ? ["(g)", "(g 1)", "(g 1 2)", "(g 1 2 3)", "(g [1 2])", "(g :a 1 :b 2)"]
             : ["(first)", "(first 1 2)", "(count)", "(abs)", "(abs 1 2)", "(identity 1 2 3)"];
         var differ = new List<string>();
         foreach (var call in calls)

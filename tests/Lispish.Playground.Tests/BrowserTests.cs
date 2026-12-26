@@ -15,9 +15,9 @@ public class BrowserTests
     [InlineData("(service System.Text.StringBuilder)", "service")]
     [InlineData("(serve)", "serve")]
     [InlineData("(serve :urls \"http://localhost:5000\")", "serve")]
-    [InlineData("(configure-services (lambda (services) services))", "configure-services")]
-    [InlineData("(configure-app (lambda (app) app))", "configure-app")]
-    [InlineData("(defendpoints Todos (get \"/todos\" () System.String \"none\"))", "defendpoints")]
+    [InlineData("(configure-services (fn [services] services))", "configure-services")]
+    [InlineData("(configure-app (fn [app] app))", "configure-app")]
+    [InlineData("(defendpoints Todos (get \"/todos\" [] System.String \"none\"))", "defendpoints")]
     public async Task WhatNeedsMoreThanABrowser_SaysSo(string source, string name) =>
         Assert.StartsWith($"error: {name} is not available in the browser", await Run(source));
 
@@ -31,7 +31,7 @@ public class BrowserTests
 
     [Theory]
     [InlineData("(service System.Text.StringBuilder)")]
-    [InlineData("(defendpoints Todos (get \"/todos\" () System.String \"none\"))")]
+    [InlineData("(defendpoints Todos (get \"/todos\" [] System.String \"none\"))")]
     public async Task WhatNeedsMoreThanABrowser_IsMarkedWhereItWasWritten(string source)
     {
         var shown = await Run(source);

@@ -12,14 +12,14 @@ public class LookupReviewTests
     }
 
     private const string Concurrent =
-        "(define c (new System.Collections.Concurrent.ConcurrentDictionary<string,object>))\n";
+        "(def c (new System.Collections.Concurrent.ConcurrentDictionary<string,object>))\n";
 
     [Theory]
     [InlineData("(.GetOrAdd c \"k\" {:x 1})", "{:x 1}")]
     [InlineData("(.GetOrAdd c \"k\" :x)", ":x")]
     [InlineData("(.GetOrAdd c \"k\" #{1})", "#{1}")]
-    [InlineData("(.AddOrUpdate c \"k\" {:x 1} (lambda (k old) old))", "{:x 1}")]
-    [InlineData("(.AddOrUpdate c \"k\" [1] (lambda (k old) old))", "[1]")]
+    [InlineData("(.AddOrUpdate c \"k\" {:x 1} (fn [k old] old))", "{:x 1}")]
+    [InlineData("(.AddOrUpdate c \"k\" [1] (fn [k old] old))", "[1]")]
     public void ALookupGivenWhereTheValueFitsIsStoredAsItIs(string call, string expected) =>
         Assert.Equal(expected, Eval(Concurrent + call));
 
@@ -36,7 +36,7 @@ public class LookupReviewTests
     [Fact]
     public void ALookupIsNotADotNetComparison() =>
         Assert.Throws<EvalException>(() => Eval(
-            "(define xs (new (System.Collections.Generic.List<object>)))\n(.Add xs 2)\n(.Add xs 1)\n(.Sort xs {2 1})"));
+            "(def xs (new (System.Collections.Generic.List<object>)))\n(.Add xs 2)\n(.Add xs 1)\n(.Sort xs {2 1})"));
 
     [Fact]
     public void AnAmbiguousDelegateSaysToCastALookup()
@@ -56,7 +56,7 @@ public class LookupReviewTests
     public void ALookupIsNotAWayToCombine(string combine)
     {
         var error = Assert.Throws<EvalException>(() => Eval(
-            "(require lispish.frames :as f)\n(define s (f/columns :day [\"mon\"] :fruit [\"apple\"] :units [1]))\n"
+            "(require lispish.frames :as f)\n(def s (f/columns :day [\"mon\"] :fruit [\"apple\"] :units [1]))\n"
             + $"(f/pivot-wider s :names-from :fruit :values-from :units :combine {combine})"));
         Assert.Contains("this is not a way to combine values", DiagnosticRenderer.Render(error));
     }
@@ -65,7 +65,7 @@ public class LookupReviewTests
     public void AKeywordLooksUpInAColumnOfMaps() => Assert.Equal(
         "(\"Ada\" \"Alan\")",
         Eval("(require lispish.frames :as f)\n"
-             + "(define s (f/columns :user [{:name \"Ada\"} {:name \"Alan\"}]))\n"
+             + "(def s (f/columns :user [{:name \"Ada\"} {:name \"Alan\"}]))\n"
              + "(apply list (f/column (f/with s :name (:name :user)) :name))"));
 
     [Theory]

@@ -24,19 +24,19 @@ public class StackDepthTests
     }
 
     [Theory]
-    [InlineData("(define (deep n) (+ 1 (deep n))) (deep 1)")]
-    [InlineData("(define (deep n) (when true (+ 1 (deep n)))) (deep 1)")]
+    [InlineData("(defn deep [n] (+ 1 (deep n))) (deep 1)")]
+    [InlineData("(defn deep [n] (when true (+ 1 (deep n)))) (deep 1)")]
     public void RunningOutOfStack_IsNotReportedAsTheDepthLimit(string source) =>
         Assert.Matches(@"^The stack is full after \d+ nested calls\. Recursion that is not a tail call ", ErrorOnSmallStack(source));
 
     [Fact]
     public void MacroThatExpandsWithoutEnd_IsStillSaidNotToEnd() =>
         Assert.StartsWith("Macro expansion of forever does not end",
-            ErrorOnSmallStack("(defmacro forever () `(+ 1 (forever))) (forever)"));
+            ErrorOnSmallStack("(defmacro forever [] `(+ 1 (forever))) (forever)"));
 
     [Theory]
-    [InlineData("(defmacro forever () `(+ 1 (forever))) (define (f) (forever)) (f)")]
-    [InlineData("(defmacro forever () `(+ 1 (forever))) (define (f) (forever)) (define (g) (+ 1 (f))) (g)")]
+    [InlineData("(defmacro forever [] `(+ 1 (forever))) (defn f [] (forever)) (f)")]
+    [InlineData("(defmacro forever [] `(+ 1 (forever))) (defn f [] (forever)) (defn g [] (+ 1 (f))) (g)")]
     public void MacroThatExpandsWithoutEndInAFunction_IsStillSaidNotToEnd(string source) =>
         Assert.StartsWith("Macro expansion of forever does not end", ErrorOnSmallStack(source));
 }

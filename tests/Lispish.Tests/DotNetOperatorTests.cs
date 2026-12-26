@@ -5,8 +5,8 @@ namespace Lispish.Tests;
 public class DotNetOperatorTests
 {
     private const string Setup =
-        "(define early (new System.DateTime 2020 1 1)) (define late (new System.DateTime 2020 1 3)) "
-        + "(define hour (System.TimeSpan:FromHours 1.0)) ";
+        "(def early (new System.DateTime 2020 1 1)) (def late (new System.DateTime 2020 1 3)) "
+        + "(def hour (System.TimeSpan:FromHours 1.0)) ";
 
     [Theory]
     [InlineData("(< early late)", "true")]

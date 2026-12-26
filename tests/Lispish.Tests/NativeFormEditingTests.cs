@@ -39,26 +39,26 @@ public class NativeFormEditingTests
     [Fact]
     public void CheckReportsOneThatIsWrittenWronglyWithoutRunningIt()
     {
-        var said = Checked("(define (f)\n  (for-range (i 0) 1))\n");
+        var said = Checked("(defn f []\n  (for-range [i 0] 1))\n");
         Assert.Contains("to is missing from the range", said);
         Assert.Contains("main.lsp:2:14", said);
     }
 
     [Theory]
-    [InlineData("(for-range (i 0 3) (print i))\n")]
-    [InlineData("(for-range (i 0 3) (until (= i 2)) (then (+ i 1)))\n")]
-    [InlineData("(define (f n) (for-range (i 0 n) :by 2 (define twice (* i 2)) (print twice)))\n(f 4)\n")]
-    [InlineData("(with-all (x 1 y 2) (+ x y))\n")]
+    [InlineData("(for-range [i 0 3] (print i))\n")]
+    [InlineData("(for-range [i 0 3] (until (= i 2)) (then (+ i 1)))\n")]
+    [InlineData("(defn f [n] (for-range [i 0 n] :by 2 (def twice (* i 2)) (print twice)))\n(f 4)\n")]
+    [InlineData("(with-all [x 1 y 2] (+ x y))\n")]
     [InlineData("(def-twice width 21)\n(print width)\n")]
-    [InlineData("(define (f) (def-twice height 21) height)\n(f)\n")]
+    [InlineData("(defn f [] (def-twice height 21) height)\n(f)\n")]
     public void CheckKnowsTheNamesItBinds(string source) => Assert.Equal("Checked 1 file: no problems.\n", Checked(source));
 
     [Theory]
     // A value is evaluated before the form is run, so it does not see the name.
-    [InlineData("(for-range (i 0 i) (print i))\n", "'i' is not defined", "main.lsp:1:17")]
-    [InlineData("(with-all (x 1 y x) (+ x y))\n", "'x' is not defined", "main.lsp:1:18")]
+    [InlineData("(for-range [i 0 i] (print i))\n", "'i' is not defined", "main.lsp:1:17")]
+    [InlineData("(with-all [x 1 y x] (+ x y))\n", "'x' is not defined", "main.lsp:1:18")]
     // The name is not seen after the form.
-    [InlineData("(for-range (i 0 3) 1)\n(print i)\n", "'i' is not defined", "main.lsp:2:8")]
+    [InlineData("(for-range [i 0 3] 1)\n(print i)\n", "'i' is not defined", "main.lsp:2:8")]
     public void CheckStillReportsWhatIsNotBound(string source, string message, string at)
     {
         var said = Checked(source);
@@ -69,7 +69,7 @@ public class NativeFormEditingTests
     // What is in a list of the form's parts is not a call, even where a name in it is that of a function.
     [Fact]
     public void CheckDoesNotTakeAListOfPartsForACall() =>
-        Assert.Equal("Checked 1 file: no problems.\n", Checked("(for-range (first 0 3) (print first))\n"));
+        Assert.Equal("Checked 1 file: no problems.\n", Checked("(for-range [first 0 3] (print first))\n"));
 
     [Fact]
     public void CheckFindsNothingWrongInWhatIsOnlyData() =>
@@ -78,7 +78,7 @@ public class NativeFormEditingTests
     // A program's own definition of the name is what the name means, so its arguments are ordinary code.
     [Fact]
     public void CheckLeavesAProgramsOwnDefinitionAlone() =>
-        Assert.Contains("'i' is not defined", Checked("(define (for-range a b) b)\n(for-range (list i) 1)\n"));
+        Assert.Contains("'i' is not defined", Checked("(defn for-range [a b] b)\n(for-range [list i] 1)\n"));
 
     [Fact]
     public void CompletionAndSignatureHelpKnowIt()

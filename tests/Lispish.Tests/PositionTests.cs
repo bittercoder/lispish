@@ -37,11 +37,11 @@ public class PositionTests
     [Fact]
     public void EveryKindOfAtom_RecordsPosition()
     {
-        const string source = "42 foo :kw \"str\"\n  #\\a 1.5 nil true 1/2";
+        const string source = "42 foo :kw \"str\"\n  \\a 1.5 nil true 1/2";
         var nodes = Parser.ParseAll(source);
 
         Assert.Equal(
-            new[] { P(1, 1), P(1, 4), P(1, 8), P(1, 12), P(2, 3), P(2, 7), P(2, 11), P(2, 15), P(2, 20) },
+            new[] { P(1, 1), P(1, 4), P(1, 8), P(1, 12), P(2, 3), P(2, 6), P(2, 10), P(2, 14), P(2, 19) },
             nodes.Select(n => n.Position));
 
         Assert.Equal(
@@ -82,7 +82,7 @@ public class PositionTests
         Assert.Equal(P(1, 1), quote[0].Position); // the synthesized (quote ...) head
         Assert.Equal(P(1, 2), quote[1].Position);
 
-        var template = Parser.Parse("(a  `(b ,c ,@d))");
+        var template = Parser.Parse("(a  `(b ~c ~@d))");
         Assert.Equal(
             new[]
             {
@@ -138,9 +138,9 @@ public class PositionTests
     public void EveryParsedNode_HasAKnownPosition()
     {
         const string program = """
-            (define (fib n) ; comment
+            (defn fib [n] ; comment
               (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
-            (define greeting "hello world" 'q `(a ,b ,@c) () nil true :k \x 1/2 3N 4b 5f 6M 7.0)
+            (def greeting "hello world" 'q `(a ~b ~@c) () nil true :k \x 1/2 3N 4b 5f 6M 7.0)
             """;
 
         foreach (var node in Parser.ParseAll(program).SelectMany(Walk))

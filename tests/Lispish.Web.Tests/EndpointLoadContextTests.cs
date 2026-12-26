@@ -14,7 +14,7 @@ public class EndpointLoadContextTests
         evaluator.DefaultAssemblyLoadContext = AssemblyLoadContextKind.Collectible;
         evaluator.EvalAll("""
             (defendpoints ContextProbe (:assembly-load-context :default)
-              (get "/assembly-load-context-probe" () string "none"))
+              (get "/assembly-load-context-probe" [] string "none"))
             """);
         Assert.False(IsCollectible(evaluator, "ContextProbe"));
     }
@@ -25,7 +25,7 @@ public class EndpointLoadContextTests
         using var evaluator = LispishWeb.NewEvaluator();
         var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("""
             (defendpoints ContextProbe (:assembly-load-context :collectible)
-              (get "/assembly-load-context-probe" () string "none"))
+              (get "/assembly-load-context-probe" [] string "none"))
             """));
         Assert.Contains("endpoints need the default assembly load context", error.Message);
     }

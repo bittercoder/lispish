@@ -10,9 +10,9 @@ public class FrameCombineTests
     private const string Require = "(require lispish.frames :as f)\n";
 
     private const string Data = """
-        (define orders (f/columns :id [1 2 3 4] :who ["ann" "bob" nil "dee"] :qty [5 6 7 8]))
-        (define people (f/columns :who ["bob" "ann" "bob" nil "cat"] :city ["Oslo" "Rome" "Bath" "Lima" "Kiel"]))
-        (define sales (f/columns :fruit ["fig" "fig" "plum"] :quarter ["q1" "q2" "q2"] :sold [1 2 3]))
+        (def orders (f/columns :id [1 2 3 4] :who ["ann" "bob" nil "dee"] :qty [5 6 7 8]))
+        (def people (f/columns :who ["bob" "ann" "bob" nil "cat"] :city ["Oslo" "Rome" "Bath" "Lima" "Kiel"]))
+        (def sales (f/columns :fruit ["fig" "fig" "plum"] :quarter ["q1" "q2" "q2"] :sold [1 2 3]))
 
         """;
 
@@ -223,11 +223,11 @@ public class FrameCombineTests
     [InlineData(":count", "[2 nil]", "[1 1]")]
     [InlineData(":max", "[2 nil]", "[3 3]")]
     [InlineData(":last", "[2 nil]", "[3 3]")]
-    [InlineData("(=> xs (count xs))", "[2 nil]", "[1 1]")]
+    [InlineData("(fn [xs] (count xs))", "[2 nil]", "[1 1]")]
     public void PivotWiderCombinesRepeats(string how, string first, string second)
     {
-        var frame = "(f/pivot-wider (f/columns :f #(\"a\" \"a\" \"a\" \"b\") :q #(\"x\" \"x\" \"y\" \"y\") "
-            + $":n #(1 2 3 3)) :names-from :q :values-from :n :combine {how})";
+        var frame = "(f/pivot-wider (f/columns :f [\"a\" \"a\" \"a\" \"b\"] :q [\"x\" \"x\" \"y\" \"y\"] "
+            + $":n [1 2 3 3]) :names-from :q :values-from :n :combine {how})";
         Assert.Equal(first, Column(frame, "x"));
         Assert.Equal(second, Column(frame, "y"));
     }
@@ -254,8 +254,8 @@ public class FrameCombineTests
     public void ABigJoinIsQuick()
     {
         const string source = """
-            (define a (f/columns :k (range 100000) :a (range 100000)))
-            (define b (f/columns :k (range 100000) :b (range 100000)))
+            (def a (f/columns :k (range 100000) :a (range 100000)))
+            (def b (f/columns :k (range 100000) :b (range 100000)))
             (count (f/join a b :on :k))
             """;
         Assert.Equal("100000", Eval(source));

@@ -18,20 +18,20 @@ public class QuasiquoteTests
     [InlineData("`1", "1")]
     [InlineData("`()", "()")]
     [InlineData("`(a (b c))", "(a (b c))")]
-    [InlineData("(let (x 1) `(a ,x ,(+ x 1)))", "(a 1 2)")]
-    [InlineData("(let (x 1) `,x)", "1")]
-    [InlineData("(let (x '(1 2)) `(a ,@x b))", "(a 1 2 b)")]
-    [InlineData("`(a ,@nil ,@() b)", "(a b)")]
-    [InlineData("`(,@(map (lambda (n) (* n n)) '(1 2 3)))", "(1 4 9)")]
-    [InlineData("(let (x 1) `'(,x))", "'(1)")]
-    [InlineData("(let (x 1) `(a `(b ,x ,(c ,x))))", "(a `(b ,x ,(c 1)))")] // one unquote is the inner template's, two reach ours
-    [InlineData("(let (x 1) `(a `(b ,,x)))", "(a `(b ,1))")]          // likewise
+    [InlineData("(let [x 1] `(a ~x ~(+ x 1)))", "(a 1 2)")]
+    [InlineData("(let [x 1] `~x)", "1")]
+    [InlineData("(let [x '(1 2)] `(a ~@x b))", "(a 1 2 b)")]
+    [InlineData("`(a ~@nil ~@() b)", "(a b)")]
+    [InlineData("`(~@(map (fn [n] (* n n)) '(1 2 3)))", "(1 4 9)")]
+    [InlineData("(let [x 1] `'(~x))", "'(1)")]
+    [InlineData("(let [x 1] `(a `(b ~x ~(c ~x))))", "(a `(b ,x ,(c 1)))")] // one unquote is the inner template's, two reach ours
+    [InlineData("(let [x 1] `(a `(b ~~x)))", "(a `(b ,1))")]          // likewise
     public void FillsInTemplates(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
     public void AHashNameIsAFreshNameSharedWithinOneTemplate()
     {
-        Assert.Equal("true", Eval("(define f `(x# x#)) (= (first f) (first (rest f)))"));
+        Assert.Equal("true", Eval("(def f `(x# x#)) (= (first f) (first (rest f)))"));
         Assert.Equal("false", Eval("(= `x# `x#)"));
         Assert.Equal("false", Eval("(= `x# 'x#)"));
         Assert.StartsWith("x__", Eval("`x#"));
@@ -49,7 +49,7 @@ public class QuasiquoteTests
     [InlineData("(symbol \"abc\")", "abc")]
     [InlineData("(= (symbol \"abc\") 'abc)", "true")]
     [InlineData("(symbol? (symbol \"a-b?\"))", "true")]
-    [InlineData("(defmacro m (x) (symbol (str x \"-twice\"))) (define (b-twice) 2) (m b)", "#<function b-twice>")]
+    [InlineData("(defmacro m [x] (symbol (str x \"-twice\"))) (defn b-twice [] 2) (m b)", "#<function b-twice>")]
     public void SymbolMakesANameFromText(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
@@ -65,8 +65,8 @@ public class QuasiquoteTests
     [Theory]
     [InlineData(",x", "unquote (,) can only be used inside a quasiquote (`)")]
     [InlineData(",@x", "unquote-splicing (,@) can only be used inside a quasiquote (`)")]
-    [InlineData("`,@(list 1)", "unquote-splicing (,@) needs a list to splice into")]
-    [InlineData("`(,@1)", "unquote-splicing (,@): expected a list or sequence, got 1")]
+    [InlineData("`~@(list 1)", "unquote-splicing (,@) needs a list to splice into")]
+    [InlineData("`(~@1)", "unquote-splicing (,@): expected a list or sequence, got 1")]
     public void ReportsMistakes(string source, string message) =>
         Assert.Equal(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
 }

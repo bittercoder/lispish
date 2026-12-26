@@ -38,8 +38,8 @@ public class FrameLazyTests
 
         public string Program(string source) => $"""
             (require lispish.frames :as f)
-            (define (double x) (* x 2))
-            (define least 1)
+            (defn double [x] (* x 2))
+            (def least 1)
             {source.Replace("SALES", $"\"{Path("sales.csv")}\"").Replace("PEOPLE", $"\"{Path("people.csv")}\"")
                 .Replace("JSON", $"\"{Path("sales.json")}\"")}
             """;
@@ -58,7 +58,7 @@ public class FrameLazyTests
     {
         try
         {
-            return Eval(data, $"(define result {frame})\n(vector (f/to-csv result) (f/to-csv (f/schema result)))");
+            return Eval(data, $"(def result {frame})\n(vector (f/to-csv result) (f/to-csv (f/schema result)))");
         }
         catch (EvalException error)
         {
@@ -85,8 +85,8 @@ public class FrameLazyTests
         "(f/tail 3) (f/select :code)",
         "(f/where (> :units (mean :units)))",
         "(f/where (> (double :units) 2))",
-        "(f/where (lambda (row) (= (get row :product) \"pear\"))) (f/select :region)",
-        "(f/with :label (lambda (row) (get row :code))) (f/select :label)",
+        "(f/where (fn [row] (= (get row :product) \"pear\"))) (f/select :region)",
+        "(f/with :label (fn [row] (get row :code))) (f/select :label)",
         "(f/distinct :product) (f/select :region)",
         "(f/distinct) (f/select :region)",
         "(f/drop-missing) (f/select :units)",
@@ -135,7 +135,7 @@ public class FrameLazyTests
 
     // The steps threaded as the first argument, written for ->> by naming what comes in.
     private static string Threaded(string steps) =>
-        steps.Length == 0 ? "" : $"((lambda (in) (-> in {steps})))";
+        steps.Length == 0 ? "" : $"((fn [in] (-> in {steps})))";
 
     // Chains of steps made at random, over columns of every kind, including ones of any type and decimals.
     [Theory]
@@ -158,7 +158,7 @@ public class FrameLazyTests
             var steps = string.Join(' ', Enumerable.Range(0, random.Next(1, 5)).Select(_ => Step(random))
                 .Concat(Enumerable.Range(0, random.Next(0, 3)).Select(_ => $"(f/where {Test(random)})")));
             var eager = Outcome(data, $"(-> {frame} {steps.Replace("(f/lazy ", "(identity ")})");
-            var written = $"(define plan (-> (f/lazy {frame}) {steps}))";
+            var written = $"(def plan (-> (f/lazy {frame}) {steps}))";
             if (Outcome(data, $"(do {written} {frame})").StartsWith("error", StringComparison.Ordinal))
             {
                 // What the columns alone show to be wrong is said sooner than what a row shows, and so may differ from
@@ -183,7 +183,7 @@ public class FrameLazyTests
         return Pick(random, $"(= {column} {value})", $"(/= {column} {value})", $"(not (= {column} {value}))",
             $"(> {column} {value})", $"(<= {column} {value})", $"(= {column} {value})", "(> :n :x)",
             "(and (= :k \"a\") (>= :n 2))", $"(or (nil? {column}) (= {column} {value}))", "(> :n (mean :n))",
-            "(> (* :x 2.0) :n)", "(if (= :k \"a\") (> :n 1) false)", "(let (z (* :x :x)) (> z 1.0))");
+            "(> (* :x 2.0) :n)", "(if (= :k \"a\") (> :n 1) false)", "(let [z (* :x :x)] (> z 1.0))");
     }
 
     internal static string Step(Random random)
@@ -217,7 +217,7 @@ public class FrameLazyTests
         // A file that is wrong further down is found when it is read.
         Assert.Equal("true", Eval(data, $"""
             (f/write (f/columns :a [1]) "{data.Path("later.csv")}")
-            (define plan (f/scan "{data.Path("later.csv")}"))
+            (def plan (f/scan "{data.Path("later.csv")}"))
             (f/write (f/columns :a [1 2 3]) "{data.Path("later.csv")}")
             (= 3 (count (f/collect plan)))
             """));
@@ -229,7 +229,7 @@ public class FrameLazyTests
         using var data = new Data();
         Assert.Equal("[4]", Eval(data, "(f/column (f/collect (f/where (f/scan JSON) (> :units 3))) :units)"));
         var (message, underlined, _) = FrameErrors.Of(data.Program("""
-            (define plan (f/where (f/scan JSON) (> :unit 3)))
+            (def plan (f/where (f/scan JSON) (> :unit 3)))
             (f/collect plan)
             """));
         Assert.StartsWith("f/where: there is no column :unit", message);
@@ -255,7 +255,7 @@ public class FrameLazyTests
     public void A_step_that_the_columns_show_to_be_wrong_fails_where_it_is_written(string step, string under, string says)
     {
         using var data = new Data();
-        var (message, underlined, _) = FrameErrors.Of(data.Program($"(define plan (f/scan SALES))\n{step}"));
+        var (message, underlined, _) = FrameErrors.Of(data.Program($"(def plan (f/scan SALES))\n{step}"));
         Assert.StartsWith(says, message);
         Assert.Equal(under, underlined);
     }
@@ -277,7 +277,7 @@ public class FrameLazyTests
     public void A_step_that_fails_on_the_data_fails_where_it_is_written(string step, string under)
     {
         using var data = new Data();
-        var (_, underlined, shown) = FrameErrors.Of(data.Program($"(define plan (-> (f/scan SALES)\n  {step}))\n(f/collect plan)"));
+        var (_, underlined, shown) = FrameErrors.Of(data.Program($"(def plan (-> (f/scan SALES)\n{step}))\n(f/collect plan)"));
         Assert.Equal(under, underlined);
         Assert.DoesNotContain("(f/collect plan)", shown);
     }
@@ -287,11 +287,11 @@ public class FrameLazyTests
     {
         using var data = new Data();
         Assert.Equal("[6 6]", Eval(data, """
-            (define seen (atom 0))
-            (define (note x) (swap! seen inc) x)
-            (define eager (-> (f/read SALES) (f/with :u (note :units)) (f/where (= :region "north"))))
-            (define after-eager (deref seen))
-            (define lazy (-> (f/scan SALES) (f/with :u (note :units)) (f/where (= :region "north")) (f/collect)))
+            (def seen (atom 0))
+            (defn note [x] (swap! seen inc) x)
+            (def eager (-> (f/read SALES) (f/with :u (note :units)) (f/where (= :region "north"))))
+            (def after-eager (deref seen))
+            (def lazy (-> (f/scan SALES) (f/with :u (note :units)) (f/where (= :region "north")) (f/collect)))
             (vector after-eager (- (deref seen) after-eager))
             """));
     }
@@ -301,7 +301,7 @@ public class FrameLazyTests
     {
         using var data = new Data();
         Assert.Equal("true", Eval(data, """
-            (define plan (f/where (f/scan SALES) (> :units 1)))
+            (def plan (f/where (f/scan SALES) (> :units 1)))
             (and (= (f/collect plan) (f/collect plan)) (= (f/collect (f/read SALES)) (f/read SALES)))
             """));
         Assert.Equal("[true false]", Eval(data, """
@@ -314,8 +314,8 @@ public class FrameLazyTests
     {
         using var data = new Data();
         Assert.Equal("[8]", Eval(data, """
-            (define plan (f/where (f/scan SALES) (> :units (+ least 4))))
-            (define least 100)
+            (def plan (f/where (f/scan SALES) (> :units (+ least 4))))
+            (def least 100)
             (f/column (f/collect plan) :units)
             """));
     }
@@ -325,7 +325,7 @@ public class FrameLazyTests
     {
         using var data = new Data();
         Assert.Equal("[true true false]", Eval(data, """
-            (define d (mutable-dict))
+            (def d (mutable-dict))
             (vector (immutable? (f/where (f/scan SALES) (> :units (+ least 1))))
                     (immutable? (f/sort-by (f/lazy (f/columns :a [1])) (desc :a)))
                     (immutable? (f/lazy (f/columns :a (list d)))))

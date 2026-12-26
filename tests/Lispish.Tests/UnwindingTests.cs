@@ -22,8 +22,8 @@ public class UnwindingTests
             {
                 using var evaluator = new Evaluator();
                 evaluator.EvalAll($"""
-                    (define ran 0)
-                    (define (down n)
+                    (def ran 0)
+                    (defn down [n]
                       (if (= n 0)
                           (throw (new System.InvalidOperationException "x"))
                           (try (down (- n 1)) {clauses})))

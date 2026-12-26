@@ -12,12 +12,12 @@ public class ParinferBuiltinTests
     }
 
     [Theory]
-    [InlineData("(parinfer-indent \"(define (f x)\\n  (* x 2\")", "\"(define (f x)\\n  (* x 2))\"")]
+    [InlineData("(parinfer-indent \"(defn f [x]\\n  (* x 2\")", "\"(defn f [x]\\n  (* x 2))\"")]
     [InlineData("(parinfer-indent \"(a\\n(b))\")", "\"(a)\\n(b)\"")]
     [InlineData("(parinfer-paren \"(a\\nb)\")", "\"(a\\n b)\"")]
     [InlineData("(parinfer-smart \"(a\\n  b)\" \"(a\\n    b)\")", "\"(a\\n    b)\"")]
     [InlineData("(parinfer-smart \"(a (b))\" \"(a (b c))\")", "\"(a (b c))\"")]
-    [InlineData("(parinfer-next-indent \"(define (f x)\" 13)", "\"  \"")]
+    [InlineData("(parinfer-next-indent \"(defn f [x]\" 13)", "\"  \"")]
     [InlineData("(parinfer-next-indent \"(a (b c\" 7)", "\"     \"")]
     public void ThereIsAFunctionForEachMode(string source, string expected) => Assert.Equal(expected, Eval(source));
 

@@ -11,7 +11,7 @@ public sealed class RaiseErrorTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private const string Withdraw =
-        "(define (withdraw amount)\n  (check-arg amount (> amount 0) \"a positive number\")\n  amount)\n";
+        "(defn withdraw [amount]\n  (check-arg amount (> amount 0) \"a positive number\")\n  amount)\n";
 
     private static EvalException Fails(string source)
     {
@@ -65,7 +65,7 @@ public sealed class RaiseErrorTests : IDisposable
     public void Every_part_can_be_given()
     {
         var error = Fails(
-            "(define (f a b)\n  (raise-error \"b is too big\" :title \"Too big\" :blame b :expected \"small\"\n" +
+            "(defn f [a b]\n  (raise-error \"b is too big\" :title \"Too big\" :blame b :expected \"small\"\n" +
             "    :actual (+ b 1) :label \"this one\" :hint \"Use less.\"))\n(f 1 2)");
         var diagnostic = error.Diagnostic;
         Assert.Equal("Too big", diagnostic.Title);
@@ -81,7 +81,7 @@ public sealed class RaiseErrorTests : IDisposable
     [Fact]
     public void Without_an_argument_to_blame_the_raise_itself_is_underlined()
     {
-        var error = Fails("(define (f)\n  (raise-error \"Nothing to do\" :hint \"Add some.\"))\n(list (f))");
+        var error = Fails("(defn f []\n  (raise-error \"Nothing to do\" :hint \"Add some.\"))\n(list (f))");
         Assert.Equal("Nothing to do", error.Diagnostic.Title);
         Assert.Equal((2, 3), At(error));
         Assert.Equal("Add some.", error.Diagnostic.Hint);
@@ -91,9 +91,9 @@ public sealed class RaiseErrorTests : IDisposable
     // (f -1) stands on line 4 in each; what is wanted is the column of what is underlined.
     [Theory]
     [InlineData("(list (withdraw -1))", 17)]
-    [InlineData("(define (caller) (withdraw -1))\n(caller)", 28)] // a tail call
-    [InlineData("(define (caller x) (if true (withdraw x) 0))\n(caller -1)", 39)]
-    [InlineData("(define (caller) (do (+ 1 1) (let (y 1) (withdraw (- y 2)))))\n(caller)", 51)]
+    [InlineData("(defn caller [] (withdraw -1))\n(caller)", 27)] // a tail call
+    [InlineData("(defn caller [x] (if true (withdraw x) 0))\n(caller -1)", 37)]
+    [InlineData("(defn caller [] (do (+ 1 1) (let [y 1] (withdraw (- y 2)))))\n(caller)", 50)]
     [InlineData("(-> -1 (withdraw))", 5)]
     public void The_calling_expression_is_found(string calls, int column) =>
         Assert.Equal((4, column), At(Fails(Withdraw + calls)));
@@ -122,14 +122,14 @@ public sealed class RaiseErrorTests : IDisposable
     [Fact]
     public void A_check_inside_an_inner_function_blames_the_caller_of_the_outer_one()
     {
-        var error = Fails("(define (f n)\n  (apply list (map (lambda (x) (check-arg n (> n 0) \"positive\")) (list 1))))\n(f -1)");
+        var error = Fails("(defn f [n]\n  (apply list (map (fn [x] (check-arg n (> n 0) \"positive\")) (list 1))))\n(f -1)");
         Assert.Equal((3, 4), At(error));
     }
 
     [Fact]
     public void A_rest_parameter_is_underlined_when_it_took_one_argument()
     {
-        const string source = "(define (f a & more)\n  (check-arg more (empty? more) \"nothing\"))\n";
+        const string source = "(defn f [a & more]\n  (check-arg more (empty? more) \"nothing\"))\n";
         Assert.Equal((3, 6), At(Fails(source + "(f 1 2)")));
         Assert.Equal((3, 1), At(Fails(source + "(f 1 2 3)")));
     }
@@ -137,12 +137,12 @@ public sealed class RaiseErrorTests : IDisposable
     [Fact]
     public void A_method_blames_its_caller() =>
         Assert.Equal((3, 4), At(Fails(
-            "(defgeneric g (x))\n(defmethod g (x) (check-arg x false \"nothing\"))\n(g 1)")));
+            "(defgeneric g [x])\n(defmethod g [x] (check-arg x false \"nothing\"))\n(g 1)")));
 
     [Fact]
     public void Blaming_what_is_not_a_parameter_says_so() =>
         Assert.StartsWith("raise-error: :blame names a parameter of a function or macro around it, and y is not one",
-            Fails("(define (f x) (let (y x) (raise-error \"no\" :blame y)))\n(f 1)").Detail);
+            Fails("(defn f [x] (let [y x] (raise-error \"no\" :blame y)))\n(f 1)").Detail);
 
     [Fact]
     public void An_unknown_option_says_so() =>
@@ -159,13 +159,13 @@ public sealed class RaiseErrorTests : IDisposable
     [Fact]
     public void Thrown_again_it_still_blames_the_caller() =>
         Assert.Equal((2, 10), At(Fails(
-            "(define (f x) (try (check-arg x false \"nothing\") (catch System.Exception e (throw e))))\n(list (f (+ 1 2)))")));
+            "(defn f [x] (try (check-arg x false \"nothing\") (catch System.Exception e (throw e))))\n(list (f (+ 1 2)))")));
 
     [Fact]
     public void An_exception_can_be_given_to_be_caught_by_its_type()
     {
         const string source =
-            "(defexception Short (By))\n(define (f x)\n  (raise-error nil :blame x :exception (new Short \"Not enough\" 3)))\n";
+            "(defexception Short [By])\n(defn f [x]\n  (raise-error nil :blame x :exception (new Short \"Not enough\" 3)))\n";
         using var own = new Evaluator();
         Assert.Equal("3",
             own.EvalAll(source + "(try (f 1) (catch Short e (.By e)))").ToSyntax());
@@ -176,7 +176,7 @@ public sealed class RaiseErrorTests : IDisposable
 
     [Theory]
     [InlineData("(require \"bank.lsp\" :as bank)\n(bank/withdraw (- 1 2))", 16)]
-    [InlineData("(require \"bank.lsp\" :as bank)\n(define (go) (bank/withdraw -1))\n(go)", 29)]
+    [InlineData("(require \"bank.lsp\" :as bank)\n(defn go [] (bank/withdraw -1))\n(go)", 28)]
     public void A_module_underlines_the_file_that_called_it(string main, int column)
     {
         File.WriteAllText(Path.Combine(_folder, "bank.lsp"), "(module bank (export withdraw))\n" + Withdraw);
@@ -190,21 +190,21 @@ public sealed class RaiseErrorTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(define-async (run) (await (System.Threading.Tasks.Task:Delay 1)) (withdraw -1))")]
-    [InlineData("(define-async (run) (await (System.Threading.Tasks.Task:Delay 1)) (list (withdraw -1)))")]
+    [InlineData("(defn-async run [] (await (System.Threading.Tasks.Task:Delay 1)) (withdraw -1))")]
+    [InlineData("(defn-async run [] (await (System.Threading.Tasks.Task:Delay 1)) (list (withdraw -1)))")]
     public async Task An_async_caller_is_underlined(string caller) =>
         Assert.Equal((4, caller.IndexOf("-1", StringComparison.Ordinal) + 1),
             At(await FailsAsync(Withdraw + caller + "\n(await (run))")));
 
     [Theory]
     [InlineData("(await (f -1))", 11)]
-    [InlineData("(define-async (g) (await (f -2)))\n(await (g))", 29)]
-    [InlineData("(define-async (g) (list (await (f -2))))\n(await (g))", 35)]
+    [InlineData("(defn-async g [] (await (f -2)))\n(await (g))", 28)]
+    [InlineData("(defn-async g [] (list (await (f -2))))\n(await (g))", 34)]
     [InlineData("(await (apply f (list -1)))", 8)]
     public async Task An_async_function_blames_its_caller(string calls, int column)
     {
         var error = await FailsAsync(
-            "(define-async (f x)\n  (await (System.Threading.Tasks.Task:Delay 1))\n  (check-arg x (> x 0) \"positive\"))\n" +
+            "(defn-async f [x]\n  (await (System.Threading.Tasks.Task:Delay 1))\n  (check-arg x (> x 0) \"positive\"))\n" +
             calls);
         Assert.Equal((4, column), At(error));
     }
@@ -238,7 +238,7 @@ public sealed class RaiseErrorTests : IDisposable
 
     [Fact]
     public void The_call_that_is_underlined_is_not_listed_again() =>
-        Assert.Equal(["g"], Fails(Withdraw + "(define (g) (list (withdraw -1)))\n(list (g))")
+        Assert.Equal(["g"], Fails(Withdraw + "(defn g [] (list (withdraw -1)))\n(list (g))")
             .Diagnostic.Calls.Select(c => c.Function));
 
     [Fact]
@@ -246,12 +246,12 @@ public sealed class RaiseErrorTests : IDisposable
     {
         using var own = new Evaluator();
         Assert.Equal("\"f: expected nothing, got 1 (line 2, column 4)\"", own.EvalAll(
-            "(define (f x) (try (check-arg x false \"nothing\") (catch System.Exception e (.Message e))))\n(f 1)")
+            "(defn f [x] (try (check-arg x false \"nothing\") (catch System.Exception e (.Message e))))\n(f 1)")
             .ToSyntax());
     }
 
     [Fact]
     public void A_sequence_read_later_still_blames_the_caller() =>
         Assert.Equal((2, 16), At(Fails(
-            "(define (f x) (lazy-seq (check-arg x false \"nothing\")))\n(apply list (f (+ 1 2)))")));
+            "(defn f [x] (lazy-seq (check-arg x false \"nothing\")))\n(apply list (f (+ 1 2)))")));
 }

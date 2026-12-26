@@ -60,12 +60,12 @@ public class ComparisonTests
     [InlineData("(> ##NaN 1)", "false")]
     [InlineData("(<= ##NaN ##NaN)", "false")]
     [InlineData("(>= 1/2 ##NaN)", "false")]
-    [InlineData(@"(= #\a #\a)", "true")]
-    [InlineData(@"(< #\a #\b #\c)", "true")]
-    [InlineData(@"(> #\a #\b)", "false")]
-    [InlineData(@"(<= #\a #\a)", "true")]
-    [InlineData(@"(< #\z #\😀)", "true")]
-    [InlineData(@"(< #\a)", "true")]
+    [InlineData(@"(= \a \a)", "true")]
+    [InlineData(@"(< \a \b \c)", "true")]
+    [InlineData(@"(> \a \b)", "false")]
+    [InlineData(@"(<= \a \a)", "true")]
+    [InlineData(@"(< \z \😀)", "true")]
+    [InlineData(@"(< \a)", "true")]
     [InlineData("(= \"a\" \"a\")", "true")]
     [InlineData("(= \"a\" \"A\")", "false")]
     [InlineData("(/= \"a\" \"b\")", "true")]
@@ -118,11 +118,11 @@ public class ComparisonTests
     [InlineData("=", "(= \"a\" 1)")]
     [InlineData("=", "(= true 1)")]
     [InlineData("=", "(= :a \"a\")")]
-    [InlineData("=", @"(= #\a 97)")]
+    [InlineData("=", @"(= \a 97)")]
     [InlineData("=", "(= '(1) 1)")]
     [InlineData("<", "(< \"a\" \"b\")")]
     [InlineData("<", "(< true false)")]
-    [InlineData("<", @"(< #\a 98)")]
+    [InlineData("<", @"(< \a 98)")]
     // arity
     [InlineData("=", "(=)")]
     [InlineData("<", "(<)")]
@@ -169,7 +169,7 @@ public class ComparisonTests
     [InlineData("(equals '(1 (2 :a)) '(1 (2 :a)))", "true")]
     [InlineData("(equals '(1) '(1b))", "false")]
     [InlineData("(equals + +)", "true")]
-    [InlineData("(equals (lambda () 1) (lambda () 1))", "false")]
+    [InlineData("(equals (fn [] 1) (fn [] 1))", "false")]
     public void EqualsRequiresTheSameTypeAndValue(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
@@ -190,8 +190,8 @@ public class ComparisonTests
     public void AFunctionEqualsItself(string comparison)
     {
         using var evaluator = new Evaluator();
-        evaluator.Eval(Parser.Parse("(define f (lambda () 1))"));
-        evaluator.Eval(Parser.Parse("(define g f)"));
+        evaluator.Eval(Parser.Parse("(def f (fn [] 1))"));
+        evaluator.Eval(Parser.Parse("(def g f)"));
         Assert.Equal("true", evaluator.Eval(Parser.Parse(comparison)).ToSyntax());
     }
 
@@ -199,7 +199,7 @@ public class ComparisonTests
     public void TerminatingRecursion_Factorial()
     {
         using var evaluator = new Evaluator();
-        evaluator.Eval(Parser.Parse("(define (fact n) (if (<= n 1) 1 (* n (fact (- n 1)))))"));
+        evaluator.Eval(Parser.Parse("(defn fact [n] (if (<= n 1) 1 (* n (fact (- n 1)))))"));
         Assert.Equal("15511210043330985984000000N", evaluator.Eval(Parser.Parse("(fact 25)")).ToSyntax());
     }
 }

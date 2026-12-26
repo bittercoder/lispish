@@ -46,7 +46,7 @@ public class HighlightTests
     [Fact]
     public void ACompareFence_IsColouredOnBothSides()
     {
-        var body = Page.Parse("index.md", "# T\n\n```compare csharp\nvar x = 1;\n---\n(define x 1)\n```\n", _ => null).Body;
+        var body = Page.Parse("index.md", "# T\n\n```compare csharp\nvar x = 1;\n---\n(def x 1)\n```\n", _ => null).Body;
 
         Assert.Contains("<span class=\"tok-keyword\">var</span>", body);
         Assert.Contains("<span class=\"lispish-head\">define</span>", body);
@@ -107,7 +107,7 @@ public class HighlightTests
     [Fact]
     public void ALispFenceThatIsNotRun_IsColouredAsAnExampleIs_AndIsNoExample()
     {
-        var page = Page.Parse("index.md", "# T\n\n```lisp no-run\n(define x 1) ; one\n```\n", _ => null);
+        var page = Page.Parse("index.md", "# T\n\n```lisp no-run\n(def x 1) ; one\n```\n", _ => null);
 
         Assert.Contains("<div class=\"lispish-code\"><pre><code>", page.Body);
         Assert.Contains("<span class=\"lispish-head\">define</span>", page.Body);

@@ -17,8 +17,8 @@ public class FormatterTests
 
     [Fact]
     public void IndentsBodiesByTwoAndAlignsArguments() => Formats(
-        Lines("(define (sum-to n)", "(if (= n 0)", "0", "          (+ n (sum-to (- n 1)))))"),
-        Lines("(define (sum-to n)", "  (if (= n 0)", "      0", "      (+ n (sum-to (- n 1)))))"));
+        Lines("(defn sum-to [n]", "(if (= n 0)", "0", "          (+ n (sum-to (- n 1)))))"),
+        Lines("(defn sum-to [n]", "  (if (= n 0)", "      0", "      (+ n (sum-to (- n 1)))))"));
 
     // As lispish new writes it, and the projects page shows it.
     [Fact]
@@ -54,16 +54,16 @@ public class FormatterTests
 
     [Fact]
     public void KeepsComments() => Formats(
-        Lines("; top", "(define (f x)   ; trailing", "      ; own line", "#| block", "   kept |#", "  x ; last", "  )"),
-        Lines("; top", "(define (f x)   ; trailing", "  ; own line", "  #| block", "   kept |#", "  x ; last", "  )"));
+        Lines("; top", "(defn f [x]   ; trailing", "      ; own line", "#| block", "   kept |#", "  x ; last", "  )"),
+        Lines("; top", "(defn f [x]   ; trailing", "  ; own line", "  #| block", "   kept |#", "  x ; last", "  )"));
 
     [Fact]
     public void PullsUpClosingBrackets() => Formats("(do\n  (a)\n  )\n", Lines("(do", "  (a))"));
 
     [Fact]
     public void IndentsListsOfDataByOne() => Formats(
-        Lines("(let (a 1", "b 2)", "'(x", "y))"),
-        Lines("(let (a 1", "      b 2)", "  '(x", "    y))"));
+        Lines("(let [a 1", "b 2]", "'(x", "y))"),
+        Lines("(let [a 1", "      b 2]", "  '(x", "    y))"));
 
     [Fact]
     public void KnowsClassMembers() => Formats(
@@ -72,8 +72,8 @@ public class FormatterTests
 
     [Fact]
     public void LearnsFromMacrosWithABody() => Formats(
-        Lines("(defmacro unless-nil (x & body)", "x)", "(unless-nil y", "(f))"),
-        Lines("(defmacro unless-nil (x & body)", "  x)", "(unless-nil y", "  (f))"));
+        Lines("(defmacro unless-nil [x & body]", "x)", "(unless-nil y", "(f))"),
+        Lines("(defmacro unless-nil [x & body]", "  x)", "(unless-nil y", "  (f))"));
 
     [Fact]
     public void KeepsWindowsLineEndings() => Formats("(do\r\n(a))\r\n", "(do\r\n  (a))\r\n");
@@ -113,19 +113,19 @@ public class FormatterTests
 
     [Fact]
     public void BreaksABodyOntoItsOwnLines() => Fits(30,
-        "(define (sum-to n) (if (= n 0) 0 (+ n (sum-to (- n 1)))))",
-        Lines("(define (sum-to n)", "  (if (= n 0)", "      0", "      (+ n (sum-to (- n 1)))))"));
+        "(defn sum-to [n] (if (= n 0) 0 (+ n (sum-to (- n 1)))))",
+        Lines("(defn sum-to [n]", "  (if (= n 0)", "      0", "      (+ n (sum-to (- n 1)))))"));
 
     [Fact]
-    public void LeavesALineThatFits() => Fits(20, "(define (f x) x)", "(define (f x) x)\n");
+    public void LeavesALineThatFits() => Fits(20, "(defn f [x] x)", "(defn f [x] x)\n");
 
     [Fact]
     public void NeverJoinsLines() => Fits(80, "(f a\n b)", Lines("(f a", "   b)"));
 
     [Fact]
     public void KeepsPairsTogether() => Fits(24,
-        "(let (first-one 1 second-one 2) (cond (= a b) first-one :else second-one))",
-        Lines("(let (first-one 1", "      second-one 2)", "  (cond (= a b) first-one", "        :else second-one))"));
+        "(let [first-one 1 second-one 2] (cond (= a b) first-one :else second-one))",
+        Lines("(let [first-one 1", "      second-one 2]", "  (cond (= a b) first-one", "        :else second-one))"));
 
     [Fact]
     public void KeepsAKeywordWithItsValue() => Fits(24,
@@ -134,8 +134,8 @@ public class FormatterTests
 
     [Fact]
     public void KeepsTheRestMarkerWithItsName() => Fits(14,
-        "(lambda (first & more) 1)",
-        Lines("(lambda (first", "         & more)", "  1)"));
+        "(fn [first & more] 1)",
+        Lines("(fn [first", "     & more]", "  1)"));
 
     [Fact]
     public void StartsOnTheNextLineWhenArgumentsCannotLineUp() => Fits(24,

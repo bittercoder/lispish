@@ -95,14 +95,14 @@ public class FrameHtmlTests
         Assert.Equal(
             "<table>\n<thead>\n<tr><th>a &lt;b&gt;</th><th>n</th></tr>\n</thead>\n<tbody>\n"
             + "<tr><td>&lt;script&gt; &amp; &quot;é&#39;<br>x</td><td>1</td></tr>\n<tr><td></td><td></td></tr>\n</tbody>\n</table>\n",
-            ((StringValue)Run("""(f/to-html (f/columns "a <b>" #("<script> & \"é'\nx" nil) :n #(1 nil)))""")).Value);
+            ((StringValue)Run("""(f/to-html (f/columns "a <b>" ["<script> & \"é'\nx" nil] :n [1 nil]))""")).Value);
 
     [Theory]
-    [InlineData("(f/columns :i #(1 nil -3) :d #(1.0 0.1 nil) :s #(\"007\" \"<a>&amp;\\nb\" nil) :b #(true false nil))")]
-    [InlineData("(f/columns :only #(nil \"a\" nil) \"two words\" #(1 2 3))")]
+    [InlineData("(f/columns :i [1 nil -3] :d [1.0 0.1 nil] :s [\"007\" \"<a>&amp;\\nb\" nil] :b [true false nil])")]
+    [InlineData("(f/columns :only [nil \"a\" nil] \"two words\" [1 2 3])")]
     public void AFrameComesBackFromItsHtml(string frame)
     {
-        var source = $"(define one {frame})\n(define two (f/parse-html (f/to-html one)))\n";
+        var source = $"(def one {frame})\n(def two (f/parse-html (f/to-html one)))\n";
         Assert.Equal(Eval(source + "(map identity (f/schema one))"), Eval(source + "(map identity (f/schema two))"));
         Assert.Equal(Eval(source + "(map identity one)"), Eval(source + "(map identity two)"));
     }

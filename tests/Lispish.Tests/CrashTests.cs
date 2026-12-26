@@ -41,18 +41,18 @@ public sealed class CrashTests
 
             swap! calls the function with the atom's value. To set the atom to {shown}, use reset!.
             """.ReplaceLineEndings("\n"),
-            Rendered($"(define a (atom 1))\n(swap! a {written})"));
+            Rendered($"(def a (atom 1))\n(swap! a {written})"));
     }
 
     [Theory]
-    [InlineData("(str (lambda (x) x))", "\"#<function>\"")]
+    [InlineData("(str (fn [x] x))", "\"#<function>\"")]
     [InlineData("(str (atom 1))", "\"#<atom 1>\"")]
     public void A_value_is_written_as_Lispish_wherever_it_is_made_text(string source, string expected) =>
         Assert.Equal(expected, Result(source));
 
     [Theory]
-    [InlineData("(define a (atom nil))\n(reset! a a)\n(str a)", "\"#<atom #<atom ...>>\"")]
-    [InlineData("(define a (atom nil))\n(define b (atom a))\n(reset! a b)\n(str a)", "\"#<atom #<atom #<atom ...>>>\"")]
+    [InlineData("(def a (atom nil))\n(reset! a a)\n(str a)", "\"#<atom #<atom ...>>\"")]
+    [InlineData("(def a (atom nil))\n(def b (atom a))\n(reset! a b)\n(str a)", "\"#<atom #<atom #<atom ...>>>\"")]
     public void An_atom_that_holds_itself_can_be_written(string source, string expected) =>
         Assert.Equal(expected, Result(source));
 
@@ -69,7 +69,7 @@ public sealed class CrashTests
     public void A_fault_inside_a_built_in_is_a_Lispish_error_at_the_call()
     {
         using var own = Faulty();
-        var error = Assert.Throws<EvalException>(() => own.EvalAll("(define x 1)\n(+ x (boom x))"));
+        var error = Assert.Throws<EvalException>(() => own.EvalAll("(def x 1)\n(+ x (boom x))"));
         Assert.IsType<InvalidCastException>(error.InnerException);
         Assert.Equal(
             """
@@ -128,16 +128,16 @@ public sealed class CrashTests
 
     // On a thread of .NET's own there is nothing to catch an error, which would end the process.
     [Theory]
-    [InlineData("(define t (new System.Threading.Thread (lambda () (first 5))))\n(.Start t)\n(.Join t)")]
-    [InlineData("(define done (new System.Threading.ManualResetEventSlim))\n"
-        + "(System.Threading.ThreadPool:QueueUserWorkItem (lambda (s) (try (first 5) (finally (.Set done)))))\n(.Wait done)\n"
+    [InlineData("(def t (new System.Threading.Thread (fn [] (first 5))))\n(.Start t)\n(.Join t)")]
+    [InlineData("(def done (new System.Threading.ManualResetEventSlim))\n"
+        + "(System.Threading.ThreadPool:QueueUserWorkItem (fn [s] (try (first 5) (finally (.Set done)))))\n(.Wait done)\n"
         + "(.Wait (System.Threading.Tasks.Task:Delay 200))")]
     public void An_error_in_a_callback_that_dotnet_calls_is_reported_and_the_script_goes_on(string source)
     {
         using var folder = new ScriptFolder();
         using var own = new Evaluator();
         var written = new StringWriter();
-        var file = folder.Write("a.lsp", source + "\n(define after true)");
+        var file = folder.Write("a.lsp", source + "\n(def after true)");
         Assert.Equal(0, Script.Run(file, [], TextWriter.Synchronized(written), own));
         Assert.Equal("true", own.EvalAll("after").ToSyntax());
         var said = written.ToString();
@@ -153,7 +153,7 @@ public sealed class CrashTests
         using var own = new Evaluator();
         own.UnhandledCallbackError = _ => Assert.Fail("the error has somewhere to go");
         Assert.Throws<EvalException>(() => own.EvalAll(
-            "(define xs (new System.Collections.Generic.List<System.Int32>))\n(.Add xs 1)\n(.ForEach xs (lambda (x) (first x)))"));
+            "(def xs (new System.Collections.Generic.List<System.Int32>))\n(.Add xs 1)\n(.ForEach xs (fn [x] (first x)))"));
     }
 
     // Parallel runs a body on threads of its own too, but it waits for them and throws what they threw.
@@ -164,7 +164,7 @@ public sealed class CrashTests
         var reported = new System.Collections.Concurrent.ConcurrentBag<Exception>();
         own.UnhandledCallbackError = reported.Add;
         var error = Assert.Throws<EvalException>(() => own.EvalAll(
-            "(System.Threading.Tasks.Parallel:For 0 64 (lambda (i) (System.Threading.Thread:Sleep 5) (first i)))"));
+            "(System.Threading.Tasks.Parallel:For 0 64 (fn [i] (System.Threading.Thread:Sleep 5) (first i)))"));
         Assert.Contains("first: expected a list", error.Detail);
         Assert.Empty(reported);
     }
@@ -215,9 +215,9 @@ public sealed class CrashTests
 
     // A task keeps what its delegate threw for whoever waits for it, so it must be thrown and not reported.
     [Theory]
-    [InlineData("(await (System.Threading.Tasks.Task:Run (as System.Action (lambda () (first 5)))))")]
-    [InlineData("(define t (new System.Threading.Tasks.Task (as System.Action (lambda () (first 5)))))\n(.Start t)\n(await t)")]
-    [InlineData("(await (.StartNew System.Threading.Tasks.Task:Factory (as System.Action (lambda () (first 5)))))")]
+    [InlineData("(await (System.Threading.Tasks.Task:Run (as System.Action (fn [] (first 5)))))")]
+    [InlineData("(def t (new System.Threading.Tasks.Task (as System.Action (fn [] (first 5)))))\n(.Start t)\n(await t)")]
+    [InlineData("(await (.StartNew System.Threading.Tasks.Task:Factory (as System.Action (fn [] (first 5)))))")]
     public void An_error_in_an_action_that_a_task_runs_reaches_what_awaits_it(string source)
     {
         using var own = new Evaluator();
@@ -232,7 +232,7 @@ public sealed class CrashTests
         using var own = new Evaluator();
         own.UnhandledCallbackError = _ => Assert.Fail("the error has somewhere to go");
         Assert.Contains("first: expected a list", own.EvalAll(
-            "(Lispish.Tests.OwnThread:Run (lambda () (first 5)))").ToSyntax());
+            "(Lispish.Tests.OwnThread:Run (fn [] (first 5)))").ToSyntax());
     }
 
     // An event that a task raises, too.
@@ -242,24 +242,24 @@ public sealed class CrashTests
         using var own = new Evaluator();
         own.UnhandledCallbackError = _ => Assert.Fail("the error has somewhere to go");
         Assert.Throws<EvalException>(() => own.EvalAll(
-            "(define r (new Lispish.Tests.OwnThread))\n(add! (.Rang r) (lambda () (first 5)))\n(await (.RingInATask r))"));
+            "(def r (new Lispish.Tests.OwnThread))\n(add! (.Rang r) (fn [] (first 5)))\n(await (.RingInATask r))"));
     }
 
     // What nothing outside .NET itself would catch, and what an event raises on a thread, is still reported.
     [Theory]
-    [InlineData("(define done (new System.Threading.ManualResetEventSlim))\n"
-        + "(define t (new System.Threading.Timer (lambda (s) (try (first 5) (finally (.Set done))))))\n"
+    [InlineData("(def done (new System.Threading.ManualResetEventSlim))\n"
+        + "(def t (new System.Threading.Timer (fn [s] (try (first 5) (finally (.Set done))))))\n"
         + "(.Change t 1 -1)\n(.Wait done)\n(.Wait (System.Threading.Tasks.Task:Delay 200))")]
-    [InlineData("(define r (new Lispish.Tests.OwnThread))\n(add! (.Rang r) (lambda () (first 5)))\n(.RingOnAThread r)")]
-    [InlineData("(define done (new System.Threading.ManualResetEventSlim))\n"
-        + "(define t (new System.Timers.Timer 1.0))\n(set! (.AutoReset t) false)\n"
-        + "(add! (.Elapsed t) (lambda (s e) (try (first 5) (finally (.Set done)))))\n"
+    [InlineData("(def r (new Lispish.Tests.OwnThread))\n(add! (.Rang r) (fn [] (first 5)))\n(.RingOnAThread r)")]
+    [InlineData("(def done (new System.Threading.ManualResetEventSlim))\n"
+        + "(def t (new System.Timers.Timer 1.0))\n(set! (.AutoReset t) false)\n"
+        + "(add! (.Elapsed t) (fn [s e] (try (first 5) (finally (.Set done)))))\n"
         + "(.Start t)\n(.Wait done)\n(.Wait (System.Threading.Tasks.Task:Delay 200))")]
-    [InlineData("(define done (new System.Threading.ManualResetEventSlim))\n"
+    [InlineData("(def done (new System.Threading.ManualResetEventSlim))\n"
         + "(System.Threading.ThreadPool:RegisterWaitForSingleObject (.WaitHandle done) "
-        + "(lambda (s timed-out) (first 5)) nil 1 true)\n(.Wait (System.Threading.Tasks.Task:Delay 300))")]
-    [InlineData("(define source (new System.Threading.CancellationTokenSource))\n"
-        + "(.Register (.Token source) (as System.Action (lambda () (first 5))))\n(.CancelAfter source 1)\n"
+        + "(fn [s timed-out] (first 5)) nil 1 true)\n(.Wait (System.Threading.Tasks.Task:Delay 300))")]
+    [InlineData("(def source (new System.Threading.CancellationTokenSource))\n"
+        + "(.Register (.Token source) (as System.Action (fn [] (first 5))))\n(.CancelAfter source 1)\n"
         + "(.Wait (System.Threading.Tasks.Task:Delay 300))")]
     public void An_error_that_nothing_would_see_is_still_reported(string source)
     {

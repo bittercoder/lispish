@@ -26,7 +26,7 @@ public class LookupAllocationTests
     public void ALookupAllocatesNoMoreThanABuiltInCall(string call)
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define m {:a 1}) (define s #{1}) (define v #(1))");
+        evaluator.EvalAll("(def m {:a 1}) (def s #{1}) (def v [1])");
 
         var builtin = Allocated(evaluator, Parser.Parse("(vector? m)"));
 

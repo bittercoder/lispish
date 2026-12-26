@@ -19,8 +19,8 @@ public class WrongArgumentSweepTests
 
     private static readonly string[] Values =
     [
-        "nil", "5", "-1", "1.5", "\"x\"", ":k", "#\\c", "true", "'sym", "'()", "(list 1 2)", "#(1 2)", "{:a 1}",
-        "#{1}", "(lambda (x) x)", "(lambda () nil)", "(atom 1)", "(closed)", "(new System.Object)", "(thing 1)",
+        "nil", "5", "-1", "1.5", "\"x\"", ":k", "\\c", "true", "'sym", "'()", "(list 1 2)", "[1 2]", "{:a 1}",
+        "#{1}", "(fn [x] x)", "(fn [] nil)", "(atom 1)", "(closed)", "(new System.Object)", "(thing 1)",
         "0", "100000000000000000000", "1/2", "(list :a)", "(list (list 1))", "(hash-map :kind :running-flow)",
         "(hash-map :kind :flow-graph)"
     ];
@@ -28,15 +28,15 @@ public class WrongArgumentSweepTests
     // Pieces of code, for special forms and macros, which read their arguments rather than evaluate them.
     private static readonly string[] Shapes =
     [
-        "nil", "5", "\"x\"", ":k", "x", "()", "(x)", "(x 1)", "((x 1))", "((x))", "(1 x)", "#(1)",
-        "#(x)", "{:a 1}", "'x", "(f)", "(catch)", "(finally)", "(init)", "(:k)", "(nil nil)", "(x (y))", "((f (x)))",
+        "nil", "5", "\"x\"", ":k", "x", "()", "(x)", "(x 1)", "((x 1))", "((x))", "(1 x)", "[1]",
+        "[x]", "{:a 1}", "'x", "(f)", "(catch)", "(finally)", "(init)", "(:k)", "(nil nil)", "(x (y))", "((f (x)))",
         "&", ":when", "(x :k 1)", "(throw 1)", ",x", "`x", "x:y", ".Length"
     ];
 
     private const string Setup = """
         (require lispish.frames :as f)
-        (defrecord thing (a))
-        (define (closed) (let (c (chan 1)) (close! c) c))
+        (defrecord thing [a])
+        (defn closed [] (let [c (chan 1)] (close! c) c))
         """;
 
     [Fact]
@@ -98,7 +98,7 @@ public class WrongArgumentSweepTests
             yield return $"({name} {a})";
             foreach (var b in Values) yield return $"({name} {a} {b})";
             yield return $"({name} {a} {a} {a})";
-            yield return $"({name} (lambda (x) x) {a} {a})";
+            yield return $"({name} (fn [x] x) {a} {a})";
             yield return $"({name} (atom 1) {a})";
             yield return $"({name} :k {a})";
             yield return $"({name} {a} :k {a})";

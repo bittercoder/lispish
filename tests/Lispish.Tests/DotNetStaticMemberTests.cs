@@ -45,7 +45,7 @@ public class DotNetStaticMemberTests
     public void APropertyIsReadEveryTime()
     {
         StaticFixture.Reads = 0;
-        Assert.Equal("2", Eval("(define (f) Lispish.Tests.StaticFixture:Next) (f) (f)"));
+        Assert.Equal("2", Eval("(defn f [] Lispish.Tests.StaticFixture:Next) (f) (f)"));
     }
 
     [Fact]

@@ -4,46 +4,46 @@ namespace Lispish.Tests;
 public partial class AsyncTests
 {
     private const string Resource = """
-        (define log (new System.Collections.Generic.List<System.String>))
-        (define (make n) (new Lispish.Tests.AsyncDisposed log n))
-        (define (note x) (.Add log x))
+        (def log (new System.Collections.Generic.List<System.String>))
+        (defn make [n] (new Lispish.Tests.AsyncDisposed log n))
+        (defn note [x] (.Add log x))
 
         """;
 
     [Theory]
-    [InlineData("(doseq (x '(1 2)) (using (a (make \"a\")) (note \"b\")))", "(\"b\" \"a\" \"b\" \"a\")")]
-    [InlineData("(dotimes (i 2) (using (a (make \"a\")) (note \"b\")))", "(\"b\" \"a\" \"b\" \"a\")")]
-    [InlineData("(doseq (x '(1)) (dotimes (i 1) (using (a (make \"a\")) (note \"b\"))))", "(\"b\" \"a\")")]
+    [InlineData("(doseq [x '(1 2)] (using [a (make \"a\")] (note \"b\")))", "(\"b\" \"a\" \"b\" \"a\")")]
+    [InlineData("(dotimes [i 2] (using [a (make \"a\")] (note \"b\")))", "(\"b\" \"a\" \"b\" \"a\")")]
+    [InlineData("(doseq [x '(1)] (dotimes [i 1] (using [a (make \"a\")] (note \"b\"))))", "(\"b\" \"a\")")]
     public async Task ALoopWithAUsingAndNoAwait_DisposesAsynchronously(string body, string expected)
     {
-        Assert.Equal(expected, await Eval($"{Resource}(define-async (f) {body} {Logged}) (f)"));
+        Assert.Equal(expected, await Eval($"{Resource}(defn-async f [] {body} {Logged}) (f)"));
         Assert.Equal(expected, await Eval($"""
-            {Resource}(defclass T (method M (this) System.Threading.Tasks.Task<object> {body} {Logged}))
-            (define-async (f) (await (.M (new T)))) (f)
+            {Resource}(defclass T (method M [this] System.Threading.Tasks.Task<object> {body} {Logged}))
+            (defn-async f [] (await (.M (new T)))) (f)
             """));
     }
 
     [Theory]
-    [InlineData("System.Threading.Tasks.Task<int>", "(using (a (make \"a\")) 1)", "1")]
-    [InlineData("System.Threading.Tasks.Task<int>", "(using (a (make \"a\")) (A:Later 2))", "2")]
-    [InlineData("System.Threading.Tasks.Task", "(using (a (make \"a\")) (A:Nothing))", "nil")]
-    [InlineData("System.Threading.Tasks.ValueTask<int>", "(using (a (make \"a\")) (A:Value 3))", "3")]
+    [InlineData("System.Threading.Tasks.Task<int>", "(using [a (make \"a\")] 1)", "1")]
+    [InlineData("System.Threading.Tasks.Task<int>", "(using [a (make \"a\")] (A:Later 2))", "2")]
+    [InlineData("System.Threading.Tasks.Task", "(using [a (make \"a\")] (A:Nothing))", "nil")]
+    [InlineData("System.Threading.Tasks.ValueTask<int>", "(using [a (make \"a\")] (A:Value 3))", "3")]
     public async Task AMethodWithAUsingAndNoAwait_GivesTheSameResult(string returns, string body, string expected) =>
         Assert.Equal(expected, await Eval(
-            $"{Resource}(defclass T (method M (this) {returns} {body})) (define-async (f) (await (.M (new T)))) (f)"));
+            $"{Resource}(defclass T (method M [this] {returns} {body})) (defn-async f [] (await (.M (new T)))) (f)"));
 
     [Fact]
     public void ALoopWithAUsing_OutsideAnAsyncFunction_IsStillSynchronous()
     {
         using var own = new Evaluator();
         Assert.Equal("1", Run(own, Resource + """
-            (define (plain n) (new Lispish.Tests.Disposed log n))
-            (define (f) (doseq (x '(1)) (using (a (plain "a")) (note "b"))))
-            (defclass T (method M (this) void (doseq (x '(1)) (using (a (plain "a")) nil))))
-            (define-async (g) (define h (lambda () (f))) (h))
+            (defn plain [n] (new Lispish.Tests.Disposed log n))
+            (defn f [] (doseq [x '(1)] (using [a (plain "a")] (note "b"))))
+            (defclass T (method M [this] void (doseq [x '(1)] (using [a (plain "a")] nil))))
+            (defn-async g [] (def h (fn [] (f))) (h))
             (g)
             (.M (new T))
-            (dotimes (i 1) (using (a (plain "a")) nil))
+            (dotimes [i 1] (using [a (plain "a")] nil))
             1
             """).ToSyntax());
     }
@@ -62,7 +62,7 @@ public partial class AsyncTests
 
     [Fact]
     public async Task ATaskWhoseResultIsOfAPrivateType_GivesItsResult() =>
-        Assert.Equal("\"hidden\"", await Eval("(define-async (f) (.ToString (await (Lispish.Tests.Hidden:Give)))) (f)"));
+        Assert.Equal("\"hidden\"", await Eval("(defn-async f [] (.ToString (await (Lispish.Tests.Hidden:Give)))) (f)"));
 
     [Fact]
     public async Task AnAsyncMethodThatGivesADelegate_CanBeCalledFromDotNet()
@@ -70,9 +70,9 @@ public partial class AsyncTests
         using var evaluator = new Evaluator();
         var made = Run(evaluator, Setup + """
             (defclass T
-              (method M (this) System.Threading.Tasks.Task<System.Func<int,int>>
-                (await (A:Nothing)) (lambda (x) (+ x 1)))
-              (method N (this) System.Func<int,int> (lambda (x) (+ x 2))))
+              (method M [this] System.Threading.Tasks.Task<System.Func<int,int>>
+                (await (A:Nothing)) (fn [x] (+ x 1)))
+              (method N [this] System.Func<int,int> (fn [x] (+ x 2))))
             (new T)
             """);
         var target = Assert.IsType<DotNetObject>(made).Value;
@@ -96,8 +96,8 @@ public partial class AsyncTests
         var require = $"(require \"{file.Replace("\\", "\\\\")}\")";
 
         using var evaluator = new Evaluator();
-        var first = TaskFrom(evaluator, $"(define-async (f) {require} 1) (f)");
-        var second = TaskFrom(evaluator, $"(define-async (g) {require} 2) (g)");
+        var first = TaskFrom(evaluator, $"(defn-async f [] {require} 1) (f)");
+        var second = TaskFrom(evaluator, $"(defn-async g [] {require} 2) (g)");
         Threads.Open(gate);
 
         Assert.Equal(1L, Convert.ToInt64(await first));
@@ -105,9 +105,9 @@ public partial class AsyncTests
     }
 
     [Theory]
-    [InlineData("(define-async (h) (require \"a.lsp\")) (await (h))")]
-    [InlineData("(define-async (h) (require \"a.lsp\")) (define-async (i) (await (h))) (await (i))")]
-    [InlineData("(define-async (h) (await (Lispish.Tests.Awaitables:Nothing)) (require \"a.lsp\")) (await (h))")]
+    [InlineData("(defn-async h [] (require \"a.lsp\")) (await (h))")]
+    [InlineData("(defn-async h [] (require \"a.lsp\")) (defn-async i [] (await (h))) (await (i))")]
+    [InlineData("(defn-async h [] (await (Lispish.Tests.Awaitables:Nothing)) (require \"a.lsp\")) (await (h))")]
     public async Task AFileThatRequiresItselfThroughAnAsyncFunction_IsACircle(string source)
     {
         using var folder = new ScriptFolder();
@@ -139,10 +139,10 @@ public partial class AsyncTests
     }
 
     [Theory]
-    [InlineData("(define (mk x) `(await ,x)) (defmacro w (x) (mk x)) (w (System.Threading.Tasks.Task:FromResult 1))")]
-    [InlineData("(define (mk x) `(await ,x)) (do (defmacro w (x) (mk x)) (w (System.Threading.Tasks.Task:FromResult 1)))")]
-    [InlineData("(do (defmacro w (x) `(await ,x)) (w (System.Threading.Tasks.Task:FromResult 1)))")]
-    [InlineData("(let (y 1) (defmacro w () `(await (System.Threading.Tasks.Task:FromResult ,y))) (w))")]
+    [InlineData("(defn mk [x] `(await ~x)) (defmacro w [x] (mk x)) (w (System.Threading.Tasks.Task:FromResult 1))")]
+    [InlineData("(defn mk [x] `(await ~x)) (do (defmacro w [x] (mk x)) (w (System.Threading.Tasks.Task:FromResult 1)))")]
+    [InlineData("(do (defmacro w [x] `(await ~x)) (w (System.Threading.Tasks.Task:FromResult 1)))")]
+    [InlineData("(let [y 1] (defmacro w [] `(await (System.Threading.Tasks.Task:FromResult ~y))) (w))")]
     public async Task AMacroThatMakesAnAwait_WorksAtTheTopLevel(string source)
     {
         using var own = new Evaluator();

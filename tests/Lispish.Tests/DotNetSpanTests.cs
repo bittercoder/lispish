@@ -19,7 +19,7 @@ public class DotNetSpanTests
         Assert.True(error.Position.IsKnown);
     }
 
-    private const string Array = "(define a (.Split \"c,a,b\" \\,)) ";
+    private const string Array = "(def a (.Split \"c,a,b\" \\,)) ";
 
     [Theory]
     [InlineData("(Lispish.Tests.SpanFixture:Length \"abc\")", "3")] // a string is a span of characters

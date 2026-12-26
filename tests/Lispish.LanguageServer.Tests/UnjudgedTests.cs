@@ -5,7 +5,7 @@ namespace Lispish.LanguageServer.Tests;
 /// </summary>
 public class UnjudgedTests
 {
-    private const string Inside = "(define (g a) a)\n(m (g 1 2 3) (new System.Nope) (if) (System.Math:Cube 2))";
+    private const string Inside = "(defn g [a] a)\n(m (g 1 2 3) (new System.Nope) (if) (System.Math:Cube 2))";
 
     private static IEnumerable<string> Codes(Server server, string text) =>
         server.CheckText("file:///main.lsp", text).Where(f => f.Severity <= 2 && f.Code != "module").Select(f => f.Code!);
@@ -29,5 +29,5 @@ public class UnjudgedTests
     [Fact]
     public void TheSameIsReportedOfACall() =>
         Assert.Equal(["bad-form", "unknown-member", "unknown-type", "wrong-arity"],
-            Codes(Server.ForCheck(() => new Evaluator()), "(define (m a b c d) a)\n" + Inside).Order());
+            Codes(Server.ForCheck(() => new Evaluator()), "(defn m [a b c d] a)\n" + Inside).Order());
 }

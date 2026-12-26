@@ -492,7 +492,7 @@ public sealed class SiteTests : IDisposable
     {
         TwoPages();
         Put("pages/nav.txt", "index.md\n[Guides]\nguide/a.md\n");
-        Put("pages/guide/a.md", "# A & B\n\nintro\n\n## Part one\n\nabout `define`\n\n```lisp\n(define x 1)\n```\n");
+        Put("pages/guide/a.md", "# A & B\n\nintro\n\n## Part one\n\nabout `define`\n\n```lisp\n(def x 1)\n```\n");
         SiteBuilder.Build(Source, Output);
 
         using var index = System.Text.Json.JsonDocument.Parse(Read("search-index.json"));
@@ -507,6 +507,6 @@ public sealed class SiteTests : IDisposable
         Assert.Equal(1, entry.GetProperty("page").GetInt32());
         Assert.Equal("Part one", entry.GetProperty("heading").GetString());
         Assert.Equal("about define", entry.GetProperty("text").GetString());
-        Assert.Equal("(define x 1)", entry.GetProperty("code").GetString());
+        Assert.Equal("(def x 1)", entry.GetProperty("code").GetString());
     }
 }

@@ -14,7 +14,7 @@ public class ResetTests
     {
         var session = new PlaygroundSession(_ => { });
         await session.RunAsync("""
-            (define-async (ticking)
+            (defn-async ticking []
               (Lispish.Playground.Tests.ResetTests+Counter:Tick)
               (delay-async 5)
               (await (ticking)))

@@ -5,9 +5,9 @@ namespace Lispish.Tests;
 public class RecordTests
 {
     private const string Definitions = """
-        (defrecord circle (radius))
-        (defrecord rect (width height))
-        (defrecord unit ())
+        (defrecord circle [radius])
+        (defrecord rect [width height])
+        (defrecord unit [])
         """;
 
     private static string Eval(string source)
@@ -27,7 +27,7 @@ public class RecordTests
     }
 
     [Theory]
-    [InlineData("(defrecord point (x y))", "point")] // returns the type name
+    [InlineData("(defrecord point [x y])", "point")] // returns the type name
     [InlineData("(circle-radius (circle 2))", "2")]
     [InlineData("(rect-height (rect 2 3))", "3")]
     [InlineData("(circle? (circle 2))", "true")]
@@ -46,8 +46,8 @@ public class RecordTests
     [Fact]
     public void NamesAreBoundInTheCurrentScope()
     {
-        Assert.Equal("1", Eval("(define (f) (defrecord local (a)) (local-a (local 1))) (f)"));
-        Fails("Unbound symbol: local", "(define (f) (defrecord local (a)) 1) (f) (local 1)");
+        Assert.Equal("1", Eval("(defn f [] (defrecord local [a]) (local-a (local 1))) (f)"));
+        Fails("Unbound symbol: local", "(defn f [] (defrecord local [a]) 1) (f) (local 1)");
     }
 
     [Theory]
@@ -71,14 +71,14 @@ public class RecordTests
     [InlineData("(= (circle 2) 2)", "=: cannot compare #<circle :radius 2> with 2")]
     [InlineData("(< (circle 2) (circle 3))", "<: cannot compare #<circle :radius 2> with #<circle :radius 3>")]
     // a redefinition is a new type, even with the same fields
-    [InlineData("(define old (unit)) (defrecord unit ()) (= old (unit))", "=: cannot compare #<unit> with #<unit>")]
+    [InlineData("(def old (unit)) (defrecord unit []) (= old (unit))", "=: cannot compare #<unit> with #<unit>")]
     public void ComparingDifferentKinds_IsAnError(string source, string message) => Fails(message, source);
 
     [Fact]
     public void OldInstancesKeepTheOldType() => Assert.Equal("(false false 1)", Eval("""
-        (define old (circle 1))
-        (define old-radius circle-radius)
-        (defrecord circle (radius))
+        (def old (circle 1))
+        (def old-radius circle-radius)
+        (defrecord circle [radius])
         (list (circle? old) (equals old (circle 1)) (old-radius old))
         """));
 
@@ -103,11 +103,11 @@ public class RecordTests
     [InlineData("(circle? 1 2)", "circle? takes exactly one argument")]
     [InlineData("(defrecord)", "defrecord expects (defrecord name [field...])")]
     [InlineData("(defrecord a b)", "defrecord expects (defrecord name [field...])")]
-    [InlineData("(defrecord a (b) c)", "defrecord expects (defrecord name [field...])")]
-    [InlineData("(defrecord 1 (b))", "defrecord: expected a symbol to name the record, got 1")]
-    [InlineData("(defrecord p:a (b))", "defrecord: expected a symbol to name the record, got p:a")]
-    [InlineData("(defrecord a (1))", "defrecord: field names must be symbols, got 1")]
-    [InlineData("(defrecord a (b b))", "defrecord: duplicate field: b")]
+    [InlineData("(defrecord a [b] c)", "defrecord expects (defrecord name [field...])")]
+    [InlineData("(defrecord 1 [b])", "defrecord: expected a symbol to name the record, got 1")]
+    [InlineData("(defrecord p:a [b])", "defrecord: expected a symbol to name the record, got p:a")]
+    [InlineData("(defrecord a [1])", "defrecord: field names must be symbols, got 1")]
+    [InlineData("(defrecord a [b b])", "defrecord: duplicate field: b")]
     public void Rejects(string source, string message) => Fails(message, source);
 
     [Theory]
@@ -116,7 +116,7 @@ public class RecordTests
     public void VeryDeepRecords_AreReportedNotCrashed(string expression, string message) => SmallStack.Run(() =>
     {
         var error = Assert.Throws<EvalException>(() => Eval(
-            "(define (chain n r) (if (= n 0) r (chain (- n 1) (circle r))))" + expression));
+            "(defn chain [n r] (if (= n 0) r (chain (- n 1) (circle r))))" + expression));
         Assert.Equal(message, error.Detail);
         Assert.True(error.Position.IsKnown);
     });

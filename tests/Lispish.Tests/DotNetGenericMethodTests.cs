@@ -20,7 +20,7 @@ public class DotNetGenericMethodTests
     }
 
     private const string Ints =
-        "(define l (new System.Collections.Generic.List<System.Int32>)) (.Add l 3) (.Add l 1) ";
+        "(def l (new System.Collections.Generic.List<System.Int32>)) (.Add l 3) (.Add l 1) ";
 
     [Theory]
     // type arguments given

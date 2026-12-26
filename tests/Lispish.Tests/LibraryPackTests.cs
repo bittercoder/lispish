@@ -19,10 +19,10 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
         [
             ($"{Prefix}/phrases.lsp", $$"""
                 (module {{Prefix}}.phrases (export hello unless-empty))
-                (define (hello) "hello")
-                (defmacro unless-empty (text body)
+                (defn hello [] "hello")
+                (defmacro unless-empty [text body]
                   (declare (shape text body))
-                  `(if (= ,text "") "" ,body))
+                  `(if (= ~text "") "" ~body))
                 """)
         ]);
         feed.PackLibrary(Greet, "1.0.0",
@@ -31,10 +31,10 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
                     (module {{Module}} (export greet))
                     (require {{Prefix}}.phrases :refer (hello))
                     (require "greet/text/join.lsp" :refer (join))
-                    (define (greet name) (join (hello) (shouted name)))
+                    (defn greet [name] (join (hello) (shouted name)))
                     """),
                 ($"{Prefix}/greet/text/join.lsp",
-                    $"(module {Prefix}.greet.text.join (export join)) (define (join a b) (str a \" \" b))")
+                    $"(module {Prefix}.greet.text.join (export join)) (defn join [a b] (str a \" \" b))")
             ],
             code: $$"""
                 using Lispish;

@@ -8,10 +8,10 @@ public class FrameVerbTests
     private const string Require = "(require lispish.frames :as f)\n";
 
     private const string People = """
-        (define people (f/columns
-          :name ["cat" "ann" "bob" "dan" "eve"]
-          :team ["b" "a" "b" "a" nil]
-          :age [30 nil 25 30 41]))
+        (def people (f/columns
+        :name ["cat" "ann" "bob" "dan" "eve"]
+        :team ["b" "a" "b" "a" nil]
+        :age [30 nil 25 30 41]))
 
         """;
 

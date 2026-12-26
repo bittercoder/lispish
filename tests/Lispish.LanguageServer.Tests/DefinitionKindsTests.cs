@@ -33,7 +33,7 @@ public class DefinitionKindsTests
     [Fact]
     public void ARedefinedFunctionAcceptsTheArityOfAnyOfItsDefinitions()
     {
-        const string defs = "(define (f a) a)\n(define (f a b) a)\n";
+        const string defs = "(defn f [a] a)\n(defn f [a b] a)\n";
         Assert.Empty(Arity(defs + "(f 1)\n(f 1 2)"));
         Assert.Equal("The function f takes 1 or 2 arguments but is given 3", Assert.Single(Arity(defs + "(f 1 2 3)")));
     }
@@ -41,7 +41,7 @@ public class DefinitionKindsTests
     [Fact]
     public void ARedefinedFunctionHintsFromTheDefinitionThatTakesThatManyArguments()
     {
-        const string defs = "(define (f a) a)\n(define (f x y) x)\n";
+        const string defs = "(defn f [a] a)\n(defn f [x y] x)\n";
         Assert.Equal(["a:"], Hints(defs + "(f 1)"));
         Assert.Equal(["x:", "y:"], Hints(defs + "(f 1 2)"));
         Assert.Empty(Hints(defs + "(f 1 2 3)"));
@@ -52,7 +52,7 @@ public class DefinitionKindsTests
     [Fact]
     public void AGenericFunctionTakesExactlyItsDeclaredParameters()
     {
-        const string defs = "(defgeneric area (shape scale))\n(defmethod area ((s int) k) s)\n";
+        const string defs = "(defgeneric area [shape scale])\n(defmethod area [(s int) k] s)\n";
         Assert.Empty(Arity(defs + "(area 1 2)"));
         Assert.Equal("The function area takes 2 arguments but is given 1", Assert.Single(Arity(defs + "(area 1)")));
         Assert.Equal(["shape:", "scale:"], Hints(defs + "(area 1 2)"));
@@ -63,7 +63,7 @@ public class DefinitionKindsTests
     [Fact]
     public void ARecordConstructorTakesOneArgumentForEachField()
     {
-        const string defs = "(defrecord Point (x y))\n";
+        const string defs = "(defrecord Point [x y])\n";
         Assert.Empty(Arity(defs + "(Point 1 2)"));
         Assert.Equal("The record Point takes 2 arguments but is given 3", Assert.Single(Arity(defs + "(Point 1 2 3)")));
         Assert.Equal(["x:", "y:"], Hints(defs + "(Point 1 2)"));
@@ -72,7 +72,7 @@ public class DefinitionKindsTests
     [Fact]
     public void ARecordPredicateAndAccessorsTakeOneArgument()
     {
-        const string defs = "(defrecord pt (x y))\n(define p (pt 1 2))\n";
+        const string defs = "(defrecord pt [x y])\n(def p (pt 1 2))\n";
         Assert.Empty(Arity(defs + "(pt? p)\n(pt-x p)"));
         Assert.Equal("'pt-x' takes 1 argument but is given 2", Assert.Single(Arity(defs + "(pt-x p p)")));
         Assert.Equal("'pt?' takes 1 argument but is given 0", Assert.Single(Arity(defs + "(pt?)")));
@@ -83,7 +83,7 @@ public class DefinitionKindsTests
     [Fact]
     public void AMacroCallIsCheckedAgainstTheMacrosParameters()
     {
-        const string defs = "(defmacro twice (form) (list 'do form form))\n(defmacro all (first & more) first)\n";
+        const string defs = "(defmacro twice [form] (list 'do form form))\n(defmacro all [first & more] first)\n";
         Assert.Empty(Arity(defs + "(twice (print 1))\n(all 1)\n(all 1 2 3)"));
         Assert.Equal("The macro twice takes 1 argument but is given 2", Assert.Single(Arity(defs + "(twice 1 2)")));
         Assert.Equal("The macro all takes at least 1 argument but is given 0", Assert.Single(Arity(defs + "(all)")));
@@ -92,7 +92,7 @@ public class DefinitionKindsTests
     [Fact]
     public void AMacroCallHintsItsParametersAndItsArgumentsAreStillNotChecked()
     {
-        const string defs = "(defmacro twice (form) (list 'do form form))\n(define (f a) a)\n";
+        const string defs = "(defmacro twice [form] (list 'do form form))\n(defn f [a] a)\n";
         Assert.Equal(["form:"], Hints(defs + "(twice (f 1 2))"));
         Assert.Empty(Arity(defs + "(twice (f 1 2))"));
     }
@@ -112,7 +112,7 @@ public class DefinitionKindsTests
     [Fact]
     public void ANewOfAClassWithConstructorsTakesTheParametersOfOneOfThem()
     {
-        const string defs = "(defclass Box\n  (constructor (this (w int)) 1)\n  (constructor (this (w int) (h int)) 2))\n";
+        const string defs = "(defclass Box\n  (constructor [this (w int)] 1)\n  (constructor [this (w int) (h int)] 2))\n";
         Assert.Empty(Arity(defs + "(new Box 1)\n(new Box 1 2)"));
         Assert.Equal("'new Box' takes 1 or 2 arguments but is given 0", Assert.Single(Arity(defs + "(new Box)")));
         Assert.Equal(["w:", "h:"], Hints(defs + "(new Box 1 2)"));
@@ -127,7 +127,7 @@ public class DefinitionKindsTests
     [Fact]
     public void AStaticMemberCallIsCheckedAgainstTheStaticMembersOfThatName()
     {
-        const string defs = "(defclass Calc\n  (static Add ((a int) (b int)) int (+ a b))\n  (static Add ((a int)) int a))\n";
+        const string defs = "(defclass Calc\n  (static Add [(a int) (b int)] int (+ a b))\n  (static Add [(a int)] int a))\n";
         Assert.Empty(Arity(defs + "(Calc:Add 1)\n(Calc:Add 1 2)\n(Calc:Other 1 2 3)"));
         Assert.Equal("'Calc:Add' takes 2 or 1 arguments but is given 3", Assert.Single(Arity(defs + "(Calc:Add 1 2 3)")));
         Assert.Equal(["a:", "b:"], Hints(defs + "(Calc:Add 1 2)"));
@@ -136,6 +136,6 @@ public class DefinitionKindsTests
     [Fact]
     public void AStaticCallOnAClassThatExtendsAnotherIsNotChecked()
     {
-        Assert.Empty(Arity("(defclass D\n  (:extends System.Object)\n  (static Add ((a int)) int a))\n(D:Add 1 2)"));
+        Assert.Empty(Arity("(defclass D\n  (:extends System.Object)\n  (static Add [(a int)] int a))\n(D:Add 1 2)"));
     }
 }
