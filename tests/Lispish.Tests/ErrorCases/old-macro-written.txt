@@ -1,0 +1,7 @@
+error: List where a vector goes (in expansion of my-let)
+  ┌─ old-macro-written.lsp:2:1
+  │
+2 │ (my-let 1)
+  │ ^^^^^^^^^^ names are bound in a vector, in square brackets
+
+Write it as [y 1].

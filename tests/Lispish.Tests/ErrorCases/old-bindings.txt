@@ -1,0 +1,9 @@
+error: List where a vector goes
+  ┌─ old-bindings.lsp:1:10
+  │
+1 │ (dotimes (i 3) (println i))
+  │          ^^^^^ names are bound in a vector, in square brackets
+
+Write it as:
+
+    (dotimes [i 3] (println i))

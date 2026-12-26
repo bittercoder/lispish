@@ -12,6 +12,9 @@ public class ParserTests
 
     // ---- integers
 
+    // #\a is Common Lisp's way of writing a character, which its reader still takes.
+    private static SExprBase CommonLisp(string text) => Readers.CommonLisp.ReadOne(text);
+
     [Theory]
     [InlineData("42", 42L)]
     [InlineData("-7", -7L)]
@@ -210,7 +213,7 @@ public class ParserTests
     [InlineData(@"#\é", 'é')]
     [InlineData(@"#\λ", 'λ')]
     public void Parses_Characters(string text, char expected) =>
-        Assert.Equal(Ch(expected), Parser.Parse(text));
+        Assert.Equal(Ch(expected), CommonLisp(text));
 
     [Theory]
     [InlineData(@"#\😀", 0x1F600)]       // surrogate pair in UTF-16
@@ -219,21 +222,21 @@ public class ParserTests
     [InlineData(@"#\x000041", 0x41)]
     [InlineData(@"#\𝄞", 0x1D11E)]       // musical G clef
     public void Parses_CharactersOutsideTheBmp(string text, int codePoint) =>
-        Assert.Equal(Ch(codePoint), Parser.Parse(text));
+        Assert.Equal(Ch(codePoint), CommonLisp(text));
 
     [Fact]
     public void Parses_Characters_InsideLists_EndingAtDelimiters() =>
         Assert.Equal(
             new List(Ch('a'), Ch(' '), Ch('('), Ch('b'), Ch(0x1F600)),
-            Parser.Parse(@"(#\a #\space #\( #\b #\😀)"));
+            CommonLisp(@"(#\a #\space #\( #\b #\😀)"));
 
     [Fact]
     public void Parses_CharacterFollowedByListClose() =>
-        Assert.Equal(new List(Ch('a')), Parser.Parse(@"(#\a)"));
+        Assert.Equal(new List(Ch('a')), CommonLisp(@"(#\a)"));
 
     [Fact]
     public void Parses_EmojiCharacterFollowedByListClose() =>
-        Assert.Equal(new List(Ch(0x1F600)), Parser.Parse(@"(#\😀)"));
+        Assert.Equal(new List(Ch(0x1F600)), CommonLisp(@"(#\😀)"));
 
     [Theory]
     [InlineData("#t")]
@@ -412,12 +415,12 @@ public class ParserTests
     [InlineData("#\\\ud83d")]       // lone high surrogate
     [InlineData("#\\\ude00")]       // lone low surrogate
     public void Parse_BadCharacters_Throw(string text) =>
-        Assert.Throws<ParseException>(() => Parser.Parse(text));
+        Assert.Throws<ParseException>(() => CommonLisp(text));
 
     [Fact]
     public void ParseException_ReportsLineAndColumn()
     {
-        var ex = Assert.Throws<ParseException>(() => Parser.Parse("(a\n  (b\n"));
+        var ex = Assert.Throws<ParseException>(() => CommonLisp("(a\n  (b\n"));
         Assert.Equal(2, ex.Line);
         Assert.Equal(3, ex.Column);
         Assert.Contains("line 2, column 3", ex.Message);
@@ -571,7 +574,7 @@ public class ParserTests
         Assert.Equal(Form("quote", NilValue.Instance), Parser.Parse("'nil"));
         Assert.Equal(Form("quote", new StringValue("s")), Parser.Parse("'\"s\""));
         Assert.Equal(Form("quote", new KeywordValue("k")), Parser.Parse("':k"));
-        Assert.Equal(Form("quote", new CharacterValue(new Rune('a'))), Parser.Parse(@"'#\a"));
+        Assert.Equal(Form("quote", new CharacterValue(new Rune('a'))), CommonLisp(@"'#\a"));
     }
 
     [Fact]
@@ -615,7 +618,7 @@ public class ParserTests
     public void QuoteCharacterLiterals_AreNotQuotes() =>
         Assert.Equal(
             new List(new CharacterValue(new Rune('\'')), new CharacterValue(new Rune('`')), new CharacterValue(new Rune(','))),
-            Parser.Parse(@"(#\' #\` #\,)"));
+            CommonLisp(@"(#\' #\` #\,)"));
 
     [Fact]
     public void QuoteInsideStrings_IsLiteral() =>
@@ -766,12 +769,12 @@ public class ParserTests
     [InlineData("2.5f")]
     [InlineData("1.5e-7f")]
     [InlineData("200b")]
-    [InlineData(@"#\a")]
-    [InlineData(@"#\space")]
-    [InlineData(@"#\x7")]
-    [InlineData(@"#\(")]
-    [InlineData(@"#\😀")]
-    [InlineData(@"#\xa0")]
+    [InlineData(@"\a")]
+    [InlineData(@"\space")]
+    [InlineData(@"\x7")]
+    [InlineData(@"\(")]
+    [InlineData(@"\😀")]
+    [InlineData(@"\xa0")]
     [InlineData("foo")]
     [InlineData("Foo")]
     [InlineData("nil")]
@@ -796,7 +799,7 @@ public class ParserTests
     [InlineData("\"a\\u0000b\"")]
     [InlineData("\"a\\\"b\\n\"")]
     [InlineData("()")]
-    [InlineData(@"(define (sq x) (* x x) ""s"" 1.5 2f 3d 4b #\z 1/3 5N 6M #\😀)")]
+    [InlineData(@"(define (sq x) (* x x) ""s"" 1.5 2f 3d 4b \z 1/3 5N 6M \😀)")]
     public void RoundTrips_ThroughToSyntax(string text)
     {
         var parsed = Parser.Parse(text);

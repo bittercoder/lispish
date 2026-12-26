@@ -1,0 +1,9 @@
+error: let takes names and values in one vector
+  ┌─ old-let-pairs.lsp:1:6
+  │
+1 │ (let ((x 1) (y 2)) (+ x y))
+  │      ^^^^^^^^^^^^^ each name and its value are in a list of their own
+
+Write it as:
+
+    (let [x 1 y 2] (+ x y))

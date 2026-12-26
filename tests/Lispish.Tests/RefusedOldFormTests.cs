@@ -198,4 +198,16 @@ public class RefusedOldFormTests
             folder.Delete(true);
         }
     }
+
+    // An await among the values has the bindings rebuilt, which must leave them a vector.
+    [Theory]
+    [InlineData("(let [x (await (System.Threading.Tasks.Task:FromResult 1)) y x] (+ x y))", "2")]
+    [InlineData("(defrecord r [a]) (defprotocol p (g [v])) "
+        + "(extend r (await (System.Threading.Tasks.Task:FromResult p)) (g [v] 2)) (g (r 1))", "2")]
+    public void AVectorStaysOneWhenItsValuesAreAwaited(string source, string result)
+    {
+        using var evaluator = new Evaluator();
+
+        Assert.Equal(result, evaluator.EvalAll(source).ToSyntax());
+    }
 }

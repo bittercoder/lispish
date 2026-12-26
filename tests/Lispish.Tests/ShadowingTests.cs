@@ -143,7 +143,6 @@ public class ShadowingTests
     [InlineData("(defn f [& new] ((fn [] (new 1)))) (defn g [new] (new 1)) (g (fn [x] 'mine))")]
     [InlineData("(defmacro m [new] `(~new 1)) (m (fn [x] 'mine))")]
     [InlineData("(defn-async f [new] (new 1)) (.Result (f (fn [x] 'mine)))")]
-    [InlineData("((=> new (new 1)) (fn [x] 'mine))")]
     [InlineData("(defgeneric g [let]) (defmethod g [let] (let 1)) (g (fn [x] 'mine))")]
     [InlineData("(defprotocol P (p [me let])) (defrecord r [a]) (extend r P (p [me let] (let 1))) (p (r 1) (fn [x] 'mine))")]
     [InlineData("(defclass C (method M [this (new System.Object)] System.Object (new 1))) (.M (new C) (fn [x] 'mine))")]

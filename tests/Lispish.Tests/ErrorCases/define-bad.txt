@@ -1,7 +1,7 @@
 error: Wrong part
-  ┌─ define-bad.lsp:1:9
+  ┌─ define-bad.lsp:2:9
   │
-1 │ (define 1 2)
+2 │ (define 1 2)
   │         ^ this is not a name
 
 define is written:

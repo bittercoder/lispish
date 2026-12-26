@@ -25,7 +25,6 @@ public class NewDefinitionFormTests
 
     [Theory]
     [InlineData("((fn [a b] (+ a b)) 1 2)", "3")]
-    [InlineData("((fn (a b) (+ a b)) 1 2)", "3")]
     [InlineData("((fn [] 1))", "1")]
     [InlineData("((fn [a & more] more) 1 2 3)", "(2 3)")]
     [InlineData("((fn [a &optional (b 2)] (+ a b)) 1)", "3")]
@@ -56,7 +55,6 @@ public class NewDefinitionFormTests
 
     [Theory]
     [InlineData("(defn add [a b] (+ a b)) (add 1 2)", "3")]
-    [InlineData("(defn add (a b) (+ a b)) (add 1 2)", "3")]
     [InlineData("(defn add \"Adds.\" [a b] (+ a b)) (add 1 2)", "3")]
     [InlineData("(defn f [a &key (b 2)] (+ a b)) (f 1 :b 3)", "4")]
     [InlineData("(defn f [] \"just this\") (f)", "\"just this\"")]

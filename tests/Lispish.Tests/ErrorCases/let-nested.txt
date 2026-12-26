@@ -1,9 +1,9 @@
 error: let takes names and values in one vector
-  ┌─ let-nested.lsp:1:7
+  ┌─ let-nested.lsp:1:6
   │
 1 │ (let ((x 1)) x)
-  │       ^^^^^ this name and value are in a list of their own
+  │      ^^^^^^^ each name and its value are in a list of their own
 
-Write the names and values one after another. Did you mean:
+Write it as:
 
     (let [x 1] x)

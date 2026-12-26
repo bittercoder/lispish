@@ -1,7 +1,7 @@
 error: Missing part
-  ┌─ define-noval.lsp:1:1
+  ┌─ define-noval.lsp:2:1
   │
-1 │ (define x)
+2 │ (define x)
   │ ^^^^^^^^^^ define needs a value too
 
 define is written:

@@ -130,7 +130,7 @@ public class FixTests
     [InlineData("(defn f [&key width] width)\n(f :widht 2)", "(defn f [&key width] width)\n(f :width 2)",
         Confidence.Likely)]
     [InlineData("(cast Type System.Int32 value 1)", "(cast System.Int32 1)", Confidence.Likely)]
-    [InlineData("(defrecord name point fields (x y))", "(defrecord point (x y))", Confidence.Likely)]
+    [InlineData("(defrecord name point fields [x y])", "(defrecord point [x y])", Confidence.Likely)]
     [InlineData("(defn add [parameter a parameter b] (+ a b))", "(defn add [a b] (+ a b))", Confidence.Likely)]
     [InlineData("(def x (5))", "(def x 5)", Confidence.Likely)]
     public void Code_of_the_wrong_shape_has_a_fix_that_runs(string source, string corrected, Confidence confidence)

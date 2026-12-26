@@ -79,7 +79,7 @@ public class CommonLispModeTests
     public void WhatALispishTemplateWritesDoesNotKeepTheOldFormsWhenCalledFromCommonLisp()
     {
         using var evaluator = new Evaluator();
-        evaluator.Eval(Parser.Parse("(defmacro m () `(lambda (x) x))"));
+        evaluator.Eval(Parser.Parse("(defmacro m [] `(lambda (x) x))"));
 
         var expansion = Run(evaluator, Require + "(macroexpand-1 '(m))");
 

@@ -1,0 +1,9 @@
+error: List where a vector goes
+  ┌─ old-parameters.lsp:1:11
+  │
+1 │ (defn add (a b) (+ a b))
+  │           ^^^^^ names are bound in a vector, in square brackets
+
+Write it as:
+
+    (defn add [a b] (+ a b))

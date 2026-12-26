@@ -13,6 +13,11 @@ public class ReferenceTests
 
     private static readonly IReadOnlyList<ReferenceEntry> All = Referenced();
 
+    private static readonly string[] Removed = ["define", "define-async", "lambda", "async-lambda", "=>"];
+
+    [Fact]
+    public void RemovedNamesAreNotInIt() => Assert.DoesNotContain(All, e => Removed.Contains(e.Name));
+
     private static ReferenceEntry Entry(string name) => All.Single(e => e.Name == name && e.Kind != "record-type");
 
     [Fact]
@@ -88,7 +93,7 @@ public class ReferenceTests
             {
                 var name = m.Groups[1].Value;
                 if (name.StartsWith('%')) continue;
-                if (!All.Any(e => e.Name == name && e.Area == area)) missing.Add($"{name} ({area})");
+                if (!Removed.Contains(name) && !All.Any(e => e.Name == name && e.Area == area)) missing.Add($"{name} ({area})");
             }
         }
 
@@ -113,7 +118,8 @@ public class ReferenceTests
 
     [Fact]
     public void EverySpecialFormTheEvaluatorHandlesIsListed() =>
-        Assert.DoesNotContain(Evaluator.SpecialForms, name => !All.Any(e => e.Name == name && e.Kind == "special-form"));
+        Assert.DoesNotContain(Evaluator.SpecialForms,
+            name => !Removed.Contains(name) && !All.Any(e => e.Name == name && e.Kind == "special-form"));
 
     private static string Root
     {

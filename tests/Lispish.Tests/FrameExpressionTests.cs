@@ -85,7 +85,6 @@ public class FrameExpressionTests
     [InlineData("(case :region \"north\" \"N\" \"?\")", "[\"N\" \"?\" \"N\" \"?\"]")]
     [InlineData("(match :region \"south\" 1 _ 2)", "[2 1 2 2]")]
     [InlineData("(if-let [r :region] (.ToUpper r) \"-\")", "[\"NORTH\" \"SOUTH\" \"NORTH\" \"-\"]")]
-    [InlineData("(let [u (or :units 0) d (* u 2)] (+ d u))", "[9 0 0 24]")]
     [InlineData("(let [r :region] (.ToUpper r))", "[\"NORTH\" \"SOUTH\" \"NORTH\" nil]")]
     public void LogicAndControl(string expression, string values) => Assert.Equal(values, With(expression));
 

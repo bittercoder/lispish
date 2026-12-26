@@ -1,0 +1,9 @@
+error: Old character
+  ┌─ old-character-literal.lsp:1:7
+  │
+1 │ (list #\a)
+  │       ^^^ this is written \a
+
+Write it as:
+
+    (list \a)

@@ -6,6 +6,6 @@ error: Missing part
 
 with-all is written:
 
-    (with-all (name value...) body...)
+    (with-all [name value...] body...)
 
 For example: (with-all [x 1 y 2] (+ x y))
