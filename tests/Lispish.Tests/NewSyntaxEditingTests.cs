@@ -113,3 +113,28 @@ public class NewSyntaxFormattingTests
         Assert.Equal("(require lispish.common-lisp)\n(f ~ a @b ,@c [1] \\d)\n",
             Formatter.Format("(require lispish.common-lisp)\n(f ~  a   @b ,@c [1]   \\d)"));
 }
+
+public class NewSyntaxParinferTests
+{
+    [Theory]
+    [InlineData("(let [x 1\n      y 2\n  x", "(let [x 1\n      y 2]\n  x)")]
+    [InlineData("(defn f [a]\n  [a", "(defn f [a]\n  [a])")]
+    [InlineData("[{:a 1\n  :b #{2", "[{:a 1\n  :b #{2}}]")]
+    [InlineData("(f \\[ System.Byte[] ~@[x", "(f \\[ System.Byte[] ~@[x])")]
+    public void IndentModeClosesVectors(string text, string expected) =>
+        Assert.Equal(expected, Parinfer.IndentMode(text, 0).Text);
+
+    [Theory]
+    [InlineData("(let [x 1", "      ")]
+    [InlineData("[1 2", " ")]
+    [InlineData("(f [a]", "  ")]
+    public void ANewLineInAVectorIsIndentedUnderItsItems(string text, string indent) =>
+        Assert.Equal(indent, Parinfer.NextIndent(text, text.Length));
+
+    [Theory]
+    [InlineData("(f [a b", "])")]
+    [InlineData("(f {:a [1", "]})")]
+    [InlineData("(f #{\\] ~@[x", "]})")]
+    public void TheClosersOfEveryBracketAreOffered(string text, string closers) =>
+        Assert.Equal(closers, Brackets.Closers(text, text.Length));
+}

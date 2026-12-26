@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public class EditorSafetyTests
 {
     [Theory]
-    [InlineData("(define v [1\n 2])", "(define v [1\n           2])")]
+    [InlineData("(define v  [1 2])", "(define v [1 2])")]
     [InlineData("`(a ~(f  x))", "`(a ~(f x))")]
     [InlineData("`(a ~@xs  b)", "`(a ~@xs b)")]
     [InlineData("(f @(g)  x)", "(f @(g) x)")]
@@ -21,13 +21,13 @@ public class EditorSafetyTests
     }
 
     [Theory]
-    [InlineData("(f [a", "(f [a")]
-    [InlineData("(f [(g a", "(f [(g a")]
+    [InlineData("(f [a", "(f [a])")]
+    [InlineData("(f [(g a", "(f [(g a)])")]
     [InlineData("(f \\(", "(f \\()")]
     [InlineData("(f \\\"", "(f \\\")")]
     [InlineData("(f [a]", "(f [a])")]
     [InlineData("(f @(g", "(f @(g))")]
-    public void ParinferDoesNotCloseAListThroughAVectorOrACharacter(string typed, string shown) =>
+    public void ParinferClosesVectorsAndNotCharacters(string typed, string shown) =>
         Assert.Equal(shown, Parinfer.IndentMode(typed, typed.Length).Text);
 
     [Theory]

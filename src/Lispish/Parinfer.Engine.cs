@@ -22,8 +22,8 @@ public sealed record ParinferOptions
     public bool ForceBalance { get; init; }
     public bool PartialResult { get; init; }
     public string CommentChars { get; init; } = ";";
-    public string OpenParenChars { get; init; } = "({";
-    public string CloseParenChars { get; init; } = ")}";
+    public string OpenParenChars { get; init; } = "({[";
+    public string CloseParenChars { get; init; } = ")}]";
 
     /// <summary>Whether #| and |# start and end a comment that may go over lines.</summary>
     public bool BlockComments { get; init; } = true;
