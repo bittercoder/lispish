@@ -1,0 +1,11 @@
+error: Empty name
+  ┌─ extension-value-given-to-map.lsp:1:10
+  │
+1 │ (println (map greet-loudly (quote ("Ada" ""))))
+  │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ greet-loudly is given "": this name is empty
+
+Give a name, as in (greet-loudly "Ada").
+
+Called from:
+
+    extension-value-given-to-map.lsp:1:1, calling println

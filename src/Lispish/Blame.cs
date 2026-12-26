@@ -45,7 +45,12 @@ internal sealed partial record Blame(int Argument, string Function, string Expec
         }
 
         if (Fault is var (title, note))
-            return new Diagnostic(title) { Primary = mapped ? new Label(default, note) : null, Hint = Hint };
+            return new Diagnostic(title)
+            {
+                Primary = mapped ? new Label(default, note)
+                    : LabelsCall ? new Label(default, $"{Function} is given {Shown(Actual)}: {note}") : null,
+                Hint = Hint
+            };
 
         var value = Shown(Actual);
         return new Diagnostic("Type mismatch")

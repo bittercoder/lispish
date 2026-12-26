@@ -33,6 +33,11 @@ public sealed class Greetings : ILispishExtension, IDisposable
             await Task.Delay(1);
             return Greet(args);
         }, "name [greeting]", "Greets someone, once it has waited.");
+        lispish.Function("greet-loudly", args => args[0] is StringValue { Value: "" }
+                ? throw EvalException.BadValue("greet-loudly", 0, args[0], "greet-loudly: the name is empty",
+                    "Empty name", "this name is empty", "Give a name, as in (greet-loudly \"Ada\").")
+                : Greet(args),
+            "name", "Greets someone, loudly.");
         lispish.Form(OtherForms.DefTwice);
         lispish.Source("greetings.lsp", """
             (define (greet-all names) "Greets each of the names." (map greet names))

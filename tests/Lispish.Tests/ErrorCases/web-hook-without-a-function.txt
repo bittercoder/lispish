@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ web-hook-without-a-function.lsp:1:1
+  │
+1 │ (configure-services)
+  │ ^^^^^^^^^^^^^^^^^^^^ configure-services needs its f argument
+
+configure-services is written:
+
+    (configure-services f)

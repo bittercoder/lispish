@@ -1,11 +1,12 @@
 // The example of site/extensions.md, which a test holds to be what the page shows.
+using System.Collections.Concurrent;
 using Lispish;
 
 namespace Lispish.Extension.Tests;
 
 public sealed class Inventory : ILispishExtension
 {
-    private readonly Dictionary<string, long> _stock = [];
+    private readonly ConcurrentDictionary<string, long> _stock = [];
 
     public string Name => "inventory";
 
@@ -20,7 +21,7 @@ public sealed class Inventory : ILispishExtension
             if (args[1] is not IntValue count)
                 throw EvalException.BadArgument("restock", 1, "an Integer", args[1],
                     "Give a whole number, as in (restock \"apple\" 3).");
-            return new IntValue(_stock[item] = _stock.GetValueOrDefault(item) + count.Value);
+            return new IntValue(_stock.AddOrUpdate(item, count.Value, (_, had) => had + count.Value));
         }, "item count", "Adds to the stock of the item, and returns the new total.");
 
         lispish.AsyncFunction("price", async args =>

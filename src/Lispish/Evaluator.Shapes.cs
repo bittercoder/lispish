@@ -92,7 +92,7 @@ public sealed partial class Evaluator
         {
             var bracketed = depth > 0 || word.StartsWith('[');
             depth += word.Count(c => c == '[') - word.Count(c => c == ']');
-            if (word is "&" || word.EndsWith("...", StringComparison.Ordinal)) rest = true;
+            if (word is "&" || word.TrimEnd(']').EndsWith("...", StringComparison.Ordinal)) rest = true;
             else if (word == "&optional") optionalFrom = true;
             else if (word == "|") instead = true;
             else if (rest) continue;

@@ -332,4 +332,97 @@ public class ExtensionTests
 
         Assert.Throws<ObjectDisposedException>(() => evaluator.Use(new DisposesAsItIsNamed(evaluator)));
     }
+
+    [Theory]
+    [InlineData("(first (map greet-loudly '(\"\")))")]
+    [InlineData("(apply greet-loudly '(\"\"))")]
+    public void AValueRefusedWhereItsArgumentIsNotWrittenStillSaysWhatItWas(string source)
+    {
+        using var evaluator = With(out _);
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(source));
+
+        var shown = DiagnosticRenderer.Render(error);
+        Assert.Contains("Empty name", shown);
+        Assert.Contains("greet-loudly is given \"\": this name is empty", shown);
+    }
+
+    [Fact]
+    public void AValueRefusedOfAHostsCallStillSaysWhatItWas()
+    {
+        using var evaluator = With(out _);
+
+        var error = Assert.Throws<EvalException>(
+            () => evaluator.Call(evaluator.LanguageValue("greet-loudly")!, new StringValue("")));
+
+        Assert.Contains("greet-loudly is given \"\": this name is empty", DiagnosticRenderer.Render(error));
+    }
+
+    [Theory]
+    [InlineData("url [headers...]")]
+    [InlineData("url [header value]...")]
+    [InlineData("url [[header]...]")]
+    [InlineData("url & headers")]
+    public void AParameterThatRepeatsTakesAnyNumberOfArguments(string signature)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.Use(new Adds("mine", l => l.Function("fetch", args => new IntValue(args.Count), signature, "Fetches.")));
+
+        Assert.Equal("4", evaluator.EvalAll("(fetch 1 2 3 4)").ToSyntax());
+        Assert.Throws<EvalException>(() => evaluator.EvalAll("(fetch)"));
+    }
+
+    [Theory]
+    [InlineData("(set! map 1)", "map is defined already, so mine.lsp cannot change it")]
+    [InlineData("(if true (set! map 1))", "map is defined already, so mine.lsp cannot change it")]
+    [InlineData("(import System.Text.StringBuilder :as int)",
+        "int names a type already, so mine.lsp cannot give the name to another")]
+    public void SourceCannotReplaceWhatTheLanguageHas(string source, string refusal)
+    {
+        using var evaluator = new Evaluator();
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", source))));
+
+        Assert.Equal($"the extension mine: {refusal}", error.Message);
+        Assert.Equal("(2)", evaluator.EvalAll("(map (lambda (x) (+ x 1)) '(1))").ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(import System.Text.StringBuilder :as Name)", "(import System.Text.Rune :as Name)",
+        "Name names a type already, so other.lsp cannot give the name to another")]
+    [InlineData("(require lispish.testing :as t)", "(require lispish.frames :as t)",
+        "t stands for a module already, so other.lsp cannot give the name to another")]
+    public void OneExtensionCannotTakeAnothersAlias(string first, string second, string refusal)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", first)));
+        evaluator.Use(new Adds("same", l => l.Source("same.lsp", first)));
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => evaluator.Use(new Adds("other", l => l.Source("other.lsp", second))));
+
+        Assert.Equal($"the extension other: {refusal}", error.Message);
+    }
+
+    [Fact]
+    public void SourceMayChangeWhatItDefined()
+    {
+        using var evaluator = new Evaluator();
+
+        evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", "(define mine 1)\n(set! mine 2)")));
+
+        Assert.Equal("2", evaluator.EvalAll("mine").ToSyntax());
+    }
+
+    [Fact]
+    public void AnAsyncFunctionThatGivesNoTaskIsSaidToHaveGivenNone()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.Use(new Adds("mine", l => l.AsyncFunction("none", _ => null!, "", "Gives nothing.")));
+
+        var error = Assert.ThrowsAny<Exception>(() => evaluator.EvalAll("(none)"));
+
+        Assert.Contains("the extension mine: none gave no task", error.Message);
+    }
 }

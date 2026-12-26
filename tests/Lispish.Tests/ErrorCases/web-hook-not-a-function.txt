@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ web-hook-not-a-function.lsp:1:21
+  │
+1 │ (configure-services "logging")
+  │                     ^^^^^^^^^ this is a String
+
+The configure-services function expects this argument to be of this type:
+
+    a function
+
+But this argument has this value:
+
+    "logging"
+
+Give the function to run, as in (configure-services (lambda (x) ...)).

@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
+    <ProjectReference Include="..\..\src\Lispish.Web\Lispish.Web.csproj" />
   </ItemGroup>
 
   <!-- The runner and rules, which other tests of Lispish.Tests use too, and the native forms that cases go wrong in. -->

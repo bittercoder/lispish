@@ -2,6 +2,9 @@ using System.Collections.Concurrent;
 
 namespace Lispish;
 
+/// <summary>What an extension's Lispish is about to do to the language's scope.</summary>
+internal enum Taking { Value, Type, Change, TypeAlias, ModuleAlias }
+
 /// <summary>What a scope was made for: not a call, a call of a named function or macro, or a call of a lambda.</summary>
 internal enum Frame : byte { None, Call, Lambda }
 
@@ -114,8 +117,11 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>Makes <c>alias/name</c> the way to write the names a module exports, in this scope.</summary>
-    internal void DefineModuleAlias(string alias, Module module) =>
+    internal void DefineModuleAlias(string alias, Module module)
+    {
+        if (Refuses(alias, Taking.ModuleAlias, module)) return;
         LazyInitializer.EnsureInitialized(ref _modules)[alias] = module;
+    }
 
     /// <summary>The module that an alias stands for, in this scope or the nearest enclosing one.</summary>
     internal bool TryLookupModuleAlias(string alias, out Module module)
@@ -145,7 +151,8 @@ public sealed class Environment(Environment? parent = null)
     /// </summary>
     internal void Link(string name, Cell cell)
     {
-        if (Refuses(name)) return;
+        // A binding linked again is not replaced, as when two extensions require one module.
+        if (_bindings?.GetValueOrDefault(name) != cell && Refuses(name)) return;
         NoteBinding(FormRegistry.IdOf(name));
         lock (this)
         {
@@ -167,6 +174,7 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Gives a .NET type another name in this scope.</summary>
     public void DefineAlias(string name, string type)
     {
+        if (Refuses(name, Taking.TypeAlias, type)) return;
         LazyInitializer.EnsureInitialized(ref _aliases)[name] = type;
         NoteType(name);
     }
@@ -220,7 +228,7 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Binds (or rebinds) a record type's name in this scope.</summary>
     public void DefineType(RecordType type)
     {
-        if (Refuses(type.Name, type: true)) return;
+        if (Refuses(type.Name, Taking.Type)) return;
         LazyInitializer.EnsureInitialized(ref _types)[type.Name] = type;
         NoteType(type.Name);
     }
@@ -232,7 +240,7 @@ public sealed class Environment(Environment? parent = null)
     {
         public ConcurrentDictionary<string, bool>? Named;
         public BoundForms? Forms;
-        public Func<string, bool, bool>? MayDefine;
+        public Func<string, Taking, object?, bool>? MayDefine;
     }
 
     private RootNotes? _notes;
@@ -240,15 +248,16 @@ public sealed class Environment(Environment? parent = null)
     private RootNotes Notes => LazyInitializer.EnsureInitialized(ref _notes);
 
     /// <summary>
-    /// Asked before the outermost scope takes a name, or a record type of a name, while an extension's Lispish loads:
-    /// if it says no, the definition is passed over. However the definition comes about, it comes here.
+    /// Asked before the outermost scope takes or changes a name, or an alias, while an extension's Lispish loads: if it
+    /// says no, that is passed over. However it comes about, it comes here.
     /// </summary>
-    internal Func<string, bool, bool>? MayDefine
+    internal Func<string, Taking, object?, bool>? MayDefine
     {
         set => Notes.MayDefine = value;
     }
 
-    private bool Refuses(string name, bool type = false) => Parent is null && _notes?.MayDefine?.Invoke(name, type) == false;
+    private bool Refuses(string name, Taking taking = Taking.Value, object? meaning = null) =>
+        Parent is null && _notes?.MayDefine?.Invoke(name, taking, meaning) == false;
 
     private void NoteType(string name)
     {
@@ -542,7 +551,7 @@ public sealed class Environment(Environment? parent = null)
                 {
                     if (!scope._bindings.TryGetValue(name, out var cell)) continue;
                     if (scope.Parent is null && program is not null) program.Define(name, value);
-                    else cell.Value = value;
+                    else if (!scope.Refuses(name, Taking.Change)) cell.Value = value;
                     return true;
                 }
 

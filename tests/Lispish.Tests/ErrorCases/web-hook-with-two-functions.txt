@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ web-hook-with-two-functions.lsp:2:22
+  │
+2 │ (configure-app setup setup)
+  │                      ^^^^^ this is one more than configure-app takes
+
+configure-app is written:
+
+    (configure-app f)

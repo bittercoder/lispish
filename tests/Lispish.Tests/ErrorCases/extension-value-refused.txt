@@ -1,0 +1,7 @@
+error: Empty name
+  ┌─ extension-value-refused.lsp:1:15
+  │
+1 │ (greet-loudly "")
+  │               ^^ this name is empty
+
+Give a name, as in (greet-loudly "Ada").

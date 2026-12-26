@@ -78,6 +78,16 @@ public sealed partial class Evaluator : LispishHost
         if (failed is not null) ExceptionDispatchInfo.Throw(failed is [var only] ? only : new AggregateException(failed));
     }
 
+    // Whether the name means something to the language already, other than what it is about to be given.
+    private bool Means(string name, Taking taking, object? meaning) => taking switch
+    {
+        Taking.Value => _core.TryLookup(name, out _) || _forms.Contains(name),
+        Taking.Type => _core.TryLookupType(name, out _),
+        Taking.ModuleAlias => _core.TryLookupModuleAlias(name, out var module) && !ReferenceEquals(module, meaning),
+        _ => meaning is string full && (_core.TryLookupAlias(name, out var had) ? had != full
+            : DotNet.TryFindType(name, out var named) && !(DotNet.TryFindType(full, out var given) && given == named))
+    };
+
     private sealed class Registrar(Evaluator evaluator, string extension) : LispishRegistrar
     {
         private bool _closed;
@@ -164,17 +174,30 @@ public sealed partial class Evaluator : LispishHost
                 NativeForms.Refuse($"{failed}, at line {e.Line}, column {e.Column}: {e.Detail}", e);
             }
 
-            var added = new HashSet<(string Name, bool Type)>();
-            string? taken = null;
+            var added = new HashSet<(string Name, Taking Taking)>();
+            string? refused = null;
             var core = evaluator._core;
-            core.MayDefine = (name, type) =>
+            core.MayDefine = (name, taking, meaning) =>
             {
-                if (added.Contains((name, type))) return true;
-                var had = type ? core.TryLookupType(name, out _)
-                    : core.TryLookup(name, out _) || evaluator._forms.Contains(name);
-                if (had) taken ??= name;
-                else added.Add((name, type));
-                return !had;
+                if (taking == Taking.Change)
+                {
+                    if (added.Contains((name, Taking.Value))) return true;
+                }
+                else if (added.Contains((name, taking)) || !evaluator.Means(name, taking, meaning))
+                {
+                    added.Add((name, taking));
+                    return true;
+                }
+
+                refused ??= taking switch
+                {
+                    Taking.Change => $"{name} is defined already, so {fileName} cannot change it",
+                    Taking.TypeAlias => $"{name} names a type already, so {fileName} cannot give the name to another",
+                    Taking.ModuleAlias =>
+                        $"{name} stands for a module already, so {fileName} cannot give the name to another",
+                    _ => $"{name} is defined already, so {fileName} cannot define it"
+                };
+                return false;
             };
             try
             {
@@ -191,8 +214,7 @@ public sealed partial class Evaluator : LispishHost
                     }
 
                     // Before any error, which may have come of passing over the definition.
-                    NativeForms.Require(taken is null, Prefix($"{{0}} is defined already, so {fileName} cannot define it"),
-                        taken);
+                    NativeForms.Require(refused is null, Prefix("{0}"), refused);
                     if (error is not null)
                         NativeForms.Refuse($"{failed}, in {Blame.Shown(form)}: {error.Detail}", error);
                 }
@@ -202,8 +224,8 @@ public sealed partial class Evaluator : LispishHost
                 core.MayDefine = null;
             }
 
-            foreach (var (name, type) in added)
-                if (!type && core.TryLookup(name, out var value) && value is MacroValue { Shape: { } shape })
+            foreach (var (name, taking) in added)
+                if (taking == Taking.Value && core.TryLookup(name, out var value) && value is MacroValue { Shape: { } shape })
                     evaluator._forms = evaluator._forms.Declaring(name, shape);
         }
 

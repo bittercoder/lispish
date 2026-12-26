@@ -210,6 +210,8 @@ public sealed partial class Evaluator
 
         var mapped = written is { Position.IsKnown: true } && written.Position != at;
         var beside = other is { Position.IsKnown: true } && other.Position != at ? other.Position : default;
+        // With nowhere to put it, it is left to explain itself, which says in words what would be under the call.
+        if (!mapped && !at.IsKnown) return error;
         return error.Placed(mapped ? written!.Position : at, blame.Explain(mapped, beside));
     }
 

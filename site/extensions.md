@@ -6,7 +6,7 @@ of its own. Use one to give programs access to your library.
 ```csharp
 public sealed class Inventory : ILispishExtension
 {
-    private readonly Dictionary<string, long> _stock = [];
+    private readonly ConcurrentDictionary<string, long> _stock = [];
 
     public string Name => "inventory";
 
@@ -21,7 +21,7 @@ public sealed class Inventory : ILispishExtension
             if (args[1] is not IntValue count)
                 throw EvalException.BadArgument("restock", 1, "an Integer", args[1],
                     "Give a whole number, as in (restock \"apple\" 3).");
-            return new IntValue(_stock[item] = _stock.GetValueOrDefault(item) + count.Value);
+            return new IntValue(_stock.AddOrUpdate(item, count.Value, (_, had) => had + count.Value));
         }, "item count", "Adds to the stock of the item, and returns the new total.");
 
         lispish.AsyncFunction("price", async args =>
@@ -74,7 +74,7 @@ or too many arguments is an error, and `(doc restock)` shows the signature.
 
 `Source` evaluates Lispish. Write a [macro](macros.md) there when you need new syntax. With a
 [declared shape](macro-shapes.md), a call that's written wrongly is reported as a built-in form's would be. `Source`
-can't define a name that Lispish already has.
+can't define, change or give another meaning to a name that Lispish already has.
 
 `Form` adds a [native form](native-forms.md), for syntax that a macro can't express.
 
@@ -113,6 +113,9 @@ such as a name that's taken, makes `Use` throw an `InvalidOperationException`.
 
 An extension object belongs to one evaluator, so keep state in its fields. Make a new object for each evaluator. Each
 evaluator takes one extension of each name.
+
+A program can call your functions from several processes and async tasks at once. Keep what they change in thread-safe
+types, such as `ConcurrentDictionary`.
 
 If the class is `IDisposable` or `IAsyncDisposable`, it's disposed with the evaluator. The last one added is disposed
 first.

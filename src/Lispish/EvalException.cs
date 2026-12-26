@@ -61,6 +61,9 @@ public class EvalException(string message, SourcePosition position, Exception? c
             var diagnostic = Details ?? Explain?.Invoke(Position)
                 // One that nothing has placed, having no call to read, still says what was expected.
                 ?? Blame?.Explain(mapped: false) ?? new Diagnostic(Detail);
+            // With no position there is nothing to show a label under, so what a refused value's says is said in words.
+            if (Blame is { Fault: not null } && !Position.IsKnown && diagnostic is { Text: null, Primary.Text: { } said })
+                diagnostic = diagnostic with { Text = said };
             if (diagnostic.Primary is not { At.IsKnown: true } && Position.IsKnown)
                 diagnostic = diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
             if (InnerException is IOffersFixes offers && Position.IsKnown)
