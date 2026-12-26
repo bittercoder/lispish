@@ -32,7 +32,6 @@ public class CSharpTests
 
     [Theory]
     [InlineData("""x = "as in (define x 1).";""")]
-    [InlineData("""x = "(define (f) ";""")]
     [InlineData("""x = $"(let {bindings} 1)";""")]
     [InlineData("""x = "(a, b)";""")]
     public void ReportsLiteralsThatItLeaves(string code)
@@ -43,6 +42,20 @@ public class CSharpTests
     }
 
     [Theory]
+    [InlineData("""x = "(define (f map) (ma";""", """x = "(defn f [map] (ma";""")]
+    [InlineData("""x = "(define (f) " + "1)";""", """x = "(defn f [] " + "1)";""")]
+    [InlineData("""x = "(let (x 1) (+ x";""", """x = "(let [x 1] (+ x";""")]
+    [InlineData("""x = "(let (x (f";""", """x = "(let [x (f";""")]
+    [InlineData("""x = "(define x \"abc";""", """x = "(def x \"abc";""")]
+    public void RewritesUnfinishedCodeAndSaysSo(string before, string after)
+    {
+        var result = CSharpFile.Rewrite(before);
+        Assert.Equal(after, result.Text);
+        Assert.Contains(result.Notes, n => n.Message.Contains("unfinished"));
+    }
+
+    [Theory]
+    [InlineData("""x = "(?<a>;.*)|([^";""")]
     [InlineData("""x = "Expected (x), got y";""")]
     [InlineData("""x = "a, b";""")]
     public void SaysNothingOfOtherLiterals(string code)

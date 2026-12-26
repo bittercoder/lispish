@@ -13,15 +13,18 @@ internal sealed class Reader
     private readonly string _text;
     private int _at;
 
+    private bool _partial;
+
     private Reader(string text) => _text = text;
 
     public List<Span> Comments { get; } = [];
 
     public static IReadOnlyList<Node> Read(string text) => Read(text, out _);
 
-    public static IReadOnlyList<Node> Read(string text, out IReadOnlyList<Span> comments)
+    /// <param name="partial">Whether the text may stop part way through lists and a string.</param>
+    public static IReadOnlyList<Node> Read(string text, out IReadOnlyList<Span> comments, bool partial = false)
     {
-        var reader = new Reader(text);
+        var reader = new Reader(text) { _partial = partial };
         var nodes = new List<Node>();
         reader.SkipTrivia();
         while (!reader.AtEnd)
@@ -101,7 +104,10 @@ internal sealed class Reader
         while (true)
         {
             SkipTrivia();
-            if (AtEnd) throw new ReadException($"missing {close}", start);
+            if (AtEnd)
+                return _partial
+                    ? new Node(kind, start, _at, "", items) { Closed = false }
+                    : throw new ReadException($"missing {close}", start);
             if (_text[_at] == close)
             {
                 _at++;
@@ -134,7 +140,9 @@ internal sealed class Reader
             }
         }
 
-        throw new ReadException("unterminated string", start);
+        if (!_partial) throw new ReadException("unterminated string", start);
+        _at = _text.Length;
+        return Leaf(NodeKind.String, start);
     }
 
     private Node ReadCharacter(int start)

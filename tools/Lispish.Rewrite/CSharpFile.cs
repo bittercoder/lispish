@@ -53,11 +53,25 @@ internal static partial class CSharpFile
 
         var before = edits.Count;
         var inner = new List<Note>();
-        var read = literal.Rewrite(options, commonLisp || CommonLisp().IsMatch(code), edits, inner,
-            rewritten => code.Contains('`') || rewritten.Edits.Count == 0
-                         || rewritten.Edits.Any(e => e.Category != Category.Unquote));
+        commonLisp |= CommonLisp().IsMatch(code);
+        var comma = false;
+        bool Accept(Rewritten rewritten)
+        {
+            comma = !code.Contains('`') && rewritten.Edits.Count > 0
+                                        && rewritten.Edits.All(e => e.Category == Category.Unquote);
+            return !comma;
+        }
+
+        var read = literal.Rewrite(options, commonLisp, edits, inner, Accept);
+        if (!read && UnfinishedOldForm().IsMatch(code))
+        {
+            inner.Clear();
+            read = literal.Rewrite(options, commonLisp, edits, inner, Accept, partial: true);
+            if (edits.Count > before) notes.Add(new Note(at, "unfinished code was rewritten: check it"));
+        }
         if (edits.Count > before) notes.AddRange(inner);
-        else if (looksOld || inner.Count > 0 || !read)
+        else if (comma || inner.Any(n => n.Message.Contains("not written out"))
+                 || looksOld && !(read && commonLisp && inner.Count == 0))
         {
             var why = inner.Count > 0 ? inner[0].Message : read ? "nothing to rewrite" : "a comma without a backquote";
             notes.Add(new Note(at, $"a literal seems to have the old syntax and is left: {why}"));
@@ -191,6 +205,9 @@ internal static partial class CSharpFile
 
     [GeneratedRegex(@"\((define|define-async|lambda|async-lambda|=>)[\s)]|\((let|when-let|if-let|doseq|dotimes|using) \(|\((defmacro|defrecord) [^\s()]+ \(|#\(|#\\\S")]
     private static partial Regex LooksOld();
+
+    [GeneratedRegex(@"\A\s*\(.*?(?<=\()(define|define-async|lambda|async-lambda|let|when-let|if-let|doseq|dotimes|using|defmacro|defrecord) |\A\((define|define-async|lambda|async-lambda|let|when-let|if-let|doseq|dotimes|using|defmacro|defrecord) ", RegexOptions.Singleline)]
+    private static partial Regex UnfinishedOldForm();
 
     [GeneratedRegex(@"\((defun|defparameter|defvar|setf|defstruct) ")]
     private static partial Regex CommonLisp();

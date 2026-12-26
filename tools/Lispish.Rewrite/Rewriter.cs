@@ -24,9 +24,10 @@ internal sealed partial class Rewriter
     private Rewriter(string code, IReadOnlyList<Span> comments, Options options, bool commonLisp) =>
         (_code, _comments, _options, _commonLisp) = (code, comments, options, commonLisp);
 
-    public static Rewritten Rewrite(string code, Options? options = null, bool commonLisp = false)
+    public static Rewritten Rewrite(
+        string code, Options? options = null, bool commonLisp = false, bool partial = false)
     {
-        var nodes = Reader.Read(code, out var comments);
+        var nodes = Reader.Read(code, out var comments, partial);
         var rewriter = new Rewriter(code, comments, options ?? Options.All, commonLisp || nodes.Any(RequiresCommonLisp));
         foreach (var node in nodes)
         {
@@ -61,7 +62,7 @@ internal sealed partial class Rewriter
         if (OldNames.Contains(name)) Unsure(node, $"{name} is an old name, used other than to call it");
         if (NewNames.Contains(name)) Unsure(node, $"{name} is a new name, used here as an ordinary one");
         if (!_commonLisp && (name[0] is '~' or '@' or '\\' || ArraySuffix().Replace(name, "").AsSpan().ContainsAny('[', ']')))
-            Unsure(node, $"{name} would be read as new reader syntax");
+            Unsure(node, "there is already [ ], ~, @ or \\ here, which now means something: check it");
     }
 
     // Quoted data is left as it is written, as it need not be code.
@@ -372,7 +373,7 @@ internal sealed partial class Rewriter
         var name = signature.Children[0];
         var parameters = signature.Children.Skip(1).ToList();
         if (name.Kind == NodeKind.List) Unsure(name, "what is defined is not written out");
-        var close = signature.End - 1;
+        var close = signature.Closed ? signature.End - 1 : signature.End;
         var first = parameters.Count > 0 ? parameters[0].Start : close;
         Walk(name);
         if (!_options.Has(Category.Defs))
@@ -403,7 +404,7 @@ internal sealed partial class Rewriter
             Add(first, first, Category.Defs, open);
         }
 
-        Add(close, close + 1, Category.Defs, shut);
+        if (signature.Closed) Add(close, close + 1, Category.Defs, shut);
         ParameterItems(parameters);
     }
 
@@ -496,7 +497,7 @@ internal sealed partial class Rewriter
     private void Bracket(Node list, Category category, int opening = 1)
     {
         Add(list.Start, list.Start + opening, category, Touches(list.Start) ? " [" : "[");
-        Add(list.End - 1, list.End, category, "]");
+        if (list.Closed) Add(list.End - 1, list.End, category, "]");
     }
 
     private void Rename(Node head, string name) => Add(head.Start, head.End, Category.Defs, name);

@@ -21,7 +21,7 @@ public class TemplateTests
     [InlineData("(map => xs)", "old name")]
     [InlineData("(define (f fn) (fn 1))", "new name")]
     [InlineData("(define-async x 1)", "not a function")]
-    [InlineData("(define ~x [a] @b)", "new reader syntax")]
+    [InlineData("(define ~x [a] @b)", "now means something")]
     [InlineData("(declare (shape ((:name x) (:outside c)) & body))", "shape")]
     [InlineData("(list 'lambda args body)", "quoted")]
     [InlineData("; use (define x 1)\n1", "comment")]

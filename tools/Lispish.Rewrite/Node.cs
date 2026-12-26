@@ -4,6 +4,9 @@ internal enum NodeKind { List, Vector, Map, Set, Complex, Prefix, Atom, String, 
 
 internal sealed record Node(NodeKind Kind, int Start, int End, string Text, IReadOnlyList<Node> Children)
 {
+    /// <summary>False for a list that the text ends inside.</summary>
+    public bool Closed { get; init; } = true;
+
     public string? Prefix => Kind == NodeKind.Prefix ? Text : null;
 
     public Node? Head => Kind == NodeKind.List && Children.Count > 0 ? Children[0] : null;

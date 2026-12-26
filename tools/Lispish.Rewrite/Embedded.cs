@@ -34,13 +34,14 @@ internal sealed class Embedded
     /// Rewrites the code, adding the edits and notes to those of the host file. Returns false, adding no edits, if the
     /// code cannot be read or an edit would fall inside a hole.
     /// </summary>
-    public bool Rewrite(Options options, bool commonLisp, List<Edit> edits, List<Note> notes, Func<Rewritten, bool>? accept = null)
+    public bool Rewrite(Options options, bool commonLisp, List<Edit> edits, List<Note> notes,
+        Func<Rewritten, bool>? accept = null, bool partial = false)
     {
         var code = Code;
         Rewritten rewritten;
         try
         {
-            rewritten = Rewriter.Rewrite(code, options, commonLisp);
+            rewritten = Rewriter.Rewrite(code, options, commonLisp, partial);
         }
         catch (ReadException e)
         {
