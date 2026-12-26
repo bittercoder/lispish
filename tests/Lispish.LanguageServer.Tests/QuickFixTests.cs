@@ -141,7 +141,7 @@ public class QuickFixTests
     [InlineData("(print (lambda x x))", "this is not a list of parameters")]
     [InlineData("(print (cond ((= 1 1) 2)))", "this test has no result")]
     [InlineData("(define (f a a) a)\n(f 1 2)", "Duplicate parameter: a")]
-    [InlineData("(define (f) (await 5))\n(f)", "await can only be used in the body of define-async or async-lambda, not in a function written inside it")]
+    [InlineData("(define (f) (await 5))\n(f)", "this waits, and the function around it cannot")]
     [InlineData("(print (first 1 2))", "'first' takes 1 argument but is given 2")]
     [InlineData("(print (count))", "'count' takes 1 argument but is given 0")]
     [InlineData("(require lispish.frame :as f)", "require: there is no built-in module lispish.frame\nDid you mean lispish.frames?")]

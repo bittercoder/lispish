@@ -9,6 +9,7 @@ internal sealed class DefclassForm() : DefinitionForm("defclass")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.")
     {
+        CheckStatically = static (_, form) => Evaluator.DefclassName(form),
         Parts = [.. P.WithMembers("more", FormPart.Defines("name", DefinitionKind.Class))]
     };
 

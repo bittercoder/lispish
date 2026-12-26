@@ -10,6 +10,7 @@ internal sealed class AwaitForm() : WaitingForm("await")
 {
     protected override Evaluator.SpecialForm Describe() => new("(await task)", "In an async function, waits for a task and gives its result.")
     {
+        CheckStatically = static (_, form) => Check(form),
         Parts = [P.Value("task")]
     };
 
@@ -20,7 +21,7 @@ internal sealed class AwaitForm() : WaitingForm("await")
     // Each await is a reduction of a process, and when its turn is used up it gives way.
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
     {
-        if (form.Count != 2) throw Evaluator.Misshapen("await expects (await task)", form);
+        Check(form);
         if (ProcessSystem.Current is { } turn)
         {
             turn.CheckDoom();
@@ -34,6 +35,11 @@ internal sealed class AwaitForm() : WaitingForm("await")
         }
 
         return Operand(evaluator, form, tail, env, ref progress);
+    }
+
+    private static void Check(List form)
+    {
+        if (form.Count != 2) throw Evaluator.Misshapen("await expects (await task)", form);
     }
 
     // While it waits for the function of a call in tail position, the state is the call.

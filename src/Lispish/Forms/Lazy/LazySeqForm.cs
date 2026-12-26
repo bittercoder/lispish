@@ -9,7 +9,7 @@ internal sealed class LazySeqForm() : BuiltInForm("lazy-seq")
 {
     protected override Evaluator.SpecialForm Describe() => new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.")
     {
-        CheckStatically = static (form, _) => Check(form),
+        CheckStatically = static (_, form) => Check(form),
         Parts = [P.Deferred("body...") with { IsBody = false }]
     };
 

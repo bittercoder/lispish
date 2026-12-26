@@ -9,6 +9,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
 {
     protected override Evaluator.SpecialForm Describe() => new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.")
     {
+        CheckStatically = static (context, form) => Check(context, form),
         CheckNames = static form => Evaluator.CheckOptionNames(form.Rest.Rest, "types", "recursive"),
         Parts = [P.NameOrValue("namespace"), P.Value("[option...]")],
         Arity = new(1, int.MaxValue, "namespace")
@@ -16,10 +17,9 @@ internal sealed class TypesForm() : BuiltInForm("types")
 
     public override Step Evaluate(EvalContext context, List list)
     {
-        const string usage = "types expects (types namespace option...)";
-        if (list.Count < 2) throw context.Misshapen(usage, list);
+        Check(context, list);
 
-        var name = NamespaceNames.Argument(context, list[1], usage);
+        var name = NamespaceNames.Argument(context, list[1], Usage);
         var options = context.ReadOptions(list.Rest.Rest, "types", "recursive");
         var recursive = options.Flags.Contains("recursive");
         if (!DotNet.Namespaces().Contains(name))
@@ -31,6 +31,13 @@ internal sealed class TypesForm() : BuiltInForm("types")
             .OrderBy(DotNet.NameOfDefinition, StringComparer.Ordinal)
             .Select(t => Describe(record, t));
         return Step.Value(new List(options.Apply(found, t => t.Values[0].ToSyntax())));
+    }
+
+    private const string Usage = "types expects (types namespace option...)";
+
+    private static void Check(EvalContext context, List list)
+    {
+        if (list.Count < 2) throw context.Misshapen(Usage, list);
     }
 
     private static RecordValue Describe(RecordType record, Type type)

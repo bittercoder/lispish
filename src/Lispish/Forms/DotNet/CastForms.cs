@@ -15,10 +15,7 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     /// <summary>The value of the form, with the type it is to be passed as.</summary>
     public TypedValue Convert(EvalContext context, List form)
     {
-        if (form.Count != 3 || form[1] is not Symbol { Package: null } name)
-            throw context.BadForm($"{Name} expects ({Name} Type value)", form,
-                form.Count == 3 ? form[1] : null, form.Count == 3 ? "this is not a type" : null);
-
+        var name = Check(context, form);
         var type = context.FindType(name, forPattern: true);
         var value = context.Eval(form[2]);
         try
@@ -33,6 +30,15 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
         return NotOfType(form, type, value);
     }
 
+    // The name of the type, where the form is written as it should be.
+    protected static Symbol Check(EvalContext context, List form)
+    {
+        if (form.Count == 3 && form[1] is Symbol { Package: null } name) return name;
+        var word = ((Symbol)form.First).Name;
+        throw context.BadForm($"{word} expects ({word} Type value)", form,
+            form.Count == 3 ? form[1] : null, form.Count == 3 ? "this is not a type" : null);
+    }
+
     protected abstract bool TryConvert(SExprBase value, Type type, out object? result);
 
     /// <summary>What the form comes to for a value that cannot be made one of the type.</summary>
@@ -44,6 +50,7 @@ internal sealed class CastForm() : ConversionForm("cast")
 {
     protected override Evaluator.SpecialForm Describe() => new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be.", "Type")
     {
+        CheckStatically = static (context, form) => Check(context, form),
         WrittenParts = ["Type", "type", "value"],
         Parts = [FormPart.Data("type"), P.Value("value")]
     };
@@ -62,6 +69,7 @@ internal sealed class AsForm() : ConversionForm("as")
 {
     protected override Evaluator.SpecialForm Describe() => new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil.", "Type")
     {
+        CheckStatically = static (context, form) => Check(context, form),
         WrittenParts = ["Type", "type", "value"],
         Parts = [FormPart.Data("type"), P.Value("value")]
     };
@@ -119,14 +127,19 @@ internal sealed class TypeOfForm() : BuiltInForm("typeof")
 {
     protected override Evaluator.SpecialForm Describe() => new("(typeof Type)", "Gives the .NET type, to be passed to a function such as instance?.", "Type")
     {
+        CheckStatically = static (context, form) => Check(context, form),
         WrittenParts = ["Type", "type"],
         Parts = [FormPart.Data("type")]
     };
 
     public override Step Evaluate(EvalContext context, List form)
     {
-        if (form.Count != 2 || form[1] is not Symbol { Package: null } name)
-            throw context.BadForm("typeof expects (typeof Type)", form);
+        var name = Check(context, form);
         return Step.Value(new DotNetObject(context.FindType(name, forPattern: true)));
     }
+
+    private static Symbol Check(EvalContext context, List form) =>
+        form.Count == 2 && form[1] is Symbol { Package: null } name
+            ? name
+            : throw context.BadForm("typeof expects (typeof Type)", form);
 }

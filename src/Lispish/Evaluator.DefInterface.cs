@@ -4,11 +4,15 @@ namespace Lispish;
 // is written Name<T,U>, and Name then stands for it as List does for List<>.
 public sealed partial class Evaluator
 {
+    // The name of the interface as written, where one is.
+    internal static Symbol DefinterfaceName(List form) =>
+        form.Count >= 2 && form[1] is Symbol { Package: null } written
+            ? written
+            : throw Misshapen("definterface expects (definterface Name member...)", form);
+
     internal Symbol EvalDefinterface(List form, Environment env)
     {
-        const string usage = "definterface expects (definterface Name member...)";
-        if (form.Count < 2 || form[1] is not Symbol { Package: null } written)
-            throw Misshapen(usage, form);
+        var written = DefinterfaceName(form);
 
         var (bare, typeParameters) = TypeNames.TrySplitGeneric(written.Name, out _, out var arguments)
             ? (written.Name[..written.Name.IndexOf('<')], arguments)

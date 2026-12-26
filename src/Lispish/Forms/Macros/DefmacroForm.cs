@@ -9,6 +9,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.")
     {
+        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
         Example = "(defmacro twice (x) `(do ,x ,x))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
         Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List,
@@ -19,6 +20,19 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
+        var (name, parameters) = Check(form, env);
+        var body = form.Rest.Rest.Rest;
+        var doc = Evaluator.TakeDoc(ref body);
+        var shape = MacroShape.Take(name, parameters, ref body, doc, env.TryLookup("declare", out _), out var onlyCounts);
+        env.Define(name.Name,
+            new MacroValue(name.Name, parameters, [..body], env)
+                { DefinedAt = parameters.Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts });
+        evaluator.MacrosChanged();
+        return Step.Value(name);
+    }
+
+    private static (Symbol Name, List Parameters) Check(List form, Environment env)
+    {
         if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters)
         {
             var (wrong, label) = form.Count < 4 ? (null, null)
@@ -28,14 +42,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
 
         Evaluator.RequireBindable(name, env);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal), env);
-        var body = form.Rest.Rest.Rest;
-        var doc = Evaluator.TakeDoc(ref body);
-        var shape = MacroShape.Take(name, parameters, ref body, doc, env.TryLookup("declare", out _), out var onlyCounts);
-        env.Define(name.Name,
-            new MacroValue(name.Name, parameters, [..body], env)
-                { DefinedAt = parameters.Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts });
-        evaluator.MacrosChanged();
-        return Step.Value(name);
+        return (name, parameters);
     }
 
     private static void CheckPattern(List pattern, HashSet<string> names, Environment env)

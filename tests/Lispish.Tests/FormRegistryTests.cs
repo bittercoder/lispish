@@ -173,7 +173,7 @@ public class FormRegistryTests
     {
         using var evaluator = WithForm("mine", Mine() with
         {
-            CheckStatically = (form, _) => throw new EvalException("mine is not well written", form.Position)
+            CheckStatically = (_, form) => throw new EvalException("mine is not well written", form.Position)
         });
         Assert.Equal("mine is not well written", evaluator.ShapeError((List)Parser.Parse("(mine)"), [])?.Detail);
         Assert.Equal("\"form\"", Run(evaluator, "(mine)"));

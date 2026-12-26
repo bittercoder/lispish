@@ -84,9 +84,10 @@ internal sealed partial class Server
         }
 
         var expansion = ExpandMacros(file, text, syntax, resolver);
-        BadForms(uri, file, text, resolver, opaque, result, Add);
+        var names = NamesOf(file, text, syntax, uses, expansion);
+        BadForms(file, text, resolver, names, opaque, result, Add);
         ShadowedForms(text, resolver, result, Add);
-        UndefinedNames(file, text, syntax, resolver, uses, opaque, Add, expansion);
+        UndefinedNames(file, text, syntax, resolver, uses, opaque, Add, names);
         DotNetNames(file, uses, resolver, opaque, Add);
         DeprecatedNames(file, text, uses, opaque, Add);
         WrongArity(file, text, syntax, byStart, resolver, opaque, Add);
@@ -142,7 +143,8 @@ internal sealed partial class Server
             add(new TextRange(start, start + range.End - range.Start), message, severity, code, advice: advice);
         }
 
-        UndefinedNames(file, expansion.Text, syntax, resolver, uses, opaque, Mapped, expansion);
+        UndefinedNames(file, expansion.Text, syntax, resolver, uses, opaque, Mapped,
+            NamesOf(file, expansion.Text, syntax, uses, expansion));
         DotNetNames(file, uses, resolver, opaque, Mapped);
         WrongArity(file, expansion.Text, syntax, byStart, resolver, opaque, Mapped);
     }
@@ -288,18 +290,23 @@ internal sealed partial class Server
         return Evaluator.Describe(name) is ("macro", _) && !UnderstoodMacros.Contains(name);
     }
 
-    private void UndefinedNames(FileInfo file, string text, Syntax syntax, SymbolResolver resolver, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add, Expansion? expansion)
+    // The names that the program has at its top level, and whether that is all of them: a file that cannot be read, or
+    // a macro that cannot be followed, may give it any other.
+    /// <param name="Unread">Names that may be macros or forms, but cannot be read to tell.</param>
+    private sealed record ProgramNames(HashSet<string> Known, bool Complete, HashSet<string> Unread);
+
+    private ProgramNames NamesOf(FileInfo file, string text, Syntax syntax, List<SymbolResolver.Use> uses, Expansion? expansion)
     {
-        // A macro call that cannot be followed may have defined any name.
-        if (expansion is { Unanalysable: true }) return;
         // Nor can what an extension adds be known, where its code has not been run and it does not say.
         var libraries = _workspace.LibrariesOf(file.Uri);
-        if (libraries is { HasUnknownNames: true }) return;
+        // A macro call that cannot be followed may have defined any name.
+        var complete = expansion is not { Unanalysable: true } && libraries is not { HasUnknownNames: true };
         var known = new HashSet<string>(file.Definitions.Select(d => d.Name));
         if (expansion is not null) known.UnionWith(expansion.Known);
         known.UnionWith(libraries?.ListedNames ?? []);
         known.UnionWith(uses.Where(u => !u.IsLocal && u.IsDeclaration).Select(u => u.Name));
-        var typeNames = file.Definitions.Where(d => d.SymbolKind is 5 or 11 or 23 && d.Aliased is null).Select(d => d.Name).ToList();
+        // What an extension lists may be a form or a macro, whose arguments are not code.
+        var unread = new HashSet<string>(libraries?.ListedNames ?? []);
 
         foreach (var require in file.Requires)
         {
@@ -308,7 +315,8 @@ internal sealed partial class Server
             // Without a file to read, a require that names what it brings in is still understood; a plain one is not.
             if (_workspace.Resolve(file, require) is not { } module)
             {
-                if (plain) return;
+                if (plain) complete = false;
+                unread.UnionWith(require.Refer.Select(r => r.Local));
                 continue;
             }
 
@@ -316,13 +324,22 @@ internal sealed partial class Server
         }
 
         // What loaded files define is known if every load can be followed; any other load brings in definitions that cannot be.
-        if (_crossFile.LoadedNames(file) is not { } loaded) return;
-        known.UnionWith(loaded);
+        if (_crossFile.LoadedNames(file) is { } loaded) known.UnionWith(loaded);
+        else complete = false;
 
         known.UnionWith(ImportedNames(text, syntax.Top));
         known.UnionWith(ProtocolFunctions(text, syntax.Top).Keys);
         // The words that the expressions of a data frame's verbs are written with.
         if (file.Requires.Any(r => r.ByName && r.Target == "lispish/frames.lsp")) known.UnionWith(["col", "desc", "lit", "sum", "mean", "median", "n-distinct"]);
+        return new ProgramNames(known, complete, unread);
+    }
+
+    private void UndefinedNames(FileInfo file, string text, Syntax syntax, SymbolResolver resolver, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add, ProgramNames names)
+    {
+        // A name that cannot be told apart from one that a file or a macro gives is not judged.
+        if (!names.Complete) return;
+        var known = names.Known;
+        var typeNames = file.Definitions.Where(d => d.SymbolKind is 5 or 11 or 23 && d.Aliased is null).Select(d => d.Name).ToList();
 
         // A web.lsp require or a defendpoints makes the workspace a web program's. Another call of the host's, such as
         // (serve), is easily a name of a program's own, so it speaks only for the file it is in.

@@ -6,11 +6,18 @@ public sealed partial class Evaluator
     /// <summary>
     /// The error that running a special form would raise for how it is written, or null. Nothing is evaluated.
     /// </summary>
-    /// <param name="defined">The names that the program defines, which may be those of a part, such as then.</param>
-    internal EvalException? ShapeError(List form, IReadOnlyCollection<string> defined)
+    /// <param name="defined">The names that the program defines.</param>
+    internal EvalException? ShapeError(List form, IReadOnlyCollection<string> defined) =>
+        ShapeError(form, DefinedBy(defined), form is { IsEmpty: false, First: Symbol head } && defined.Contains(head.Name));
+
+    /// <summary>The same, for many forms of one program.</summary>
+    /// <param name="env">
+    /// The names that the program defines, from <see cref="DefinedBy"/>, which may be those of a part, such as then.
+    /// </param>
+    /// <param name="own">Whether the program has something of its own by the name the form starts with.</param>
+    internal EvalException? ShapeError(List form, Environment env, bool own)
     {
         if (form.IsEmpty || form.First is not Symbol { Package: null } head) return null;
-        var env = DefinedBy(defined);
 
         // What the program may call instead of the form is left alone, as it may be written in another way.
         var called = Meaning(head, env, null, out var special);
@@ -18,10 +25,11 @@ public sealed partial class Evaluator
 
         return Raised(() =>
         {
-            special?.Check?.Invoke(new EvalContext(this, env), form);
-            special?.CheckStatically?.Invoke(form, env);
+            var context = new EvalContext(this, env);
+            special?.Check?.Invoke(context, form);
+            special?.CheckStatically?.Invoke(context, form);
             // Those that are macros of the core library, which have no descriptor to say it.
-            switch (defined.Contains(head.Name) ? null : Unprefixed(head.Name))
+            switch (own ? null : Unprefixed(head.Name))
             {
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.
                 case "receive" when form.Count == 1:

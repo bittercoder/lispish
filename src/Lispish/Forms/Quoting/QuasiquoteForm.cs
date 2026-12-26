@@ -11,14 +11,20 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
 {
     protected override Evaluator.SpecialForm Describe() => new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.")
     {
+        CheckStatically = static (_, form) => Check(form),
         Parts = [P.Template("template")]
     };
 
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        if (form.Count != 2) throw Evaluator.Misshapen("quasiquote takes exactly one argument", form);
+        Check(form);
         return Step.Value(new Template(evaluator, env).Fill(form[1], depth: 1));
+    }
+
+    private static void Check(List form)
+    {
+        if (form.Count != 2) throw Evaluator.Misshapen("quasiquote takes exactly one argument", form);
     }
 
     private sealed class Template(Evaluator evaluator, Environment env)

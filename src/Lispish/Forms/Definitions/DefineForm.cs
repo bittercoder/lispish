@@ -11,7 +11,7 @@ internal sealed class DefineForm() : WaitingForm("define")
 {
     protected override Evaluator.SpecialForm Describe() => new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc.")
     {
-        CheckStatically = static (form, scope) => Evaluator.CheckSignature(form, scope),
+        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
         Example = "(define total 0) or (define (add a b) (+ a b))",
         WrittenParts = ["name", "expr", "parameter", "body"],
         Fits = static f => f.Length == 3 && f[1] is Symbol || f.Length >= 3 && Evaluator.IsSymbolList(f[1]),
@@ -25,26 +25,53 @@ internal sealed class DefineForm() : WaitingForm("define")
         var (evaluator, env) = Reach(context);
         if (form.Count >= 2 && form[1] is List { IsEmpty: false } signature)
         {
-            if (signature.First is not Symbol { Package: null } functionName)
-                throw Evaluator.Misshapen($"define: expected a function name, got {signature.First.ToSyntax()}", form,
-                    signature.First, "this is not a name");
-            Evaluator.RequireBindable(functionName, env);
+            var functionName = FunctionName(form, signature, env);
             env.DefineChecked(functionName.Name,
                 Evaluator.MakeClosure(functionName.Name, signature.Rest, form.Rest.Rest, env, form.Position)
                     with { DefinedAt = signature.Position });
             return Step.Value(functionName);
         }
 
+        var name = ValueName(form, env);
+        env.DefineChecked(name.Name, evaluator.Named(evaluator.Eval(form[2], env), name.Name));
+        return Step.Value(name);
+    }
+
+    // The name in (define (name parameter...) body...).
+    private static Symbol FunctionName(List form, List signature, Environment env)
+    {
+        if (signature.First is not Symbol { Package: null } name)
+            throw Evaluator.Misshapen($"define: expected a function name, got {signature.First.ToSyntax()}", form,
+                signature.First, "this is not a name");
+        Evaluator.RequireBindable(name, env);
+        return name;
+    }
+
+    // The name in (define name expression), which has just those two parts.
+    private static Symbol ValueName(List form, Environment env)
+    {
         if (form.Count != 3)
             throw Evaluator.BadForm(
                 "define expects (define name expression) or (define (name parameter...) body...)", form, env);
         if (form[1] is not Symbol { Package: null } name)
             throw Evaluator.Misshapen($"define: expected a symbol to define, got {form[1].ToSyntax()}", form, form[1],
                 "this is not a name");
-
         Evaluator.RequireBindable(name, env);
-        env.DefineChecked(name.Name, evaluator.Named(evaluator.Eval(form[2], env), name.Name));
-        return Step.Value(name);
+        return name;
+    }
+
+    // What running it would refuse of how it is written.
+    private static void Check(List form, Environment env)
+    {
+        if (form.Count >= 2 && form[1] is List { IsEmpty: false } signature)
+        {
+            FunctionName(form, signature, env);
+            Evaluator.CheckSignature(form, env);
+        }
+        else
+        {
+            ValueName(form, env);
+        }
     }
 
     public override bool Waits(List form) => form.Count == 3 && form[1] is Symbol { Package: null };

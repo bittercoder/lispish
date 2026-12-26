@@ -14,18 +14,25 @@ public sealed partial class Evaluator
 
     private bool _loadingCore;
 
-    internal Symbol EvalDefexception(List form, Environment env)
+    // What is wrong with how many parts there are, and the kind of each.
+    internal static (Symbol Name, bool HasBase) ReadDefexception(List form)
     {
         const string usage = "defexception expects (defexception Name [:base Type] (field...))";
         var hasBase = form.Count == 5 && form[2] is KeywordValue { Name: "base" };
         if (!hasBase && form.Count != 3 || form[1] is not Symbol { Package: null } name
             || form[form.Count - 1] is not (List or NilValue))
             throw Misshapen(usage, form);
+        if (hasBase && form[3] is not Symbol { Package: null }) throw Misshapen(usage, form);
+        return (name, hasBase);
+    }
 
+    internal Symbol EvalDefexception(List form, Environment env)
+    {
+        var (name, hasBase) = ReadDefexception(form);
         var baseType = typeof(Exception);
         if (hasBase)
         {
-            if (form[3] is not Symbol { Package: null } written) throw Misshapen(usage, form);
+            var written = (Symbol)form[3];
             baseType = DotNet.FindType(ExpandTypeName(written, env), written.Position);
             if (!typeof(Exception).IsAssignableFrom(baseType) || baseType.IsSealed)
                 throw new EvalException(

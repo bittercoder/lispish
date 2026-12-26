@@ -9,6 +9,7 @@ internal sealed class SetForm() : KernelForm("set!")
 {
     protected override Evaluator.SpecialForm Describe() => new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).")
     {
+        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
         WrittenParts = ["place", "value"],
         Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")]
     };
@@ -16,8 +17,7 @@ internal sealed class SetForm() : KernelForm("set!")
     public override Step Evaluate(EvalContext context, List list)
     {
         var (evaluator, env) = Reach(context);
-        const string usage = "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
-        if (list.Count != 3) throw Evaluator.BadForm(usage, list, env);
+        Check(list, env);
 
         try
         {
@@ -56,7 +56,7 @@ internal sealed class SetForm() : KernelForm("set!")
                     return Step.Value(value);
                 }
                 default:
-                    throw Evaluator.Misshapen(usage, list, list[1], "this is not a place that can be set");
+                    throw NotAPlace(list);
             }
         }
         catch (EvalException e) when (!e.Position.IsKnown)
@@ -64,4 +64,20 @@ internal sealed class SetForm() : KernelForm("set!")
             throw e.At(list.Position);
         }
     }
+
+    private const string Usage =
+        "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
+
+    // There is a place and a value, and the place is written as one that can be set.
+    private static void Check(List list, Environment env)
+    {
+        if (list.Count != 3) throw Evaluator.BadForm(Usage, list, env);
+        var place = Evaluator.WithColon(list[1], env);
+        if (place is not (Symbol or List { IsEmpty: false, First: Symbol { Package: null } })
+            || place is List { First: Symbol head } && !DotNet.IsMemberName(head.Name))
+            throw NotAPlace(list);
+    }
+
+    private static EvalException NotAPlace(List list) =>
+        Evaluator.Misshapen(Usage, list, list[1], "this is not a place that can be set");
 }

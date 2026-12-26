@@ -11,6 +11,7 @@ internal sealed class RequireForm() : WaitingForm("require")
 {
     protected override Evaluator.SpecialForm Describe() => new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.")
     {
+        CheckStatically = static (_, form) => Check(form),
         CheckNames = static form => CheckNames(form),
         Example = "(require \"shapes.lsp\" :as shapes)",
         Parts = [P.NameOrValue("path"), P.Option(":as"), P.Option(":refer"), P.Option(":rename"), P.Value("[option...]")],
@@ -51,6 +52,16 @@ internal sealed class RequireForm() : WaitingForm("require")
 
     private const string RequireUsage =
         "require expects (require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])";
+
+    // There is a path, and after it an option and its value each time. A path that is neither a name nor a string is
+    // only known once it is evaluated, but for one that is written as itself.
+    private static void Check(List form)
+    {
+        if (form.Count < 2) throw Evaluator.Misshapen(RequireUsage, form);
+        CheckNames(form);
+        if (form.Count % 2 != 0 || form[1] is not (Symbol or List { IsEmpty: false } or StringValue))
+            throw Evaluator.Misshapen(RequireUsage, form);
+    }
 
     // For an async function, which evaluates what follows an option before the form is run.
     private static void CheckNames(List form)

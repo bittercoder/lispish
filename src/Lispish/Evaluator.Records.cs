@@ -7,7 +7,8 @@ public sealed partial class Evaluator
 {
     // (defrecord name (field...)) binds a constructor (name), a predicate (name?) and an accessor for each field
     // (name-field) in the current scope.
-    internal Symbol EvalDefrecord(List form, Environment env)
+    // What defrecord refuses of how it is written: its name and the list of its fields.
+    internal static (Symbol Name, ImmutableArray<string> Fields) ReadDefrecord(List form, Environment env)
     {
         if (form.Count != 3 || form[2] is not List fieldList)
             throw BadForm("defrecord expects (defrecord name (field...))", form, env,
@@ -31,7 +32,13 @@ public sealed partial class Evaluator
             fields.Add(symbol.Name);
         }
 
-        var type = new RecordType(name.Name, fields.MoveToImmutable(), this);
+        return (name, fields.MoveToImmutable());
+    }
+
+    internal Symbol EvalDefrecord(List form, Environment env)
+    {
+        var (name, fields) = ReadDefrecord(form, env);
+        var type = new RecordType(name.Name, fields, this);
         env.DefineType(type);
         _recordTypes[name.Name] = type;
         DefineRecordFunctions(type, env, form.Position);

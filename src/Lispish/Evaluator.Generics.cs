@@ -5,7 +5,8 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     // (defgeneric name (parameter...) ["doc"]) binds a generic function with no methods in the current scope.
-    internal static Symbol EvalDefgeneric(List form, Environment env)
+    // What defgeneric refuses of how it is written.
+    internal static (Symbol Name, List Parameters) ReadDefgeneric(List form, Environment env)
     {
         if (form.Count is not (3 or 4) || form[2] is not List parameters || form.Count == 4 && form[3] is not StringValue)
             throw Misshapen("defgeneric expects (defgeneric name (parameter...) [\"doc\"])", form);
@@ -15,19 +16,32 @@ public sealed partial class Evaluator
 
         RequireBindable(name, env);
         RequireParameterNames(parameters, "defgeneric", env);
+        return (name, parameters);
+    }
+
+    internal static Symbol EvalDefgeneric(List form, Environment env)
+    {
+        var (name, parameters) = ReadDefgeneric(form, env);
         env.Define(name.Name, new GenericFunction(name.Name, parameters.Count)
             { Parameters = parameters, DefinedAt = form.Position, Doc = form.Count == 4 ? ((StringValue)form[3]).Value : null });
         return name;
     }
 
     // (defmethod name (parameter...) body...), where a parameter is a name, or (name type) to specialise it.
-    internal static Symbol EvalDefmethod(List form, Environment env)
+    // What defmethod refuses of how it is written, which is not to ask whether there is such a generic function.
+    internal static (Symbol Name, List Parameters) ReadDefmethod(List form)
     {
         if (form.Count < 4 || form[2] is not List parameters)
             throw Misshapen("defmethod expects (defmethod name (parameter...) body...)", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defmethod: expected the name of a generic function, got {form[1].ToSyntax()}", form[1].Position);
+        return (name, parameters);
+    }
+
+    internal static Symbol EvalDefmethod(List form, Environment env)
+    {
+        var (name, parameters) = ReadDefmethod(form);
         if (!(name.Home ?? env).TryLookup(name.Name, out var value) || value is not GenericFunction generic)
             throw new EvalException(
                 $"defmethod: {name.Name} is not a generic function; declare it with defgeneric", name.Position);

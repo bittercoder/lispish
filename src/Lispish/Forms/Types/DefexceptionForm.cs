@@ -7,6 +7,7 @@ internal sealed class DefexceptionForm() : DefinitionForm("defexception")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type")
     {
+        CheckStatically = static (_, form) => Evaluator.ReadDefexception(form),
         Parts = [FormPart.Defines("name", DefinitionKind.Class), FormPart.Data("[rest...]")],
         Arity = new(2, 4, "name", "list of fields")
     };
