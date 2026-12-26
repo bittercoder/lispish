@@ -145,25 +145,8 @@ public sealed partial class Evaluator : LispishHost
                 // Refused before it first waited: the call is still at hand, and the argument can be underlined.
                 if (task!.IsFaulted && task.Exception!.InnerException is EvalException refused)
                     ExceptionDispatchInfo.Throw(refused);
-                return DotNet.ToLispish(Explained(task));
+                return DotNet.ToLispish(task);
             }, signature, doc);
-        }
-
-        // One refused later has no call to read, but still says what was expected and what was given.
-        private static async Task<SExprBase> Explained(Task<SExprBase> task)
-        {
-            EvalException refused;
-            try
-            {
-                return await task.ConfigureAwait(false);
-            }
-            catch (EvalException e) when (e is { Position.IsKnown: false, Blame: { } blame })
-            {
-                refused = new EvalException(e.Detail, default, e.InnerException) { Explain = _ => blame.Explain(mapped: false) };
-            }
-
-            // Out of the catch, so that the stack says where it was raised.
-            throw refused;
         }
 
         public override void Source(string fileName, string text)

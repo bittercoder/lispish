@@ -3,9 +3,9 @@ src/Lispish.Playground/Unavailable.cs | throw Error("package", "lispish")
 src/Lispish.Playground/Unavailable.cs | throw Error(name, "lispish-web")
 src/Lispish.Web/FlowEndpoints.cs | throw new InvalidOperationException("The flow endpoints' token is empty, which would leave them open. Give a token or none.")
 src/Lispish.Web/FlowEndpoints.cs | throw new InvalidOperationException(OnLoopbackOnly(url))
-src/Lispish.Web/LispishWeb.cs | throw EvalException.BadArgument("serve", argument, "URL", written, "Write a scheme, a host and a port, as in (serve :urls \"http://localhost:5000\").", message:
-src/Lispish.Web/LispishWeb.cs | throw EvalException.BadArgument("serve", tokenAt, "a secret", new StringValue(token), "Give a secret, as in (serve :flows true :flows-token \"a-long-secret\"), 
-src/Lispish.Web/LispishWeb.cs | throw EvalException.BadArgument("serve", urlsAt, "a loopback URL", new StringValue(urls), $"{why} Write a loopback address, such as \"http://localhost:5000\", o
+src/Lispish.Web/LispishWeb.cs | throw EvalException.BadValue("serve", argument, written, $"serve: {written.ToSyntax()} is not a URL", "Not a URL", $"{written.ToSyntax()} is not an address to l
+src/Lispish.Web/LispishWeb.cs | throw EvalException.BadValue("serve", tokenAt, new StringValue(token), "serve: the :flows-token is empty, which would leave the flow endpoints open", "Empty tok
+src/Lispish.Web/LispishWeb.cs | throw EvalException.BadValue("serve", urlsAt, new StringValue(urls), FlowsOpenOn(open), "Flows on an open address", $"other machines can reach {open}", $"{why} 
 src/Lispish.Web/LispishWeb.cs | throw Refusal($"serve: {setting} is \"{urls}\", which is not a URL", "Not a URL", $"{setting} is \"{urls}\"", $"Set {setting} to a scheme, a host and a port, su
 src/Lispish.Web/LispishWeb.cs | throw Refusal($"serve: {setting} is \"{written}\", which is not a port number", "Not a port number", $"{setting} is \"{written}\"", $"Set {setting} to a number 
 src/Lispish.Web/LispishWeb.cs | throw Refusal(FlowsOpenOn(e.Address), "Flows on an open address", $"the server's configuration listens on {e.Address}", $"Point the Kestrel:Endpoints setting at
@@ -14,7 +14,7 @@ src/Lispish.Web/LispishWeb.cs | throw new EvalException("the :flows-... options 
 src/Lispish.Web/LispishWeb.cs | throw new EvalException(usage, default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException(usage, default) #2
 src/Lispish.Web/LispishWeb.cs | throw new OpenAddressException(open)
-src/Lispish.Web/LispishWebExtension.cs | throw EvalException.BadArgument(name, 0, "a function", args[0], $"Give the function to run, as in ({name} (lambda (x) ...)).", message: $"{name}: expected a fun
+src/Lispish.Web/LispishWebExtension.cs | throw EvalException.BadArgument(name, 0, "a function", args[0], $"Give the function to run, as in ({name} (lambda (x) ...)).")
 src/Lispish.Web/LispishWebExtension.cs | throw new EvalException("endpoint-name expects (endpoint-name verb route)", default)
 src/Lispish.Web/LispishWebExtension.cs | throw new InvalidOperationException("The embedded resource Lispish.Web.web.lsp is missing")
 src/Lispish.Web/web.lsp | (raise-error "defendpoints: endpoints need the default assembly load context")

@@ -286,4 +286,27 @@ public class ExtensionTests
 
         Assert.Equal("2", evaluator.EvalAll("mine").ToSyntax());
     }
+
+    private sealed class Mendable() : Exception("it is broken"), IOffersFixes
+    {
+        public IEnumerable<Fix> FixesFor(SourcePosition at) => [new Fix("Mend it", [], Confidence.Likely)];
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAsyncFunctionsFailureOffersItsFixesAsAnyFunctionsDoes(bool waits)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.Use(new Adds("mine", l => l.AsyncFunction("mend", async _ =>
+        {
+            if (waits) await Task.Delay(1);
+            throw new Mendable();
+        }, "", "Fails.")));
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(await (mend))"));
+
+        Assert.IsType<Mendable>(error.InnerException);
+        Assert.Equal("Mend it", Assert.Single(error.Diagnostic.Fixes).Title);
+    }
 }

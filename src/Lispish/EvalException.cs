@@ -58,7 +58,9 @@ public class EvalException(string message, SourcePosition position, Exception? c
         get
         {
             if (_explained is not null) return _explained;
-            var diagnostic = Details ?? Explain?.Invoke(Position) ?? new Diagnostic(Detail);
+            var diagnostic = Details ?? Explain?.Invoke(Position)
+                // One that nothing has placed, having no call to read, still says what was expected.
+                ?? Blame?.Explain(mapped: false) ?? new Diagnostic(Detail);
             if (diagnostic.Primary is not { At.IsKnown: true } && Position.IsKnown)
                 diagnostic = diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
             if (InnerException is IOffersFixes offers && Position.IsKnown)
