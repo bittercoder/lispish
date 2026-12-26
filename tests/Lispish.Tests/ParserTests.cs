@@ -609,7 +609,7 @@ public class ParserTests
 
     [Fact]
     public void CommaFollowedBySpaceThenAt_IsUnquoteOfAnAtSymbol() =>
-        Assert.Equal(Form("unquote", new Symbol("@x")), Parser.Parse(", @x"));
+        Assert.Equal(Form("unquote", Form("deref", new Symbol("x"))), Parser.Parse(", @x"));
 
     [Fact]
     public void QuoteCharacterLiterals_AreNotQuotes() =>
@@ -816,7 +816,7 @@ public class ParserTests
     [InlineData("1.5M", "1.5M")]
     [InlineData("(quote x)", "'x")]
     [InlineData("(quasiquote (a (unquote b) (unquote-splicing c)))", "`(a ,b ,@c)")]
-    [InlineData("(unquote @x)", "(unquote @x)")]
+    [InlineData("(unquote @x)", ",(deref x)")]
     [InlineData("'(quote x)", "''x")]
     [InlineData("#| c |# 'x ; d", "'x")]
     [InlineData("\"\\u0041\"", "\"A\"")]

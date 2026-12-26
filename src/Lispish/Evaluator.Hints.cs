@@ -96,21 +96,19 @@ public sealed partial class Evaluator
         };
     }
 
-    // Takes the parameters off the front: a list, or Clojure's [a b], whose brackets are part of the names to Lispish.
+    // Takes the parameters off the front: a list, or Clojure's [a b].
     private static System.Collections.Generic.List<SExprBase>? TakeParameters(System.Collections.Generic.List<SExprBase> rest)
     {
-        if (rest[0] is List list)
+        IEnumerable<SExprBase>? parameters = rest[0] switch
         {
-            rest.RemoveAt(0);
-            return list.ToList();
-        }
+            List list => list,
+            VectorValue vector => vector.Items,
+            _ => null
+        };
+        if (parameters is null) return null;
 
-        var end = rest.FindIndex(item => item is Symbol { Name: [.., ']'] });
-        if (rest[0] is not Symbol { Name: ['[', ..] } || end < 0) return null;
-        var names = rest.Take(end + 1).OfType<Symbol>().Select(n => n.Name.Trim('[', ']')).Where(n => n.Length > 0)
-            .Select(SExprBase (n) => new Symbol(n)).ToList();
-        rest.RemoveRange(0, end + 1);
-        return names;
+        rest.RemoveAt(0);
+        return [.. parameters];
     }
 
     // (catch e e) or (catch ex ...), where the type has been left out.

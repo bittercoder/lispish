@@ -1,0 +1,9 @@
+error: Parse error
+  ┌─ parse-character-braced.lsp:1:10
+  │
+1 │ (println \u{1F600})
+  │          ^^^^^^^^^ Unknown character name '\u{1F600}'
+
+\u{...} is an escape for strings. A character by its code is \x1F600.
+
+    (println \x1F600)

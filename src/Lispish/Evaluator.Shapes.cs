@@ -106,6 +106,10 @@ public sealed partial class Evaluator
         return new([.. required], required.Count, rest ? Any : required.Count + optional);
     }
 
+    // #(a b) reads as the same vector, and is not what someone coming from Clojure wrote.
+    private static bool SquareBracketAt(SourcePosition at) =>
+        SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset && source.Text[offset] == '[';
+
     private static Diagnostic ExplainShape(List? call, SourcePosition at, string name, string written, Shape? shape,
         string? example, string missing, string toMany, SExprBase? wrong, string? label)
     {
@@ -114,9 +118,8 @@ public sealed partial class Evaluator
         var mark = at;
         string text;
         string? advice = null;
-        if (wrong is Symbol { Name: ['[', ..] })
+        if (wrong is VectorValue && SquareBracketAt(wrong.Position))
         {
-            // As Clojure writes it, which is read here as a name that starts with a bracket.
             mark = wrong.Position;
             text = "[ ] does not make a list";
             advice = "Write ( ) where other Lisps have [ ].";

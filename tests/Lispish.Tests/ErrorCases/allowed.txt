@@ -88,9 +88,6 @@ type-names-bigdouble: title: audit D: the whole message is the title, not a shor
 type-reduce: label: audit D: nothing is written under the caret
 unbound-in-function: next-step: audit D/F: says what is wrong, not what to do now
 union-wrong-value: label: audit D: nothing is written under the caret
-unquote-outside: label: audit D: nothing is written under the caret
-unquote-outside: next-step: audit D/F: says what is wrong, not what to do now
-unquote-outside: title: audit D: the whole message is the title, not a short kind
 server-no-reply: one-error: the server's crash is reported, and its caller is told too
 server-unknown-msg: one-error: the server's crash is reported, and its caller is told too
 try-bad: clr-name: the hint is code that names the .NET type to catch, which is how Lispish does this

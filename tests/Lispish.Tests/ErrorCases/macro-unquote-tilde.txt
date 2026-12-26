@@ -1,7 +1,11 @@
-error: Unbound symbol
+error: Nothing to unquote
   ┌─ macro-unquote-tilde.lsp:2:10
   │
 2 │ (println ~total)
-  │          ^^^^^^ nothing is named ~total
+  │          ^^^^^^ this is in code that is run, not in a ` template
 
-Lispish unquotes with , and ,@ inside a ` template, not with ~.
+A ~ marks a part of a ` template that is to be evaluated.
+
+Leave out the ~ to use the value. To build code, write ` before the template, as in `(println ~x).
+
+    (println total)

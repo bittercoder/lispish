@@ -1,0 +1,10 @@
+error: Parse error
+  ┌─ parse-unclosed-vector.lsp:2:11
+  │
+2 │ (define v [1 2 total
+  │           ^ Unterminated vector, missing ']'
+  │                     - a ] is probably missing here
+
+Line 3 is indented as if the vector opened on line 2 had been closed.
+
+    (define v [1 2 total])
