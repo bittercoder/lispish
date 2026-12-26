@@ -1,7 +1,7 @@
 error: Wrong module name in a package
-  ┌─ package:Acme.Wrong/1.0.0/acme/right.lsp:1:9
+  ┌─ package:Acme.Wrong/1.0.0/acme/wrong.lsp:1:9
   │
 1 │ (module acme.left (export))
-  │         ^^^^^^^^^ the file acme/right.lsp of the package Acme.Wrong declares the module acme.left
+  │         ^^^^^^^^^ the file acme/wrong.lsp of the package Acme.Wrong declares the module acme.left
 
-The file has to start (module acme.right (export ...)). Ask the author of Acme.Wrong to put this right.
+The file has to start (module acme.wrong (export ...)). Ask the author of Acme.Wrong to put this right.

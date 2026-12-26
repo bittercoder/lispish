@@ -8,15 +8,17 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
 {
     private string Words => $"{feed.Id}.Phrases";
     private string Greet => $"{feed.Id}.Greet";
-    private string Module => $"{feed.Id}.greet";
+    // Module names are in lower case, whatever case the package's id has.
+    private string Prefix => feed.Id.ToLowerInvariant();
+    private string Module => $"{Prefix}.greet";
 
     private void PackBoth()
     {
         // One with no C# at all, and one with an extension, which depends on the first.
         feed.PackLibrary(Words, "1.0.0",
         [
-            ($"{feed.Id}/phrases.lsp", $$"""
-                (module {{feed.Id}}.phrases (export hello unless-empty))
+            ($"{Prefix}/phrases.lsp", $$"""
+                (module {{Prefix}}.phrases (export hello unless-empty))
                 (define (hello) "hello")
                 (defmacro unless-empty (text body)
                   (declare (shape text body))
@@ -25,14 +27,14 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
         ]);
         feed.PackLibrary(Greet, "1.0.0",
             [
-                ($"{feed.Id}/greet.lsp", $$"""
+                ($"{Prefix}/greet.lsp", $$"""
                     (module {{Module}} (export greet))
-                    (require {{feed.Id}}.phrases :refer (hello))
-                    (require "text/join.lsp" :refer (join))
+                    (require {{Prefix}}.phrases :refer (hello))
+                    (require "greet/text/join.lsp" :refer (join))
                     (define (greet name) (join (hello) (shouted name)))
                     """),
-                ($"{feed.Id}/text/join.lsp",
-                    $"(module {feed.Id}.text.join (export join)) (define (join a b) (str a \" \" b))")
+                ($"{Prefix}/greet/text/join.lsp",
+                    $"(module {Prefix}.greet.text.join (export join)) (define (join a b) (str a \" \" b))")
             ],
             code: $$"""
                 using Lispish;

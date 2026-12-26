@@ -1,7 +1,7 @@
 error: Packages could not be loaded
   ┌─ project.lsp:3:3
   │
-3 │   (:packages ("Acme.First" "1.0.0") ("Acme.Second" "1.0.0"))
-  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.First 1.0.0 and Acme.Second 1.0.0 both have the module acme.same
+3 │   (:packages ("Acme" "1.0.0") ("Acme.Same" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme 1.0.0 and Acme.Same 1.0.0 both have the module acme.same
 
 List only one of them.

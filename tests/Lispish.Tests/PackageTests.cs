@@ -135,8 +135,9 @@ public sealed class Feed : IDisposable
                 + System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.Abstractions.dll") + "\" />";
         }
 
+        var folder = files[0].Name.Split('/')[0];
         Build(project, id, version, $"""
-            <EmbeddedResource Include="{Id}\**\*.lsp" LogicalName="lispish/{Id}/%(RecursiveDir)%(Filename).lsp" WithCulture="false" />
+            <EmbeddedResource Include="{folder}\**\*.lsp" LogicalName="lispish/{folder}/%(RecursiveDir)%(Filename).lsp" WithCulture="false" />
             {references}
             """, "");
     }

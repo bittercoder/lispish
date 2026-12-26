@@ -82,6 +82,7 @@ internal sealed record PackageLibrary(
                 {
                     Hint = fix
                 };
+            if (!IsOwn(file)) throw NotOwn(file);
         }
 
         if (Requires is null) return;
@@ -95,6 +96,31 @@ internal sealed record PackageLibrary(
             {
                 Hint = $"Run it with Lispish {Requires} or later, or ask for an older version of {Id}."
             };
+    }
+
+    // What the files of a package are under: its id, which NuGet reads in either case, as module names are written.
+    private string Folder => Id.ToLowerInvariant().Replace('.', '/');
+
+    // Whether a file is of the module that the package is named for, or of one inside it. No two packages can then give
+    // one module, unless one's id begins the other's.
+    private bool IsOwn(string file) =>
+        file == Folder + ".lsp" || file.StartsWith(Folder + "/", StringComparison.Ordinal);
+
+    private PackageException NotOwn(string file)
+    {
+        var prefix = Id.ToLowerInvariant();
+        // What is left of the file's name, without what it shares with the id, goes under the package's folder.
+        var parts = file[..^".lsp".Length].Split('/');
+        var shared = parts.Zip(prefix.Split('.'))
+            .TakeWhile(p => p.First.Equals(p.Second, StringComparison.OrdinalIgnoreCase)).Count();
+        var instead = string.Join('/', parts.Skip(shared).Prepend(Folder)) + ".lsp";
+        return new PackageException(
+            $"{Named} has the module {ModuleNames.OfFile(file)}, and its modules are named after it: {prefix}, "
+            + $"or {prefix}.something")
+        {
+            Hint = $"Ask the author of {Id} to rename {ResourceFolder}{file} to {ResourceFolder}{instead}, "
+                   + $"and its module to {ModuleNames.OfFile(instead)}."
+        };
     }
 
     private static void ReadAssembly(
