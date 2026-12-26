@@ -1,0 +1,76 @@
+using System.Text;
+
+namespace Lispish.Rewrite;
+
+internal sealed class Embedded
+{
+    private readonly StringBuilder _code = new();
+    private readonly List<Span> _from = [];
+    private readonly List<Span> _holes = [];
+    private readonly Func<string, string> _escape;
+    private int _end;
+
+    public Embedded(int start, Func<string, string>? escape = null) => (_end, _escape) = (start, escape ?? (s => s));
+
+    public string Code => _code.ToString();
+
+    public void Add(char character, int start, int end)
+    {
+        _code.Append(character);
+        _from.Add(new Span(start, end));
+        _end = end;
+    }
+
+    // Stands as a name, which no edit may split.
+    public void AddHole(int start, int end)
+    {
+        var name = $"__hole{_holes.Count}";
+        _holes.Add(new Span(_code.Length, _code.Length + name.Length));
+        foreach (var c in name) Add(c, start, end);
+    }
+
+    public bool Rewrite(Options options, bool commonLisp, List<Edit> edits, List<Note> notes, bool partial = false)
+    {
+        var code = Code;
+        FileRewrite rewritten;
+        try
+        {
+            rewritten = Rewriter.Rewrite(code, options, commonLisp, partial);
+        }
+        catch (ReadException e)
+        {
+            Report(notes, e.Offset, NoteKind.Unreadable, $"not read ({e.Message})");
+            return false;
+        }
+
+        foreach (var note in rewritten.Notes) Report(notes, note.Offset, note.Kind, note.Message);
+        if (rewritten.Edits.Any(e => SplitsHole(e.Start) || SplitsHole(e.End)))
+        {
+            Report(notes, 0, NoteKind.Hole, "an edit would fall inside a hole");
+            return false;
+        }
+
+        edits.AddRange(rewritten.Edits.Select(Translate));
+        return true;
+    }
+
+    private void Report(List<Note> notes, int offset, NoteKind kind, string message) =>
+        notes.Add(new Note(Start(offset), kind, message));
+
+    private bool SplitsHole(int at) => _holes.Any(h => h.Start < at && at < h.End);
+
+    private int Start(int at) => at < _from.Count ? _from[at].Start : _end;
+
+    private Edit Translate(Edit edit)
+    {
+        var start = Start(edit.Start);
+        var end = edit.End > edit.Start ? _from[edit.End - 1].End : start;
+        var pieces = edit.Pieces.Select(piece => piece switch
+        {
+            Insert insert => new Insert(_escape(insert.Text)),
+            Move move => new Move(_from[move.Start].Start, _from[move.End - 1].End),
+            _ => piece
+        });
+        return edit with { Start = start, End = end, Pieces = [.. pieces] };
+    }
+}
