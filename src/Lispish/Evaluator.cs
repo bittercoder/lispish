@@ -425,5 +425,5 @@ public sealed partial class Evaluator
     };
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
-    public static bool IsTruthy(SExprBase value) => value.IsTruthy;
+    public static bool IsTruthy(SExprBase value) => value?.IsTruthy ?? true;
 }

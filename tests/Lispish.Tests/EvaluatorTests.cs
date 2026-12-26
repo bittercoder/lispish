@@ -246,6 +246,8 @@ public class IfTests
         Assert.False(Evaluator.IsTruthy(BooleanValue.False));
         Assert.True(Evaluator.IsTruthy(BooleanValue.True));
         Assert.True(Evaluator.IsTruthy(new IntValue(0)));
+        // A host's code can give null, which is neither nil nor false.
+        Assert.True(Evaluator.IsTruthy(null!));
     }
 }
 
