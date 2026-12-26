@@ -31,27 +31,19 @@ public sealed partial class Evaluator
 
     private void UseExtension(PackageLibrary library, string typeName)
     {
-        if (_packageExtensions.TryGetValue(typeName, out var refused))
+        if (!_packageExtensions.TryGetValue(typeName, out var refused))
         {
-            // Asked for again, it is no more usable than it was.
-            if (refused is not null) throw refused;
-            return;
+            // Set before it registers, which may itself ask for packages.
+            _packageExtensions[typeName] = null;
+            refused = _packageExtensions[typeName] = Register(library, typeName);
         }
 
-        // Set before it registers, which may itself ask for packages.
-        _packageExtensions[typeName] = null;
-        try
-        {
-            Make(library, typeName);
-        }
-        catch (PackageException e)
-        {
-            _packageExtensions[typeName] = e;
-            throw;
-        }
+        // Asked for again, it is no more usable than it was.
+        if (refused is not null) throw refused;
     }
 
-    private void Make(PackageLibrary library, string typeName)
+    // Why the extension cannot be used, or null if it has been.
+    private PackageException? Register(PackageLibrary library, string typeName)
     {
         var type = Type.GetType(typeName, throwOnError: false);
         // The class without its namespace, which the package's name says enough of.
@@ -59,7 +51,7 @@ public sealed partial class Evaluator
         var author = $"Ask for another version of {library.Id}, or ask its author to put this right.";
         if (type is null || !typeof(ILispishExtension).IsAssignableFrom(type)
             || type.GetConstructor(Type.EmptyTypes) is null)
-            throw new PackageException(
+            return new PackageException(
                 $"{library.Named} names {shown} as an extension, which is not a class that implements ILispishExtension "
                 + "and has a public constructor that takes nothing")
             {
@@ -76,10 +68,9 @@ public sealed partial class Evaluator
             failed = e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner : e;
         }
 
-        if (failed is null) return;
-        // Thrown outside the catch, so that this is where it is seen to be raised from.
+        if (failed is null) return null;
         var said = failed is EvalException own ? own.Detail : failed.Message;
-        throw new PackageException($"the extension {shown} of {library.Named} could not be used: {said}", failed)
+        return new PackageException($"the extension {shown} of {library.Named} could not be used: {said}", failed)
         {
             Hint = author
         };
