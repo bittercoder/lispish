@@ -1,15 +1,15 @@
 namespace Lispish;
 
 /// <summary>
-/// (defrecord name (field...)).
+/// (defrecord name [field...]).
 /// </summary>
 internal sealed class DefrecordForm() : DefinitionForm("defrecord")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).")
+    protected override Evaluator.SpecialForm Describe() => new("(defrecord name [field...])", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).")
     {
-        Example = "(defrecord book (title author))",
+        Example = "(defrecord book [title author])",
         WrittenParts = ["name", "field", "fields"],
-        Fits = static f => f.Length == 3 && f[1] is Symbol && f[2] is List,
+        Fits = static f => f.Length == 3 && f[1] is Symbol && f[2] is List or VectorValue,
         Parts = [FormPart.Defines("name", DefinitionKind.Record), FormPart.Data("list of fields")]
     };
 

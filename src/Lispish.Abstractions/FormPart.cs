@@ -166,7 +166,8 @@ public sealed record FormPart
     internal bool PassesOnBinds { get; init; }
 
     // Whether it is a group or a list of names that are bound, so may be written as a vector.
-    internal bool IsBindingList => PassesOnBinds || Special == PartSpecial.NameList;
+    internal bool IsBindingList =>
+        PassesOnBinds || Special == PartSpecial.NameList || Role == PartRole.Binds && Parts is not null;
 
     // For the name in (let (name value) ...), which the value does not see, unless it is a function.
     internal bool BoundAfterNext { get; init; }

@@ -4,7 +4,7 @@ using System.Reflection;
 
 namespace Lispish;
 
-// (defexception Name [:base Type] (field...)) makes a .NET exception class, which Name stands for in the current scope.
+// (defexception Name [:base Type] [field...]) makes a .NET exception class, which Name stands for in the current scope.
 // A field is a name, which holds any object, or (name Type).
 public sealed partial class Evaluator
 {
@@ -16,10 +16,10 @@ public sealed partial class Evaluator
 
     internal Symbol EvalDefexception(List form, Environment env)
     {
-        const string usage = "defexception expects (defexception Name [:base Type] (field...))";
+        const string usage = "defexception expects (defexception Name [:base Type] [field...])";
         var hasBase = form.Count == 5 && form[2] is KeywordValue { Name: "base" };
         if (!hasBase && form.Count != 3 || form[1] is not Symbol { Package: null } name
-            || form[form.Count - 1] is not (List or NilValue))
+            || form[form.Count - 1] is not (List or VectorValue or NilValue))
             throw Misshapen(usage, form);
 
         var baseType = typeof(Exception);
@@ -44,7 +44,7 @@ public sealed partial class Evaluator
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name);
 
         var fields = new System.Collections.Generic.List<(string Name, Type Type)>();
-        foreach (var field in form[form.Count - 1] as List ?? List.Empty)
+        foreach (var field in BindingList.Of(form[form.Count - 1]) ?? List.Empty)
         {
             var (written, typeName) = field switch
             {

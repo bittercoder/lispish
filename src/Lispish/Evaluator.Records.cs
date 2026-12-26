@@ -5,12 +5,12 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // (defrecord name (field...)) binds a constructor (name), a predicate (name?) and an accessor for each field
+    // (defrecord name [field...]) binds a constructor (name), a predicate (name?) and an accessor for each field
     // (name-field) in the current scope.
     internal Symbol EvalDefrecord(List form, Environment env)
     {
-        if (form.Count != 3 || form[2] is not List fieldList)
-            throw BadForm("defrecord expects (defrecord name (field...))", form, env,
+        if (form.Count != 3 || BindingList.Of(form[2]) is not { } fieldList)
+            throw BadForm("defrecord expects (defrecord name [field...])", form, env,
                 form.Count == 3 ? form[2] : null, form.Count == 3 ? "this is not a list of fields" : null);
         if (form[1] is not Symbol { Package: null } name)
             throw Misshapen($"defrecord: expected a symbol to name the record, got {form[1].ToSyntax()}", form,

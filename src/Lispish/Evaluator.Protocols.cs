@@ -31,11 +31,11 @@ public sealed partial class Evaluator
         return protocol.Functions.All(function => function.HasMethodFor(type));
     }
 
-    // (defprotocol name (function (parameter...))...) declares a generic function for each signature.
+    // (defprotocol name (function [parameter...])...) declares a generic function for each signature.
     internal static Symbol EvalDefprotocol(List form, Environment env)
     {
         if (form.Count < 2)
-            throw Misshapen("defprotocol expects (defprotocol name (function (parameter...))...)", form);
+            throw Misshapen("defprotocol expects (defprotocol name (function [parameter...])...)", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defprotocol: expected a symbol to name the protocol, got {form[1].ToSyntax()}", form[1].Position);
@@ -51,9 +51,9 @@ public sealed partial class Evaluator
         {
             if (signature is not List { Count: 2 or 3 } pair
                 || pair.Count == 3 && pair[2] is not StringValue
-                || pair[0] is not Symbol { Package: null } function || pair[1] is not List parameters)
+                || pair[0] is not Symbol { Package: null } function || BindingList.Of(pair[1]) is not { } parameters)
                 throw new EvalException(
-                    $"defprotocol: expected (function (parameter...)), got {signature.ToSyntax()}",
+                    $"defprotocol: expected (function [parameter...]), got {signature.ToSyntax()}",
                     signature.Position);
             if (parameters.IsEmpty)
                 throw new EvalException(
@@ -79,12 +79,12 @@ public sealed partial class Evaluator
         return name;
     }
 
-    // (extend type protocol (function (parameter...) body...)...) adds a method to every function of the protocol,
+    // (extend type protocol (function [parameter...] body...)...) adds a method to every function of the protocol,
     // specialised on the first parameter. Nothing is added unless all of them are right.
     internal SExprBase EvalExtend(List form, Environment env)
     {
         if (form.Count < 3)
-            throw Misshapen("extend expects (extend type protocol (function (parameter...) body...)...)", form);
+            throw Misshapen("extend expects (extend type protocol (function [parameter...] body...)...)", form);
 
         var type = LookupType(form[1], env, "extend");
         if (Eval(form[2], env) is not ProtocolValue protocol)
@@ -95,9 +95,9 @@ public sealed partial class Evaluator
         foreach (var clause in form.Rest.Rest.Rest)
         {
             if (clause is not List { Count: >= 3 } method
-                || method[0] is not Symbol { Package: null } name || method[1] is not List parameters)
+                || method[0] is not Symbol { Package: null } name || BindingList.Of(method[1]) is not { } parameters)
                 throw new EvalException(
-                    $"extend: expected (function (parameter...) body...), got {clause.ToSyntax()}", clause.Position);
+                    $"extend: expected (function [parameter...] body...), got {clause.ToSyntax()}", clause.Position);
 
             var function = protocol.Functions.FirstOrDefault(f => f.Name == name.Name)
                 ?? throw new EvalException(

@@ -4,11 +4,11 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // (defgeneric name (parameter...) ["doc"]) binds a generic function with no methods in the current scope.
+    // (defgeneric name [parameter...] ["doc"]) binds a generic function with no methods in the current scope.
     internal static Symbol EvalDefgeneric(List form, Environment env)
     {
-        if (form.Count is not (3 or 4) || form[2] is not List parameters || form.Count == 4 && form[3] is not StringValue)
-            throw Misshapen("defgeneric expects (defgeneric name (parameter...) [\"doc\"])", form);
+        if (form.Count is not (3 or 4) || BindingList.Of(form[2]) is not { } parameters || form.Count == 4 && form[3] is not StringValue)
+            throw Misshapen("defgeneric expects (defgeneric name [parameter...] [\"doc\"])", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defgeneric: expected a symbol to name the function, got {form[1].ToSyntax()}", form[1].Position);
@@ -20,11 +20,11 @@ public sealed partial class Evaluator
         return name;
     }
 
-    // (defmethod name (parameter...) body...), where a parameter is a name, or (name type) to specialise it.
+    // (defmethod name [parameter...] body...), where a parameter is a name, or (name type) to specialise it.
     internal static Symbol EvalDefmethod(List form, Environment env)
     {
-        if (form.Count < 4 || form[2] is not List parameters)
-            throw Misshapen("defmethod expects (defmethod name (parameter...) body...)", form);
+        if (form.Count < 4 || BindingList.Of(form[2]) is not { } parameters)
+            throw Misshapen("defmethod expects (defmethod name [parameter...] body...)", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defmethod: expected the name of a generic function, got {form[1].ToSyntax()}", form[1].Position);
