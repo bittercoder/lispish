@@ -47,16 +47,22 @@ internal static class Check
     /// <summary>Looks at what <see cref="Run"/> would, and shows what it finds.</summary>
     /// <param name="libraries">Whether to judge the <c>.csproj</c> of a library, which says what of the folder above it
     /// does.</param>
+    /// <param name="built">The library that the folder holds, where it has been built already.</param>
     public static Found Look(
-        string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null, bool libraries = true)
+        string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null, bool libraries = true,
+        Library.Opened? built = null)
     {
         // It is given the packages' extensions, so that what they add is known.
         var evaluator = (make ?? (() => new Evaluator()))();
         var (folder, files, alone, project) = Files(path, evaluator);
+        built ??= project is null ? OpenedAt(alone ? Path.GetDirectoryName(files[0])! : folder, alone) : null;
+        built?.Give(evaluator);
         int wrong = 0, doubtful = 0, deprecated = 0;
         var said = new List<(string, string)>();
         var server = LanguageServer.Server.ForCheck(
-            () => evaluator, project is null ? null : LanguageServer.ProjectLibraries.Loaded(project));
+            () => evaluator,
+            project is not null ? LanguageServer.ProjectLibraries.Loaded(project)
+            : built is not null ? LanguageServer.ProjectLibraries.Loaded(built.Ids) : null);
         if (alone) server.Reach(files[0]);
         else server.Folder(folder);
         foreach (var file in files)
@@ -94,6 +100,13 @@ internal static class Check
             }
 
         return new Found(files.Count, wrong, doubtful, deprecated, said);
+    }
+
+    // The library that what is checked is in, built where only that tells what names there are.
+    private static Library.Opened? OpenedAt(string folder, bool alone)
+    {
+        var library = alone ? Library.Above(folder, "check") : Library.Find(folder, "check");
+        return library is { HasReferences: true } ? library.Open("check") : null;
     }
 
     // What to check, and the folder that names are shown from. A project is read, held to its version of Lispish and has

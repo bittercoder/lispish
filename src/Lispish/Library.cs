@@ -44,6 +44,13 @@ internal sealed partial class Library
         return null;
     }
 
+    /// <summary>
+    /// Whether it refers to anything, such as another library or what C# extends Lispish with, so that its sources can use
+    /// names that only building it tells.
+    /// </summary>
+    public bool HasReferences =>
+        XDocument.Load(Csproj).Descendants().Any(x => x.Name.LocalName == "PackageReference");
+
     private static string[] Projects(string folder) =>
         [.. Directory.GetFiles(folder, "*.csproj").Order(StringComparer.Ordinal)];
 

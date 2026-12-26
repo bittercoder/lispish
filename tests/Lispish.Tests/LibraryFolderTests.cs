@@ -66,6 +66,7 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
         File.WriteAllText(csproj, File.ReadAllText(csproj).Replace("net10.0", Framework));
 
         Assert.Equal((0, passed, ""), feed.Lispish(name, ["test"]));
+        Assert.Equal((0, "Checked 2 files: no problems.", ""), feed.Lispish(name, ["check"]));
     }
 
     [PackageFact]
