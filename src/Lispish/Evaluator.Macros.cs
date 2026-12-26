@@ -118,7 +118,7 @@ public sealed partial class Evaluator
 
         var items = list.ToArray();
         if (Meaning(list.First, env, bound) is { } form)
-            ExpandParts(items, FormNode.Of(list, form).Parts, env, ref bound, bound, depth);
+            ExpandParts(items, PartWalk.Of(list, form), env, ref bound, bound, depth);
         else
             for (var i = 0; i < items.Length; i++) items[i] = ExpandAll(items[i], env, bound, depth + 1);
         return Rewritten(list, items);
@@ -136,29 +136,27 @@ public sealed partial class Evaluator
 
     // Expands each item as the part it is. What a part binds is bound for those after it. outer is what is bound where
     // the form is written, which a value evaluated before the form is run sees.
-    private void ExpandParts(SExprBase[] items, PartNode[] parts, Environment env,
+    private void ExpandParts(SExprBase[] items, PartWalk parts, Environment env,
         ref ImmutableHashSet<string> bound, ImmutableHashSet<string> outer, int depth)
     {
         foreach (var node in parts)
         {
-            var (i, part, name) = (node.Index, node.Part, node.NameBoundAfter);
-            if (part.BoundAfterNext) continue;
-
+            var (i, item, part, name) = node;
             // As when it runs, only a function sees the name it is being bound to, to call itself.
-            if (name is not null && MakesFunction(items[i], env, bound)) bound = bound.Union(NamesIn(name));
+            if (name is not null && MakesFunction(item, env, bound)) bound = bound.Union(NamesIn(name));
             if (part is { Role: PartRole.Value, ByForm: false, Parts: null })
-                items[i] = ExpandAll(items[i], env, outer, depth + 1);
+                items[i] = ExpandAll(item, env, outer, depth + 1);
             else
                 items[i] = ExpandPart(node, env, ref bound, outer, depth);
             if (name is not null) bound = bound.Union(NamesIn(name));
         }
     }
 
-    private SExprBase ExpandPart(PartNode node, Environment env, ref ImmutableHashSet<string> bound,
+    private SExprBase ExpandPart(PartItem node, Environment env, ref ImmutableHashSet<string> bound,
         ImmutableHashSet<string> outer, int depth)
     {
         var (item, part) = (node.Code, node.Part);
-        if (node.Members is { } parts)
+        if (node.TryGroup(out var parts))
         {
             var group = (List)item;
             var members = group.ToArray();

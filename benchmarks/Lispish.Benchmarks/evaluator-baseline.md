@@ -177,9 +177,8 @@ Per program.
 
 Recorded on 2026-12-26, against `67974c7e`.
 
-`FormNode` matches a form's items against its parts, and macro expansion and the `await` paths read it. `Eval` and the
-forms still run from lists. Running both from a tree that can be executed was put off to the speed stage (S2), where a
-gain in speed can pay for what it allocates.
+`Eval` and the forms run from lists. Running them, and async code, from a tree that can be executed was put off to the
+speed stage (S2), where a gain in speed can pay for what it allocates.
 
 What was measured is the least such a tree could cost: each head symbol held a two-field node for its list, and `Eval`
 ran the form through it. The node had no child nodes. It was not committed.
@@ -202,6 +201,6 @@ ran the form through it. The node had no child nodes. It was not committed.
 - Where a tree might gain: a cached macro call looks up two weak tables (`when-macro` is well over twice the time of
   `if` above). This has not been tried.
 
-`FormNode` itself costs about 440 B more on a cold expansion of `dotimes`, which asks `awaits?`, once for each call
-site. Other allocations and the size of a suspended process did not change.
-
+A tree that only describes a form's parts, kept for each list, was also tried. No async row ran faster for it, and a
+cold expansion of `dotimes`, which asks `awaits?`, allocated about 440 B more. It was dropped for `PartWalk`, which
+allocates nothing (see `src/Lispish/Forms/README.md`).
