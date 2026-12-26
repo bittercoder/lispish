@@ -19,7 +19,10 @@ public class ParseException(string message, int line, int column)
     /// <summary>The text that did not parse, when what threw this kept it.</summary>
     internal SourceText? Code { get; set; }
 
-    public Diagnostic Diagnostic => ParseDiagnostics.Describe(this);
+    /// <summary>The reader that could not read it, if not the Lispish one.</summary>
+    internal ILispReader? Reader { get; set; }
+
+    public Diagnostic Diagnostic => (Reader ?? Readers.Lispish).Describe(this);
 }
 
 /// <summary>
@@ -49,72 +52,23 @@ public class ParseException(string message, int line, int column)
 public static partial class Parser
 {
     /// <summary>Parses exactly one expression; anything other than trailing whitespace/comments is an error.</summary>
-    public static SExprBase Parse(string text)
-    {
-        var stack = RentStack();
-        try
-        {
-            var reader = new Reader(text, stack);
-            reader.SkipTrivia();
-            if (reader.AtEnd) throw reader.Error("Expected an expression but found end of input");
-            var result = reader.ReadExpr();
-            reader.SkipTrivia();
-            if (!reader.AtEnd) throw reader.Error("Unexpected input after expression");
-            return result;
-        }
-        finally
-        {
-            ReturnStack(stack);
-        }
-    }
+    public static SExprBase Parse(string text) => Readers.Lispish.ReadOne(text);
 
-    /// <summary>Parses zero or more top-level expressions.</summary>
+    /// <summary>
+    /// Parses zero or more top-level expressions. A top-level require of a module that brings its own reader, such as
+    /// lispish.common-lisp, changes how what follows it is read.
+    /// </summary>
     public static IReadOnlyList<SExprBase> ParseAll(string text) => ParseAll(text, 0, 0);
 
     // The positions say which file or entry the text is, as SourceStore numbers them.
-    internal static IReadOnlyList<SExprBase> ParseAll(string text, int file, int entry)
-    {
-        var stack = RentStack();
-        try
-        {
-            var reader = new Reader(text, stack) { File = file, Entry = entry };
-            var results = new List<SExprBase>();
-            reader.SkipTrivia();
-            while (!reader.AtEnd)
-            {
-                results.Add(reader.ReadExpr());
-                reader.SkipTrivia();
-            }
-            return results;
-        }
-        finally
-        {
-            ReturnStack(stack);
-        }
-    }
+    internal static IReadOnlyList<SExprBase> ParseAll(string text, int file, int entry) =>
+        SourceReading.ReadAll(text, file, entry).Forms;
 
     /// <summary>
     /// Where the expression starting at an index ends, or null if there is none to read there. The parser records only
     /// where each starts.
     /// </summary>
-    internal static int? EndOfExpression(string text, int start)
-    {
-        if (start >= text.Length || char.IsWhiteSpace(text[start])) return null;
-        var stack = RentStack();
-        try
-        {
-            var reader = new Reader(text, stack);
-            return reader.EndOfExpression(start);
-        }
-        catch (ParseException)
-        {
-            return null;
-        }
-        finally
-        {
-            ReturnStack(stack);
-        }
-    }
+    internal static int? EndOfExpression(string text, int start) => SourceReading.At(text, start).EndOfExpression(text, start);
 
     // A per-thread scratch stack of in-progress list children, so building a list needs no temporary collection.
     [ThreadStatic] private static List<SExprBase>? t_stack;
@@ -203,13 +157,13 @@ public static partial class Parser
         return true;
     }
 
-    private ref struct Reader(string text, List<SExprBase> stack)
+    private ref struct Cursor(string text, List<SExprBase> stack, Dialect dialect, TextPoint start)
     {
         private readonly ReadOnlySpan<char> _text = text;
         private readonly List<SExprBase> _stack = stack;
-        private int _pos;
-        private int _line = 1;
-        private int _column = 1;
+        private int _pos = start.Offset;
+        private int _line = start.Line;
+        private int _column = start.Column;
         private int _nesting;
 
         // Far past what anyone writes, and little enough to be read and evaluated on a host's own threads.
@@ -221,6 +175,8 @@ public static partial class Parser
         public readonly bool AtEnd => _pos >= _text.Length;
 
         public readonly int Offset => _pos;
+
+        public readonly TextPoint Point => new(_pos, _line, _column);
 
         private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
 
@@ -329,7 +285,8 @@ public static partial class Parser
                 case ']': throw Error("Unexpected ']'");
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
-                case '\'' or '`' or ',' or '~' or '@': return ReadQuoted();
+                case '\'' or '`' or ',': return ReadQuoted();
+                case '~' or '@' when dialect == Dialect.Lispish: return ReadQuoted();
                 case '\\': return ReadCharacter(prefix: 1);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter(prefix: 2);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();

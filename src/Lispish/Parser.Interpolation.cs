@@ -110,7 +110,7 @@ public static partial class Parser
         var stack = RentStack();
         try
         {
-            var reader = new Reader(text[at..], stack);
+            var reader = new Cursor(text[at..], stack, Dialect.Lispish, TextPoint.Start);
             var result = reader.ReadExpr();
             at += reader.Offset;
             return WithoutPositions(result);

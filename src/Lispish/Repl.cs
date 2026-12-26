@@ -70,7 +70,7 @@ public static class Repl
             {
                 output.WriteLine();
                 // What was never finished is told of, as it would be in a file.
-                if (pending.Length > 0) Unfinished(output, color, pending);
+                if (pending.Length > 0) Unfinished(output, color, pending, evaluator.ReplReader);
                 return;
             }
 
@@ -139,7 +139,9 @@ public static class Repl
             IReadOnlyList<SExprBase> expressions;
             try
             {
-                expressions = SourceStore.Parse(text);
+                var reader = evaluator.ReplReader;
+                expressions = SourceStore.Parse(text, null, ref reader);
+                evaluator.ReplReader = reader;
             }
             catch (ParseException e) when (IsIncomplete(e))
             {
@@ -222,11 +224,11 @@ public static class Repl
         return null;
     }
 
-    private static void Unfinished(TextWriter output, bool color, string text)
+    private static void Unfinished(TextWriter output, bool color, string text, ILispReader reader)
     {
         try
         {
-            SourceStore.Parse(text);
+            SourceStore.Parse(text, null, ref reader);
         }
         catch (ParseException e)
         {
@@ -306,11 +308,13 @@ public static class Repl
     }
 
     /// <summary>Whether the text stops inside a list, map, set or string, so that more of it is to come.</summary>
-    public static bool IsIncomplete(string text)
+    public static bool IsIncomplete(string text) => IsIncomplete(text, Readers.Lispish);
+
+    internal static bool IsIncomplete(string text, ILispReader reader)
     {
         try
         {
-            Parser.ParseAll(text); // not SourceStore.Parse, which would keep the text of every Enter pressed
+            SourceReading.ReadAll(text, start: reader); // not SourceStore.Parse, which would keep the text of every Enter pressed
             return false;
         }
         catch (ParseException e)
@@ -319,6 +323,5 @@ public static class Repl
         }
     }
 
-    internal static bool IsIncomplete(ParseException e) =>
-        e.Message.StartsWith("Unterminated", StringComparison.Ordinal);
+    internal static bool IsIncomplete(ParseException e) => (e.Reader ?? Readers.Lispish).IsIncomplete(e);
 }

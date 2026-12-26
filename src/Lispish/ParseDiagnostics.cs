@@ -51,7 +51,7 @@ internal static class ParseDiagnostics
                 [.. repair.Edits.Select(e => new Edit(PositionOf(text, e.At), e.Length, e.Text))], repair.Confidence);
             try
             {
-                Parser.ParseAll(Fix.Apply(text, fix.Edits));
+                SourceReading.ReadAll(Fix.Apply(text, fix.Edits), start: SourceReading.StartOf(text));
                 return [fix];
             }
             catch (ParseException)

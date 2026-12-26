@@ -84,6 +84,9 @@ public sealed partial class Evaluator
     // Where the REPL's input is evaluated, if it has entered a module instead of working at the top level.
     private Environment? _replScope;
 
+    // What the REPL reads its next entry with, as an earlier one may have required a module that brings a reader.
+    internal ILispReader ReplReader { get; set; } = Readers.Lispish;
+
     /// <summary>Evaluates what follows inside a loaded module, as if typed in its file. Without a name, goes back out.</summary>
     public void EnterModule(string? name)
     {

@@ -67,7 +67,7 @@ static void Run()
         document: (name, text) => completer.Documentation(name, text),
         signature: (text, cursor) => signatures.At(text, cursor),
         parinfer: System.Environment.GetEnvironmentVariable("LISPISH_PARINFER") != "off",
-        incomplete: Repl.IsIncomplete, continuation: Repl.ContinuationPrompt)
+        incomplete: text => Repl.IsIncomplete(text, evaluator.ReplReader), continuation: Repl.ContinuationPrompt)
     {
         Forms = () => evaluator.EditingForms
     };
