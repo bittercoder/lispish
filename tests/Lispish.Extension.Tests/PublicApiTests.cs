@@ -9,7 +9,7 @@ public class PublicApiTests
     [Fact]
     public void ThePublicSurfaceOfAbstractionsIsAsRecorded()
     {
-        var file = Path.Combine(Root(), "tests", "Lispish.Extension.Tests", "Abstractions.PublicApi.txt");
+        var file = Path.Combine(ExtensionDocsTests.Root(), "tests", "Lispish.Extension.Tests", "Abstractions.PublicApi.txt");
         var now = Surface.Of(typeof(SExprBase).Assembly);
         if (System.Environment.GetEnvironmentVariable("LISPISH_API") == "record")
             File.WriteAllLines(file, now);
@@ -38,14 +38,6 @@ public class PublicApiTests
         Assert.Contains("Lispish.SExprBase: property public Position : Lispish.SourcePosition { get; init; }", surface);
         // Internal members are left out.
         Assert.DoesNotContain(surface, line => line.Contains("MayBeSequence"));
-    }
-
-    private static string Root()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Lispish.slnx")))
-            directory = directory.Parent;
-        return directory!.FullName;
     }
 
     // Sorted, so that the file does not depend on the order reflection returns members.
