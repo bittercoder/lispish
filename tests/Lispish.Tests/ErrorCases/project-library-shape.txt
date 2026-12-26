@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ app.lsp:2:12
+  │
+2 │ (with-name "x" 1)
+  │            ^^^ this is not a name
+
+with-name is written:
+
+    (with-name name value [body...])

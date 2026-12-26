@@ -53,7 +53,8 @@ public sealed partial class Evaluator
     {
         if (!_packageExtensions.Add(typeName)) return;
         var type = Type.GetType(typeName, throwOnError: false);
-        var shown = typeName.Split(',')[0];
+        // The class without its namespace, which the package's name says enough of.
+        var shown = typeName.Split(',')[0].Split('.', '+')[^1];
         var author = $"Ask for another version of {library.Id}, or ask its author to put this right.";
         if (type is null || !typeof(ILispishExtension).IsAssignableFrom(type)
             || type.GetConstructor(Type.EmptyTypes) is null)
@@ -64,27 +65,37 @@ public sealed partial class Evaluator
                 Hint = author
             };
 
+        ILispishExtension? extension = null;
+        Exception? failed = null;
         try
         {
-            var extension = (ILispishExtension)Activator.CreateInstance(type)!;
-            if (extension.Name == "lispish" || Libraries.IsReserved(extension.Name ?? ""))
-                throw new PackageException(
-                    $"{library.Named} has an extension named {extension.Name}, and lispish. names are reserved for Lispish")
-                {
-                    Hint = author
-                };
-            Use(extension);
+            extension = (ILispishExtension)Activator.CreateInstance(type)!;
+            if (!IsReservedExtension(extension.Name)) Use(extension);
         }
-        catch (Exception e) when (e is not PackageException)
+        catch (Exception e)
         {
-            var cause = e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner : e;
-            var said = cause is EvalException own ? own.Detail : cause.Message;
-            throw new PackageException($"the extension {shown} of {library.Named} could not be used: {said}", cause)
+            failed = e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner : e;
+        }
+
+        // Thrown outside the catch, so that this is where each is seen to be raised from.
+        if (failed is not null)
+        {
+            var said = failed is EvalException own ? own.Detail : failed.Message;
+            throw new PackageException($"the extension {shown} of {library.Named} could not be used: {said}", failed)
             {
                 Hint = author
             };
         }
+
+        if (IsReservedExtension(extension!.Name))
+            throw new PackageException(
+                $"{library.Named} has an extension named {extension.Name}, and lispish. names are reserved for Lispish")
+            {
+                Hint = author
+            };
     }
+
+    private static bool IsReservedExtension(string? name) => name == "lispish" || Libraries.IsReserved(name ?? "");
 
     /// <summary>The names of the modules that the program's packages give it.</summary>
     internal IEnumerable<string> PackageModuleNames => _packages.Direct.Values.SelectMany(l => l.Modules);

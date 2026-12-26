@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Failing" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the extension FailingExtension of Acme.Failing 1.0.0 could not be used: the extension acme.failing: car is defined already, so give the function another name
+
+Ask for another version of Acme.Failing, or ask its author to put this right.

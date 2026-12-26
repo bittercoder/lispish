@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Path" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Path 1.0.0 has a file named lispish/acme/../a.lsp, which is not a path
+
+Ask for another version of Acme.Path, or ask its author to put this right.

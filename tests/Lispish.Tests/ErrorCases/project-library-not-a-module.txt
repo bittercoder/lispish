@@ -1,0 +1,7 @@
+error: Wrong module name in a package
+  ┌─ package:Acme.Bare/1.0.0/acme/bare.lsp:1:1
+  │
+1 │ (define x 1)
+  │ ^ the file acme/bare.lsp of the package Acme.Bare is not a module
+
+The file has to start (module acme.bare (export ...)). Ask the author of Acme.Bare to put this right.

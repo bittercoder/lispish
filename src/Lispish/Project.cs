@@ -112,14 +112,19 @@ internal sealed record Project(
     public void GivePackagesTo(Evaluator evaluator)
     {
         if (Packages.Count == 0) return;
+        PackageException failed;
         try
         {
             evaluator.ReferencePackages([.. Listed.Select(p => p.Id)]);
+            return;
         }
         catch (PackageException e)
         {
-            throw Refused(e, e.Reason, e.Hint);
+            failed = e;
         }
+
+        // Thrown outside the catch, so that this is where it is seen to be raised from.
+        throw Refused(failed, failed.Reason, failed.Hint);
     }
 
     private EvalException Refused(PackageException cause, string reason, string? hint) =>

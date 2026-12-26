@@ -147,10 +147,15 @@ internal sealed class RequireForm() : WaitingForm("require")
         }
 
         var package = PackagePath.Split(folder).Id;
-        throw new EvalException(
-            module is null
-                ? $"require: the package {package} has no file {path}"
-                : $"require: neither the package {package} nor one it depends on has the module {module}", at);
+        var (title, reason, hint) = module is null
+            ? ("File not in the package", $"the package {package} has no file {path}",
+                $"Ask the author of {package} to embed the file, or to correct the path.")
+            : ("Module not in the package", $"neither the package {package} nor one it depends on has {module}",
+                $"Ask the author of {package} to embed it, or to depend on the package that has it.");
+        throw new EvalException($"require: {reason}", at)
+        {
+            Explain = where => new Diagnostic(title) { Primary = new Label(where, reason), Hint = hint }
+        };
     }
 
     // Gives the names that were asked for, from the module that was required.

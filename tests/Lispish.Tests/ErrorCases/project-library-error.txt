@@ -1,0 +1,17 @@
+error: Type mismatch
+  ┌─ package:Acme.Sum/1.0.0/acme/sum.lsp:3:22
+  │
+3 │   (+ (count numbers) (first (rest numbers))))
+  │                      ^^^^^^^^^^^^^^^^^^^^^^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "two"
+
+Called from:
+
+    app.lsp:2:1, calling total

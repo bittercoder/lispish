@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Plain" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Plain 1.0.0 names NotAnExtension as an extension, which is not a class that implements ILispishExtension and has a public constructor that takes nothing
+
+Ask for another version of Acme.Plain, or ask its author to put this right.

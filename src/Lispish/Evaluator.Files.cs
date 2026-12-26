@@ -285,10 +285,8 @@ public sealed partial class Evaluator
     private static string ReadSource(string path, string name, SourcePosition at)
     {
         if (Libraries.IsLibrary(path)) return Libraries.Read(path);
-        if (PackagePath.Is(path))
-            return PackagePath.Read(path)
-                ?? throw new EvalException($"{name}: there is no {PackagePath.Split(path).File} in the package "
-                    + PackagePath.Split(path).Id, at);
+        // require has seen that the package has the file.
+        if (PackagePath.Is(path)) return PackagePath.Read(path)!;
         if (!File.Exists(path)) throw new EvalException($"{name}: file not found: {path}", at);
         try
         {

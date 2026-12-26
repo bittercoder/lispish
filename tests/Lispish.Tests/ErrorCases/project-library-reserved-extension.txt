@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Taker" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Taker 1.0.0 has an extension named lispish.mine, and lispish. names are reserved for Lispish
+
+Ask for another version of Acme.Taker, or ask its author to put this right.
