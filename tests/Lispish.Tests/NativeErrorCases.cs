@@ -11,4 +11,6 @@ public static partial class ErrorCaseRunner
         evaluator.DefineForm(OtherForms.WithAll);
         evaluator.DefineForm(OtherForms.TwiceOver);
     }
+
+    static partial void ExtensionsOf(Evaluator evaluator) => evaluator.Use(new Greetings());
 }

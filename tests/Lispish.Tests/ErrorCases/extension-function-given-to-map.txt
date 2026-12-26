@@ -1,0 +1,19 @@
+error: Type mismatch
+  ┌─ extension-function-given-to-map.lsp:1:10
+  │
+1 │ (println (map greet (list "Ada" 5)))
+  │          ^^^^^^^^^^^^^^^^^^^^^^^^^^ greet is given an Integer in this
+
+The greet function expects this argument to be of this type:
+
+    a String
+
+But it was given this value:
+
+    5
+
+Give the name in quotes, as in (greet "Ada").
+
+Called from:
+
+    extension-function-given-to-map.lsp:1:1, calling println

@@ -160,6 +160,7 @@ public static partial class ErrorCaseRunner
             using var evaluator = new Evaluator();
             // The forms that an extension has given, written with the public surface alone.
             if (@case.Name.StartsWith("native-", StringComparison.Ordinal)) NativeFormsOf(evaluator);
+            if (@case.Name.StartsWith("extension-", StringComparison.Ordinal)) ExtensionsOf(evaluator);
             // A function that a host has given, which throws what .NET might.
             evaluator.Define("host-fails", _ => throw new InvalidOperationException("the number is taken"));
             // As the defaults write them to standard error.
@@ -239,6 +240,7 @@ public static partial class ErrorCaseRunner
 
     // Lispish.Duck.Tests compiles this file too, and has no native forms.
     static partial void NativeFormsOf(Evaluator evaluator);
+    static partial void ExtensionsOf(Evaluator evaluator);
 
     // What a case is run with, by its name. It is chosen here rather than in what is run, so that a program has the
     // same stack to run in whatever commands there are: how deep one gets before it runs out decides what it says.

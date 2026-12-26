@@ -166,7 +166,10 @@ public class EvalException(string message, SourcePosition position, Exception? c
         ArgumentOutOfRangeException.ThrowIfNegative(argument);
         ArgumentNullException.ThrowIfNull(actual);
         return Blaming($"{function}: expected {expected}, got {actual.ToSyntax()}",
-            new Blame(argument, function, expected, actual) { Hint = hint });
+            new Blame(argument, function, expected, actual)
+            {
+                Hint = hint, Unmapped = $"{function} is given {Blame.Describe(actual)} in this"
+            });
     }
 
     /// <summary>The same error, about another of the arguments.</summary>

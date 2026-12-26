@@ -23,9 +23,16 @@ public sealed class Greetings : ILispishExtension, IDisposable
             "f x", "Calls f with a greeting of x.");
         lispish.AsyncFunction("greet-later", async args =>
         {
+            // Refused before the first wait, so the call that was written is shown.
+            var greeting = Greet(args);
+            await Task.Delay(1);
+            return greeting;
+        }, "name [greeting]", "Greets someone, without blocking the thread.");
+        lispish.AsyncFunction("greet-eventually", async args =>
+        {
             await Task.Delay(1);
             return Greet(args);
-        }, "name [greeting]", "Greets someone, without blocking the thread.");
+        }, "name [greeting]", "Greets someone, once it has waited.");
         lispish.Form(OtherForms.DefTwice);
         lispish.Source("greetings.lsp", """
             (define (greet-all names) "Greets each of the names." (map greet names))

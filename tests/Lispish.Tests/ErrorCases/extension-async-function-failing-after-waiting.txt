@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ extension-async-function-failing-after-waiting.lsp:2:3
+  │
+2 │   (await (greet-eventually 5)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ greet is given an Integer in this
+
+The greet function expects this argument to be of this type:
+
+    a String
+
+But it was given this value:
+
+    5
+
+Give the name in quotes, as in (greet "Ada").

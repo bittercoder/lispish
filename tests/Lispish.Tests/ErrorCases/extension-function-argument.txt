@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ extension-function-argument.lsp:1:8
+  │
+1 │ (greet 5)
+  │        ^ this is an Integer
+
+The greet function expects this argument to be of this type:
+
+    a String
+
+But this argument has this value:
+
+    5
+
+Give the name in quotes, as in (greet "Ada").

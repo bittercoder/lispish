@@ -16,6 +16,9 @@ internal sealed partial record Blame(int Argument, string Function, string Expec
 
     public string? Hint { get; init; }
 
+    /// <summary>What to say under the call where the argument itself cannot be underlined, if anything.</summary>
+    public string? Unmapped { get; init; }
+
     /// <summary>
     /// For two arguments that only clash with each other, so that neither is expected: the other one, and what is said
     /// of the two.
@@ -47,7 +50,8 @@ internal sealed partial record Blame(int Argument, string Function, string Expec
         var value = Shown(Actual);
         return new Diagnostic("Type mismatch")
         {
-            Primary = mapped ? new Label(default, $"this is {Describe(Actual)}") : null,
+            Primary = mapped ? new Label(default, $"this is {Describe(Actual)}")
+                : Unmapped is null ? null : new Label(default, Unmapped),
             ExpectedIntro = Every
                 ? $"The {Function} {Sort} expects arguments of this type:"
                 : $"The {Function} {Sort} expects this argument to be of this type:",

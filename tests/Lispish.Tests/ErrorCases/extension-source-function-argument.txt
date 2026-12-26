@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ extension-source-function-argument.lsp:1:1
+  │
+1 │ (println (greet-all (list "Ada" 5)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ greet is given an Integer in this
+
+The greet function expects this argument to be of this type:
+
+    a String
+
+But it was given this value:
+
+    5
+
+Give the name in quotes, as in (greet "Ada").

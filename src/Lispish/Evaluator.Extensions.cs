@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace Lispish;
 
 // What .NET code adds to an evaluator, and keeps as long as the evaluator does.
@@ -74,8 +76,7 @@ public sealed partial class Evaluator : ILispishHost
                     $"the extension {extensions[i].Name} failed as it was disposed of: {e.Message}", e));
             }
 
-        if (failed is [var only]) throw only;
-        if (failed is not null) throw new AggregateException(failed);
+        if (failed is not null) ExceptionDispatchInfo.Throw(failed is [var only] ? only : new AggregateException(failed));
     }
 
     private sealed class Registrar(Evaluator evaluator, string extension) : ILispishRegistrar
@@ -108,7 +109,7 @@ public sealed partial class Evaluator : ILispishHost
             }
             catch (InvalidOperationException e)
             {
-                throw new InvalidOperationException(Prefix(e.Message), e);
+                NativeForms.Refuse(Prefix(e.Message), e);
             }
         }
 
@@ -139,7 +140,32 @@ public sealed partial class Evaluator : ILispishHost
             string name, Func<IReadOnlyList<SExprBase>, Task<SExprBase>> body, string signature, string doc)
         {
             ArgumentNullException.ThrowIfNull(body);
-            Function(name, args => DotNet.ToLispish(body(args)), signature, doc);
+            Function(name, args =>
+            {
+                var task = body(args);
+                NativeForms.Require(task is not null, Prefix("{0} gave no task"), name);
+                // Refused before it first waited: the call is still at hand, and the argument can be underlined.
+                if (task!.IsFaulted && task.Exception!.InnerException is EvalException refused)
+                    ExceptionDispatchInfo.Throw(refused);
+                return DotNet.ToLispish(Explained(task));
+            }, signature, doc);
+        }
+
+        // One refused later has no call to read, but still says what was expected and what was given.
+        private static async Task<SExprBase> Explained(Task<SExprBase> task)
+        {
+            EvalException refused;
+            try
+            {
+                return await task.ConfigureAwait(false);
+            }
+            catch (EvalException e) when (e is { Position.IsKnown: false, Blame: { } blame })
+            {
+                refused = new EvalException(e.Detail, default, e.InnerException) { Explain = _ => blame.Explain(mapped: false) };
+            }
+
+            // Out of the catch, so that the stack says where it was raised.
+            throw refused;
         }
 
         public void Source(string fileName, string text)
@@ -150,14 +176,14 @@ public sealed partial class Evaluator : ILispishHost
             // Its positions are kept but not shown, as those of the core library are.
             var file = SourcePosition.InternEmbedded($"{EmbeddedSources.Scheme}/ext/{extension}/{fileName}", text);
             var failed = Prefix($"{fileName} could not be loaded");
-            System.Collections.Generic.List<SExprBase> forms;
+            System.Collections.Generic.List<SExprBase> forms = null!;
             try
             {
                 forms = [.. Parser.ParseAll(text, file, 0)];
             }
             catch (ParseException e)
             {
-                throw new InvalidOperationException($"{failed}, at line {e.Line}, column {e.Column}: {e.Detail}", e);
+                NativeForms.Refuse($"{failed}, at line {e.Line}, column {e.Column}: {e.Detail}", e);
             }
 
             foreach (var name in Defining.Names(forms))
@@ -172,7 +198,7 @@ public sealed partial class Evaluator : ILispishHost
                 {
                     var written = form.ToSyntax();
                     if (written.Length > 60) written = written[..57] + "...";
-                    throw new InvalidOperationException($"{failed}, in {written}: {e.Detail}", e);
+                    NativeForms.Refuse($"{failed}, in {written}: {e.Detail}", e);
                 }
         }
 

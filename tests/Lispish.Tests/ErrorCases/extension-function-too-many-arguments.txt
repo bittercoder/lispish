@@ -1,0 +1,13 @@
+error: Wrong number of arguments
+  ┌─ extension-function-too-many-arguments.lsp:2:20
+  │
+2 │   (greet name "Hi" "there"))
+  │                    ^^^^^^^ this is one more than greet takes
+
+greet is written:
+
+    (greet name [greeting])
+
+Called from:
+
+    extension-function-too-many-arguments.lsp:3:1, calling welcome

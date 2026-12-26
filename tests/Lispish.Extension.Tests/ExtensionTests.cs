@@ -55,6 +55,37 @@ public class ExtensionTests
         Assert.Throws<ObjectDisposedException>(() => evaluator.Use(new Greetings()));
     }
 
+    private sealed class FailsToClose(string name, List<string> closed) : ILispishExtension, IDisposable
+    {
+        public string Name => name;
+
+        public void Register(ILispishRegistrar lispish)
+        {
+        }
+
+        public void Dispose()
+        {
+            closed.Add(name);
+            throw new IOException("it is stuck");
+        }
+    }
+
+    [Fact]
+    public void EveryExtensionIsDisposedOfTheLastAddedFirstThoughOneFails()
+    {
+        var closed = new List<string>();
+        var evaluator = new Evaluator();
+        evaluator.Use(new FailsToClose("first", closed));
+        var second = evaluator.Use(new Greetings());
+        evaluator.Use(new FailsToClose("third", closed));
+
+        var error = Assert.Throws<AggregateException>(evaluator.Dispose);
+
+        Assert.Equal(["third", "first"], closed);
+        Assert.True(second.Disposed);
+        Assert.Equal("the extension third failed as it was disposed of: it is stuck", error.InnerExceptions[0].Message);
+    }
+
     [Fact]
     public void ASignatureIsWhatHelpAndArityGoBy()
     {
@@ -108,6 +139,28 @@ public class ExtensionTests
 
     private static void Function(ILispishRegistrar lispish, string name) =>
         lispish.Function(name, _ => NilValue.Instance, "", "Does nothing.");
+
+    [Fact]
+    public void WhatIsRefusedBeforeAnAsyncFunctionWaitsUnderlinesTheArgument()
+    {
+        using var evaluator = With(out _);
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(define task (greet-later 5))"));
+
+        Assert.Contains("this is an Integer", DiagnosticRenderer.Render(error));
+    }
+
+    [Fact]
+    public void WhatIsRefusedAfterItHasWaitedStillSaysWhatWasExpected()
+    {
+        using var evaluator = With(out _);
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(await (greet-eventually 5))"));
+
+        var shown = DiagnosticRenderer.Render(error);
+        Assert.Contains("a String", shown);
+        Assert.Contains("Give the name in quotes", shown);
+    }
 
     [Fact]
     public void WhatCannotBeAddedIsRefusedNamingTheExtension()

@@ -292,8 +292,13 @@ internal static class NativeForms
     // run is reported as a fault of the form's, at the form. The message is only made up when something is wrong.
     public static void Require([DoesNotReturnIf(false)] bool right, string otherwise, object? of = null)
     {
-        if (!right) throw new InvalidOperationException(of is null ? otherwise : string.Format(otherwise, of));
+        if (!right) Refuse(of is null ? otherwise : string.Format(otherwise, of));
     }
+
+    // The same, where something else failed first.
+    [DoesNotReturn]
+    public static void Refuse(string message, Exception? cause = null) =>
+        throw new InvalidOperationException(message, cause);
 
     // Whether it is read as the name it is written as, rather than as a number, a name from a module (alias/name) or
     // anything else.
