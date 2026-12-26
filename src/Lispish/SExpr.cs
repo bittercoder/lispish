@@ -414,11 +414,16 @@ public static class Numbers
 /// </summary>
 public readonly record struct SourcePosition
 {
-    // The column and the file share an int, so that a position stays the size of two.
-    private const int ColumnBits = 19;
+    // The column and the file share an int, so that a position stays the size of two. That has room for the low bits of
+    // the file's number; the rest are above the line, where there is room to spare.
+    private const int ColumnBits = 21;
+    private const int FileBits = 32 - ColumnBits;
+    private const int PageShift = 29;
+    private const int MaxLine = (1 << PageShift) - 1;
+    private const int MaxFiles = 1 << (FileBits + 31 - PageShift);
 
-    // Text in no file, such as a REPL entry, has this as its file, and its number above the line.
-    private const int EntryFile = (1 << (32 - ColumnBits)) - 1;
+    // Text in no file, such as a REPL entry, has this as the low bits, and its number above the line in place of those.
+    private const int EntryFile = (1 << FileBits) - 1;
     private const int LineBits = 12;
     internal const int MaxEntry = (1 << (31 - LineBits)) - 1;
 
@@ -440,20 +445,23 @@ public readonly record struct SourcePosition
 
     private SourcePosition(int line, int column, int file)
     {
-        _line = line;
-        _columnAndFile = Math.Min(column, (1 << ColumnBits) - 1) | file << ColumnBits;
+        var low = file & EntryFile;
+        _line = low == EntryFile ? line : Math.Min(line, MaxLine) | file >> FileBits << PageShift;
+        _columnAndFile = Math.Min(column, (1 << ColumnBits) - 1) | low << ColumnBits;
     }
 
-    private int FileId => _columnAndFile >>> ColumnBits;
+    private int LowFile => _columnAndFile >>> ColumnBits;
+    private int FileId => LowFile == EntryFile ? EntryFile : LowFile | _line >>> PageShift << FileBits;
+    private bool InAssembly => FileId is >= EmbeddedFrom and < EntryFile;
 
-    public int Line => FileId == EntryFile ? _line & ((1 << LineBits) - 1) : _line;
+    public int Line => LowFile == EntryFile ? _line & ((1 << LineBits) - 1) : _line & MaxLine;
     public int Column => _columnAndFile & ((1 << ColumnBits) - 1);
 
     /// <summary>The number of the text in no file that this is in, or 0.</summary>
     internal int Entry => FileId == EntryFile ? _line >>> LineBits : 0;
 
     /// <summary>The file the code was read from, if it was read from one.</summary>
-    public string? File => FileId >= EmbeddedFrom ? null : FileSource?.Name;
+    public string? File => InAssembly ? null : FileSource?.Name;
 
     /// <summary>
     /// What names the source text this is a place in, for a debugger: a file's path, or <see cref="EmbeddedSources"/>'
@@ -467,9 +475,9 @@ public readonly record struct SourcePosition
         {
             var id = FileId;
             if (id is 0 or EntryFile) return null;
-            if (id >= LibraryFrom)
+            if (InAssembly && id >= LibraryFrom)
                 lock (LibraryFiles) return LibraryFiles[id - LibraryFrom];
-            if (id >= EmbeddedFrom)
+            if (InAssembly)
                 lock (EmbeddedFiles) return EmbeddedFiles[id - EmbeddedFrom];
             lock (Files) return Files[id];
         }
@@ -498,7 +506,11 @@ public readonly record struct SourcePosition
                 known = i;
             }
 
-            if (Files.Count < EmbeddedFrom)
+            // The numbers of the files in the assembly, and those that would read as an entry's, are passed over.
+            while (Files.Count is >= EmbeddedFrom and <= EntryFile || (Files.Count & EntryFile) == EntryFile)
+                Files.Add(Files[0]);
+
+            if (Files.Count < MaxFiles)
             {
                 Files.Add(new SourceText(file, text));
                 return Files.Count - 1;
@@ -545,10 +557,10 @@ public readonly record struct SourcePosition
     internal SourcePosition In(int file) => new(Line, Column, file);
 
     /// <summary>Whether this is a place in the program written, as errors show it. Code that ships in the assembly is not.</summary>
-    public bool IsKnown => Line > 0 && (FileId < EmbeddedFrom || FileId == EntryFile);
+    public bool IsKnown => Line > 0 && !InAssembly;
 
     /// <summary>Whether this is a place in a library that a program can require.</summary>
-    internal bool InLibrary => Line > 0 && FileId >= LibraryFrom && FileId != EntryFile;
+    internal bool InLibrary => Line > 0 && InAssembly && FileId >= LibraryFrom;
 
     /// <summary>Whether this is a place in some source text, embedded in the assembly or not. A debugger can stop at one.</summary>
     public bool HasLocation => Line > 0;

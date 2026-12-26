@@ -22,7 +22,7 @@
   editor with an internal error.
 - A package that can't be restored with the .NET 10 SDK no longer has `error : ` in front of the reason.
 - An error in a process that had read more than 1,791 files, or versions of files, could be shown in the wrong file or
-  fail while being shown. There is now room for 7,935.
+  fail while being shown. There is now room for 7,932.
 - `(method Name (this) Type)` in a `definterface`, which is how `defclass` writes a method, now says how an interface
   writes it.
 - `as` with a ref struct, such as `System.Span<System.Int32>`, or with `System.Void`, and a value that doesn't fit, is

@@ -322,7 +322,9 @@ public sealed partial class Completer(Evaluator evaluator)
     private Completions Members(string text, int start, string typeName, string typed)
     {
         // Only what could be a type's name is looked up, as .NET throws for some other text, such as "a[".
-        var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>' or ',');
+        // An alias that another module gives to a type has a slash.
+        var isName = Imported.ContainsKey(typeName)
+            || typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>' or ',');
         if (typed.Contains(':') || !isName) return Completions.None;
         return DotNet.TryFindType(ExpandAlias(typeName, text), out var type)
             ? Matching(start, typed, DotNet.StaticMemberNames(type), kind: _ => "member")

@@ -206,4 +206,59 @@ public class TypeAliasTests
         Assert.Contains(completions, i => (string)i!["label"]! == "Abs");
         Assert.Equal(2, changes[ws.UriOf("use.lsp")]!.AsArray().Count);
     }
+
+    [Fact]
+    public void AShortAliasDoesNotHideNamesThatAreNotDefined()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(import System.Math :as M)\n(allMine M:PI)");
+
+        var published = client.Notification("textDocument/publishDiagnostics");
+
+        Assert.Contains("'allMine' is not defined", published.ToJsonString().Replace("\\u0027", "'"));
+    }
+
+    [Theory]
+    [InlineData("(import System.Math :as M)\n(let (M \"abc\") M.Length)\n(new ^M)")]
+    [InlineData("(import System.Math :as M)\n(define (f M) M.Length)\n(new ^M)")]
+    public void RenamingAnAliasLeavesALocalOfTheSameName(string marked)
+    {
+        var at = new ReferencesTests.Marked(marked);
+        using var client = Open(at.Text);
+        var parameters = ReferencesTests.Params(at);
+        parameters["newName"] = "Maths";
+
+        var edits = client.Request("textDocument/rename", parameters)["result"]!["changes"]![Uri]!.AsArray();
+
+        Assert.Equal(["0", "2"], edits.Select(e => $"{(int)e!["range"]!["start"]!["line"]!}").Order());
+    }
+
+    [Theory]
+    [InlineData("(require \"b.lsp\")\nM:Ab", 4)]
+    [InlineData("(require \"b.lsp\" :as b)\nb/M:Ab", 6)]
+    [InlineData("(require \"b.lsp\" :refer (M))\nM:Ab", 4)]
+    public void AnAliasIsFollowedThroughAModuleThatExportsItAgain(string main, int character) =>
+        AssertOffersAbs("(module a (export M))\n(import System.Math :as M)",
+            "(module b (export M))\n(require \"a.lsp\" :refer (M))", main, character);
+
+    [Fact]
+    public void AnAliasIsFollowedThroughLoads() =>
+        AssertOffersAbs("(import System.Math :as M)", "(load \"a.lsp\")", "(load \"b.lsp\")\nM:Ab", 4);
+
+    private static void AssertOffersAbs(string first, string second, string main, int character)
+    {
+        using var ws = new TempWorkspace(("a.lsp", first), ("b.lsp", second), ("main.lsp", main));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("main.lsp"), main);
+
+        var items = client.Request("textDocument/completion", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(ws.UriOf("main.lsp")),
+            ["position"] = TestClient.Position(1, character)
+        })["result"]!["items"]!.AsArray();
+
+        Assert.Contains(items, i => (string)i!["label"]! == "Abs");
+    }
 }

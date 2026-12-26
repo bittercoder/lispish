@@ -16,20 +16,29 @@ internal sealed class CrossFile(Workspace workspace)
     /// <summary>The type aliases that a file has from what it requires, by the name it writes, with what each stands for.</summary>
     public IReadOnlyDictionary<string, string> ImportedAliases(FileInfo file)
     {
-        var found = new Dictionary<string, string>();
-        foreach (var require in file.Requires)
+        // Every name that might be one: what the files reached from this one define, as any of them may be exported
+        // again or loaded on the way here, under the names that each require can give them.
+        var reached = new HashSet<FileInfo> { file };
+        var pending = new Queue<FileInfo>([file]);
+        var names = new HashSet<string>();
+        var prefixes = new HashSet<string>();
+        while (pending.TryDequeue(out var next))
         {
-            if (workspace.Resolve(file, require) is not { } target) continue;
-            var exports = target.Exports.ToHashSet();
-            foreach (var definition in target.Definitions.Where(d => d.Aliased is not null && exports.Contains(d.Name)))
+            foreach (var require in next.Requires)
             {
-                if (require.Alias is { } alias) found[$"{alias}/{definition.Name}"] = definition.Aliased!;
-                else if (require.Refer.Count == 0) found[definition.Name] = definition.Aliased!;
-                foreach (var referred in require.Refer.Where(r => r.Name == definition.Name))
-                    found[referred.Local] = definition.Aliased!;
+                if (next == file && require.Alias is { } prefix) prefixes.Add(prefix);
+                names.UnionWith(require.Refer.Select(r => r.Local));
+                if (workspace.Resolve(next, require) is { } target && reached.Add(target)) pending.Enqueue(target);
             }
+
+            names.UnionWith(next.Definitions.Where(d => d.Aliased is not null).Select(d => d.Name));
         }
 
+        var found = new Dictionary<string, string>();
+        foreach (var name in names.Concat(prefixes.SelectMany(p => names.Select(n => $"{p}/{n}"))))
+            if (OriginOf(file, name) is { } origin && origin.File != file
+                && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.Aliased is not null) is { } definition)
+                found[name] = definition.Aliased!;
         return found;
     }
 

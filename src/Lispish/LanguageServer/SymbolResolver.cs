@@ -99,8 +99,13 @@ internal sealed class SymbolResolver
         var seen = new FormsInText(registry, () => Defining.Names(parsed));
         var aliases = parsed.OfType<List>().SelectMany(TypeAliases.In).Select(a => a.Name.Name)
             .Concat(imported ?? []).ToHashSet();
+        // As a program runs, a value with an alias's name is what a dot after the name reads.
+        var values = parsed.OfType<List>()
+            .Where(f => f is { Count: >= 2, First: Symbol { Name: "define" or "define-async" or "defonce" } })
+            .Select(f => f[1] is List { IsEmpty: false } signature ? signature.First : f[1])
+            .OfType<Symbol>().Select(s => s.Name).ToHashSet();
         new Walker(text, index, resolver._written, resolver._qualified, resolver._patternHeads,
-                resolver._notCalls, resolver._clauseWords, resolver._data, registry, seen, aliases)
+                resolver._notCalls, resolver._clauseWords, resolver._data, registry, seen, aliases, values)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -147,7 +152,8 @@ internal sealed class SymbolResolver
         HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
         FormRegistry forms,
         FormsInText seen,
-        HashSet<string> aliases)
+        HashSet<string> aliases,
+        HashSet<string> values)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -181,7 +187,7 @@ internal sealed class SymbolResolver
                 if (start + length <= text.Length && string.CompareOrdinal(text, start, member.Package + ":" + member.Name, 0, length) == 0)
                 {
                     qualified.Add(new Qualified(new TextRange(start, start + length), member.Package, member.Name));
-                    AliasesIn(member.Package + ":" + member.Name, start);
+                    AliasesIn(member.Package + ":" + member.Name, start, scope);
                 }
 
                 return;
@@ -189,14 +195,14 @@ internal sealed class SymbolResolver
 
             if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
             // Such as Alias.Member or List<Alias>, which write an alias without being one.
-            if (!aliases.Contains(symbol.Name) && scope.Find(symbol.Name) is null && AliasesIn(symbol.Name, range.Start))
+            if (!aliases.Contains(symbol.Name) && scope.Find(symbol.Name) is null && AliasesIn(symbol.Name, range.Start, scope))
                 return;
             written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false, kind));
         }
 
         // Writes down the type aliases in a name: at its start, before a dot or a colon, and among its type arguments,
         // but not a member's own name, which is what follows a colon.
-        private bool AliasesIn(string name, int start)
+        private bool AliasesIn(string name, int start, Scope scope)
         {
             if (aliases.Count == 0) return false;
             var found = false;
@@ -209,7 +215,9 @@ internal sealed class SymbolResolver
                     var part = name[from..end];
                     var dot = part.IndexOf('.');
                     var alias = aliases.Contains(part) ? part : dot > 0 && aliases.Contains(part[..dot]) ? part[..dot] : null;
-                    if (alias is not null)
+                    var read = from == 0 && alias is not null && alias.Length < part.Length
+                        && end == name.Length && (scope.Find(alias) is not null || values.Contains(alias));
+                    if (alias is not null && !read)
                     {
                         var range = new TextRange(start + from, start + from + alias.Length);
                         written.Add(new Written(range, alias, null, false, UseKind.Type));

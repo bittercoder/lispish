@@ -95,8 +95,11 @@ internal sealed partial class Server
                 {
                     var end = use.Range.End + 1;
                     while (end < text.Length && !Highlighter.EndsName(text, end) && text[end] is not ('<' or '>' or ',')) end++;
-                    tokens.Add(new Token(use.Range.End + 1, end, isCall ? "function" : "property", 0));
-                    covered.Add(use.Range.End + 1);
+                    if (end > use.Range.End + 1)
+                    {
+                        tokens.Add(new Token(use.Range.End + 1, end, isCall ? "function" : "property", 0));
+                        covered.Add(use.Range.End + 1);
+                    }
                 }
             }
 

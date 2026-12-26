@@ -262,7 +262,7 @@ internal sealed partial class Server
         var known = new HashSet<string>(file.Definitions.Select(d => d.Name));
         if (expansion is not null) known.UnionWith(expansion.Known);
         known.UnionWith(uses.Where(u => !u.IsLocal && u.IsDeclaration).Select(u => u.Name));
-        var typeNames = file.Definitions.Where(d => d.SymbolKind is 5 or 11 or 23).Select(d => d.Name).ToList();
+        var typeNames = file.Definitions.Where(d => d.SymbolKind is 5 or 11 or 23 && d.Aliased is null).Select(d => d.Name).ToList();
 
         foreach (var require in file.Requires)
         {

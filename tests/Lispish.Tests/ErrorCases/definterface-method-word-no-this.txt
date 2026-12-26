@@ -1,0 +1,7 @@
+error: Unknown member
+  ┌─ definterface-method-word-no-this.lsp:2:3
+  │
+2 │   (method Scale (factor) System.Double))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an interface's method is written without the word method
+
+Write its name, parameters and return type, as in (Scale (this factor) System.Double).

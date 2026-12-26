@@ -185,6 +185,34 @@ public sealed class DotNetExpansionAliasTests : IDisposable
         }
     }
 
+    [Theory]
+    // A name the template writes that is a type's own where the macro is written is not for the caller's alias to take.
+    [InlineData("(define (f) (import System.Math :as string) (l/m))\n(f)")]
+    [InlineData("(define (f) (import System.Math :as string) (define x (l/m)) x)\n(f)")]
+    public void ATypesOwnNameInATemplateStaysThatType(string uses)
+    {
+        _folder.Write("lib.lsp", "(module lib (export m))\n(defmacro m () `(string:Concat \"a\" \"b\"))");
+        _folder.Write("main.lsp", $"(require \"lib.lsp\" :as l)\n{uses}");
+
+        var (code, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Equal("", errors);
+        Assert.Equal(0, code);
+    }
+
+    [Fact]
+    public void AnAttributeATemplateWritesIsFoundWithTheImportsWhereItIsWritten()
+    {
+        _folder.Write("lib.lsp", "(module lib (export m))\n(import System.ComponentModel)\n"
+            + "(defmacro m () `(defclass ,'Thing (:attributes (Description \"x\"))))");
+        _folder.Write("main.lsp", "(require \"lib.lsp\" :as l)\n(l/m)");
+
+        var (code, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Equal("", errors);
+        Assert.Equal(0, code);
+    }
+
     [Fact]
     public void ACastThatAwaitsItsValueIsReadTheSameWayAsAnArgument()
     {

@@ -259,12 +259,15 @@ public sealed partial class Evaluator
 
     // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.
     // Names in "local" mean what they do where they are written, not what an alias says. A name that "env" has no alias
-    // for is looked for in "otherwise".
+    // for is looked for in "otherwise", where the code is run, unless it is a .NET type's own name, such as string, which
+    // an alias of the caller's is not to take from a macro's template.
     internal static string ExpandAliases(
         string written, Environment env, IReadOnlyCollection<string>? local = null, Environment? otherwise = null)
     {
         bool TryAlias(string name, out string type) =>
-            env.TryLookupAlias(name, out type) || otherwise?.TryLookupAlias(name, out type) == true;
+            env.TryLookupAlias(name, out type)
+            || otherwise?.TryLookupAlias(name, out type) == true
+            && TypeAliases.Open(name) is null;
 
         var open = written.IndexOf('<');
         if (local?.Contains(written) == true) return written;

@@ -29,14 +29,15 @@ public sealed partial class Evaluator
         // A method as defclass has it, where an interface writes only its name, parameters and what it returns.
         private EvalException MethodInInterface(List method, Symbol name, List parameters)
         {
-            var withThis = parameters.IsEmpty ? new List(new Symbol("this")) : parameters;
+            var hasThis = parameters is { IsEmpty: false, First: Symbol { Name: "this" } };
+            var withThis = hasThis ? parameters : new List([new Symbol("this"), .. parameters]);
             var signature = new List([name, withThis, .. method.Rest.Rest.Rest]);
             return new($"definterface: unknown member {method.ToSyntax()}", method.Position)
             {
                 Explain = _ =>
                 {
-                    // Where this is missing too, the hint shows it: an edit of () alone would leave a stray space.
-                    var fix = parameters is { IsEmpty: false, First: Symbol { Name: "this" } }
+                    // Where this is missing too, the hint shows it, and there is no edit, as more than one thing is wrong.
+                    var fix = hasThis
                         ? FixEdits.Rewrite(method.Position, method, signature, "Write it without method", Confidence.Likely)
                         : null;
                     return new Diagnostic("Unknown member")
