@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Keywords and immutable maps, sets and vectors are functions, as in Clojure: `(:name user)`, `(user :name)`,
+  `(map :title books)`. See [Looking things up](https://bittercoder.github.io/lispish/keywords.html#looking-things-up).
+- `[a b]` is a vector, `~x`, `~@x` and `@x` are short for `unquote`, `unquote-splicing` and `deref`, and `\a` is a
+  character. The old ways of writing them still work. A name can no longer start with `~`, `@` or `\`, or hold `[` or
+  `]` other than as an array type's `[]`, unless the file requires `lispish.common-lisp`.
+- A top-level `(require lispish.common-lisp ...)` changes how the rest of the file is read: `~` and `@` are ordinary
+  characters. In the REPL and the playground, this lasts for later entries too.
+
+### Fixed
+
+- An error in a list, vector, map or set literal inside a `$` template is reported on the line of the `$`, and the
+  language server checks the forms inside vector, map and set literals.
+
 ## 0.5.0
 
 Lispish libraries can be NuGet packages: `lispish new library` makes one and `lispish pack` packs it. `lispish check`
@@ -15,13 +32,6 @@ project, then `lispish check` and `lispish test`. Change the image tags in your 
 
 ### Added
 
-- Keywords and immutable maps, sets and vectors are functions, as in Clojure: `(:name user)`, `(user :name)`,
-  `(map :title books)`. See [Looking things up](https://bittercoder.github.io/lispish/keywords.html#looking-things-up).
-- `[a b]` is a vector, `~x`, `~@x` and `@x` are short for `unquote`, `unquote-splicing` and `deref`, and `\a` is a
-  character. The old ways of writing them still work. A name can no longer start with `~`, `@` or `\`, or hold `[` or
-  `]` other than as an array type's `[]`, unless the file requires `lispish.common-lisp`.
-- A top-level `(require lispish.common-lisp ...)` changes how the rest of the file is read: `~` and `@` are ordinary
-  characters. In the REPL and the playground, this lasts for later entries too.
 - A NuGet package can be a Lispish library. It holds `.lsp` files as resources named `lispish/...`, and a project that
   lists the package requires their modules. A package with no C# needs only a `.csproj` and `dotnet pack`. `lispish`,
   `lispish-web`, `check`, `test`, `publish`, the debugger and the language server see the modules. See
@@ -47,11 +57,6 @@ project, then `lispish check` and `lispish test`. Change the image tags in your 
   out an `&optional` parameter, is given a vector, or uses `count` inside a data frame verb. The editor no longer
   reports the words of `project.lsp` as undefined names. Neither reports what is written for a name that may be a macro
   from a file or a package that can't be read.
-
-### Fixed
-
-- An error in a list, vector, map or set literal inside a `$` template is reported on the line of the `$`, and the
-  language server checks the forms inside vector, map and set literals.
 
 ## 0.4.0
 
