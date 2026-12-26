@@ -11,6 +11,15 @@
 - A library can carry a C# extension, named with `[assembly: LispishExtension(typeof(...))]` from
   `lispish.abstractions`. The attribute can list the names that the extension adds, for editors.
 
+### Changed
+
+- `lispish check` and the editor report more of what would fail when a program runs: every built-in form that isn't
+  written as it has to be, `await`, `<!` or `>!` where they can't wait, and wrong argument counts for functions with
+  optional parameters. `lispish check` shows a wrong argument count and a badly written form as running the program does.
+- `lispish check` and the editor no longer report a wrong argument count for a call that runs, such as one that leaves
+  out an `&optional` parameter, is given a vector, or uses `count` inside a data frame verb. The editor no longer
+  reports the words of `project.lsp` as undefined names.
+
 ## 0.4.0
 
 Macros can declare their shape, and .NET libraries can extend Lispish through the new `lispish.abstractions` package.

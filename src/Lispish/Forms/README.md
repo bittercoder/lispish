@@ -9,18 +9,21 @@ Stage E1 set out to analyze each form once into a node tree. A tree kept for eac
 ran faster for it, and building it cost allocation. Running sync and async from a tree that can be executed is left to
 the speed stage, with its measurements in `benchmarks/Lispish.Benchmarks/evaluator-baseline.md`.
 
-## For the errors-found-early stage (E2)
+## Reporting before running
 
-`PartWalk` is not enough to report from. Three things to settle first:
+`lispish check` and the editor get their findings from the same method, `Server.Examine`. A special form's shape check
+is a static method of the form, which `Evaluate` calls and the descriptor gives as `CheckStatically`. Running and
+checking therefore word a mistake the same way, and `CheckAsRunTests` holds every form to that.
 
-1. **It cannot say what is wrong with a form.** An item beyond the parts is given as data, a part that is missing is
-   not mentioned, and a list that was expected but not written is given as an ordinary item. `NativeShape` reports
-   these for native forms with a walk of its own, so there are two.
-2. **The scoping rules are written four times**: what a part binds, what a group passes on and when a late name is
-   seen are in `ExpandParts`, `PartsAwait`, `SymbolResolver` and `CompletionScope` (`ByParts` and `Items`), and they
-   differ. Expansion collects every name, to hide macros. The `await` search collects the names of forms, and those
-   that `define` gives in a body. The resolver builds scopes, and binds a late name even if no item follows it, which
-   `PartWalk` leaves out. Completion reads the text up to the cursor, and does not show a late name to the value before
-   it is bound, even a function.
-3. **`Server.BadForms` has its own walk** of the lists, for shape errors and a stray `await` in the editor.
-   `lispish check` shows what the editor finds, so this is the walk to replace.
+`SymbolResolver.Calls` lists the calls in a file, with whether each one can wait and whether its head is a local.
+`Server.BadForms` reads that list and has no walk of its own.
+
+What is still written more than once:
+
+- `PartWalk` cannot say what is wrong with a form, so `NativeShape` matches native forms and macro shapes separately.
+- The scoping rules are in `ExpandParts`, `PartsAwait`, `SymbolResolver` and `CompletionScope`, and they differ.
+  Expansion collects every name, to hide macros. The `await` search collects the names of forms, and those that `define`
+  gives in a body. The resolver builds scopes, and binds a late name even if no item follows it. Completion reads the
+  text up to the cursor.
+- `SymbolResolver` has its own list of the forms whose bodies can and cannot wait, beside what the evaluator refuses.
+- `Server.Analysis` names the forms whose insides are not calls (`NotCalls`) and finds data frame verbs by name.
