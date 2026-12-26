@@ -15,6 +15,19 @@ internal static class BuiltLibrary
 
     public static ProjectLibraries Of(Library library)
     {
+        try
+        {
+            return LastBuild(library);
+        }
+        // A build or a clean may be taking the folders away as they are listed.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return ProjectLibraries.Unbuilt;
+        }
+    }
+
+    private static ProjectLibraries LastBuild(Library library)
+    {
         if (LibraryCheck.Load(library.Csproj) is not { } project) return ProjectLibraries.Unbuilt;
         var file = Path.GetFileNameWithoutExtension(library.Csproj);
         var name = Literals(project, "AssemblyName").LastOrDefault() ?? file;

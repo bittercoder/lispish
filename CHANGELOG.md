@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- In a library's folder, the editor no longer reports the names that the library's C# adds as undefined. It reads them
+  from the last build, and reports no undefined names until there is one.
+- The editor completes the names that an extension lists.
+
 ## 0.5.2
 
 Calls to .NET are faster. Programs behave as they did on 0.5.1, and there is nothing to change in your projects.
