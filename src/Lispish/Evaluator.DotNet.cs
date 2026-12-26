@@ -269,23 +269,28 @@ public sealed partial class Evaluator
     internal static string ExpandAliases(
         string written, Environment env, IReadOnlyCollection<string>? local = null, Environment? otherwise = null)
     {
-        bool TryAlias(string name, out string type) =>
-            env.TryLookupAlias(name, out type)
-            || otherwise?.TryLookupAlias(name, out type) == true
-            && TypeAliases.Open(name) is null;
-
         var open = written.IndexOf('<');
         if (local?.Contains(written) == true) return written;
-        if (open < 0) return TryAlias(written, out var type) ? type : written;
+        if (open < 0) return TryAlias(written, env, otherwise, out var type) ? type : written;
 
         var definition = written[..open];
-        if (TryAlias(definition, out var aliased))
+        if (TryAlias(definition, env, otherwise, out var aliased))
             definition = aliased.IndexOf('<') is >= 0 and var bracket ? aliased[..bracket] : aliased;
 
         return TypeNames.TrySplitGeneric(written, out _, out var arguments)
-            ? $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env, local, otherwise)))}>"
+            ? ExpandArguments(definition, arguments, env, local, otherwise)
             : definition + written[open..];
     }
+
+    private static bool TryAlias(string name, Environment env, Environment? otherwise, out string type) =>
+        env.TryLookupAlias(name, out type)
+        || otherwise?.TryLookupAlias(name, out type) == true
+        && TypeAliases.Open(name) is null;
+
+    // Apart from ExpandAliases, which every Type:Member goes through, as the lambda would make it allocate on entry.
+    private static string ExpandArguments(string definition, IEnumerable<string> arguments, Environment env,
+        IReadOnlyCollection<string>? local, Environment? otherwise) =>
+        $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env, local, otherwise)))}>";
 
     // What a symbol is looked up in: the scope that a macro's template writes it in, and then the one the code is run
     // in, as the expansion itself may have defined the name there, with import, defclass or defrecord. Every place that

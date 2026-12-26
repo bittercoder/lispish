@@ -525,11 +525,15 @@ internal static partial class DotNet
     };
 
     // Turns what .NET throws while a member is used into an evaluation error.
-    private static T Guard<T>(string name, Func<T> use)
+    private static T Guard<T>(string name, Func<T> use) =>
+        Guard((name, use), static guarded => guarded.name, static guarded => guarded.use());
+
+    // For what is run often: with its parts passed as state, a caller needs no closure and no name until it fails.
+    private static T Guard<TState, T>(TState state, Func<TState, string> named, Func<TState, T> use)
     {
         try
         {
-            return use();
+            return use(state);
         }
         catch (Exception e) when (FromLispish(e) is { } error) // a delegate's own error says more than what wraps it
         {
@@ -538,15 +542,18 @@ internal static partial class DotNet
         }
         catch (TargetInvocationException e) when (e.InnerException is { } inner)
         {
+            var name = named(state);
             throw Failed(name, inner);
         }
         catch (AggregateException e)
         {
+            var name = named(state);
             throw Failed(name, e);
         }
         // such as a ref struct result, or an index that is out of range
         catch (Exception e) when (e is NotSupportedException or ArgumentException or IndexOutOfRangeException)
         {
+            var name = named(state);
             throw new EvalException($"{name} failed: {Worded(e)}", default, e);
         }
     }

@@ -42,6 +42,8 @@ public class DotNetMemberCacheTests
     [Theory]
     [InlineData("", ".Length")]
     [InlineData(Extensions, ".Shout")]
+    [InlineData("", "System.Math:Abs")]
+    [InlineData("", "System.String:Join")]
     public void NamingAMemberAgainAllocatesNothing(string setup, string name)
     {
         using var evaluator = new Evaluator();
