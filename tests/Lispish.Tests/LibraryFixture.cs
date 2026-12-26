@@ -88,6 +88,13 @@ internal static class LibraryFixture
         File.Delete(assembly);
     }
 
+    /// <summary>Writes the assembly that dotnet build would of a library.</summary>
+    public static void Built(string assembly, TestLibrary library)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(assembly)!);
+        Write(assembly, library);
+    }
+
     private static void Write(string path, TestLibrary library)
     {
         var metadata = new MetadataBuilder();

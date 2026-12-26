@@ -148,6 +148,15 @@ internal sealed record PackageLibrary(
         $"rename {ResourceFolder}{file} to {ResourceFolder}{instead}"
         + (IsDotted(file, instead) ? "" : $", and its module to {ModuleNames.OfFile(instead)}");
 
+    /// <summary>The extensions that one assembly names, read from its metadata.</summary>
+    public static IReadOnlyList<PackageExtension> ExtensionsOf(string assembly)
+    {
+        var extensions = new List<PackageExtension>();
+        string? requires = null;
+        ReadAssembly(assembly, new SortedDictionary<string, string>(StringComparer.Ordinal), extensions, ref requires);
+        return extensions;
+    }
+
     private static void ReadAssembly(
         string path, SortedDictionary<string, string> files, List<PackageExtension> extensions, ref string? requires)
     {

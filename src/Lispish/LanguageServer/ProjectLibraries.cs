@@ -19,10 +19,12 @@ internal sealed record ProjectLibraries(PackageScope Scope, bool NotRestored, bo
 
     /// <summary>
     /// Those of the project that a folder is in, read from what lispish restore put in it, with nothing restored or
-    /// loaded. Null if there is no project.
+    /// loaded. In a library's folder, those of what its last build left there. Null if the folder is in neither.
     /// </summary>
     public static ProjectLibraries? OfFolder(string folder)
     {
+        if (Library.Above(folder, "lsp", passOverSeveral: true) is { HasReferences: true } library)
+            return BuiltLibrary.Of(library);
         if (Project.FindAbove(folder) is not { } file) return null;
         var written = File.GetLastWriteTimeUtc(file);
         if (Restored.TryGetValue(file, out var known) && known.Project == written
