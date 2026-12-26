@@ -13,6 +13,15 @@ is replaced by the value of `x`, and `,@xs` adds the items of `xs` to the surrou
 ;=> (+ 1 2 3 4)
 ```
 
+You can also write them as `~x` and `~@xs`, as in Clojure.
+
+```lisp
+(define numbers (list 2 3))
+
+`(+ 1 ~@numbers ~(+ 2 2))
+;=> (+ 1 2 3 4)
+```
+
 `,x` and `,@xs` also work inside a vector or set. A map takes `,x` only.
 
 ```lisp

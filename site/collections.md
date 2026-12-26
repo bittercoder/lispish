@@ -23,7 +23,12 @@ The items of a literal are evaluated, as in Clojure. Quote a literal to get the 
 
 ## Vectors
 
-A vector is a fixed run of values that you read by position. Write `#(...)` or call `vector`.
+A vector is a fixed run of values that you read by position. Write `[...]` or `#(...)`, or call `vector`.
+
+```lisp
+[1 (+ 1 1) 3]
+;=> #(1 2 3)
+```
 
 ```lisp
 (define v (vector 1 (+ 1 1) 3))
@@ -120,7 +125,8 @@ on `System.Collections.Immutable`, so a changed copy shares most of its storage 
 ## Atoms
 
 An atom holds one value that any process can read and change. Put an immutable value in it, such as a number or a map.
-`swap!` replaces the value with what a function returns for it.
+`swap!` replaces the value with what a function returns for it. `(deref counter)` returns the value, and `@counter`
+is short for it.
 
 ```lisp
 (define counter (atom 0))

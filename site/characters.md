@@ -21,8 +21,8 @@ The escapes in a string are `\\`, `\"`, `\n`, `\r`, `\t`, `\uXXXX` and `\u{X...}
 
 ## Characters
 
-A character is written with `#\`. You can write it as itself, by name, or by its code in hex: `#\x41` or `#\u03BB`.
-The names are `#\space`, `#\newline`, `#\tab`, `#\return` and `#\nul`.
+A character is written with `\`, as in `\a`, or with `#\`, which is how Lispish prints it. You can write it as itself, by name, or by its code in hex: `#\x41` or `#\u03BB`.
+The names are `\space`, `\newline`, `\tab`, `\return` and `\nul`.
 
 ```lisp
 #\a

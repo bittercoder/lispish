@@ -6,6 +6,11 @@
 
 - Keywords and immutable maps, sets and vectors are functions, as in Clojure: `(:name user)`, `(user :name)`,
   `(map :title books)`. See [Looking things up](https://bittercoder.github.io/lispish/keywords.html#looking-things-up).
+- `[a b]` is a vector, `~x`, `~@x` and `@x` are short for `unquote`, `unquote-splicing` and `deref`, and `\a` is a
+  character. The old ways of writing them still work. A name can no longer start with `~`, `@` or `\`, or hold `[` or
+  `]` other than as an array type's `[]`, unless the file requires `lispish.common-lisp`.
+- A top-level `(require lispish.common-lisp ...)` changes how the rest of the file is read: `~` and `@` are ordinary
+  characters.
 
 ## 0.4.0
 

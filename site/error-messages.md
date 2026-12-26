@@ -165,6 +165,7 @@ gets [.NET's exception](errors.md#what-you-catch), with .NET's own wording.
 ## Text that doesn't parse
 
 A list that's never closed is marked at its `(`. The indentation is used to guess where the `)` was meant to go.
+A vector, map or set that's never closed is treated the same way.
 
 ```text
 error: Parse error
@@ -185,7 +186,8 @@ If the indentation gives no clue, the suggestion is the end of the text. Other p
 
 | Error | What's added |
 | --- | --- |
-| Unexpected `)` | the form that was already complete, or the `)` that the indentation says is one too many |
+| Unexpected `)`, `]` or `}` | the form that was already complete, or the bracket that the indentation says is one too many |
+| A bracket closed by the wrong kind, as in `[a b)` | the opening bracket, and the one that closes it |
 | Unterminated string | an earlier string over several lines whose closing quote may be missing |
 | Unterminated block comment | that block comments nest |
 | A bad literal or escape | the whole token underlined, and what you can write instead |
