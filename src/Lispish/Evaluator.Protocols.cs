@@ -31,8 +31,7 @@ public sealed partial class Evaluator
         return protocol.Functions.All(function => function.HasMethodFor(type));
     }
 
-    // (defprotocol name (function [parameter...])...) declares a generic function for each signature.
-    internal static Symbol EvalDefprotocol(List form, Environment env)
+    internal static Symbol ProtocolName(List form, Environment env)
     {
         if (form.Count < 2)
             throw Misshapen("defprotocol expects (defprotocol name (function [parameter...])...)", form);
@@ -41,6 +40,13 @@ public sealed partial class Evaluator
                 $"defprotocol: expected a symbol to name the protocol, got {form[1].ToSyntax()}", form[1].Position);
 
         RequireBindable(name, env);
+        return name;
+    }
+
+    // (defprotocol name (function (parameter...))...) declares a generic function for each signature.
+    internal static Symbol EvalDefprotocol(List form, Environment env)
+    {
+        var name = ProtocolName(form, env);
 
         // Every signature is checked before anything is defined.
         // A string after the name says what the protocol is for, and one after a signature what its function does.
@@ -79,12 +85,17 @@ public sealed partial class Evaluator
         return name;
     }
 
+    internal static void RequireExtendParts(List form)
+    {
+        if (form.Count < 3)
+            throw Misshapen("extend expects (extend type protocol (function [parameter...] body...)...)", form);
+    }
+
     // (extend type protocol (function [parameter...] body...)...) adds a method to every function of the protocol,
     // specialised on the first parameter. Nothing is added unless all of them are right.
     internal SExprBase EvalExtend(List form, Environment env)
     {
-        if (form.Count < 3)
-            throw Misshapen("extend expects (extend type protocol (function [parameter...] body...)...)", form);
+        RequireExtendParts(form);
 
         var type = LookupType(form[1], env, "extend");
         if (Eval(form[2], env) is not ProtocolValue protocol)

@@ -108,6 +108,7 @@ public class DiagnosticRendererTests
     [Fact]
     public void Text_that_is_gone_leaves_only_the_place()
     {
+        using var limits = SourceStoreLimits.AsShipped();
         using var evaluator = new Evaluator();
         evaluator.EvalAll("(define (f) nope)");
         for (var i = 0; i < SourceStore.MaxEntries; i++) evaluator.EvalAll("1");

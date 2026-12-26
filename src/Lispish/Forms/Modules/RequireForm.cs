@@ -11,8 +11,8 @@ internal sealed class RequireForm() : WaitingForm("require")
 {
     protected override Evaluator.SpecialForm Describe() => new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.")
     {
-        CheckNames = static form => CheckNames(form),
-        Example = "(require \"shapes.lsp\" :as shapes)",
+        Check = static (_, form) => Check(form),
+                Example = "(require \"shapes.lsp\" :as shapes)",
         Parts = [P.NameOrValue("path"), P.Option(":as"), P.Option(":refer"), P.Option(":rename"), P.Value("[option...]")],
         Arity = new(1, int.MaxValue, "path"),
         MayWait = true
@@ -52,6 +52,16 @@ internal sealed class RequireForm() : WaitingForm("require")
     private const string RequireUsage =
         "require expects (require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])";
 
+    // There is a path, and after it an option and its value each time. A path that is neither a name nor a string is
+    // only known once it is evaluated, but for one that is written as itself.
+    private static void Check(List form)
+    {
+        if (form.Count < 2) throw Evaluator.Misshapen(RequireUsage, form);
+        CheckNames(form);
+        if (form.Count % 2 != 0 || form[1] is not (Symbol or List { IsEmpty: false } or StringValue))
+            throw Evaluator.Misshapen(RequireUsage, form);
+    }
+
     // For an async function, which evaluates what follows an option before the form is run.
     private static void CheckNames(List form)
     {
@@ -63,9 +73,8 @@ internal sealed class RequireForm() : WaitingForm("require")
     private static Require Read(Evaluator evaluator, List form, Environment env)
     {
         // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
-        var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(ModuleNames.ToFile(named.Name)) : evaluator.Eval(form[1], env);
-        if (requested is not StringValue path || form.Count % 2 != 0)
-            throw Evaluator.Misshapen(RequireUsage, form);
+        var requested = form[1] is Symbol { Package: null } named ? new StringValue(ModuleNames.ToFile(named.Name)) : evaluator.Eval(form[1], env);
+        if (requested is not StringValue path) throw Evaluator.Misshapen(RequireUsage, form);
         var byName = form[1] is Symbol;
         var reload = false;
 
@@ -96,7 +105,7 @@ internal sealed class RequireForm() : WaitingForm("require")
 
         var builtIn = form[1] is Symbol { Package: null } symbol && Libraries.IsReserved(symbol.Name) ? symbol.Name : null;
         var full = builtIn is not null ? BuiltInToRequire(builtIn, form.Position)
-            : FileToRequire(evaluator, path.Value, byName, form.Position);
+            : FileToRequire(evaluator, path.Value, byName, FolderFor(form), form.Position);
         if (reload) evaluator.Forget(full);
         return new Require(full, builtIn ?? path.Value, alias, refer, rename, reload);
     }
@@ -106,9 +115,15 @@ internal sealed class RequireForm() : WaitingForm("require")
         Libraries.PathOf(name) ?? throw new EvalException(
             $"require: there is no built-in module {name}; the built-in modules are {string.Join(", ", Libraries.Names)}", at);
 
-    private static string FileToRequire(Evaluator evaluator, string path, bool byName, SourcePosition at)
+    // Where a require looks from. A name that a package's template holds means what it means in the package, wherever
+    // the macro is called; what a caller gave the macro has no such home.
+    private static string FolderFor(List form) =>
+        form[1] is Symbol { Home.PackageFile: { } file } ? Evaluator.DirectoryOf(file)
+        : Evaluator.FolderOf(form.Position);
+
+    private static string FileToRequire(
+        Evaluator evaluator, string path, bool byName, string folder, SourcePosition at)
     {
-        var folder = Evaluator.FolderOf(at);
         var module = byName ? ModuleNames.OfFile(path) : null;
         if (PackagePath.Is(path))
             return evaluator.HasPackageFile(path, folder)
@@ -131,7 +146,7 @@ internal sealed class RequireForm() : WaitingForm("require")
                 };
         }
 
-        var full = Path.GetFullPath(path, Evaluator.FolderOf(at));
+        var full = Path.GetFullPath(path, folder);
         var missing = byName ? $"no module file {path} (looked in {Path.GetDirectoryName(full)})" : $"file not found: {full}";
         if (Libraries.MeantBy(path) is { } meant)
             throw new EvalException($"require: {missing}; for the built-in module, write (require {meant})", at);

@@ -1,0 +1,5 @@
+error: No library
+
+pack: there is no library in .
+
+Run lispish pack in the folder that holds the library's .csproj, or name that folder. lispish new library makes one.

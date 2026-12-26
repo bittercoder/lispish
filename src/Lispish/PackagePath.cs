@@ -64,18 +64,21 @@ internal static class PackagePath
         var library = PackageLibrary.Find(id, version)!;
         var folder = Copies.GetOrAdd((Sources, library), static key => System.IO.Path.Combine(
             key.Sources, Hash(key.Library), key.Library.Id, key.Library.Version));
-        foreach (var (name, text) in library.Files) Write(System.IO.Path.GetFullPath(name, folder), text);
+        foreach (var (name, text) in library.Files)
+            Write(System.IO.Path.GetFullPath(name, folder), Encoding.UTF8.GetBytes(text));
         return System.IO.Path.GetFullPath(file, folder);
     }
 
-    // Written beside and then renamed, so that no one reads part of it. One that is not of the right length is written
-    // again.
-    private static void Write(string target, string text)
+    /// <summary>
+    /// Writes a file of a cache, beside it and then renamed, so that no one reads part of it. One that is not of the
+    /// right length is written again.
+    /// </summary>
+    public static void Write(string target, byte[] bytes)
     {
         if (IsWhole()) return;
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
         var beside = $"{target}.{Guid.NewGuid():N}.tmp";
-        File.WriteAllText(beside, text);
+        File.WriteAllBytes(beside, bytes);
         try
         {
             File.Move(beside, target, overwrite: true);
@@ -86,8 +89,7 @@ internal static class PackagePath
             File.Delete(beside);
         }
 
-        bool IsWhole() => new FileInfo(target) is { Exists: true } found
-            && found.Length == Encoding.UTF8.GetByteCount(text);
+        bool IsWhole() => new FileInfo(target) is { Exists: true } found && found.Length == bytes.Length;
     }
 
     /// <summary>The package's path that a file on disk is a copy of, or null if it is not a copy.</summary>

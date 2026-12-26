@@ -24,19 +24,48 @@ public sealed partial class Evaluator
     private static Diagnostic ExplainArity(Takes signature, int given)
     {
         var (subject, written, required, variadic, definedAt, name) = signature;
-        var count = required == 0 && !variadic && signature.Optional == 0 ? "no arguments"
-            : signature.Optional > 0 && !variadic ? $"{required} to {Arguments(required + signature.Optional)}"
-            : Arguments(required);
+        var most = variadic ? int.MaxValue : required + signature.Optional;
         return new Diagnostic("Wrong number of arguments")
         {
             Primary = new Label(default, $"{Arguments(given)} given"),
             Secondary = definedAt.IsKnown ? [new Label(definedAt, $"{name} is defined here")] : [],
-            ExpectedIntro = $"{subject} takes {(variadic ? "at least " : "")}{count}:",
+            ExpectedIntro = $"{subject} takes {CountOfArguments(ArgumentRange(required, most))}:",
             Expected = written
         };
-
-        static string Arguments(int n) => n == 1 ? "1 argument" : $"{n} arguments";
     }
+
+    /// <summary>"no", "2", "at least 1" or "1 to 2", as how many arguments are taken is said.</summary>
+    internal static string ArgumentRange(int required, int most) =>
+        most == int.MaxValue ? $"at least {required}"
+        : most == 0 ? "no"
+        : required == most ? $"{required}"
+        : $"{required} to {most}";
+
+    /// <summary>A number or a range of them with its noun: "1 argument", "1 to 2 arguments".</summary>
+    internal static string CountOfArguments(string count) =>
+        count is "1" or "at least 1" ? $"{count} argument" : $"{count} arguments";
+
+    private static string Arguments(int n) => CountOfArguments($"{n}");
+
+    /// <summary>
+    /// What running a call of the wrong number of arguments says, for a definition that is read and not run.
+    /// </summary>
+    /// <param name="subject">What takes them, such as "The function add".</param>
+    /// <param name="written">How it is called, such as "(add a b)".</param>
+    /// <param name="definedAt">Where running it would point for where it was defined, if it would.</param>
+    /// <param name="at">Where the call is.</param>
+    internal static Diagnostic ArityDiagnostic(string subject, string name, string written, int required, int most,
+        SourcePosition definedAt, int given, SourcePosition at) =>
+        Placed(WrongArity("", at,
+            new Takes(subject, written, required, most == int.MaxValue, definedAt, name)
+                { Optional = most == int.MaxValue ? 0 : most - required },
+            given).Diagnostic, at);
+
+    // Some are placed where they are thrown from, which these are not.
+    private static Diagnostic Placed(Diagnostic diagnostic, SourcePosition call) =>
+        diagnostic.Primary is { At.IsKnown: false } primary
+            ? diagnostic with { Primary = primary with { At = call } }
+            : diagnostic;
 
     // "(name a b)", or "(name a & more)".
     private static string Written(string head, IEnumerable<string> parameters) =>

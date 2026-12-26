@@ -1,0 +1,5 @@
+error: Library cannot be used
+
+pack: dotnet pack made more than one package from Acme.Count2.csproj: Acme.Count2.1.0.0.nupkg, Acme.Count2.1.0.1.nupkg
+
+Set GeneratePackageOnBuild to false in the projects that it refers to.

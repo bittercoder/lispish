@@ -11,11 +11,11 @@ internal sealed record ProjectLibraries(PackageScope Scope, bool NotRestored, bo
         Restored = new();
 
     /// <summary>Those of a project whose packages have been loaded to run it.</summary>
-    public static ProjectLibraries Loaded(Project project)
-    {
-        var ids = project.Listed.Select(p => p.Id).ToArray();
-        return new ProjectLibraries(PackageScope.Empty.With(Packages.Closure(ids), ids), false, true);
-    }
+    public static ProjectLibraries Loaded(Project project) => Loaded([.. project.Listed.Select(p => p.Id)]);
+
+    /// <summary>Those of packages that have been loaded, by id.</summary>
+    public static ProjectLibraries Loaded(IReadOnlyList<string> ids) =>
+        new(PackageScope.Empty.With(Packages.Closure(ids), ids), false, true);
 
     /// <summary>
     /// Those of the project that a folder is in, read from what lispish restore put in it, with nothing restored or

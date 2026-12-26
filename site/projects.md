@@ -21,6 +21,8 @@ lispish new console hello    # a command line program
 lispish new web shop         # one that serves HTTP
 ```
 
+`lispish new` also makes [libraries](making-libraries.md), with `library` or `extension` for the kind.
+
 The folder gets `project.lsp`, a program in `src/`, a test in `tests/`, a `Dockerfile`, ignore files for git and Docker
 and a README. The project asks for the version of Lispish that made it, and so do the images in its `Dockerfile`.
 

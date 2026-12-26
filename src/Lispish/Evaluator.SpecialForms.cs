@@ -219,7 +219,7 @@ public sealed partial class Evaluator
         /// What an editor checks besides <see cref="Check"/>: what running the form finds wrong with how it is written
         /// as it goes. Null where there is nothing more.
         /// </summary>
-        internal FormStaticCheck? CheckStatically { get; init; }
+        internal FormCheck? CheckStatically { get; init; }
 
         /// <summary>
         /// The words that, written before a value, are taken for the name of the part it is, and left out of the form

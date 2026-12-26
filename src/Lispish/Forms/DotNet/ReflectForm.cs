@@ -10,6 +10,7 @@ internal sealed class ReflectForm() : BuiltInForm("reflect")
 {
     protected override Evaluator.SpecialForm Describe() => new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type")
     {
+        CheckStatically = static (context, form) => Check(context, form),
         CheckNames = static form => Evaluator.CheckOptionNames(form.Rest.Rest, "reflect", "static", "instance", "all"),
         Parts = [FormPart.Data("type"), P.Value("[option...]")],
         Arity = new(1, int.MaxValue, "type")
@@ -17,9 +18,7 @@ internal sealed class ReflectForm() : BuiltInForm("reflect")
 
     public override Step Evaluate(EvalContext context, List list)
     {
-        const string usage = "reflect expects (reflect type option...)";
-        if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
-            throw context.Misshapen(usage, list);
+        var name = Check(context, list);
 
         var options = context.ReadOptions(list.Rest.Rest, "reflect", "static", "instance", "all");
         var flags = BindingFlags.Public;
@@ -40,6 +39,11 @@ internal sealed class ReflectForm() : BuiltInForm("reflect")
             .ThenBy(m => m.ToSyntax(), StringComparer.Ordinal);
         return Step.Value(new List(options.Apply(members, m => m.Values[0].ToSyntax())));
     }
+
+    private static Symbol Check(EvalContext context, List list) =>
+        list.Count >= 2 && list[1] is Symbol { Package: null } name
+            ? name
+            : throw context.Misshapen("reflect expects (reflect type option...)", list);
 
     // Null for members that are not listed: constructors, nested types, indexers, and the methods that
     // implement properties and operators.

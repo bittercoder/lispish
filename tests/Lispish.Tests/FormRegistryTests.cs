@@ -173,7 +173,7 @@ public class FormRegistryTests
     {
         using var evaluator = WithForm("mine", Mine() with
         {
-            CheckStatically = (form, _) => throw new EvalException("mine is not well written", form.Position)
+            CheckStatically = (_, form) => throw new EvalException("mine is not well written", form.Position)
         });
         Assert.Equal("mine is not well written", evaluator.ShapeError((List)Parser.Parse("(mine)"), [])?.Detail);
         Assert.Equal("\"form\"", Run(evaluator, "(mine)"));
@@ -186,8 +186,11 @@ public class FormRegistryTests
     [InlineData("lambda")]
     [InlineData("async-lambda")]
     [InlineData("define")]
-    public void TheFormsAnEditorChecksSayHow(string name) =>
-        Assert.NotNull(Evaluator.CoreForms.Find(name)?.CheckStatically);
+    public void TheFormsAnEditorChecksSayHow(string name)
+    {
+        var form = Evaluator.CoreForms.Find(name)!;
+        Assert.True(form.Check is not null || form.CheckStatically is not null);
+    }
 
     [Fact]
     public void AFormsCheckIsWhatAnEditorIsTold()

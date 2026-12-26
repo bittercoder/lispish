@@ -9,14 +9,14 @@ internal sealed partial class Server
 {
     private sealed record MemberCall(Node Call, string Name, List<List<string>> Signatures, List<Node> Arguments);
 
-    private IEnumerable<MemberCall> MemberCalls(FileInfo file, string text, Syntax syntax, List<TextRange> opaque,
+    private IEnumerable<MemberCall> MemberCalls(FileInfo file, string text, Syntax syntax, Spans opaque,
         Dictionary<string, Syntax> syntaxOf)
     {
         IEnumerable<MemberCall> Visit(List<Node> nodes, string? parentHead)
         {
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
-                if (opaque.Any(o => o.Start <= node.Start && node.End <= o.End) || IsQuoted(text, node)) continue;
+                if (opaque.Holds(new TextRange(node.Start, node.End)) || IsQuoted(text, node)) continue;
                 var head = node.Children is [{ Kind: NodeKind.Atom } h, ..] ? h : null;
                 var name = head is null ? null : text[head.Start..head.End];
                 if (name is not null && (parentHead is null || !ClauseHeads.Contains(parentHead)) && !HasSplice(text, node)

@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-add-handler-arity.lsp:1:1
+  │
+1 │ (add! x)
+  │ ^^^^^^^^ add! needs a handler too
+
+add! is written:
+
+    (add! event handler)

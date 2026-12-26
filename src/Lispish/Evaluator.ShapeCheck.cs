@@ -6,11 +6,13 @@ public sealed partial class Evaluator
     /// <summary>
     /// The error that running a special form would raise for how it is written, or null. Nothing is evaluated.
     /// </summary>
-    /// <param name="defined">The names that the program defines, which may be those of a part, such as then.</param>
-    internal EvalException? ShapeError(List form, IReadOnlyCollection<string> defined)
+    /// <param name="env">
+    /// The names that the program defines, from <see cref="DefinedBy"/>, which may be those of a part, such as then.
+    /// </param>
+    /// <param name="own">Whether the program has something of its own by the name the form starts with.</param>
+    internal EvalException? ShapeError(List form, Environment env, bool own)
     {
         if (form.IsEmpty || form.First is not Symbol { Package: null } head) return null;
-        var env = DefinedBy(defined);
 
         // What the program may call instead of the form is left alone, as it may be written in another way.
         var called = Meaning(head, env, null, out var special);
@@ -18,10 +20,11 @@ public sealed partial class Evaluator
 
         return Raised(() =>
         {
-            special?.Check?.Invoke(new EvalContext(this, env), form);
-            special?.CheckStatically?.Invoke(form, env);
+            var context = new EvalContext(this, env);
+            special?.Check?.Invoke(context, form);
+            special?.CheckStatically?.Invoke(context, form);
             // Those that are macros of the core library, which have no descriptor to say it.
-            switch (defined.Contains(head.Name) ? null : Unprefixed(head.Name))
+            switch (own ? null : Unprefixed(head.Name))
             {
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.
                 case "receive" when form.Count == 1:
@@ -64,6 +67,22 @@ public sealed partial class Evaluator
         return env;
     }
 
+    /// <summary>
+    /// What running a call of the wrong number of arguments says of a function of the core library; null if it cannot be
+    /// told without running it.
+    /// </summary>
+    internal Diagnostic? CoreArityDiagnostic(List call, string name)
+    {
+        if (!_core.TryLookup(name, out var value)) return null;
+        var error = value switch
+        {
+            ClosureValue closure => WrongArity(closure, call.Count - 1, call.Position, call),
+            GenericFunction generic => WrongArity(generic, call.Count - 1, call.Position),
+            _ => null
+        };
+        return error is null ? null : Placed(error.Diagnostic, call.Position);
+    }
+
     // What (define (name parameter...) body...) would refuse of the function it makes.
     internal static void CheckSignature(List form, Environment env)
     {
@@ -74,16 +93,14 @@ public sealed partial class Evaluator
     /// <summary>How few and how many arguments a function of the core library takes, or null if the name is not one.</summary>
     internal (int Required, int Most)? CoreArity(string name)
     {
-        foreach (var (bound, value) in _core.Bindings())
-            if (bound == name)
-                return value switch
-                {
-                    ClosureValue closure => (closure.Required,
-                        closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount),
-                    // Such as first and count, whose methods all take the same number.
-                    GenericFunction generic => (generic.Arity, generic.Arity),
-                    _ => null
-                };
-        return null;
+        if (!_core.TryLookup(name, out var value)) return null;
+        return value switch
+        {
+            ClosureValue closure => (closure.Required,
+                closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount),
+            // Such as first and count, whose methods all take the same number.
+            GenericFunction generic => (generic.Arity, generic.Arity),
+            _ => null
+        };
     }
 }

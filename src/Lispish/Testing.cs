@@ -19,85 +19,94 @@ internal static class Testing
     public static int Run(
         string path, TextWriter output, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
     {
-        make ??= () => new Evaluator();
         try
         {
-            var (folder, files, project) = Files(path);
-            int passed = 0, failed = 0, unloaded = 0, unseen = 0;
-            // What runs in the background reports from its own threads.
-            errors = TextWriter.Synchronized(errors);
-            void Background(string said)
-            {
-                Interlocked.Increment(ref unseen);
-                errors.WriteLine(said);
-            }
-            foreach (var file in files)
-            {
-                var name = Path.GetRelativePath(folder, file).Replace('\\', '/');
-                void Failed(string what, Exception error)
-                {
-                    errors.WriteLine($"failed: {what}");
-                    errors.WriteLine(DiagnosticRenderer.Render(Known(error), color));
-                }
-
-                using var evaluator = make();
-                evaluator.DefineArguments([]);
-                evaluator.UnseenFailed = Background;
-                evaluator.ProcessCrashed = (pid, error) =>
-                    Background($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, color)}");
-                evaluator.UnhandledAsyncError = error =>
-                    Background($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, color)}");
-                evaluator.UnhandledCallbackError = error =>
-                    Background($"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error, color)}");
-                List<(string Name, SExprBase Body)> tests;
-                try
-                {
-                    project?.GivePackagesTo(evaluator);
-                    evaluator.EvalFile(file);
-                    tests = Registered(evaluator);
-                }
-                catch (Exception e)
-                {
-                    Failed(name, e);
-                    unloaded++;
-                    continue;
-                }
-
-                foreach (var (test, body) in tests)
-                {
-                    try
-                    {
-                        // A test is an async function, so that it may await.
-                        evaluator.Define("%test", _ => body);
-                        evaluator.Eval(Parser.Parse("(await ((%test)))"));
-                        passed++;
-                    }
-                    catch (Exception e)
-                    {
-                        Failed($"{name}: {test}", e);
-                        failed++;
-                    }
-                }
-
-                evaluator.Settle(TimeSpan.FromSeconds(2));
-                evaluator.ReportUnseenFailures();
-            }
-
-            if (passed + failed + unloaded + unseen == 0)
-            {
-                var first = Path.GetRelativePath(folder, files[0]).Replace('\\', '/');
-                throw EvalException.CommandLine("test: there are no tests: no file has a deftest", "No tests",
-                    $"A check that stands alone, as in a script, is not counted: {first} has no deftest. {HowToWrite}");
-            }
-            output.WriteLine(Summary(passed, failed, unloaded)
-                             + (unseen > 0 ? $" {Suggest.Plural(unseen, "failure")} in the background." : ""));
-            return failed + unloaded + unseen == 0 ? 0 : 1;
+            var (folder, files, give) = Files(path);
+            return RunFiles(folder, files, give, output, errors, color, make);
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
         {
             errors.WriteLine(DiagnosticRenderer.Render(e, color));
             return 1;
         }
+    }
+
+    /// <summary>Runs test files, as <see cref="Run"/> does once it has found them.</summary>
+    /// <param name="folder">The folder that the files are named from.</param>
+    /// <param name="give">What gives each evaluator the packages that the tests may require.</param>
+    public static int RunFiles(string folder, IReadOnlyList<string> files, Action<Evaluator>? give, TextWriter output,
+        TextWriter errors, bool color = false, Func<Evaluator>? make = null)
+    {
+        make ??= () => new Evaluator();
+        int passed = 0, failed = 0, unloaded = 0, unseen = 0;
+        // What runs in the background reports from its own threads.
+        errors = TextWriter.Synchronized(errors);
+        void Background(string said)
+        {
+            Interlocked.Increment(ref unseen);
+            errors.WriteLine(said);
+        }
+        foreach (var file in files)
+        {
+            var name = Path.GetRelativePath(folder, file).Replace('\\', '/');
+            void Failed(string what, Exception error)
+            {
+                errors.WriteLine($"failed: {what}");
+                errors.WriteLine(DiagnosticRenderer.Render(Known(error), color));
+            }
+
+            using var evaluator = make();
+            evaluator.DefineArguments([]);
+            evaluator.UnseenFailed = Background;
+            evaluator.ProcessCrashed = (pid, error) =>
+                Background($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, color)}");
+            evaluator.UnhandledAsyncError = error =>
+                Background($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, color)}");
+            evaluator.UnhandledCallbackError = error =>
+                Background($"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error, color)}");
+            List<(string Name, SExprBase Body)> tests;
+            try
+            {
+                give?.Invoke(evaluator);
+                evaluator.EvalFile(file);
+                tests = Registered(evaluator);
+            }
+            catch (Exception e)
+            {
+                Failed(name, e);
+                unloaded++;
+                continue;
+            }
+
+            foreach (var (test, body) in tests)
+            {
+                try
+                {
+                    // A test is an async function, so that it may await.
+                    evaluator.Define("%test", _ => body);
+                    evaluator.Eval(Parser.Parse("(await ((%test)))"));
+                    passed++;
+                }
+                catch (Exception e)
+                {
+                    Failed($"{name}: {test}", e);
+                    failed++;
+                }
+            }
+
+            evaluator.Settle(TimeSpan.FromSeconds(2));
+            evaluator.ReportUnseenFailures();
+        }
+
+        if (passed + failed + unloaded + unseen == 0)
+        {
+            var first = Path.GetRelativePath(folder, files[0]).Replace('\\', '/');
+            throw EvalException.CommandLine("test: there are no tests: no file has a deftest", "No tests",
+                $"A check that stands alone, as in a script, is not counted: {first} has no deftest. {HowToWrite}");
+        }
+        output.WriteLine(Summary(passed, failed, unloaded)
+                         + (unseen > 0 ? $" {Suggest.Plural(unseen, "failure")} in the background." : ""));
+        return failed + unloaded + unseen == 0 ? 0 : 1;
     }
 
     /// <summary>
@@ -177,6 +186,22 @@ internal static class Testing
         })];
     }
 
+    /// <summary>The files in the tests folder of a project or a library.</summary>
+    public static IReadOnlyList<string> FilesIn(string folder)
+    {
+        var tests = Path.Combine(folder, Folder);
+        return Directory.Exists(tests) ? Check.Sources(tests) : [];
+    }
+
+    private static IReadOnlyList<string> Tests(string folder, string beside)
+    {
+        var found = FilesIn(folder);
+        return found.Count > 0
+            ? found
+            : throw EvalException.CommandLine($"test: there are no tests: no .lsp file in {Folder}/", "No tests",
+                $"Put test files in a folder named {Folder}, beside {beside}.");
+    }
+
     private static string Summary(int passed, int failed, int unloaded)
     {
         var tests = passed + failed;
@@ -186,18 +211,14 @@ internal static class Testing
         return unloaded == 0 ? summary : $"{summary} {Suggest.Plural(unloaded, "file")} could not be loaded.";
     }
 
-    // The files to run, and the folder they are named from. A file that is in a project is run as part of it.
-    private static (string Folder, IReadOnlyList<string> Files, Project? Project) Files(string path)
+    // The files to run, the folder they are named from, and what gives each evaluator the packages. A file that is in a
+    // project or a library is run as part of it.
+    private static (string Folder, IReadOnlyList<string> Files, Action<Evaluator>? Give) Files(string path)
     {
         if (Project.Find(path) is { } file)
         {
             var project = Project.Open(file);
-            var tests = Path.Combine(project.Folder, Folder);
-            IReadOnlyList<string> found = Directory.Exists(tests) ? Check.Sources(tests) : [];
-            return found.Count > 0
-                ? (project.Folder, found, project)
-                : throw EvalException.CommandLine($"test: there are no tests: no .lsp file in {Folder}/", "No tests",
-                    $"Put test files in a folder named {Folder}, beside {Project.FileName}.");
+            return (project.Folder, Tests(project.Folder, Project.FileName), project.GivePackagesTo);
         }
 
         var full = Path.GetFullPath(path);
@@ -206,10 +227,19 @@ internal static class Testing
             if (Project.FindAbove(Path.GetDirectoryName(full)!) is { } owner)
             {
                 var around = Project.Open(owner);
-                return (around.Folder, [full], around);
+                return (around.Folder, [full], around.GivePackagesTo);
             }
 
-            return (Path.GetDirectoryName(full)!, [full], null);
+            var beside = Path.GetDirectoryName(full)!;
+            return Library.Above(beside, "test") is { } above
+                ? (above.Folder, [full], above.Open("test").Give)
+                : (beside, [full], null);
+        }
+
+        if (Library.Find(full, "test") is { } library)
+        {
+            var tests = Tests(library.Folder, "the .csproj");
+            return (library.Folder, tests, library.Open("test").Give);
         }
 
         throw Directory.Exists(full)

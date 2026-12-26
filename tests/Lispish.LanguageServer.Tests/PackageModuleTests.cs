@@ -136,7 +136,8 @@ public class PackageModuleTests
     [Fact]
     public void PackagesThatCannotBeListedTogetherGiveNothing()
     {
-        var other = Words with { Id = "Acme.Twice" };
+        // Acme's modules can be under another package's name, which is the one way for two to have a module.
+        var other = Words with { Id = "Acme" };
         using var workspace = Project("(require acme.words)\n", true, Words, other);
         LibraryFixture.Restored(workspace.Path, [(Words.Id, "1.0.0"), (other.Id, "1.0.0")], Words, other);
         workspace.Write("project.lsp", $"(project app (:lispish \"{LispishVersion.Current}\") "
@@ -214,7 +215,7 @@ public class PackageModuleTests
     {
         var extended = Words with
         {
-            Id = "Acme.Lists" + lists, Extensions = [typeof(PackageModuleTests)], Adds = lists ? ["made-by-it"] : []
+            Id = "Acme.Lists" + lists, Files = new Dictionary<string, string>(), Extensions = [typeof(PackageModuleTests)], Adds = lists ? ["made-by-it"] : []
         };
         using var workspace = Project("(made-by-it 1)\n(nothing-makes-this 2)\n", true, extended);
         using var client = Start(workspace);

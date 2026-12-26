@@ -9,7 +9,7 @@ internal sealed class FnAsyncForm() : KernelForm("fn-async")
 {
     protected override Evaluator.SpecialForm Describe() => new("(fn-async [parameter...] body...)", "Makes a function that can await, and gives a task when called.")
     {
-        CheckStatically = static (form, scope) => Lambdas.Make(form, scope),
+        CheckStatically = static (context, form) => Lambdas.Make(form, context.WrittenIn),
         Example = "(fn-async [ms] (delay-async ms))",
         WrittenParts = ["parameter", "parameters", "body"],
         Fits = static f => f.Length >= 3 && Evaluator.IsSymbolList(f[1]),

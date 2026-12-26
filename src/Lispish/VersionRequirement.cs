@@ -44,6 +44,11 @@ internal sealed partial class VersionRequirement
     public static string ForNewProject(string runtime) =>
         runtime.Contains('-') ? runtime : runtime[..runtime.LastIndexOf('.')];
 
+    /// <summary>A version as a package has it, with all three numbers: 0.4 is 0.4.0.</summary>
+    public static string AsPackage(string written) => written.Contains('-')
+        ? written
+        : string.Join('.', written.Split('.').Concat(["0", "0"]).Take(3));
+
     /// <summary>Whether a runtime of this version, such as 0.2.0-rc.1, can run a project that asks for this.</summary>
     public bool IsMetBy(string runtime)
     {

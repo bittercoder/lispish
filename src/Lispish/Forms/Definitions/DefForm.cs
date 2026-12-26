@@ -9,7 +9,7 @@ internal sealed class DefForm() : WaitingForm("def")
 {
     protected override Evaluator.SpecialForm Describe() => new("(def name value)", "Binds name to the value in the current scope.")
     {
-        CheckStatically = static (form, scope) => Target(form, scope),
+        CheckStatically = static (context, form) => Target(form, context.WrittenIn),
         Example = "(def total 0)",
         WrittenParts = ["name", "value"],
         Fits = static f => f.Length == 3 && f[1] is Symbol,

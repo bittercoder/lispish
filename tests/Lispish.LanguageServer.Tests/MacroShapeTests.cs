@@ -124,7 +124,7 @@ public sealed class MacroShapeTests : IDisposable
     public void AnAwaitWhereALibraryMacroCannotWaitIsStillReported()
     {
         var problem = Assert.Single(Problems("(define (f x) (when x (await (timeout 1))))\n(f 1)\n"))!;
-        Assert.Contains("await can only be used", (string)problem["message"]!);
+        Assert.StartsWith("this waits, and the function around it cannot", (string)problem["message"]!);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class MacroShapeTests : IDisposable
     public void AnAwaitInALambdaWrittenInAShapedMacrosArgumentIsReported()
     {
         var problems = Problems(Require + "(define-async (f) (l/for-range (i 0 3) (lambda () (await (timeout i)))))\n");
-        Assert.Contains("await can only be used", (string)Assert.Single(problems)!["message"]!);
+        Assert.StartsWith("this waits, and the function around it cannot", (string)Assert.Single(problems)!["message"]!);
     }
 
     [Theory]

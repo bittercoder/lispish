@@ -73,6 +73,20 @@ internal sealed class SymbolResolver
     /// <summary>Whether there is any such list.</summary>
     public bool HasData => _data.Count > 0;
 
+    /// <summary>
+    /// A list that stands where code does, with what is known of its place: that its first name is a local, that it is a
+    /// step of a threading macro, which has a part that is not written, and that an await in it would not be waited for.
+    /// </summary>
+    internal readonly record struct Call(List Form, bool HeadIsLocal, bool IsStep, bool CanWait);
+
+    private readonly List<Call> _calls = [];
+
+    /// <summary>
+    /// Every list that stands where code does, outer ones first. Data, patterns, clauses and the lists that hold the names
+    /// of a form are left out.
+    /// </summary>
+    public IReadOnlyList<Call> Calls => _calls;
+
     private SymbolResolver()
     {
     }
@@ -105,7 +119,7 @@ internal sealed class SymbolResolver
             .Select(f => f[1] is List { IsEmpty: false } signature ? signature.First : f[1])
             .OfType<Symbol>().Select(s => s.Name).ToHashSet();
         new Walker(text, index, resolver._written, resolver._qualified, resolver._patternHeads,
-                resolver._notCalls, resolver._clauseWords, resolver._data, registry, seen, aliases, values)
+                resolver._notCalls, resolver._clauseWords, resolver._data, resolver._calls, registry, seen, aliases, values)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -160,6 +174,7 @@ internal sealed class SymbolResolver
 
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
         HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
+        List<Call> calls,
         FormRegistry forms,
         FormsInText seen,
         HashSet<string> aliases,
@@ -167,6 +182,13 @@ internal sealed class SymbolResolver
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
+
+        // What holds of where the walk is, for the lists that are recorded as calls. Within data nothing is.
+        private bool _canWait = true;
+        private int _data;
+        private readonly HashSet<SExprBase> _asData = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<SExprBase> _steps = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<SExprBase> _groups = new(ReferenceEqualityComparer.Instance);
 
         public void WalkTopLevel(IEnumerable<SExprBase> forms)
         {
@@ -377,40 +399,106 @@ internal sealed class SymbolResolver
                 case SetValue set: WalkAll(set.Items, scope); return;
                 case MapValue map: WalkAll(map.Items.SelectMany(p => new[] { p.Key, p.Value }), scope); return;
                 case List { IsEmpty: false } list:
-                    var items = list.ToArray();
-                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
-                    {
-                        // What a macro declares of its shape is data, not a call.
-                        if (MacroShape.IsShapeDeclaration(list))
-                        {
-                            NoCallsIn(list);
-                            if (list.Position.IsKnown) onlyData.Add(index.Offset(list.Position));
-                            return;
-                        }
-
-                        // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
-                        var form = seen.Find(head.Name);
-                        if (form is { ByPartsOnly: true })
-                        {
-                            ByParts(form, list, items, scope, top);
-                            return;
-                        }
-
-                        // A name that the text defines is the program's own, unless lisp/ is written.
-                        if (!seen.IsOwn(head.Name))
-                        {
-                            if (Special(Evaluator.Unprefixed(head.Name), items, scope, top)) return;
-                            if (form is { Scopes: true })
-                            {
-                                ByParts(form, list, items, scope, top);
-                                return;
-                            }
-                        }
-                    }
-
-                    WalkAll(items, scope);
+                    var canWait = _canWait;
+                    var data = _asData.Contains(list);
+                    if (data) _data++;
+                    else if (_data == 0 && list.Position.IsKnown && !_groups.Contains(list)) Record(list, scope);
+                    WalkList(list, scope, top);
+                    if (data) _data--;
+                    _canWait = canWait;
                     return;
             }
+        }
+
+        private void Record(List list, Scope scope)
+        {
+            var head = list.First as Symbol;
+            var local = head is { Package: null } && scope.Find(head.Name) is not null;
+            var step = _steps.Contains(list);
+            calls.Add(new Call(list, local, step, _canWait));
+            if (head is { Package: null } && !local) Within(Evaluator.Unprefixed(head.Name), head.Name, list, step);
+        }
+
+        // What a form says of the lists written in it: which are data, which are steps, and whether they can wait.
+        private void Within(string name, string written, List list, bool step)
+        {
+            var own = seen.IsOwn(written);
+            if (own && seen.Find(written) is not { FromMacro: true }) return;
+            var items = list.ToArray();
+            _canWait = own ? _canWait : name switch
+            {
+                "lambda" or "=>" or "lazy-seq" or "defmethod" or "defmacro" or "extend" => false,
+                "define" when items.Length >= 2 && items[1] is List => false,
+                "define-async" or "async-lambda" or "go" or "go-loop" => true,
+                _ => _canWait
+            };
+
+            // The steps of a threading macro are written without what is threaded into them. In one that is itself a
+            // step, what is written first is a step too.
+            if (name is "->" or "->>" or "doto")
+                for (var i = step ? 1 : 2; i < items.Length; i++) _steps.Add(items[i]);
+
+            // A form that is all names, or that reads its arguments as they are written.
+            if (name is "require" or "import" or "module" or "needs" or "reflect")
+                foreach (var item in items.Skip(1)) _asData.Add(item);
+            else if (seen.Find(written) is { } form)
+            {
+                // A macro of the program's may put an argument where it can wait, as go does.
+                if (form.FromMacro && !MacroShapes.IsLibrary(written)) _canWait = true;
+                DataParts(PartWalk.Of(list, form));
+            }
+        }
+
+        private void DataParts(PartWalk parts)
+        {
+            foreach (var item in parts)
+            {
+                if (item.TryGroup(out var members))
+                {
+                    _groups.Add(item.Code);
+                    DataParts(members);
+                }
+                else if (item.Part != PartMatcher.Beyond && item.Part.Special != PartSpecial.Template
+                         && (item.Part.Role is PartRole.Data or PartRole.Binds || item.Part.Defined is not null
+                             || item.Part.Special == PartSpecial.NameList))
+                    _asData.Add(item.Code);
+            }
+        }
+
+        private void WalkList(List list, Scope scope, bool top)
+        {
+            var items = list.ToArray();
+            if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
+            {
+                // What a macro declares of its shape is data, not a call.
+                if (MacroShape.IsShapeDeclaration(list))
+                {
+                    NoCallsIn(list);
+                    if (list.Position.IsKnown) onlyData.Add(index.Offset(list.Position));
+                    return;
+                }
+
+                // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
+                var form = seen.Find(head.Name);
+                if (form is { ByPartsOnly: true })
+                {
+                    ByParts(form, list, items, scope, top);
+                    return;
+                }
+
+                // A name that the text defines is the program's own, unless lisp/ is written.
+                if (!seen.IsOwn(head.Name))
+                {
+                    if (Special(Evaluator.Unprefixed(head.Name), items, scope, top)) return;
+                    if (form is { Scopes: true })
+                    {
+                        ByParts(form, list, items, scope, top);
+                        return;
+                    }
+                }
+            }
+
+            WalkAll(items, scope);
         }
 
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.

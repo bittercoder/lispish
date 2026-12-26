@@ -9,6 +9,7 @@ internal sealed class DefinterfaceForm() : DefinitionForm("definterface")
 {
     protected override Evaluator.SpecialForm Describe() => new("(definterface Name member...)", "Makes a public .NET interface, which Name stands for in the current scope.")
     {
+        CheckStatically = static (_, form) => Evaluator.DefinterfaceName(form),
         Parts = [.. P.WithMembers("member", FormPart.Defines("name", DefinitionKind.Interface))]
     };
 

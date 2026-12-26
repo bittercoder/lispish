@@ -8,7 +8,10 @@ namespace Lispish;
 public static class SourceStore
 {
     public const int MaxEntries = 500;
-    private const int MaxEntryChars = 4_000_000; // in all, though the latest is kept however long it is
+    internal const int MaxEntryChars = 4_000_000; // in all, though the latest is kept however long it is
+
+    // What is kept, which a test process raises: its tests add text side by side, far more of it than any one program.
+    internal static (int Entries, int Chars) Limits = (MaxEntries, MaxEntryChars);
 
     private static readonly Dictionary<int, SourceText> Entries = [];
     private static int _latest, _oldest = 1, _chars;
@@ -24,7 +27,7 @@ public static class SourceStore
             if (_latest >= SourcePosition.MaxEntry) return 0;
             Entries.Add(++_latest, source);
             _chars += text.Length;
-            while (_oldest < _latest && (Entries.Count > MaxEntries || _chars > MaxEntryChars))
+            while (_oldest < _latest && (Entries.Count > Limits.Entries || _chars > Limits.Chars))
                 if (Entries.Remove(_oldest++, out var dropped)) _chars -= dropped.Text.Length;
             return _latest;
         }

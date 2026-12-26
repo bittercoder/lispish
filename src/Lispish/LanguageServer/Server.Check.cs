@@ -26,4 +26,11 @@ internal sealed partial class Server
         var text = _workspace.Find(uri)!.Text;
         return (text, Examine(uri, text));
     }
+
+    /// <summary>What is found in a text that is not in any file.</summary>
+    public IReadOnlyList<Finding> CheckText(string uri, string text)
+    {
+        _workspace.SetOpen(uri, text);
+        return Examine(uri, text);
+    }
 }

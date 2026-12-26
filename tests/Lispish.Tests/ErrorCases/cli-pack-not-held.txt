@@ -1,0 +1,7 @@
+error: Module not in the package
+  ┌─ more.lsp:1:9
+  │
+1 │ (module acme.partial.more (export))
+  │         ^^^^^^^^^^^^^^^^^ the package does not hold this module, so an app could not require it
+
+Embed it as lispish/acme/partial/more.lsp: put it in that place in the folder, or add an EmbeddedResource to Acme.Partial.csproj.

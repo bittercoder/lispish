@@ -12,6 +12,7 @@ internal sealed class TryForm() : WaitingForm("try")
 {
     protected override Evaluator.SpecialForm Describe() => new("(try body... (catch pattern name [:when test] body...)... (finally body...))", "Evaluates the body, and if it throws, the body of the first catch whose pattern fits. A finally is evaluated however the body is left.")
     {
+        CheckStatically = static (_, form) => CheckClauses(form),
         Example = "(try (risky) (catch System.Exception e (.Message e)))",
         Parts = [P.Catch, P.Finally, FormPart.Code("[body...]")],
         Arity = Evaluator.Arity.Unchecked
@@ -221,12 +222,8 @@ internal sealed class TryForm() : WaitingForm("try")
         var catches = new System.Collections.Generic.List<Catch>();
         List? final = null;
 
-        foreach (var item in form.Rest)
+        foreach (var (item, head) in Items(form))
         {
-            var head = item is List { IsEmpty: false, First: Symbol { Package: null } symbol } ? symbol.Name : null;
-            if (final is not null || catches.Count > 0 && head is not ("catch" or "finally"))
-                throw new EvalException("Only catch and finally clauses can follow a catch", item.Position);
-
             if (head == "finally") final = ((List)item).Rest;
             else if (head == "catch") catches.Add(ReadCatch((List)item, env));
             else body.Add(item);
@@ -235,7 +232,29 @@ internal sealed class TryForm() : WaitingForm("try")
         return (new List(body.ToArray()), catches, final ?? List.Empty);
     }
 
-    private static Catch ReadCatch(List clause, Environment env)
+    // What is wrong with the clauses that can be told without knowing the types they name.
+    private static void CheckClauses(List form)
+    {
+        foreach (var (item, head) in Items(form))
+            if (head == "catch") CatchName((List)item);
+    }
+
+    // What is in a try, each with the word it starts with, refused where it is after what it cannot follow.
+    private static IEnumerable<(SExprBase Item, string? Head)> Items(List form)
+    {
+        var (caught, final) = (false, false);
+        foreach (var item in form.Rest)
+        {
+            var head = item is List { IsEmpty: false, First: Symbol { Package: null } symbol } ? symbol.Name : null;
+            if (final || caught && head is not ("catch" or "finally"))
+                throw new EvalException("Only catch and finally clauses can follow a catch", item.Position);
+            caught |= head == "catch";
+            final |= head == "finally";
+            yield return (item, head);
+        }
+    }
+
+    private static Symbol CatchName(List clause)
     {
         if (clause.Count < 3 || clause[2] is not Symbol { Package: null } name)
         {
@@ -245,6 +264,13 @@ internal sealed class TryForm() : WaitingForm("try")
                 : (clause[1], "catch needs a type here, then a name");
             throw Evaluator.Misshapen("catch expects (catch pattern name body...)", clause, wrong, label);
         }
+
+        return name;
+    }
+
+    private static Catch ReadCatch(List clause, Environment env)
+    {
+        var name = CatchName(clause);
 
         Evaluator.RequireBindable(name, env);
         CheckExceptionPattern(clause[1], env);

@@ -53,6 +53,17 @@ internal static partial class CoreEvalContext
             context.Evaluator.ReadMemberPlace(written, at, context.WrittenIn);
 
         /// <summary>
+        /// Whether what is written could be read as a member: Type:Member, (.Member object) or a name with a dot in it.
+        /// Nothing is evaluated, so whether there is such a member is not asked.
+        /// </summary>
+        internal bool MayBeMemberPlace(SExprBase written) => Evaluator.WithColon(written, context.WrittenIn) switch
+        {
+            Symbol name => name.Package is not null || Evaluator.MayBeChain(name),
+            List { IsEmpty: false, First: Symbol { Package: null } head } => DotNet.IsMemberName(head.Name),
+            _ => false
+        };
+
+        /// <summary>
         /// The error for a form that is not written as it should be, which also offers the form without the words for its
         /// parts that were written in it.
         /// </summary>

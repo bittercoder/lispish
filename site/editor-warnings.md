@@ -1,11 +1,12 @@
 # Editor warnings
 
 The [language server](editor-setup.md) finds some mistakes without running your code, and reports them along with
-parse errors.
+parse errors. [`lispish check`](tools.md) reports the same errors and warnings in a terminal. It leaves out hints, such
+as unused names.
 
 ```lisp no-run
 (define (area width height) (* width height))
-(area 2)   ; warning: 'area' takes 2 arguments but is given 1
+(area 2)   ; warning: The function area takes 2 arguments but is given 1
 ```
 
 It's cautious, so a file with no warnings can still use a name that isn't defined.
@@ -64,18 +65,24 @@ too.
 (System.Math:Cube 2)   ; warning: 'System.Math' has no public static member 'Cube'
 ```
 
+Nothing written inside a vector, map or set is checked, such as the call in `{:total (car 1 2)}`.
+
 ## Forms and modules
 
 The server reports these because each one is an error when the code runs:
 
-- an `if`, `cond`, `let`, `lambda` or `define` of the wrong shape, including a repeated parameter
-- `await` inside a `lambda` or a plain function
+- a built-in form that isn't written as it has to be, such as `(if)`, `(define 1 2)` or a repeated parameter
+- `await`, `<!` or `>!` inside a `lambda`, a `lazy-seq` or a plain function
 - a `require` or `load` of a file or module that doesn't exist
 - a name that a module doesn't export
 
 ```lisp no-run
 (let ((x 1)) x)   ; warning: this name and value are in a list of their own
 ```
+
+`lispish check` words the first two as running the program would. A form isn't checked where its name might be yours:
+when it's a local, or when you define it. The server also skips a form that you could redefine if it can't see
+everything the file brings in.
 
 `defun` gets one warning, with a quick fix that writes the function with `defn`.
 
@@ -94,6 +101,9 @@ It can't have a docstring.
 
 Uses of such a macro are checked as if written out. What's inside calls of any other macro goes unchecked. A top-level
 call of one might define anything, so it turns off `undefined-symbol` for that file.
+
+The list of names that a package's extension adds doesn't say which of them are functions. So nothing given to any of
+them is checked, including a mistyped name.
 
 ## Dropped tasks
 

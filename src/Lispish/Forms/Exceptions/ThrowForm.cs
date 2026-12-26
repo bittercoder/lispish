@@ -9,6 +9,7 @@ internal sealed class ThrowForm() : KernelForm("throw")
 {
     protected override Evaluator.SpecialForm Describe() => new("(throw exception)", "Throws an exception.")
     {
+        Check = static (context, form) => Check(form, context.WrittenIn),
         Example = "(throw (new System.InvalidOperationException \"no stock\"))",
         WrittenParts = ["exception"],
         Parts = [P.Value("exception")]
@@ -17,8 +18,6 @@ internal sealed class ThrowForm() : KernelForm("throw")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        if (form.Count != 2) throw Evaluator.BadForm("throw expects (throw exception)", form, env);
-
         var value = context.Eval(form[1]);
         var raised = value switch
         {
@@ -31,5 +30,10 @@ internal sealed class ThrowForm() : KernelForm("throw")
         // One that was caught and is thrown again is still about where it happened.
         if (value is DotNetObject { Value: not EvalException and Exception }) raised.Deliberate = true;
         throw evaluator.Observed(form, raised);
+    }
+
+    private static void Check(List form, Environment env)
+    {
+        if (form.Count != 2) throw Evaluator.BadForm("throw expects (throw exception)", form, env);
     }
 }

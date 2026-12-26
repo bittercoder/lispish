@@ -14,7 +14,7 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
             ? "Defines a function that can await, and gives a task when called."
             : "Defines a function. A string before the parameters, or before more body forms, is its doc.")
     {
-        CheckStatically = (form, scope) => Make(form, scope),
+        CheckStatically = (context, form) => Make(form, context.WrittenIn),
         Example = isAsync ? "(defn-async wait [ms] (delay-async ms))" : "(defn add [a b] (+ a b))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
         Fits = static f => f.Length >= 4 && f[1] is Symbol && Evaluator.IsSymbolList(f[2]),

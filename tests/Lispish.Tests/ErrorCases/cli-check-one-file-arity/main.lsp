@@ -1,0 +1,7 @@
+(define (area width height) (* width height))
+(area 3)
+(define (greet name &optional greeting) name)
+(greet)
+(defrecord point (x y))
+(point 1 2 3)
+(abs)

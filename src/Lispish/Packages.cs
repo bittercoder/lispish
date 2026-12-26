@@ -49,6 +49,9 @@ internal static class Packages
     /// </summary>
     public static readonly AsyncLocal<string?> TestCache = new();
 
+    /// <summary>What a test has make a library's package in place of dotnet pack, given the .csproj and the folder.</summary>
+    public static readonly AsyncLocal<Action<string, string>?> TestPack = new();
+
     /// <summary>The assembly whose dependencies are the packages.</summary>
     public const string MainAssembly = "Packages.dll";
 
@@ -87,6 +90,39 @@ internal static class Packages
             Reporting(() => Load(BuildAgainstLoaded(added, folder, lockFile)));
             foreach (var (id, version) in added) References[id] = version;
         }
+    }
+
+    /// <summary>Loads a library that was packed here, along with what its package depends on.</summary>
+    /// <param name="folder">Where nuget.config is looked for, from here upwards.</param>
+    public static void AddPacked(PackageLibrary library, IReadOnlyList<string> assemblies,
+        IReadOnlyList<(string Id, string Version)> dependencies, string folder)
+    {
+        lock (Loading)
+        {
+            if (dependencies.Count > 0) Add(dependencies, folder);
+            Reporting(() => LoadNew(assemblies));
+            Given[library.Id] = library;
+        }
+    }
+
+    /// <summary>Runs dotnet pack on a project, into a folder.</summary>
+    /// <exception cref="PackageException">It could not: with what dotnet said was wrong, a line for each.</exception>
+    public static void PackProject(string csproj, string into)
+    {
+        if (TestPack.Value is { } made)
+        {
+            made(csproj, into);
+            return;
+        }
+
+        var folder = Path.GetDirectoryName(csproj)!;
+        Dotnet(["pack", csproj, "-c", "Release", "-o", into, "-nologo"], folder, said =>
+        {
+            // With where each is, from the library's folder.
+            var wrong = ErrorLines(said).Select(line => Folders.FromFolder(line, folder)).ToArray();
+            return new PackageException($"{Path.GetFileName(csproj)} does not build:\n"
+                                        + (wrong.Length > 0 ? string.Join('\n', wrong) : said.Trim()));
+        });
     }
 
     /// <summary>Loads what <see cref="Restore"/> put in a project's folder.</summary>
@@ -375,7 +411,8 @@ internal static class Packages
             ? TimeSpan.FromSeconds(seconds)
             : TimeSpan.FromMinutes(10);
 
-    private static void Dotnet(string[] arguments, string directory)
+    // Runs dotnet, and where it fails says what refused does of what it printed.
+    private static void Dotnet(string[] arguments, string directory, Func<string, PackageException>? refused = null)
     {
         var host = TestHost.Value
             ?? (System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet");
@@ -385,14 +422,18 @@ internal static class Packages
         if (result is null || !HasSdk(host, directory)) throw NoSdk();
 
         var said = result.Value.Output + result.Value.Errors;
-        var reasons = Reasons(said);
-        throw new PackageException(reasons.Length > 0 ? string.Join("; ", reasons) : said.Trim()) { Hint = CheckHint };
+        throw (refused ?? Refused)(said);
+
+        static PackageException Refused(string said)
+        {
+            var reasons = Reasons(said);
+            return new PackageException(reasons.Length > 0 ? string.Join("; ", reasons) : said.Trim()) { Hint = CheckHint };
+        }
     }
 
     // The errors among what dotnet printed, without the project that each was for.
-    internal static string[] Reasons(string said) => said.Split('\n')
-        .Where(line => line.Contains(": error ", StringComparison.Ordinal))
-        .Select(line => WithoutProject(line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..].Trim()))
+    internal static string[] Reasons(string said) => ErrorLines(said)
+        .Select(line => line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..])
         // An error with no code, as the .NET 10 SDK has for a version that it cannot read.
         .Select(reason => reason.StartsWith("error : ", StringComparison.Ordinal) ? reason["error : ".Length..] : reason)
         // What NuGet leaves MSBuild to say of a reference that it could not read.
@@ -401,6 +442,12 @@ internal static class Packages
             : reason)
         .Distinct()
         .ToArray();
+
+    // The lines that are errors, without the project that each was for.
+    private static IEnumerable<string> ErrorLines(string said) => said.Split('\n')
+        .Where(line => line.Contains(": error ", StringComparison.Ordinal))
+        .Select(line => WithoutProject(line.Trim()))
+        .Distinct();
 
     // MSBuild ends a line with the project it was building, in brackets. A version range has brackets too.
     private static string WithoutProject(string reason) =>
@@ -495,25 +542,11 @@ internal static class Packages
         // Read before anything is loaded too, so that a package that may not be used changes nothing.
         var libraries = LibrariesIn(main, resolved, Given.GetValueOrDefault).ToArray();
 
-        var current = AppDomain.CurrentDomain.GetAssemblies()
-            .Select(a => a.GetName().Name!)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Loading an assembly can ask for the others, so the resolver is there from the start.
         Resolvers.Add(resolver);
         try
         {
-            foreach (var (path, name) in found)
-            {
-                if (current.Contains(name.Name!)) continue;
-                try
-                {
-                    AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
-                }
-                catch (Exception e) when (e is IOException or BadImageFormatException)
-                {
-                    throw new PackageException($"{name.Name} cannot be loaded: {e.Message}", e);
-                }
-            }
+            LoadNew(found.Select(f => f.Path));
         }
         catch
         {
@@ -526,19 +559,47 @@ internal static class Packages
         foreach (var library in libraries) Given[library.Id] = library;
     }
 
+    // Loads those that the process has none of by name.
+    private static void LoadNew(IEnumerable<string> assemblies)
+    {
+        var current = AppDomain.CurrentDomain.GetAssemblies()
+            .Select(a => a.GetName().Name!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in assemblies)
+        {
+            try
+            {
+                if (!current.Contains(AssemblyName.GetAssemblyName(path).Name!))
+                    AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
+            }
+            catch (Exception e) when (e is IOException or BadImageFormatException)
+            {
+                throw new PackageException($"{Path.GetFileNameWithoutExtension(path)} cannot be loaded: {e.Message}", e);
+            }
+        }
+    }
+
     // A package built against a later release would otherwise fail where it first used what that release added.
     private static void RefuseLaterAbstractions(Resolved[] resolved)
     {
         var needed = resolved
             .FirstOrDefault(p => p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))?.Version;
-        if (needed is null || PackageVersions.Compare(needed, LispishVersion.Current) <= 0) return;
-
         var by = resolved.FirstOrDefault(p => p.DependsOn.Contains(Abstractions, StringComparer.OrdinalIgnoreCase));
-        var who = by is null ? "the program" : $"{by.Id} {by.Version}";
+        RefuseLaterAbstractions(needed, by is null ? "the program" : $"{by.Id} {by.Version}", by?.Id);
+    }
+
+    /// <summary>Refuses a package that needs a later lispish.abstractions than the one of this release.</summary>
+    /// <param name="needed">The version it asks for, or a range that starts at it, or null if it asks for none.</param>
+    /// <param name="who">What needs it.</param>
+    /// <param name="id">The package's id, if there is one to ask for an older version of.</param>
+    public static void RefuseLaterAbstractions(string? needed, string who, string? id)
+    {
+        needed = needed?.TrimStart('[', '(').Split(',')[0].TrimEnd(']');
+        if (needed is not { Length: > 0 } || PackageVersions.Compare(needed, LispishVersion.Current) <= 0) return;
         throw new PackageException(
             $"{who} needs {Abstractions} {needed}, and this is Lispish {LispishVersion.Current}")
         {
-            Hint = $"Run it with Lispish {needed} or later, or ask for an older version of {by?.Id ?? Abstractions}."
+            Hint = $"Run it with Lispish {needed} or later, or ask for an older version of {id ?? Abstractions}."
         };
     }
 

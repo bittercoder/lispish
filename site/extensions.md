@@ -145,7 +145,7 @@ A value's `IsTruthy` is `false` only for `false` and `nil`.
 
 ## Limits
 
-The `lispish` command loads an extension only from a [package that names it](libraries.md#adding-c). Editors don't run
+The `lispish` command loads an extension only from a [package that names it](making-libraries.md#adding-c). Editors don't run
 extensions.
 
 [lispish-web](web.md) is built on this API. Its web forms are an extension, `LispishWebExtension`.

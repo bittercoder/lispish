@@ -34,6 +34,9 @@ internal abstract record Command
     /// <summary>A project to copy into a folder that runs, bin/publish inside it if none is given.</summary>
     public sealed record Publish(string Path, string? To) : Command;
 
+    /// <summary>A library to make the package of, into bin/pack inside it if no folder is given.</summary>
+    public sealed record Pack(string Path, string? To) : Command;
+
     public sealed record Format(string[] Arguments) : Command;
 
     /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
@@ -51,14 +54,16 @@ internal static class CommandLine
                                                            run the project that the folder's project.lsp describes
                lispish repl                                start the REPL
                lispish new console|web name                make a new project in a folder of that name
+               lispish new library|extension name          make a library: Lispish alone, or with C#
                lispish restore [--locked] [folder|project.lsp]
                                                            restore a project's packages, to run it with no .NET SDK
                lispish upgrade [--to version] [folder|project.lsp]
-                                                           move a project to this version of Lispish
+                                                           move a project or a library to this version
                lispish publish [-o folder] [folder|project.lsp]
                                                            make a folder that runs with no .NET SDK
+               lispish pack [-o folder] [folder]           check and test a library, and make its .nupkg
                lispish check [folder|project.lsp|file.lsp] report problems without running the program
-               lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
+               lispish test [folder|project.lsp|file.lsp]  run a project's or a library's tests, or a file's
                lispish fmt [--width columns] [--check] [file or folder ...]
                                                            format files, or standard input
                lispish help [command]                      show this, or what one command takes
@@ -130,6 +135,14 @@ internal static class CommandLine
                 : Wrong("-o takes a folder, as in -o out");
         }
 
+        Command Pack(string[] given)
+        {
+            if (web) return OnlyLispish("pack");
+            return TakeValue("-o", given, out var to, out var rest)
+                ? OnePath("pack", rest, path => new Command.Pack(path, to))
+                : Wrong("-o takes a folder, as in -o out");
+        }
+
         // An option that is followed by its value, taken out of the rest. False if the value is missing.
         static bool TakeValue(string option, string[] given, out string? value, out string[] rest)
         {
@@ -153,13 +166,13 @@ internal static class CommandLine
 
         string[] commands = web
             ? ["publish", "check", "test", "repl", "help"]
-            : ["new", "restore", "upgrade", "publish", "check", "test", "fmt", "repl", "help"];
+            : ["new", "restore", "upgrade", "publish", "pack", "check", "test", "fmt", "repl", "help"];
 
         // The lines of the usage that are about one command.
         Command HelpFor(string command)
         {
             // What lispish-web says of a command that only lispish has, when it is run.
-            if (web && command is "restore" or "upgrade" or "new" or "fmt") return OnlyLispish(command);
+            if (web && command is "restore" or "upgrade" or "new" or "pack" or "fmt") return OnlyLispish(command);
             if (!commands.Contains(command)) return Wrong($"there is no {command} command");
             var lines = usage.ReplaceLineEndings("\n").Split('\n');
             var said = new List<string>();
@@ -212,6 +225,7 @@ internal static class CommandLine
             ["restore", .. var given] => Restore(given),
             ["new", .. var given] => New(given),
             ["publish", .. var given] => Publish(given),
+            ["pack", .. var given] => Pack(given),
             ["repl"] => new Command.Repl(),
             ["repl", ..] => Wrong("repl takes no arguments"),
             [] => Project.Find(folder) is { } here ? new Command.Run(here, []) : new Command.Repl(),

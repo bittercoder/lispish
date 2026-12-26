@@ -74,6 +74,29 @@ internal static class Restore
             return 0;
         }
 
+        // NuGet writes the lock file before the packages can be read, and what is refused must not stay pinned.
+        var pinned = File.Exists(lockFile) ? File.ReadAllBytes(lockFile) : null;
+        var made = false;
+        try
+        {
+            Fill(project, folder, lockFile, locked);
+            made = true;
+        }
+        finally
+        {
+            if (!made) PutBack(lockFile, pinned);
+        }
+
+        return Count(lockFile);
+    }
+
+    private static void PutBack(string file, byte[]? was)
+    {
+        if (was is null) File.Delete(file);
+        else File.WriteAllBytes(file, was);
+    }
+
+    private static void Fill(Project project, string folder, string lockFile, bool locked) =>
         Packages.Publish(project.Listed, project.Folder, lockFile, locked, built =>
         {
             // Filled beside the folder and then put in its place, so that what is there is always whole.
@@ -84,12 +107,12 @@ internal static class Restore
             // Without symbols, and the settings that name where packages are kept on the machine that built them.
             Folders.Copy(built, made, name => !name.EndsWith(".pdb", StringComparison.Ordinal)
                                               && !name.EndsWith(".runtimeconfig.dev.json", StringComparison.Ordinal));
+            // A package that gives Lispish what it may not is refused here, rather than where the program is run.
+            Packages.ReadRestored(Path.Combine(made, Packages.MainAssembly));
             File.WriteAllText(Path.Combine(made, Note), JsonSerializer.Serialize(
                 new Made(Packages.Framework, project.Listed.ToDictionary(p => p.Id, p => p.Version), Hash(lockFile))));
             Replace(folder, made, old);
         });
-        return Count(lockFile);
-    }
 
     private static void Replace(string folder, string made, string old)
     {

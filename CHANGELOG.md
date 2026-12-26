@@ -17,6 +17,25 @@
   [Libraries in packages](https://bittercoder.github.io/lispish/libraries.html).
 - A library can carry a C# extension, named with `[assembly: LispishExtension(typeof(...))]` from
   `lispish.abstractions`. The attribute can list the names that the extension adds, for editors.
+- A package's modules are named after its id in lower case (`Acme.Strings` holds `acme.strings` and what is under it),
+  and names that start `lispish.` stay reserved. `lispish restore` and loading refuse a package that does otherwise, and
+  `lispish check` in a library's folder warns before it is packed.
+- `lispish new library` and `lispish new extension` make a library that passes its tests as it is made, the second with a
+  C# extension.
+- `lispish pack` makes a library's `.nupkg` once it loads, checks with no errors and passes its tests. `lispish test`,
+  `check` and `upgrade` work in a library's folder. See
+  [Making a library](https://bittercoder.github.io/lispish/making-libraries.html).
+
+### Changed
+
+- `lispish check` and the editor report more of what would fail when a program runs: every built-in form that isn't
+  written as it has to be, `await`, `<!` or `>!` where they can't wait, and wrong argument counts for functions with
+  optional parameters. Both word a wrong argument count and a badly written form as running the program does.
+- `lispish check` is much faster on large files.
+- `lispish check` and the editor no longer report a wrong argument count for a call that runs, such as one that leaves
+  out an `&optional` parameter, is given a vector, or uses `count` inside a data frame verb. The editor no longer
+  reports the words of `project.lsp` as undefined names. Neither reports what is written for a name that may be a macro
+  from a file or a package that can't be read.
 
 ### Fixed
 

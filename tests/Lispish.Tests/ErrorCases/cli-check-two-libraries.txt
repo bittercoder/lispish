@@ -1,0 +1,4 @@
+warning: More than one library in one folder, so none was built
+
+Names that their C# adds may be reported as unknown. Keep each in a folder of its own: Acme.One.csproj, Acme.Two.csproj.
+Checked 1 file: 1 warning.
