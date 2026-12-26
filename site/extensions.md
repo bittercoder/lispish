@@ -65,6 +65,21 @@ evaluator.EvalAll("""
 
 The program prints `5`.
 
+## The package
+
+An extension's project references the `lispish.abstractions` package, which each release after 0.3.0 publishes:
+
+```sh
+dotnet add package lispish.abstractions
+```
+
+It holds the values, errors, native forms and extension API, and none of the interpreter. It targets .NET 10, so your
+project can target .NET 10 or 11. The host also needs Lispish, which you
+[reference from its source](embedding.md#reference-the-project).
+
+From 1.0, an extension built against one 1.x release will run on a later one without rebuilding. Before 1.0, a release
+can break it, and the changelog says so. The host's release has to be the same as the package's or later.
+
 ## What you can add
 
 `Function` adds a function. Its signature lists the parameters, such as `item count` or `x & more`. A call with too few
@@ -121,7 +136,12 @@ If the class is `IDisposable` or `IAsyncDisposable`, it's disposed with the eval
 first.
 
 `lispish.Host` calls back into the evaluator. `Call` calls a Lispish function that a program passed to you, and
-`CallAsync` calls an async one. `ToLispish` converts a .NET value, and `Extension<T>()` returns the extension of that type.
+`CallAsync` calls an async one. `IsFunction` returns `true` for a value that you can call.
+
+`ToLispish` converts a .NET value to a Lispish one. `ToDotNet` converts back, so use it to read a .NET object that a
+program passes to you. `Extension<T>()` returns the extension of that type.
+
+A value's `IsTruthy` is `false` only for `false` and `nil`.
 
 ## Limits
 

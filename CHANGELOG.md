@@ -8,6 +8,9 @@
   functions, async functions, native forms and Lispish of its own, keeps its state per evaluator and is disposed with
   it. `EvalException.BadArgument` and `BadValue` refuse an argument as a built-in does. lispish-web's forms are now an extension,
   `LispishWebExtension`. See [Writing an extension](https://bittercoder.github.io/lispish/extensions.html).
+- A new package, `lispish.abstractions`, is what an extension references: the values, errors, native forms and extension
+  API, without the interpreter. It targets .NET 10. `LispishHost` has `IsFunction` and `ToDotNet`, and every value has
+  `IsTruthy`.
 - `(declare (shape ...))` in a macro says how a call of it is written. A call that doesn't fit is reported as one of a
   built-in form is, and `lispish check`, completion, signature help, the outline, rename and the formatter read the
   shape. `when`, `unless`, `while`, `dotimes`, `doseq`, `doseq-chan`, `if-let` and `when-let` declare theirs, so their
@@ -18,6 +21,9 @@
 - For .NET hosts: `NativeForm` is now a class rather than a record, so it can't be copied with `with`. It has a base
   class, `Form`, which the built-in forms share. `LispishWeb.Start` and `FlowEndpoints` take a `LispishHost`, which
   `Evaluator` is.
+- For .NET hosts: the values (`SExprBase` and the common kinds of it), `EvalException`, `Diagnostic`, `Fix`,
+  `NativeForm` and the extension API moved from `Lispish.dll` to `Lispish.Abstractions.dll`. Their names and namespace
+  are the same, and `Lispish.dll` forwards them, so code compiled against it keeps working. Deploy both files.
 
 ## 0.3.0
 

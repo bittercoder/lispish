@@ -1,7 +1,8 @@
 # Installing a release
 
 A release of Lispish is two .NET tools and two container images. `lispish` is the REPL, script runner and formatter.
-`lispish-web` runs programs that [serve HTTP](web.md).
+`lispish-web` runs programs that [serve HTTP](web.md). Releases after 0.3.0 also publish `lispish.abstractions`, the
+library that [an extension](extensions.md#the-package) references.
 
 To install the tools, you need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). Both are on
 NuGet.org, as [`lispish`](https://www.nuget.org/packages/lispish) and
