@@ -7,6 +7,7 @@ namespace Lispish;
 /// <summary>
 /// <c>lispish upgrade</c>: changes the version that a project.lsp asks for, leaving the rest of it as it is written,
 /// restores the project's packages so that the lock file is current, and says which other files name the old version.
+/// In a library's folder it changes what the .csproj says of Lispish.
 /// </summary>
 internal static partial class Upgrade
 {
@@ -16,6 +17,8 @@ internal static partial class Upgrade
     {
         try
         {
+            if (Project.Find(path) is null && Library.Find(path, "upgrade") is { } library)
+                return UpgradeLibrary(library, Target(to), output);
             if (Project.Find(path) is not { } file)
                 throw EvalException.CommandLine($"upgrade: there is no {Project.FileName} at {path}", "No project to upgrade",
                     "Run lispish upgrade in the folder of a project, or name that folder.");
@@ -68,6 +71,44 @@ internal static partial class Upgrade
             return 1;
         }
     }
+
+    private static int UpgradeLibrary(Library library, string target, TextWriter output)
+    {
+        var name = Path.GetFileName(library.Csproj);
+        var bytes = File.ReadAllBytes(library.Csproj);
+        var mark = bytes.AsSpan().StartsWith(Encoding.UTF8.GetPreamble());
+        var changes = new List<string>();
+        var text = Element().Replace(File.ReadAllText(library.Csproj), element =>
+        {
+            // What a property gives is left as it is.
+            var (attribute, what, to) = element.Groups["kind"].Value == "AssemblyMetadata"
+                ? ("Value", "Lispish", target)
+                : ("Version", "lispish.abstractions", LispishVersion.Current);
+            if (!Regex.IsMatch(element.Value, $"""\bInclude\s*=\s*"{Regex.Escape(what)}" """.TrimEnd(),
+                    RegexOptions.IgnoreCase))
+                return element.Value;
+            return Regex.Replace(element.Value, $"""(?<=\b{attribute}\s*=\s*")[^"$]*(?=")""", written =>
+            {
+                if (written.Value == to) return to;
+                changes.Add($"{name}: {what} {written.Value} is now {to}.");
+                return to;
+            });
+        });
+
+        if (changes.Count == 0)
+            output.WriteLine($"{name} already asks for Lispish {target}.");
+        else
+        {
+            File.WriteAllText(library.Csproj, text, new UTF8Encoding(mark));
+            foreach (var change in changes) output.WriteLine(change);
+        }
+
+        output.WriteLine("Next: lispish test, then lispish pack.");
+        return 0;
+    }
+
+    [GeneratedRegex(@"<(?<kind>AssemblyMetadata|PackageReference)\b[^>]*>")]
+    private static partial Regex Element();
 
     private static string Target(string? to)
     {
