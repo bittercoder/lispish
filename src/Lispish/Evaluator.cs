@@ -326,7 +326,7 @@ public sealed partial class Evaluator
 
                 if (callee is not ClosureValue closure) return Result(CallLookup(callee, args, list.Position, call));
                 expansions = 0;
-                env = Bind(closure, args, list.Position, call);
+                env = Bind(closure, args, list.Position, call, givesArguments: true);
                 if (list.Position.IsKnown) enteredFrom = list.Position;
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.

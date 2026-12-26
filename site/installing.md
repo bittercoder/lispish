@@ -22,7 +22,7 @@ too if you keep a feed of your own.
 
 With the .NET 10 SDK, the install fails with `Settings file 'DotnetToolSettings.xml' was not found in the package`.
 
-To install a particular release, add `--version 0.5.0` to each command. A prerelease, such as `0.6.0-rc.1`, needs
+To install a particular release, add `--version 0.5.1` to each command. A prerelease, such as `0.6.0-rc.1`, needs
 `--version` or `--prerelease`.
 
 ## The tools

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 
 namespace Lispish;
 
@@ -93,8 +94,10 @@ public sealed partial class Evaluator
     internal static EvalException BadRestMarker(SourcePosition at) =>
         new("& must be followed by exactly one parameter name", at);
 
-    // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
-    private Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null)
+    // A new scope, inside the one the function was created in, with the parameters bound to the arguments. With
+    // givesArguments, the scope keeps the array and writes to it, so the caller must not read or write it again.
+    private Environment Bind(
+        ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null, bool givesArguments = false)
     {
         var required = closure.Required;
         var positional = required + closure.OptionalCount;
@@ -106,6 +109,10 @@ public sealed partial class Evaluator
         {
             Frame = closure.IsLambda ? Frame.Lambda : Frame.Call, Closure = closure, Call = call, CalledAt = at
         };
+        if (required == closure.Parameters.Length
+            && scope.TryHold(ImmutableCollectionsMarshal.AsArray(closure.Parameters)!, givesArguments ? args : [..args]))
+            return scope;
+
         for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
         for (var i = required; i < positional; i++)
             scope.Bind(closure.Parameters[i], i < args.Length ? args[i] : DefaultOf(closure, i, scope));

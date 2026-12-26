@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Lispish;
 
@@ -34,28 +35,53 @@ internal sealed class ClassScope
 // make each change visible in one step: a reader sees the scope as it was before or after.
 public sealed class Environment(Environment? parent = null)
 {
-    // A function's scope holds a few parameters, so bindings start in two small arrays that are searched in order,
-    // which costs far less to create and search than a dictionary. A scope that grows past this, such as the global
-    // one, moves to a dictionary.
+    // Most scopes hold a few names. The first is in two fields, as a let makes a scope for each name, and more are in two
+    // small arrays searched in order, which cost far less to make and search than a dictionary. A scope that grows past
+    // this many, such as the global one, moves to a dictionary.
     private const int MaxLinear = 8;
 
     // The count is raised only after the name and value it takes in have been written, so it is read first.
+    private string? _name;
+    private SExprBase? _value; // cleared once the values are in an array, so as not to keep the first one alive
+
+    // May be shared, such as by every call of a function, so an element within the count is never written, and a shared
+    // array is full, so that adding a name copies it first.
     private string[]? _names;
     private SExprBase[]? _values;
     private volatile int _count;
     private volatile ConcurrentDictionary<string, Cell>? _bindings;
 
-    // Record types have names of their own, as some built-in types (list, int) share theirs with functions.
-    private ConcurrentDictionary<string, RecordType>? _types;
+    // Fields that most scopes leave unset, held in a second object so that a scope stays small.
+    private sealed class Rare
+    {
+        // Record types have names of their own, as some built-in types (list, int) share theirs with functions.
+        public ConcurrentDictionary<string, RecordType>? Types;
 
-    // Short names given to .NET types by import.
-    private ConcurrentDictionary<string, string>? _aliases;
+        // Short names given to .NET types by import.
+        public ConcurrentDictionary<string, string>? Aliases;
 
-    // Modules that a name has been given to by require, so that a name no module exports can be told apart.
-    private ConcurrentDictionary<string, Module>? _modules;
+        // Modules that a name has been given to by require, so that a name no module exports can be told apart.
+        public ConcurrentDictionary<string, Module>? Modules;
 
-    // Namespaces imported for their extension methods. Replaced rather than changed, so reading takes no lock.
-    private volatile ImportSet? _imports;
+        // Namespaces imported for their extension methods. Replaced rather than changed, so reading takes no lock.
+        public volatile ImportSet? Imports;
+
+        public string? ModuleName;
+        public string? PackageFile;
+        public ClassScope? Class;
+        public (MacroValue Macro, List Call)? Expanding;
+
+        // What the outermost scope keeps for all those inside it: the names that have been given to types in any scope,
+        // for typep to know a type's name by, those of special forms that have been bound, and who to ask before a
+        // name is taken.
+        public ConcurrentDictionary<string, bool>? Named;
+        public BoundForms? Forms;
+        public Func<string, Taking, object?, bool>? MayDefine;
+    }
+
+    private Rare? _rare;
+
+    private Rare Extras => LazyInitializer.EnsureInitialized(ref _rare);
 
     public Environment? Parent { get; } = parent;
 
@@ -68,7 +94,8 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Imports a .NET namespace in this scope.</summary>
     public void Import(string space)
     {
-        lock (this) _imports = (_imports ?? ImportSet.Empty).With(space);
+        var rare = Extras;
+        lock (this) rare.Imports = (rare.Imports ?? ImportSet.Empty).With(space);
     }
 
     /// <summary>The namespaces imported in this scope and those around it, in order of name.</summary>
@@ -80,7 +107,7 @@ public sealed class Environment(Environment? parent = null)
         {
             var found = ImportSet.Empty;
             for (var scope = this; scope is not null; scope = scope.Parent)
-                if (scope._imports is { } imports) found = found.Union(imports);
+                if (scope._rare?.Imports is { } imports) found = found.Union(imports);
             return found;
         }
     }
@@ -91,10 +118,13 @@ public sealed class Environment(Environment? parent = null)
         get
         {
             for (var scope = this; scope is not null; scope = scope.Parent)
-                if (scope._moduleName is not null) return scope._moduleName;
+                if (scope._rare?.ModuleName is { } found) return found;
             return null;
         }
-        init => _moduleName = value;
+        init
+        {
+            if (value is not null) Extras.ModuleName = value;
+        }
     }
 
     /// <summary>The package's path of the file whose module this scope is part of, or null if it is not one's.</summary>
@@ -103,14 +133,14 @@ public sealed class Environment(Environment? parent = null)
         get
         {
             for (var scope = this; scope is not null; scope = scope.Parent)
-                if (scope._packageFile is not null) return scope._packageFile;
+                if (scope._rare?.PackageFile is { } found) return found;
             return null;
         }
-        init => _packageFile = value;
+        init
+        {
+            if (value is not null) Extras.PackageFile = value;
+        }
     }
-
-    private readonly string? _packageFile;
-    private readonly string? _moduleName;
 
     /// <summary>The class whose method this scope is part of, or null if it is not part of one.</summary>
     internal ClassScope? Class
@@ -118,33 +148,34 @@ public sealed class Environment(Environment? parent = null)
         get
         {
             for (var scope = this; scope is not null; scope = scope.Parent)
-                if (scope._class is not null) return scope._class;
+                if (scope._rare?.Class is { } found) return found;
             return null;
         }
-        init => _class = value;
+        init
+        {
+            if (value is not null) Extras.Class = value;
+        }
     }
-
-    private readonly ClassScope? _class;
 
     /// <summary>The .NET type that this scope itself, not one around it, gives a name to.</summary>
     internal bool TryGetOwnAlias(string name, out string type)
     {
         type = null!;
-        return _aliases is not null && _aliases.TryGetValue(name, out type!);
+        return _rare?.Aliases?.TryGetValue(name, out type!) == true;
     }
 
     /// <summary>Makes <c>alias/name</c> the way to write the names a module exports, in this scope.</summary>
     internal void DefineModuleAlias(string alias, Module module)
     {
         if (Refuses(alias, Taking.ModuleAlias, module)) return;
-        LazyInitializer.EnsureInitialized(ref _modules)[alias] = module;
+        LazyInitializer.EnsureInitialized(ref Extras.Modules)[alias] = module;
     }
 
     /// <summary>The module that an alias stands for, in this scope or the nearest enclosing one.</summary>
     internal bool TryLookupModuleAlias(string alias, out Module module)
     {
         for (var scope = this; scope is not null; scope = scope.Parent)
-            if (scope._modules is not null && scope._modules.TryGetValue(alias, out module!)) return true;
+            if (scope._rare?.Modules?.TryGetValue(alias, out module!) == true) return true;
         module = null!;
         return false;
     }
@@ -183,8 +214,10 @@ public sealed class Environment(Environment? parent = null)
     {
         if (_bindings is not null) return;
         var count = _count;
+        // A reader part way through a lone binding can follow it to an array, but not to the dictionary.
+        if (count == 1 && _names is null) MoveToArrays();
         var all = new ConcurrentDictionary<string, Cell>();
-        for (var i = 0; i < count; i++) DefineInDictionary(all, _names![i], _values![i]);
+        for (var i = 0; i < count; i++) DefineInDictionary(all, NameAt(i), ValueAt(i));
         _bindings = all;
     }
 
@@ -192,7 +225,7 @@ public sealed class Environment(Environment? parent = null)
     public void DefineAlias(string name, string type)
     {
         if (Refuses(name, Taking.TypeAlias, type)) return;
-        LazyInitializer.EnsureInitialized(ref _aliases)[name] = type;
+        LazyInitializer.EnsureInitialized(ref Extras.Aliases)[name] = type;
         NoteType(name);
     }
 
@@ -200,7 +233,7 @@ public sealed class Environment(Environment? parent = null)
     public bool TryLookupAlias(string name, out string type)
     {
         for (var scope = this; scope is not null; scope = scope.Parent)
-            if (scope._aliases is not null && scope._aliases.TryGetValue(name, out type!)) return true;
+            if (scope._rare?.Aliases?.TryGetValue(name, out type!) == true) return true;
         type = null!;
         return false;
     }
@@ -210,7 +243,7 @@ public sealed class Environment(Environment? parent = null)
     {
         var all = new HashSet<string>(StringComparer.Ordinal);
         for (var scope = this; scope is not null; scope = scope.Parent)
-            if (scope._aliases is not null) all.UnionWith(scope._aliases.Keys);
+            if (scope._rare?.Aliases is { } aliases) all.UnionWith(aliases.Keys);
         return all;
     }
 
@@ -224,7 +257,11 @@ public sealed class Environment(Environment? parent = null)
     internal SourcePosition CalledAt { get; init; }
 
     // For the scope a macro's body runs in: the macro and the call of it, so that raise-error can blame what was written.
-    internal (MacroValue Macro, List Call)? Expanding { get; init; }
+    internal (MacroValue Macro, List Call)? Expanding
+    {
+        get => _rare?.Expanding;
+        init => Extras.Expanding = value;
+    }
 
     /// <summary>
     /// The scope in which the function or macro being run here was defined, or this scope if none is being run. A
@@ -246,23 +283,9 @@ public sealed class Environment(Environment? parent = null)
     public void DefineType(RecordType type)
     {
         if (Refuses(type.Name, Taking.Type)) return;
-        LazyInitializer.EnsureInitialized(ref _types)[type.Name] = type;
+        LazyInitializer.EnsureInitialized(ref Extras.Types)[type.Name] = type;
         NoteType(type.Name);
     }
-
-    // What the outermost scope keeps for all those inside it: the names that have been given to types in any scope, for
-    // typep to know a type's name by, and those of special forms that have been bound. Together, so that the many
-    // scopes that are not the outermost have one field for both.
-    private sealed class RootNotes
-    {
-        public ConcurrentDictionary<string, bool>? Named;
-        public BoundForms? Forms;
-        public Func<string, Taking, object?, bool>? MayDefine;
-    }
-
-    private RootNotes? _notes;
-
-    private RootNotes Notes => LazyInitializer.EnsureInitialized(ref _notes);
 
     /// <summary>
     /// Asked before the outermost scope takes or changes a name, or an alias, while an extension's Lispish loads: if it
@@ -270,15 +293,15 @@ public sealed class Environment(Environment? parent = null)
     /// </summary>
     internal Func<string, Taking, object?, bool>? MayDefine
     {
-        set => Notes.MayDefine = value;
+        set => Extras.MayDefine = value;
     }
 
     private bool Refuses(string name, Taking taking = Taking.Value, object? meaning = null) =>
-        Parent is null && _notes?.MayDefine?.Invoke(name, taking, meaning) == false;
+        Parent is null && _rare?.MayDefine?.Invoke(name, taking, meaning) == false;
 
     private void NoteType(string name)
     {
-        LazyInitializer.EnsureInitialized(ref Root.Notes.Named)[name] = true;
+        LazyInitializer.EnsureInitialized(ref Root.Extras.Named)[name] = true;
     }
 
     private Environment Root
@@ -292,13 +315,13 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>Whether a type has been given this name in any scope.</summary>
-    internal bool IsTypeNamed(string name) => Root._notes?.Named?.ContainsKey(name) == true;
+    internal bool IsTypeNamed(string name) => Root._rare?.Named?.ContainsKey(name) == true;
 
     /// <summary>Finds a record type in this scope or the nearest enclosing one that has it.</summary>
     public bool TryLookupType(string name, out RecordType type)
     {
         for (var scope = this; scope is not null; scope = scope.Parent)
-            if (scope._types is not null && scope._types.TryGetValue(name, out type!)) return true;
+            if (scope._rare?.Types?.TryGetValue(name, out type!) == true) return true;
         type = null!;
         return false;
     }
@@ -321,7 +344,7 @@ public sealed class Environment(Environment? parent = null)
 
             var count = scope._count;
             for (var i = 0; i < count; i++)
-                if (seen.Add(scope._names![i])) yield return (scope._names[i], scope._values![i]);
+                if (seen.Add(scope.NameAt(i))) yield return (scope.NameAt(i), scope.ValueAt(i));
         }
     }
 
@@ -340,7 +363,7 @@ public sealed class Environment(Environment? parent = null)
 
             var count = scope._count;
             for (var i = 0; i < count; i++)
-                if (seen.Add(scope._names![i])) yield return (scope._names[i], scope._values![i]);
+                if (seen.Add(scope.NameAt(i))) yield return (scope.NameAt(i), scope.ValueAt(i));
         }
     }
 
@@ -358,7 +381,7 @@ public sealed class Environment(Environment? parent = null)
             }
 
             for (var i = 0; i < scope._count; i++)
-                if (seen.Add(scope._names![i])) yield return (scope._names[i], scope._values![i]);
+                if (seen.Add(scope.NameAt(i))) yield return (scope.NameAt(i), scope.ValueAt(i));
         }
     }
 
@@ -367,7 +390,7 @@ public sealed class Environment(Environment? parent = null)
     {
         var all = new HashSet<string>(StringComparer.Ordinal);
         for (var scope = this; scope is not null; scope = scope.Parent)
-            if (scope._types is not null) all.UnionWith(scope._types.Keys);
+            if (scope._rare?.Types is { } types) all.UnionWith(types.Keys);
         return all;
     }
 
@@ -399,7 +422,7 @@ public sealed class Environment(Environment? parent = null)
     }
 
     // Only the outermost scope's is used.
-    internal BoundForms BoundForms => LazyInitializer.EnsureInitialized(ref Notes.Forms);
+    internal BoundForms BoundForms => LazyInitializer.EnsureInitialized(ref Extras.Forms);
 
     /// <summary>
     /// <see cref="Define"/> without the lock, for the arguments and other names a scope is made to hold. Only the
@@ -416,35 +439,61 @@ public sealed class Environment(Environment? parent = null)
         var index = IndexOf(name);
         if (index >= 0)
         {
-            _values![index] = value;
+            SetValueAt(index, value);
             return;
         }
 
         var count = _count;
         if (count == MaxLinear)
         {
-            // The arrays are left as they are, for any reader that is part way through them.
-            var grown = new ConcurrentDictionary<string, Cell>();
-            for (var i = 0; i < count; i++) DefineInDictionary(grown, _names![i], _values![i]);
-            DefineInDictionary(grown, name, value);
-            _bindings = grown;
+            EnsureDictionary();
+            DefineInDictionary(_bindings!, name, value);
             return;
         }
 
-        if (_names is null)
+        if (count == 0)
         {
-            _names = new string[4];
-            _values = new SExprBase[4];
+            (_name, _value) = (name, value);
+            _count = 1;
+            return;
         }
+
+        if (_names is null) MoveToArrays();
         else if (count == _names.Length)
         {
-            Array.Resize(ref _names, MaxLinear);
-            Array.Resize(ref _values, MaxLinear);
+            var size = count < 4 ? 4 : MaxLinear;
+            Array.Resize(ref _names, size);
+            Array.Resize(ref _values, size);
         }
 
         _names[count] = name;
         _values![count] = value;
         _count = count + 1;
+    }
+
+    [MemberNotNull(nameof(_names), nameof(_values))]
+    private void MoveToArrays()
+    {
+        var values = new SExprBase[4];
+        var names = new string[4];
+        (names[0], values[0]) = (_name!, _value!);
+        // The values are published first, for a reader that finds the array of names, or that finds the lone value gone.
+        _values = values;
+        _names = names;
+        Volatile.Write(ref _value, null);
+    }
+
+    /// <summary>
+    /// Gives a new scope all its names at once, if there are few enough to be held in arrays. The scope then owns
+    /// <paramref name="values"/> and writes to it. It never writes to <paramref name="names"/>, which can be shared.
+    /// </summary>
+    internal bool TryHold(string[] names, SExprBase[] values)
+    {
+        if (names.Length is 0 or > MaxLinear) return false;
+        _names = names;
+        _values = values;
+        _count = names.Length;
+        return true;
     }
 
     private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)
@@ -495,7 +544,7 @@ public sealed class Environment(Environment? parent = null)
             var index = scope.IndexOf(symbol.Name);
             if (index >= 0)
             {
-                value = scope._values![index];
+                value = scope.ValueAt(index);
                 return true;
             }
         }
@@ -537,7 +586,7 @@ public sealed class Environment(Environment? parent = null)
             var index = scope.IndexOf(name);
             if (index >= 0)
             {
-                value = scope._values![index];
+                value = scope.ValueAt(index);
                 return true;
             }
         }
@@ -574,7 +623,7 @@ public sealed class Environment(Environment? parent = null)
 
                 var index = scope.IndexOf(name);
                 if (index < 0) continue;
-                scope._values![index] = value;
+                scope.SetValueAt(index, value);
                 return true;
             }
         }
@@ -582,10 +631,23 @@ public sealed class Environment(Environment? parent = null)
         return false;
     }
 
+    private string NameAt(int index) => _names is { } names ? names[index] : _name!;
+
+    // A lone value that is gone by the time it is read has moved to the array.
+    private SExprBase ValueAt(int index) =>
+        _values is { } values ? values[index] : Volatile.Read(ref _value) ?? _values![index];
+
+    private void SetValueAt(int index, SExprBase value)
+    {
+        if (_values is { } values) values[index] = value;
+        else _value = value;
+    }
+
     private int IndexOf(string name)
     {
-        var count = _count; // before the arrays, which are then at least as new as it
+        var count = _count; // before the names and values, which are then at least as new as it
         var names = _names;
+        if (names is null) return count == 1 && ((object?)_name == name || _name == name) ? 0 : -1;
         for (var i = 0; i < count; i++)
         {
             var candidate = names![i];

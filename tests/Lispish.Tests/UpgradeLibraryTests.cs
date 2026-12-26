@@ -35,11 +35,11 @@ public sealed class UpgradeLibraryTests : IDisposable
         Assert.Equal((0, ""), (code, errors));
         Assert.Equal(before
             .Replace("Value=\"0.1\"", $"Value=\"{Today}\"")
-            .Replace("Version=\"0.1.0\" Include=\"Lispish", $"Version=\"{LispishVersion.Current}\" Include=\"Lispish"), Csproj);
+            .Replace("Version=\"0.1.0\" Include=\"Lispish", $"Version=\"{VersionRequirement.AsPackage(Today)}\" Include=\"Lispish"), Csproj);
         Assert.Equal(
             $"""
             Acme.Words.csproj: Lispish 0.1 is now {Today}.
-            Acme.Words.csproj: lispish.abstractions 0.1.0 is now {LispishVersion.Current}.
+            Acme.Words.csproj: lispish.abstractions 0.1.0 is now {VersionRequirement.AsPackage(Today)}.
             Next: lispish test, then lispish pack.
             """.ReplaceLineEndings("\n"), output);
     }

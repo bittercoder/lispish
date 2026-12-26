@@ -68,20 +68,27 @@ public class ThreadSafetyTests
         for (var round = 0; round < 3000; round++)
         {
             var scope = new Environment(new Environment());
-            scope.Define("first", NilValue.Instance);
+            scope.Define("first", BooleanValue.True);
             var (done, lost) = (false, false);
+            using var reading = new ManualResetEventSlim();
             var reader = new Thread(() =>
             {
                 try
                 {
-                    while (!Volatile.Read(ref done)) lost |= !scope.TryLookup("first", out _);
+                    while (!Volatile.Read(ref done))
+                    {
+                        lost |= !scope.TryLookup("first", out var value) || value != BooleanValue.True;
+                        reading.Set();
+                    }
                 }
                 catch (Exception) // such as from arrays that have gone
                 {
                     lost = true;
+                    reading.Set();
                 }
             });
             reader.Start();
+            reading.Wait(TestContext.Current.CancellationToken);
             for (var i = 0; i < 20; i++) scope.Define($"n{i}", NilValue.Instance);
             Volatile.Write(ref done, true);
             reader.Join();

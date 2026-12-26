@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
+
+`lispish` starts faster and programs allocate less. Programs behave as they did on 0.5.0, and there is nothing to
+change in your projects.
 
 ### Added
 
@@ -29,6 +32,7 @@
   NuGet.org.
 - Programs allocate less. Async code allocates about 40% less, and code that uses `.Member` or `Type:Member` allocates
   up to 40% less.
+<<<<<<< HEAD
 - The formatter takes `{` and `}` for brackets, so `{ :a 1 }` is formatted as `{:a 1}`.
 - The debugger reads expressions and breakpoint conditions with the reader of the file it's stopped in.
 - In `lispish.common-lisp`, a `defun` or `defparameter` with something that isn't a name, and a `defun` with no body,
@@ -43,6 +47,10 @@
 - Parinfer no longer moves the `]` of an array type such as `System.Byte[]` to a later line.
 - The language server keeps a macro template's `@` when it expands a call, and reports a flow clause written with
   `[ ]` or as anything else that isn't a list.
+=======
+- Function calls and `let` allocate less. Programs that make many of them allocate up to 55% less and run a little
+  faster.
+>>>>>>> origin/main
 
 ## 0.5.0
 

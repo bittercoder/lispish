@@ -1,7 +1,7 @@
 # Where the time goes
 
-Stage S1 of the speed work: real programs measured, to decide what S2 and S3 do. The first part of S2 is done: the
-needless allocations are gone, and the release workflow builds ReadyToRun. `Lispish.Benchmarks/evaluator-baseline.md` has the older
+Stage S1 of the speed work: real programs measured, to decide what S2 and S3 do. Two parts of S2 are done: the
+needless allocations are gone and the release workflow builds ReadyToRun, and then scopes were made smaller. `Lispish.Benchmarks/evaluator-baseline.md` has the older
 figures for single forms.
 
 ## Conditions
@@ -61,7 +61,8 @@ Times are medians after the first part of S2. Allocation is shown before it (`95
 | `processes` | 100 processes, 10,000 messages | 71 ms | 287 ms | 141 MB | 131 MB | 26% |
 | `yield` | 10,000 awaits that suspend | 99 ms | 243 ms | 76 MB | 64 MB | 30% |
 
-- A call costs about 300 B: a scope, its array of names, its array of values and the argument array.
+- A call cost about 300 B: a scope, its array of names, its array of values and the argument array. It now costs a scope
+  of about 100 B and the argument array (see Smaller scopes).
 - Async code takes about 1.9 to 2.5 times the time of the same sync code, and allocates 1.1 to 1.9 times as much.
   Only the code with the awaits pays: `fib-await-once` is no slower than `fib`.
 - Where CPU is well above the time, thread pool threads are spinning. With
@@ -69,6 +70,40 @@ Times are medians after the first part of S2. Allocation is shown before it (`95
   of 46.
 - `DOTNET_GCgen0size=0x4000000` (64 MB) took `processes` from 77 to 55 ms, with GC pauses down from 31% to 6%. It did
   nothing clear for `channels` or `yield`.
+
+## Smaller scopes
+
+The second part of S2. A scope is one object of about 100 B. A call's scope is given its function's parameter names and
+the argument array, so it has no arrays of its own, and a lone binding, such as each one `let` makes, is held in two
+fields. Variables are still found by name, walking out through the scopes, so `define` at any depth, macros, the debugger
+and threads see what they did before.
+
+Both builds measured in one session, alternating five times, with the load average going from 9 to 5. Times are the
+medians of the five.
+
+| Program | Time before | After | Allocated before | After |
+|---|---:|---:|---:|---:|
+| `fib` | 14.1 ms | 12.9 ms | 17 MB | 7 MB |
+| `fib-await-once` | 14.4 ms | 13.1 ms | 17 MB | 7 MB |
+| `fib-async` | 47 ms | 45 ms | 33 MB | 24 MB |
+| `loop` | 81 ms | 78 ms | 87 MB | 47 MB |
+| `loop-async` | 159 ms | 149 ms | 98 MB | 59 MB |
+| `domain` | 40 ms | 36 ms | 66 MB | 39 MB |
+| `collections` | 25 ms | 24 ms | 32 MB | 24 MB |
+| `processes` | 74 ms | 64 ms | 129 MB | 85 MB |
+| `channels` | 42 ms | 40 ms | 39 MB | 34 MB |
+
+`interop`, `frames` and `yield` changed by no more than the noise. Allocation fell by about what was estimated, and time
+by much less: 4 to 11% on call- and loop-heavy code, where 20 to 35% was estimated. Most of the allocation that went was
+cheap to collect.
+
+Not done:
+
+- Finding each variable's place before the code runs. A macro, or a `define` in a branch or a default, can add a name to
+  a scope as it runs, so a place found ahead would need a proof or a check at each use.
+- Skipping the walk to reach the language's own names. A trial that skipped it without any check took `loop` from 76 to
+  69 ms, and did little for `fib` and `domain`. Doing it safely means knowing that no scope anywhere has bound the name.
+- One scope for all the names of a `let`. A function made by one value must not see the names after it.
 
 ## Startup
 
@@ -151,11 +186,9 @@ In order. "Estimated" means worked out from the profile.
    scope are one interned `ImportSet`, and the rest pass their state to the lambda. `DotNetMemberCacheTests` checks
    that naming a member again allocates nothing. `fib-async` allocates 37% less, `loop-async` 51%, `channels` 29%,
    `interop` 29% and web `/todos/50` 40%.
-2. **Resolve variables ahead, with a scope as one object of slots.** Estimated. It addresses the two largest sync costs:
-   lookup (9 to 38% of CPU) and scopes (37 to 89% of allocation). A scope today is the `Environment` and two arrays;
-   one object with its values in fields or one array would take a call from about 300 B to 100 B or less. Expect 40 to
-   60% less allocation and 20 to 35% less time in call- and loop-heavy code, and little in web requests. Giving one
-   `let` one scope is part of this and can be done first, if closures still see only earlier bindings.
+2. **Resolve variables ahead, with a scope as one object of slots.** The scopes are done (see Smaller scopes):
+   13 to 57% less allocation in the programs that changed, but only 4 to 11% less time in call- and loop-heavy code. Variables are not resolved ahead,
+   so lookup, 9 to 38% of CPU in S1, is much as it was.
 3. **Cache at the call site.** Estimated. The .NET member or overload chosen, and whether a head is a form, a chain or a
    function. It addresses `DotNet.*` (half of `interop`, a fifth of `collections`) and the 5% of checks in `fib`.
    Expect 20 to 40% on interop-heavy code and about 5% elsewhere. A cache must still notice a name being redefined and
