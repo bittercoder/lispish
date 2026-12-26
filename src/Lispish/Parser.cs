@@ -177,7 +177,7 @@ public static partial class Parser
         return true;
     }
 
-    private ref struct Cursor(string text, List<SExprBase> stack, Dialect dialect, TextPoint start)
+    private ref struct Cursor(string text, List<SExprBase> stack, SExpressionReader reader, TextPoint start)
     {
         private readonly ReadOnlySpan<char> _text = text;
         private readonly List<SExprBase> _stack = stack;
@@ -198,7 +198,7 @@ public static partial class Parser
 
         public readonly TextPoint Point => new(_pos, _line, _column);
 
-        private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
+        private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry, reader.KeepsOldForms);
 
         public readonly ParseException Error(string message, ParseErrorKind kind = ParseErrorKind.Other) =>
             new(message, _line, _column) { Kind = kind };
@@ -307,7 +307,7 @@ public static partial class Parser
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
-                case '~' or '@' when dialect == Dialect.Lispish: return ReadQuoted();
+                case '~' or '@' when reader.Dialect == Dialect.Lispish: return ReadQuoted();
                 case '\\': return ReadCharacter(prefix: 1);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter(prefix: 2);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();

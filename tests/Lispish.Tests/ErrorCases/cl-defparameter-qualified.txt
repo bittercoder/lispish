@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ cl-defparameter-qualified.lsp:2:15
+  │
+2 │ (defparameter app:total 1)
+  │               ^^^^^^^^^ this is not a name
+
+Give the variable's name first, as in (defparameter total 0).

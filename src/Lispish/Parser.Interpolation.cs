@@ -10,7 +10,8 @@ public static partial class Parser
     /// in its braces. A bare token ends at its first <c>:</c> or <c>,</c>, which starts a format or a width as in C#,
     /// so <c>Type:Member</c> has to be inside parentheses there. Anything else is read as it would be in code.
     /// </summary>
-    internal static (string Control, List<SExprBase> Expressions) ParseInterpolation(string template)
+    internal static (string Control, List<SExprBase> Expressions) ParseInterpolation(
+        string template, SourcePosition at = default)
     {
         var control = new StringBuilder();
         var expressions = new List<SExprBase>();
@@ -35,7 +36,7 @@ public static partial class Parser
             var opened = i;
             i = SkipSpace(i + 1);
             if (i == template.Length) throw Unmatched();
-            expressions.Add(ReadExpression(ref i));
+            expressions.Add(Placed(ReadExpression(ref i), at));
             var suffix = SkipSpace(i);
             if (suffix == template.Length) throw Unmatched();
             var close = suffix;
@@ -87,7 +88,7 @@ public static partial class Parser
                 if (end == at) throw new FormatException($"expected an expression in {Quoted()}");
                 var token = template[at..end];
                 at = end;
-                return WithoutPositions(Parse(token));
+                return Parse(token);
             }
             catch (ParseException e)
             {
@@ -111,10 +112,10 @@ public static partial class Parser
         var stack = RentStack();
         try
         {
-            var reader = new Cursor(text[at..], stack, Dialect.Lispish, TextPoint.Start);
+            var reader = new Cursor(text[at..], stack, Readers.Lispish, TextPoint.Start);
             var result = reader.ReadExpr();
             at += reader.Offset;
-            return WithoutPositions(result);
+            return result;
         }
         finally
         {
@@ -122,14 +123,15 @@ public static partial class Parser
         }
     }
 
-    // Positions within a template would point at the wrong lines, so an error is reported at the form that has it.
-    private static SExprBase WithoutPositions(SExprBase expression) => expression switch
+    // Positions within a template would point at the wrong lines, so all of an expression is placed at the string that
+    // holds it, which also says whether its old forms are kept.
+    private static SExprBase Placed(SExprBase expression, SourcePosition at) => expression switch
     {
-        List { IsEmpty: false } list => List.Cons(WithoutPositions(list.First), (List)WithoutPositions(list.Rest), default),
-        VectorValue vector => new VectorValue([.. vector.Items.Select(WithoutPositions)]),
+        List { IsEmpty: false } list => List.Cons(Placed(list.First, at), (List)Placed(list.Rest, at), at),
+        VectorValue vector => new VectorValue([.. vector.Items.Select(item => Placed(item, at))]) { Position = at },
         MapValue map => new MapValue(map.Items.ToImmutableDictionary(
-            entry => WithoutPositions(entry.Key), entry => WithoutPositions(entry.Value))),
-        SetValue set => new SetValue([.. set.Items.Select(WithoutPositions)]),
-        _ => expression with { Position = default }
+            entry => Placed(entry.Key, at), entry => Placed(entry.Value, at))) { Position = at },
+        SetValue set => new SetValue([.. set.Items.Select(item => Placed(item, at))]) { Position = at },
+        _ => expression with { Position = at }
     };
 }

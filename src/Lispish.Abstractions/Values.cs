@@ -468,6 +468,14 @@ public readonly record struct SourcePosition
     private const int PageShift = 29;
     private const int MaxLine = (1 << PageShift) - 1;
     private const int MaxFiles = 1 << (FileBits + 31 - PageShift);
+    private const int PageMask = (MaxFiles - 1) >> FileBits;
+
+    // The line's top bit, which neither a file's number nor an entry's reaches.
+    private const int KeepsOldFormsBit = int.MinValue;
+
+    // Taken from the column, which is therefore recorded only up to half of what its bits would hold.
+    private const int HeldInStringBit = 1 << (ColumnBits - 1);
+    private const int MaxColumn = HeldInStringBit - 1;
 
     // Text in no file, such as a REPL entry, has this as the low bits, and its number above the line in place of those.
     private const int EntryFile = (1 << FileBits) - 1;
@@ -483,8 +491,8 @@ public readonly record struct SourcePosition
     private const int LibraryFrom = EntryFile - 32;
     private static readonly System.Collections.Generic.List<SourceText> EmbeddedFiles = [];
     private static readonly System.Collections.Generic.List<SourceText> LibraryFiles = [];
-    private readonly int _line;
-    private readonly int _columnAndFile;
+    private int RawLine { get; init; }
+    private int ColumnAndFile { get; init; }
 
     public SourcePosition(int line, int column) : this(line, column, 0)
     {
@@ -493,19 +501,19 @@ public readonly record struct SourcePosition
     private SourcePosition(int line, int column, int file)
     {
         var low = file & EntryFile;
-        _line = low == EntryFile ? line : Math.Min(line, MaxLine) | file >> FileBits << PageShift;
-        _columnAndFile = Math.Min(column, (1 << ColumnBits) - 1) | low << ColumnBits;
+        RawLine = low == EntryFile ? line : Math.Min(line, MaxLine) | file >> FileBits << PageShift;
+        ColumnAndFile = Math.Min(column, MaxColumn) | low << ColumnBits;
     }
 
-    private int LowFile => _columnAndFile >>> ColumnBits;
-    private int FileId => LowFile == EntryFile ? EntryFile : LowFile | _line >>> PageShift << FileBits;
+    private int LowFile => ColumnAndFile >>> ColumnBits;
+    private int FileId => LowFile == EntryFile ? EntryFile : LowFile | (RawLine >>> PageShift & PageMask) << FileBits;
     private bool InAssembly => FileId is >= EmbeddedFrom and < EntryFile;
 
-    public int Line => LowFile == EntryFile ? _line & ((1 << LineBits) - 1) : _line & MaxLine;
-    public int Column => _columnAndFile & ((1 << ColumnBits) - 1);
+    public int Line => LowFile == EntryFile ? RawLine & ((1 << LineBits) - 1) : RawLine & MaxLine;
+    public int Column => ColumnAndFile & MaxColumn;
 
     /// <summary>The number of the text in no file that this is in, or 0.</summary>
-    internal int Entry => FileId == EntryFile ? _line >>> LineBits : 0;
+    internal int Entry => FileId == EntryFile ? (RawLine >>> LineBits) & MaxEntry : 0;
 
     /// <summary>The file the code was read from, if it was read from one.</summary>
     public string? File => InAssembly ? null : FileSource?.Name;
@@ -534,10 +542,39 @@ public readonly record struct SourcePosition
     /// A position in a file that <see cref="Intern"/> numbered, or in an entry of the source store. A line too
     /// far down an entry to be recorded with its number is left without it.
     /// </summary>
-    internal static SourcePosition At(int line, int column, int file, int entry) =>
-        entry > 0 && line < 1 << LineBits
-            ? new(entry << LineBits | line, column, EntryFile)
-            : new(line, column, file);
+    internal static SourcePosition At(int line, int column, int file, int entry, bool keepsOldForms = false)
+    {
+        var at = entry > 0 && line < 1 << LineBits
+            ? new SourcePosition(entry << LineBits | line, column, EntryFile)
+            : new SourcePosition(line, column, file);
+        return at.WithKeepsOldForms(keepsOldForms);
+    }
+
+    /// <summary>Whether what is here may bind names in lists, and use define and lambda, as Common Lisp does.</summary>
+    internal bool KeepsOldForms => (RawLine & KeepsOldFormsBit) != 0;
+
+    /// <summary>This place, for code that was written where <paramref name="written"/> is.</summary>
+    internal SourcePosition ForCodeWrittenAt(SourcePosition written) => WithKeepsOldForms(written.KeepsOldForms);
+
+    private SourcePosition WithKeepsOldForms(bool keeps) =>
+        this with { RawLine = keeps ? PlaceLine | KeepsOldFormsBit : PlaceLine };
+
+    /// <summary>
+    /// Whether this is the place of a string that holds code, given to the code, which is therefore not written here
+    /// for a fix or a correction to change.
+    /// </summary>
+    internal bool IsHeldInString => (ColumnAndFile & HeldInStringBit) != 0;
+
+    internal SourcePosition HeldInString() => this with { ColumnAndFile = ColumnAndFile | HeldInStringBit };
+
+    private int PlaceLine => RawLine & ~KeepsOldFormsBit;
+    private int PlaceColumnAndFile => ColumnAndFile & ~HeldInStringBit;
+
+    /// <summary>Whether two positions are the same place, whichever reader read what is there.</summary>
+    public bool Equals(SourcePosition other) => PlaceLine == other.PlaceLine && PlaceColumnAndFile == other.PlaceColumnAndFile;
+
+    /// <summary>A hash of the place.</summary>
+    public override int GetHashCode() => HashCode.Combine(PlaceLine, PlaceColumnAndFile);
 
     /// <summary>Makes a file's text known to positions once, for every node in it to use.</summary>
     /// <returns>Its number, or 0 when there is no room for another file, so that its positions have no file.</returns>
@@ -604,10 +641,11 @@ public readonly record struct SourcePosition
 
     /// <summary>Another place in the same source.</summary>
     internal SourcePosition Moved(int line, int column) =>
-        new(FileId == EntryFile ? line | Entry << LineBits : line, column, FileId);
+        new SourcePosition(FileId == EntryFile ? line | Entry << LineBits : line, column, FileId)
+            .WithKeepsOldForms(KeepsOldForms);
 
     /// <summary>The same place, in a file that <see cref="Intern"/> gave a number.</summary>
-    internal SourcePosition In(int file) => new(Line, Column, file);
+    internal SourcePosition In(int file) => new SourcePosition(Line, Column, file).WithKeepsOldForms(KeepsOldForms);
 
     /// <summary>Whether this is a place in the program written, as errors show it. Code that ships in the assembly is not.</summary>
     public bool IsKnown => Line > 0 && !InAssembly;

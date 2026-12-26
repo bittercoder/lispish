@@ -31,13 +31,13 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
         {
             Symbol { Package: null } symbol when symbol.Name.Length > 1 && symbol.Name[^1] == '#' => Fresh(symbol),
             Symbol { Home: null } symbol when symbol.Name != "&" =>
-                symbol.WithHome(_home) with { Position = Evaluator.ExpandingAt ?? symbol.Position },
+                symbol.WithHome(_home) with { Position = Placed(symbol.Position) },
             List { IsEmpty: false } list => FillList(list, depth),
-            VectorValue vector => new VectorValue([.. FillItems(vector.Items, depth)]) { Position = Evaluator.ExpandingAt ?? vector.Position },
+            VectorValue vector => new VectorValue([.. FillItems(vector.Items, depth)]) { Position = Placed(vector.Position) },
             SetValue set => FillSet(set, depth),
             MapValue map => FillMap(map, depth),
             // A literal in the template belongs to the call too, as errors are often reported where a value was written.
-            AtomBase atom when Evaluator.ExpandingAt is { } at => atom with { Position = at },
+            AtomBase atom when Evaluator.ExpandingAt is not null => atom with { Position = Placed(atom.Position) },
             _ => expr
         };
 
@@ -58,7 +58,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
                     return marker == "unquote"
                         ? evaluator.Eval(list[1], env)
                         : throw new EvalException("unquote-splicing (,@) needs a list to splice into", list.Position);
-                return Build([list.First, Fill(list[1], inner)], At(list));
+                return Build([list.First, Fill(list[1], inner)], Placed(list.Position));
             }
 
             var items = new List<SExprBase>(list.Count);
@@ -70,12 +70,12 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
                     items.Add(Fill(item, depth));
             }
 
-            var built = Build(items, At(list));
+            var built = Build(items, Placed(list.Position));
             // Whether what follows the head is the template's own, and not what it unquotes.
             var literal = list.Count > 1 && (list[1] is not List { IsEmpty: false } part || Marker(part) is null);
             if (depth != 1 || evaluator.ResolvePath(built, list.Position, literal, env) is var resolved && ReferenceEquals(resolved, built))
                 return built;
-            return List.Cons(resolved.First, resolved.Rest, At(list));
+            return List.Cons(resolved.First, resolved.Rest, Placed(list.Position));
         }
 
         // The items of a vector or set in a template, with any ,@ spliced in.
@@ -99,7 +99,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             var filled = ImmutableHashSet.CreateBuilder<SExprBase>();
             foreach (var item in items)
                 if (!filled.Add(item)) throw Evaluator.Duplicate("set", item, item);
-            return new SetValue(filled.ToImmutable()) { Position = Evaluator.ExpandingAt ?? set.Position };
+            return new SetValue(filled.ToImmutable()) { Position = Placed(set.Position) };
         }
 
         private SExprBase FillMap(MapValue map, int depth)
@@ -111,7 +111,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
                 if (!filled.TryAdd(name, Fill(value, depth))) throw Evaluator.Duplicate("map", name, name);
             }
 
-            return new MapValue(filled.ToImmutable()) { Position = Evaluator.ExpandingAt ?? map.Position };
+            return new MapValue(filled.ToImmutable()) { Position = Placed(map.Position) };
         }
 
         private void Splice(List splice, List<SExprBase> items)
@@ -132,7 +132,9 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
                 items.Add(first);
         }
 
-        private SourcePosition At(List list) => Evaluator.ExpandingAt ?? list.Position;
+        // A template's code is where the macro is called, and keeps the dialect of the template.
+        private static SourcePosition Placed(SourcePosition written) =>
+            Evaluator.ExpandingAt?.ForCodeWrittenAt(written) ?? written;
 
         private static string? Marker(List list) =>
             list is { Count: 2, First: Symbol { Package: null } head }

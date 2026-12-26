@@ -28,7 +28,10 @@ public class CommonLispTutorialTests
         var forms = JsonSerializer.Deserialize<string[]>(File.ReadAllText(path))!;
         total = forms.Length;
         using var evaluator = new Evaluator();
-        foreach (var expression in Parser.ParseAll($"(require lispish.common-lisp :refer ({Names}))")) evaluator.Eval(expression);
+        // Each form is read as a REPL entry after the require, and so by the Common Lisp reader.
+        ILispReader reader = Readers.Lispish;
+        foreach (var expression in SourceStore.Parse($"(require lispish.common-lisp :refer ({Names}))", null, ref reader))
+            evaluator.Eval(expression);
         var failed = new List<int>();
         reasons = new Dictionary<int, string>();
         var saved = Console.Out;
@@ -39,7 +42,7 @@ public class CommonLispTutorialTests
             {
                 try
                 {
-                    foreach (var expression in Parser.ParseAll(forms[i])) evaluator.Eval(expression);
+                    foreach (var expression in SourceStore.Parse(forms[i], null, ref reader)) evaluator.Eval(expression);
                 }
                 catch (Exception e)
                 {
