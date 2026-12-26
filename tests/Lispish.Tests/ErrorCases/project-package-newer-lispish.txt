@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Lispish" "2.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Lispish 2.0.0 needs lispish.abstractions 999.0.0, and this is Lispish 0.1.0
+
+Run it with Lispish 999.0.0 or later, or ask for an older version of Acme.Lispish.

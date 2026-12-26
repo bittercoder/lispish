@@ -10,7 +10,7 @@
   `LispishWebExtension`. See [Writing an extension](https://bittercoder.github.io/lispish/extensions.html).
 - A new package, `lispish.abstractions`, is what an extension references: the values, errors, native forms and extension
   API, without the interpreter. It targets .NET 10. `LispishHost` has `IsFunction` and `ToDotNet`, and every value has
-  `IsTruthy`.
+  `IsTruthy`. Lispish refuses to load a package that needs a later `lispish.abstractions` than its own.
 - `(declare (shape ...))` in a macro says how a call of it is written. A call that doesn't fit is reported as one of a
   built-in form is, and `lispish check`, completion, signature help, the outline, rename and the formatter read the
   shape. `when`, `unless`, `while`, `dotimes`, `doseq`, `doseq-chan`, `if-let` and `when-let` declare theirs, so their

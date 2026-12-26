@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <!-- Lispish uses internal members of this assembly, so it needs the copy from its own release, and nothing checks
-         that it gets it. Loading packages has to refuse one that brings a later lispish.abstractions. -->
+         that it gets it. Packages refuses a package that needs a later lispish.abstractions. -->
     <InternalsVisibleTo Include="Lispish" />
     <InternalsVisibleTo Include="Lispish.Tests" />
   </ItemGroup>
