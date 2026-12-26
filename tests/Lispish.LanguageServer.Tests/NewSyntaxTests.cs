@@ -23,6 +23,20 @@ public class NewSyntaxTests
         })["result"]!;
     }
 
+    [Theory]
+    [InlineData("(def total 1) (println @to^tal)")]
+    [InlineData("(def total 1) `(println ~to^tal)")]
+    [InlineData("(def total 1) `(println ~@to^tal)")]
+    [InlineData("(def total 1) [to^tal]")]
+    [InlineData("(def total 1) {:a to^tal}")]
+    public void ANameAfterAPrefixOrInABracketGoesToItsDefinition(string source)
+    {
+        var found = Ask("textDocument/definition", source);
+        var location = found is JsonArray all ? all[0]! : found;
+
+        Assert.Equal(5, (int)location["range"]!["start"]!["character"]!);
+    }
+
     private static List<JsonNode> Diagnostics(string source)
     {
         using var client = new TestClient();
