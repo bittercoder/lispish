@@ -222,11 +222,8 @@ internal sealed class TryForm() : WaitingForm("try")
         var catches = new System.Collections.Generic.List<Catch>();
         List? final = null;
 
-        foreach (var item in form.Rest)
+        foreach (var (item, head) in Items(form))
         {
-            var head = item is List { IsEmpty: false, First: Symbol { Package: null } symbol } ? symbol.Name : null;
-            RequireInOrder(item, head, final is not null, catches.Count > 0);
-
             if (head == "finally") final = ((List)item).Rest;
             else if (head == "catch") catches.Add(ReadCatch((List)item, env));
             else body.Add(item);
@@ -238,23 +235,23 @@ internal sealed class TryForm() : WaitingForm("try")
     // What is wrong with the clauses that can be told without knowing the types they name.
     private static void CheckClauses(List form)
     {
-        var after = false;
-        var caught = false;
+        foreach (var (item, head) in Items(form))
+            if (head == "catch") CatchName((List)item);
+    }
+
+    // What is in a try, each with the word it starts with, refused where it is after what it cannot follow.
+    private static IEnumerable<(SExprBase Item, string? Head)> Items(List form)
+    {
+        var (caught, final) = (false, false);
         foreach (var item in form.Rest)
         {
             var head = item is List { IsEmpty: false, First: Symbol { Package: null } symbol } ? symbol.Name : null;
-            RequireInOrder(item, head, after, caught);
-            after |= head == "finally";
-            if (head != "catch") continue;
-            caught = true;
-            CatchName((List)item);
+            if (final || caught && head is not ("catch" or "finally"))
+                throw new EvalException("Only catch and finally clauses can follow a catch", item.Position);
+            caught |= head == "catch";
+            final |= head == "finally";
+            yield return (item, head);
         }
-    }
-
-    private static void RequireInOrder(SExprBase item, string? head, bool afterFinally, bool afterCatch)
-    {
-        if (afterFinally || afterCatch && head is not ("catch" or "finally"))
-            throw new EvalException("Only catch and finally clauses can follow a catch", item.Position);
     }
 
     private static Symbol CatchName(List clause)

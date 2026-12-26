@@ -432,62 +432,60 @@ internal sealed class SymbolResolver
             {
                 // A macro of the program's may put an argument where it can wait, as go does.
                 if (form.FromMacro && !MacroShapes.IsLibrary(written)) _canWait = true;
-                DataParts(items, 1, PartMatcher.ForForm(form.PartsOf(list)));
+                DataParts(PartWalk.Of(list, form));
             }
         }
 
-        private void DataParts(SExprBase[] items, int from, PartMatcher matcher)
+        private void DataParts(PartWalk parts)
         {
-            for (var i = from; i < items.Length; i++)
+            foreach (var item in parts)
             {
-                var part = matcher.Next(items[i]);
-                if (part.Parts is not null && items[i] is List group)
+                if (item.TryGroup(out var members))
                 {
-                    var (inner, start) = PartMatcher.ForGroup(part);
-                    _groups.Add(group);
-                    DataParts(group.ToArray(), start, inner);
+                    _groups.Add(item.Code);
+                    DataParts(members);
                 }
-                else if (part != PartMatcher.Beyond && part.Special != PartSpecial.Template
-                         && (part.Role is PartRole.Data or PartRole.Binds || part.Defined is not null
-                             || part.Special == PartSpecial.NameList))
-                    _asData.Add(items[i]);
+                else if (item.Part != PartMatcher.Beyond && item.Part.Special != PartSpecial.Template
+                         && (item.Part.Role is PartRole.Data or PartRole.Binds || item.Part.Defined is not null
+                             || item.Part.Special == PartSpecial.NameList))
+                    _asData.Add(item.Code);
             }
         }
 
         private void WalkList(List list, Scope scope, bool top)
         {
-                    var items = list.ToArray();
-                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
+            var items = list.ToArray();
+            if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
+            {
+                // What a macro declares of its shape is data, not a call.
+                if (MacroShape.IsShapeDeclaration(list))
+                {
+                    NoCallsIn(list);
+                    if (list.Position.IsKnown) onlyData.Add(index.Offset(list.Position));
+                    return;
+                }
+
+                // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
+                var form = seen.Find(head.Name);
+                if (form is { ByPartsOnly: true })
+                {
+                    ByParts(form, list, items, scope, top);
+                    return;
+                }
+
+                // A name that the text defines is the program's own, unless lisp/ is written.
+                if (!seen.IsOwn(head.Name))
+                {
+                    if (Special(Evaluator.Unprefixed(head.Name), items, scope, top)) return;
+                    if (form is { Scopes: true })
                     {
-                        // What a macro declares of its shape is data, not a call.
-                        if (MacroShape.IsShapeDeclaration(list))
-                        {
-                            NoCallsIn(list);
-                            if (list.Position.IsKnown) onlyData.Add(index.Offset(list.Position));
-                            return;
-                        }
-
-                        // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
-                        var form = seen.Find(head.Name);
-                        if (form is { ByPartsOnly: true })
-                        {
-                            ByParts(form, list, items, scope, top);
-                            return;
-                        }
-
-                        // A name that the text defines is the program's own, unless lisp/ is written.
-                        if (!seen.IsOwn(head.Name))
-                        {
-                            if (Special(Evaluator.Unprefixed(head.Name), items, scope, top)) return;
-                            if (form is { Scopes: true })
-                            {
-                                ByParts(form, list, items, scope, top);
-                                return;
-                            }
-                        }
+                        ByParts(form, list, items, scope, top);
+                        return;
                     }
+                }
+            }
 
-                    WalkAll(items, scope);
+            WalkAll(items, scope);
         }
 
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.

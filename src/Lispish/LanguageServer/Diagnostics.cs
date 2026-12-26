@@ -83,15 +83,20 @@ internal static class Diagnostics
         {
             Whole = diagnostic with { Primary = label },
             Hint = HintOf(diagnostic),
-            Related = [.. diagnostic.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
-            {
-                var (from, to) = Span(index, text, l);
-                return (new TextRange(from, to), l.Text!);
-            })],
+            Related = Related(index, text, diagnostic),
             Fixes = [.. diagnostic.Fixes.Select(f => new DocumentFix(f.Title, f.Confidence,
                 [.. f.Edits.Select(e => (index.Offset(e.At), index.Offset(e.At) + e.Length, e.Text))]))]
         };
     }
+
+    /// <summary>The other places of a diagnostic that say something, as related information.</summary>
+    public static IReadOnlyList<(TextRange Range, string Message)> Related(
+        TextIndex index, string text, Diagnostic diagnostic) =>
+        [.. diagnostic.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
+        {
+            var (from, to) = Span(index, text, l);
+            return (new TextRange(from, to), l.Text!);
+        })];
 
     private static (int Start, int End) Span(TextIndex index, string text, Label label)
     {

@@ -4,7 +4,6 @@ namespace Lispish;
 // is written Name<T,U>, and Name then stands for it as List does for List<>.
 public sealed partial class Evaluator
 {
-    // The name of the interface as written, where one is.
     internal static Symbol DefinterfaceName(List form) =>
         form.Count >= 2 && form[1] is Symbol { Package: null } written
             ? written

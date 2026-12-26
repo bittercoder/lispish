@@ -4,8 +4,6 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // (defgeneric name (parameter...) ["doc"]) binds a generic function with no methods in the current scope.
-    // What defgeneric refuses of how it is written.
     internal static (Symbol Name, List Parameters) ReadDefgeneric(List form, Environment env)
     {
         if (form.Count is not (3 or 4) || form[2] is not List parameters || form.Count == 4 && form[3] is not StringValue)
@@ -19,6 +17,7 @@ public sealed partial class Evaluator
         return (name, parameters);
     }
 
+    // (defgeneric name (parameter...) ["doc"]) binds a generic function with no methods in the current scope.
     internal static Symbol EvalDefgeneric(List form, Environment env)
     {
         var (name, parameters) = ReadDefgeneric(form, env);
@@ -27,8 +26,6 @@ public sealed partial class Evaluator
         return name;
     }
 
-    // (defmethod name (parameter...) body...), where a parameter is a name, or (name type) to specialise it.
-    // What defmethod refuses of how it is written, which is not to ask whether there is such a generic function.
     internal static (Symbol Name, List Parameters) ReadDefmethod(List form)
     {
         if (form.Count < 4 || form[2] is not List parameters)
@@ -39,6 +36,7 @@ public sealed partial class Evaluator
         return (name, parameters);
     }
 
+    // (defmethod name (parameter...) body...), where a parameter is a name, or (name type) to specialise it.
     internal static Symbol EvalDefmethod(List form, Environment env)
     {
         var (name, parameters) = ReadDefmethod(form);

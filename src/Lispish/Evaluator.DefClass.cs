@@ -10,7 +10,6 @@ namespace Lispish;
 // call .NET, such as a framework that finds endpoints or handlers by their attributes.
 public sealed partial class Evaluator
 {
-    // The name of the class, where one is written.
     internal static Symbol DefclassName(List form) =>
         form.Count >= 2 && form[1] is Symbol { Package: null } name
             ? name

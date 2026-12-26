@@ -31,8 +31,6 @@ public sealed partial class Evaluator
         return protocol.Functions.All(function => function.HasMethodFor(type));
     }
 
-    // (defprotocol name (function (parameter...))...) declares a generic function for each signature.
-    // The name of a protocol, where one is written.
     internal static Symbol ProtocolName(List form, Environment env)
     {
         if (form.Count < 2)
@@ -45,6 +43,7 @@ public sealed partial class Evaluator
         return name;
     }
 
+    // (defprotocol name (function (parameter...))...) declares a generic function for each signature.
     internal static Symbol EvalDefprotocol(List form, Environment env)
     {
         var name = ProtocolName(form, env);
@@ -86,14 +85,14 @@ public sealed partial class Evaluator
         return name;
     }
 
-    // (extend type protocol (function (parameter...) body...)...) adds a method to every function of the protocol,
-    // specialised on the first parameter. Nothing is added unless all of them are right.
     internal static void RequireExtendParts(List form)
     {
         if (form.Count < 3)
             throw Misshapen("extend expects (extend type protocol (function (parameter...) body...)...)", form);
     }
 
+    // (extend type protocol (function (parameter...) body...)...) adds a method to every function of the protocol,
+    // specialised on the first parameter. Nothing is added unless all of them are right.
     internal SExprBase EvalExtend(List form, Environment env)
     {
         RequireExtendParts(form);

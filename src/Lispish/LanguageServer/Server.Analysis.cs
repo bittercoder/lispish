@@ -36,6 +36,37 @@ internal sealed partial class Server
         "pipeline"
     ];
 
+    // Forms whose lists are names, fields, patterns or signatures, not calls.
+    private static readonly HashSet<string> NotCalls =
+    [
+        "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
+        "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
+        "quasiquote", "lambda", "async-lambda"
+    ];
+
+    // The ranges of the lists that start with one of some words. A lambda's parameters are not a call, though its body has
+    // calls, so only the parameter list is given for it.
+    private static IEnumerable<TextRange> Forms(string text, List<Node> nodes, Func<string, bool> wanted)
+    {
+        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+        {
+            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
+            {
+                if (word is "lambda" or "async-lambda")
+                {
+                    if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
+                }
+                else
+                {
+                    yield return new TextRange(node.Start, node.End);
+                    continue;
+                }
+            }
+
+            foreach (var found in Forms(text, node.Children, wanted)) yield return found;
+        }
+    }
+
     // Words that mark a part of a form rather than naming anything.
     private static readonly HashSet<string> ClauseWords = ["catch", "finally", "else", "this", "base"];
 
@@ -80,14 +111,9 @@ internal sealed partial class Server
         {
             if (!seen.Add((range, message, code)) || SeverityOf(code, severity) is not (> 0 and var shown)) return;
             var said = whole?.Invoke();
-            var related = said?.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
-            {
-                var start = index.Offset(l.At);
-                return (new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1), l.Text!);
-            });
             result.Add(new Finding(range, shown, code, message)
             {
-                Whole = said, Related = [.. related ?? []], Hint = advice?.Hint, Fixes = advice is null ? [] : [.. advice.Fixes(text, range)]
+                Whole = said, Related = said is null ? [] : Diagnostics.Related(index, text, said), Hint = advice?.Hint, Fixes = advice is null ? [] : [.. advice.Fixes(text, range)]
             });
         }
 
@@ -376,7 +402,7 @@ internal sealed partial class Server
         known.UnionWith(ImportedNames(text, syntax.Top));
         known.UnionWith(ProtocolFunctions(text, syntax).Keys);
         // The words that the expressions of a data frame's verbs are written with.
-        if (file.Requires.Any(r => r.ByName && r.Target == "lispish/frames.lsp")) known.UnionWith(["col", "desc", "lit", "sum", "mean", "median", "n-distinct"]);
+        if (FrameRequires(file).Any()) known.UnionWith(["col", "desc", "lit", "sum", "mean", "median", "n-distinct"]);
         return new ProgramNames(known, complete, unread);
     }
 
@@ -573,10 +599,13 @@ internal sealed partial class Server
             _ => default
         };
 
+    private static IEnumerable<RequireInfo> FrameRequires(FileInfo file) =>
+        file.Requires.Where(r => r.ByName && r.Target == "lispish/frames.lsp");
+
     // The calls of the verbs of data frames, in whose expressions words such as count are the verbs' own.
     private static IEnumerable<TextRange> FrameVerbs(FileInfo file, string text, List<Node> nodes)
     {
-        var required = file.Requires.Where(r => r.ByName && r.Target == "lispish/frames.lsp").ToList();
+        var required = FrameRequires(file).ToList();
         if (required.Count == 0) return [];
         var referred = required.SelectMany(r => r.Refer.Select(x => x.Local)).ToHashSet();
         return Forms(text, nodes, word => referred.Contains(word)

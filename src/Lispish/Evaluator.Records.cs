@@ -5,9 +5,6 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // (defrecord name (field...)) binds a constructor (name), a predicate (name?) and an accessor for each field
-    // (name-field) in the current scope.
-    // What defrecord refuses of how it is written: its name and the list of its fields.
     internal static (Symbol Name, ImmutableArray<string> Fields) ReadDefrecord(List form, Environment env)
     {
         if (form.Count != 3 || form[2] is not List fieldList)
@@ -35,6 +32,8 @@ public sealed partial class Evaluator
         return (name, fields.MoveToImmutable());
     }
 
+    // (defrecord name (field...)) binds a constructor (name), a predicate (name?) and an accessor for each field
+    // (name-field) in the current scope.
     internal Symbol EvalDefrecord(List form, Environment env)
     {
         var (name, fields) = ReadDefrecord(form, env);

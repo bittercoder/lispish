@@ -31,11 +31,10 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     }
 
     // The name of the type, where the form is written as it should be.
-    protected static Symbol Check(EvalContext context, List form)
+    protected Symbol Check(EvalContext context, List form)
     {
         if (form.Count == 3 && form[1] is Symbol { Package: null } name) return name;
-        var word = ((Symbol)form.First).Name;
-        throw context.BadForm($"{word} expects ({word} Type value)", form,
+        throw context.BadForm($"{Name} expects ({Name} Type value)", form,
             form.Count == 3 ? form[1] : null, form.Count == 3 ? "this is not a type" : null);
     }
 
@@ -50,7 +49,7 @@ internal sealed class CastForm() : ConversionForm("cast")
 {
     protected override Evaluator.SpecialForm Describe() => new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be.", "Type")
     {
-        CheckStatically = static (context, form) => Check(context, form),
+        CheckStatically = (context, form) => Check(context, form),
         WrittenParts = ["Type", "type", "value"],
         Parts = [FormPart.Data("type"), P.Value("value")]
     };
@@ -69,7 +68,7 @@ internal sealed class AsForm() : ConversionForm("as")
 {
     protected override Evaluator.SpecialForm Describe() => new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil.", "Type")
     {
-        CheckStatically = static (context, form) => Check(context, form),
+        CheckStatically = (context, form) => Check(context, form),
         WrittenParts = ["Type", "type", "value"],
         Parts = [FormPart.Data("type"), P.Value("value")]
     };

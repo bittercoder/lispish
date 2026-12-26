@@ -4,37 +4,6 @@ namespace Lispish.LanguageServer;
 // wait, a require of what is not there, and another Lisp's way of defining a function.
 internal sealed partial class Server
 {
-    // Forms whose lists are names, fields, patterns or signatures, not calls.
-    private static readonly HashSet<string> NotCalls =
-    [
-        "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
-        "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
-        "quasiquote", "lambda", "async-lambda"
-    ];
-
-    // The ranges of the lists that start with one of some words. A lambda's parameters are not a call, though its body has
-    // calls, so only the parameter list is given for it.
-    private static IEnumerable<TextRange> Forms(string text, List<Node> nodes, Func<string, bool> wanted)
-    {
-        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
-        {
-            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
-            {
-                if (word is "lambda" or "async-lambda")
-                {
-                    if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
-                }
-                else
-                {
-                    yield return new TextRange(node.Start, node.End);
-                    continue;
-                }
-            }
-
-            foreach (var found in Forms(text, node.Children, wanted)) yield return found;
-        }
-    }
-
     // What running a form would refuse of how it is written, for each list that stands where code does. The resolver
     // says which those are, and each form's own check says what is wrong, so what is said here is what running says.
     private void BadForms(FileInfo file, string text, SourceLists lists, SymbolResolver resolver, ProgramNames names,

@@ -6,11 +6,6 @@ public sealed partial class Evaluator
     /// <summary>
     /// The error that running a special form would raise for how it is written, or null. Nothing is evaluated.
     /// </summary>
-    /// <param name="defined">The names that the program defines.</param>
-    internal EvalException? ShapeError(List form, IReadOnlyCollection<string> defined) =>
-        ShapeError(form, DefinedBy(defined), form is { IsEmpty: false, First: Symbol head } && defined.Contains(head.Name));
-
-    /// <summary>The same, for many forms of one program.</summary>
     /// <param name="env">
     /// The names that the program defines, from <see cref="DefinedBy"/>, which may be those of a part, such as then.
     /// </param>

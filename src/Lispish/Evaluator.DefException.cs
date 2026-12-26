@@ -14,7 +14,6 @@ public sealed partial class Evaluator
 
     private bool _loadingCore;
 
-    // What is wrong with how many parts there are, and the kind of each.
     internal static (Symbol Name, bool HasBase) ReadDefexception(List form)
     {
         const string usage = "defexception expects (defexception Name [:base Type] (field...))";
