@@ -20,23 +20,29 @@ public interface ILispishExtension
     /// Adds what the extension has. It is called once, before the evaluator runs any code that uses it. If it throws,
     /// the evaluator may have part of what it adds, so dispose of the evaluator.
     /// </summary>
-    void Register(ILispishRegistrar lispish);
+    void Register(LispishRegistrar lispish);
 }
 
 /// <summary>What an extension adds itself with. It is good only while <see cref="ILispishExtension.Register"/> runs.</summary>
-public interface ILispishRegistrar
+// A class that only Lispish derives from, so that a member added later breaks nothing that was compiled before.
+public abstract class LispishRegistrar
 {
+    private protected LispishRegistrar()
+    {
+    }
+
     /// <summary>The evaluator as the extension may use it, then and later.</summary>
-    ILispishHost Host { get; }
+    public abstract LispishHost Host { get; }
 
     /// <summary>
-    /// Where the .NET types that <c>defclass</c> and the like make are loaded. An extension sets this if what it does
-    /// with them needs it, as a framework that compiles code against them does.
+    /// Has the .NET types that <c>defclass</c> and the like make loaded in the default load context, whatever the host
+    /// chose. An extension calls this if what it does with them needs it, as a framework that compiles code against
+    /// them does.
     /// </summary>
-    AssemblyLoadContextKind DefaultAssemblyLoadContext { get; set; }
+    public abstract void RequireDefaultLoadContext();
 
     /// <summary>Adds a special form. Its name must not mean something already.</summary>
-    void Form(Form form);
+    public abstract void Form(Form form);
 
     /// <summary>
     /// Adds a function, which is part of the language: a program that defines the name sees its own, and what the
@@ -49,13 +55,13 @@ public interface ILispishRegistrar
     /// call with too few or too many is refused by it, before the body is run, and help shows it.
     /// </param>
     /// <param name="doc">What it does.</param>
-    void Function(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body, string signature, string doc);
+    public abstract void Function(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body, string signature, string doc);
 
     /// <summary>
     /// Adds a function that gives a task, which a program waits for with <c>(await (name ...))</c> without blocking
     /// the thread.
     /// </summary>
-    void AsyncFunction(string name, Func<IReadOnlyList<SExprBase>, Task<SExprBase>> body, string signature, string doc);
+    public abstract void AsyncFunction(string name, Func<IReadOnlyList<SExprBase>, Task<SExprBase>> body, string signature, string doc);
 
     /// <summary>
     /// Evaluates Lispish as part of the language, for functions and macros that are easier to write in it. It may use
@@ -63,24 +69,31 @@ public interface ILispishRegistrar
     /// called into it.
     /// </summary>
     /// <param name="fileName">What the source is called, such as <c>web.lsp</c>.</param>
-    void Source(string fileName, string text);
+    public abstract void Source(string fileName, string text);
 }
 
 /// <summary>What an extension may ask of the evaluator that it was added to.</summary>
-public interface ILispishHost
+public abstract class LispishHost
 {
+    private protected LispishHost()
+    {
+    }
+
+    /// <summary>A .NET value as Lispish sees it.</summary>
+    public abstract SExprBase ToLispish(object? value);
+
     /// <summary>Calls a Lispish function, from any thread.</summary>
-    SExprBase Call(SExprBase function, params SExprBase[] arguments);
+    public abstract SExprBase Call(SExprBase function, params SExprBase[] arguments);
 
     /// <summary>Calls a function that gives a task, and awaits it without blocking the thread.</summary>
-    Task<SExprBase> CallAsync(SExprBase function, params SExprBase[] arguments);
+    public abstract Task<SExprBase> CallAsync(SExprBase function, params SExprBase[] arguments);
 
     /// <summary>What the language binds the name to, whatever the program defines, or null.</summary>
-    SExprBase? LanguageValue(string name);
+    public abstract SExprBase? LanguageValue(string name);
 
     /// <summary>The assemblies of the .NET types that have been made by this evaluator.</summary>
-    IEnumerable<Assembly> CurrentAssemblies();
+    public abstract IEnumerable<Assembly> CurrentAssemblies();
 
     /// <summary>The extension of this type that the evaluator was given, or null.</summary>
-    T? Extension<T>() where T : class, ILispishExtension;
+    public abstract T? Extension<T>() where T : class, ILispishExtension;
 }

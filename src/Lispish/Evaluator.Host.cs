@@ -51,7 +51,7 @@ public sealed partial class Evaluator
         Started(mustNotWait: true, async () => await Carry(AwaitValue(Call(function, arguments), List.Empty)));
 
     /// <summary>Calls a Lispish function, from any thread.</summary>
-    public SExprBase Call(SExprBase function, params SExprBase[] arguments) => CallFromDotNet(function, arguments);
+    public override SExprBase Call(SExprBase function, params SExprBase[] arguments) => CallFromDotNet(function, arguments);
 
     /// <summary>Evaluates every expression in the text, in the global scope, and gives the last result.</summary>
     public SExprBase EvalAll(string source)

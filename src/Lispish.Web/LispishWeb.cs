@@ -104,7 +104,7 @@ public static class LispishWeb
     /// given. With null for <paramref name="urls"/>, ASP.NET Core's configuration says where.
     /// </summary>
     public static async Task<RunningServer> Start(
-        ILispishHost evaluator, string? urls = "http://127.0.0.1:0", TextWriter? errors = null, FlowEndpointOptions? flows = null)
+        LispishHost evaluator, string? urls = "http://127.0.0.1:0", TextWriter? errors = null, FlowEndpointOptions? flows = null)
     {
         var listening = urls ?? ConfiguredUrls();
         if (flows is not null) FlowEndpoints.CheckAddresses(listening, flows);
@@ -127,7 +127,7 @@ public static class LispishWeb
             options.ServiceLocationPolicy = ServiceLocationPolicy.AlwaysAllowed;
         });
         builder.Services.AddWolverineHttp();
-        foreach (var hook in web?.ServiceHooks ?? []) evaluator.Call(hook, Evaluator.FromDotNet(builder.Services));
+        foreach (var hook in web?.ServiceHooks ?? []) evaluator.Call(hook, evaluator.ToLispish(builder.Services));
 
         var app = builder.Build();
         // An error from Lispish is shown with its source, for whoever is running the server, and answered here with a
@@ -163,7 +163,7 @@ public static class LispishWeb
             flowEndpoints.Map(app);
         }
 
-        foreach (var hook in web?.AppHooks ?? []) evaluator.Call(hook, Evaluator.FromDotNet(app));
+        foreach (var hook in web?.AppHooks ?? []) evaluator.Call(hook, evaluator.ToLispish(app));
         await app.StartAsync();
         var server = new RunningServer(app, flowEndpoints);
         // Kestrel:Endpoints settings, and the program's hooks, can listen elsewhere than the addresses checked above.
@@ -199,7 +199,7 @@ public static class LispishWeb
         return written.Value;
     }
 
-    internal static SExprBase Serve(ILispishHost evaluator, IReadOnlyList<SExprBase> args)
+    internal static SExprBase Serve(LispishHost evaluator, IReadOnlyList<SExprBase> args)
     {
         string? urls = null;
         int urlsAt = 0, tokenAt = 0;

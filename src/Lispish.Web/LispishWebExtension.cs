@@ -11,10 +11,10 @@ public sealed class LispishWebExtension : ILispishExtension
 
     public string Name => "web";
 
-    public void Register(ILispishRegistrar lispish)
+    public void Register(LispishRegistrar lispish)
     {
         // Wolverine compiles code against the endpoint classes, which it can't for ones that may be unloaded.
-        lispish.DefaultAssemblyLoadContext = AssemblyLoadContextKind.Default;
+        lispish.RequireDefaultLoadContext();
         var host = lispish.Host;
 
         lispish.Function("configure-services", args => Hook(args, "configure-services", ServiceHooks), "f",

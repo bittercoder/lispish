@@ -6,7 +6,7 @@ namespace Lispish.Extension.Tests;
 /// </summary>
 public sealed class Greetings : ILispishExtension, IDisposable
 {
-    private ILispishHost? _host;
+    private LispishHost? _host;
 
     public string Name => "greetings";
 
@@ -14,7 +14,7 @@ public sealed class Greetings : ILispishExtension, IDisposable
 
     public bool Disposed { get; private set; }
 
-    public void Register(ILispishRegistrar lispish)
+    public void Register(LispishRegistrar lispish)
     {
         _host = lispish.Host;
         lispish.Function("greet", Greet, "name [greeting]", "Greets someone by name.");

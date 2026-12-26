@@ -3,7 +3,7 @@ using System.Runtime.ExceptionServices;
 namespace Lispish;
 
 // What .NET code adds to an evaluator, and keeps as long as the evaluator does.
-public sealed partial class Evaluator : ILispishHost
+public sealed partial class Evaluator : LispishHost
 {
     private readonly System.Collections.Generic.List<ILispishExtension> _extensions = [];
 
@@ -43,15 +43,17 @@ public sealed partial class Evaluator : ILispishHost
         return extension;
     }
 
-    public T? Extension<T>() where T : class, ILispishExtension
+    public override T? Extension<T>() where T : class
     {
         lock (_extensions) return _extensions.OfType<T>().FirstOrDefault();
     }
 
-    public SExprBase? LanguageValue(string name) => CoreValue(name);
+    public override SExprBase? LanguageValue(string name) => CoreValue(name);
 
-    public Task<SExprBase> CallAsync(SExprBase function, params SExprBase[] arguments) =>
+    public override Task<SExprBase> CallAsync(SExprBase function, params SExprBase[] arguments) =>
         CallAndAwait(function, arguments);
+
+    public override SExprBase ToLispish(object? value) => DotNet.ToLispish(value);
 
     // The last added first, as it may rest on what was added before it. All of them are, whichever fail.
     private void DisposeExtensions()
@@ -79,25 +81,21 @@ public sealed partial class Evaluator : ILispishHost
         if (failed is not null) ExceptionDispatchInfo.Throw(failed is [var only] ? only : new AggregateException(failed));
     }
 
-    private sealed class Registrar(Evaluator evaluator, string extension) : ILispishRegistrar
+    private sealed class Registrar(Evaluator evaluator, string extension) : LispishRegistrar
     {
         private bool _closed;
 
         public void Close() => _closed = true;
 
-        public ILispishHost Host => evaluator;
+        public override LispishHost Host => evaluator;
 
-        public AssemblyLoadContextKind DefaultAssemblyLoadContext
+        public override void RequireDefaultLoadContext()
         {
-            get => evaluator.DefaultAssemblyLoadContext;
-            set
-            {
-                Open();
-                evaluator.DefaultAssemblyLoadContext = value;
-            }
+            Open();
+            evaluator.DefaultAssemblyLoadContext = AssemblyLoadContextKind.Default;
         }
 
-        public void Form(Form form)
+        public override void Form(Form form)
         {
             Open();
             ArgumentNullException.ThrowIfNull(form);
@@ -113,7 +111,7 @@ public sealed partial class Evaluator : ILispishHost
             }
         }
 
-        public void Function(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body, string signature, string doc)
+        public override void Function(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body, string signature, string doc)
         {
             Open();
             ArgumentNullException.ThrowIfNull(name);
@@ -136,7 +134,7 @@ public sealed partial class Evaluator : ILispishHost
             evaluator._core.Define(name, function with { Signature = signature, Doc = doc });
         }
 
-        public void AsyncFunction(
+        public override void AsyncFunction(
             string name, Func<IReadOnlyList<SExprBase>, Task<SExprBase>> body, string signature, string doc)
         {
             ArgumentNullException.ThrowIfNull(body);
@@ -168,7 +166,7 @@ public sealed partial class Evaluator : ILispishHost
             throw refused;
         }
 
-        public void Source(string fileName, string text)
+        public override void Source(string fileName, string text)
         {
             Open();
             ArgumentException.ThrowIfNullOrWhiteSpace(fileName);

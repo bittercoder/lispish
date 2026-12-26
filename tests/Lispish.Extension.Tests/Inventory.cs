@@ -9,7 +9,7 @@ public sealed class Inventory : ILispishExtension
 
     public string Name => "inventory";
 
-    public void Register(ILispishRegistrar lispish)
+    public void Register(LispishRegistrar lispish)
     {
         lispish.Function("stock", args => new IntValue(_stock.GetValueOrDefault(Item("stock", args))),
             "item", "Returns how many of the item are in stock.");

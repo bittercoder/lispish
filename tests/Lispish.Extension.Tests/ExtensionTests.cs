@@ -59,7 +59,7 @@ public class ExtensionTests
     {
         public string Name => name;
 
-        public void Register(ILispishRegistrar lispish)
+        public void Register(LispishRegistrar lispish)
         {
         }
 
@@ -124,20 +124,20 @@ public class ExtensionTests
             DiagnosticRenderer.Render(error).TrimEnd());
     }
 
-    private sealed class Adds(string name, Action<ILispishRegistrar> register) : ILispishExtension
+    private sealed class Adds(string name, Action<LispishRegistrar> register) : ILispishExtension
     {
         public string Name => name;
 
-        public void Register(ILispishRegistrar lispish) => register(lispish);
+        public void Register(LispishRegistrar lispish) => register(lispish);
     }
 
-    private static string Refused(Action<ILispishRegistrar> register, string name = "mine")
+    private static string Refused(Action<LispishRegistrar> register, string name = "mine")
     {
         using var evaluator = new Evaluator();
         return Assert.Throws<InvalidOperationException>(() => evaluator.Use(new Adds(name, register))).Message;
     }
 
-    private static void Function(ILispishRegistrar lispish, string name) =>
+    private static void Function(LispishRegistrar lispish, string name) =>
         lispish.Function(name, _ => NilValue.Instance, "", "Does nothing.");
 
     [Fact]
@@ -202,11 +202,31 @@ public class ExtensionTests
     public void ARegistrarIsOnlyGoodWhileTheExtensionRegisters()
     {
         using var evaluator = new Evaluator();
-        ILispishRegistrar? kept = null;
+        LispishRegistrar? kept = null;
         evaluator.Use(new Adds("mine", l => kept = l));
 
         var error = Assert.Throws<InvalidOperationException>(() => Function(kept!, "late"));
 
         Assert.Equal("the extension mine: it has registered already, and can add nothing more", error.Message);
+    }
+
+    [Fact]
+    public void AnExtensionGivesLispishWhatDotNetGivesIt()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.Use(new Adds("mine", l => l.Function(
+            "letters", _ => l.Host.ToLispish(new[] { "a", "b" }), "", "Gives two letters.")));
+
+        Assert.Equal("\"a\"", evaluator.EvalAll("(first (letters))").ToSyntax());
+    }
+
+    [Fact]
+    public void AnExtensionCanRequireTheDefaultLoadContext()
+    {
+        using var evaluator = new Evaluator { DefaultAssemblyLoadContext = AssemblyLoadContextKind.Collectible };
+
+        evaluator.Use(new Adds("mine", l => l.RequireDefaultLoadContext()));
+
+        Assert.Equal(AssemblyLoadContextKind.Default, evaluator.DefaultAssemblyLoadContext);
     }
 }

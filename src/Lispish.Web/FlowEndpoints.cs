@@ -27,10 +27,10 @@ public sealed class FlowEndpointOptions
     public bool AllowRemote { get; init; }
 }
 
-public sealed class FlowEndpoints(ILispishHost evaluator, FlowEndpointOptions options, CancellationToken stopping)
+public sealed class FlowEndpoints(LispishHost evaluator, FlowEndpointOptions options, CancellationToken stopping)
 {
     private readonly CancellationToken _stopping = stopping;
-    private ILispishHost Evaluator => evaluator;
+    private LispishHost Evaluator => evaluator;
     private readonly SExprBase _registered = evaluator.LanguageValue("flow/registered")!;
     private readonly SExprBase _find = evaluator.LanguageValue("flow/find")!;
     private readonly SExprBase _info = evaluator.LanguageValue("flow/info")!;

@@ -54,7 +54,7 @@ public sealed partial class Evaluator
     }
 
     /// <summary>The assemblies of <see cref="DefinedAssemblies"/>, without the classes redefined here since.</summary>
-    public IEnumerable<Assembly> CurrentAssemblies()
+    public override IEnumerable<Assembly> CurrentAssemblies()
     {
         // Not those of other evaluators' own contexts, which go when they do.
         lock (_replacedClasses)
