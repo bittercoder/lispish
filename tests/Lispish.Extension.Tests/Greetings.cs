@@ -37,6 +37,10 @@ public sealed class Greetings : ILispishExtension, IDisposable
         lispish.Source("greetings.lsp", """
             (define (greet-all names) "Greets each of the names." (map greet names))
             (defmacro greeting-of (name) `(greet ,name))
+            (defmacro greeting-each ((name names) & body)
+              "Evaluates the body with name bound to a greeting of each of the names."
+              (declare (shape ((:name name) names) & body))
+              `(doseq (,name (greet-all ,names)) ,@body))
             """);
     }
 

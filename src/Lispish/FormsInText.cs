@@ -34,14 +34,15 @@ internal sealed class FormsInText(
         if (_macros is not null && _macros.TryGetValue(name, out var own) && own is not null) return own;
         if (forms.Macros?.Invoke(name) is { } given) return given;
         if (IsOwn(name)) return null;
-        return forms.Find(name) ?? (forms.Taken?.Invoke(name) == true ? null : MacroShapes.OfLibrary(name));
+        return forms.Find(name)
+            ?? (forms.Taken?.Invoke(name) == true ? null : forms.Declared(name) ?? MacroShapes.OfLibrary(name));
     }
 
     /// <summary>The same, for a name that is part of a longer text, of which a string is made only if it may be one.</summary>
     public Evaluator.SpecialForm? Find(ReadOnlySpan<char> name)
     {
         _macros ??= macros?.Invoke();
-        return forms.Find(name) is not null || forms.Macros is not null || MacroShapes.IsLibrary(name)
+        return forms.Find(name) is not null || forms.Macros is not null || MacroShapes.IsLibrary(name) || forms.Declares(name)
             || _macros?.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(name) == true
             ? Find(name.ToString())
             : null;

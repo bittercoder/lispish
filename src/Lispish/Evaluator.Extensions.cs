@@ -200,6 +200,10 @@ public sealed partial class Evaluator : ILispishHost
                     if (written.Length > 60) written = written[..57] + "...";
                     NativeForms.Refuse($"{failed}, in {written}: {e.Detail}", e);
                 }
+
+            foreach (var name in Defining.Names(forms))
+                if (evaluator._core.TryLookup(name, out var value) && value is MacroValue { Shape: { } shape })
+                    evaluator._forms = evaluator._forms.Declaring(name, shape);
         }
 
         private string Prefix(string message) => $"the extension {extension}: {message}";

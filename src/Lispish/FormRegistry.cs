@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
 namespace Lispish;
@@ -17,6 +18,11 @@ internal sealed class FormRegistry
 
     private readonly Evaluator.SpecialForm?[] _byId;
 
+    // The shapes that macros of extensions declare. The tools read them as they read the library's, after what the
+    // program itself has by the name.
+    private ImmutableDictionary<string, Evaluator.SpecialForm> _declared =
+        ImmutableDictionary.Create<string, Evaluator.SpecialForm>(StringComparer.Ordinal);
+
     public FormRegistry(IEnumerable<KeyValuePair<string, Evaluator.SpecialForm>> forms)
     {
         var named = new Dictionary<string, Evaluator.SpecialForm>(forms, StringComparer.Ordinal);
@@ -32,9 +38,9 @@ internal sealed class FormRegistry
     }
 
     private FormRegistry(
-        FormRegistry forms, Func<string, Evaluator.SpecialForm?> macros, Func<string, bool> taken)
+        FormRegistry forms, Func<string, Evaluator.SpecialForm?>? macros, Func<string, bool>? taken)
     {
-        (_byId, Names, Macros, Taken) = (forms._byId, forms.Names, macros, taken);
+        (_byId, Names, Macros, Taken, _declared) = (forms._byId, forms.Names, macros, taken, forms._declared);
     }
 
     /// <summary>
@@ -52,6 +58,16 @@ internal sealed class FormRegistry
     /// <summary>These forms, with what editing help knows of the macros there are.</summary>
     public FormRegistry WithMacros(Func<string, Evaluator.SpecialForm?> macros, Func<string, bool> taken) =>
         new(this, macros, taken);
+
+    /// <summary>The shape that a macro of an extension declares for the name, or null.</summary>
+    public Evaluator.SpecialForm? Declared(string name) => _declared.GetValueOrDefault(Evaluator.Unprefixed(name));
+
+    public bool Declares(ReadOnlySpan<char> name) =>
+        !_declared.IsEmpty && _declared.ContainsKey(Evaluator.Unprefixed(name.ToString()));
+
+    /// <summary>These forms, with the shape of a macro that an extension defines.</summary>
+    public FormRegistry Declaring(string name, Evaluator.SpecialForm shape) =>
+        new(this, Macros, Taken) { _declared = _declared.SetItem(name, shape) };
 
     /// <summary>The number of a name that some registry has a form for, or 0.</summary>
     public static int IdOf(string name) => Ids.GetValueOrDefault(name);
@@ -92,7 +108,10 @@ internal sealed class FormRegistry
 
     /// <summary>These forms and those of each group, after them and in the order given. No name may be twice.</summary>
     public FormRegistry With(params IEnumerable<KeyValuePair<string, Evaluator.SpecialForm>>[] groups) =>
-        new([.. Names.Select(n => KeyValuePair.Create(n, Find(n)!)), .. groups.SelectMany(group => group)]);
+        new([.. Names.Select(n => KeyValuePair.Create(n, Find(n)!)), .. groups.SelectMany(group => group)])
+        {
+            _declared = _declared
+        };
 
     private Evaluator.SpecialForm? At(int id) => (uint)id < (uint)_byId.Length ? _byId[id] : null;
 

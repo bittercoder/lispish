@@ -52,4 +52,24 @@ public class ExtensionToolingTests
 
         Assert.Equal("(greet name [greeting])", line?.Label);
     }
+
+    // The shape that a macro of the extension's Lispish declares is known without running the program.
+    [Theory]
+    [InlineData("(greeting-each (g (list \"a\")) (print g))", 0, "no problems")]
+    [InlineData("(define (f)\n  (greeting-each g (print 1)))", 1, "(name names)")]
+    [InlineData("(define (greeting-each x) x)\n(define (f) (greeting-each 1))", 0, "no problems")]
+    public void CheckKnowsTheShapesOfItsMacros(string source, int status, string reported)
+    {
+        using var folder = new ScriptFolder();
+        var path = folder.Write("main.lsp", source);
+        var (output, errors) = (new StringWriter(), new StringWriter());
+
+        Assert.Equal(status, Check.Run(path, output, errors, make: With));
+
+        Assert.Contains(reported, output.ToString() + errors);
+    }
+
+    [Fact]
+    public void CompletionKnowsTheNameThatItsMacroBinds() =>
+        Assert.Contains("greeting", Complete("(greeting-each (greeting (list \"a\")) (print greet|").Items);
 }
