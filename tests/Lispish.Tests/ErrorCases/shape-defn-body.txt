@@ -4,4 +4,4 @@ error: Missing body
 1 │ (defn add [a b])
   │           ^^^^^ this function has no body
 
-Write what it does after the parameters, as in (defn add [] nil).
+Write what it does after the parameters, as in (defn add [a b] nil).
