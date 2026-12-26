@@ -1,0 +1,5 @@
+error: Unknown kind of project
+
+new: there is no kind of project called widget
+
+The kinds are console, web, library and extension, as in lispish new web shop.

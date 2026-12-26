@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using System.Xml;
 using System.Xml.Linq;
 
 namespace Lispish;
@@ -19,77 +18,86 @@ internal sealed partial class Library
     public string Csproj { get; }
     public string Folder => Path.GetDirectoryName(Csproj)!;
 
-    /// <summary>The library that a folder holds, or null if none of its .csproj files is one of a library.</summary>
-    public static Library? Find(string folder, string command)
+    /// <summary>
+    /// The library that a folder holds: a folder with no project.lsp, and a .csproj with the metadata named Lispish,
+    /// which is what marks a library. Null if the folder is not one. Every command tells the two apart by this.
+    /// </summary>
+    /// <param name="passOverSeveral">Whether more than one is taken for none, rather than refused.</param>
+    public static Library? Find(string folder, string command, bool passOverSeveral = false)
     {
-        if (!Directory.Exists(folder)) return null;
-        var found = Projects(folder).Where(IsMarked).ToArray();
-        return found switch
+        if (Project.Find(folder) is not null) return null;
+        var found = MarkedIn(folder);
+        return found.Count switch
         {
-            [] => null,
-            [var one] => new Library(Path.GetFullPath(one)),
-            _ => throw Several(folder, found, command)
+            0 => null,
+            1 => new Library(Path.GetFullPath(found[0])),
+            _ => passOverSeveral ? null : throw Several(found, command)
         };
     }
 
-    /// <summary>The one .csproj of a folder, whatever it says, or null if there is none or more than one.</summary>
-    public static Library? Only(string folder) =>
-        Directory.Exists(folder) && Projects(folder) is [var one] ? new Library(Path.GetFullPath(one)) : null;
-
-    /// <summary>The library in a folder or the nearest one above it, unless a project is nearer.</summary>
-    public static Library? Above(string folder, string command)
+    /// <summary>The library in a folder or the nearest one above it, as far up as the repository that it is in.</summary>
+    public static Library? Above(string folder, string command, bool passOverSeveral = false)
     {
         for (var at = folder; at is not null; at = Path.GetDirectoryName(at))
         {
             if (Project.Find(at) is not null) return null;
-            if (Find(at, command) is { } found) return found;
+            if (Find(at, command, passOverSeveral) is { } found) return found;
+            if (Path.Exists(Path.Combine(at, ".git"))) return null;
         }
 
         return null;
     }
 
-    /// <summary>
-    /// Whether it refers to anything, such as another library or what C# extends Lispish with, so that its sources can use
-    /// names that only building it tells.
-    /// </summary>
-    public bool HasReferences =>
-        XDocument.Load(Csproj).Descendants().Any(x => x.Name.LocalName == "PackageReference");
+    /// <summary>The .csproj files of a folder that are marked as libraries.</summary>
+    public static IReadOnlyList<string> MarkedIn(string folder) => [.. ProjectsIn(folder).Where(IsMarked)];
 
-    private static string[] Projects(string folder) =>
-        [.. Directory.GetFiles(folder, "*.csproj").Order(StringComparer.Ordinal)];
+    /// <summary>The .csproj files of a folder. None for one that is not there, or cannot be listed.</summary>
+    public static IReadOnlyList<string> ProjectsIn(string folder)
+    {
+        try
+        {
+            return [.. Directory.GetFiles(folder, "*.csproj").Order(StringComparer.Ordinal)];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
 
-    private static EvalException Several(string folder, IEnumerable<string> found, string command) =>
+    private static bool IsMarked(string csproj) =>
+        LibraryCheck.Load(csproj) is { } project
+        && LibraryCheck.Elements(project, "AssemblyMetadata").Any(x => (string?)x.Attribute("Include") == "Lispish");
+
+    private static EvalException Several(IEnumerable<string> found, string command) =>
         EvalException.CommandLine(
             $"{command}: there is more than one library in one folder: "
             + string.Join(", ", found.Select(Path.GetFileName)),
             "More than one library", "Keep each library in a folder of its own.");
 
-    // Whether a .csproj says anything that only a library for Lispish says.
-    private static bool IsMarked(string csproj)
-    {
-        XDocument project;
-        try
-        {
-            project = XDocument.Load(csproj);
-        }
-        catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+    /// <summary>
+    /// Whether it refers to anything, such as another library or what C# extends Lispish with, so that its sources can use
+    /// names that only building it tells. A reference that is kept private, as an analyzer's is, adds none.
+    /// </summary>
+    public bool HasReferences => ReadBy().Any(file => LibraryCheck.Load(file) is { } project
+        && (LibraryCheck.Elements(project, "ProjectReference").Any()
+            || LibraryCheck.Elements(project, "PackageReference").Any(AddsNames)));
 
-        // A program that hosts Lispish may say the same things, and is not packed.
-        bool Sets(string property, string value) => project.Descendants().Any(x =>
-            x.Name.LocalName == property && x.Value.Trim().EndsWith(value, StringComparison.OrdinalIgnoreCase));
-        if (Sets("OutputType", "Exe") || Sets("IsPackable", "false")) return false;
-        return project.Descendants().Any(x => x.Name.LocalName switch
+    private static bool AddsNames(XElement reference) =>
+        Abstractions.Equals((string?)reference.Attribute("Include"), StringComparison.OrdinalIgnoreCase)
+        || !"all".Equals(((string?)reference.Attribute("PrivateAssets")
+                          ?? reference.Elements().FirstOrDefault(x => x.Name.LocalName == "PrivateAssets")?.Value)?.Trim(),
+            StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The .csproj, and the files that MSBuild reads along with it, as far up as the repository.</summary>
+    public IEnumerable<string> ReadBy()
+    {
+        yield return Csproj;
+        for (var at = Folder; at is not null; at = Path.GetDirectoryName(at))
         {
-            "EmbeddedResource" => ((string?)x.Attribute("LogicalName")
-                                   ?? x.Elements().FirstOrDefault(n => n.Name.LocalName == "LogicalName")?.Value)
-                ?.StartsWith(PackageLibrary.ResourceFolder, StringComparison.Ordinal) == true,
-            "PackageReference" => Abstractions.Equals((string?)x.Attribute("Include"), StringComparison.OrdinalIgnoreCase),
-            "AssemblyMetadata" => (string?)x.Attribute("Include") == "Lispish",
-            _ => false
-        });
+            foreach (var name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
+                if (File.Exists(Path.Combine(at, name))) yield return Path.Combine(at, name);
+            if (Path.Exists(Path.Combine(at, ".git"))) yield break;
+        }
     }
 
     /// <summary>A library that has been built, and loaded into this process.</summary>
@@ -110,7 +118,7 @@ internal sealed partial class Library
         try
         {
             Packages.PackProject(Csproj, temporary);
-            var made = Directory.GetFiles(temporary, "*.nupkg").Single();
+            var made = Made(temporary);
             var bytes = File.ReadAllBytes(made);
             var (library, assemblies, dependencies) = Read(made);
             Packages.AddPacked(library, assemblies, dependencies, Folder);
@@ -135,6 +143,23 @@ internal sealed partial class Library
             failed.NeedsSdk ? "Install the .NET SDK, or make sure that dotnet is on the PATH."
             : failed.Hint ?? $"Put this right in {Path.GetFileName(Csproj)} or its sources, and run lispish {command} again.",
             cause: failed);
+    }
+
+    private string Made(string folder)
+    {
+        var made = Directory.GetFiles(folder, "*.nupkg")
+            .Where(f => !f.EndsWith(".symbols.nupkg", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal).ToArray();
+        if (made is [var one]) return one;
+        var name = Path.GetFileName(Csproj);
+        throw new PackageException(made.Length == 0
+            ? $"dotnet pack made no package from {name}"
+            : $"dotnet pack made more than one package from {name}: {string.Join(", ", made.Select(Path.GetFileName))}")
+        {
+            Hint = made.Length == 0
+                ? $"Check that {name} is a class library, and does not set IsPackable to false."
+                : "Set GeneratePackageOnBuild to false in the projects that it refers to."
+        };
     }
 
     // The library that is in a package, with the assemblies it was read from and what the package depends on.
@@ -165,22 +190,26 @@ internal sealed partial class Library
             using (var from = e.Entry.Open()) from.CopyTo(bytes);
             return (Name: e.Parts[2], Bytes: bytes.ToArray());
         }).ToArray();
-        var folder = Path.Combine(Packages.Cache(), "library",
-            Convert.ToHexString(SHA256.HashData([.. held.SelectMany(h => h.Bytes)]))[..24]);
-        Directory.CreateDirectory(folder);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var (_, bytes) in held) hash.AppendData(bytes);
+        var folder = Path.Combine(Packages.Cache(), "library", Convert.ToHexString(hash.GetHashAndReset())[..24]);
         var assemblies = held.Select(h =>
         {
             var to = Path.Combine(folder, h.Name);
-            if (File.Exists(to)) return to;
-            var partial = Path.Combine(folder, Guid.NewGuid().ToString("N"));
-            File.WriteAllBytes(partial, h.Bytes);
-            File.Move(partial, to, overwrite: true);
+            PackagePath.Write(to, h.Bytes);
             return to;
         }).ToArray();
 
-        var dependencies = Dependencies(metadata, chosen.Key);
-        var library = PackageLibrary.Read(Said("id"), Said("version"), [.. dependencies.Select(d => d.Id)], assemblies);
+        var (id, version) = (Said("id"), Said("version"));
+        var all = Dependencies(metadata, chosen.Key);
+        // The host has lispish.abstractions loaded, so it is not restored, only held to the version that is running.
+        Packages.RefuseLaterAbstractions(
+            all.FirstOrDefault(d => IsAbstractions(d.Id)).Version, $"{id} {version}", id);
+        var dependencies = all.Where(d => !IsAbstractions(d.Id)).ToArray();
+        var library = PackageLibrary.Read(id, version, [.. dependencies.Select(d => d.Id)], assemblies);
         return (library, assemblies, dependencies);
+
+        static bool IsAbstractions(string id) => id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase);
     }
 
     // How well a folder of a package suits the .NET that is running, or null if it does not.

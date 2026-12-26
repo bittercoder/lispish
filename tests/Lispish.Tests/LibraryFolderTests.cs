@@ -19,6 +19,7 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
               <ItemGroup>
                 <EmbeddedResource Include="{Prefix}\**\*.lsp" WithCulture="false"
                                   LogicalName="lispish/{Prefix}/%(RecursiveDir)%(Filename).lsp" />
+                <AssemblyMetadata Include="Lispish" Value="0.4" />
                 {references}
               </ItemGroup>
             </Project>
@@ -119,6 +120,56 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
         Assert.Contains("extra/more.lsp:1:9", errors);
         Assert.Contains("the package does not hold this module", errors);
         Assert.Contains($"Embed it as lispish/{Prefix.Replace('.', '/')}/partly/more.lsp", errors);
+    }
+
+    [PackageFact]
+    public void A_library_of_csharp_alone_is_checked_and_packed()
+    {
+        Extension("Bare");
+        Directory.Delete(Path.Combine(feed.Path, "Bare", Prefix), recursive: true);
+        Directory.Delete(Path.Combine(feed.Path, "Bare", "tests"), recursive: true);
+
+        Assert.Equal((0, "Checked 0 files: no problems.", ""), feed.Lispish("Bare", ["check"]));
+        var (code, _, errors) = feed.Lispish("Bare", ["pack"]);
+        Assert.Equal((0, ""), (code, errors));
+    }
+
+    // What is referred to can be said in more places than the .csproj.
+    [PackageFact]
+    public void Check_knows_the_names_of_csharp_that_is_referred_to_from_above()
+    {
+        Extension("Above");
+        var csproj = Path.Combine(feed.Path, "Above", $"{feed.Id}.Above.csproj");
+        var reference = $"<PackageReference Include=\"lispish.abstractions\" Version=\"{LispishVersion.Current}\" />";
+        File.WriteAllText(csproj, File.ReadAllText(csproj).Replace(reference, ""));
+        feed.Write("Above/Directory.Build.props", $"<Project><ItemGroup>{reference}</ItemGroup></Project>");
+
+        Assert.Equal((0, "Checked 2 files: no problems.", ""), feed.Lispish("Above", ["check"]));
+    }
+
+    // Else every test run would build twice, the second time for what the process has already.
+    [PackageFact]
+    public void The_abstractions_that_a_library_depends_on_are_not_restored_again()
+    {
+        Extension("Once");
+        var cache = Path.Combine(feed.Path, "once-cache");
+
+        Assert.Equal(0, feed.Lispish("Once", ["test"], ("LISPISH_PACKAGE_CACHE", cache)).Code);
+
+        Assert.Empty(Directory.GetFiles(cache, "Packages.csproj", SearchOption.AllDirectories));
+    }
+
+    [PackageFact]
+    public void Tests_with_no_deftest_do_not_stop_a_pack()
+    {
+        Library("Helped");
+        File.Delete(Path.Combine(feed.Path, "Helped", "tests", "helped.lsp"));
+        feed.Write("Helped/tests/helper.lsp", "(define (help) 1)");
+
+        var (code, output, errors) = feed.Lispish("Helped", ["pack"]);
+
+        Assert.Equal((0, ""), (code, errors));
+        Assert.Contains("There are no tests to run: no file in tests/ has a deftest.", output);
     }
 
     [PackageFact]

@@ -52,32 +52,33 @@ internal static class Pack
         }
     }
 
-    // The library to pack, which may be one whose .csproj says nothing yet of Lispish.
     private static Library Named(string path)
     {
-        if (Library.Find(path, "pack") is { } found) return found;
         if (Project.Find(path) is not null)
             throw EvalException.CommandLine($"pack: {Project.FileName} is a program, and not a library", "Not a library",
                 "Run lispish publish to make a folder that runs it.");
-        return Library.Only(path)
-               ?? throw EvalException.CommandLine($"pack: there is no library in {path}", "No library",
-                   "Run lispish pack in the folder that holds the library's .csproj, or name that folder. "
-                   + "lispish new library makes one.");
+        if (Library.Find(path, "pack") is { } found) return found;
+        throw Library.ProjectsIn(path) is [var unmarked, ..]
+            ? EvalException.CommandLine($"pack: {Path.GetFileName(unmarked)} is not marked as a library", "Not marked",
+                "Add this to an ItemGroup of it: <AssemblyMetadata Include=\"Lispish\" Value=\""
+                + $"{VersionRequirement.ForNewProject(LispishVersion.Current)}\" />")
+            : EvalException.CommandLine($"pack: there is no library in {path}", "No library",
+                "Run lispish pack in the folder that holds the library's .csproj, or name that folder. "
+                + "lispish new library makes one.");
     }
 
     // A module that is in the folder and not in the package passes its tests here, and is missing for whoever uses it.
     private static void RequireHeld(Library library, Library.Opened built)
     {
-        var id = built.Built.Id.ToLowerInvariant();
+        var id = built.Built.Id;
         var tests = Path.Combine(library.Folder, Testing.Folder) + Path.DirectorySeparatorChar;
         foreach (var file in Check.Sources(library.Folder).Where(f => !f.StartsWith(tests, StringComparison.Ordinal)))
         {
             var text = File.ReadAllText(file);
             var forms = Evaluator.ParseFile(file, text, SourcePosition.Intern(file, text));
-            if (forms is not [List { Count: > 1 } first, ..] || !Evaluator.Is(first.First, "module")
-                || first[1] is not Symbol module) continue;
+            if (ModuleNames.Declared(forms) is not { } module) continue;
             var name = module.ToSyntax();
-            if (name != id && !name.StartsWith(id + ".", StringComparison.Ordinal)
+            if (PackageLibrary.NameInPackage(id, ModuleNames.ToFile(name)) is not null
                 || built.Built.Files.ContainsKey(ModuleNames.ToFile(name))) continue;
 
             var shown = Path.GetRelativePath(library.Folder, file).Replace('\\', '/');
@@ -97,23 +98,21 @@ internal static class Pack
     // The tests are run from a copy, where a require by name finds what is in the package and not the sources.
     private static bool Test(Library library, Library.Opened built, TextWriter output, TextWriter errors, bool color)
     {
-        var tests = Path.Combine(library.Folder, Testing.Folder);
-        if (!Directory.Exists(tests) || Check.Sources(tests).Count == 0)
+        if (!Testing.FilesIn(library.Folder).Any(Testing.HasTest))
         {
-            output.WriteLine($"There are no tests to run: no .lsp file in {Testing.Folder}/.");
+            output.WriteLine($"There are no tests to run: no file in {Testing.Folder}/ has a deftest.");
             return true;
         }
 
         var temporary = Directory.CreateTempSubdirectory("lispish-pack-tests-").FullName;
         try
         {
-            Folders.Copy(tests, Path.Combine(temporary, Testing.Folder));
+            Folders.Copy(Path.Combine(library.Folder, Testing.Folder), Path.Combine(temporary, Testing.Folder));
             // Kept until the end, for the count to come after what failed.
             var (counted, said) = (new StringWriter(), new StringWriter());
-            var failed = Testing.RunFiles(temporary, Check.Sources(temporary), built.Give, counted, said, color);
+            var failed = Testing.RunFiles(temporary, Testing.FilesIn(temporary), built.Give, counted, said, color);
             if (said.ToString() is { Length: > 0 } wrong)
-                errors.WriteLine(wrong.Replace("/private" + temporary + Path.DirectorySeparatorChar, "")
-                    .Replace(temporary + Path.DirectorySeparatorChar, "").TrimEnd());
+                errors.WriteLine(Folders.FromFolder(wrong, temporary).TrimEnd());
             output.Write(counted.ToString());
             return failed == 0;
         }

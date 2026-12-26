@@ -307,8 +307,6 @@ public static partial class ErrorCaseRunner
     // each package, with its .lsp files, and needs.txt, extension.txt and lispish.txt for what else it has.
     private static string[] RestoreLibraries(string folder)
     {
-        // A case that opens a library has a cache of its own.
-        Packages.TestCache.Value = Path.Combine(folder, "cache");
         var sources = Path.Combine(folder, ".libraries");
         if (!Directory.Exists(sources)) return [];
         var libraries = Directory.GetDirectories(sources).Order(StringComparer.Ordinal).Select(source =>
@@ -335,8 +333,17 @@ public static partial class ErrorCaseRunner
         if (!File.Exists(Path.Combine(folder, Project.FileName)))
         {
             var library = libraries.Single();
+            // With a cache of its own.
+            Packages.TestCache.Value = Path.Combine(folder, "cache");
             var empty = File.Exists(Path.Combine(sources, library.Id, "no-assembly.txt"));
-            Packages.TestPack.Value = (_, into) => LibraryFixture.Packed(into, library, empty);
+            // As many as the case says dotnet pack makes, of which there is mostly one.
+            var counted = Path.Combine(sources, library.Id, "packages.txt");
+            var count = File.Exists(counted) ? int.Parse(File.ReadAllText(counted)) : 1;
+            Packages.TestPack.Value = (_, into) =>
+            {
+                for (var i = 0; i < count; i++)
+                    LibraryFixture.Packed(into, library with { Version = $"1.0.{i}" }, empty);
+            };
             return [library.Id];
         }
 

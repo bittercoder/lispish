@@ -1,5 +1,6 @@
-using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 using Lispish.LanguageServer;
 
 namespace Lispish;
@@ -13,21 +14,22 @@ internal static partial class Upgrade
 {
     /// <summary>Returns the exit code.</summary>
     /// <param name="to">The version to ask for, or null for the major and minor numbers of the one that is running.</param>
-    public static int Run(string path, string? to, TextWriter output, TextWriter errors, bool color = false)
+    /// <param name="running">The version that is running, which a test may give.</param>
+    public static int Run(string path, string? to, TextWriter output, TextWriter errors, bool color = false,
+        string? running = null)
     {
         try
         {
             if (Project.Find(path) is null && Library.Find(path, "upgrade") is { } library)
-                return UpgradeLibrary(library, Target(to), output);
+                return UpgradeLibrary(library, Target(to, running), output);
             if (Project.Find(path) is not { } file)
                 throw EvalException.CommandLine($"upgrade: there is no {Project.FileName} at {path}", "No project to upgrade",
                     "Run lispish upgrade in the folder of a project, or name that folder.");
-            var target = Target(to);
+            var target = Target(to, running);
 
             var bytes = File.ReadAllBytes(file);
-            var mark = bytes.AsSpan().StartsWith(Encoding.UTF8.GetPreamble());
             var (text, written) = Read(file);
-            if (written.Value != target) File.WriteAllText(file, Changed(text, written, target), new UTF8Encoding(mark));
+            if (written.Value != target) Folders.Rewrite(file, Changed(text, written, target));
 
             int? locked = null;
             try
@@ -57,8 +59,7 @@ internal static partial class Upgrade
             }
 
             // Version 0.1 had no lispish test, so what a project from then keeps in tests/ is often a script.
-            var tests = Path.Combine(Path.GetDirectoryName(file)!, Testing.Folder);
-            if (Directory.Exists(tests) && Check.Sources(tests) is { Count: > 0 } sources
+            if (Testing.FilesIn(Path.GetDirectoryName(file)!) is { Count: > 0 } sources
                 && !sources.Any(Testing.HasTest))
                 output.WriteLine($"lispish test runs only what is in a deftest, and no file in {Testing.Folder}/ has one. "
                                  + Testing.HowToWrite);
@@ -74,45 +75,97 @@ internal static partial class Upgrade
 
     private static int UpgradeLibrary(Library library, string target, TextWriter output)
     {
-        var name = Path.GetFileName(library.Csproj);
-        var bytes = File.ReadAllBytes(library.Csproj);
-        var mark = bytes.AsSpan().StartsWith(Encoding.UTF8.GetPreamble());
-        var changes = new List<string>();
-        var text = Element().Replace(File.ReadAllText(library.Csproj), element =>
+        var (changes, others) = (new List<string>(), new List<string>());
+        foreach (var file in library.ReadBy())
         {
-            // What a property gives is left as it is.
-            var (attribute, what, to) = element.Groups["kind"].Value == "AssemblyMetadata"
-                ? ("Value", "Lispish", target)
-                : ("Version", "lispish.abstractions", LispishVersion.Current);
-            if (!Regex.IsMatch(element.Value, $"""\bInclude\s*=\s*"{Regex.Escape(what)}" """.TrimEnd(),
-                    RegexOptions.IgnoreCase))
-                return element.Value;
-            return Regex.Replace(element.Value, $"""(?<=\b{attribute}\s*=\s*")[^"$]*(?=")""", written =>
+            var text = File.ReadAllText(file);
+            if (Parsed(text) is not { } project) continue;
+            var name = Path.GetRelativePath(library.Folder, file).Replace('\\', '/');
+            var edits = new List<(int From, int Length, string To)>();
+            foreach (var (what, to, written) in Versions(project, target))
             {
-                if (written.Value == to) return to;
-                changes.Add($"{name}: {what} {written.Value} is now {to}.");
-                return to;
-            });
-        });
+                if (written is null) others.Add($"{name}: {what} has no version here");
+                else if (Span(text, written) is not var (from, length)) others.Add($"{name}: {what} cannot be read");
+                else if (text.Substring(from, length) is var old && old.Contains('$'))
+                    others.Add($"{name}: {what} is written {old}");
+                else if (old == to) continue;
+                // Only the library's own file is written, as the others may say it for more than this library.
+                else if (file != library.Csproj) others.Add($"{name}: {what} {old}");
+                else
+                {
+                    edits.Add((from, length, to));
+                    changes.Add($"{name}: {what} {old} is now {to}.");
+                }
+            }
 
-        if (changes.Count == 0)
-            output.WriteLine($"{name} already asks for Lispish {target}.");
-        else
+            foreach (var (from, length, to) in edits.OrderByDescending(e => e.From))
+                text = text[..from] + to + text[(from + length)..];
+            if (edits.Count > 0) Folders.Rewrite(file, text);
+        }
+
+        foreach (var change in changes) output.WriteLine(change);
+        if (changes.Count + others.Count == 0)
+            output.WriteLine($"{Path.GetFileName(library.Csproj)} already asks for Lispish {target}.");
+        if (others.Count > 0)
         {
-            File.WriteAllText(library.Csproj, text, new UTF8Encoding(mark));
-            foreach (var change in changes) output.WriteLine(change);
+            output.WriteLine("Change these too:");
+            foreach (var other in others) output.WriteLine("  " + other);
         }
 
         output.WriteLine("Next: lispish test, then lispish pack.");
         return 0;
     }
 
-    [GeneratedRegex(@"<(?<kind>AssemblyMetadata|PackageReference)\b[^>]*>")]
-    private static partial Regex Element();
-
-    private static string Target(string? to)
+    private static XDocument? Parsed(string text)
     {
-        var running = LispishVersion.Current;
+        try
+        {
+            return XDocument.Parse(text, LoadOptions.SetLineInfo);
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+    }
+
+    // Each place that names a version of Lispish, with the version it is to name; null where it has none.
+    private static IEnumerable<(string What, string To, XObject? Written)> Versions(XDocument project, string target)
+    {
+        foreach (var element in project.Descendants())
+        {
+            var included = (string?)element.Attribute("Include");
+            XObject? Valued(string name) =>
+                (XObject?)element.Attribute(name) ?? element.Elements().FirstOrDefault(x => x.Name.LocalName == name);
+
+            if (element.Name.LocalName == "AssemblyMetadata" && included == "Lispish")
+                yield return ("Lispish", target, Valued("Value"));
+            else if (element.Name.LocalName is "PackageReference" or "PackageVersion"
+                     && "lispish.abstractions".Equals(included, StringComparison.OrdinalIgnoreCase))
+                yield return ("lispish.abstractions", VersionRequirement.AsPackage(target),
+                    Valued("Version") ?? Valued("VersionOverride"));
+        }
+    }
+
+    // Where in the text the value of an attribute or an element is, so that only it is changed.
+    private static (int From, int Length)? Span(string text, XObject written)
+    {
+        var at = (IXmlLineInfo)written;
+        var line = 0;
+        for (var number = 1; number < at.LineNumber; number++) line = text.IndexOf('\n', line) + 1;
+        var name = line + at.LinePosition - 1;
+        var (opens, closes) = written is XAttribute
+            ? (text.IndexOfAny(['"', '\''], name), '\0')
+            : (text.IndexOf('>', name), '<');
+        if (opens < 0) return null;
+        var end = text.IndexOf(closes == '\0' ? text[opens] : closes, opens + 1);
+        if (end < 0) return null;
+        var value = text[(opens + 1)..end];
+        return (opens + 1 + value.Length - value.TrimStart().Length, value.Trim().Length);
+    }
+
+    private static string Target(string? to, string? given)
+    {
+        var running = given ?? LispishVersion.Current;
         if (to is null) return VersionRequirement.ForNewProject(running);
         if (VersionRequirement.Parse(to) is not { } asked)
             throw EvalException.CommandLine($"upgrade: {to} is not a version of Lispish", "Not a version",

@@ -58,7 +58,7 @@ internal static partial class New
             ? $"""
 
                   <ItemGroup>
-                    <PackageReference Include="lispish.abstractions" Version="{LispishVersion.Current}" />
+                    <PackageReference Include="lispish.abstractions" Version="{VersionRequirement.AsPackage(VersionRequirement.ForNewProject(LispishVersion.Current))}" />
                   </ItemGroup>
 
               """
@@ -164,17 +164,17 @@ internal static partial class New
         ```sh
         lispish test     # runs the tests in tests/
         lispish check    # reports mistakes without running anything
-        lispish pack     # tests it and makes bin/pack/{name}.0.1.0.nupkg
+        lispish pack     # tests it and makes bin/pack/{name}.<version>.nupkg
         ```
 
         To try the package from an app, add `bin/pack` as a package source in the app's `nuget.config`, then list the
         package in its `project.lsp`:
 
         ```lisp
-        (:packages ("{name}" "0.1.0"))
+        (:packages ("{name}" "<version>"))
         ```
 
-        Change `<Version>` in `{name}.csproj` before you pack a change that others will use.
+        `<version>` is the `<Version>` in `{name}.csproj`. Change that before you pack a change that others will use.
 
         """;
 }

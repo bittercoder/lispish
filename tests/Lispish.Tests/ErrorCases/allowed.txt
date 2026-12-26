@@ -163,3 +163,17 @@ cli-pack-no-lispish: location: the fault is in the command line or the library's
 cli-pack-no-lispish: caret: the fault is in the command line or the library's files, so there is no line to show
 cli-pack-failing-test: location: the line shown is of a test file, in a folder of the case
 cli-pack-failing-test: next-step: a failed test says what was expected and found, as lispish test shows it
+cli-pack-no-package: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-package: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-two-packages: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-two-packages: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-unmarked: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-unmarked: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-project-beside: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-project-beside: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-test-library-no-tests: location: the fault is in the command line or the library's files, so there is no line to show
+cli-test-library-no-tests: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-check-two-libraries: location: the fault is in the command line or the library's files, so there is no line to show
+cli-check-two-libraries: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-new-kind-not-near: location: the fault is in the command line or the library's files, so there is no line to show
+cli-new-kind-not-near: caret: the fault is in the command line or the library's files, so there is no line to show

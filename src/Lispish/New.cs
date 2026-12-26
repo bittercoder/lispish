@@ -54,7 +54,7 @@ internal static partial class New
         {
             var near = Suggest.Similar(kind, Kinds);
             throw EvalException.CommandLine($"new: there is no kind of project called {kind}", "Unknown kind of project",
-                Suggest.DidYouMean(near) ?? $"The kinds are {string.Join(", ", Kinds)}, as in lispish new web shop.");
+                Suggest.DidYouMean(near) ?? $"The kinds are {string.Join(", ", Kinds[..^1])} and {Kinds[^1]}, as in lispish new web shop.");
         }
 
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));

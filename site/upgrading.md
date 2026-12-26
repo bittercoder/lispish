@@ -34,6 +34,8 @@ version.
 
 In a [library](making-libraries.md)'s folder, upgrade changes what the `.csproj` says of Lispish: the `Lispish`
 metadata and the version of `lispish.abstractions`. Projects then need that version to use the next package you pack.
+It lists under "Change these too" a version that it can't change, such as one written `$(...)` or one in a
+`Directory.Packages.props` file.
 
 ## How long a deprecated name lasts
 

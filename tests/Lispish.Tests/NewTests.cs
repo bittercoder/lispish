@@ -168,6 +168,12 @@ public sealed class NewTests : IDisposable
             Directory.GetFiles(At(name), "*", SearchOption.AllDirectories)
                 .Select(f => Path.GetRelativePath(At(name), f).Replace('\\', '/')).Order(StringComparer.Ordinal));
         Assert.Empty(LibraryCheck.Run(At(name)));
+        // The abstractions are asked for as the metadata asks for Lispish, and nothing names a version that goes stale.
+        var csproj = File.ReadAllText(At($"{name}/{name}.csproj"));
+        Assert.Contains($"Include=\"Lispish\" Value=\"{Version}\"", csproj);
+        if (kind == "extension")
+            Assert.Contains($"Include=\"lispish.abstractions\" Version=\"{Version}.0\"", csproj);
+        Assert.DoesNotContain("0.1.0", File.ReadAllText(At($"{name}/README.md")));
     }
 
     [Theory]

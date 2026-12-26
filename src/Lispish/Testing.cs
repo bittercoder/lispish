@@ -38,83 +38,75 @@ internal static class Testing
         TextWriter errors, bool color = false, Func<Evaluator>? make = null)
     {
         make ??= () => new Evaluator();
-        try
+        int passed = 0, failed = 0, unloaded = 0, unseen = 0;
+        // What runs in the background reports from its own threads.
+        errors = TextWriter.Synchronized(errors);
+        void Background(string said)
         {
-            int passed = 0, failed = 0, unloaded = 0, unseen = 0;
-            // What runs in the background reports from its own threads.
-            errors = TextWriter.Synchronized(errors);
-            void Background(string said)
+            Interlocked.Increment(ref unseen);
+            errors.WriteLine(said);
+        }
+        foreach (var file in files)
+        {
+            var name = Path.GetRelativePath(folder, file).Replace('\\', '/');
+            void Failed(string what, Exception error)
             {
-                Interlocked.Increment(ref unseen);
-                errors.WriteLine(said);
+                errors.WriteLine($"failed: {what}");
+                errors.WriteLine(DiagnosticRenderer.Render(Known(error), color));
             }
-            foreach (var file in files)
-            {
-                var name = Path.GetRelativePath(folder, file).Replace('\\', '/');
-                void Failed(string what, Exception error)
-                {
-                    errors.WriteLine($"failed: {what}");
-                    errors.WriteLine(DiagnosticRenderer.Render(Known(error), color));
-                }
 
-                using var evaluator = make();
-                evaluator.DefineArguments([]);
-                evaluator.UnseenFailed = Background;
-                evaluator.ProcessCrashed = (pid, error) =>
-                    Background($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, color)}");
-                evaluator.UnhandledAsyncError = error =>
-                    Background($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, color)}");
-                evaluator.UnhandledCallbackError = error =>
-                    Background($"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error, color)}");
-                List<(string Name, SExprBase Body)> tests;
+            using var evaluator = make();
+            evaluator.DefineArguments([]);
+            evaluator.UnseenFailed = Background;
+            evaluator.ProcessCrashed = (pid, error) =>
+                Background($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, color)}");
+            evaluator.UnhandledAsyncError = error =>
+                Background($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, color)}");
+            evaluator.UnhandledCallbackError = error =>
+                Background($"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error, color)}");
+            List<(string Name, SExprBase Body)> tests;
+            try
+            {
+                give?.Invoke(evaluator);
+                evaluator.EvalFile(file);
+                tests = Registered(evaluator);
+            }
+            catch (Exception e)
+            {
+                Failed(name, e);
+                unloaded++;
+                continue;
+            }
+
+            foreach (var (test, body) in tests)
+            {
                 try
                 {
-                    give?.Invoke(evaluator);
-                    evaluator.EvalFile(file);
-                    tests = Registered(evaluator);
+                    // A test is an async function, so that it may await.
+                    evaluator.Define("%test", _ => body);
+                    evaluator.Eval(Parser.Parse("(await ((%test)))"));
+                    passed++;
                 }
                 catch (Exception e)
                 {
-                    Failed(name, e);
-                    unloaded++;
-                    continue;
+                    Failed($"{name}: {test}", e);
+                    failed++;
                 }
-
-                foreach (var (test, body) in tests)
-                {
-                    try
-                    {
-                        // A test is an async function, so that it may await.
-                        evaluator.Define("%test", _ => body);
-                        evaluator.Eval(Parser.Parse("(await ((%test)))"));
-                        passed++;
-                    }
-                    catch (Exception e)
-                    {
-                        Failed($"{name}: {test}", e);
-                        failed++;
-                    }
-                }
-
-                evaluator.Settle(TimeSpan.FromSeconds(2));
-                evaluator.ReportUnseenFailures();
             }
 
-            if (passed + failed + unloaded + unseen == 0)
-            {
-                var first = Path.GetRelativePath(folder, files[0]).Replace('\\', '/');
-                throw EvalException.CommandLine("test: there are no tests: no file has a deftest", "No tests",
-                    $"A check that stands alone, as in a script, is not counted: {first} has no deftest. {HowToWrite}");
-            }
-            output.WriteLine(Summary(passed, failed, unloaded)
-                             + (unseen > 0 ? $" {Suggest.Plural(unseen, "failure")} in the background." : ""));
-            return failed + unloaded + unseen == 0 ? 0 : 1;
+            evaluator.Settle(TimeSpan.FromSeconds(2));
+            evaluator.ReportUnseenFailures();
         }
-        catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+
+        if (passed + failed + unloaded + unseen == 0)
         {
-            errors.WriteLine(DiagnosticRenderer.Render(e, color));
-            return 1;
+            var first = Path.GetRelativePath(folder, files[0]).Replace('\\', '/');
+            throw EvalException.CommandLine("test: there are no tests: no file has a deftest", "No tests",
+                $"A check that stands alone, as in a script, is not counted: {first} has no deftest. {HowToWrite}");
         }
+        output.WriteLine(Summary(passed, failed, unloaded)
+                         + (unseen > 0 ? $" {Suggest.Plural(unseen, "failure")} in the background." : ""));
+        return failed + unloaded + unseen == 0 ? 0 : 1;
     }
 
     /// <summary>
@@ -194,10 +186,16 @@ internal static class Testing
         })];
     }
 
-    private static IReadOnlyList<string> Tests(string folder, string beside)
+    /// <summary>The files in the tests folder of a project or a library.</summary>
+    public static IReadOnlyList<string> FilesIn(string folder)
     {
         var tests = Path.Combine(folder, Folder);
-        IReadOnlyList<string> found = Directory.Exists(tests) ? Check.Sources(tests) : [];
+        return Directory.Exists(tests) ? Check.Sources(tests) : [];
+    }
+
+    private static IReadOnlyList<string> Tests(string folder, string beside)
+    {
+        var found = FilesIn(folder);
         return found.Count > 0
             ? found
             : throw EvalException.CommandLine($"test: there are no tests: no .lsp file in {Folder}/", "No tests",

@@ -3,4 +3,7 @@
   <Target Name="Stop">
     <Error Text="this build always fails" />
   </Target>
+  <ItemGroup>
+    <AssemblyMetadata Include="Lispish" Value="0.1" />
+  </ItemGroup>
 </Project>

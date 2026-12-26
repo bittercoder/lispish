@@ -52,7 +52,7 @@ internal static class LibraryCheck
         });
     }
 
-    private static XDocument? Load(string file)
+    internal static XDocument? Load(string file)
     {
         try
         {
@@ -64,7 +64,7 @@ internal static class LibraryCheck
         }
     }
 
-    private static IEnumerable<XElement> Elements(XDocument project, string name) =>
+    internal static IEnumerable<XElement> Elements(XDocument project, string name) =>
         project.Descendants().Where(x => x.Name.LocalName == name);
 
     private static string? Named(XDocument project, string property) =>
@@ -124,9 +124,7 @@ internal static class LibraryCheck
     {
         try
         {
-            if (Parser.ParseAll(text) is [List { Count: > 1 } first, ..] && Evaluator.Is(first.First, "module")
-                && first[1] is Symbol { Position: var at })
-                return at;
+            if (ModuleNames.Declared(Parser.ParseAll(text)) is { Position: var at }) return at;
         }
         catch (ParseException)
         {

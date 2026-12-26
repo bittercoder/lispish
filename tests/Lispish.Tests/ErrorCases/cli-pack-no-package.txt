@@ -1,0 +1,5 @@
+error: Library cannot be used
+
+pack: dotnet pack made no package from Acme.Count0.csproj
+
+Check that Acme.Count0.csproj is a class library, and does not set IsPackable to false.

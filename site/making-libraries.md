@@ -55,8 +55,12 @@ version that it has downloaded. Change `<Version>` in the `.csproj` before you p
 
 ## Testing and packing
 
+A folder is a library if it has no `project.lsp` and its `.csproj` has the `Lispish` metadata shown under
+[Naming modules](#naming-modules). Keep one library in each folder.
+
 `lispish test` builds the package and runs the files in `tests/`. A require by name finds the files in your folder, so
-errors point at your sources. `lispish check` reports mistakes without running anything.
+errors point at your sources. `lispish check` reports mistakes without running anything. It builds the package first if
+the library refers to another project or package, to learn the names that they add.
 
 `lispish pack` writes the package only if all of these hold:
 
