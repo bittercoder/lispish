@@ -1,7 +1,7 @@
 namespace Lispish;
 
-// The items of a form, or of a group or clause in one, each with the part of it that it is. Macro expansion and the
-// search for an await both read a form through this, so that they agree. It allocates nothing.
+// Gives each item of a form, or of a group or clause in one, with its part. Macro expansion and the await search share
+// it so that they apply parts the same way. It is a struct so that a walk allocates nothing.
 internal struct PartWalk
 {
     private PartMatcher _matcher;
@@ -51,7 +51,7 @@ internal struct PartWalk
     }
 }
 
-// Index is the item's place in the list it is written in, which is the form or a group of it.
+// Index is the item's position in its own list: the form, or the group or clause it is written in.
 internal readonly record struct PartItem(int Index, SExprBase Code, FormPart Part, SExprBase? NameBoundAfter)
 {
     public bool TryGroup(out PartWalk members)

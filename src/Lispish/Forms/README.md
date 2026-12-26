@@ -16,9 +16,11 @@ the speed stage, with its measurements in `benchmarks/Lispish.Benchmarks/evaluat
 1. **It cannot say what is wrong with a form.** An item beyond the parts is given as data, a part that is missing is
    not mentioned, and a list that was expected but not written is given as an ordinary item. `NativeShape` reports
    these for native forms with a walk of its own, so there are two.
-2. **The scoping rules are written three times**: what a part binds, what a group passes on and when a late name is
-   seen are in `ExpandParts`, in `PartsAwait` and in `SymbolResolver`, and they differ. Expansion collects every name,
-   to hide macros. The `await` search collects the names of forms, and those that `define` gives in a body. The
-   resolver builds scopes, and binds a late name even if no item follows it, which `PartWalk` leaves out.
+2. **The scoping rules are written four times**: what a part binds, what a group passes on and when a late name is
+   seen are in `ExpandParts`, `PartsAwait`, `SymbolResolver` and `CompletionScope` (`ByParts` and `Items`), and they
+   differ. Expansion collects every name, to hide macros. The `await` search collects the names of forms, and those
+   that `define` gives in a body. The resolver builds scopes, and binds a late name even if no item follows it, which
+   `PartWalk` leaves out. Completion reads the text up to the cursor, and does not show a late name to the value before
+   it is bound, even a function.
 3. **`Server.BadForms` has its own walk** of the lists, for shape errors and a stray `await` in the editor.
    `lispish check` shows what the editor finds, so this is the walk to replace.

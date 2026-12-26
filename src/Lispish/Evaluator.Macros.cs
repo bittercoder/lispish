@@ -134,10 +134,9 @@ public sealed partial class Evaluator
         return original;
     }
 
-    // Expands each item as the part it is. What a part binds is bound for those after it. outer is what is bound where
-    // the form is written, which a value evaluated before the form is run sees.
+    // What a part binds is bound for the items after it.
     private void ExpandParts(SExprBase[] items, PartWalk parts, Environment env,
-        ref ImmutableHashSet<string> bound, ImmutableHashSet<string> outer, int depth)
+        ref ImmutableHashSet<string> bound, ImmutableHashSet<string> boundAroundForm, int depth)
     {
         foreach (var node in parts)
         {
@@ -145,15 +144,15 @@ public sealed partial class Evaluator
             // As when it runs, only a function sees the name it is being bound to, to call itself.
             if (name is not null && MakesFunction(item, env, bound)) bound = bound.Union(NamesIn(name));
             if (part is { Role: PartRole.Value, ByForm: false, Parts: null })
-                items[i] = ExpandAll(item, env, outer, depth + 1);
+                items[i] = ExpandAll(item, env, boundAroundForm, depth + 1);
             else
-                items[i] = ExpandPart(node, env, ref bound, outer, depth);
+                items[i] = ExpandPart(node, env, ref bound, boundAroundForm, depth);
             if (name is not null) bound = bound.Union(NamesIn(name));
         }
     }
 
     private SExprBase ExpandPart(PartItem node, Environment env, ref ImmutableHashSet<string> bound,
-        ImmutableHashSet<string> outer, int depth)
+        ImmutableHashSet<string> boundAroundForm, int depth)
     {
         var (item, part) = (node.Code, node.Part);
         if (node.TryGroup(out var parts))
@@ -161,7 +160,7 @@ public sealed partial class Evaluator
             var group = (List)item;
             var members = group.ToArray();
             var inside = bound;
-            ExpandParts(members, parts, env, ref inside, outer, depth + 1);
+            ExpandParts(members, parts, env, ref inside, boundAroundForm, depth + 1);
             // What a group binds stays in it, as with a catch clause, unless it is for what follows.
             if (part.PassesOnBinds) bound = inside;
             if (part.Role == PartRole.Binds) bound = bound.Union(NamesIn(item));
