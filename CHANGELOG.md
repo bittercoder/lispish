@@ -4,10 +4,20 @@
 
 ### Added
 
+- A .NET library can be written as an *extension*, `ILispishExtension`, and given to an evaluator with `Use`. It adds
+  functions, async functions, native forms and Lispish of its own, keeps its state per evaluator and is disposed with
+  it. `EvalException.BadArgument` refuses an argument as a built-in does. lispish-web's forms are now an extension,
+  `LispishWebExtension`. See [Writing an extension](https://bittercoder.github.io/lispish/extensions.html).
 - `(declare (shape ...))` in a macro says how a call of it is written. A call that doesn't fit is reported as one of a
   built-in form is, and `lispish check`, completion, signature help, the outline, rename and the formatter read the
   shape. `when`, `unless`, `while`, `dotimes`, `doseq`, `doseq-chan`, `if-let` and `when-let` declare theirs, so their
   errors and their `doc` signatures are written that way now.
+
+### Changed
+
+- For .NET hosts: `NativeForm` is now a class rather than a record, so it can't be copied with `with`. It has a base
+  class, `Form`, which the built-in forms share. `LispishWeb.Start` and `FlowEndpoints` take an `ILispishHost`, which
+  `Evaluator` is.
 
 ## 0.3.0
 

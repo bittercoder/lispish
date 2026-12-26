@@ -1,0 +1,125 @@
+# Writing an extension
+
+An *extension* is a .NET class that adds to an evaluator: functions, [special forms](native-forms.md) and Lispish code
+of its own. Use one to give programs access to your library.
+
+```csharp
+public sealed class Inventory : ILispishExtension
+{
+    private readonly Dictionary<string, long> _stock = [];
+
+    public string Name => "inventory";
+
+    public void Register(ILispishRegistrar lispish)
+    {
+        lispish.Function("stock", args => new IntValue(_stock.GetValueOrDefault(Item("stock", args))),
+            "item", "Returns how many of the item are in stock.");
+
+        lispish.Function("restock", args =>
+        {
+            var item = Item("restock", args);
+            if (args[1] is not IntValue count)
+                throw EvalException.BadArgument("restock", 1, "an Integer", args[1],
+                    "Give a whole number, as in (restock \"apple\" 3).");
+            return new IntValue(_stock[item] = _stock.GetValueOrDefault(item) + count.Value);
+        }, "item count", "Adds to the stock of the item, and returns the new total.");
+
+        lispish.AsyncFunction("price", async args =>
+        {
+            var item = Item("price", args);
+            await Task.Delay(10); // as a call to a service would
+            return new IntValue(item.Length);
+        }, "item", "Looks up the price of the item.");
+
+        lispish.Source("inventory.lsp", """
+            (define (in-stock? item)
+              "Returns true if there is at least one of the item."
+              (> (stock item) 0))
+
+            (defmacro when-in-stock (item & body)
+              "Evaluates the body if the item is in stock."
+              (declare (shape item & body))
+              `(when (in-stock? ,item) ,@body))
+            """);
+    }
+
+    private static string Item(string function, IReadOnlyList<SExprBase> args) =>
+        args[0] is StringValue name
+            ? name.Value
+            : throw EvalException.BadArgument(function, 0, "a String", args[0],
+                "Give the item's name in quotes, such as \"apple\".");
+}
+```
+
+A host gives the extension to an evaluator with `Use`, before it runs code that needs it:
+
+```csharp
+using var evaluator = new Evaluator();
+evaluator.Use(new Inventory());
+evaluator.EvalAll("""
+    (restock "apple" 3)
+    (when-in-stock "apple"
+      (println (await (price "apple"))))
+    """);
+```
+
+The program prints `5`.
+
+## What you can add
+
+`Function` adds a function. Its signature lists the parameters, such as `item count` or `x & more`. A call with too few
+or too many arguments is an error, and `(doc restock)` shows the signature.
+
+`AsyncFunction` adds a function that returns a task. A program waits for it with `await`.
+
+`Source` evaluates Lispish. Write a [macro](macros.md) there when you need new syntax. With a
+[declared shape](macro-shapes.md), a call that's written wrongly is reported as a built-in form's would be. `Source`
+can't define a name that Lispish already has.
+
+`Form` adds a [native form](native-forms.md), for syntax that a macro can't express.
+
+## Errors
+
+`BadArgument` shows your refusal under the argument that was written:
+
+```text
+error: Type mismatch
+  ┌─ input:1:18
+  │
+1 │ (restock "apple" "three")
+  │                  ^^^^^^^ this is a String
+
+The restock function expects this argument to be of this type:
+
+    an Integer
+
+But this argument has this value:
+
+    "three"
+
+Give a whole number, as in (restock "apple" 3).
+```
+
+In an async function, check the arguments before the first `await`. A refusal made after it can only point at the
+`await`.
+
+For other errors, throw an `EvalException` and set its `Details` to a `Diagnostic`. A mistake in the extension itself,
+such as a name that's taken, makes `Use` throw an `InvalidOperationException`.
+
+## State and lifetime
+
+An extension object belongs to one evaluator, so keep state in its fields. Make a new object for each evaluator. Each
+evaluator takes one extension of each name.
+
+If the class is `IDisposable` or `IAsyncDisposable`, it's disposed with the evaluator. The last one added is disposed
+first.
+
+`lispish.Host` calls back into the evaluator. `Call` calls a Lispish function that a program passed to you, and
+`CallAsync` calls an async one. `Extension<T>()` returns the extension of that type.
+
+## Limits
+
+The `lispish` command, `lispish check` and the editors don't load your extensions yet. Run programs that use one from
+your own host.
+
+[lispish-web](web.md) is built on this API. Its web forms are an extension, `LispishWebExtension`.

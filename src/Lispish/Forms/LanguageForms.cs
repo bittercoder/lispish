@@ -22,24 +22,28 @@ internal static class LanguageForms
 
         public void Form(Form form) => Forms.Add((BuiltInForm)form);
 
-        public ILispishHost Host => throw NoEvaluator();
+        public ILispishHost Host => NoEvaluator<ILispishHost>();
 
         public AssemblyLoadContextKind DefaultAssemblyLoadContext
         {
-            get => throw NoEvaluator();
-            set => throw NoEvaluator();
+            get => NoEvaluator<AssemblyLoadContextKind>();
+            set => NoEvaluator<object>();
         }
 
         public void Function(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body, string signature, string doc) =>
-            throw NoEvaluator();
+            NoEvaluator<object>();
 
         public void AsyncFunction(
             string name, Func<IReadOnlyList<SExprBase>, Task<SExprBase>> body, string signature, string doc) =>
-            throw NoEvaluator();
+            NoEvaluator<object>();
 
-        public void Source(string fileName, string text) => throw NoEvaluator();
+        public void Source(string fileName, string text) => NoEvaluator<object>();
 
-        private static NotSupportedException NoEvaluator() =>
-            new("an extension that is part of the language adds forms alone");
+        // A mistake in Lispish itself, which no program can cause.
+        private static T NoEvaluator<T>()
+        {
+            NativeForms.Refuse("an extension that is part of the language adds forms alone");
+            return default!;
+        }
     }
 }

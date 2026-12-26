@@ -36,6 +36,8 @@ evaluator.DefineForm(new NativeForm
 evaluator.EvalAll("(times (i 3) (println i))"); // 0, 1, 2
 ```
 
+A library can add forms with its functions, as an [extension](extensions.md).
+
 ## Parts
 
 `Parts` describes what is written after the form's name. Lispish checks the code against them before `Run` is called,
@@ -90,4 +92,4 @@ An exception your C# doesn't expect is reported at the form. A program can catch
 - An `await` works in a `Value` part. In a `Code` part it's an error, even in an async function.
 - A form's name has to be new to the evaluator. A program can still use it for a parameter, a local or a definition
   of its own. The name then means the program's binding.
-- The `lispish` command, including `lispish check`, and its editor support don't load native forms yet.
+- The `lispish` command, including `lispish check`, and its editor support don't load your native forms yet.

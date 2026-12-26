@@ -82,6 +82,7 @@ dotnet.md
 dotnet-types.md
 delegates.md
 embedding.md
+extensions.md
 native-forms.md
 embedding-errors.md
 embedding-lifetime.md
