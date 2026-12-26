@@ -442,6 +442,9 @@ internal sealed partial class Server
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } signatures) continue;
             var given = call.Children.Count - 1;
             if (signatures.Any(s => Accepts(s, given))) continue;
+            // Read, as a set or a vector is more than one node of the syntax tree.
+            if (ArgumentsOf(text[call.Start..call.End]) is not { } read || signatures.Any(s => Accepts(s, read))) continue;
+            given = read;
             // A name defined more than once may have been given any of its definitions by the time a call runs.
             var wanted = signatures.Select(Wanted).Distinct().ToList();
             var all = wanted.Count == 1 ? wanted[0] : string.Join(", ", wanted[..^1]) + " or " + wanted[^1];
@@ -450,7 +453,8 @@ internal sealed partial class Server
         }
 
         // The functions of the core library.
-        var skipped = opaque.Concat(Forms(text, syntax.Top, NotCalls.Contains)).ToList();
+        var skipped = opaque.Concat(Forms(text, syntax.Top, NotCalls.Contains))
+            .Concat(FrameVerbs(file, text, syntax.Top)).ToList();
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, skipped))
         {
             if (use.IsLocal || skipped.Any(o => o.Start <= call.Start && call.End <= o.End)
@@ -473,6 +477,16 @@ internal sealed partial class Server
             add(new TextRange(member.Call.Start, member.Call.End),
                 $"'{member.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
         }
+    }
+
+    // The calls of the verbs of data frames, in whose expressions words such as count are the verbs' own.
+    private static IEnumerable<TextRange> FrameVerbs(FileInfo file, string text, List<Node> nodes)
+    {
+        var required = file.Requires.Where(r => r.ByName && r.Target == "lispish/frames.lsp").ToList();
+        if (required.Count == 0) return [];
+        var referred = required.SelectMany(r => r.Refer.Select(x => x.Local)).ToHashSet();
+        return Forms(text, nodes, word => referred.Contains(word)
+            || required.Any(r => r.Alias is { } alias && word.StartsWith(alias + "/", StringComparison.Ordinal)));
     }
 
     private static int? ArgumentsOf(string call)

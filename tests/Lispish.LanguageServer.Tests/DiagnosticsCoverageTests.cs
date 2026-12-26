@@ -54,6 +54,14 @@ public class DiagnosticsCoverageTests
         Assert.Empty(Of(text, "wrong-arity"));
     }
 
+    // A vector is one argument, and in what a data frame's verb is given, count is the verb's own.
+    [Theory]
+    [InlineData("(define (f x) x)\n(f #(1 2))")]
+    [InlineData("(require lispish.frames :as f)\n(define t (f/rows #(:a) #(#(1))))\n(f/frame? #(1))")]
+    [InlineData("(require lispish.frames :as f)\n(define (g t) (f/agg t :n (count)))")]
+    [InlineData("(require lispish.frames :refer (agg))\n(define (g t) (-> t (agg :n (count))))")]
+    public void AnArgumentIsCountedAsItIsRead(string text) => Assert.Empty(Of(text, "wrong-arity"));
+
     // ---- import
 
     [Fact]
