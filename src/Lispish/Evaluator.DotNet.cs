@@ -319,6 +319,10 @@ public sealed partial class Evaluator
     // The aliases among a member's type arguments. The member's own name is never an alias.
     private static string ExpandTypeArguments(Symbol member, Environment env) =>
         TypeNames.TrySplitGeneric(member.Name, out _, out var arguments)
-            ? $"{member.Name[..member.Name.IndexOf('<')]}<{string.Join(",", arguments.Select(a => ExpandTypeName(a, member, env)))}>"
+            ? WithTypeArguments(member, arguments, env)
             : member.Name;
+
+    // Apart, as every member that is named goes through the above, and what a lambda closes over is made on the way in.
+    private static string WithTypeArguments(Symbol member, IEnumerable<string> arguments, Environment env) =>
+        $"{member.Name[..member.Name.IndexOf('<')]}<{string.Join(",", arguments.Select(a => ExpandTypeName(a, member, env)))}>";
 }
