@@ -9,8 +9,8 @@ using Lispish;
 public sealed class Processes
 {
     private const string Source = """
-        (define-async (proc box n)
-          (let (m (await (mailbox-receive box)))
+        (defn-async proc [box n]
+          (let [m (await (mailbox-receive box))]
             (if (= m 0) n (await (proc box (+ n 1))))))
         """;
 
@@ -71,7 +71,7 @@ public static class RealProcesses
             Interlocked.Increment(ref ready);
             return NilValue.Instance;
         });
-        evaluator.EvalAll("(define start (lambda () (spawn (async-lambda () (ready) (receive :go nil)))))");
+        evaluator.EvalAll("(def start (fn [] (spawn (fn-async [] (ready) (receive :go nil)))))");
         var start = evaluator.EvalAll("start");
 
         // One first, so that start-up work is not counted.

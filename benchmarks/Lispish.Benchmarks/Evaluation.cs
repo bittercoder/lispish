@@ -29,7 +29,7 @@ internal static class Repeated
     {
         var body = string.Join(" ", Enumerable.Repeat(expression, Copies));
         var again = async ? "(await (repeated (- k 1) x))" : "(repeated (- k 1) x)";
-        evaluator.EvalAll($"({(async ? "define-async" : "define")} (repeated k x) {body} (if (= k 0) x {again}))");
+        evaluator.EvalAll($"({(async ? "defn-async" : "defn")} repeated [k x] {body} (if (= k 0) x {again}))");
         return Parser.Parse($"(repeated {Turns - 1} 7)");
     }
 }
@@ -44,7 +44,7 @@ public class EvalCallBenchmarks
         ["nothing"] = ("x", "7"),
         ["function"] = ("(identity-of x)", "7"),
         ["closure"] = ("(add-captured x)", "12"),
-        ["lambda-in-place"] = ("((lambda (a) a) x)", "7"),
+        ["lambda-in-place"] = ("((fn [a] a) x)", "7"),
         ["rest-parameter"] = ("(rest-of x x x)", "(7 7)"),
         ["builtin-binary"] = ("(+ x 1)", "8"),
         ["builtin-array"] = ("(+ x 1 2)", "10"),
@@ -68,14 +68,14 @@ public class EvalCallBenchmarks
     {
         _evaluator = new Evaluator();
         _evaluator.EvalAll("""
-            (define (identity-of a) a)
-            (define add-captured (let (five 5) (lambda (a) (+ a five))))
-            (define (rest-of a & more) more)
-            (define (seven? n) (= n 7))
-            (define numbers (list 1 2 3 4 5 6 7 8 9 10))
+            (defn identity-of [a] a)
+            (def add-captured (let [five 5] (fn [a] (+ a five))))
+            (defn rest-of [a & more] more)
+            (defn seven? [n] (= n 7))
+            (def numbers (list 1 2 3 4 5 6 7 8 9 10))
             """);
         var (code, expected) = Cases[Call];
-        Expect.Result(_evaluator.EvalAll($"(let (x 7) {code})"), expected);
+        Expect.Result(_evaluator.EvalAll($"(let [x 7] {code})"), expected);
         _run = Repeated.Define(_evaluator, code);
         Expect.Result(_evaluator.Eval(_run), "7");
     }
@@ -97,16 +97,16 @@ public class EvalFormBenchmarks
     {
         ["none"] = new("x"),
         ["quote"] = new("(quote a)", Expected: "a"),
-        ["quasiquote"] = new("`(a ,x)", Expected: "(a 7)"),
+        ["quasiquote"] = new("`(a ~x)", Expected: "(a 7)"),
         ["if"] = new("(if x x x)"),
         ["cond"] = new("(cond x x)"),
         ["and"] = new("(and x x)"),
         ["or"] = new("(or x x)"),
         ["do"] = new("(do x x)"),
-        ["let"] = new("(let (y x) y)"),
-        ["lambda"] = new("(lambda () x)", "({0})"),
+        ["let"] = new("(let [y x] y)"),
+        ["lambda"] = new("(fn [] x)", "({0})"),
         ["lazy-seq"] = new("(lazy-seq (list x))", "(first {0})"),
-        ["define"] = new("(define y x)", "(do {0} y)"),
+        ["define"] = new("(def y x)", "(do {0} y)"),
         ["set!"] = new("(set! x 7)", "(do {0} x)"),
         ["try"] = new("(try x (finally x))"),
         ["typeof"] = new("(typeof System.Int64)", "(instance? {0} x)", "true"),
@@ -126,7 +126,7 @@ public class EvalFormBenchmarks
     {
         _evaluator = new Evaluator();
         var (code, check, expected) = Cases[Form];
-        Expect.Result(_evaluator.EvalAll($"(let (x 7) {string.Format(check, code)})"), expected);
+        Expect.Result(_evaluator.EvalAll($"(let [x 7] {string.Format(check, code)})"), expected);
         _run = Repeated.Define(_evaluator, code);
         Expect.Result(_evaluator.Eval(_run), "7");
     }
@@ -142,19 +142,19 @@ public class EvalLoopBenchmarks
 
     private static readonly Dictionary<string, (string Definition, string Expected)> Cases = new()
     {
-        ["self-tail-call"] = ("(define (run n) (if (= n 0) 0 (run (- n 1))))", "0"),
+        ["self-tail-call"] = ("(defn run [n] (if (= n 0) 0 (run (- n 1))))", "0"),
         ["mutual-tail-call"] = ("""
-            (define (run n) (if (= n 0) 0 (other (- n 1))))
-            (define (other n) (if (= n 0) 0 (run (- n 1))))
+            (defn run [n] (if (= n 0) 0 (other (- n 1))))
+            (defn other [n] (if (= n 0) 0 (run (- n 1))))
             """, "0"),
         ["tail-call-through-forms"] = (
-            "(define (run n) (cond (= n 0) 0 :else (let (m (- n 1)) (do (and true (or false (run m)))))))", "0"),
-        ["while"] = ("(define (run n) (let (i 0) (while (< i n) (set! i (+ i 1))) i))", "10000"),
-        ["dotimes"] = ("(define (run n) (let (s 0) (dotimes (i n) (set! s (+ s 1))) s))", "10000"),
+            "(defn run [n] (cond (= n 0) 0 :else (let [m (- n 1)] (do (and true (or false (run m)))))))", "0"),
+        ["while"] = ("(defn run [n] (let [i 0] (while (< i n) (set! i (+ i 1))) i))", "10000"),
+        ["dotimes"] = ("(defn run [n] (let [s 0] (dotimes [i n] (set! s (+ s 1))) s))", "10000"),
         // Not a tail call, so each turn nests: two hundred deep, again and again until there have been n turns.
         ["deep-recursion"] = ("""
-            (define (down k) (if (= k 0) 0 (+ 1 (down (- k 1)))))
-            (define (run n) (let (depth 0) (dotimes (i (/ n 200)) (set! depth (down 200))) depth))
+            (defn down [k] (if (= k 0) 0 (+ 1 (down (- k 1)))))
+            (defn run [n] (let [depth 0] (dotimes [i (/ n 200)] (set! depth (down 200))) depth))
             """, "200")
     };
 
@@ -190,7 +190,7 @@ public class EvalMacroBenchmarks
         ["when"] = ("(when true 1)", "1"),
         ["thread-three-steps"] = ("(-> 10 (- 1) (- 2) (- 3))", "4"),
         ["user-quasiquote"] = ("(swap-args - 1 10)", "9"),
-        ["dotimes"] = ("(dotimes (i 0 2) i)", "2")
+        ["dotimes"] = ("(dotimes [i 0 2] i)", "2")
     };
 
     private Evaluator _evaluator = null!;
@@ -204,7 +204,7 @@ public class EvalMacroBenchmarks
     public void Setup()
     {
         _evaluator = new Evaluator();
-        _evaluator.EvalAll("(defmacro swap-args (f a b) `(,f ,b ,a))");
+        _evaluator.EvalAll("(defmacro swap-args [f a b] `(~f ~b ~a))");
         var (call, expected) = Cases[Macro];
         _call = (List)Parser.Parse(call);
         Expect.Result(Cold(), expected);
@@ -232,7 +232,7 @@ public class EvalStartupBenchmarks
     public SExprBase NewAndRun()
     {
         using var evaluator = new Evaluator();
-        return evaluator.EvalAll("(define (sum coll) (reduce + 0 coll)) (sum (range 1 11))");
+        return evaluator.EvalAll("(defn sum [coll] (reduce + 0 coll)) (sum (range 1 11))");
     }
 }
 
@@ -257,9 +257,9 @@ public class EvalAsyncBenchmarks
         ["and"] = new("(and x (await done))"),
         ["or"] = new("(or (await done) x)"),
         ["do"] = new("(do x (await done))"),
-        ["let"] = new("(let (y (await done)) y)"),
+        ["let"] = new("(let [y (await done)] y)"),
         ["try"] = new("(try (await done) (finally x))"),
-        ["define"] = new("(define y (await done))", "(do {0} y)"),
+        ["define"] = new("(def y (await done))", "(do {0} y)"),
         // These have what they await resolved first, and are then run by the ordinary walk.
         ["set!"] = new("(set! x (await done))", "(do {0} x)"),
         ["cast"] = new("(cast System.Int64 (await done))"),
@@ -282,9 +282,9 @@ public class EvalAsyncBenchmarks
         _evaluator = new Evaluator();
         var done = Evaluator.FromDotNet(Task.FromResult(7L));
         _evaluator.Define("done-task", _ => done);
-        _evaluator.EvalAll("(define done (done-task)) (define-async (seven) 7)");
+        _evaluator.EvalAll("(def done (done-task)) (defn-async seven [] 7)");
         var (code, check) = Cases[Form];
-        Expect.Result(_evaluator.EvalAll($"(define-async (check x) {string.Format(check, code)}) (.Result (check 7))"), "7");
+        Expect.Result(_evaluator.EvalAll($"(defn-async check [x] {string.Format(check, code)}) (.Result (check 7))"), "7");
         _run = Repeated.Define(_evaluator, code, async: true);
         Expect.Result(Run(), "7");
     }
