@@ -83,7 +83,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
         private VectorValue FillVector(VectorValue vector, int depth)
         {
             var items = FillItems(vector.Items, depth);
-            return items.Count == 0 ? new VectorValue([]) : new VectorValue([.. items]) { Position = Placed(vector.Position) };
+            return new VectorValue([.. items]) { Position = items.Count == 0 ? default : Placed(vector.Position) };
         }
 
         // The items of a vector or set in a template, with any ,@ spliced in.

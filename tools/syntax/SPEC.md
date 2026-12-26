@@ -78,6 +78,7 @@ its position records it (`SourcePosition.KeepsOldForms`). There is no flag on th
 
 ### For step 9
 
+- Fold `FormPart.Bracketed` into `IsBindingList` (`src/Lispish.Abstractions/FormPart.cs`).
 - Refuse `define`, `define-async`, `lambda`, `async-lambda` and `=>` only where the head symbol has a location and does
   not keep the old forms.
 - Refuse a list of bindings at `BindingList.Of` only where the list has a location and does not keep them. A list with no

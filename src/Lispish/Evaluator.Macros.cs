@@ -277,14 +277,14 @@ public sealed partial class Evaluator
             var count = (variadic ? "at least " : "") + required;
             var shape = LoopShape(macro.Name);
             throw new EvalException(
-                $"The macro {macro.Name} takes {count} argument(s) for {SuggestedCode.Pattern(pattern)} but was given {arguments.Count}", at)
+                $"The macro {macro.Name} takes {count} argument(s) for {BindingList.SuggestedPattern(pattern)} but was given {arguments.Count}", at)
             {
                 Explain = _ => new Diagnostic("Wrong number of arguments")
                 {
                     Primary = new Label(written.IsKnown && written != at ? written : default, shape is null
-                        ? $"{macro.Name} takes {SuggestedCode.Pattern(pattern)} here, and this has {arguments.Count}"
+                        ? $"{macro.Name} takes {BindingList.SuggestedPattern(pattern)} here, and this has {arguments.Count}"
                         : $"{macro.Name} needs a name and what it is over"),
-                    Hint = shape is null ? $"Write it as {SuggestedCode.Pattern(pattern)}." : $"Write it as {shape}."
+                    Hint = shape is null ? $"Write it as {BindingList.SuggestedPattern(pattern)}." : $"Write it as {shape}."
                 }
             };
         }
@@ -301,16 +301,16 @@ public sealed partial class Evaluator
                 Destructure(macro, (List)parameter, list, scope, at, nested: true, written: list.Position);
             else
                 throw new EvalException(
-                    $"The macro {macro.Name} expects {SuggestedCode.Pattern(parameter)} here, but was given {argument.ToSyntax()}",
+                    $"The macro {macro.Name} expects {BindingList.SuggestedPattern(parameter)} here, but was given {argument.ToSyntax()}",
                     at)
                 {
                     Explain = _ => new Diagnostic("Wrong part")
                     {
                         Primary = new Label(argument.Position == at ? default : argument.Position,
-                            $"{macro.Name} takes a list here, as {SuggestedCode.Pattern(parameter)}"),
+                            $"{macro.Name} takes a list here, as {BindingList.SuggestedPattern(parameter)}"),
                         Hint = LoopShape(macro.Name) is { } shape
                             ? $"Write it as {shape}."
-                            : $"Write it in brackets, as {SuggestedCode.Pattern(parameter)}."
+                            : $"Write it in brackets, as {BindingList.SuggestedPattern(parameter)}."
                     }
                 };
         }

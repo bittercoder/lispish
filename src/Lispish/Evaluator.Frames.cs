@@ -294,9 +294,9 @@ public sealed partial class Evaluator
                     : $"Take {Suggest.Plural(-missing, "value")} out of :{name}, or give :{first} {-missing} more.",
                 Corrected = call => nils is not null && call[argument + 1] is VectorValue vector
                     ? CallFault.Rewrite($"Add the {(missing == 1 ? "value" : "values")} to :{name}, or nil where there is none:",
-                        call, argument, Blame.Shown(vector) is var shown && vector.Count == 0
-                            ? $"[{nils[1..]}]"
-                            : shown[..^1] + nils + shown[^1])
+                        call, argument, Blame.Shown(vector) is var shown
+                            ? $"[{(shown[1..^1] + nils).TrimStart()}{shown[^1]}"
+                            : null)
                     : null
             });
     }
