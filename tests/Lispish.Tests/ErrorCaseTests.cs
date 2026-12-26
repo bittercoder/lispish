@@ -72,6 +72,9 @@ public class ErrorCaseTests
             if (fix.Confidence == Confidence.Suggestion) continue;
 
             var after = ErrorCaseRunner.Run(@case, changed).Output;
+            // A program that waits for ever has also lost the error, after the two minutes that it is given.
+            Assert.False(after.Contains(ErrorCaseRunner.Unfinished),
+                $"The {fix.Confidence} fix \"{fix.Title}\" of {name} leaves a program that does not finish:\n{after}");
             var gone = fix.Confidence == Confidence.Certain ? "error: " : $"error: {diagnostic.Title}\n";
             Assert.False((after + "\n").Contains(gone),
                 $"The {fix.Confidence} fix \"{fix.Title}\" of {name} left it wrong:\n{after}");

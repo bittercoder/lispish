@@ -76,6 +76,8 @@ public static partial class ErrorCaseRunner
     /// <summary>The version of Lispish that the cases are run as.</summary>
     private const string Version = "0.1.0";
 
+    public const string Unfinished = "(the program did not finish)";
+
     private static CaseResult Fresh(ErrorCase @case, IReadOnlyDictionary<string, string>? changed)
     {
         CurrentFolder.Wait();
@@ -190,7 +192,7 @@ public static partial class ErrorCaseRunner
                 var run = Task.Factory.StartNew(
                     Command(@case.Name, folder, Path.Combine(folder, names[0]), new Writer(Say), evaluator),
                     TaskCreationOptions.LongRunning);
-                if (!run.Wait(TimeSpan.FromSeconds(restores ? 300 : 120))) Say("(the program did not finish)");
+                if (!run.Wait(TimeSpan.FromSeconds(restores ? 300 : 120))) Say(Unfinished);
             }
             catch (AggregateException e)
             {
