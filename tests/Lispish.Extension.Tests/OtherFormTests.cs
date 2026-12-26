@@ -89,7 +89,7 @@ public class OtherFormTests
         var error = Failing("(twice-over 5 1)");
         Assert.Equal("twice-over: cannot call 5, which is not a function (line 1, column 13)", error.Message);
         Assert.Equal("this is an Integer", error.Diagnostic.Primary!.Text);
-        Assert.Equal("Give twice-over a function, such as (lambda (x) x).", error.Diagnostic.Hint);
+        Assert.Equal("Give twice-over a function, such as (fn [x] x).", error.Diagnostic.Hint);
     }
 
     [Fact]

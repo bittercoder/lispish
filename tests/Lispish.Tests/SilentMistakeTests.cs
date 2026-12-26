@@ -48,7 +48,7 @@ public sealed class SilentMistakeTests
     [InlineData("(init () 1) 5", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not 5")]
     [InlineData("(init () 1) ()", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not ()")]
     [InlineData("(init () 1) (\"call\" :a s 1)", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not (\"call\" :a s 1)")]
-    [InlineData("(init) (call :a s (reply 1 s))", "defserver: an init clause is (init (parameter...) body...)")]
+    [InlineData("(init) (call :a s (reply 1 s))", "defserver: an init clause is (init [parameter...] body...)")]
     [InlineData("(init () 1) (call :a s)", "defserver: a call clause is (call pattern state body...)")]
     [InlineData("(init () 1) (tell :a)", "defserver: a tell clause is (tell pattern state body...)")]
     [InlineData("(init () 1) (info)", "defserver: an info clause is (info pattern state body...)")]

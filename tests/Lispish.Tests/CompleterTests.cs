@@ -165,7 +165,7 @@ public class CompleterTests
         Assert.Contains("(method", items);
         Assert.Contains("(property", items);
         Assert.Contains("(:implements", items);
-        Assert.Equal("(method Name (this parameter...) ReturnType body...)", Details("(defclass C ")["(method"]);
+        Assert.Equal("(method Name [this parameter...] ReturnType body...)", Details("(defclass C ")["(method"]);
         Assert.Contains("(method", Complete("(defclass C (property P int)\n  ").Items);
         Assert.DoesNotContain("(method", Complete("(defclass ").Items); // the name comes first
         Assert.Empty(Complete("(if true ").Items);

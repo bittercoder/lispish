@@ -98,7 +98,7 @@ public class ClassBodyHelpTests
     public void AMembersFormShowsHowItIsWritten()
     {
         var help = Help("(defclass MyClass (method Foo |")!;
-        Assert.Equal("(method Name (this parameter...) ReturnType body...)", (string?)help["signatures"]![0]!["label"]);
+        Assert.Equal("(method Name [this parameter...] ReturnType body...)", (string?)help["signatures"]![0]!["label"]);
         Assert.Equal(1, (int?)help["activeParameter"]);
     }
 

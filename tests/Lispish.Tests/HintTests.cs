@@ -51,7 +51,7 @@ public sealed class HintTests : IDisposable
     [InlineData("(flter first (list))", "Did you mean filter?")]
     [InlineData("zzqqy", null)]
     [InlineData("(q)", null)]
-    [InlineData("(map if (list))", "if is a special form, so it has no value of its own. Wrap it in a lambda.")]
+    [InlineData("(map if (list))", "if is a special form, so it has no value of its own. Wrap it in a function made with fn.")]
     [InlineData("(defrecord Order (id total)) (Order-totl (Order 1 2))",
         "The record Order has no field totl. Its fields are id and total. Did you mean Order-total?")]
     [InlineData("(defrecord Order (id total)) (Order-price (Order 1 2))",
@@ -132,7 +132,7 @@ public sealed class HintTests : IDisposable
     [Theory]
     [InlineData("(define (f a & more) 1) (f)", "The function f takes at least 1 argument:", "(f a & more)")]
     [InlineData("(define g (lambda (x) x)) (g 1 2)", "The function g takes 1 argument:", "(g x)")]
-    [InlineData("((lambda () 1) 2)", "This function takes no arguments:", "(lambda () ...)")]
+    [InlineData("((lambda () 1) 2)", "This function takes no arguments:", "(fn [] ...)")]
     [InlineData("(defmacro m (a b) a) (m 1)", "The macro m takes 2 arguments:", "(m a b)")]
     [InlineData("(defgeneric area (shape)) (area 1 2)", "The function area takes 1 argument:", "(area shape)")]
     [InlineData("(defprotocol P (go (self x))) (go 1)", "The function go takes 2 arguments:", "(go self x)")]
