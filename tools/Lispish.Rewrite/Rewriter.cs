@@ -43,15 +43,213 @@ internal sealed class Rewriter
         else if (Forms.Table.TryGetValue(name, out var rule))
         {
             if (rule.NewName is not null) Rename(node.Head!, prefix + rule.NewName);
-            if (rule.At is { } at && at < node.Children.Count)
-            {
-                for (var i = 1; i < at; i++) Walk(node.Children[i]);
-                Parameters(node.Children[at]);
-                from = at + 1;
-            }
+            Apply(rule, node);
+            return;
         }
 
         for (var i = from; i < node.Children.Count; i++) Walk(node.Children[i]);
+    }
+
+    private void Apply(FormRule rule, Node form)
+    {
+        var items = form.Children;
+        var at = rule.At < 0 ? items.Count + rule.At : rule.At;
+        for (var i = 1; i < Math.Min(at, items.Count); i++) Walk(items[i]);
+        if (at < 1 || at >= items.Count) return;
+        switch (rule.Slot)
+        {
+            case Slot.MatchClauses:
+                MatchClauses(items, at);
+                return;
+            case Slot.CaseClauses:
+                CaseClauses(items, at);
+                return;
+        }
+
+        var end = rule.Repeats ? items.Count : at + 1;
+        for (var i = at; i < end; i++) At(rule.Slot, items[i]);
+        for (var i = end; i < items.Count; i++) Walk(items[i]);
+    }
+
+    private void At(Slot slot, Node node)
+    {
+        switch (slot)
+        {
+            case Slot.Parameters:
+                Parameters(node);
+                break;
+            case Slot.MacroParameters:
+                Parameters(node, destructures: true);
+                break;
+            case Slot.Fields:
+                Parameters(node, category: Category.Params);
+                break;
+            case Slot.Bindings:
+                Bindings(node);
+                break;
+            case Slot.Member:
+                Member(node);
+                break;
+            case Slot.Method:
+                ParametersAt(node, 1);
+                break;
+            case Slot.UnionPart:
+                if (Keyword(node) == ":members")
+                    foreach (var member in node.Children.Skip(1))
+                        Member(member);
+                else Walk(node);
+                break;
+            case Slot.ServerClause:
+                if (node.Head?.Word == "init") ParametersAt(node, 1);
+                else Walk(node);
+                break;
+            case Slot.Endpoint:
+                if (node.Head is { Word: { } verb } && !verb.StartsWith(':')) ParametersAt(node, 2);
+                else Walk(node);
+                break;
+            case Slot.SelectClause:
+                SelectClause(node);
+                break;
+            case Slot.Shape:
+                Shape(node);
+                break;
+            default:
+                Walk(node);
+                break;
+        }
+    }
+
+    // A list whose item at an index is a parameter list, and the rest code.
+    private void ParametersAt(Node node, int index)
+    {
+        for (var i = 0; i < node.Children.Count; i++)
+            if (i == index && node.Kind == NodeKind.List) Parameters(node.Children[i]);
+            else Walk(node.Children[i]);
+    }
+
+    private static string? Keyword(Node node) => node.Head?.Word is { } word && word.StartsWith(':') ? word : null;
+
+    private void Member(Node node)
+    {
+        if (node.Kind != NodeKind.List || node.Children.Count == 0)
+        {
+            Walk(node);
+            return;
+        }
+
+        switch (node.Head!.Word)
+        {
+            case ":extends" or ":implements":
+                foreach (var part in node.Children.Skip(2))
+                    if (Keyword(part) == ":args") Walk(part);
+                    else Member(part);
+                break;
+            case { } keyword when keyword.StartsWith(':'):
+            case "field":
+                Walk(node);
+                break;
+            case "property":
+                Accessors(node, "get", "set", "init");
+                break;
+            case "event":
+                Accessors(node, "add", "remove");
+                break;
+            case "method" or "static":
+                ParametersAt(node, 2);
+                break;
+            default:
+                if (node.Children.Count > 1 && node.Children[1].Kind == NodeKind.List) ParametersAt(node, 1);
+                else Walk(node);
+                break;
+        }
+    }
+
+    private void Accessors(Node node, params string[] kinds)
+    {
+        foreach (var part in node.Children)
+            if (part.Head?.Word is { } word && kinds.Contains(word)) ParametersAt(part, 1);
+            else Walk(part);
+    }
+
+    private void SelectClause(Node node)
+    {
+        if (node.Kind != NodeKind.List || Keyword(node) is not null || node.Children.Count < 2)
+        {
+            Walk(node);
+            return;
+        }
+
+        for (var i = 0; i < node.Children.Count; i++)
+            if (i == 1 && node.Children[i].Kind == NodeKind.List) Bindings(node.Children[i]);
+            else Walk(node.Children[i]);
+    }
+
+    private void MatchClauses(IReadOnlyList<Node> items, int from)
+    {
+        var i = from;
+        while (i < items.Count)
+        {
+            // Spliced clauses are code, and a last form on its own is the after of a receive.
+            if (IsSplice(items[i]) || i == items.Count - 1)
+            {
+                Walk(items[i++]);
+                continue;
+            }
+
+            Pattern(items[i++]);
+            if (items[i].Word == ":when" && i + 1 < items.Count)
+            {
+                Walk(items[i++]);
+                Walk(items[i++]);
+            }
+
+            if (i < items.Count) Walk(items[i++]);
+        }
+    }
+
+    private void CaseClauses(IReadOnlyList<Node> items, int from)
+    {
+        var i = from;
+        while (i < items.Count)
+        {
+            if (IsSplice(items[i]) || i == items.Count - 1)
+            {
+                Walk(items[i++]);
+                continue;
+            }
+
+            Pattern(items[i++]);
+            Walk(items[i++]);
+        }
+    }
+
+    private static bool IsSplice(Node node) => node.Prefix == ",@";
+
+    // A pattern is data, but for a function written in it.
+    private void Pattern(Node node)
+    {
+        if (node.Head?.Word is "lambda" or "async-lambda" or "=>" or "fn" or "fn-async") Walk(node);
+        else if (node.Prefix is not null) Walk(node);
+        else
+            foreach (var child in node.Children)
+                Pattern(child);
+    }
+
+    // The shape of a macro's call is data, but for its example.
+    private void Shape(Node node)
+    {
+        if (Keyword(node) == ":example")
+            foreach (var part in node.Children.Skip(1))
+                Walk(part);
+        else
+            foreach (var child in node.Children)
+                Shape(child);
+    }
+
+    private void Bindings(Node node)
+    {
+        if (node.Kind == NodeKind.List) Bracket(node, Category.Bindings);
+        foreach (var child in node.Kind == NodeKind.List ? node.Children : [node]) Walk(child);
     }
 
     private void Definition(Node node, string prefix, string name)
@@ -120,7 +318,7 @@ internal sealed class Rewriter
         else Parameters(parameters);
     }
 
-    private void Parameters(Node node)
+    private void Parameters(Node node, bool destructures = false, Category category = Category.Params)
     {
         if (node.Kind != NodeKind.List)
         {
@@ -128,18 +326,23 @@ internal sealed class Rewriter
             return;
         }
 
-        Bracket(node, Category.Params);
-        ParameterItems(node.Children);
+        Bracket(node, category);
+        ParameterItems(node.Children, destructures);
     }
 
-    private void ParameterItems(IEnumerable<Node> items)
+    // A list among the parameters is a typed or defaulted one, or in a macro's, names that take an argument apart.
+    private void ParameterItems(IEnumerable<Node> items, bool destructures = false)
     {
+        var defaulted = false;
         foreach (var item in items)
-            if (item.Kind == NodeKind.List)
+        {
+            defaulted |= item.Word is "&optional" or "&key";
+            if (item.Kind != NodeKind.List) Walk(item);
+            else if (destructures && !defaulted) Parameters(item, destructures: true);
+            else
                 foreach (var part in item.Children.Skip(1))
                     Walk(part);
-            else
-                Walk(item);
+        }
     }
 
     private void Bracket(Node list, Category category)
