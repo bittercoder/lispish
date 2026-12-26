@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+Macros can declare their shape, and .NET libraries can extend Lispish through the new `lispish.abstractions` package.
+
+### Upgrading from 0.3
+
+A project that says `(:lispish "0.3")` doesn't run on 0.4. Install the 0.4.0 tools, run `lispish upgrade` in the
+project, then `lispish check` and `lispish test`. Change the image tags in your Dockerfiles from `:0.3` to `:0.4`;
+`lispish upgrade` lists them. See [Upgrading](https://bittercoder.github.io/lispish/upgrading.html).
+
+A `(declare ...)` at the start of a macro's body is now read as a declaration, unless the program defines its own
+`declare`.
 
 ### Added
 

@@ -60,7 +60,7 @@ A web program is built in the `lispish` image and runs in the `lispish-web` imag
 which holds the .NET SDK and runs as root:
 
 ```dockerfile
-FROM ghcr.io/bittercoder/lispish:0.3
+FROM ghcr.io/bittercoder/lispish:0.4
 COPY project.lsp lispish.lock.jso[n] ./
 RUN lispish restore --locked
 COPY . .

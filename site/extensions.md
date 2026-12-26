@@ -67,7 +67,7 @@ The program prints `5`.
 
 ## The package
 
-An extension's project references the `lispish.abstractions` package, which each release after 0.3.0 publishes:
+An extension's project references the `lispish.abstractions` package, which releases from 0.4.0 publish:
 
 ```sh
 dotnet add package lispish.abstractions

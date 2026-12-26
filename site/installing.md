@@ -1,7 +1,7 @@
 # Installing a release
 
 A release of Lispish is two .NET tools and two container images. `lispish` is the REPL, script runner and formatter.
-`lispish-web` runs programs that [serve HTTP](web.md). Releases after 0.3.0 also publish `lispish.abstractions`, the
+`lispish-web` runs programs that [serve HTTP](web.md). Releases from 0.4.0 also publish `lispish.abstractions`, the
 library that [an extension](extensions.md#the-package) references.
 
 To install the tools, you need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). Both are on
@@ -18,7 +18,7 @@ dotnet tool install --global lispish-web
 
 With the .NET 10 SDK, the install fails with `Settings file 'DotnetToolSettings.xml' was not found in the package`.
 
-To install a particular release, add `--version 0.3.0` to each command. A prerelease, such as `0.4.0-rc.1`, needs
+To install a particular release, add `--version 0.4.0` to each command. A prerelease, such as `0.5.0-rc.1`, needs
 `--version` or `--prerelease`.
 
 ## The tools
@@ -41,7 +41,7 @@ Both images are on GitHub's container registry, for x64 and Arm.
 Both start in `/app`, and their arguments go to the tool. To run a file in the current folder:
 
 ```sh
-docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.3 hello.lsp
+docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.4 hello.lsp
 ```
 
 A release `1.2.3` is tagged `1.2.3`, `1.2` and `1`. The shorter tags move to newer releases. A prerelease only has its
@@ -52,12 +52,12 @@ own tag, and there's no `latest` tag.
 [`lispish new web`](projects.md#starting-a-project) writes these files for you. To do it by hand, make your program a [project](projects.md), restore it in the `lispish` image and copy it into `lispish-web`:
 
 ```dockerfile
-FROM ghcr.io/bittercoder/lispish:0.3 AS build
+FROM ghcr.io/bittercoder/lispish:0.4 AS build
 COPY project.lsp lispish.lock.jso[n] ./
 RUN lispish restore --locked
 COPY . .
 
-FROM ghcr.io/bittercoder/lispish-web:0.3
+FROM ghcr.io/bittercoder/lispish-web:0.4
 COPY --from=build /app .
 ```
 
