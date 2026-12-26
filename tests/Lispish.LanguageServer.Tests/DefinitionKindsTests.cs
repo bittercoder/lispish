@@ -35,7 +35,7 @@ public class DefinitionKindsTests
     {
         const string defs = "(define (f a) a)\n(define (f a b) a)\n";
         Assert.Empty(Arity(defs + "(f 1)\n(f 1 2)"));
-        Assert.Equal("'f' takes 1 or 2 arguments but is given 3", Assert.Single(Arity(defs + "(f 1 2 3)")));
+        Assert.Equal("The function f takes 1 or 2 arguments but is given 3", Assert.Single(Arity(defs + "(f 1 2 3)")));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class DefinitionKindsTests
     {
         const string defs = "(defgeneric area (shape scale))\n(defmethod area ((s int) k) s)\n";
         Assert.Empty(Arity(defs + "(area 1 2)"));
-        Assert.Equal("'area' takes 2 arguments but is given 1", Assert.Single(Arity(defs + "(area 1)")));
+        Assert.Equal("The function area takes 2 arguments but is given 1", Assert.Single(Arity(defs + "(area 1)")));
         Assert.Equal(["shape:", "scale:"], Hints(defs + "(area 1 2)"));
     }
 
@@ -65,7 +65,7 @@ public class DefinitionKindsTests
     {
         const string defs = "(defrecord Point (x y))\n";
         Assert.Empty(Arity(defs + "(Point 1 2)"));
-        Assert.Equal("'Point' takes 2 arguments but is given 3", Assert.Single(Arity(defs + "(Point 1 2 3)")));
+        Assert.Equal("The record Point takes 2 arguments but is given 3", Assert.Single(Arity(defs + "(Point 1 2 3)")));
         Assert.Equal(["x:", "y:"], Hints(defs + "(Point 1 2)"));
     }
 
@@ -85,8 +85,8 @@ public class DefinitionKindsTests
     {
         const string defs = "(defmacro twice (form) (list 'do form form))\n(defmacro all (first & more) first)\n";
         Assert.Empty(Arity(defs + "(twice (print 1))\n(all 1)\n(all 1 2 3)"));
-        Assert.Equal("'twice' takes 1 argument but is given 2", Assert.Single(Arity(defs + "(twice 1 2)")));
-        Assert.Equal("'all' takes at least 1 argument but is given 0", Assert.Single(Arity(defs + "(all)")));
+        Assert.Equal("The macro twice takes 1 argument but is given 2", Assert.Single(Arity(defs + "(twice 1 2)")));
+        Assert.Equal("The macro all takes at least 1 argument but is given 0", Assert.Single(Arity(defs + "(all)")));
     }
 
     [Fact]

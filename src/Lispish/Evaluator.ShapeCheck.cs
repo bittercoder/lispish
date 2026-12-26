@@ -73,48 +73,9 @@ public sealed partial class Evaluator
     }
 
     /// <summary>
-    /// What running a call with this many arguments says, where what it calls is defined by a form that is written out;
-    /// null if the form is not one that can be told from. Nothing is defined or run.
+    /// What running a call of the wrong number of arguments says of a function of the core library; null if it cannot be
+    /// told without running it.
     /// </summary>
-    internal Diagnostic? ArityDiagnostic(List call, List definition)
-    {
-        if (definition is not { Count: >= 3, First: Symbol { Name: var kind } }) return null;
-        var (given, at) = (call.Count - 1, call.Position);
-
-        ClosureValue Function(string name, List parameters, List body) =>
-            MakeClosure(name, parameters, body, _global, definition.Position) with { DefinedAt = parameters.Position };
-
-        try
-        {
-            var error = (Unprefixed(kind), definition[1], definition[2]) switch
-            {
-                ("define" or "define-async", List { First: Symbol name } signature, _) => WrongArity(
-                    Function(name.Name, signature.Rest, definition.Rest.Rest) with { DefinedAt = signature.Position },
-                    given, at, call),
-                ("define", Symbol name, List { Count: >= 3, First: Symbol { Name: "lambda" } } lambda)
-                    when lambda[1] is List parameters =>
-                    WrongArity(Function(name.Name, parameters, lambda.Rest.Rest), given, at, call),
-                ("defmacro", Symbol name, List parameters) => WrongArity(
-                    new MacroValue(name.Name, parameters, [], _global) { DefinedAt = parameters.Position },
-                    given, at, call),
-                ("defrecord", Symbol name, List fields) when fields.All(f => f is Symbol) => WrongArity(
-                    new RecordType(name.Name, [.. fields.Select(f => ((Symbol)f).Name)], this), given,
-                    definition.Position),
-                ("defgeneric", Symbol name, List parameters) => WrongArity(
-                    new GenericFunction(name.Name, parameters.Count)
-                        { Parameters = parameters, DefinedAt = definition.Position },
-                    given, at),
-                _ => null
-            };
-            return error is null ? null : Placed(error.Diagnostic, at);
-        }
-        catch (EvalException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>The same, for a function of the core library, by its name.</summary>
     internal Diagnostic? CoreArityDiagnostic(List call, string name)
     {
         if (!_core.TryLookup(name, out var value)) return null;
@@ -127,12 +88,6 @@ public sealed partial class Evaluator
         return error is null ? null : Placed(error.Diagnostic, call.Position);
     }
 
-    // Some are placed where they are thrown from, which these are not.
-    private static Diagnostic Placed(Diagnostic diagnostic, SourcePosition call) =>
-        diagnostic.Primary is { At.IsKnown: false } primary
-            ? diagnostic with { Primary = primary with { At = call } }
-            : diagnostic;
-
     // What (define (name parameter...) body...) would refuse of the function it makes.
     internal static void CheckSignature(List form, Environment env)
     {
@@ -143,16 +98,14 @@ public sealed partial class Evaluator
     /// <summary>How few and how many arguments a function of the core library takes, or null if the name is not one.</summary>
     internal (int Required, int Most)? CoreArity(string name)
     {
-        foreach (var (bound, value) in _core.Bindings())
-            if (bound == name)
-                return value switch
-                {
-                    ClosureValue closure => (closure.Required,
-                        closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount),
-                    // Such as first and count, whose methods all take the same number.
-                    GenericFunction generic => (generic.Arity, generic.Arity),
-                    _ => null
-                };
-        return null;
+        if (!_core.TryLookup(name, out var value)) return null;
+        return value switch
+        {
+            ClosureValue closure => (closure.Required,
+                closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount),
+            // Such as first and count, whose methods all take the same number.
+            GenericFunction generic => (generic.Arity, generic.Arity),
+            _ => null
+        };
     }
 }

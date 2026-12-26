@@ -9,9 +9,9 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private void DotNetNames(FileInfo file, List<SymbolResolver.Use> uses, SymbolResolver resolver, List<TextRange> opaque, Report add)
+    private void DotNetNames(FileInfo file, List<SymbolResolver.Use> uses, SymbolResolver resolver, Spans opaque, Report add)
     {
-        bool Hidden(TextRange range) => opaque.Any(o => o.Start <= range.Start && range.End <= o.End);
+        bool Hidden(TextRange range) => opaque.Holds(range);
 
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code && IsSystemType(u.Name)))
             if (!Hidden(use.Range) && !DefinedHere(file, use.Name) && !FrameworkType(use.Name, out _))

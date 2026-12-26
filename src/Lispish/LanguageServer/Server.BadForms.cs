@@ -37,13 +37,13 @@ internal sealed partial class Server
 
     // What running a form would refuse of how it is written, for each list that stands where code does. The resolver
     // says which those are, and each form's own check says what is wrong, so what is said here is what running says.
-    private void BadForms(FileInfo file, string text, SymbolResolver resolver, ProgramNames names,
-        List<TextRange> opaque, List<Finding> findings, Report add)
+    private void BadForms(FileInfo file, string text, SourceLists lists, SymbolResolver resolver, ProgramNames names,
+        Spans opaque, List<Finding> findings, Report add)
     {
         IReadOnlyList<SExprBase> forms;
         try
         {
-            forms = SourceStore.Parse(text);
+            forms = lists.Forms;
         }
         catch (ParseException)
         {
@@ -62,69 +62,36 @@ internal sealed partial class Server
         Environment? made = null; // what the program defines, made where a form is first checked
         Environment Scope() => made ??= Evaluator.DefinedBy(names.Known);
 
-        Dictionary<SourcePosition, List>? placed = null; // the lists of the parse above, by where they are
-
         // The check is made again on the list that says which text it is in, as only of that one can a fix be offered.
         bool Report(Func<List, EvalException?> check, List list, bool hides = true)
         {
             if (check(list) is not { } found || SeverityOf("bad-form", Warning) is not (> 0 and var severity)) return false;
-            var error = ListsOf(forms).TryGetValue(new SourcePosition(list.Position.Line, list.Position.Column), out var same)
-                ? check(same) ?? found
-                : found;
+            var error = lists.At(index.Offset(list.Position)) is { } same ? check(same) ?? found : found;
             findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
             // What is in a form of the wrong shape may not be what it looks to be, so nothing more is said of it.
             if (hides) opaque.Add(RangeOf(list));
             return true;
         }
 
-        Dictionary<SourcePosition, List> ListsOf(IReadOnlyList<SExprBase> top)
-        {
-            if (placed is not null) return placed;
-            placed = [];
-            var pending = new Stack<SExprBase>(top);
-            while (pending.TryPop(out var code))
-                if (code is List { IsEmpty: false } list)
-                {
-                    if (list.Position.IsKnown)
-                        placed.TryAdd(new SourcePosition(list.Position.Line, list.Position.Column), list);
-                    foreach (var item in list) pending.Push(item);
-                }
-
-            return placed;
-        }
-
-        var silent = new List<TextRange>(); // what is in these means whatever the form around it makes of it
         var calls = resolver.Calls;
         // The resolver reads another parse, so the lists are told apart by where they are written.
         foreach (var (written, local, step, canWait) in calls.OrderBy(c => index.Offset(c.Form.Position)))
         {
             var range = RangeOf(written);
-            if (silent.Any(s => s.Start < range.Start && range.End <= s.End)) continue;
+            if (opaque.HoldsInside(range)) continue;
             if (written.First is not Symbol { Package: null } head || local) continue;
             var name = Evaluator.Unprefixed(head.Name);
             var own = names.Known.Contains(head.Name);
             if (name is "defn" or "defun" && !own)
             {
-                silent.Add(range);
                 OtherDefinition(written, name);
                 continue;
             }
 
             if (name == "defmacro" && !own && Report(list => Evaluator.DeclarationError(list, names.Known), written))
-            {
-                silent.Add(range);
                 continue;
-            }
 
             var macro = seen.Find(head.Name) is { FromMacro: true } shaped ? shaped : null;
-            // Nothing is known of what is made of the arguments of a macro that says nothing of them, or of a name that
-            // may be such a macro, from a file or a package that cannot be read.
-            var unknown = macro is null && (names.Unread.Contains(head.Name)
-                || !names.Complete && !own && !Evaluator.IsReserved(head.Name) && !IsNotPlain(head.Name)
-                && !GlobalNames.Contains(name) && Evaluator.SpecialFormOf(name) is null);
-            if (unknown || macro is null && (IsUserMacro(file, head.Name) || IsOpaque(file, head.Name)))
-                silent.Add(range);
-
             // What is inside is as sound as it looks, so is still read.
             if (!canWait && !own && name is "await" or "<!" or ">!"
                 && Report(Evaluator.AwaitOutsideAsync, written, hides: false))
@@ -132,15 +99,11 @@ internal sealed partial class Server
 
             if (step) continue;
             if (macro is not null && Report(list => Evaluator.ShapeError(macro, list, Scope()), written))
-            {
-                silent.Add(range);
                 continue;
-            }
 
             // Where not every name the program has can be told, only a reserved name is sure to mean the form.
-            if (macro is null && !own && (names.Complete || Evaluator.IsReserved(head.Name))
-                && Report(list => Evaluator.ShapeError(list, Scope(), own: false), written))
-                silent.Add(range);
+            if (macro is null && !own && (names.Complete || Evaluator.IsReserved(head.Name)))
+                Report(list => Evaluator.ShapeError(list, Scope(), own: false), written);
         }
 
         // (defn name [a b] body) or (defun name (a b) body), which is one mistake, so nothing inside it is reported.

@@ -70,10 +70,10 @@ public class DiagnosticsCoverageTests
     public void WhatMayBeLeftOutIsNotAskedFor(string text) => Assert.Empty(Of(text, "wrong-arity"));
 
     [Theory]
-    [InlineData("(define (g a &optional b) a)\n(g)", "'g' takes 1 to 2 arguments but is given 0")]
-    [InlineData("(define (g a &optional b) a)\n(g 1 2 3)", "'g' takes 1 to 2 arguments but is given 3")]
-    [InlineData("(define (g a &key b) a)\n(g)", "'g' takes at least 1 argument but is given 0")]
-    [InlineData("(define-async (g a) a)\n(define-async (f) (await (g)))", "'g' takes 1 argument but is given 0")]
+    [InlineData("(define (g a &optional b) a)\n(g)", "The function g takes 1 to 2 arguments but is given 0")]
+    [InlineData("(define (g a &optional b) a)\n(g 1 2 3)", "The function g takes 1 to 2 arguments but is given 3")]
+    [InlineData("(define (g a &key b) a)\n(g)", "The function g takes at least 1 argument but is given 0")]
+    [InlineData("(define-async (g a) a)\n(define-async (f) (await (g)))", "The function g takes 1 argument but is given 0")]
     public void ACountOutsideWhatIsTakenIsReported(string text, string message) =>
         Assert.Equal(message, (string?)Assert.Single(Of(text, "wrong-arity"))["message"]);
 
@@ -322,7 +322,7 @@ public class DiagnosticsCoverageTests
     public void ACallInsideAMacroArgumentIsCheckedForArity()
     {
         var found = Assert.Single(Of("(define (g a b) a)\n" + Unless + "(define (f x) (my-unless x (g 1)))", "wrong-arity"));
-        Assert.Contains("'g'", (string?)found["message"]);
+        Assert.Contains("function g", (string?)found["message"]);
     }
 
     [Fact]

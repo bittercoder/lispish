@@ -70,39 +70,39 @@ internal sealed partial class Server
 
         var index = new TextIndex(text);
         var syntax = Syntax.Of(text);
+        var lists = new SourceLists(text);
         var uses = resolver.Uses.ToList();
         var byStart = uses.Where(u => u.Kind == UseKind.Code).GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
-        var opaque = new List<TextRange>();
-        FindOpaque(file, text, syntax.Top, opaque);
-
         var seen = new HashSet<(TextRange, string, string)>();
         void Add(TextRange range, string message, int severity, string code, bool unnecessary = false,
-            Advice? advice = null, Diagnostic? whole = null)
+            Advice? advice = null, Func<Diagnostic?>? whole = null)
         {
             if (!seen.Add((range, message, code)) || SeverityOf(code, severity) is not (> 0 and var shown)) return;
-            var related = whole?.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
+            var said = whole?.Invoke();
+            var related = said?.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
             {
                 var start = index.Offset(l.At);
                 return (new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1), l.Text!);
             });
             result.Add(new Finding(range, shown, code, message)
             {
-                Whole = whole, Related = [.. related ?? []], Hint = advice?.Hint, Fixes = advice is null ? [] : [.. advice.Fixes(text, range)]
+                Whole = said, Related = [.. related ?? []], Hint = advice?.Hint, Fixes = advice is null ? [] : [.. advice.Fixes(text, range)]
             });
         }
 
         var expansion = ExpandMacros(file, text, syntax, resolver);
         var names = NamesOf(file, text, syntax, uses, expansion);
-        BadForms(file, text, resolver, names, opaque, result, Add);
+        var unjudged = Unjudged(file, text, syntax, byStart, names);
+        BadForms(file, text, lists, resolver, names, unjudged, result, Add);
         ShadowedForms(text, resolver, result, Add);
-        UndefinedNames(file, text, syntax, resolver, uses, opaque, Add, names);
-        DotNetNames(file, uses, resolver, opaque, Add);
-        DeprecatedNames(file, text, uses, opaque, Add);
-        WrongArity(file, text, syntax, byStart, resolver, opaque, Add);
+        UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
+        DotNetNames(file, uses, resolver, unjudged, Add);
+        DeprecatedNames(file, text, uses, unjudged, Add);
+        WrongArity(file, text, lists, syntax, byStart, resolver, unjudged, Add);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
-        UnawaitedTasks(text, syntax, opaque, Add);
+        UnawaitedTasks(text, syntax, unjudged, Add);
         if (expansion is not null) AnalyseExpansion(expansion, Add);
         return result;
     }
@@ -138,11 +138,8 @@ internal sealed partial class Server
         var syntax = Syntax.Of(expansion.Text);
         var uses = resolver.Uses.ToList();
         var byStart = uses.Where(u => u.Kind == UseKind.Code).GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
-        var opaque = new List<TextRange>();
-        FindOpaque(file, expansion.Text, syntax.Top, opaque);
-
         void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false,
-            Advice? advice = null, Diagnostic? whole = null)
+            Advice? advice = null, Func<Diagnostic?>? whole = null)
         {
             if (unnecessary || range.End <= range.Start || range.End > expansion.Map.Length) return;
             var start = expansion.Map[range.Start];
@@ -152,15 +149,16 @@ internal sealed partial class Server
             add(new TextRange(start, start + range.End - range.Start), message, severity, code, advice: advice);
         }
 
-        UndefinedNames(file, expansion.Text, syntax, resolver, uses, opaque, Mapped,
-            NamesOf(file, expansion.Text, syntax, uses, expansion));
-        DotNetNames(file, uses, resolver, opaque, Mapped);
-        WrongArity(file, expansion.Text, syntax, byStart, resolver, opaque, Mapped);
+        var names = NamesOf(file, expansion.Text, syntax, uses, expansion);
+        var unjudged = Unjudged(file, expansion.Text, syntax, byStart, names);
+        UndefinedNames(file, expansion.Text, syntax, resolver, uses, unjudged, Mapped, names);
+        DotNetNames(file, uses, resolver, unjudged, Mapped);
+        WrongArity(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, Mapped);
     }
 
     // A use of a name that is marked with deprecate, in the file that defines it or in the language's library. Its own
     // definition may use it, and so may the deprecate form.
-    private void DeprecatedNames(FileInfo file, string text, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add)
+    private void DeprecatedNames(FileInfo file, string text, List<SymbolResolver.Use> uses, Spans opaque, Report add)
     {
         // Most often nothing that can be seen from here is deprecated, and then no use need be looked into.
         if (!Deprecation.AnyOfCore && file.Deprecations.Count == 0 && _workspace.Files.All(f => f.Deprecations.Count == 0)
@@ -168,8 +166,8 @@ internal sealed partial class Server
             return;
 
         // What is inside a form that is not looked into may mean anything, but the head of a form names what is called.
-        bool Hidden(TextRange use) => opaque.Any(o => o.Start <= use.Start && use.End <= o.End
-            && !text.AsSpan(o.Start + 1, use.Start - o.Start - 1).IsWhiteSpace());
+        bool Hidden(TextRange use) => opaque.Around(use) is { } span
+            && !text.AsSpan(span.Start + 1, use.Start - span.Start - 1).IsWhiteSpace();
 
         var looked = new Dictionary<string, (Deprecation? Deprecation, FileInfo? From)>(StringComparer.Ordinal);
         (Deprecation?, FileInfo? From) LookUp(string written)
@@ -221,7 +219,7 @@ internal sealed partial class Server
     // A statement of an async body that calls a function defined here with define-async gives a task. As the last it is
     // what the body returns, and as any other it is dropped; either way nothing waits for it, which is seldom meant.
     // Only calls of what the file defines are known, and only the statements themselves are looked at.
-    private static void UnawaitedTasks(string text, Syntax syntax, List<TextRange> opaque, Report add)
+    private static void UnawaitedTasks(string text, Syntax syntax, Spans opaque, Report add)
     {
         var asyncNames = new HashSet<string>();
         void Collect(List<Node> nodes)
@@ -239,7 +237,7 @@ internal sealed partial class Server
         {
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
-                if (opaque.Any(o => o.Start == node.Start)) continue;
+                if (opaque.Holds(new TextRange(node.Start, node.End))) continue;
                 if (node.Children is [{ Kind: NodeKind.Atom } head, var parameters, .. var body]
                     && text[head.Start..head.End] is var kind && (kind == "async-lambda" || kind == "define-async")
                     && parameters.Kind == NodeKind.List)
@@ -263,20 +261,50 @@ internal sealed partial class Server
         if (asyncNames.Count > 0) Check(syntax.Top);
     }
 
-    // Whole is all there is to say, where a terminal can show more than the message.
+    // Whole is all there is to say, where a terminal can show more than the message. It is made where it will be shown.
     private delegate void Report(TextRange range, string message, int severity, string code, bool unnecessary = false,
-        Advice? advice = null, Diagnostic? whole = null);
+        Advice? advice = null, Func<Diagnostic?>? whole = null);
 
-    private void FindOpaque(FileInfo file, string text, List<Node> nodes, List<TextRange> found)
+    // What every pass leaves alone: all of a form that is not looked into, and the arguments of a name that may be a macro
+    // or a form that cannot be read.
+    private Spans Unjudged(FileInfo file, string text, Syntax syntax, Dictionary<int, SymbolResolver.Use> byStart,
+        ProgramNames names)
     {
-        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+        var found = new Spans();
+        Find(syntax.Top);
+        return found;
+
+        void Find(List<Node> nodes)
         {
-            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && IsOpaque(file, text[head.Start..head.End]))
-                found.Add(new TextRange(node.Start, node.End));
-            else
-                FindOpaque(file, text, node.Children, found);
+            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            {
+                if (node.Children is [{ Kind: NodeKind.Atom } head, ..])
+                {
+                    var word = Word(text, head);
+                    if (IsOpaque(file, word))
+                    {
+                        found.Add(new TextRange(node.Start, node.End));
+                        continue;
+                    }
+
+                    if (!(byStart.TryGetValue(head.Start, out var use) && use.IsLocal) && MayBeUnread(word, names))
+                    {
+                        found.Add(new TextRange(head.End, node.End));
+                        continue;
+                    }
+                }
+
+                Find(node.Children);
+            }
         }
     }
+
+    // Where not every name can be told, one that is nothing else may be a macro of what cannot be read.
+    private bool MayBeUnread(string name, ProgramNames names) =>
+        names.Unread.Contains(name)
+        || !names.Complete && !names.Known.Contains(name) && !Evaluator.IsReserved(name) && !IsNotPlain(name)
+        && !ClauseWords.Contains(name) && !GlobalNames.Contains(Evaluator.Unprefixed(name))
+        && Evaluator.SpecialFormOf(Evaluator.Unprefixed(name)) is null;
 
     private bool IsUserMacro(FileInfo file, string name) =>
         _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
@@ -344,7 +372,7 @@ internal sealed partial class Server
         return new ProgramNames(known, complete, unread);
     }
 
-    private void UndefinedNames(FileInfo file, string text, Syntax syntax, SymbolResolver resolver, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add, ProgramNames names)
+    private void UndefinedNames(FileInfo file, string text, Syntax syntax, SymbolResolver resolver, List<SymbolResolver.Use> uses, Spans opaque, Report add, ProgramNames names)
     {
         // A name that cannot be told apart from one that a file or a macro gives is not judged.
         if (!names.Complete) return;
@@ -361,7 +389,7 @@ internal sealed partial class Server
             var name = use.Name;
             if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
-            if (opaque.Any(o => o.Start <= use.Range.Start && use.Range.End <= o.End)) continue;
+            if (opaque.Holds(use.Range)) continue;
             // A pattern may be named by a type, or by a defpattern of any file, so what starts one is not judged.
             if (resolver.IsPatternHead(use.Range.Start)) continue;
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
@@ -415,16 +443,16 @@ internal sealed partial class Server
     // Every call to a name that is written as one, leaving out lists that are clauses, and what is in opaque forms.
     // A call of a macro that the file defines or imports is yielded too, though what is inside it is not.
     private IEnumerable<(Node Call, SymbolResolver.Use Use)> CallSites(FileInfo file, string text, Syntax syntax,
-        Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, List<TextRange> opaque)
+        Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque)
     {
         IEnumerable<(Node, SymbolResolver.Use)> Visit(List<Node> nodes, string? parentHead)
         {
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
                 var head = node.Children is [{ Kind: NodeKind.Atom } h, ..] ? h : null;
-                if (opaque.Any(o => o.Start == node.Start))
+                if (opaque.Around(new TextRange(node.Start, node.End)) is { } span)
                 {
-                    if (head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
+                    if (span.Start == node.Start && head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
                         && byStart.TryGetValue(head.Start, out var macro) && !macro.IsLocal && !macro.IsDeclaration
                         && IsUserMacro(file, macro.Name) && !HasSplice(text, node))
                         yield return (node, macro);
@@ -443,75 +471,92 @@ internal sealed partial class Server
         return Visit(syntax.Top, null);
     }
 
-    private void WrongArity(FileInfo file, string text, Syntax syntax, Dictionary<int, SymbolResolver.Use> byStart,
-        SymbolResolver resolver, List<TextRange> opaque, Report add)
+    private void WrongArity(FileInfo file, string text, SourceLists lists, Syntax syntax,
+        Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, Report add)
     {
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
-        IReadOnlyList<SExprBase>? parsed = null; // for what running would say, made where a count is first wrong
-        List? ListAt(int offset)
-        {
-            var at = new TextIndex(text);
-            var pending = new Stack<SExprBase>(parsed ??= SourceStore.Parse(text));
-            while (pending.TryPop(out var code))
-                if (code is List { IsEmpty: false } list)
-                {
-                    if (list.Position.IsKnown && at.Offset(list.Position) == offset) return list;
-                    foreach (var item in list) pending.Push(item);
-                }
-
-            return null;
-        }
+        void Wrong(TextRange range, string subject, string count, int given, Func<Diagnostic?> whole) =>
+            add(range, $"{subject} takes {Evaluator.CountOfArguments(count)} but is given {given}", Warning,
+                "wrong-arity", whole: whole);
 
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
-            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } signatures) continue;
-            var given = call.Children.Count - 1;
-            if (signatures.Any(s => Accepts(s, given))) continue;
-            // Read, as a set or a vector is more than one node of the syntax tree.
-            if (ArgumentsOf(text[call.Start..call.End]) is not { } read || signatures.Any(s => Accepts(s, read))) continue;
-            given = read;
+            // Counted as it is read, as a set or a vector is more than one node of the syntax tree.
+            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } callee
+                || lists.At(call.Start) is not { } written || callee.Signatures.Any(s => Accepts(s, written.Count - 1)))
+                continue;
+            var given = written.Count - 1;
+            var subject = callee.Kind switch
+            {
+                "defmacro" => $"The macro {callee.Name}",
+                "defrecord" => $"The record {callee.Name}",
+                null => $"'{use.Name}'",
+                _ => $"The function {callee.Name}"
+            };
             // A name defined more than once may have been given any of its definitions by the time a call runs.
-            var wanted = signatures.Select(Wanted).Distinct().ToList();
-            var all = wanted.Count == 1 ? wanted[0] : string.Join(", ", wanted[..^1]) + " or " + wanted[^1];
-
-            // What running says can be told where this file holds the one definition there is.
-            Diagnostic? whole = null;
-            if (!use.IsLocal && (_crossFile.OriginOf(file, use.Name) is not { } origin || origin.File.Uri == file.Uri)
-                && file.Definitions.Where(d => d.Name == use.Name).ToList() is [var definition]
-                && ListAt(call.Start) is { } called && ListAt(definition.Start) is { } defining)
-                whole = Evaluator.ArityDiagnostic(called, defining);
-            add(new TextRange(call.Start, call.End),
-                $"'{use.Name}' takes {all} argument{Plural(all)} but is given {given}", Warning, "wrong-arity",
-                whole: whole);
+            var count = Range(callee.Signatures);
+            Wrong(new TextRange(call.Start, call.End), subject, count, given, () =>
+            {
+                if (callee.Signatures is not [var parameters] || callee.Kind is null)
+                    return Unwritten(subject, count, given, written.Position);
+                var (required, most) = Taken(parameters);
+                var definition = callee.Definition is { } start ? lists.At(start) : null;
+                return Evaluator.ArityDiagnostic(subject, callee.Name,
+                    $"({string.Join(' ', parameters.Select(Written).Prepend(callee.Name))})", required, most,
+                    definition is null ? default : DefinedAt(definition), given, written.Position);
+            });
         }
 
         // The functions of the core library.
-        var skipped = opaque.Concat(Forms(text, syntax.Top, NotCalls.Contains))
-            .Concat(FrameVerbs(file, text, syntax.Top)).ToList();
-        foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, skipped))
+        var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
+        foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
-            if (use.IsLocal || skipped.Any(o => o.Start <= call.Start && call.End <= o.End)
+            if (use.IsLocal || skipped.Holds(new TextRange(call.Start, call.End))
                 || file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
-                || Evaluator.CoreArity(use.Name) is not var (required, most))
+                || Evaluator.CoreArity(use.Name) is not var (required, most)
+                || lists.At(call.Start) is not { } written
+                || written.Count - 1 is var given && given >= required && given <= most)
                 continue;
-            // Read, as a set or a vector is more than one node of the syntax tree.
-            if (ArgumentsOf(text[call.Start..call.End]) is not { } given || given >= required && given <= most) continue;
-            var all = most == int.MaxValue ? $"at least {required}" : required == most ? $"{required}" : $"{required} to {most}";
-            add(new TextRange(call.Start, call.End),
-                $"'{use.Name}' takes {all} argument{Plural(all)} but is given {given}", Warning, "wrong-arity",
-                whole: ListAt(call.Start) is { } called ? Evaluator.CoreArityDiagnostic(called, use.Name) : null);
+            var (subject, count) = ($"The function {use.Name}", Evaluator.ArgumentRange(required, most));
+            Wrong(new TextRange(call.Start, call.End), subject, count, given,
+                () => Evaluator.CoreArityDiagnostic(written, use.Name) ?? Unwritten(subject, count, given, written.Position));
         }
 
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))
         {
             var given = member.Arguments.Count;
             if (member.Signatures.Any(s => Accepts(s, given))) continue;
-            var wanted = member.Signatures.Select(Wanted).Distinct().ToList();
-            var all = wanted.Count == 1 ? wanted[0] : string.Join(", ", wanted[..^1]) + " or " + wanted[^1];
-            add(new TextRange(member.Call.Start, member.Call.End),
-                $"'{member.Name}' takes {all} argument{Plural(all)} but is given {given}", Warning, "wrong-arity");
+            var count = Range(member.Signatures);
+            var subject = $"'{member.Name}'";
+            Wrong(new TextRange(member.Call.Start, member.Call.End), subject, count, given,
+                () => lists.At(member.Call.Start) is { } written
+                    ? Unwritten(subject, count, given, written.Position)
+                    : null);
         }
     }
+
+    // What is said where there is no one way of writing the call to show.
+    private static Diagnostic Unwritten(string subject, string count, int given, SourcePosition at) =>
+        new("Wrong number of arguments")
+        {
+            Primary = new Label(at, $"{Evaluator.CountOfArguments($"{given}")} given"),
+            Text = $"{subject} takes {Evaluator.CountOfArguments(count)}."
+        };
+
+    // A parameter as running writes it, however it is spaced here.
+    private static string Written(string parameter) =>
+        string.Join(' ', Parser.ParseAll(parameter).Select(p => p.ToSyntax()));
+
+    // Where running a call would say that what it calls was defined. An async function says nowhere.
+    private static SourcePosition DefinedAt(List definition) =>
+        definition.ToArray() switch
+        {
+            [Symbol { Name: "define" }, List signature, ..] => signature.Position,
+            [Symbol { Name: "define" }, Symbol, List { Count: >= 2 } lambda] => lambda.ToArray()[1].Position,
+            [Symbol { Name: "defmacro" }, _, var parameters, ..] => parameters.Position,
+            [Symbol { Name: "defrecord" or "defgeneric" }, ..] => definition.Position,
+            _ => default
+        };
 
     // The calls of the verbs of data frames, in whose expressions words such as count are the verbs' own.
     private static IEnumerable<TextRange> FrameVerbs(FileInfo file, string text, List<Node> nodes)
@@ -521,21 +566,6 @@ internal sealed partial class Server
         var referred = required.SelectMany(r => r.Refer.Select(x => x.Local)).ToHashSet();
         return Forms(text, nodes, word => referred.Contains(word)
             || required.Any(r => r.Alias is { } alias && word.StartsWith(alias + "/", StringComparison.Ordinal)));
-    }
-
-    // "1 argument" and "at least 1 argument", but "0 arguments" and "1 to 2 arguments".
-    private static string Plural(string count) => count is "1" or "at least 1" ? "" : "s";
-
-    private static int? ArgumentsOf(string call)
-    {
-        try
-        {
-            return Parser.ParseAll(call) is [List list] ? list.Count - 1 : null;
-        }
-        catch (ParseException)
-        {
-            return null;
-        }
     }
 
     // How few and how many arguments a list of parameters takes: what follows &optional may be left out, and after
@@ -561,10 +591,18 @@ internal sealed partial class Server
         return given >= required && given <= most;
     }
 
-    private static string Wanted(List<string> parameters)
+    // How many arguments any of the lists of parameters takes: "2", "1 to 2", or "0 or 2" for those that differ.
+    private static string Range(List<List<string>> signatures)
     {
-        var (required, most) = Taken(parameters);
-        return most == int.MaxValue ? $"at least {required}" : required == most ? $"{required}" : $"{required} to {most}";
+        var ranges = signatures.Select(parameters =>
+        {
+            var (required, most) = Taken(parameters);
+            return Evaluator.ArgumentRange(required, most);
+        }).Distinct().ToList();
+        return ranges is [var one] ? one
+            : string.Join(", ", ranges[..^1].Select(Numbered)) + " or " + Numbered(ranges[^1]);
+
+        static string Numbered(string range) => range == "no" ? "0" : range;
     }
 
     // The record that a predicate (name?) or an accessor (name-field) belongs to, in the same file, each taking one argument.
@@ -576,9 +614,12 @@ internal sealed partial class Server
     private static bool HasSplice(string text, Node call) =>
         call.Children.Skip(1).Any(c => c.Start >= 2 && text[c.Start - 1] == '@' && text[c.Start - 2] == ',' || c.Kind == NodeKind.Atom && text[c.Start] == '@');
 
-    // The parameters of what a name calls: one list for each definition that the name has, if every one is known and
-    // written out with its parameters.
-    private List<List<string>>? SignaturesOfCallee(FileInfo file, string text, SymbolResolver.Use use, SymbolResolver resolver,
+    // What a name calls, where it is known and written out with its parameters, which there is one list of for each
+    // definition that the name has. Kind is the form that defined it, or null where no one form says how it is called,
+    // and Definition is where the one definition of it in this file starts.
+    private sealed record Callee(List<List<string>> Signatures, string? Kind, string Name, int? Definition = null);
+
+    private Callee? SignaturesOfCallee(FileInfo file, string text, SymbolResolver.Use use, SymbolResolver resolver,
         Dictionary<string, Syntax> syntaxOf, bool builtIns)
     {
         List<string>? parameters = null;
@@ -591,13 +632,13 @@ internal sealed partial class Server
                 || form.Children[1].Start != (inner == form ? declaration.Range.Start : inner!.Start))
                 return null;
             parameters = ParametersOfForm(text, form, use.Name)?.Parameters;
-            return parameters is null ? null : [parameters];
+            return parameters is null ? null : new Callee([parameters], "define", use.Name, form.Start);
         }
         else if (_crossFile.OriginOf(file, use.Name) is null && RecordMember(file, use.Name) is not null)
-            return [["(record)"]];
+            return new Callee([["(record)"]], null, use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is null && file.Definitions.All(d => d.Name != use.Name)
                  && ProtocolFunctions(text, syntaxOf[file.Uri].Top).TryGetValue(use.Name, out var protocol))
-            return [protocol];
+            return new Callee([protocol], "defprotocol", use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
@@ -611,13 +652,17 @@ internal sealed partial class Server
                 found.Add(each);
             }
 
-            return found;
+            // What the language's modules define has no place to point at, and is named as the program names it.
+            var builtIn = origin.File.IsBuiltIn;
+            return new Callee(found, named.Select(d => d.Form).Distinct().Count() == 1 ? named[0].Form : null,
+                builtIn ? use.Name : origin.Name,
+                named is [var one] && origin.File.Uri == file.Uri ? one.Start : null);
         }
 
         if (parameters is null && builtIns && !use.IsLocal && _crossFile.OriginOf(file, use.Name) is null
             && Evaluator.Describe(use.Name) is (_, { Length: > 2 } signature))
             parameters = Join(signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
-        return parameters is null ? null : [parameters];
+        return parameters is null ? null : new Callee([parameters], null, use.Name);
     }
 
     // A module exports only the names in its export list, so with none (or an empty one) every definition is private.
@@ -655,14 +700,14 @@ internal sealed partial class Server
         var to = index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!);
         var syntax = Syntax.Of(text);
         var byStart = resolver.Uses.Where(u => u.Kind == UseKind.Code).GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
-        var opaque = new List<TextRange>();
-        FindOpaque(file, text, syntax.Top, opaque);
+        var uses = resolver.Uses.ToList();
+        var opaque = Unjudged(file, text, syntax, byStart, NamesOf(file, text, syntax, uses, expansion: null));
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
 
         var calls = new List<(List<Node> Arguments, List<List<string>> Signatures)>();
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
-            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is { } found)
-                calls.Add(([.. call.Children.Skip(1)], found));
+            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is { } callee)
+                calls.Add(([.. call.Children.Skip(1)], callee.Signatures));
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf)) calls.Add((member.Arguments, member.Signatures));
 
         foreach (var (arguments, signatures) in calls)

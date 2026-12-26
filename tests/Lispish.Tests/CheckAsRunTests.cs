@@ -60,24 +60,50 @@ public sealed class CheckAsRunTests
         Assert.True(differences.Count == 0, string.Join("\n", differences));
     }
 
-    [Theory]
-    [InlineData("(define (g a) a)\n(g 1 2)")]
-    [InlineData("(define g (lambda (a) a))\n(g)")]
-    [InlineData("(define (g a &optional b) a)\n(g)")]
-    [InlineData("(define (g a & more) a)\n(g)")]
-    [InlineData("(defmacro m (a) a)\n(m)")]
-    [InlineData("(defrecord p (x y))\n(p 1)")]
-    [InlineData("(defgeneric m (a))\n(m 1 2)")]
-    [InlineData("(first 1 2)")]
-    [InlineData("(count)")]
-    public async Task A_wrong_count_is_shown_as_running_shows_it(string source)
+    public static TheoryData<string> Definitions =>
+    [
+        "(define (g) 1)",
+        "(define (g a) a)",
+        "(define (g a b) a)",
+        "(define g (lambda (a) a))",
+        "(define (g a &optional b) a)",
+        "(define (g a &optional (b 2)) a)",
+        "(define (g a &key b) a)",
+        "(define (g a & more) a)",
+        "(define (g a\n           b) a)",
+        "(define-async (g a) a)",
+        "(defmacro g (a) a)",
+        "(defmacro g (a & more) a)",
+        "(defmacro g ((a b) c) c)",
+        "(defrecord g (x y))",
+        "(defgeneric g (a b))",
+        ""
+    ];
+
+    // A count that running refuses is shown by check as running shows it, and one that it takes is not reported. The
+    // names with no definition here are those of the core library.
+    [Theory, MemberData(nameof(Definitions))]
+    public async Task A_wrong_count_is_shown_as_running_shows_it(string definition)
     {
         var server = Server.ForCheck(() => new Evaluator());
-        var found = Assert.Single(server.CheckText("file:///check.lsp", source), f => f.Code == "wrong-arity").Whole;
-        var ran = await Run(source);
+        string[] calls = definition.Length > 0
+            ? ["(g)", "(g 1)", "(g 1 2)", "(g 1 2 3)", "(g #(1 2))", "(g :a 1 :b 2)"]
+            : ["(first)", "(first 1 2)", "(count)", "(abs)", "(abs 1 2)", "(identity 1 2 3)"];
+        var differ = new List<string>();
+        foreach (var call in calls)
+        {
+            var source = $"{definition}\n{call}";
+            var found = server.CheckText("file:///check.lsp", source).SingleOrDefault(f => f.Code == "wrong-arity");
+            var ran = await Run(source) is { Title: "Wrong number of arguments" } raised ? raised : null;
+            var (shown, expected) = (found?.Whole is { } whole ? Told(whole) : null, ran is null ? null : Told(ran));
+            if (shown != expected) differ.Add($"{call}: run says {expected}, check says {shown}");
+            // The editor shows the message alone, which says it in the same words.
+            if (found is { Whole: { } said }
+                && !found.Message.StartsWith(said.ExpectedIntro.TrimEnd(':') + " but is given ", StringComparison.Ordinal))
+                differ.Add($"{call}: the message is {found.Message}");
+        }
 
-        Assert.NotNull(found);
-        Assert.Equal(Told(ran!), Told(found!));
+        Assert.True(differ.Count == 0, string.Join("\n", differ));
     }
 
     // What a diagnostic says, leaving out which text its places are in.

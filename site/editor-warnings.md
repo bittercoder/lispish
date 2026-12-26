@@ -6,7 +6,7 @@ as unused names.
 
 ```lisp no-run
 (define (area width height) (* width height))
-(area 2)   ; warning: 'area' takes 2 arguments but is given 1
+(area 2)   ; warning: The function area takes 2 arguments but is given 1
 ```
 
 It's cautious, so a file with no warnings can still use a name that isn't defined.
