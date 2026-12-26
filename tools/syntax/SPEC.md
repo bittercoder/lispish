@@ -59,3 +59,7 @@ Unchanged: `'` `` ` `` `#'f` `{}` `#{}` `#C(re im)` `##Inf` `;` `#| |#`, numbers
   vector, `[...]` is a vector, `~` and `@` are ordinary characters in names.
 - In a file read that way, `lambda` is there whatever `:refer` names, and the module's definition forms take lists.
 - Values print the 0.4.0 way everywhere: `[1 2 3]`, `\a`.
+
+## Baseline
+
+At 67974c7e, 26 December 2026, no failures: 12,926 tests on .NET 11, 12,812 on .NET 10.
