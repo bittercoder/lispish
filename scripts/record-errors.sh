@@ -17,8 +17,9 @@ if [ -x "$HOME/.dotnet11/dotnet" ]; then
     export DOTNET_ROOT="$HOME/.dotnet11" PATH="$HOME/.dotnet11:$PATH"
 fi
 
-LISPISH_ERRORS=$mode dotnet test --project tests/Lispish.Tests \
-    --filter-class Lispish.Tests.ErrorCaseTests Lispish.Tests.ErrorCriteriaTests Lispish.Tests.RaiseSiteTests
+LISPISH_ERRORS=$mode dotnet test --project tests/Lispish.ErrorCases.Tests
+
+LISPISH_ERRORS=$mode dotnet test --project tests/Lispish.Tests --filter-class Lispish.Tests.ErrorCriteriaTests
 
 # The errors that need DuckDB loaded have cases of their own.
 LISPISH_ERRORS=$mode dotnet test --project tests/Lispish.Duck.Tests --filter-class Lispish.Tests.DuckErrorCaseTests

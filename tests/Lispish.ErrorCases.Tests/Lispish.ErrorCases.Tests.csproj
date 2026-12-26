@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The cases in ../Lispish.Tests/ErrorCases. They run one at a time, so they are in a process of their own, which
+       runs beside the other test projects. -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(LispishFramework)</TargetFramework>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <!-- Without it beside the built tests, DisableParallelization is ignored. -->
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
+  </ItemGroup>
+
+  <!-- The runner and rules, which other tests of Lispish.Tests use too, and the native forms that cases go wrong in. -->
+  <ItemGroup>
+    <Compile Include="..\Lispish.Tests\ErrorCaseRunner.cs" Link="ErrorCaseRunner.cs" />
+    <Compile Include="..\Lispish.Tests\ErrorCriteria.cs" Link="ErrorCriteria.cs" />
+    <Compile Include="..\Lispish.Tests\RaiseSites.cs" Link="RaiseSites.cs" />
+    <Compile Include="..\Lispish.Tests\NativeErrorCases.cs" Link="NativeErrorCases.cs" />
+    <Compile Include="..\Lispish.Extension.Tests\ForRange.cs" Link="ForRange.cs" />
+    <Compile Include="..\Lispish.Extension.Tests\FaultyForm.cs" Link="FaultyForm.cs" />
+    <Compile Include="..\Lispish.Extension.Tests\OtherForms.cs" Link="OtherForms.cs" />
+  </ItemGroup>
+
+</Project>

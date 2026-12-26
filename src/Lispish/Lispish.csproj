@@ -20,6 +20,7 @@
     <InternalsVisibleTo Include="lispish-web" />
     <InternalsVisibleTo Include="Lispish.LanguageServer.Tests" />
     <InternalsVisibleTo Include="Lispish.Tests" />
+    <InternalsVisibleTo Include="Lispish.ErrorCases.Tests" />
     <InternalsVisibleTo Include="Lispish.Web.Tests" />
     <InternalsVisibleTo Include="Lispish.DebugAdapter.Tests" />
     <InternalsVisibleTo Include="Lispish.Duck.Tests" />
