@@ -30,10 +30,10 @@ internal sealed class Embedded
     }
 
     public bool Rewrite(Options options, bool commonLisp, List<Edit> edits, List<Note> notes,
-        Func<Rewritten, bool>? accept = null, bool partial = false)
+        Func<FileRewrite, bool>? accept = null, bool partial = false)
     {
         var code = Code;
-        Rewritten rewritten;
+        FileRewrite rewritten;
         try
         {
             rewritten = Rewriter.Rewrite(code, options, commonLisp, partial);

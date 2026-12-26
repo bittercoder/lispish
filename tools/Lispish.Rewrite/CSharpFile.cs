@@ -54,7 +54,7 @@ internal static partial class CSharpFile
         var inner = new List<Note>();
         commonLisp |= CommonLisp().IsMatch(code);
         var comma = false;
-        bool Accept(Rewritten rewritten)
+        bool Accept(FileRewrite rewritten)
         {
             comma = !code.Contains('`') && rewritten.Edits.Count > 0
                                         && rewritten.Edits.All(e => e.Category == Category.Unquote);

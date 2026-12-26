@@ -2,7 +2,6 @@ namespace Lispish.Rewrite;
 
 internal enum Slot
 {
-    Code,
     Parameters,
     MacroParameters,
     Fields,

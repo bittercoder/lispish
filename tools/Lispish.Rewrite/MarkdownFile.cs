@@ -14,14 +14,14 @@ internal static partial class MarkdownFile
         var (blocks, prose) = Split(text);
         var edits = new List<Edit>();
         var notes = new List<Note>();
-        var usesCommonLisp = blocks.Any(b => text.AsSpan(StartOf(b), LengthOf(b)).Contains("lispish.common-lisp", StringComparison.Ordinal));
+        var usesCommonLisp = blocks.Any(b => TextOf(text, b).Contains("lispish.common-lisp", StringComparison.Ordinal));
         foreach (var block in blocks)
         {
             var before = edits.Count;
-            var isCommonLisp = commonLisp || CommonLisp().IsMatch(text.AsSpan(StartOf(block), LengthOf(block)));
+            var isCommonLisp = commonLisp || CommonLisp().IsMatch(TextOf(text, block));
             Rewrite(text, block, options, isCommonLisp, edits, notes);
             if (usesCommonLisp && !isCommonLisp && edits.Count > before
-                && !text.AsSpan(StartOf(block), LengthOf(block)).Contains("lispish.common-lisp", StringComparison.Ordinal))
+                && !TextOf(text, block).Contains("lispish.common-lisp", StringComparison.Ordinal))
                 notes.Add(new Note(StartOf(block), "rewritten, on a page that uses Common Lisp mode: check this block"));
         }
 
@@ -31,7 +31,8 @@ internal static partial class MarkdownFile
 
     private static int StartOf(Block block) => block.Lines.Count > 0 ? block.Lines[0].Start : 0;
 
-    private static int LengthOf(Block block) => block.Lines.Count > 0 ? block.Lines[^1].End - StartOf(block) : 0;
+    private static string TextOf(string text, Block block) =>
+        block.Lines.Count > 0 ? text[StartOf(block)..block.Lines[^1].End] : "";
 
     // The blocks, and the text with them blanked out.
     private static (List<Block>, string) Split(string text)
@@ -104,7 +105,7 @@ internal static partial class MarkdownFile
                 break;
             case "csharp":
                 if (block.Lines.Count == 0) break;
-                var rewritten = CSharpFile.Rewrite(text.Substring(StartOf(block), LengthOf(block)), options, commonLisp);
+                var rewritten = CSharpFile.Rewrite(TextOf(text, block), options, commonLisp);
                 var offset = StartOf(block);
                 edits.AddRange(rewritten.Edits.Select(e => Shift(e, offset)));
                 notes.AddRange(rewritten.Notes.Select(n => n with { Offset = n.Offset + offset }));
@@ -188,7 +189,7 @@ internal static partial class MarkdownFile
         foreach (Match span in CodeSpan().Matches(prose))
         {
             var code = span.Groups["code"].Value;
-            if (OldSyntax(code) || code is "define" or "define-async" or "lambda" or "async-lambda" or "=>")
+            if (OldSyntax(code) || Rewriter.OldNames.Contains(code))
                 notes.Add(new Note(span.Index, $"inline code has the old syntax: `{code.ReplaceLineEndings(" ")}`"));
         }
     }

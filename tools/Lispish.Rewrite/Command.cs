@@ -147,8 +147,7 @@ internal static class Command
                             ]
                         };
                 default:
-                    var lsp = Rewriter.Rewrite(text, options);
-                    return new FileRewrite(lsp.Text, lsp.Edits, lsp.Notes);
+                    return Rewriter.Rewrite(text, options);
             }
         }
         catch (ReadException e)

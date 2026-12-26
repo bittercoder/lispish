@@ -4,11 +4,9 @@ namespace Lispish.Rewrite;
 
 internal sealed record Note(int Offset, string Message);
 
-internal sealed record Rewritten(string Text, IReadOnlyList<Edit> Edits, IReadOnlyList<Note> Notes);
-
 internal sealed partial class Rewriter
 {
-    private static readonly HashSet<string> OldNames = ["define", "define-async", "lambda", "async-lambda", "=>"];
+    internal static readonly HashSet<string> OldNames = ["define", "define-async", "lambda", "async-lambda", "=>"];
     private static readonly HashSet<string> NewNames = ["def", "defn", "defn-async", "fn", "fn-async"];
     private static readonly HashSet<string> TakesCode = ["eval", "macroexpand", "macroexpand-1", "macroexpand-all", "awaits?"];
 
@@ -23,7 +21,7 @@ internal sealed partial class Rewriter
     private Rewriter(string code, IReadOnlyList<Span> comments, Options options, bool commonLisp) =>
         (_code, _comments, _options, _commonLisp) = (code, comments, options, commonLisp);
 
-    public static Rewritten Rewrite(
+    public static FileRewrite Rewrite(
         string code, Options? options = null, bool commonLisp = false, bool partial = false)
     {
         var nodes = Reader.Read(code, out var comments, partial);
@@ -38,7 +36,7 @@ internal sealed partial class Rewriter
         rewriter.ReportCommonLispInput(nodes);
 
         var edits = Indentation.Apply(code, nodes, comments, rewriter._edits);
-        return new Rewritten(Edits.Apply(code, edits), edits, [.. rewriter._notes.OrderBy(n => n.Offset)]);
+        return FileRewrite.From(code, edits, rewriter._notes);
     }
 
     public static bool RequiresCommonLisp(Node node) =>
@@ -147,10 +145,10 @@ internal sealed partial class Rewriter
         switch (rule.Slot)
         {
             case Slot.MatchClauses:
-                MatchClauses(items, at);
+                Clauses(items, at, guards: true);
                 return;
             case Slot.CaseClauses:
-                CaseClauses(items, at);
+                Clauses(items, at, guards: false);
                 return;
         }
 
@@ -201,17 +199,16 @@ internal sealed partial class Rewriter
             case Slot.Shape:
                 Shape(node);
                 break;
-            default:
-                Walk(node);
-                break;
         }
     }
 
-    // A list whose item at an index is a parameter list, and the rest code.
-    private void ParametersAt(Node node, int index)
+    private void ParametersAt(Node node, int index) => ChildAt(node, index, child => Parameters(child));
+
+    // Rewrites the item of a list at an index, and walks the others.
+    private void ChildAt(Node node, int index, Action<Node> rewrite)
     {
         for (var i = 0; i < node.Children.Count; i++)
-            if (i == index && node.Kind == NodeKind.List) Parameters(node.Children[i]);
+            if (i == index && node.Kind == NodeKind.List) rewrite(node.Children[i]);
             else Walk(node.Children[i]);
     }
 
@@ -261,23 +258,22 @@ internal sealed partial class Rewriter
 
     private void SelectClause(Node node)
     {
-        if (node.Kind != NodeKind.List || Keyword(node) is not null || node.Children.Count < 2)
-        {
-            Walk(node);
-            return;
-        }
-
-        for (var i = 0; i < node.Children.Count; i++)
-            if (i == 1 && node.Children[i].Kind == NodeKind.List) Bindings(node.Children[i]);
-            else Walk(node.Children[i]);
+        if (Keyword(node) is not null) Walk(node);
+        else
+            ChildAt(node, 1, binding =>
+            {
+                if (binding.Kind == NodeKind.List) Bindings(binding);
+                else Walk(binding);
+            });
     }
 
-    private void MatchClauses(IReadOnlyList<Node> items, int from)
+    // Patterns, or values that are not evaluated, and results in turn.
+    private void Clauses(IReadOnlyList<Node> items, int from, bool guards)
     {
         var i = from;
         while (i < items.Count)
         {
-            // Spliced clauses are code, and a last form on its own is the after of a receive.
+            // Spliced clauses are code, and a last form on its own is a default, or the after of a receive.
             if (IsSplice(items[i]) || i == items.Count - 1)
             {
                 Walk(items[i++]);
@@ -285,29 +281,13 @@ internal sealed partial class Rewriter
             }
 
             Pattern(items[i++]);
-            if (items[i].Word == ":when" && i + 1 < items.Count)
+            if (guards && items[i].Word == ":when" && i + 1 < items.Count)
             {
                 Walk(items[i++]);
                 Walk(items[i++]);
             }
 
             if (i < items.Count) Walk(items[i++]);
-        }
-    }
-
-    private void CaseClauses(IReadOnlyList<Node> items, int from)
-    {
-        var i = from;
-        while (i < items.Count)
-        {
-            if (IsSplice(items[i]) || i == items.Count - 1)
-            {
-                Walk(items[i++]);
-                continue;
-            }
-
-            Pattern(items[i++]);
-            Walk(items[i++]);
         }
     }
 
@@ -384,22 +364,19 @@ internal sealed partial class Rewriter
         var (open, shut) = Brackets();
         Add(signature.Start, signature.Start + 1, Category.Defs, Touches(signature.Start) ? " " : "");
 
-        var before = new List<Piece>();
         var doc = Docstring(form);
-        if (doc is not null)
-        {
-            before.AddRange([new NewLine(form.Start), new Move(doc.Start, doc.End), new NewLine(form.Start)]);
-            Remove(signature.End, doc);
-        }
+        List<Piece> moved = doc is null
+            ? []
+            : [new NewLine(form.Start), new Move(doc.Start, doc.End), new NewLine(form.Start)];
+        if (doc is not null) Remove(signature.End, doc);
 
+        // The space after the name is replaced, unless there is a comment in it to keep.
         var gap = _code.AsSpan(name.End, first - name.End).IsWhiteSpace();
-        if (doc is null && parameters.Count == 0) before.Add(new Insert(" "));
-        before.Add(new Insert(open));
         if (gap && (doc is not null || parameters.Count == 0))
-            _edits.Add(new Edit(name.End, first, Category.Defs, before));
+            _edits.Add(new Edit(name.End, first, Category.Defs, [.. moved, new Insert(doc is null ? " " + open : open)]));
         else
         {
-            if (doc is not null) _edits.Add(new Edit(name.End, name.End, Category.Defs, before[..^1]));
+            if (doc is not null) _edits.Add(new Edit(name.End, name.End, Category.Defs, moved));
             Add(first, first, Category.Defs, open);
         }
 
