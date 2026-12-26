@@ -1,9 +1,6 @@
 # Changelog
 
-## 0.5.1
-
-`lispish` starts faster and programs allocate less. Programs behave as they did on 0.5.0, and there is nothing to
-change in your projects.
+## Unreleased
 
 ### Added
 
@@ -24,15 +21,6 @@ change in your projects.
 - Errors, hints, signatures, the library's definitions and what `macroexpand` shows of it are written with the new
   forms. A macro whose shape is written with vectors says that an argument is not a vector, rather than not a list.
 - `lispish new` makes projects written with `def`, `defn` and vectors.
-- `lispish` and `lispish-web` are compiled ahead of time, in the tools and in the container images, so they start
-  faster: running a file takes about 40% less time, and a new web project answers its first request in about half. Each
-  tool now has a package for each platform, such as `lispish.linux-x64`, and `lispish.any` for the rest. You install
-  the tools as before. The downloads are larger: about 3.6 MB for `lispish` and 45 MB for `lispish-web`.
-- A GitHub release has `lispish.any`, `lispish-web.any` and `lispish.abstractions`. The packages for each platform are on
-  NuGet.org.
-- Programs allocate less. Async code allocates about 40% less, and code that uses `.Member` or `Type:Member` allocates
-  up to 40% less.
-<<<<<<< HEAD
 - The formatter takes `{` and `}` for brackets, so `{ :a 1 }` is formatted as `{:a 1}`.
 - The debugger reads expressions and breakpoint conditions with the reader of the file it's stopped in.
 - In `lispish.common-lisp`, a `defun` or `defparameter` with something that isn't a name, and a `defun` with no body,
@@ -47,10 +35,24 @@ change in your projects.
 - Parinfer no longer moves the `]` of an array type such as `System.Byte[]` to a later line.
 - The language server keeps a macro template's `@` when it expands a call, and reports a flow clause written with
   `[ ]` or as anything else that isn't a list.
-=======
+
+## 0.5.1
+
+`lispish` starts faster and programs allocate less. Programs behave as they did on 0.5.0, and there is nothing to
+change in your projects.
+
+### Changed
+
+- `lispish` and `lispish-web` are compiled ahead of time, in the tools and in the container images, so they start
+  faster: running a file takes about 40% less time, and a new web project answers its first request in about half. Each
+  tool now has a package for each platform, such as `lispish.linux-x64`, and `lispish.any` for the rest. You install
+  the tools as before. The downloads are larger: about 3.6 MB for `lispish` and 45 MB for `lispish-web`.
+- A GitHub release has `lispish.any`, `lispish-web.any` and `lispish.abstractions`. The packages for each platform are on
+  NuGet.org.
+- Programs allocate less. Async code allocates about 40% less, and code that uses `.Member` or `Type:Member` allocates
+  up to 40% less.
 - Function calls and `let` allocate less. Programs that make many of them allocate up to 55% less and run a little
   faster.
->>>>>>> origin/main
 
 ## 0.5.0
 
