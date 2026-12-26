@@ -1,0 +1,11 @@
+error: Parse error
+  ┌─ bad.lsp:1:1
+  │
+1 │ (println (+ 1 2)
+  │ ^ Unterminated list, missing ')'
+  │                 - a ) is probably missing here
+
+Add the missing )
+
+    (println (+ 1 2))
+Nothing was packed: check found 1 error. Fix what is shown above, then pack again.

@@ -1,0 +1,5 @@
+error: More than one library
+
+test: there is more than one library in one folder: One.csproj, Two.csproj
+
+Keep each library in a folder of its own.

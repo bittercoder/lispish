@@ -6,8 +6,9 @@ internal static class EvaluationErrors
     extension(EvalException)
     {
         /// <summary>What is wrong with what a command was asked to do, which no source shows.</summary>
-        internal static EvalException CommandLine(string message, string title, string hint, string? said = null) =>
-            new(message, default) { Explain = _ => new Diagnostic(title) { Text = said ?? message, Hint = hint } };
+        internal static EvalException CommandLine(
+            string message, string title, string hint, string? said = null, Exception? cause = null) =>
+            new(message, default, cause) { Explain = _ => new Diagnostic(title) { Text = said ?? message, Hint = hint } };
 
         /// <summary>A built-in given too few arguments or too many, for whatever called it to explain from its signature.</summary>
         internal static EvalException Misused(string message) => new(message, default) { IsMisuse = true };

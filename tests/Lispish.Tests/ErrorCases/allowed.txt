@@ -145,3 +145,21 @@ cli-new-library-bad-name: location: the fault is in the command line, so there i
 cli-new-library-bad-name: caret: the fault is in the command line, so there is no source to show
 cli-new-library-reserved: location: the fault is in the command line, so there is no source to show
 cli-new-library-reserved: caret: the fault is in the command line, so there is no source to show
+cli-test-two-libraries: location: the fault is in the command line or the library's files, so there is no line to show
+cli-test-two-libraries: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-library: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-library: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-a-program: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-a-program: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-does-not-build: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-does-not-build: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-sdk: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-sdk: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-assembly: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-assembly: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-bad-name: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-bad-name: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-lispish: location: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-no-lispish: caret: the fault is in the command line or the library's files, so there is no line to show
+cli-pack-failing-test: location: the line shown is of a test file, in a folder of the case
+cli-pack-failing-test: next-step: a failed test says what was expected and found, as lispish test shows it

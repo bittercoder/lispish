@@ -1,0 +1,5 @@
+error: Library cannot be used
+
+pack: Acme.Astray 1.0.0 has the module elsewhere, and its modules are named after it: acme.astray, or acme.astray.something
+
+Ask the author of Acme.Astray to rename lispish/elsewhere.lsp to lispish/acme/astray/elsewhere.lsp, and its module to acme.astray.elsewhere.

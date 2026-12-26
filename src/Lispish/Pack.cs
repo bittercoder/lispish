@@ -16,7 +16,11 @@ internal static class Pack
         {
             var library = Named(path);
             var built = library.Open("pack");
-            RequireHeld(library, built);
+            if (built.Built is { Files.Count: 0, Extensions.Count: 0 })
+                throw EvalException.CommandLine($"pack: {Path.GetFileName(library.Csproj)} packs nothing for Lispish",
+                    "Nothing for Lispish",
+                    $"Embed the modules as resources named {PackageLibrary.ResourceFolder}..., or name a C# extension "
+                    + "with [assembly: LispishExtension(typeof(...))]. lispish new library shows how.");
             var looked = Check.Look(library.Folder, errors, color, built: built);
             if (looked.Errors > 0)
             {
@@ -25,6 +29,8 @@ internal static class Pack
                 return 1;
             }
 
+            // After check, which says what is wrong with a file that does not read.
+            RequireHeld(library, built);
             if (!Test(library, built, output, errors, color))
             {
                 errors.WriteLine("Nothing was packed: the tests did not pass. Fix what is shown above, then pack again.");
@@ -51,7 +57,7 @@ internal static class Pack
     {
         if (Library.Find(path, "pack") is { } found) return found;
         if (Project.Find(path) is not null)
-            throw EvalException.CommandLine($"pack: {Project.FileName} is a program, and not a library", "A program",
+            throw EvalException.CommandLine($"pack: {Project.FileName} is a program, and not a library", "Not a library",
                 "Run lispish publish to make a folder that runs it.");
         return Library.Only(path)
                ?? throw EvalException.CommandLine($"pack: there is no library in {path}", "No library",
@@ -102,10 +108,13 @@ internal static class Pack
         try
         {
             Folders.Copy(tests, Path.Combine(temporary, Testing.Folder));
-            var said = new StringWriter();
-            var failed = Testing.RunFiles(temporary, Check.Sources(temporary), built.Give, output, said, color);
-            errors.Write(said.ToString().Replace("/private" + temporary + Path.DirectorySeparatorChar, "")
-                .Replace(temporary + Path.DirectorySeparatorChar, ""));
+            // Kept until the end, for the count to come after what failed.
+            var (counted, said) = (new StringWriter(), new StringWriter());
+            var failed = Testing.RunFiles(temporary, Check.Sources(temporary), built.Give, counted, said, color);
+            if (said.ToString() is { Length: > 0 } wrong)
+                errors.WriteLine(wrong.Replace("/private" + temporary + Path.DirectorySeparatorChar, "")
+                    .Replace(temporary + Path.DirectorySeparatorChar, "").TrimEnd());
+            output.Write(counted.ToString());
             return failed == 0;
         }
         finally

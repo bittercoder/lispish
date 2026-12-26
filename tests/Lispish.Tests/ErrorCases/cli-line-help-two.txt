@@ -13,6 +13,7 @@ usage: lispish                                     run the project here, or star
                                                    move a project to this version of Lispish
        lispish publish [-o folder] [folder|project.lsp]
                                                    make a folder that runs with no .NET SDK
+       lispish pack [-o folder] [folder]           check and test a library, and make its .nupkg
        lispish check [folder|project.lsp|file.lsp] report problems without running the program
        lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
        lispish fmt [--width columns] [--check] [file or folder ...]

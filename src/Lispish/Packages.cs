@@ -49,6 +49,9 @@ internal static class Packages
     /// </summary>
     public static readonly AsyncLocal<string?> TestCache = new();
 
+    /// <summary>What a test has make a library's package in place of dotnet pack, given the .csproj and the folder.</summary>
+    public static readonly AsyncLocal<Action<string, string>?> TestPack = new();
+
     /// <summary>The assembly whose dependencies are the packages.</summary>
     public const string MainAssembly = "Packages.dll";
 
@@ -99,7 +102,11 @@ internal static class Packages
             if (dependencies.Count > 0) Add(dependencies, folder);
             Reporting(() =>
             {
-                foreach (var assembly in assemblies) AssemblyLoadContext.Default.LoadFromAssemblyPath(assembly);
+                var current = AppDomain.CurrentDomain.GetAssemblies()
+                    .Select(a => a.GetName().Name!)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var assembly in assemblies.Where(a => !current.Contains(Path.GetFileNameWithoutExtension(a))))
+                    AssemblyLoadContext.Default.LoadFromAssemblyPath(assembly);
             });
             Given[library.Id] = library;
         }
@@ -109,26 +116,25 @@ internal static class Packages
     /// <exception cref="PackageException">It could not: with what dotnet said was wrong, a line for each.</exception>
     public static void PackProject(string csproj, string into)
     {
-        var folder = Path.GetDirectoryName(csproj)!;
-        var host = Host();
-        string[] arguments = ["pack", csproj, "-c", "Release", "-o", into, "-nologo"];
-        var result = Run(host, arguments, folder);
-        if (result is { Status: 0 }) return;
-        if (result is null || !HasSdk(host, folder)) throw NoSdk();
-
-        // With where each is, from the library's folder.
-        var said = result.Value.Output + result.Value.Errors;
-        var wrong = said.Split('\n')
-            .Where(line => line.Contains(": error ", StringComparison.Ordinal))
-            .Select(line => WithoutProject(line.Trim()).Replace("/private" + folder, folder)
-                .Replace(folder + Path.DirectorySeparatorChar, ""))
-            .Distinct()
-            .ToArray();
-        throw new PackageException($"{Path.GetFileName(csproj)} does not build:\n"
-                                   + (wrong.Length > 0 ? string.Join('\n', wrong) : said.Trim()))
+        if (TestPack.Value is { } made)
         {
-            Hint = "Fix what dotnet says above, and run it again."
-        };
+            made(csproj, into);
+            return;
+        }
+
+        var folder = Path.GetDirectoryName(csproj)!;
+        Dotnet(["pack", csproj, "-c", "Release", "-o", into, "-nologo"], folder, said =>
+        {
+            // With where each is, from the library's folder.
+            var wrong = said.Split('\n')
+                .Where(line => line.Contains(": error ", StringComparison.Ordinal))
+                .Select(line => WithoutProject(line.Trim()).Replace("/private" + folder, folder)
+                    .Replace(folder + Path.DirectorySeparatorChar, ""))
+                .Distinct()
+                .ToArray();
+            return new PackageException($"{Path.GetFileName(csproj)} does not build:\n"
+                                        + (wrong.Length > 0 ? string.Join('\n', wrong) : said.Trim()));
+        });
     }
 
     private static string Host() => TestHost.Value
@@ -420,7 +426,8 @@ internal static class Packages
             ? TimeSpan.FromSeconds(seconds)
             : TimeSpan.FromMinutes(10);
 
-    private static void Dotnet(string[] arguments, string directory)
+    // Runs dotnet, and where it fails says what refused does of what it printed.
+    private static void Dotnet(string[] arguments, string directory, Func<string, PackageException>? refused = null)
     {
         var host = Host();
         var result = Run(host, arguments, directory);
@@ -429,8 +436,13 @@ internal static class Packages
         if (result is null || !HasSdk(host, directory)) throw NoSdk();
 
         var said = result.Value.Output + result.Value.Errors;
-        var reasons = Reasons(said);
-        throw new PackageException(reasons.Length > 0 ? string.Join("; ", reasons) : said.Trim()) { Hint = CheckHint };
+        throw (refused ?? Refused)(said);
+
+        static PackageException Refused(string said)
+        {
+            var reasons = Reasons(said);
+            return new PackageException(reasons.Length > 0 ? string.Join("; ", reasons) : said.Trim()) { Hint = CheckHint };
+        }
     }
 
     // The errors among what dotnet printed, without the project that each was for.

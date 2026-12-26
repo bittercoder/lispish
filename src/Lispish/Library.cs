@@ -129,7 +129,8 @@ internal sealed partial class Library
         // Thrown outside the catch, so that this is where it is seen to be raised from.
         throw EvalException.CommandLine($"{command}: {failed.Reason}", "Library cannot be used",
             failed.NeedsSdk ? "Install the .NET SDK, or make sure that dotnet is on the PATH."
-            : failed.Hint ?? $"Put this right in {Path.GetFileName(Csproj)} or its sources, and run lispish {command} again.");
+            : failed.Hint ?? $"Put this right in {Path.GetFileName(Csproj)} or its sources, and run lispish {command} again.",
+            cause: failed);
     }
 
     // The library that is in a package, with the assemblies it was read from and what the package depends on.

@@ -1,0 +1,5 @@
+error: Not a library
+
+pack: project.lsp is a program, and not a library
+
+Run lispish publish to make a folder that runs it.
