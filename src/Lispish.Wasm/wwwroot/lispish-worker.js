@@ -19,8 +19,8 @@ loading.then(
 const warm = loading.then(warmUp, () => { });
 
 async function warmUp(lispish) {
-    const sample = '(define (square x) (* x x))\n(define-union shape (circle r) (square-of s))\n'
-        + '(println (map square (range 5)) "text" 1.5 \\a)\n(let ((xs (list 1 2 3))) (reduce + xs))\n(unknown-name 1';
+    const sample = '(defn square [x] (* x x))\n(defunion shape (circle r) (square-of s))\n'
+        + '(println (map square (range 5)) "text" 1.5 \\a)\n(let [xs [1 2 3]] (reduce + xs))\n(unknown-name 1';
     try {
         if (role === 'helper') {
             for (const code of [sample, sample.slice(0, 40), '(']) {
