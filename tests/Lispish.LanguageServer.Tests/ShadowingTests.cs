@@ -57,6 +57,8 @@ public class ShadowingTests
     [Theory]
     [InlineData("(lisp/let (a 1) a)")]
     [InlineData("(lisp/let (a 1) (+ a 1))\n")]
+    [InlineData("(lisp/define (f x) x)\n(f 1)")]
+    [InlineData("(lisp/define v (lisp/lambda (x) x))\n(v 1)")]
     public void LispSlashBindsAsTheFormDoes(string source) => Assert.Empty(Of(source, "undefined-symbol"));
 
     [Fact]

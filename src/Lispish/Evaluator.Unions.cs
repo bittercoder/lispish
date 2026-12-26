@@ -56,7 +56,7 @@ public sealed partial class Evaluator
     {
         if (form.Count < 3 || form[1] is not Symbol { Package: null } name)
             throw new EvalException("defunion-types expects (defunion-types Name Type...)", form.Position);
-        RequireBindable(name);
+        RequireBindable(name, env);
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name, "defunion");
         if (!DotNet.HasUnionTypes)
             throw new EvalException("defunion: union types over .NET types need .NET 11 or later", form.Position);

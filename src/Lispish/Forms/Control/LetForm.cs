@@ -26,7 +26,7 @@ internal sealed class LetForm() : WaitingForm("let")
         var scope = env;
         for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
         {
-            var name = NameAt(rest, form);
+            var name = NameAt(rest, env, form);
             // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
             // value is evaluated inside it, so that a function can call itself.
             scope = new Environment(scope);
@@ -56,7 +56,7 @@ internal sealed class LetForm() : WaitingForm("let")
     // The first phase: the value of the name at the front of the bindings is waited for, in that name's scope.
     private static Wait ForValue(List bindings, Environment outer, ref Progress progress)
     {
-        NameAt(bindings);
+        NameAt(bindings, outer);
         (progress.State, progress.Scope) = (bindings, new Environment(outer));
         return Wait.For(bindings.Rest.First, progress.Scope);
     }
@@ -80,7 +80,7 @@ internal sealed class LetForm() : WaitingForm("let")
             form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a list of names and values" : null);
 
     // The name at the front of what is left of the bindings, which has a value after it.
-    private static Symbol NameAt(List rest, List? form = null)
+    private static Symbol NameAt(List rest, Environment env, List? form = null)
     {
         if (rest.First is not Symbol { Package: null } name)
         {
@@ -93,7 +93,7 @@ internal sealed class LetForm() : WaitingForm("let")
 
         if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
 
-        Evaluator.RequireBindable(name);
+        Evaluator.RequireBindable(name, env);
         return name;
     }
 
@@ -118,6 +118,6 @@ internal sealed class LetForm() : WaitingForm("let")
     // What running it would refuse of how it is written, for an editor to report without running it.
     private static void Check(List form, Environment env)
     {
-        for (var rest = Bindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) NameAt(rest, form);
+        for (var rest = Bindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) NameAt(rest, env, form);
     }
 }

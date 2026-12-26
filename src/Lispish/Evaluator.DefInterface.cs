@@ -14,7 +14,7 @@ public sealed partial class Evaluator
             ? (written.Name[..written.Name.IndexOf('<')], arguments)
             : (written.Name, []);
         var name = new Symbol(bare) { Position = written.Position };
-        RequireBindable(name);
+        RequireBindable(name, env);
         foreach (var part in bare.Split('.').Concat(typeParameters))
             RequireIdentifier(part, written, "definterface");
 

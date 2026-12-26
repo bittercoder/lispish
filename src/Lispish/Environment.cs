@@ -145,7 +145,7 @@ public sealed class Environment(Environment? parent = null)
     /// </summary>
     internal void Link(string name, Cell cell)
     {
-        Evaluator.NoteBinding(name);
+        NoteBinding(FormRegistry.IdOf(name));
         lock (this)
         {
             EnsureDictionary();
@@ -223,13 +223,22 @@ public sealed class Environment(Environment? parent = null)
         NoteType(type.Name);
     }
 
-    // The names that have been given to types in any scope, kept at the top, for typep to know a type's name by.
-    private ConcurrentDictionary<string, bool>? _named;
+    // What the outermost scope keeps for all those inside it: the names that have been given to types in any scope, for
+    // typep to know a type's name by, and those of special forms that have been bound. Together, so that the many
+    // scopes that are not the outermost have one field for both.
+    private sealed class RootNotes
+    {
+        public ConcurrentDictionary<string, bool>? Named;
+        public BoundForms? Forms;
+    }
+
+    private RootNotes? _notes;
+
+    private RootNotes Notes => LazyInitializer.EnsureInitialized(ref _notes);
 
     private void NoteType(string name)
     {
-        var root = Root;
-        LazyInitializer.EnsureInitialized(ref root._named)[name] = true;
+        LazyInitializer.EnsureInitialized(ref Root.Notes.Named)[name] = true;
     }
 
     private Environment Root
@@ -243,7 +252,7 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>Whether a type has been given this name in any scope.</summary>
-    internal bool IsTypeNamed(string name) => Root._named?.ContainsKey(name) == true;
+    internal bool IsTypeNamed(string name) => Root._notes?.Named?.ContainsKey(name) == true;
 
     /// <summary>Finds a record type in this scope or the nearest enclosing one that has it.</summary>
     public bool TryLookupType(string name, out RecordType type)
@@ -325,18 +334,21 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Binds (or rebinds) a name in this scope.</summary>
     public void Define(string name, SExprBase value)
     {
-        Evaluator.NoteBinding(name);
+        NoteBinding(FormRegistry.IdOf(name));
         lock (this) Bind(name, value);
     }
 
     /// <summary>
-    /// <see cref="Define"/> for a symbol that <see cref="Evaluator.RequireBindable"/> has passed, which has noted the
-    /// binding.
+    /// Notes that a name is about to be bound in this scope or one inside it, which matters if it is a special form's.
+    /// Given the name's number, which is 0 for a name of none.
     /// </summary>
-    internal void DefineChecked(string name, SExprBase value)
+    internal void NoteBinding(int form)
     {
-        lock (this) Bind(name, value);
+        if (form > 0) Root.BoundForms.Add(form, IsTop);
     }
+
+    // Only the outermost scope's is used.
+    internal BoundForms BoundForms => LazyInitializer.EnsureInitialized(ref Notes.Forms);
 
     /// <summary>
     /// <see cref="Define"/> without the lock, for the arguments and other names a scope is made to hold. Only the

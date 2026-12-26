@@ -157,7 +157,7 @@ internal static class CompletionScope
                 Parameters(at(1), "parameter");
 
             // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
-            if (!Evaluator.IsOriginal(written) && !Evaluator.ReservedNames.Contains(head) && seen.Defines(head)) continue;
+            if (seen.IsOwn(written)) continue;
 
             // A host's form of a name is never one of those below, whatever it is called.
             var special = forms.Find(written);

@@ -129,6 +129,16 @@ internal sealed class SymbolResolver
     public IEnumerable<Use> Uses =>
         _written.Select(w => new Use(w.Range, w.Name, w.Binding is not null, w.Binding is { IsParameter: true }, w.IsDeclaration, w.Kind));
 
+    /// <summary>
+    /// Where each local is declared that has a use, other than its declaration, at one of the places asked about.
+    /// </summary>
+    public HashSet<TextRange> LocalsUsed(Func<TextRange, bool> at)
+    {
+        var used = _written.Where(w => !w.IsDeclaration && w.Binding is not null && at(w.Range))
+            .Select(w => w.Binding!).ToHashSet();
+        return [.. _written.Where(w => w.IsDeclaration && w.Binding is { } binding && used.Contains(binding)).Select(w => w.Range)];
+    }
+
     /// <summary>Where each local that is declared and never used is, leaving out parameters.</summary>
     public IEnumerable<(TextRange Range, string Name)> UnusedLocals() =>
         _written.Where(w => w.IsDeclaration && w.Binding is { IsParameter: false } binding
@@ -356,7 +366,7 @@ internal sealed class SymbolResolver
                 case List { IsEmpty: false } list:
                     var items = list.ToArray();
                     // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
-                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null && !IsOwn(head.Name))
+                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null && !seen.IsOwn(head.Name))
                     {
                         var form = forms.Find(head);
                         // A host's form of a name is never one of those below, whatever it is called.
@@ -377,9 +387,6 @@ internal sealed class SymbolResolver
                     return;
             }
         }
-
-        private bool IsOwn(string name) =>
-            !Evaluator.IsOriginal(name) && !Evaluator.ReservedNames.Contains(name) && seen.Defines(name);
 
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.
         private bool Special(string head, SExprBase[] items, Scope scope, bool top)
@@ -864,7 +871,7 @@ internal sealed class SymbolResolver
 
         private bool MakesFunction(SExprBase value, Scope scope) =>
             value is List { IsEmpty: false, First: Symbol { Package: null } head } && scope.Find(head.Name) is null
-            && !IsOwn(head.Name) && forms.Find(head) is { MakesFunction: true };
+            && !seen.IsOwn(head.Name) && forms.Find(head) is { MakesFunction: true };
 
         // ---- the members of a class or reify
 

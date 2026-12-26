@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 /// <summary>
@@ -8,12 +10,19 @@ internal sealed class FormsInText(FormRegistry forms, Func<HashSet<string>> defi
 {
     private HashSet<string>? _defined;
 
+    // An editor asks of the same text many times over, so the names it defines are kept for as long as the text is.
+    private static readonly ConditionalWeakTable<string, HashSet<string>> Defined = [];
+
     public static FormsInText Of(string text, FormRegistry forms, Syntax? syntax = null) =>
-        new(forms, () => Defining.Names(text, syntax ?? Syntax.Of(text)));
+        new(forms, () => Defined.GetValue(text, t => Defining.Names(t, syntax ?? Syntax.Of(t))));
 
     public Evaluator.SpecialForm? Find(string name) =>
-        forms.Find(name) is { } form && !(form.Form is not { Reserved: true } && Defines(name)) ? form : null;
+        forms.Find(name) is { } form && !IsOwn(name) ? form : null;
 
-    /// <summary>Whether the text defines the name at its top level.</summary>
-    public bool Defines(string name) => (_defined ??= defines()).Contains(name);
+    /// <summary>
+    /// Whether a name as written means what the text defines by it at its top level, rather than the language's: not a
+    /// reserved name, nor one written with lisp/.
+    /// </summary>
+    public bool IsOwn(string written) =>
+        !Evaluator.IsReserved(written) && (_defined ??= defines()).Contains(written);
 }

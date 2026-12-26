@@ -17,18 +17,6 @@ internal abstract class Form(string name)
     /// <summary>Whether nothing else may be called by its name.</summary>
     public bool Reserved { get; } = Evaluator.ReservedNames.Contains(name);
 
-    private volatile bool _mayBeShadowed;
-
-    /// <summary>
-    /// Whether something has been bound to its name, anywhere, so that a list that starts with the name has to be
-    /// looked up to know whether it is this form. It is never set for a reserved name.
-    /// </summary>
-    internal bool MayBeShadowed
-    {
-        get => _mayBeShadowed;
-        set => _mayBeShadowed = value;
-    }
-
     /// <summary>What a <see cref="FormRegistry"/> holds for it.</summary>
     public Evaluator.SpecialForm Descriptor => _descriptor ??= Describe() with { Form = this };
 

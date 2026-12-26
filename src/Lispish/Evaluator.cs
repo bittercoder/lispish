@@ -29,6 +29,7 @@ public sealed partial class Evaluator
     // Replaced rather than changed by DefineForm, which is called before the code that uses the form is evaluated. It is
     // not volatile, as it is read at every evaluation of a list.
     private FormRegistry _forms;
+    private readonly BoundForms _boundForms;
 
     /// <summary>
     /// How deeply function calls may nest before evaluation fails with an error instead of overflowing the stack.
@@ -74,6 +75,7 @@ public sealed partial class Evaluator
     {
         _forms = forms ?? CoreForms;
         _global = new Environment(_core) { IsProgramTop = true };
+        _boundForms = _core.BoundForms;
         DefineBuiltin("awaits?", EvalAwaits, signature: "x",
             doc: "Says whether code has an await in it once its macros are expanded. A macro uses it to choose what to expand to.");
         DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add, "& numbers",
@@ -222,7 +224,7 @@ public sealed partial class Evaluator
                 // A form inside a form is evaluated by recursing, and running out of stack would end the process. Inside
                 // a function, EnterCall sees to that. A call by name is left to what follows, which can tell a macro
                 // that never stops from deep nesting.
-                var form = ResolveForm(head, env, out var named);
+                var form = Meaning(head, env, null, out var named);
                 if (_depth == 0 && (head is List || named is not null)) CheckNesting(expanded, list.Position);
                 if (form is not null)
                 {

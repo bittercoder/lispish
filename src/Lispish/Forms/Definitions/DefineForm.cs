@@ -28,8 +28,8 @@ internal sealed class DefineForm() : WaitingForm("define")
             if (signature.First is not Symbol { Package: null } functionName)
                 throw Evaluator.Misshapen($"define: expected a function name, got {signature.First.ToSyntax()}", form,
                     signature.First, "this is not a name");
-            Evaluator.RequireBindable(functionName);
-            env.DefineChecked(functionName.Name,
+            Evaluator.RequireBindable(functionName, env);
+            env.Define(functionName.Name,
                 Evaluator.MakeClosure(functionName.Name, signature.Rest, form.Rest.Rest, env, form.Position)
                     with { DefinedAt = signature.Position });
             return Step.Value(functionName);
@@ -42,8 +42,8 @@ internal sealed class DefineForm() : WaitingForm("define")
             throw Evaluator.Misshapen($"define: expected a symbol to define, got {form[1].ToSyntax()}", form, form[1],
                 "this is not a name");
 
-        Evaluator.RequireBindable(name);
-        env.DefineChecked(name.Name, evaluator.Named(evaluator.Eval(form[2], env), name.Name));
+        Evaluator.RequireBindable(name, env);
+        env.Define(name.Name, evaluator.Named(evaluator.Eval(form[2], env), name.Name));
         return Step.Value(name);
     }
 
@@ -51,7 +51,7 @@ internal sealed class DefineForm() : WaitingForm("define")
 
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
     {
-        Evaluator.RequireBindable((Symbol)form[1]);
+        Evaluator.RequireBindable((Symbol)form[1], env);
         return Wait.For(form[2], env);
     }
 
@@ -59,7 +59,7 @@ internal sealed class DefineForm() : WaitingForm("define")
         Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
     {
         var name = (Symbol)form[1];
-        env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
+        env.Define(name.Name, evaluator.Named(value, name.Name));
         return Wait.Value(name);
     }
 }

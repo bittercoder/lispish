@@ -22,6 +22,7 @@
     ...)`, or a parameter named `new`, `cast`, `types` or `set`, used to leave `(and ...)` or `(new ...)` meaning the
     form. Rename it, or write `lisp/new` where you mean the form.
   - `defmacro` can now take the name of a form that isn't reserved. It was an error.
+  - In a column expression, your own `col`, `lit` or `desc` is now called in place of the column syntax.
   - After `(require lispish.common-lisp :refer (let cond))`, the templates of your own macros mean Common Lisp's `let`
     and `cond` too. Write `lisp/let` or `lisp/cond` in a template that uses Lispish's.
   - Names that start `lisp/` can't be defined, and `require` can't use `lisp` as an alias.

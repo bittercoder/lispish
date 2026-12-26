@@ -266,7 +266,7 @@ internal sealed class Workspace
         for (var i = 0; i < forms.Count; i++)
         {
             if (forms[i] is not List { Count: >= 2, First: Symbol { Package: null } head } list) continue;
-            if (head.Name == "module" && i == 0 && list[1] is Symbol { Package: null } name)
+            if (Evaluator.Is(head, "module") && i == 0 && list[1] is Symbol { Package: null } name)
             {
                 module = name.Name;
                 if (list.Count == 3 && list[2] is List { IsEmpty: false } export)
@@ -292,18 +292,18 @@ internal sealed class Workspace
     private static void CollectRequires(List form, List<RequireInfo> requires)
     {
         if (form is not { IsEmpty: false, First: Symbol { Package: null } head }) return;
-        if (head.Name == "require") { if (ReadRequire(form) is { } require) requires.Add(require); }
+        if (Evaluator.Is(head, "require")) { if (ReadRequire(form) is { } require) requires.Add(require); }
         // load is a function of a path relative to the file, and what it defines is global wherever it runs; it is only
         // followed where it surely runs, and from a literal path.
-        else if (head.Name == "load" && form is { Count: 2 } && form[1] is StringValue path)
+        else if (Evaluator.Is(head, "load") && form is { Count: 2 } && form[1] is StringValue path)
             requires.Add(new RequireInfo(path.Value, false, null, [], IsLoad: true));
-        else if (Transparent.Contains(head.Name))
+        else if (Transparent.Contains(Evaluator.Unprefixed(head.Name)))
             foreach (var part in form.Rest.OfType<List>()) CollectRequires(part, requires);
     }
 
     // How many forms in the tree have load at their head.
     private static int CountLoads(SExprBase form) =>
-        form is List list ? (list is { IsEmpty: false, First: Symbol { Package: null, Name: "load" } } ? 1 : 0) + list.Sum(CountLoads) : 0;
+        form is List list ? (list is { IsEmpty: false } && Evaluator.Is(list.First, "load") ? 1 : 0) + list.Sum(CountLoads) : 0;
 
     private static RequireInfo? ReadRequire(List form)
     {

@@ -30,6 +30,19 @@ internal sealed class FormRegistry
         for (var i = 0; i < ids.Length; i++) _byId[ids[i]] = written[i].Value;
     }
 
+    /// <summary>The number of a name that some registry has a form for, or 0.</summary>
+    public static int IdOf(string name) => Ids.GetValueOrDefault(name);
+
+    /// <summary>The same, which the symbol remembers.</summary>
+    public static int IdOf(Symbol head)
+    {
+        // Above 0 is the name's number. Below, it had none when there were that many, so is asked again once there are
+        // more, as one of them may be it.
+        var id = head.FormId;
+        if (id <= 0 && (id == 0 || id != -Volatile.Read(ref _numbered))) head.FormId = id = Look(head.Name);
+        return id;
+    }
+
     /// <summary>The names of the forms, in the order they were given.</summary>
     public IReadOnlyList<string> Names { get; }
 
@@ -40,14 +53,7 @@ internal sealed class FormRegistry
         Ids.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out var id) ? At(id) : null;
 
     /// <summary>The form that the head of a list names.</summary>
-    public Evaluator.SpecialForm? Find(Symbol head)
-    {
-        // Above 0 is the name's number. Below, it had none when there were that many, so is asked again once there are
-        // more, as one of them may be it.
-        var id = head.FormId;
-        if (id <= 0 && (id == 0 || id != -Volatile.Read(ref _numbered))) head.FormId = id = Look(head.Name);
-        return At(id);
-    }
+    public Evaluator.SpecialForm? Find(Symbol head) => At(IdOf(head));
 
     public bool Contains(string name) => Find(name) is not null;
 

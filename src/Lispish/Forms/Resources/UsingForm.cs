@@ -95,7 +95,7 @@ internal sealed class UsingForm() : WaitingForm("using")
     // Binds the first of what is left of the bindings, or runs the body if there are none.
     private static Wait Bind(Using used, List bindings, List form, Environment outer)
     {
-        if (!bindings.IsEmpty) ResourceName(bindings);
+        if (!bindings.IsEmpty) ResourceName(bindings, outer);
         used.Scope = new Environment(outer);
         if (!bindings.IsEmpty)
         {
@@ -150,7 +150,7 @@ internal sealed class UsingForm() : WaitingForm("using")
     {
         if (bindings.IsEmpty) return evaluator.EvalBody(body, new Environment(env));
 
-        var name = ResourceName(bindings);
+        var name = ResourceName(bindings, env);
         var scope = new Environment(env);
         var value = evaluator.Eval(bindings.Rest.First, scope);
         var resource = value switch
@@ -175,15 +175,15 @@ internal sealed class UsingForm() : WaitingForm("using")
     // What running a using would refuse of how it is written, for an editor to report without running it.
     private static void Check(List form, Environment env)
     {
-        for (var rest = Bindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) ResourceName(rest);
+        for (var rest = Bindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) ResourceName(rest, env);
     }
 
-    private static Symbol ResourceName(List bindings)
+    private static Symbol ResourceName(List bindings, Environment env)
     {
         if (bindings.First is not Symbol { Package: null } name)
             throw new EvalException(
                 $"using: expected a name to bind, got {bindings.First.ToSyntax()}", bindings.First.Position);
-        Evaluator.RequireBindable(name);
+        Evaluator.RequireBindable(name, env);
         if (bindings.Rest.IsEmpty) throw new EvalException($"using: {name.Name} has no value", name.Position);
         return name;
     }

@@ -1,0 +1,9 @@
+error: Reserved name
+  ┌─ reserved-name-rename.lsp:1:38
+  │
+1 │ (require lispish.common-lisp :refer (cond) :rename ((cond if)))
+  │                                      ^^^^ if cannot be defined or bound
+
+if always means what the language says it does, unlike most built-in names.
+
+Call it something else, such as my-if.

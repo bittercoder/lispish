@@ -112,8 +112,8 @@ public sealed partial class Evaluator
         return code switch
         {
             // load is a function, so has no descriptor to say that it may have to wait.
-            Symbol { Package: null, Name: "await" or "load" or "lisp/await" or "lisp/load" } => true,
-            Symbol { Package: null } form when ResolveForm(form, env) is { MayWait: true } => true,
+            Symbol waits when Is(waits, "await") || Is(waits, "load") => true,
+            Symbol { Package: null } form when Meaning(form, env) is { MayWait: true } => true,
             Symbol { Package: null } name => (name.Home ?? env).TryLookup(name, out var bound)
                 && bound is MacroValue macro && !_coreMacros.Contains(macro),
             // What is quoted is data.

@@ -76,4 +76,17 @@ public class NativeFormLayoutTests
 
         Assert.Equal("(rows (alpha 1111 2222\n       bravo 3333 4444\n       charlie 5555 6666)\n  0)\n", formatted);
     }
+
+    [Fact]
+    public void AFormCannotTakeANameThatStartsLispSlash()
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<InvalidOperationException>(() => evaluator.DefineForm(new NativeForm
+        {
+            Signature = "(lisp/mine x)", Doc = "A test's form.", Example = "(lisp/mine 1)", Parts = [FormPart.Code("x")],
+            Run = (context, call) => Step.Value(NilValue.Instance)
+        }));
+        Assert.Equal("lisp/mine cannot be the name of a form, as it is not read as a plain name",
+            error.Message);
+    }
 }

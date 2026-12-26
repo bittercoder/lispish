@@ -114,7 +114,7 @@ internal static class Testing
             foreach (var form in Evaluator.ParseFile(file, text, SourcePosition.Intern(file, text)))
             {
                 if (form is not List { IsEmpty: false } list) continue;
-                var head = (list.First as Symbol)?.ToSyntax() ?? "";
+                var head = Evaluator.Unprefixed((list.First as Symbol)?.ToSyntax() ?? "");
                 if (IsDeftest(head))
                 {
                     if (!first.At.IsKnown) first = (list.Position, named);

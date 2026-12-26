@@ -246,7 +246,7 @@ internal sealed class TryForm() : WaitingForm("try")
             throw Evaluator.Misshapen("catch expects (catch pattern name body...)", clause, wrong, label);
         }
 
-        Evaluator.RequireBindable(name);
+        Evaluator.RequireBindable(name, env);
         CheckExceptionPattern(clause[1], env);
         var body = clause.Rest.Rest.Rest;
         if (body is { IsEmpty: false, First: KeywordValue { Name: "when" } } && !body.Rest.IsEmpty)

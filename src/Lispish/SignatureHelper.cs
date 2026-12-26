@@ -59,7 +59,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             }
 
             // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
-            var hint = FormHelp.Bodies.TryGetValue(name, out var body) && active >= (name == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
+            var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
             return new SignatureLine(label, ranges, active, hint);
         }
 
@@ -140,7 +140,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         string Word(Node node) => text[node.Start..node.End];
         foreach (var form in syntax.Top.Where(n => n.Kind == NodeKind.List))
         {
-            if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..] || Word(head) is not ("define" or "define-async" or "defmacro" or "defpattern")) continue;
+            if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..] || Evaluator.Unprefixed(Word(head)) is not ("define" or "define-async" or "defmacro" or "defpattern")) continue;
             Node? parameters = null;
             string? defined = null;
             if (second.Kind == NodeKind.List && second.Children is [{ Kind: NodeKind.Atom } first, ..])
@@ -150,8 +150,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
             else if (second.Kind == NodeKind.Atom && form.Children.Count > 2 && form.Children[2].Kind == NodeKind.List)
             {
                 var third = form.Children[2];
-                if (Word(head) is "define" or "define-async")
-                    parameters = third.Children is [{ Kind: NodeKind.Atom } lambda, { Kind: NodeKind.List } written, ..] && Word(lambda) is "lambda" or "async-lambda" ? written : null;
+                if (Evaluator.Unprefixed(Word(head)) is "define" or "define-async")
+                    parameters = third.Children is [{ Kind: NodeKind.Atom } lambda, { Kind: NodeKind.List } written, ..] && Evaluator.Unprefixed(Word(lambda)) is "lambda" or "async-lambda" ? written : null;
                 else parameters = third;
                 defined = Word(second);
             }

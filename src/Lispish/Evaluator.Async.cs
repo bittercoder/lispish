@@ -126,7 +126,7 @@ public sealed partial class Evaluator
                 CountStep();
                 Debugger?.Evaluating(list, env);
                 var head = list.First;
-                if (ResolveForm(head, env) is { } form)
+                if (Meaning(head, env) is { } form)
                 {
                     form.Check?.Invoke(new EvalContext(this, env), list);
                     form.CheckNames?.Invoke(list);
@@ -278,7 +278,7 @@ public sealed partial class Evaluator
     {
         if (!descriptor.MayRefuseAwait) return;
 
-        var generation = Volatile.Read(ref _macroGeneration);
+        var generation = Generation;
         if (!PerEvaluator<List, Refusing>.TryGet(form, this, out var known) || known.Generation != generation)
         {
             var refused = Expanded(form, env, orUsing: false) is List code
@@ -376,7 +376,7 @@ public sealed partial class Evaluator
     // a keyword would be read as an option's.
     private async ValueTask<SExprBase> RunNativeAsync(NativeRunner native, List form, Environment env)
     {
-        var writing = native.Match(form);
+        var writing = native.Match(form, env);
         var values = new SExprBase[writing.Values.Count];
         for (var i = 0; i < values.Length; i++)
             values[i] = await Carry(EvalAsync(writing.Values[i].Code, env, tail: false));
@@ -660,9 +660,12 @@ public sealed partial class Evaluator
         return NilValue.Instance;
     }
 
+    // Changes when what was found in code may no longer hold: a macro has changed, or a special form's name been bound.
+    private int Generation => Volatile.Read(ref _macroGeneration) + _boundForms.Version;
+
     private bool Awaits(List code, Environment env)
     {
-        var generation = Volatile.Read(ref _macroGeneration);
+        var generation = Generation;
         if (PerEvaluator<List, Awaiting>.TryGet(code, this, out var known) && known.Generation == generation) return known.Value;
 
         var found = MentionsAwaitExpanded(code, env, orUsing: true);
@@ -754,9 +757,9 @@ public sealed partial class Evaluator
         if (list.First is Symbol head)
         {
             // load is a function, so has no descriptor to say that it may have to wait.
-            if (Is(head, "await") || orUsing && head.Name is "load" or "lisp/load") return list;
+            if (Is(head, "await") || orUsing && Is(head, "load")) return list;
             // Anything else bound to a form's name is called, and takes each argument as a value.
-            if (ResolveForm(head, env) is { } form)
+            if (Meaning(head, env) is { } form)
             {
                 if (orUsing && form.MayWait) return list;
                 return PartsAwait(list, 1, PartMatcher.ForForm(form.PartsOf(list)), env, orUsing, exceptValues: false);

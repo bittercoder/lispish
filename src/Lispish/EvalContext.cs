@@ -12,28 +12,6 @@ internal delegate void FormCheck(EvalContext context, List form);
 /// </summary>
 internal delegate void FormStaticCheck(List form, Environment scope);
 
-/// <summary>Which of a program's definitions of a form's name are called in its place.</summary>
-internal enum Redefinition
-{
-    /// <summary>None: the name is always the form.</summary>
-    Never,
-
-    /// <summary>Anything bound to the name, where the name is written.</summary>
-    ByAnyBinding,
-
-    /// <summary>
-    /// A macro that a module defines, where the name is written in code of its own, but not where a macro's template
-    /// uses it, nor in lib/core, so that all of those go on meaning the form.
-    /// </summary>
-    ByModuleMacro,
-
-    /// <summary>
-    /// For a form given by .NET code, which whoever wrote the code that is run may never have heard of: anything bound
-    /// to the name, and the language's own code never means the form.
-    /// </summary>
-    ByProgram
-}
-
 /// <summary>
 /// What a form's evaluation comes to: its value, or an expression to be evaluated in its place. The expression is in
 /// tail position if the form was, so a form that carries on with one loops without recursing. An
@@ -66,6 +44,9 @@ public readonly partial struct EvalContext
     // Two references and no more: a third has every form given a copy of its context in memory, which is felt.
     internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
 
+    /// <summary>The scope the form is written in.</summary>
+    internal Environment WrittenIn => _scope;
+
     /// <summary>The value of an expression in this scope.</summary>
     internal SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);
 
@@ -87,7 +68,7 @@ public readonly partial struct EvalContext
     /// </summary>
     internal void Bind(Symbol name, SExprBase value)
     {
-        Evaluator.RequireBindable(name);
+        Evaluator.RequireBindable(name, _scope);
         _scope.Define(name.Name, value);
     }
 

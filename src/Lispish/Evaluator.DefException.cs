@@ -40,7 +40,7 @@ public sealed partial class Evaluator
             throw new EvalException(
                 $"defexception: {DotNet.NameOf(baseType)} has abstract members", form[3].Position);
 
-        RequireBindable(name);
+        RequireBindable(name, env);
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name);
 
         var fields = new System.Collections.Generic.List<(string Name, Type Type)>();

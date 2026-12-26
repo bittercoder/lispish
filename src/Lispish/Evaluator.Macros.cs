@@ -51,7 +51,7 @@ public sealed partial class Evaluator
     internal bool TryExpandOnce(SExprBase code, Environment env, out SExprBase expansion)
     {
         if (code is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
-            && ResolveForm(head, env) is null
+            && Meaning(head, env) is null
             && (head.Home ?? env).TryLookup(head.Name, out var value) && value is MacroValue macro)
         {
             expansion = Expand(macro, call, env);
@@ -106,7 +106,7 @@ public sealed partial class Evaluator
         if (code is not List { IsEmpty: false } list) return code;
 
         var items = list.ToArray();
-        if (ResolveForm(list.First, env, bound) is { } form)
+        if (Meaning(list.First, env, bound) is { } form)
             ExpandParts(items, 1, PartMatcher.ForForm(form.PartsOf(list)), env, ref bound, bound, depth);
         else
             for (var i = 0; i < items.Length; i++) items[i] = ExpandAll(items[i], env, bound, depth + 1);
@@ -180,18 +180,10 @@ public sealed partial class Evaluator
     }
 
     private bool MakesFunction(SExprBase code, Environment env, ImmutableHashSet<string> bound) =>
-        code is List { IsEmpty: false } list && ResolveForm(list.First, env, bound) is { MakesFunction: true };
+        code is List { IsEmpty: false } list && Meaning(list.First, env, bound) is { MakesFunction: true };
 
-    // The form that a list calls, where the names given are bound around it besides those in the scope.
-    private SpecialForm? ResolveForm(SExprBase head, Environment env, ImmutableHashSet<string> bound) =>
-        ResolveForm(head, env) is { } form
-        && !(head is Symbol { Home: null } symbol && form.Form is not { Reserved: true } && bound.Contains(symbol.Name))
-            ? form
-            : null;
-
-    // A name written in a template means what it did there, whatever is bound around it now.
     private static bool IsHidden(SExprBase code, ImmutableHashSet<string> bound) =>
-        code is List { IsEmpty: false, First: Symbol { Home: null } head } && bound.Contains(head.Name);
+        code is List { IsEmpty: false, First: Symbol head } && IsHiddenBy(head, bound);
 
     // The symbols in a parameter list or pattern.
     internal static IEnumerable<string> NamesIn(SExprBase parameters) => parameters switch
@@ -219,7 +211,7 @@ public sealed partial class Evaluator
     private SExprBase Expand(MacroValue macro, List call, Environment env)
     {
         macro.Deprecated.Value?.Invoke(call.Position);
-        var generation = Volatile.Read(ref _macroGeneration);
+        var generation = Generation;
         var forAsync = _expandForAsync;
         if (PerEvaluator<List, Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))

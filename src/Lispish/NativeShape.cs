@@ -3,9 +3,9 @@ namespace Lispish;
 // Matches what is written against the parts of a native form, and says what is wrong with what does not fit.
 internal sealed class NativeShape(NativeForm form)
 {
-    public NativeWriting Match(List written)
+    public NativeWriting Match(List written, Environment scope)
     {
-        var writing = new NativeWriting(null!, [], []);
+        var writing = new NativeWriting(null!, [], []) { Scope = scope };
         var match = Match(written, written.Rest, form.Parts, PartMatcher.ForForm(form.Parts), form.Name, writing);
         return writing with { Match = match };
     }
@@ -125,7 +125,7 @@ internal sealed class NativeShape(NativeForm form)
             if (item is not Symbol { Package: null } name)
                 throw Wrong(written, item, "Wrong part", $"expected a name to bind, got {item.ToSyntax()}",
                     "this is not a name");
-            Evaluator.RequireBindable(name);
+            Evaluator.RequireBindable(name, writing.Scope);
         }
 
         if (part.Role != PartRole.Value) return new NativeNode(part, item, null, -1);

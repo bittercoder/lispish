@@ -80,7 +80,7 @@ public sealed partial class Evaluator
 
     private SExprBase SortKey(SExprBase written)
     {
-        if (written is not List { IsEmpty: false, First: Symbol { Package: null, Name: "desc" } } descending)
+        if (written is not List { IsEmpty: false } descending || ReadAs(descending.First, _expandingIn ?? _global) != "desc")
             return Compiled(written);
         if (descending.Count != 2)
             throw Wrong($"desc takes one key, but was given {descending.Count - 1}", written.Position,
@@ -109,7 +109,7 @@ public sealed partial class Evaluator
         }
 
         var list = (List)code;
-        if (TryExpandOnce(list, env, out var expansion) && !IsColumnSyntax(list))
+        if (TryExpandOnce(list, env, out var expansion) && !IsColumnSyntax(list, env, locals))
             return Compile(expansion, env, locals, summary);
 
         if (SummaryOf(list, env, locals, summary) is { } kind) return CompileSummary(kind, list, env, locals);
@@ -126,7 +126,7 @@ public sealed partial class Evaluator
                     throw Bad("col takes the name of one column, as (col \"Unit Price\")", "Bad column name",
                         "col takes one name", "Write (col \"Unit Price\"), with the name written out or held in a variable.");
                 return Make(NamedColumnMaker, list[1], AsQuoted(list[1]));
-            case "desc" when !env.TryLookup("desc", out _):
+            case "desc":
                 throw Bad("desc says which way to sort, so it goes around a whole key of f/sort-by", "Misplaced desc",
                     "desc is not a value here", "Put it around the whole key, such as (f/sort-by t (desc :units)).");
             case "if":
@@ -160,7 +160,7 @@ public sealed partial class Evaluator
                 return ThroughFunction(list, 2, false, env, locals, summary);
         }
 
-        if (head is not null && ResolveForm(head, env) is not null)
+        if (head is not null && Meaning(head, env) is not null)
             throw Bad($"{head.Name} cannot be used in a column expression", "Not allowed in a column expression",
                 $"{head.Name} is not a value of a column",
                 "Write a function of the row, such as (lambda (row) (get row :units)), and give that instead.");
@@ -187,7 +187,7 @@ public sealed partial class Evaluator
 
     private SExprBase Constant(SExprBase written, Environment env)
     {
-        var code = Unlit(written);
+        var code = Unlit(written, env);
         // Awaiting can only be done here, not later in a function.
         return code is not List || MentionsAwait(code, env)
             ? Make(ConstantMaker, code, AsQuoted(written))
@@ -195,16 +195,18 @@ public sealed partial class Evaluator
     }
 
     // The code with (lit x) as x, which is all that it says outside what reads it.
-    private static SExprBase Unlit(SExprBase code) => code switch
+    private SExprBase Unlit(SExprBase code, Environment env) => code switch
     {
-        List { Count: 2, First: Symbol { Package: null, Name: "lit" } } list => list[1],
+        List { Count: 2 } list when ReadAs(list.First, env) == "lit" => list[1],
         List { IsEmpty: false } quoted when Is(quoted.First, "quote") || Is(quoted.First, "quasiquote") => code,
-        List { IsEmpty: false } list when Mentions(list, "lit") =>
-            List.Cons(Unlit(list.First), new List([.. list.Rest.Select(Unlit)]), list.Position),
-        VectorValue vector when Mentions(vector, "lit") =>
-            new VectorValue([.. vector.Items.Select(Unlit)]) { Position = vector.Position },
+        List { IsEmpty: false } list when MentionsLit(list) =>
+            List.Cons(Unlit(list.First, env), new List([.. list.Rest.Select(item => Unlit(item, env))]), list.Position),
+        VectorValue vector when MentionsLit(vector) =>
+            new VectorValue([.. vector.Items.Select(item => Unlit(item, env))]) { Position = vector.Position },
         _ => code
     };
+
+    private static bool MentionsLit(SExprBase code) => Mentions(code, "lit") || Mentions(code, "lisp/lit");
 
     private SExprBase CompileLet(List list, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
@@ -234,7 +236,7 @@ public sealed partial class Evaluator
     private List Opaque(SExprBase code, Environment env, ImmutableHashSet<string> locals)
     {
         var used = locals.Where(name => Mentions(code, name)).Order(StringComparer.Ordinal).ToArray();
-        var function = new List(new Symbol("lambda"), new List([.. used.Select(n => new Symbol(n))]), Unlit(code));
+        var function = new List(new Symbol("lambda"), new List([.. used.Select(n => new Symbol(n))]), Unlit(code, env));
         return Make(CallMaker,
             [function, AsQuoted(code), .. used.Select(n => Make(LocalMaker, new StringValue(n)))]);
     }
@@ -267,7 +269,7 @@ public sealed partial class Evaluator
             }
         }
 
-        var call = List.Cons(items[0], new List([.. items[1..].Select(Unlit)]), list.Position);
+        var call = List.Cons(items[0], new List([.. items[1..].Select(item => Unlit(item, env))]), list.Position);
         var function = new List(new Symbol("lambda"), new List([.. parameters]), call);
         return Make(member ? MemberMaker : CallMaker, [function, AsQuoted(list), .. values]);
     }
@@ -323,16 +325,23 @@ public sealed partial class Evaluator
         return Make(SummaryMaker, name, AsQuoted(list), Compile(list[1], env, locals, false));
     }
 
-    // What the head of a list is read by: the name of the form it calls, or the name written, for col and the like; null
-    // where the name is one that the program has given to something else.
-    private string? ReadAs(SExprBase head, Environment env, ImmutableHashSet<string> locals)
+    // What the head of a list is read by: the name of the form it calls, or the name written; null where the name is one
+    // that the program has given to something else. col, lit and desc are only words here, with nothing bound to them,
+    // so a program's own definition of one wins as it does for any other name.
+    private string? ReadAs(SExprBase head, Environment env, ImmutableHashSet<string>? locals = null)
     {
-        if (head is not Symbol { Package: null } symbol || symbol.Home is null && locals.Contains(symbol.Name)) return null;
-        var form = ResolveForm(symbol, env, out var named);
-        return form is not null ? form.Form?.Name : named is null ? symbol.Name : null;
+        if (head is not Symbol { Package: null } symbol) return null;
+        var form = Meaning(symbol, env, locals, out var named);
+        if (named is not null) return form?.Form?.Name;
+        if (locals is not null && IsHiddenBy(symbol, locals)) return null;
+        var word = Unprefixed(symbol.Name);
+        return word is "col" or "lit" or "desc" && !IsOriginal(symbol.Name) && (symbol.Home ?? env).TryLookup(symbol, out _)
+            ? null
+            : word;
     }
 
-    private static bool IsColumnSyntax(List list) => list.First is Symbol { Package: null, Name: "col" or "lit" or "desc" };
+    private bool IsColumnSyntax(List list, Environment env, ImmutableHashSet<string> locals) =>
+        !list.IsEmpty && ReadAs(list.First, env, locals) is "col" or "lit" or "desc";
 
     // Whether code depends on the row: it names a column, or a name that a let has bound to something that does.
     private bool ReadsRow(SExprBase code, Environment env, ImmutableHashSet<string> locals)
@@ -369,7 +378,7 @@ public sealed partial class Evaluator
                     .Any(item => ReadsRow(item, env, locals));
         }
 
-        if (!IsColumnSyntax(list) && TryExpandOnce(list, env, out var expansion)) return ReadsRow(expansion, env, locals);
+        if (!IsColumnSyntax(list, env, locals) && TryExpandOnce(list, env, out var expansion)) return ReadsRow(expansion, env, locals);
         return Any(list);
     }
 

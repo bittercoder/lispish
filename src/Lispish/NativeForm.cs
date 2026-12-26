@@ -275,7 +275,11 @@ internal sealed record PartFound(FormPart Part, List<NativeNode> Nodes);
 internal sealed record NativeNode(FormPart Part, SExprBase Code, NativeMatch? Inside, int Slot);
 
 // The whole of a form as written: its parts, its values in the order written, and what may be a misspelled clause.
-internal sealed record NativeWriting(NativeMatch Match, List<NativeNode> Values, List<(Symbol Head, string Meant)> Suspects);
+internal sealed record NativeWriting(NativeMatch Match, List<NativeNode> Values, List<(Symbol Head, string Meant)> Suspects)
+{
+    /// <summary>The scope the form is written in, which the names it binds are bound inside.</summary>
+    public required Environment Scope { get; init; }
+}
 
 // One run of a form: what was written, and what its values came to.
 internal sealed record NativeCall(string Name, List Written, SExprBase[] Values);
@@ -355,7 +359,7 @@ internal static class NativeForms
             Check = runner.Check,
             Evaluate = (context, written) =>
             {
-                var writing = runner.Match(written);
+                var writing = runner.Match(written, context.WrittenIn);
                 var valued = writing.Values;
                 var values = valued.Count == 0 ? [] : new SExprBase[valued.Count];
                 for (var i = 0; i < values.Length; i++) values[i] = context.Eval(valued[i].Code);
@@ -405,17 +409,17 @@ internal sealed class NativeRunner(NativeForm form)
     private readonly ConditionalWeakTable<List, NativeWriting> _matched = new();
     private readonly NativeShape _shape = new(form);
 
-    public NativeWriting Match(List written)
+    public NativeWriting Match(List written, Environment scope)
     {
         if (_matched.TryGetValue(written, out var known)) return known;
-        var found = _shape.Match(written);
+        var found = _shape.Match(written, scope);
         _matched.AddOrUpdate(written, found);
         return found;
     }
 
     public void Check(EvalContext context, List written)
     {
-        foreach (var (head, meant) in Match(written).Suspects)
+        foreach (var (head, meant) in Match(written, context.WrittenIn).Suspects)
             if (!context.Means(head))
                 throw _shape.UnknownClause(head, meant);
     }

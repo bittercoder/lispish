@@ -4,7 +4,7 @@ public sealed partial class Evaluator
 {
     // The cast or as that the code is a form of, if it is one.
     private ConversionForm? ConversionOf(SExprBase code, Environment env) =>
-        code is List { IsEmpty: false } list && ResolveForm(list.First, env)?.Form is ConversionForm conversion
+        code is List { IsEmpty: false } list && Meaning(list.First, env)?.Form is ConversionForm conversion
             ? conversion
             : null;
 

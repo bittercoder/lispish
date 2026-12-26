@@ -13,8 +13,8 @@ public sealed partial class Evaluator
             throw new EvalException(
                 $"defgeneric: expected a symbol to name the function, got {form[1].ToSyntax()}", form[1].Position);
 
-        RequireBindable(name);
-        RequireParameterNames(parameters, "defgeneric");
+        RequireBindable(name, env);
+        RequireParameterNames(parameters, "defgeneric", env);
         env.Define(name.Name, new GenericFunction(name.Name, parameters.Count)
             { Parameters = parameters, DefinedAt = form.Position, Doc = form.Count == 4 ? ((StringValue)form[3]).Value : null });
         return name;
@@ -49,7 +49,7 @@ public sealed partial class Evaluator
             };
             if (names.Contains(symbol.Name))
                 throw new EvalException($"defmethod: duplicate parameter: {symbol.Name}", symbol.Position);
-            RequireBindable(symbol);
+            RequireBindable(symbol, env);
             names.Add(symbol.Name);
             types.Add(type);
         }
@@ -62,7 +62,7 @@ public sealed partial class Evaluator
     }
 
     // The names in a parameter list that takes no specialisers.
-    private static ImmutableArray<string> RequireParameterNames(List parameters, string form)
+    private static ImmutableArray<string> RequireParameterNames(List parameters, string form, Environment env)
     {
         RejectRestMarker(parameters, form);
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
@@ -73,7 +73,7 @@ public sealed partial class Evaluator
                     $"{form}: parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
                 throw DuplicateParameter($"{form}: duplicate parameter: {symbol.Name}", symbol, parameters);
-            RequireBindable(symbol);
+            RequireBindable(symbol, env);
             names.Add(symbol.Name);
         }
 

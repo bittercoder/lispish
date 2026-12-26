@@ -31,14 +31,11 @@ public sealed partial class Evaluator
     internal Symbol Gensym(string prefix) => new($"{prefix}__{Interlocked.Increment(ref _gensyms)}");
 
     // A template's names keep their meaning, so binding one would not do what it appears to.
-    internal static void RequireBindable(Symbol name)
+    internal static void RequireBindable(Symbol name, Environment scope)
     {
-        if (IsOriginal(name.Name)) RequireUnreserved(name.Name, name.Position);
-        else if (CoreForms.Find(name) is { Form: { } form })
-        {
-            if (form.Reserved) RequireUnreserved(name.Name, name.Position);
-            else if (!form.MayBeShadowed) form.MayBeShadowed = true;
-        }
+        RequireAssignable(name);
+        // Parameters and other names that a scope is made with are bound without a note of each.
+        scope.NoteBinding(FormRegistry.IdOf(name));
 
         if (name.Home is not null)
             throw new EvalException(

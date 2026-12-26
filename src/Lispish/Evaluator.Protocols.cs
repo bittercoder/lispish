@@ -40,7 +40,7 @@ public sealed partial class Evaluator
             throw new EvalException(
                 $"defprotocol: expected a symbol to name the protocol, got {form[1].ToSyntax()}", form[1].Position);
 
-        RequireBindable(name);
+        RequireBindable(name, env);
 
         // Every signature is checked before anything is defined.
         // A string after the name says what the protocol is for, and one after a signature what its function does.
@@ -58,8 +58,8 @@ public sealed partial class Evaluator
             if (parameters.IsEmpty)
                 throw new EvalException(
                     $"defprotocol: {function.Name} needs at least one parameter", signature.Position);
-            RequireBindable(function);
-            RequireParameterNames(parameters, "defprotocol");
+            RequireBindable(function, env);
+            RequireParameterNames(parameters, "defprotocol", env);
             if (function.Name == name.Name)
                 throw new EvalException(
                     $"defprotocol: a function cannot have the same name as the protocol: {name.Name}",
@@ -106,7 +106,7 @@ public sealed partial class Evaluator
                 throw new EvalException($"extend: duplicate function: {name.Name}", name.Position);
             RejectRestMarker(parameters, "extend");
             RequireArity(function, parameters, "extend");
-            var names = RequireParameterNames(parameters, "extend");
+            var names = RequireParameterNames(parameters, "extend", env);
 
             var specialisers = new LispType?[names.Length];
             specialisers[0] = type;

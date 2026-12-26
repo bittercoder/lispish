@@ -14,7 +14,7 @@ public sealed partial class Evaluator
         foreach (var name in defined) env.Define(name, NilValue.Instance);
 
         // What the program may call instead of the form is left alone, as it may be written in another way.
-        var called = ResolveForm(head, env, out var special);
+        var called = Meaning(head, env, null, out var special);
         if (special is not null && called is null) return null;
 
         try

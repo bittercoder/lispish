@@ -101,21 +101,17 @@ internal sealed partial class Server
     // reserved name cannot be taken at all.
     private void ShadowedForms(string text, SymbolResolver resolver, List<Finding> findings, Report add)
     {
-        bool Called(SymbolResolver.Use declared) => resolver.Resolve(declared.Range.Start) is { } resolution
-            && resolution.Occurrences.Any(o => !o.IsDeclaration && o.Range.Start > 0 && text[o.Range.Start - 1] == '(');
-
+        var called = resolver.LocalsUsed(range => IsHead(text, range.Start));
         foreach (var use in resolver.Uses.Where(u => u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
-            if (Evaluator.IsOriginal(name) || Evaluator.ReservedNames.Contains(name))
+            if (Evaluator.IsReserved(name))
             {
                 // The form's own check may have said so already.
                 if (!findings.Any(f => f.Code == "bad-form" && f.Range.Start <= use.Range.End && use.Range.Start <= f.Range.End))
-                    add(use.Range, Evaluator.IsOriginal(name)
-                        ? $"'{name}' cannot be defined: names that start lisp/ are the language's own"
-                        : $"'{name}' is a reserved name, so nothing else can be called it", Warning, "bad-form");
+                    add(use.Range, Evaluator.ReservedMessage(name), Warning, "bad-form");
             }
-            else if (Evaluator.CoreForms.Find(name) is not null && (!use.IsLocal || Called(use)))
+            else if (Evaluator.CoreForms.Find(name) is not null && (!use.IsLocal || called.Contains(use.Range)))
             {
                 add(use.Range, $"'{name}' hides the built-in form '{name}' here; lisp/{name} is still the built-in one",
                     Warning, "shadowed-form");
@@ -323,8 +319,8 @@ internal sealed partial class Server
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
-            if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name)
-                || Evaluator.IsOriginal(name) && GlobalNames.Contains(Evaluator.Unprefixed(name)) || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
+            if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
+                || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Any(o => o.Start <= use.Range.Start && use.Range.End <= o.End)) continue;
             // A pattern may be named by a type, or by a defpattern of any file, so what starts one is not judged.
             if (resolver.IsPatternHead(use.Range.Start)) continue;

@@ -26,8 +26,8 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
             throw Evaluator.BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env, wrong, label);
         }
 
-        Evaluator.RequireBindable(name);
-        CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal));
+        Evaluator.RequireBindable(name, env);
+        CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal), env);
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
         env.Define(name.Name,
@@ -36,7 +36,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         return Step.Value(name);
     }
 
-    private static void CheckPattern(List pattern, HashSet<string> names)
+    private static void CheckPattern(List pattern, HashSet<string> names, Environment env)
     {
         var index = -1;
         var marked = false;
@@ -54,7 +54,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
             }
             else if (parameter is List nested)
             {
-                CheckPattern(nested, names);
+                CheckPattern(nested, names, env);
             }
             else if (parameter is not Symbol { Package: null } symbol)
             {
@@ -67,7 +67,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
             }
             else
             {
-                Evaluator.RequireBindable(symbol);
+                Evaluator.RequireBindable(symbol, env);
             }
         }
     }

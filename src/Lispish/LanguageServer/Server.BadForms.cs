@@ -70,7 +70,8 @@ internal sealed partial class Server
             if (code is not List { IsEmpty: false } list || !list.Position.IsKnown
                 || resolver.HasData && resolver.IsData(index.Offset(list.Position)))
                 return;
-            var name = list.First is Symbol { Package: null } head ? head.Name : null;
+            var written = list.First is Symbol { Package: null } head ? head.Name : null;
+            var name = written is null ? null : Evaluator.Unprefixed(written);
             if (name is not null)
             {
                 if (name is "defn" or "defun" && !defined.Contains(name) && !required.Contains(name))
@@ -79,13 +80,13 @@ internal sealed partial class Server
                     return;
                 }
 
-                if (NotRun.Contains(name) || IsUserMacro(file, name)) return;
+                if (NotRun.Contains(name) || IsUserMacro(file, written!)) return;
                 if (name == "await" && cannotWait)
                     add(RangeOf(list),
                         "await can only be used in the body of define-async or async-lambda, not in a function written inside it",
                         Warning, "bad-form");
 
-                if (!defined.Contains(name) && SeverityOf("bad-form", Warning) is > 0 and var severity
+                if (!defined.Contains(written!) && SeverityOf("bad-form", Warning) is > 0 and var severity
                     && Evaluator.ShapeError(list, defined) is { } error)
                 {
                     findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
@@ -149,7 +150,7 @@ internal sealed partial class Server
     {
         foreach (var form in forms)
         {
-            if (form is not List { Count: > 1 } list || list.First is not Symbol { Package: null, Name: "require" }) continue;
+            if (form is not List { Count: > 1 } list || !Evaluator.Is(list.First, "require")) continue;
             var (target, byName) = list[1] switch
             {
                 StringValue s => (s.Value, false),
@@ -180,7 +181,7 @@ internal sealed partial class Server
 
         foreach (var form in forms)
         {
-            if (form is List { Count: 2 } load && load.First is Symbol { Package: null, Name: "load" }
+            if (form is List { Count: 2 } load && Evaluator.Is(load.First, "load")
                 && load[1] is StringValue path && Missing(file, path.Value, byName: false))
                 add(rangeOf(load[1]), $"load: there is no file {path.Value}", Warning, "module");
         }

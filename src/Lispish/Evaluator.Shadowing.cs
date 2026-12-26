@@ -20,6 +20,15 @@ public sealed partial class Evaluator
     internal static bool IsOriginal(string name) =>
         name.Length > 5 && name[4] == '/' && name.StartsWith(OriginalPrefix, StringComparison.Ordinal);
 
+    /// <summary>Whether nothing else may be called by a name: one of the reserved ones, or any that starts lisp/.</summary>
+    internal static bool IsReserved(string name) =>
+        name.StartsWith(OriginalPrefix, StringComparison.Ordinal) || ReservedNames.Contains(name);
+
+    /// <summary>What is said of binding such a name, in a line.</summary>
+    internal static string ReservedMessage(string name) => name.StartsWith(OriginalPrefix, StringComparison.Ordinal)
+        ? $"{name} is a reserved name: names that start {OriginalPrefix} are the language's own"
+        : $"{name} is a reserved name, so nothing else can be called it";
+
     /// <summary>A name without the lisp/ before it, if it has that.</summary>
     internal static string Unprefixed(string name) => IsOriginal(name) ? name[OriginalPrefix.Length..] : name;
 
@@ -28,18 +37,33 @@ public sealed partial class Evaluator
         code is Symbol { Package: null } symbol
         && (symbol.Name == reserved || IsOriginal(symbol.Name) && symbol.Name.AsSpan(5).SequenceEqual(reserved));
 
-    // The special form that the head of a list calls where it is written: null if it names none, or if something else
-    // that is bound to the name is called in place of it. "named" is the form of that name, whichever is called.
+    /// <summary>
+    /// What the head of a list calls where it is written: the special form, or null if it names none, or if something
+    /// else that is bound to the name is called in place of it.
+    /// </summary>
+    /// <param name="locals">
+    /// The names that whoever is reading the code knows to be bound around it, which are in no scope yet.
+    /// </param>
+    /// <param name="named">The form of that name, whichever is called.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal SpecialForm? ResolveForm(SExprBase head, Environment env, out SpecialForm? named)
+    internal SpecialForm? Meaning(SExprBase head, Environment env, IReadOnlySet<string>? locals, out SpecialForm? named)
     {
         var symbol = head as Symbol;
         named = symbol is { Package: null } ? _forms.Find(symbol) : null;
-        // Until something has been bound to its name, there is nothing that could be called instead.
-        return named is null || named.Form is { MayBeShadowed: false } || !IsShadowed(named, symbol!, env) ? named : null;
+        if (named is null) return null;
+        if (named.Form is not { Reserved: true } && locals is not null && IsHiddenBy(symbol!, locals)) return null;
+        // Until something has been bound to the name of one of the language's forms, there is nothing that could be
+        // called instead.
+        if (named.Form is { } own && (own.Reserved || !_boundForms.Has(symbol!.FormId))) return named;
+        return IsShadowed(named, symbol!, env) ? null : named;
     }
 
-    internal SpecialForm? ResolveForm(SExprBase head, Environment env) => ResolveForm(head, env, out _);
+    internal SpecialForm? Meaning(SExprBase head, Environment env, IReadOnlySet<string>? locals = null) =>
+        Meaning(head, env, locals, out _);
+
+    // A name written in a template means what it did there, whatever is bound around it now.
+    private static bool IsHiddenBy(Symbol head, IReadOnlySet<string> locals) =>
+        head.Home is null && locals.Contains(head.Name);
 
     // A name written in a template means what it did where the macro was written. The code of the libraries was not
     // written with a host's forms in view, so never calls one.
@@ -49,16 +73,10 @@ public sealed partial class Evaluator
         return !IsOriginal(head.Name) && (head.Home ?? env).TryLookup(head, out _);
     }
 
-    // Told of each binding, so that a form's name is looked up only once something has been bound to it.
-    internal static void NoteBinding(string name)
-    {
-        if (CoreForms?.Find(name)?.Form is { Reserved: false, MayBeShadowed: false } form) form.MayBeShadowed = true;
-    }
-
     /// <summary>Raises the error for binding a name that is the language's.</summary>
     internal static void RequireUnreserved(string name, SourcePosition at)
     {
-        if (IsOriginal(name) || ReservedNames.Contains(name)) throw ReservedName(name, at);
+        if (IsReserved(name)) throw ReservedName(name, at);
     }
 
     // The same for set!, which may run many times over, so is answered from what the symbol remembers.
@@ -72,9 +90,7 @@ public sealed partial class Evaluator
     {
         var original = IsOriginal(name);
         var bare = Unprefixed(name);
-        return new EvalException(original
-            ? $"{name} is a reserved name: names that start {OriginalPrefix} are the language's own"
-            : $"{name} is a reserved name, so nothing else can be called it", at)
+        return new EvalException(ReservedMessage(name), at)
         {
             Explain = _ => new Diagnostic("Reserved name")
             {

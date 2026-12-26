@@ -132,4 +132,46 @@ public class ShadowingTests
         var found = new Completer(evaluator).Complete(source.Remove(cursor, 1), cursor);
         Assert.Equal(bound, found.Items.Contains("abc"));
     }
+
+    // Each way that a name is bound has to say so, or a list that starts with it would still be taken for the form. Each
+    // evaluator hears only of its own, so another's having heard does not hide a way that was missed.
+    [Theory]
+    [InlineData("((lambda (new) (new 1)) (lambda (x) 'mine))")]
+    [InlineData("(define (f new) (new 1)) (f (lambda (x) 'mine))")]
+    [InlineData("(define (f &optional new) (new 1)) (f (lambda (x) 'mine))")]
+    [InlineData("(define (f &key new) (new 1)) (f :new (lambda (x) 'mine))")]
+    [InlineData("(define (f & new) ((lambda () (new 1)))) (define (g new) (new 1)) (g (lambda (x) 'mine))")]
+    [InlineData("(defmacro m (new) `(,new 1)) (m (lambda (x) 'mine))")]
+    [InlineData("(define-async (f new) (new 1)) (.Result (f (lambda (x) 'mine)))")]
+    [InlineData("((=> new (new 1)) (lambda (x) 'mine))")]
+    [InlineData("(defgeneric g (let)) (defmethod g (let) (let 1)) (g (lambda (x) 'mine))")]
+    [InlineData("(defprotocol P (p (me let))) (defrecord r (a)) (extend r P (p (me let) (let 1))) (p (r 1) (lambda (x) 'mine))")]
+    [InlineData("(defclass C (method M (this (new System.Object)) System.Object (new 1))) (.M (new C) (lambda (x) 'mine))")]
+    [InlineData("(let (new (lambda (x) 'mine)) (new 1))")]
+    [InlineData("(match (list (lambda (x) 'mine)) (list new) (new 1))")]
+    [InlineData("(define (new x) 'mine) (new 1)")]
+    public void EveryWayOfBindingIsHeardOf(string source) => Assert.Equal("mine", Eval(source));
+
+    // What was found in code is found again once a form's name has been bound, as it may no longer be the form.
+    [Fact]
+    public void WhatAnAsyncFunctionWaitsForIsReadAgain()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(define-async (f) (identity (lazy-seq (await (System.Threading.Tasks.Task:FromResult 7)))))");
+        Assert.Throws<EvalException>(() => evaluator.EvalAll("(first (.Result (f)))"));
+        evaluator.EvalAll("(define (lazy-seq x) x)");
+        Assert.Equal("7", evaluator.EvalAll("(.Result (f))").ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(define (col x) (* x 10))", "(col :a)", "#(10 20)")]
+    [InlineData("(define (lit x) (* x 10))", "(lit :a)", "#(10 20)")]
+    [InlineData("(define (desc x) (* x 10))", "(desc :a)", "#(10 20)")]
+    [InlineData("", "(+ (lisp/lit 1) (lisp/col \"a\"))", "#(2 3)")]
+    public void AColumnWordIsTheProgramsOwnWhereItDefinesOne(string define, string expression, string expected) =>
+        Assert.Equal(expected, Eval($"""
+            (require lispish.frames :as f)
+            {define}
+            (f/column (f/with (f/columns :a (list 1 2)) :b {expression}) :b)
+            """));
 }

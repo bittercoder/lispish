@@ -174,7 +174,7 @@ public sealed partial class Evaluator
 
     // What may take the arguments of a call, and how many items come before them: one of these, or for a .NET member,
     // each of those with its name.
-    private static (string Called, int Skip, IEnumerable<Parameters> Takes)? Called(
+    private (string Called, int Skip, IEnumerable<Parameters> Takes)? Called(
         List call, Environment env, MethodTarget? target = null)
     {
         if (call.First is not Symbol head) return null;
@@ -197,15 +197,13 @@ public sealed partial class Evaluator
         return ParametersOf(head, env) is { } takes ? (head.ToSyntax(), 1, [takes]) : null;
     }
 
-    private static bool CallsNew(SExprBase head, Environment env) =>
-        head is Symbol symbol && Is(symbol, "new")
-        && (IsOriginal(symbol.Name) || !(symbol.Home ?? env).TryLookup(symbol.Name, out _));
+    private bool CallsNew(SExprBase head, Environment env) => Meaning(head, env)?.Form?.Name == "new";
 
     private static Type? TypeNamedBy(SExprBase code, Environment env) =>
         code is Symbol name && DotNet.TryFindType(ExpandTypeName(name.ToSyntax(), name, env), out var type) ? type : null;
 
     // The type of what a member is called on, where that is known without evaluating anything.
-    private static Type? TypeOfTarget(SExprBase code, Environment env) => code switch
+    private Type? TypeOfTarget(SExprBase code, Environment env) => code switch
     {
         StringValue => typeof(string),
         Symbol name when env.TryLookup(name, out var value) => value switch
@@ -234,7 +232,7 @@ public sealed partial class Evaluator
     }
 
     // A name that was written in a call as if to say which parameter a value is for.
-    private static Diagnostic? ExplainParameterName(
+    private Diagnostic? ExplainParameterName(
         string name, Environment env, SourcePosition at, MethodTarget? target)
     {
         if (EnclosingForms(at) is not [var call, ..] || Called(call, env, target) is not var (called, skip, all)) return null;

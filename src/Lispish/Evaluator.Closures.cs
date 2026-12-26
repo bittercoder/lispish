@@ -55,7 +55,7 @@ public sealed partial class Evaluator
                 throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
                 throw DuplicateParameter($"Duplicate parameter: {symbol.Name}", symbol, parameters);
-            RequireBindable(symbol);
+            RequireBindable(symbol, env);
             names.Add(symbol.Name);
             defaults.Add(fallback);
             if (section == Section.Optional) optional++;

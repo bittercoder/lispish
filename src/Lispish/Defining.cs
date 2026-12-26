@@ -14,7 +14,7 @@ internal static class Defining
         _ => null
     };
 
-    private static bool IsLambda(string head) => head is "lambda" or "fn" or "async-lambda";
+    private static bool IsLambda(string head) => Evaluator.Unprefixed(head) is "lambda" or "fn" or "async-lambda";
 
     /// <summary>What a parsed form defines. A name may be something else, where the form is written wrongly.</summary>
     public static IReadOnlyList<(SExprBase Name, DefinitionKind Kind)> In(List form, FormsInText forms)
@@ -25,7 +25,7 @@ internal static class Defining
         var second = form.ElementAt(1);
         var makesFunction = second is List
             || form.Count > 2 && form.ElementAt(2) is List { IsEmpty: false, First: Symbol lambda } && IsLambda(lambda.Name);
-        if (ByHead(head.Name, makesFunction) is { } kind)
+        if (ByHead(Evaluator.Unprefixed(head.Name), makesFunction) is { } kind)
             return [(second is List { Count: > 0 } list ? list.First : second, kind)];
         if (forms.Find(head.Name)?.Described is not { } shape) return [];
         var found = new List<(SExprBase, DefinitionKind)>();
@@ -57,7 +57,7 @@ internal static class Defining
         var makesFunction = second.Kind == NodeKind.List
             || form.Children is [_, _, { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } lambda, ..] }, ..]
             && IsLambda(Word(lambda));
-        if (ByHead(Word(head), makesFunction) is { } kind)
+        if (ByHead(Evaluator.Unprefixed(Word(head)), makesFunction) is { } kind)
         {
             var named = second.Kind == NodeKind.List ? second.Children.FirstOrDefault() : second;
             return named is { Kind: NodeKind.Atom } ? [(named, kind)] : [];
