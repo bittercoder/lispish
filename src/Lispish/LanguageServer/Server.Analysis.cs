@@ -74,12 +74,18 @@ internal sealed partial class Server
         FindOpaque(file, text, syntax.Top, opaque);
 
         var seen = new HashSet<(TextRange, string, string)>();
-        void Add(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null)
+        void Add(TextRange range, string message, int severity, string code, bool unnecessary = false,
+            Advice? advice = null, Diagnostic? whole = null)
         {
             if (!seen.Add((range, message, code)) || SeverityOf(code, severity) is not (> 0 and var shown)) return;
+            var related = whole?.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
+            {
+                var start = index.Offset(l.At);
+                return (new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1), l.Text!);
+            });
             result.Add(new Finding(range, shown, code, message)
             {
-                Hint = advice?.Hint, Fixes = advice is null ? [] : [.. advice.Fixes(text, range)]
+                Whole = whole, Related = [.. related ?? []], Hint = advice?.Hint, Fixes = advice is null ? [] : [.. advice.Fixes(text, range)]
             });
         }
 
@@ -133,7 +139,8 @@ internal sealed partial class Server
         var opaque = new List<TextRange>();
         FindOpaque(file, expansion.Text, syntax.Top, opaque);
 
-        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null)
+        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false,
+            Advice? advice = null, Diagnostic? whole = null)
         {
             if (unnecessary || range.End <= range.Start || range.End > expansion.Map.Length) return;
             var start = expansion.Map[range.Start];
@@ -254,8 +261,9 @@ internal sealed partial class Server
         if (asyncNames.Count > 0) Check(syntax.Top);
     }
 
+    // Whole is all there is to say, where a terminal can show more than the message.
     private delegate void Report(TextRange range, string message, int severity, string code, bool unnecessary = false,
-        Advice? advice = null);
+        Advice? advice = null, Diagnostic? whole = null);
 
     private void FindOpaque(FileInfo file, string text, List<Node> nodes, List<TextRange> found)
     {
@@ -437,6 +445,21 @@ internal sealed partial class Server
         SymbolResolver resolver, List<TextRange> opaque, Report add)
     {
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
+        IReadOnlyList<SExprBase>? parsed = null; // for what running would say, made where a count is first wrong
+        List? ListAt(int offset)
+        {
+            var at = new TextIndex(text);
+            var pending = new Stack<SExprBase>(parsed ??= SourceStore.Parse(text));
+            while (pending.TryPop(out var code))
+                if (code is List { IsEmpty: false } list)
+                {
+                    if (list.Position.IsKnown && at.Offset(list.Position) == offset) return list;
+                    foreach (var item in list) pending.Push(item);
+                }
+
+            return null;
+        }
+
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } signatures) continue;
@@ -448,8 +471,16 @@ internal sealed partial class Server
             // A name defined more than once may have been given any of its definitions by the time a call runs.
             var wanted = signatures.Select(Wanted).Distinct().ToList();
             var all = wanted.Count == 1 ? wanted[0] : string.Join(", ", wanted[..^1]) + " or " + wanted[^1];
+
+            // What running says can be told where this file holds the one definition there is.
+            Diagnostic? whole = null;
+            if (!use.IsLocal && (_crossFile.OriginOf(file, use.Name) is not { } origin || origin.File.Uri == file.Uri)
+                && file.Definitions.Where(d => d.Name == use.Name).ToList() is [var definition]
+                && ListAt(call.Start) is { } called && ListAt(definition.Start) is { } defining)
+                whole = Evaluator.ArityDiagnostic(called, defining);
             add(new TextRange(call.Start, call.End),
-                $"'{use.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
+                $"'{use.Name}' takes {all} argument{Plural(all)} but is given {given}", Warning, "wrong-arity",
+                whole: whole);
         }
 
         // The functions of the core library.
@@ -465,7 +496,8 @@ internal sealed partial class Server
             if (ArgumentsOf(text[call.Start..call.End]) is not { } given || given >= required && given <= most) continue;
             var all = most == int.MaxValue ? $"at least {required}" : required == most ? $"{required}" : $"{required} to {most}";
             add(new TextRange(call.Start, call.End),
-                $"'{use.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
+                $"'{use.Name}' takes {all} argument{Plural(all)} but is given {given}", Warning, "wrong-arity",
+                whole: ListAt(call.Start) is { } called ? Evaluator.CoreArityDiagnostic(called, use.Name) : null);
         }
 
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))
@@ -475,7 +507,7 @@ internal sealed partial class Server
             var wanted = member.Signatures.Select(Wanted).Distinct().ToList();
             var all = wanted.Count == 1 ? wanted[0] : string.Join(", ", wanted[..^1]) + " or " + wanted[^1];
             add(new TextRange(member.Call.Start, member.Call.End),
-                $"'{member.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
+                $"'{member.Name}' takes {all} argument{Plural(all)} but is given {given}", Warning, "wrong-arity");
         }
     }
 
@@ -489,6 +521,9 @@ internal sealed partial class Server
             || required.Any(r => r.Alias is { } alias && word.StartsWith(alias + "/", StringComparison.Ordinal)));
     }
 
+    // "1 argument" and "at least 1 argument", but "0 arguments" and "1 to 2 arguments".
+    private static string Plural(string count) => count is "1" or "at least 1" ? "" : "s";
+
     private static int? ArgumentsOf(string call)
     {
         try
@@ -501,16 +536,33 @@ internal sealed partial class Server
         }
     }
 
+    // How few and how many arguments a list of parameters takes: what follows &optional may be left out, and after
+    // &key or a rest marker there is no most.
+    private static (int Required, int Most) Taken(List<string> parameters)
+    {
+        int required = 0, optional = 0;
+        var mayBeLeftOut = false;
+        foreach (var parameter in parameters)
+        {
+            if (parameter == "&optional") mayBeLeftOut = true;
+            else if (parameter.StartsWith('&')) return (required, int.MaxValue);
+            else if (mayBeLeftOut) optional++;
+            else required++;
+        }
+
+        return (required, required + optional);
+    }
+
     private static bool Accepts(List<string> parameters, int given)
     {
-        var fixedCount = parameters.Count(p => !p.StartsWith('&'));
-        return given >= fixedCount && (given <= fixedCount || parameters.Any(p => p.StartsWith('&')));
+        var (required, most) = Taken(parameters);
+        return given >= required && given <= most;
     }
 
     private static string Wanted(List<string> parameters)
     {
-        var fixedCount = parameters.Count(p => !p.StartsWith('&'));
-        return parameters.Any(p => p.StartsWith('&')) ? $"at least {fixedCount}" : $"{fixedCount}";
+        var (required, most) = Taken(parameters);
+        return most == int.MaxValue ? $"at least {required}" : required == most ? $"{required}" : $"{required} to {most}";
     }
 
     // The record that a predicate (name?) or an accessor (name-field) belongs to, in the same file, each taking one argument.
@@ -547,7 +599,7 @@ internal sealed partial class Server
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
-            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "defgeneric" or "defrecord" or "defmacro") || d is { Form: "define", SymbolKind: not 12 })) return null;
+            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "define-async" or "defgeneric" or "defrecord" or "defmacro") || d is { Form: "define", SymbolKind: not 12 })) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
             var found = new List<List<string>>();
             foreach (var definition in named)

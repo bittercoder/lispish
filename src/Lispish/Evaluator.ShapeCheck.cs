@@ -72,6 +72,67 @@ public sealed partial class Evaluator
         return env;
     }
 
+    /// <summary>
+    /// What running a call with this many arguments says, where what it calls is defined by a form that is written out;
+    /// null if the form is not one that can be told from. Nothing is defined or run.
+    /// </summary>
+    internal Diagnostic? ArityDiagnostic(List call, List definition)
+    {
+        if (definition is not { Count: >= 3, First: Symbol { Name: var kind } }) return null;
+        var (given, at) = (call.Count - 1, call.Position);
+
+        ClosureValue Function(string name, List parameters, List body) =>
+            MakeClosure(name, parameters, body, _global, definition.Position) with { DefinedAt = parameters.Position };
+
+        try
+        {
+            var error = (Unprefixed(kind), definition[1], definition[2]) switch
+            {
+                ("define" or "define-async", List { First: Symbol name } signature, _) => WrongArity(
+                    Function(name.Name, signature.Rest, definition.Rest.Rest) with { DefinedAt = signature.Position },
+                    given, at, call),
+                ("define", Symbol name, List { Count: >= 3, First: Symbol { Name: "lambda" } } lambda)
+                    when lambda[1] is List parameters =>
+                    WrongArity(Function(name.Name, parameters, lambda.Rest.Rest), given, at, call),
+                ("defmacro", Symbol name, List parameters) => WrongArity(
+                    new MacroValue(name.Name, parameters, [], _global) { DefinedAt = parameters.Position },
+                    given, at, call),
+                ("defrecord", Symbol name, List fields) when fields.All(f => f is Symbol) => WrongArity(
+                    new RecordType(name.Name, [.. fields.Select(f => ((Symbol)f).Name)], this), given,
+                    definition.Position),
+                ("defgeneric", Symbol name, List parameters) => WrongArity(
+                    new GenericFunction(name.Name, parameters.Count)
+                        { Parameters = parameters, DefinedAt = definition.Position },
+                    given, at),
+                _ => null
+            };
+            return error is null ? null : Placed(error.Diagnostic, at);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The same, for a function of the core library, by its name.</summary>
+    internal Diagnostic? CoreArityDiagnostic(List call, string name)
+    {
+        if (!_core.TryLookup(name, out var value)) return null;
+        var error = value switch
+        {
+            ClosureValue closure => WrongArity(closure, call.Count - 1, call.Position, call),
+            GenericFunction generic => WrongArity(generic, call.Count - 1, call.Position),
+            _ => null
+        };
+        return error is null ? null : Placed(error.Diagnostic, call.Position);
+    }
+
+    // Some are placed where they are thrown from, which these are not.
+    private static Diagnostic Placed(Diagnostic diagnostic, SourcePosition call) =>
+        diagnostic.Primary is { At.IsKnown: false } primary
+            ? diagnostic with { Primary = primary with { At = call } }
+            : diagnostic;
+
     // What (define (name parameter...) body...) would refuse of the function it makes.
     internal static void CheckSignature(List form, Environment env)
     {

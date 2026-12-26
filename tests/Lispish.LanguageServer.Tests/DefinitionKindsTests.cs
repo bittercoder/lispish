@@ -86,7 +86,7 @@ public class DefinitionKindsTests
         const string defs = "(defmacro twice (form) (list 'do form form))\n(defmacro all (first & more) first)\n";
         Assert.Empty(Arity(defs + "(twice (print 1))\n(all 1)\n(all 1 2 3)"));
         Assert.Equal("'twice' takes 1 argument but is given 2", Assert.Single(Arity(defs + "(twice 1 2)")));
-        Assert.Equal("'all' takes at least 1 arguments but is given 0", Assert.Single(Arity(defs + "(all)")));
+        Assert.Equal("'all' takes at least 1 argument but is given 0", Assert.Single(Arity(defs + "(all)")));
     }
 
     [Fact]

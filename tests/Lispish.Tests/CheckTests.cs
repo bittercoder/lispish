@@ -75,7 +75,8 @@ public sealed class CheckTests : IDisposable
 
         Assert.Equal(1, code);
         Assert.Equal("Checked 2 files: 1 error, 2 warnings.", output);
-        Assert.Contains("warning: 'area' takes 2 arguments but is given 1\n", problems);
+        Assert.Contains("warning: Wrong number of arguments\n", problems);
+        Assert.Contains("area is defined here", problems);
         Assert.Contains("app.lsp:2:1", problems);
         Assert.Contains("warning: 'aera' is not defined", problems);
         Assert.Contains("Did you mean area?", problems);

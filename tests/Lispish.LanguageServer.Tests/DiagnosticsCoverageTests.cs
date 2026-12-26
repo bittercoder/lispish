@@ -62,6 +62,21 @@ public class DiagnosticsCoverageTests
     [InlineData("(require lispish.frames :refer (agg))\n(define (g t) (-> t (agg :n (count))))")]
     public void AnArgumentIsCountedAsItIsRead(string text) => Assert.Empty(Of(text, "wrong-arity"));
 
+    [Theory]
+    [InlineData("(define (g a &optional b) a)\n(g 1)\n(g 1 2)")]
+    [InlineData("(define (g a &optional (b 2)) a)\n(g 1)")]
+    [InlineData("(defmacro m (a &optional b) a)\n(m 1)")]
+    [InlineData("(define (g a &key b) a)\n(g 1)\n(g 1 :b 2)")]
+    public void WhatMayBeLeftOutIsNotAskedFor(string text) => Assert.Empty(Of(text, "wrong-arity"));
+
+    [Theory]
+    [InlineData("(define (g a &optional b) a)\n(g)", "'g' takes 1 to 2 arguments but is given 0")]
+    [InlineData("(define (g a &optional b) a)\n(g 1 2 3)", "'g' takes 1 to 2 arguments but is given 3")]
+    [InlineData("(define (g a &key b) a)\n(g)", "'g' takes at least 1 argument but is given 0")]
+    [InlineData("(define-async (g a) a)\n(define-async (f) (await (g)))", "'g' takes 1 argument but is given 0")]
+    public void ACountOutsideWhatIsTakenIsReported(string text, string message) =>
+        Assert.Equal(message, (string?)Assert.Single(Of(text, "wrong-arity"))["message"]);
+
     // ---- import
 
     [Fact]

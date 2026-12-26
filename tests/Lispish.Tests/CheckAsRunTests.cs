@@ -60,6 +60,31 @@ public sealed class CheckAsRunTests
         Assert.True(differences.Count == 0, string.Join("\n", differences));
     }
 
+    [Theory]
+    [InlineData("(define (g a) a)\n(g 1 2)")]
+    [InlineData("(define g (lambda (a) a))\n(g)")]
+    [InlineData("(define (g a &optional b) a)\n(g)")]
+    [InlineData("(define (g a & more) a)\n(g)")]
+    [InlineData("(defmacro m (a) a)\n(m)")]
+    [InlineData("(defrecord p (x y))\n(p 1)")]
+    [InlineData("(defgeneric m (a))\n(m 1 2)")]
+    [InlineData("(first 1 2)")]
+    [InlineData("(count)")]
+    public async Task A_wrong_count_is_shown_as_running_shows_it(string source)
+    {
+        var server = Server.ForCheck(() => new Evaluator());
+        var found = Assert.Single(server.CheckText("file:///check.lsp", source), f => f.Code == "wrong-arity").Whole;
+        var ran = await Run(source);
+
+        Assert.NotNull(found);
+        Assert.Equal(Told(ran!), Told(found!));
+    }
+
+    // What a diagnostic says, leaving out which text its places are in.
+    private static string Told(Diagnostic d) =>
+        $"{d.Title}; {d.Primary?.Text}; {string.Join(", ", d.Secondary.Select(l => $"{l.At.Line}:{l.At.Column} {l.Text}"))}; "
+        + $"{d.ExpectedIntro} {d.Expected}";
+
     private static async Task<Diagnostic?> Run(string source)
     {
         try
