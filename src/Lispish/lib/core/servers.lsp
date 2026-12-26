@@ -130,7 +130,7 @@
       (%unknown-word (first clause) "Unknown clause" (str "defserver: unknown clause " kind)
                      (str "defserver has no " kind " clause") %server-kinds "clauses"))
     (cond (equals kind "init")
-          (unless (and (> (count clause) 1) (list? (%binding-list (second clause)))) (%server-misshapen clause kind))
+          (unless (and (> (count clause) 1) (list? (%binding-list (second clause) "defserver"))) (%server-misshapen clause kind))
           (equals kind "terminate")
           (do (when (some (fn [form] (equals form :when)) (take 2 (drop 2 clause)))
                 (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"

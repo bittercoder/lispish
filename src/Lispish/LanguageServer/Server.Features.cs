@@ -187,7 +187,7 @@ internal sealed partial class Server
         var origin = starts is not null && starts.Name != name && AliasNamed(uri, text, starts.Name) is not null
             ? null
             : OriginAt(uri, start);
-        var markdown = IsRemovedAt(text, start, name)
+        var markdown = Evaluator.RemovedAt(text, start)(name)
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
                 : Describe(text, origin, name, FormsFor(uri))?.Markdown;

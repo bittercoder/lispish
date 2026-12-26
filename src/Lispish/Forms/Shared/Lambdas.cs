@@ -7,9 +7,10 @@ internal static class Lambdas
     internal static SExprBase Make(List list, Environment env)
     {
         var form = ((Symbol)list.First).Name;
-        if (list.Count < 3 || BindingList.Of(list[1], form) is not { } parameters)
+        var parameters = list.Count >= 2 ? BindingList.Of(list[1], form) : null;
+        if (list.Count < 3 || parameters is null)
         {
-            var notParameters = list.Count >= 2 && BindingList.Of(list[1]) is null;
+            var notParameters = list.Count >= 2 && parameters is null;
             // lambda is left to code that keeps the old forms, whose parameters are written in a list.
             var written = form.StartsWith("fn", StringComparison.Ordinal) ? "vector" : "list";
             throw Evaluator.BadForm($"{form} expects ({form} [parameter...] body...)", list, env,

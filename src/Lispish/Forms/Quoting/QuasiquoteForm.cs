@@ -34,8 +34,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
                 symbol.WithHome(_home) with { Position = Placed(symbol.Position) },
             List { IsEmpty: false } list => FillList(list, depth),
             // () as the template has it is written where the call is, as a list with items is.
-            List { Position.HasLocation: true } empty when Evaluator.ExpandingAt is not null =>
-                empty with { Position = Placed(empty.Position) },
+            List { IsEmpty: true, Position.HasLocation: true } empty => Build([], Placed(empty.Position)),
             VectorValue vector => FillVector(vector, depth),
             SetValue set => FillSet(set, depth),
             MapValue map => FillMap(map, depth),
@@ -74,9 +73,6 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             }
 
             var built = Build(items, Placed(list.Position));
-            // A list that ,@ left empty is still one that the template wrote.
-            if (built.IsEmpty && Evaluator.ExpandingAt is not null)
-                return new List { Position = Placed(list.Position) };
             // Whether what follows the head is the template's own, and not what it unquotes.
             var literal = list.Count > 1 && (list[1] is not List { IsEmpty: false } part || Marker(part) is null);
             if (depth != 1 || evaluator.ResolvePath(built, list.Position, literal, env) is var resolved && ReferenceEquals(resolved, built))
@@ -158,7 +154,8 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
 
         private static List Build(IReadOnlyList<SExprBase> items, SourcePosition at)
         {
-            if (items.Count == 0) return List.Empty;
+            // In a macro, an empty list is written where the call is, though ,@ is what left it empty.
+            if (items.Count == 0) return Evaluator.ExpandingAt is null ? List.Empty : new List { Position = at };
             var rest = List.Empty;
             for (var i = items.Count - 1; i > 0; i--) rest = List.Cons(items[i], rest);
             return List.Cons(items[0], rest, at);

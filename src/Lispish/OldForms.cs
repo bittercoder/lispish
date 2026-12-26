@@ -20,11 +20,6 @@ internal static class OldForms
     /// </summary>
     public static bool AreRefused(SourcePosition at) => at.HasLocation && !at.KeepsOldForms;
 
-    private const string OldForm = "Old form", ListForVector = "List where a vector goes";
-
-    /// <summary>Whether an error is one of these.</summary>
-    public static bool IsRefusal(EvalException error) => error.Diagnostic.Title is OldForm or ListForVector;
-
     /// <summary>Refuses a form that starts with one of the old names.</summary>
     public static void RefuseHead(List form)
     {
@@ -45,10 +40,11 @@ internal static class OldForms
         };
         return new EvalException($"{head.Name}: write {written} instead, as in {shape}", head.Position)
         {
+            OldFormRefusal = true,
             Explain = _ =>
             {
                 var fix = FixFor(form, name, written, function);
-                return new Diagnostic(OldForm)
+                return new Diagnostic("Old form")
                 {
                     Primary = new Label(default, $"this is written {written}"),
                     Hint = fix is null ? $"Write it as {shape}." : "Write it as:",
@@ -88,23 +84,27 @@ internal static class OldForms
         return FixEdits.Rewrite(form.Position, form, new List(items), title, Confidence.Certain);
     }
 
+    /// <summary>Whether each item is a name and its value in a list of their own, as in ((x 1) (y 2)).</summary>
+    public static bool ArePairs(List list) =>
+        !list.IsEmpty && list.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null });
+
     /// <summary>The error for a list where names are bound.</summary>
     /// <param name="form">What the form that binds them is called, or null where that is not known.</param>
     public static EvalException ListOfNames(List list, string? form)
     {
         // let and using as Scheme writes them, with each name and its value in a list of their own.
-        var paired = form is "let" or "lisp/let" or "using" or "lisp/using" && !list.IsEmpty
-            && list.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null });
+        var paired = form is "let" or "lisp/let" or "using" or "lisp/using" && ArePairs(list);
         var items = paired ? list.SelectMany(pair => (List)pair).ToArray() : list.ToArray();
         var vector = VectorValue.Of(items);
         var says = $"{(form is null ? "N" : form + ": n")}ames are bound in a vector, not the list {list.ToSyntax()}";
         return new EvalException(says, list.Position)
         {
+            // Not for pairs, as what reads code cannot tell the names in such a list.
+            OldFormRefusal = !paired,
             Explain = _ =>
             {
                 var fix = FixEdits.Rewrite(list.Position, list, vector, "Write it as a vector", Confidence.Certain);
-                // A title of its own, as what reads code cannot tell the names in such a list.
-                return new Diagnostic(paired ? $"{form} takes names and values in one vector" : ListForVector)
+                return new Diagnostic(paired ? $"{form} takes names and values in one vector" : "List where a vector goes")
                 {
                     Primary = new Label(default, paired
                         ? "each name and its value are in a list of their own"

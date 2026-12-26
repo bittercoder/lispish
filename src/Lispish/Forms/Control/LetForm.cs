@@ -104,9 +104,7 @@ internal sealed class LetForm() : WaitingForm("let")
     // (let ((x 1) (y 2)) ...), with each name and its value in a list, as Scheme and Common Lisp write them.
     private static Diagnostic? ExplainPairs(List form)
     {
-        if (BindingList.Of(form.Rest.First) is not { } bindings
-            || !bindings.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null }))
-            return null;
+        if (BindingList.Items(form.Rest.First) is not { } bindings || !OldForms.ArePairs(bindings)) return null;
 
         var flat = VectorValue.Of(bindings.SelectMany(pair => (List)pair));
         var corrected = new List([.. form.Select((item, i) => i == 1 ? flat : item)]);

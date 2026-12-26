@@ -82,6 +82,14 @@ public class RefusedOldFormTests
         Assert.Equal(corrected, Fixed(source));
     }
 
+    // As `lispish check` words them, which names the form that was written and not what it expands to.
+    [Theory]
+    [InlineData("(def c (chan 1)) (select ((>! c 1) (v) v))", "select")]
+    [InlineData("(defpattern pos (n) n)", "defpattern")]
+    [InlineData("(defserver s (init () 0))", "defserver")]
+    public void TheErrorOfALibraryMacroNamesIt(string source, string form) =>
+        Assert.StartsWith($"{form}: names are bound in a vector", Fails(source).Message);
+
     [Theory]
     [InlineData("(let ((x 1) (y 2)) x)", "let", "(let [x 1 y 2] x)")]
     [InlineData("(using ((r (new System.IO.MemoryStream))) r)", "using", "(using [r (new System.IO.MemoryStream)] r)")]

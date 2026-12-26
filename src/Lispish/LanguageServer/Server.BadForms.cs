@@ -39,7 +39,7 @@ internal sealed partial class Server
             findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
             // What is in a form of the wrong shape may not be what it looks to be, so nothing more is said of it. An old
             // one means what it did, so what is in it is still looked at.
-            if (hides && !OldForms.IsRefusal(found)) Hide(RangeOf(list));
+            if (hides && !found.OldFormRefusal) Hide(RangeOf(list));
             return true;
         }
 

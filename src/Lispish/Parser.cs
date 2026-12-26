@@ -323,13 +323,12 @@ public static partial class Parser
             }
         }
 
-        private readonly ParseException HashCharacter()
+        private ParseException HashCharacter()
         {
-            var end = _pos + 2;
-            if (end < _text.Length) end++;
-            while (end < _text.Length && !IsDelimiter(_text[end])) end++;
-            var written = _text[_pos..end];
-            return new ParseException($"{written} is written {written[1..]}", _line, _column);
+            var (start, line, column) = (_pos, _line, _column);
+            ReadCharacter(prefix: 2);
+            var written = _text[start.._pos];
+            return new ParseException($"{written} is written {written[1..]}", line, column);
         }
 
         private readonly ParseException HashParenthesis() =>

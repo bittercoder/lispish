@@ -24,6 +24,8 @@
 
 (defmacro defpattern [name params & body]
   "Defines a pattern for match: the body is given the parts of the pattern, and gives the pattern that it stands for."
+  ; The fn that is made of these would name itself in the error.
+  (%binding-list params "defpattern")
   `(do (%pattern-check-name ~(str name))
      (put! %pattern-expanders ~(str name) (fn ~params ~@body))
      '~name))

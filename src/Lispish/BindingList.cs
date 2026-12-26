@@ -26,6 +26,14 @@ internal static class BindingList
         _ => null
     };
 
+    // A vector of the items of a list, which is kept as what the vector stands for.
+    public static VectorValue Vector(List items, SourcePosition at)
+    {
+        var vector = VectorValue.Of(items) with { Position = at };
+        OfVectors.Add(vector, items);
+        return vector;
+    }
+
     // The items of a part that is made of parts, which may be written as a vector where it binds names.
     public static List? Group(FormPart part, SExprBase code) =>
         part.Parts is null ? null : part.IsBindingList ? Items(code) : code as List;
@@ -49,13 +57,6 @@ internal static class BindingList
         }
 
         return changed ? Build(items, written.Position) : written;
-    }
-
-    // Deep, where the form is binding.
-    public static SExprBase DeepOf(SExprBase code, string form)
-    {
-        if (code is List list && !list.IsEmpty) foreach (var item in list) if (item is List) Of(item, form);
-        return Deep(code);
     }
 
     // A macro's parameters, or a group within them, as code to suggest. Every list there takes an argument apart, so it

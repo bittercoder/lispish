@@ -54,13 +54,7 @@ internal static class FixEdits
     public static Fix? Rewrite(
         SourcePosition at, SExprBase written, SExprBase corrected, string title, Confidence confidence)
     {
-        if (SourceStore.TextFrom(at) is not var (source, start) || !SourceReading.TakesFixes(source, start)
-            || Parser.EndOfExpression(source, start) is not { } end)
-            return null;
-
-        var form = source.Text[start..end];
-        var reader = SourceReading.At(source, start);
-        if (Read(form, reader) is not { } read || read.ToSyntax() != written.ToSyntax()) return null;
+        if (WrittenAt(at, written) is not var (source, start, form, reader, read)) return null;
 
         var wanted = corrected.ToSyntax();
         var changes = new System.Collections.Generic.List<(int At, int Length, string Text)>();
@@ -71,10 +65,7 @@ internal static class FixEdits
             changes = [(0, form.Length, corrected.ToSyntax())];
         }
 
-        return new Fix(
-            title,
-            [.. changes.Select(c => new Edit(PositionOf(at, source.Text, start + c.At), c.Length, c.Text))],
-            confidence);
+        return Made(at, source, start, changes, title, confidence);
     }
 
     /// <summary>
@@ -83,13 +74,7 @@ internal static class FixEdits
     /// </summary>
     public static Fix? Signature(List form, string head, List signature, string title)
     {
-        if (SourceStore.TextFrom(form.Position) is not var (source, start) || !SourceReading.TakesFixes(source, start)
-            || Parser.EndOfExpression(source, start) is not { } end)
-            return null;
-
-        var text = source.Text[start..end];
-        var reader = SourceReading.At(source, start);
-        if (Read(text, reader) is not List read || read.ToSyntax() != form.ToSyntax()) return null;
+        if (WrittenAt(form.Position, form) is not (var source, var start, var text, var reader, List read)) return null;
         var written = (List)read.Rest.First;
         if (Where(reader, text, read.First) is not var (headAt, headEnd)
             || Where(reader, text, written) is not var (open, close)
@@ -109,11 +94,28 @@ internal static class FixEdits
         ]);
         return Read(Made(text, changes), reader)?.ToSyntax() != wanted.ToSyntax()
             ? null
-            : new Fix(
-                title,
-                [.. changes.Select(c => new Edit(PositionOf(form.Position, source.Text, start + c.At), c.Length, c.Text))],
-                Confidence.Certain);
+            : Made(form.Position, source, start, changes, title, Confidence.Certain);
     }
+
+    // The text of the form written at a position, if it reads as the expected one, so that editing it is safe.
+    private static (SourceText Source, int Start, string Text, ILispReader Reader, SExprBase Read)? WrittenAt(
+        SourcePosition at, SExprBase expected)
+    {
+        if (SourceStore.TextFrom(at) is not var (source, start) || !SourceReading.TakesFixes(source, start)
+            || Parser.EndOfExpression(source, start) is not { } end)
+            return null;
+
+        var text = source.Text[start..end];
+        var reader = SourceReading.At(source, start);
+        return Read(text, reader) is { } read && read.ToSyntax() == expected.ToSyntax()
+            ? (source, start, text, reader, read)
+            : null;
+    }
+
+    // The fix for changes to the text of a form that starts at an offset of the source.
+    private static Fix Made(SourcePosition at, SourceText source, int start,
+        System.Collections.Generic.List<(int At, int Length, string Text)> changes, string title, Confidence confidence) =>
+        new(title, [.. changes.Select(c => new Edit(PositionOf(at, source.Text, start + c.At), c.Length, c.Text))], confidence);
 
     /// <summary>
     /// A fix that gives a call of a function an option, or another value for one that it has. Null if the call is not

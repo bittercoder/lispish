@@ -423,9 +423,7 @@ public sealed partial class Evaluator
         var (matcher, from) = PartMatcher.ForGroup(part);
         var resolved = await Carry(ResolveValuesAsync(group, matcher, from, env, at));
         if (ReferenceEquals(resolved, group)) return written;
-        return written is VectorValue
-            ? new VectorValue([.. (List)resolved]) { Position = written.Position }
-            : resolved;
+        return written is VectorValue ? BindingList.Vector((List)resolved, written.Position) : resolved;
     }
 
     // For the place of set!, add! and remove!, which may have an object and arguments of its own, which come first.

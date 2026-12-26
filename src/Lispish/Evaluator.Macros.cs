@@ -217,12 +217,13 @@ public sealed partial class Evaluator
     private SExprBase Expand(MacroValue macro, List call, Environment env)
     {
         macro.Deprecated.Value?.Invoke(call.Position);
-        if (IsReplacedMacro(macro)) OldForms.RefuseHead(call);
         var generation = Generation;
         var forAsync = _expandForAsync;
         if (PerEvaluator<List, Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))
             return known.Code;
+        // What was refused was never cached.
+        if (IsReplacedMacro(macro)) OldForms.RefuseHead(call);
 
         // Once for each call that is expanded, so it costs nothing where the expansion is what is run. A shape that
         // only counts the arguments is asked only where the parameters do not take them, to say so in its words.

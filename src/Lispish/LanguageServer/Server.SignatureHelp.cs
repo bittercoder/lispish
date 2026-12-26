@@ -93,7 +93,7 @@ internal sealed partial class Server
     private List<(string Name, List<string> Parameters)> FormSignatures(string text, Node list, string name)
     {
         var signature = FormHelp.MemberForm(text, list)?.Signature
-            ?? (IsRemovedAt(text, list.Start, name) ? null : Evaluator.FormOf(name)?.Signature);
+            ?? (Evaluator.RemovedAt(text, list.Start)(name) ? null : Evaluator.FormOf(name)?.Signature);
         return signature is null ? [] : [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
     }
 
@@ -117,7 +117,7 @@ internal sealed partial class Server
                     : ParametersOfDefinition(origin.File.Text, imported);
         }
 
-        if (!IsRemovedAt(text, head.Start, bare) && Evaluator.Describe(bare) is (_, { } signature) && signature.Length > 2)
+        if (!Evaluator.RemovedAt(text, head.Start)(bare) && Evaluator.Describe(bare) is (_, { } signature) && signature.Length > 2)
         {
             var words = signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
             return (name, Join(words.Skip(1)));
@@ -127,8 +127,6 @@ internal sealed partial class Server
     }
 
     // Whether nothing is to be said of a name, as it is one that what is written at the offset may not use.
-    private bool IsRemovedAt(string text, int offset, string name) =>
-        Evaluator.IsRemovedName(name) && !SourceReading.At(text, offset).KeepsOldForms;
 
     // Parameters as words, with "&" joined to the name after it.
     private static List<string> Join(IEnumerable<string> words)

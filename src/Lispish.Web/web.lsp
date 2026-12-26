@@ -69,7 +69,7 @@
      (empty? given)
      (%endpoint-fail clause (System.String:Concat title " has no parameter vector or body") "this has no parameter vector"
                      %endpoint-shape)
-     (not (list? (%binding-list (first given))))
+     (not (list? (%binding-list (first given) "defendpoints")))
      (%endpoint-fail (first given) (System.String:Concat title " needs its parameter vector here")
                      "the parameter vector goes here, [] for none" %endpoint-shape)
      :else

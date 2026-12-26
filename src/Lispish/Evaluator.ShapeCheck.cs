@@ -23,6 +23,8 @@ public sealed partial class Evaluator
             var context = new EvalContext(this, env);
             special?.Check?.Invoke(context, form);
             special?.CheckStatically?.Invoke(context, form);
+            // The old names that are macros have no descriptor to refuse them.
+            if (!own && OldForms.IsOldHead(head.Name)) OldForms.RefuseHead(form);
             // Those that are macros of the core library, which have no descriptor to say it.
             switch (own ? null : Unprefixed(head.Name))
             {
@@ -32,8 +34,7 @@ public sealed partial class Evaluator
                         label: "there is nothing to wait for",
                         hint: "Give a pattern and its result, as in (receive (list :done x) x).");
                 case "select" when form.Count == 1: throw NothingToWaitFor("select", "select needs at least one operation");
-                case "define-async" or "=>":
-                    OldForms.RefuseHead(form);
+                case "define-async":
                     CheckSignature(form, env);
                     break;
                 case { } word: CheckNamesBound(word, form); break;
