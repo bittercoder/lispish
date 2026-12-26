@@ -62,7 +62,8 @@ public class EditorStructureTests
 
     [Theory]
     [InlineData("(f [a b] c)", "f a b c")]
-    [InlineData("(f ~a ~@b @c)", "f a b c")]
+    [InlineData("(f ~a @c)", "f a c")]
+    [InlineData("(f ,@a ~@b)", "f @a @b")] // the @ is how a splice is told from another unquote
     [InlineData("(f \\\" \\( \\a b)", "f b")]
     [InlineData("(f System.Byte[] Int32[,] [x[]])", "f System.Byte[] Int32[,] x[]")]
     public void TheNamesAreOnlyTheNames(string text, string names) =>

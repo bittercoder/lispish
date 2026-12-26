@@ -18,9 +18,8 @@ public class ReaderTests
         return files;
     }
 
-    // Error cases that have new syntax in them on purpose, which the old parser read as parts of names.
-    private static bool HoldsNewSyntax(string file) =>
-        Path.GetFileName(file) is "macro-unquote-tilde.lsp" or "foreign-defn-rewritten.lsp" or "parse-square.lsp";
+    // The reader being tested is of the syntax that code is rewritten from.
+    private static bool HoldsNewSyntax(string file) => NewerSyntax.IsIn(File.ReadAllText(file));
 
     [Theory]
     [MemberData(nameof(LispFiles))]
