@@ -28,7 +28,7 @@ internal sealed class FormRegistry
         var named = new Dictionary<string, Evaluator.SpecialForm>(forms, StringComparer.Ordinal);
         Names = [.. named.Keys];
         foreach (var name in Names)
-            NativeForms.Require(named[name].Evaluate is not null, "the special form {0} has nothing to run it", name);
+            FormFaults.Require(named[name].Evaluate is not null, "the special form {0} has nothing to run it", name);
         // lisp/name is each of the language's own forms, whatever the name has been bound to.
         var written = named.Concat(named.Where(form => !form.Value.FromHost)
             .Select(form => KeyValuePair.Create(Evaluator.OriginalPrefix + form.Key, form.Value))).ToList();

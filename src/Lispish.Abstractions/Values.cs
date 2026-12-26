@@ -6,15 +6,19 @@ using System.Text;
 namespace Lispish;
 
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record IntValue(long Value) : AtomBase
+public sealed record IntValue(long Value) : AtomBase
 {
+    internal override string KindName => KindNames.Integer;
+
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture);
 }
 
 /// <summary>Arbitrary-precision integer. Always written with an <c>N</c> suffix, so it is distinct from <see cref="IntValue"/>.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record BigIntValue(BigInteger Value) : AtomBase
+public sealed record BigIntValue(BigInteger Value) : AtomBase
 {
+    internal override string KindName => KindNames.Integer;
+
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture) + "N";
 }
 
@@ -23,8 +27,10 @@ public record BigIntValue(BigInteger Value) : AtomBase
 /// <see cref="Numbers.Ratio"/>, which reduces the fraction and collapses whole numbers to integers.
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record RatioValue : AtomBase, IFormattable
+public sealed record RatioValue : AtomBase, IFormattable
 {
+    internal override string KindName => KindNames.Ratio;
+
     public BigInteger Numerator { get; }
     public BigInteger Denominator { get; }
 
@@ -45,14 +51,18 @@ public record RatioValue : AtomBase, IFormattable
 
 /// <summary>Base-10 decimal, written with an <c>M</c> suffix. Backed by <see cref="decimal"/> (28-29 significant digits).</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record DecimalValue(decimal Value) : AtomBase
+public sealed record DecimalValue(decimal Value) : AtomBase
 {
+    internal override string KindName => KindNames.Decimal;
+
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture) + "M";
 }
 
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record StringValue(string Value) : AtomBase
+public sealed record StringValue(string Value) : AtomBase
 {
+    internal override string KindName => KindNames.String;
+
     public override string ToSyntax()
     {
         var sb = new StringBuilder("\"");
@@ -80,15 +90,19 @@ public record StringValue(string Value) : AtomBase
 }
 
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record FloatValue(float Value) : AtomBase
+public sealed record FloatValue(float Value) : AtomBase
 {
+    internal override string KindName => KindNames.Float;
+
     public override string ToSyntax() => Value.ToString("R", CultureInfo.InvariantCulture) + "f";
 }
 
 /// <summary>The default fractional type: <c>1.5</c>, <c>2.0</c>, <c>1e3</c>, <c>##NaN</c>, <c>##Inf</c>, <c>##-Inf</c>.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record DoubleValue(double Value) : AtomBase
+public sealed record DoubleValue(double Value) : AtomBase
 {
+    internal override string KindName => KindNames.Double;
+
     public override string ToSyntax()
     {
         if (double.IsNaN(Value)) return "##NaN";
@@ -103,15 +117,19 @@ public record DoubleValue(double Value) : AtomBase
 }
 
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record ByteValue(byte Value) : AtomBase
+public sealed record ByteValue(byte Value) : AtomBase
 {
+    internal override string KindName => KindNames.Byte;
+
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture) + "b";
 }
 
 /// <summary>A single Unicode code point, so characters outside the Basic Multilingual Plane (such as emoji) work.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record CharacterValue(Rune Value) : AtomBase
+public sealed record CharacterValue(Rune Value) : AtomBase
 {
+    internal override string KindName => KindNames.Character;
+
     public override string ToSyntax() => Value.Value switch
     {
         ' ' => @"#\space",
@@ -130,8 +148,27 @@ public record CharacterValue(Rune Value) : AtomBase
 /// external symbol and <c>pkg::name</c> when <see cref="IsInternal"/> is set.
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record Symbol(string Name, string? Package = null, bool IsInternal = false) : AtomBase
+public sealed record Symbol : AtomBase
 {
+    public Symbol(string Name) : this(Name, null, false)
+    {
+    }
+
+    public Symbol(string Name, string? Package) : this(Name, Package, false)
+    {
+    }
+
+    public Symbol(string Name, string? Package, bool IsInternal) =>
+        (this.Name, this.Package, this.IsInternal) = (Name, Package, IsInternal);
+
+    public string Name { get; init; }
+
+    public string? Package { get; init; }
+
+    public bool IsInternal { get; init; }
+
+    internal override string KindName => KindNames.Symbol;
+
     // The evaluator's cached global binding, or the template the symbol was written in. One field for both keeps parsed
     // symbols small. Not part of equality.
     internal object? Link;
@@ -140,7 +177,7 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
     // the symbol's value either. A copy made by "with" may have another name, so starts without it.
     internal int FormId;
 
-    protected Symbol(Symbol original) : base(original)
+    private Symbol(Symbol original) : base(original)
     {
         Name = original.Name;
         Package = original.Package;
@@ -148,7 +185,7 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
         Link = (original.Link as ICopiedLink)?.Copy();
     }
 
-    public virtual bool Equals(Symbol? other) =>
+    public bool Equals(Symbol? other) =>
         other is not null && Name == other.Name && Package == other.Package && IsInternal == other.IsInternal;
 
     public override int GetHashCode() => HashCode.Combine(Name, Package, IsInternal);
@@ -158,8 +195,10 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
 
 /// <summary>A self-evaluating name written with a leading colon, such as <c>:a</c>. <see cref="Name"/> excludes the colon.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public record KeywordValue(string Name) : AtomBase
+public sealed record KeywordValue(string Name) : AtomBase
 {
+    internal override string KindName => KindNames.Keyword;
+
     public override string ToSyntax() => ":" + Name;
 }
 
@@ -167,6 +206,8 @@ public record KeywordValue(string Name) : AtomBase
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record NilValue : AtomBase
 {
+    internal override string KindName => KindNames.Nil;
+
     public static readonly NilValue Instance = new();
 
     private NilValue()
@@ -180,6 +221,8 @@ public sealed record NilValue : AtomBase
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record BooleanValue(bool Value) : AtomBase
 {
+    internal override string KindName => KindNames.Boolean;
+
     public static readonly BooleanValue True = new(true);
     public static readonly BooleanValue False = new(false);
 
@@ -193,6 +236,8 @@ public sealed record BooleanValue(bool Value) : AtomBase
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
 {
+    internal override string KindName => KindNames.List;
+
     /// <summary>The empty list that ends every other list. It has no source position.</summary>
     public static readonly List Empty = new();
 
@@ -219,7 +264,10 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
     }
 
     /// <summary>A new list with <paramref name="first"/> in front of <paramref name="rest"/>.</summary>
-    public static List Cons(SExprBase first, List rest, SourcePosition position = default) => new(position, first, rest);
+    public static List Cons(SExprBase first, List rest) => new(default, first, rest);
+
+    /// <summary>The same, saying where in the source the list starts.</summary>
+    public static List Cons(SExprBase first, List rest, SourcePosition position) => new(position, first, rest);
 
     /// <summary>The number of items. Each cell records it, so this does not walk the list.</summary>
     public int Count { get; }
@@ -329,7 +377,12 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
     };
 }
 
-public abstract record AtomBase : SExprBase;
+public abstract record AtomBase : SExprBase
+{
+    private protected AtomBase()
+    {
+    }
+}
 
 /// <summary>Helpers for building canonical numeric values.</summary>
 public static class Numbers
@@ -570,8 +623,18 @@ internal interface ICopiedLink
 
 public abstract record SExprBase
 {
+    private protected SExprBase()
+    {
+    }
+
+    // What errors call the kind of value. Being abstract and internal, it also keeps other assemblies from deriving.
+    internal abstract string KindName { get; }
+
     // False for a record that is not a sequence, although every record implements ISequence.
     internal virtual bool MayBeSequence => true;
+
+    // Overridden by frames, which compare without reading their rows. Null means compare item by item.
+    internal virtual bool? SameRowsAs(SExprBase other) => null;
 
     // Overridden by evaluator types that serialize as data. False means LispJson writes the value.
     internal virtual bool TryWriteJson(System.Text.Json.Utf8JsonWriter writer, System.Text.Json.JsonSerializerOptions options) =>

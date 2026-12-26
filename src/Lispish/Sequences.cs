@@ -6,6 +6,8 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, ISequence
 {
+    internal override string KindName => KindNames.List;
+
     public bool TryUncons(out SExprBase first, out ISequence rest)
     {
         (first, rest) = (Head, Tail);
@@ -25,6 +27,8 @@ public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, I
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record LazySeq : SExprBase, ISequence
 {
+    internal override string KindName => KindNames.List;
+
     private Func<ISequence>? _produce; // null once it has run
     private volatile ISequence? _value; // what it produced, which may itself still be lazy
     private bool _realizing;

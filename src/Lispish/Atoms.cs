@@ -9,6 +9,8 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record AtomCell : AtomBase
 {
+    internal override string KindName => "Atom";
+
     private SExprBase _value;
 
     public AtomCell(SExprBase value) => _value = value;
@@ -95,7 +97,7 @@ public sealed partial class Evaluator
         {
             if (args.Count < 2) throw new EvalException("swap! takes an atom, a function, and any arguments to it", at);
             var cell = Cell("swap!", args[0], 0);
-            if (!IsCallable(args[1]))
+            if (!DotNet.IsFunction(args[1]))
                 throw EvalException.Blaming($"swap!: expected a function, got {args[1].ToSyntax()}",
                     new Blame(1, "swap!", "Function", args[1])
                     {

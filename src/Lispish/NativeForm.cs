@@ -17,20 +17,15 @@ public sealed partial class Evaluator
     {
         ArgumentNullException.ThrowIfNull(form);
         var name = form.Name;
-        NativeForms.Require(name.Length > 0, "a form's signature starts with ( and its name, not {0}", form.Signature);
-        NativeForms.Require(NativeForms.IsName(name),
+        FormFaults.Require(name.Length > 0, "a form's signature starts with ( and its name, not {0}", form.Signature);
+        FormFaults.Require(NativeForms.IsName(name),
             "{0} cannot be the name of a form, as it is not read as a plain name", name);
-        NativeForms.Require(!_forms.Contains(name), "there is a form named {0} already", name);
-        NativeForms.Require(!_global.TryLookup(name, out _), "{0} is defined already, and a form would hide it", name);
+        FormFaults.Require(!_forms.Contains(name), "there is a form named {0} already", name);
+        FormFaults.Require(!_global.TryLookup(name, out _), "{0} is defined already, and a form would hide it", name);
         NativeForms.RequireMatchable(form.Parts);
         NativeSignature.RequireAgreement(form);
         _forms = _forms.With(name, NativeForms.Descriptor(form));
     }
-
-    // What a native form calls. It does not know where the form is written, which the form's own catch adds.
-    internal SExprBase CallForForm(SExprBase function, SExprBase[] arguments) => IsCallable(function)
-        ? CallFromDotNet(function, arguments)
-        : throw new NotCallable(function);
 }
 
 // A value that a native form tried to call and cannot be, until the form says where it was written.
@@ -49,12 +44,6 @@ internal sealed record NativeWriting(NativeMatch Match, List<NativeNode> Values,
 // Makes the descriptor that the evaluator runs a native form by.
 internal static class NativeForms
 {
-    public static void Require([DoesNotReturnIf(false)] bool right, string otherwise, object? of = null) =>
-        FormFaults.Require(right, otherwise, of);
-
-    [DoesNotReturn]
-    public static void Refuse(string message, Exception? cause = null) => FormFaults.Refuse(message, cause);
-
     // Whether it is read as the name it is written as, rather than as a number, a name from a module (alias/name) or
     // anything else.
     public static bool IsName(string name)
@@ -72,17 +61,17 @@ internal static class NativeForms
 
     public static void RequireMatchable(IReadOnlyList<FormPart> parts)
     {
-        Require(parts.Select(p => p.Name).Distinct().Count() == parts.Count, "two parts of a list have one name");
+        FormFaults.Require(parts.Select(p => p.Name).Distinct().Count() == parts.Count, "two parts of a list have one name");
         var positional = parts.Where(p => p.Positional).ToList();
-        Require(!positional.SkipWhile(p => !p.Optional).Any(p => !p.Optional), "a required part follows an optional one");
-        Require(!positional.SkipLast(1).Any(p => p.Repeats), "a part follows one that repeats, so would never be matched");
+        FormFaults.Require(!positional.SkipWhile(p => !p.Optional).Any(p => !p.Optional), "a required part follows an optional one");
+        FormFaults.Require(!positional.SkipLast(1).Any(p => p.Repeats), "a part follows one that repeats, so would never be matched");
         foreach (var part in parts)
         {
             if (part.Placement == PartPlacement.Option)
-                Require(part.Name is [':', _, ..], "an option is a keyword, written with its colon, not {0}", part.Name);
+                FormFaults.Require(part.Name is [':', _, ..], "an option is a keyword, written with its colon, not {0}", part.Name);
             if (part.Parts is not { } inside) continue;
             if (part.StartsAgain)
-                Require(!part.Repeats && inside.Count > 0
+                FormFaults.Require(!part.Repeats && inside.Count > 0
                     && inside.All(p => p is { Positional: true, Optional: false, Repeats: false }),
                     "the tuples {0} are written in one list, of parts that are each written every time", part.Name);
             RequireMatchable(inside);
@@ -172,7 +161,7 @@ internal sealed class NativeRunner(NativeForm form)
         try
         {
             var step = form.Run(context, new FormCall(new NativeCall(name, written, values), writing.Match));
-            NativeForms.Require(step.Expression is not null, "its Run gave no Step: give Step.Value or a tail");
+            FormFaults.Require(step.Expression is not null, "its Run gave no Step: give Step.Value or a tail");
             return step;
         }
         // What Call raised has no place of its own, as it was not written anywhere.

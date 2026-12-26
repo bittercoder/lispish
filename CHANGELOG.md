@@ -22,8 +22,12 @@
   class, `Form`, which the built-in forms share. `LispishWeb.Start` and `FlowEndpoints` take a `LispishHost`, which
   `Evaluator` is.
 - For .NET hosts: the values (`SExprBase` and the common kinds of it), `EvalException`, `Diagnostic`, `Fix`,
-  `NativeForm` and the extension API moved from `Lispish.dll` to `Lispish.Abstractions.dll`. Their names and namespace
-  are the same, and `Lispish.dll` forwards them, so code compiled against it keeps working. Deploy both files.
+  `NativeForm` and the extension API moved from `Lispish.dll` to `Lispish.Abstractions.dll`, with the same names and
+  namespace. A host that builds Lispish from source needs no change for the move.
+- For .NET hosts: the kinds of value are sealed, and nothing outside Lispish can derive from `SExprBase` or `AtomBase`.
+  Public constructors and methods of the types that moved have overloads in place of optional parameters, so a call that
+  named one and left out another before it, as `Fix.Replace(at, code, confidence: c)` did, now gives each in order. `Symbol`, `Label`, `Diagnostic` and `FormPart`
+  no longer deconstruct.
 
 ## 0.3.0
 

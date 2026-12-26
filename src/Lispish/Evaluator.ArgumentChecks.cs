@@ -9,7 +9,7 @@ public sealed partial class Evaluator
 {
     private void DefineArgumentChecks()
     {
-        DefineBuiltin("%function?", args => Boolean(IsCallable(args[0])));
+        DefineBuiltin("%function?", args => Boolean(DotNet.IsFunction(args[0])));
         // What a loop is over, checked where the macro has put it, so that the error is at what was written.
         DefineBuiltin("%walkable", args => IsSeqable(args[0])
             ? args[0]

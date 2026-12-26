@@ -41,11 +41,7 @@ internal static partial class CoreEvalContext
         /// Binds a name in this scope, as define does. For a name that only the form's own parts see, bind it in a
         /// <see cref="Child"/>.
         /// </summary>
-        internal void Bind(Symbol name, SExprBase value)
-        {
-            Evaluator.RequireBindable(name, context.WrittenIn);
-            context.WrittenIn.Define(name.Name, value);
-        }
+        internal void Bind(Symbol name, SExprBase value) => context.Evaluator.BindIn(name, value, context.Scope);
 
         // Whether a name stands for something where it is written, which for one from a macro's template is the macro's
         // scope: a binding, or a form.

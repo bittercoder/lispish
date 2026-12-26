@@ -267,7 +267,7 @@ public sealed partial class Evaluator
                     continue;
                 }
 
-                if (!IsCallable(callee))
+                if (!DotNet.IsFunction(callee))
                     throw NotAFunction(list, callee);
                 if (_depth == 0) CheckNesting(expanded, list.Position);
 

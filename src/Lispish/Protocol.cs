@@ -7,6 +7,8 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record ProtocolValue : AtomBase
 {
+    internal override string KindName => "Protocol";
+
     internal ProtocolValue(string name, ImmutableArray<GenericFunction> functions) =>
         (Name, Functions) = (name, functions);
 

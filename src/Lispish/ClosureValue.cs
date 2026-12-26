@@ -7,6 +7,8 @@ namespace Lispish;
 public sealed record ClosureValue(
     string? Name, ImmutableArray<string> Parameters, ImmutableArray<SExprBase> Body, Environment Environment) : AtomBase
 {
+    internal override string KindName => "Function";
+
     // Told where it is applied, once it has been deprecated.
     internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
 

@@ -470,7 +470,7 @@ public sealed partial class Evaluator
             if (how.Value is KeywordValue { Name: var word } && Summaries.TryGetValue(word, out var kind)
                 && kind != FrameSummaryKind.NDistinct)
                 summary = kind;
-            else if (IsCallable(how.Value)) combine = how.Value;
+            else if (DotNet.IsFunction(how.Value)) combine = how.Value;
             else
                 throw EvalException.About(
                     $"{function}: :combine is a function or :sum, :mean, :min, :max, :median, :count, :first or :last, "

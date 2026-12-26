@@ -10,6 +10,8 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, ISequence, IReadOnlyList<SExprBase>
 {
+    internal override string KindName => KindNames.Vector;
+
     public int Count => Items.Length;
 
     public SExprBase this[int index] => Items[index];
@@ -42,6 +44,8 @@ public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, I
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start) : SExprBase, ISequence
 {
+    internal override string KindName => KindNames.List;
+
     public bool TryUncons(out SExprBase first, out ISequence rest)
     {
         if (Start >= Items.Length)
@@ -64,9 +68,13 @@ internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start) : 
 /// A map of keys to values that never changes: <c>{:a 1 :b 2}</c> or <c>(hash-map :a 1 :b 2)</c>. <c>assoc</c> and <c>dissoc</c>
 /// give another map and leave this one as it is. As a sequence it is its entries, each a two item vector, in no set order.
 /// </summary>
+// Items is the immutable type, here and on SetValue, so that an extension can make a changed copy without copying
+// every entry. Both types are part of .NET itself.
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) : SExprBase
 {
+    internal override string KindName => KindNames.Map;
+
     public static readonly MapValue Empty = new(ImmutableDictionary<SExprBase, SExprBase>.Empty);
 
     public int Count => Items.Count;
@@ -87,6 +95,8 @@ public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) :
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record SetValue(ImmutableHashSet<SExprBase> Items) : SExprBase
 {
+    internal override string KindName => KindNames.Set;
+
     public static readonly SetValue Empty = new(ImmutableHashSet<SExprBase>.Empty);
 
     public int Count => Items.Count;

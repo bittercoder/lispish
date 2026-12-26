@@ -38,7 +38,7 @@ internal static class Sequences
     public static bool AreEqual(SExprBase a, SExprBase b)
     {
         if (!IsSequence(a) || !IsSequence(b)) return a.Equals(b);
-        if (a is IComparesRows rows && b is IComparesRows others) return rows.SameRows(others);
+        if (a.SameRowsAs(b) is { } same) return same;
         var (x, y) = ((ISequence)a, (ISequence)b);
 
         // Only sequences produced on demand can nest without end.
@@ -106,10 +106,4 @@ internal static class Sequences
             t_nesting--;
         }
     }
-}
-
-// Implemented by frames, which compare without reading their rows.
-internal interface IComparesRows
-{
-    bool SameRows(IComparesRows other);
 }

@@ -3,9 +3,13 @@ using System.Collections.Immutable;
 namespace Lispish;
 
 /// <summary>An error raised while evaluating, carrying the source position of the offending expression.</summary>
-public class EvalException(string message, SourcePosition position, Exception? cause = null)
+public class EvalException(string message, SourcePosition position, Exception? cause)
     : Exception(position.IsKnown ? $"{message} ({Where(position)})" : message, cause)
 {
+    public EvalException(string message, SourcePosition position) : this(message, position, null)
+    {
+    }
+
     public SourcePosition Position { get; } = position;
 
     private static string Where(SourcePosition at)
@@ -38,7 +42,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
             if (Explained is not null) return Explained;
             var diagnostic = Details ?? Explain?.Invoke(Position)
                 // One that nothing has placed, having no call to read, still says what was expected.
-                ?? (Blame is null ? null : Hooks.Explain(Blame, false)) ?? new Diagnostic(Detail);
+                ?? (Blame is null ? null : Hooks.Explain?.Invoke(Blame, false)) ?? new Diagnostic(Detail) { Hint = Blame?.Hint };
             // With no position there is nothing to show a label under, so what a refused value's says is said in words.
             if (Blame is { Fault: not null } && !Position.IsKnown && diagnostic is { Text: null, Primary.Text: { } said })
                 diagnostic = diagnostic with { Text = said };
@@ -95,11 +99,16 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <param name="expected">What the function takes there, such as <c>a String</c> or <c>a positive number</c>.</param>
     /// <param name="actual">The argument it was given.</param>
     /// <param name="hint">What to do about it, such as how to write the call.</param>
+    public static EvalException BadArgument(
+        string function, int argument, string expected, SExprBase actual, string hint) =>
+        BadArgument(function, argument, expected, actual, hint, null);
+
+    /// <summary>The same, with a message of the function's own.</summary>
     /// <param name="message">
     /// What <c>catch</c> sees, where "name: expected ..., got ..." would not say what is wrong.
     /// </param>
     public static EvalException BadArgument(
-        string function, int argument, string expected, SExprBase actual, string hint, string? message = null)
+        string function, int argument, string expected, SExprBase actual, string hint, string? message)
     {
         ArgumentNullException.ThrowIfNull(function);
         ArgumentOutOfRangeException.ThrowIfNegative(argument);
@@ -111,7 +120,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
     }
 
     /// <summary>
-    /// As <see cref="BadArgument"/>, for an argument of the right type that is wrong for another reason, such as a
+    /// As <see cref="BadArgument(string, int, string, SExprBase, string)"/>, for an argument of the right type that is wrong for another reason, such as a
     /// string that is not a URL: the error says what the reason is, in place of what type was expected.
     /// </summary>
     /// <param name="function">The name the function is called by.</param>

@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Lispish.Extension.Tests;
 
 public class AbstractionsTests
@@ -15,13 +17,30 @@ public class AbstractionsTests
     public void AbstractionsRefersToNothingOfTheEvaluator() =>
         Assert.DoesNotContain(typeof(SExprBase).Assembly.GetReferencedAssemblies(), a => a.Name is "Lispish");
 
-    // Code compiled before the types moved looks for them in Lispish.
+    // A member added to a value type would break a class derived from it outside Lispish, so none can be.
     [Fact]
-    public void EveryPublicTypeOfAbstractionsIsForwardedByLispish()
+    public void OnlyLispishCanSayWhatKindsOfValueThereAre()
     {
-        var forwarded = typeof(Evaluator).Assembly.GetForwardedTypes();
+        var values = typeof(SExprBase).Assembly.GetExportedTypes().Where(typeof(SExprBase).IsAssignableFrom).ToList();
 
-        Assert.Empty(typeof(SExprBase).Assembly.GetExportedTypes().Where(t => !t.IsNested).Except(forwarded));
+        Assert.All(values, type => Assert.True(type.IsSealed || type.IsAbstract, $"{type.Name} is not sealed"));
+        Assert.Contains(
+            typeof(SExprBase).GetProperties(BindingFlags.Instance | BindingFlags.NonPublic),
+            property => property.GetMethod is { IsAbstract: true, IsAssembly: true });
+    }
+
+    // A parameter's default is compiled into the caller, and one added after it changes the method it calls.
+    [Fact]
+    public void NoPublicMemberHasAnOptionalParameter()
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public
+            | BindingFlags.DeclaredOnly;
+        var optional = typeof(SExprBase).Assembly.GetExportedTypes()
+            .SelectMany(type => type.GetConstructors(all).Cast<MethodBase>().Concat(type.GetMethods(all)))
+            .Where(method => method.GetParameters().Any(parameter => parameter.IsOptional))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}");
+
+        Assert.Empty(optional);
     }
 
     [Theory]

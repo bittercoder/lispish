@@ -200,7 +200,7 @@ public sealed partial class Evaluator
     private static void RequireFunction(string name, IReadOnlyList<SExprBase> args)
     {
         if (args.Count == 0) throw EvalException.Misused($"{name} expects ({name} function argument...)");
-        if (!IsCallable(args[0]))
+        if (!DotNet.IsFunction(args[0]))
             throw NotA(0, name, "a function", args[0],
                 $"{name} calls the function itself, with the arguments after it: ({name} worker 5), not ({name} (worker 5)).");
     }

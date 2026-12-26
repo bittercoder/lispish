@@ -8,9 +8,11 @@ namespace Lispish;
 /// a map keyed by the columns' names as keywords.
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-internal sealed record FrameValue : SExprBase, ISequence, IComparesRows
+internal sealed record FrameValue : SExprBase, ISequence
 {
-    bool IComparesRows.SameRows(IComparesRows other) => other is FrameValue frame && SameRows(frame);
+    internal override string KindName => "Frame";
+
+    internal override bool? SameRowsAs(SExprBase other) => other is FrameValue frame ? SameRows(frame) : null;
 
     private readonly Dictionary<string, int> _indexes = new(StringComparer.Ordinal);
     private KeywordValue[]? _keys; // the columns' names as the keys of a row, made when a row first is
@@ -103,6 +105,8 @@ internal sealed record FrameValue : SExprBase, ISequence, IComparesRows
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record FrameRows(FrameValue Frame, int Start) : SExprBase, ISequence
 {
+    internal override string KindName => KindNames.List;
+
     public static bool TryUncons(FrameValue frame, int row, out SExprBase first, out ISequence rest)
     {
         if (row >= frame.Height)
@@ -131,6 +135,8 @@ internal sealed record FrameRows(FrameValue Frame, int Start) : SExprBase, ISequ
 internal sealed record GroupedFrameValue(FrameValue Frame, ImmutableArray<FrameColumn> KeyColumns, int[] Ids, int Count)
     : SExprBase
 {
+    internal override string KindName => "GroupedFrame";
+
     public string KeyNames => string.Join(" ", KeyColumns.Select(c => ":" + c.Name));
 
     public string Summary => $"grouped by {KeyNames}, {Suggest.Plural(Count, "group")}";

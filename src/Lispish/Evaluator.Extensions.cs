@@ -20,14 +20,14 @@ public sealed partial class Evaluator : LispishHost
         ArgumentNullException.ThrowIfNull(extension);
         ThrowIfDisposed();
         var name = extension.Name;
-        NativeForms.Require(
+        FormFaults.Require(
             name is { Length: > 0 } && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_'),
             "an extension's name is letters, digits, '-', '.' and '_', not \"{0}\"", name);
         lock (_extensions)
         {
             // Again, as disposal takes what is here under this lock, and would not come back for one added after.
             ThrowIfDisposed();
-            NativeForms.Require(_extensions.All(e => e.Name != name), "there is an extension named {0} already", name);
+            FormFaults.Require(_extensions.All(e => e.Name != name), "there is an extension named {0} already", name);
             // Kept before it registers, so that what it holds is disposed of though it throws part way.
             _extensions.Add(extension);
         }
@@ -58,7 +58,7 @@ public sealed partial class Evaluator : LispishHost
         return DotNet.Natural(value);
     }
 
-    public override bool IsFunction(SExprBase value) => IsCallable(value);
+    public override bool IsFunction(SExprBase value) => DotNet.IsFunction(value);
 
     internal override SExprBase EvaluateIn(SExprBase code, object scope) => Eval(code, (Environment)scope);
 
@@ -71,8 +71,10 @@ public sealed partial class Evaluator : LispishHost
         environment.Define(name.Name, value);
     }
 
-    internal override SExprBase CallInForm(SExprBase function, SExprBase[] arguments) =>
-        CallForForm(function, arguments);
+    // It does not know where the form is written, which the form's own catch adds.
+    internal override SExprBase CallInForm(SExprBase function, SExprBase[] arguments) => IsFunction(function)
+        ? CallFromDotNet(function, arguments)
+        : throw new NotCallable(function);
 
     internal override void CountFormStep() => CountStep();
 
@@ -131,14 +133,14 @@ public sealed partial class Evaluator : LispishHost
             Open();
             ArgumentNullException.ThrowIfNull(form);
             var native = form as NativeForm;
-            NativeForms.Require(native is not null, Prefix("{0} is one of the language's forms already"), form.Name);
+            FormFaults.Require(native is not null, Prefix("{0} is one of the language's forms already"), form.Name);
             try
             {
                 evaluator.DefineForm(native!);
             }
             catch (InvalidOperationException e)
             {
-                NativeForms.Refuse(Prefix(e.Message), e);
+                FormFaults.Refuse(Prefix(e.Message), e);
             }
         }
 
@@ -149,11 +151,11 @@ public sealed partial class Evaluator : LispishHost
             ArgumentNullException.ThrowIfNull(body);
             ArgumentNullException.ThrowIfNull(signature);
             ArgumentException.ThrowIfNullOrWhiteSpace(doc);
-            NativeForms.Require(NativeForms.IsName(name),
+            FormFaults.Require(NativeForms.IsName(name),
                 Prefix("{0} cannot be the name of a function, as it is not read as a plain name"), name);
-            NativeForms.Require(!evaluator._forms.Contains(name),
+            FormFaults.Require(!evaluator._forms.Contains(name),
                 Prefix("there is a form named {0} already, so give the function another name"), name);
-            NativeForms.Require(!evaluator._core.TryLookup(name, out _),
+            FormFaults.Require(!evaluator._core.TryLookup(name, out _),
                 Prefix("{0} is defined already, so give the function another name"), name);
 
             var shape = ShapeOf(signature);
@@ -172,7 +174,7 @@ public sealed partial class Evaluator : LispishHost
             Function(name, args =>
             {
                 var task = body(args);
-                NativeForms.Require(task is not null, Prefix("{0} gave no task"), name);
+                FormFaults.Require(task is not null, Prefix("{0} gave no task"), name);
                 // Refused before it first waited: the call is still at hand, and the argument can be underlined.
                 if (task!.IsFaulted && task.Exception!.InnerException is EvalException refused)
                     ExceptionDispatchInfo.Throw(refused);
@@ -195,7 +197,7 @@ public sealed partial class Evaluator : LispishHost
             }
             catch (ParseException e)
             {
-                NativeForms.Refuse($"{failed}, at line {e.Line}, column {e.Column}: {e.Detail}", e);
+                FormFaults.Refuse($"{failed}, at line {e.Line}, column {e.Column}: {e.Detail}", e);
             }
 
             var added = new HashSet<(string Name, Taking Taking)>();
@@ -238,9 +240,9 @@ public sealed partial class Evaluator : LispishHost
                     }
 
                     // Before any error, which may have come of passing over the definition.
-                    NativeForms.Require(refused is null, Prefix("{0}"), refused);
+                    FormFaults.Require(refused is null, Prefix("{0}"), refused);
                     if (error is not null)
-                        NativeForms.Refuse($"{failed}, in {Blame.Shown(form)}: {error.Detail}", error);
+                        FormFaults.Refuse($"{failed}, in {Blame.Shown(form)}: {error.Detail}", error);
                 }
             }
             finally
@@ -255,7 +257,7 @@ public sealed partial class Evaluator : LispishHost
 
         private string Prefix(string message) => $"the extension {extension}: {message}";
 
-        private void Open() => NativeForms.Require(
+        private void Open() => FormFaults.Require(
             !_closed, Prefix("it has registered already, and can add nothing more"));
     }
 }

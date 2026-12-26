@@ -10,6 +10,8 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record TypedValue(object? Value, Type Type) : AtomBase
 {
+    internal override string KindName => Blame.TypeName(Type);
+
     internal override bool TryWriteJson(System.Text.Json.Utf8JsonWriter writer, System.Text.Json.JsonSerializerOptions options)
     {
         if (Value is null) writer.WriteNullValue();

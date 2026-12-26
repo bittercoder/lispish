@@ -1,8 +1,19 @@
 namespace Lispish;
 
 /// <summary>A place in the source that a diagnostic points at, and what to say under it.</summary>
-public sealed record Label(SourcePosition At, string? Text = null)
+public sealed record Label
 {
+    public Label(SourcePosition At) : this(At, null)
+    {
+    }
+
+    public Label(SourcePosition At, string? Text) => (this.At, this.Text) = (At, Text);
+
+    public SourcePosition At { get; init; }
+
+    public string? Text { get; init; }
+
+
     /// <summary>How many characters to mark, or 0 to mark the expression that is read there.</summary>
     public int Length { get; init; }
 }
@@ -11,8 +22,13 @@ public sealed record Label(SourcePosition At, string? Text = null)
 /// What an error has to say, in parts, for <c>DiagnosticRenderer</c> to lay out. The exception's Message stays
 /// the one line that code sees.
 /// </summary>
-public sealed record Diagnostic(string Title)
+public sealed record Diagnostic
 {
+    public Diagnostic(string Title) => this.Title = Title;
+
+    public string Title { get; init; }
+
+
     /// <summary>Whether it is something that may be wrong, as <c>lispish check</c> reports, rather than an error.</summary>
     public bool IsWarning { get; init; }
 

@@ -171,7 +171,7 @@ public sealed class FormArgument
         var message = tooBig
             ? $"{name}: {part} is out of range, got {actual.ToSyntax()}"
             : $"{name}: expected {expected} for {part}, got {actual.ToSyntax()}";
-        return new EvalException(message, Position) { Explain = _ => Hooks.Explain(blame, true) };
+        return new EvalException(message, Position) { Explain = _ => Hooks.Explain?.Invoke(blame, true) ?? new Diagnostic(message) };
     }
 
     /// <summary>
@@ -214,18 +214,18 @@ internal static class FormFaults
     // What Lispish calls the types that a value can be asked to be.
     public static string NameOf(Type type)
     {
-        var name = type == typeof(IntValue) ? "Integer"
-            : type == typeof(DoubleValue) ? "Double"
-            : type == typeof(DecimalValue) ? "Decimal"
-            : type == typeof(StringValue) ? "String"
-            : type == typeof(CharacterValue) ? "Character"
-            : type == typeof(BooleanValue) ? "Boolean"
-            : type == typeof(KeywordValue) ? "Keyword"
-            : type == typeof(Symbol) ? "Symbol"
-            : type == typeof(List) ? "List"
-            : type == typeof(VectorValue) ? "Vector"
-            : type == typeof(MapValue) ? "Map"
-            : type == typeof(SetValue) ? "Set"
+        var name = type == typeof(IntValue) ? KindNames.Integer
+            : type == typeof(DoubleValue) ? KindNames.Double
+            : type == typeof(DecimalValue) ? KindNames.Decimal
+            : type == typeof(StringValue) ? KindNames.String
+            : type == typeof(CharacterValue) ? KindNames.Character
+            : type == typeof(BooleanValue) ? KindNames.Boolean
+            : type == typeof(KeywordValue) ? KindNames.Keyword
+            : type == typeof(Symbol) ? KindNames.Symbol
+            : type == typeof(List) ? KindNames.List
+            : type == typeof(VectorValue) ? KindNames.Vector
+            : type == typeof(MapValue) ? KindNames.Map
+            : type == typeof(SetValue) ? KindNames.Set
             : null;
         Require(name is not null, "As cannot ask for a {0}, which Lispish has no one name for", type.Name);
         return name;

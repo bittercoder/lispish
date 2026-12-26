@@ -12,8 +12,8 @@ public sealed partial class Evaluator
         DecimalValue d => DecimalToDouble(d.Value),
         ByteValue b => b.Value,
         IntValue i => i.Value,
-        BigIntValue b => RatioToDouble(b.Value, BigInteger.One),
-        RatioValue r => RatioToDouble(r.Numerator, r.Denominator),
+        BigIntValue b => Numbers.RatioToDouble(b.Value, BigInteger.One),
+        RatioValue r => Numbers.RatioToDouble(r.Numerator, r.Denominator),
         _ => throw new InvalidOperationException()
     };
 
@@ -34,7 +34,7 @@ public sealed partial class Evaluator
     private static double DecimalToDouble(decimal value)
     {
         var (n, d) = DecimalToExact(value);
-        return RatioToDouble(n, d);
+        return Numbers.RatioToDouble(n, d);
     }
 
     private static float DecimalToFloat(decimal value)
@@ -42,10 +42,6 @@ public sealed partial class Evaluator
         var (n, d) = DecimalToExact(value);
         return RatioToFloat(n, d);
     }
-
-    // 53 and 24 are the significand bits; -1074 and -149 the exponents of the lowest bit of a subnormal.
-    internal static double RatioToDouble(BigInteger numerator, BigInteger denominator) =>
-        Numbers.RoundRatio(numerator, denominator, 53, -1074);
 
     // The result already has float precision, so the cast is exact (or infinity if too large).
     private static float RatioToFloat(BigInteger numerator, BigInteger denominator) =>

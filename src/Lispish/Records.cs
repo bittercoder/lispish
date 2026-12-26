@@ -42,6 +42,8 @@ internal interface ISequenceProtocol
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Values) : SExprBase, ISequence
 {
+    internal override string KindName => Type.Name;
+
     internal override bool MayBeSequence => IsSequence;
 
     internal override bool TryWriteJson(Utf8JsonWriter writer, JsonSerializerOptions options)

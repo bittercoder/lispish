@@ -7,7 +7,7 @@ namespace Lispish;
 // A Lispish function given to a parameter that takes a delegate is wrapped in one.
 internal static partial class DotNet
 {
-    private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
+    internal static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
     private static readonly ConcurrentDictionary<Type, MethodInfo?> Signatures = new();
 

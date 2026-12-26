@@ -28,8 +28,14 @@ public sealed partial record Fix(string Title, IReadOnlyList<Edit> Edits, Confid
     /// A fix that puts code in place of the expression that is at a position. Null if the source is not to be had. Code
     /// with a part to fill in, written as &lt;value&gt;, is only ever a suggestion.
     /// </summary>
-    public static Fix? Replace(
-        SourcePosition at, string code, string? title = null, Confidence confidence = Confidence.Likely)
+    public static Fix? Replace(SourcePosition at, string code) => Replace(at, code, null, Confidence.Likely);
+
+    /// <summary>The same, with a title of its own.</summary>
+    public static Fix? Replace(SourcePosition at, string code, string? title) =>
+        Replace(at, code, title, Confidence.Likely);
+
+    /// <summary>The same, saying too how sure the fix is.</summary>
+    public static Fix? Replace(SourcePosition at, string code, string? title, Confidence confidence)
     {
         if (Hooks.ExpressionAt(at) is not { } written) return null;
 

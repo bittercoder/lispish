@@ -27,6 +27,13 @@ public static class SourceStore
         }
     }
 
+    // The source of the expression that starts at a position, or null if the source is not available.
+    internal static string? ExpressionAt(SourcePosition at) =>
+        Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } start
+        && Parser.EndOfExpression(source.Text, start) is { } end
+            ? source.Text[start..end]
+            : null;
+
     /// <summary>The text a position is in, if it is still kept.</summary>
     public static SourceText? Find(SourcePosition at)
     {

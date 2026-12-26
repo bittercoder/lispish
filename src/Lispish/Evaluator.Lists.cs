@@ -230,7 +230,7 @@ public sealed partial class Evaluator
         return IsUserRestMethod(generic, method) ? CheckRest(result, method.Position) : result;
     }
 
-    private static SExprBase Function(SExprBase value, string name) => IsCallable(value)
+    private static SExprBase Function(SExprBase value, string name) => DotNet.IsFunction(value)
         ? value
         : throw EvalException.Blaming($"{name}: expected a function, got {value.ToSyntax()}",
             new Blame(0, name, "Function", value));

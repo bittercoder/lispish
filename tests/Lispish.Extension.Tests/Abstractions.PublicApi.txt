@@ -1,4 +1,3 @@
-Lispish.AtomBase: constructor protected ()
 Lispish.AtomBase: constructor protected (Lispish.AtomBase original)
 Lispish.AtomBase: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.AtomBase: method public Equals(Lispish.SExprBase other) : System.Boolean
@@ -9,18 +8,17 @@ Lispish.AtomBase: method public static op_Equality(Lispish.AtomBase left, Lispis
 Lispish.AtomBase: method public static op_Inequality(Lispish.AtomBase left, Lispish.AtomBase right) : System.Boolean
 Lispish.AtomBase: method public virtual Equals(Lispish.AtomBase other) : System.Boolean
 Lispish.AtomBase: property protected override EqualityContract : System.Type { get; }
-Lispish.BigIntValue: constructor protected (Lispish.BigIntValue original)
 Lispish.BigIntValue: constructor public (System.Numerics.BigInteger Value)
 Lispish.BigIntValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.BigIntValue: method public Deconstruct(ref System.Numerics.BigInteger Value) : System.Void
 Lispish.BigIntValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.BigIntValue: method public Equals(Lispish.BigIntValue other) : System.Boolean
 Lispish.BigIntValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.BigIntValue: method public override GetHashCode() : System.Int32
 Lispish.BigIntValue: method public override ToSyntax() : System.String
 Lispish.BigIntValue: method public static op_Equality(Lispish.BigIntValue left, Lispish.BigIntValue right) : System.Boolean
 Lispish.BigIntValue: method public static op_Inequality(Lispish.BigIntValue left, Lispish.BigIntValue right) : System.Boolean
 Lispish.BigIntValue: method public virtual <Clone>$() : Lispish.BigIntValue
-Lispish.BigIntValue: method public virtual Equals(Lispish.BigIntValue other) : System.Boolean
 Lispish.BigIntValue: property protected override EqualityContract : System.Type { get; }
 Lispish.BigIntValue: property public Value : System.Numerics.BigInteger { get; init; }
 Lispish.BooleanValue: constructor public (System.Boolean Value)
@@ -38,21 +36,21 @@ Lispish.BooleanValue: method public static op_Inequality(Lispish.BooleanValue le
 Lispish.BooleanValue: method public virtual <Clone>$() : Lispish.BooleanValue
 Lispish.BooleanValue: property protected override EqualityContract : System.Type { get; }
 Lispish.BooleanValue: property public Value : System.Boolean { get; init; }
-Lispish.ByteValue: constructor protected (Lispish.ByteValue original)
 Lispish.ByteValue: constructor public (System.Byte Value)
 Lispish.ByteValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.ByteValue: method public Deconstruct(ref System.Byte Value) : System.Void
 Lispish.ByteValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.ByteValue: method public Equals(Lispish.ByteValue other) : System.Boolean
 Lispish.ByteValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.ByteValue: method public override GetHashCode() : System.Int32
 Lispish.ByteValue: method public override ToSyntax() : System.String
 Lispish.ByteValue: method public static op_Equality(Lispish.ByteValue left, Lispish.ByteValue right) : System.Boolean
 Lispish.ByteValue: method public static op_Inequality(Lispish.ByteValue left, Lispish.ByteValue right) : System.Boolean
 Lispish.ByteValue: method public virtual <Clone>$() : Lispish.ByteValue
-Lispish.ByteValue: method public virtual Equals(Lispish.ByteValue other) : System.Boolean
 Lispish.ByteValue: property protected override EqualityContract : System.Type { get; }
 Lispish.ByteValue: property public Value : System.Byte { get; init; }
-Lispish.CalledFrom: constructor public (System.String Function, Lispish.SourcePosition At, System.Int32 Times = 1)
+Lispish.CalledFrom: constructor public (System.String Function, Lispish.SourcePosition At)
+Lispish.CalledFrom: constructor public (System.String Function, Lispish.SourcePosition At, System.Int32 Times)
 Lispish.CalledFrom: method public <Clone>$() : Lispish.CalledFrom
 Lispish.CalledFrom: method public Deconstruct(ref System.String Function, ref Lispish.SourcePosition At, ref System.Int32 Times) : System.Void
 Lispish.CalledFrom: method public Equals(Lispish.CalledFrom other) : System.Boolean
@@ -64,36 +62,34 @@ Lispish.CalledFrom: method public static op_Inequality(Lispish.CalledFrom left, 
 Lispish.CalledFrom: property public At : Lispish.SourcePosition { get; init; }
 Lispish.CalledFrom: property public Function : System.String { get; init; }
 Lispish.CalledFrom: property public Times : System.Int32 { get; init; }
-Lispish.CharacterValue: constructor protected (Lispish.CharacterValue original)
 Lispish.CharacterValue: constructor public (System.Text.Rune Value)
 Lispish.CharacterValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.CharacterValue: method public Deconstruct(ref System.Text.Rune Value) : System.Void
 Lispish.CharacterValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.CharacterValue: method public Equals(Lispish.CharacterValue other) : System.Boolean
 Lispish.CharacterValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.CharacterValue: method public override GetHashCode() : System.Int32
 Lispish.CharacterValue: method public override ToSyntax() : System.String
 Lispish.CharacterValue: method public static op_Equality(Lispish.CharacterValue left, Lispish.CharacterValue right) : System.Boolean
 Lispish.CharacterValue: method public static op_Inequality(Lispish.CharacterValue left, Lispish.CharacterValue right) : System.Boolean
 Lispish.CharacterValue: method public virtual <Clone>$() : Lispish.CharacterValue
-Lispish.CharacterValue: method public virtual Equals(Lispish.CharacterValue other) : System.Boolean
 Lispish.CharacterValue: property protected override EqualityContract : System.Type { get; }
 Lispish.CharacterValue: property public Value : System.Text.Rune { get; init; }
 Lispish.Confidence: field public const Certain = 0
 Lispish.Confidence: field public const Likely = 1
 Lispish.Confidence: field public const Suggestion = 2
 Lispish.Confidence: field public value__ : System.Int32
-Lispish.DecimalValue: constructor protected (Lispish.DecimalValue original)
 Lispish.DecimalValue: constructor public (System.Decimal Value)
 Lispish.DecimalValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.DecimalValue: method public Deconstruct(ref System.Decimal Value) : System.Void
 Lispish.DecimalValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.DecimalValue: method public Equals(Lispish.DecimalValue other) : System.Boolean
 Lispish.DecimalValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.DecimalValue: method public override GetHashCode() : System.Int32
 Lispish.DecimalValue: method public override ToSyntax() : System.String
 Lispish.DecimalValue: method public static op_Equality(Lispish.DecimalValue left, Lispish.DecimalValue right) : System.Boolean
 Lispish.DecimalValue: method public static op_Inequality(Lispish.DecimalValue left, Lispish.DecimalValue right) : System.Boolean
 Lispish.DecimalValue: method public virtual <Clone>$() : Lispish.DecimalValue
-Lispish.DecimalValue: method public virtual Equals(Lispish.DecimalValue other) : System.Boolean
 Lispish.DecimalValue: property protected override EqualityContract : System.Type { get; }
 Lispish.DecimalValue: property public Value : System.Decimal { get; init; }
 Lispish.DefinitionKind: field public const Class = 6
@@ -108,7 +104,6 @@ Lispish.DefinitionKind: field public const Value = 0
 Lispish.DefinitionKind: field public value__ : System.Int32
 Lispish.Diagnostic: constructor public (System.String Title)
 Lispish.Diagnostic: method public <Clone>$() : Lispish.Diagnostic
-Lispish.Diagnostic: method public Deconstruct(ref System.String Title) : System.Void
 Lispish.Diagnostic: method public Equals(Lispish.Diagnostic other) : System.Boolean
 Lispish.Diagnostic: method public override Equals(System.Object obj) : System.Boolean
 Lispish.Diagnostic: method public override GetHashCode() : System.Int32
@@ -128,18 +123,17 @@ Lispish.Diagnostic: property public Secondary : System.Collections.Generic.IRead
 Lispish.Diagnostic: property public Source : Lispish.SourceText { get; init; }
 Lispish.Diagnostic: property public Text : System.String { get; init; }
 Lispish.Diagnostic: property public Title : System.String { get; init; }
-Lispish.DoubleValue: constructor protected (Lispish.DoubleValue original)
 Lispish.DoubleValue: constructor public (System.Double Value)
 Lispish.DoubleValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.DoubleValue: method public Deconstruct(ref System.Double Value) : System.Void
 Lispish.DoubleValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.DoubleValue: method public Equals(Lispish.DoubleValue other) : System.Boolean
 Lispish.DoubleValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.DoubleValue: method public override GetHashCode() : System.Int32
 Lispish.DoubleValue: method public override ToSyntax() : System.String
 Lispish.DoubleValue: method public static op_Equality(Lispish.DoubleValue left, Lispish.DoubleValue right) : System.Boolean
 Lispish.DoubleValue: method public static op_Inequality(Lispish.DoubleValue left, Lispish.DoubleValue right) : System.Boolean
 Lispish.DoubleValue: method public virtual <Clone>$() : Lispish.DoubleValue
-Lispish.DoubleValue: method public virtual Equals(Lispish.DoubleValue other) : System.Boolean
 Lispish.DoubleValue: property protected override EqualityContract : System.Type { get; }
 Lispish.DoubleValue: property public Value : System.Double { get; init; }
 Lispish.Edit: constructor public (Lispish.SourcePosition At, System.Int32 Length, System.String Text)
@@ -161,8 +155,10 @@ Lispish.EvalContext: method public Eval(Lispish.FormArgument argument) : Lispish
 Lispish.EvalContext: method public EvalBody(System.Collections.Generic.IReadOnlyList<Lispish.FormArgument> body) : Lispish.SExprBase
 Lispish.EvalContext: method public Tail(Lispish.FormArgument argument) : Lispish.Step
 Lispish.EvalContext: method public TailBody(System.Collections.Generic.IReadOnlyList<Lispish.FormArgument> body) : Lispish.Step
-Lispish.EvalException: constructor public (System.String message, Lispish.SourcePosition position, System.Exception cause = null)
-Lispish.EvalException: method public static BadArgument(System.String function, System.Int32 argument, System.String expected, Lispish.SExprBase actual, System.String hint, System.String message = null) : Lispish.EvalException
+Lispish.EvalException: constructor public (System.String message, Lispish.SourcePosition position)
+Lispish.EvalException: constructor public (System.String message, Lispish.SourcePosition position, System.Exception cause)
+Lispish.EvalException: method public static BadArgument(System.String function, System.Int32 argument, System.String expected, Lispish.SExprBase actual, System.String hint) : Lispish.EvalException
+Lispish.EvalException: method public static BadArgument(System.String function, System.Int32 argument, System.String expected, Lispish.SExprBase actual, System.String hint, System.String message) : Lispish.EvalException
 Lispish.EvalException: method public static BadValue(System.String function, System.Int32 argument, Lispish.SExprBase actual, System.String message, System.String title, System.String label, System.String hint) : Lispish.EvalException
 Lispish.EvalException: property public Detail : System.String { get; }
 Lispish.EvalException: property public Details : Lispish.Diagnostic { get; init; }
@@ -176,24 +172,25 @@ Lispish.Fix: method public override Equals(System.Object obj) : System.Boolean
 Lispish.Fix: method public override GetHashCode() : System.Int32
 Lispish.Fix: method public override ToString() : System.String
 Lispish.Fix: method public static Apply(System.String text, System.Collections.Generic.IEnumerable<Lispish.Edit> edits) : System.String
-Lispish.Fix: method public static Replace(Lispish.SourcePosition at, System.String code, System.String title = null, Lispish.Confidence confidence = 1) : Lispish.Fix
+Lispish.Fix: method public static Replace(Lispish.SourcePosition at, System.String code) : Lispish.Fix
+Lispish.Fix: method public static Replace(Lispish.SourcePosition at, System.String code, System.String title) : Lispish.Fix
+Lispish.Fix: method public static Replace(Lispish.SourcePosition at, System.String code, System.String title, Lispish.Confidence confidence) : Lispish.Fix
 Lispish.Fix: method public static op_Equality(Lispish.Fix left, Lispish.Fix right) : System.Boolean
 Lispish.Fix: method public static op_Inequality(Lispish.Fix left, Lispish.Fix right) : System.Boolean
 Lispish.Fix: property public Confidence : Lispish.Confidence { get; init; }
 Lispish.Fix: property public Edits : System.Collections.Generic.IReadOnlyList<Lispish.Edit> { get; init; }
 Lispish.Fix: property public Title : System.String { get; init; }
-Lispish.FloatValue: constructor protected (Lispish.FloatValue original)
 Lispish.FloatValue: constructor public (System.Single Value)
 Lispish.FloatValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.FloatValue: method public Deconstruct(ref System.Single Value) : System.Void
 Lispish.FloatValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.FloatValue: method public Equals(Lispish.FloatValue other) : System.Boolean
 Lispish.FloatValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.FloatValue: method public override GetHashCode() : System.Int32
 Lispish.FloatValue: method public override ToSyntax() : System.String
 Lispish.FloatValue: method public static op_Equality(Lispish.FloatValue left, Lispish.FloatValue right) : System.Boolean
 Lispish.FloatValue: method public static op_Inequality(Lispish.FloatValue left, Lispish.FloatValue right) : System.Boolean
 Lispish.FloatValue: method public virtual <Clone>$() : Lispish.FloatValue
-Lispish.FloatValue: method public virtual Equals(Lispish.FloatValue other) : System.Boolean
 Lispish.FloatValue: property protected override EqualityContract : System.Type { get; }
 Lispish.FloatValue: property public Value : System.Single { get; init; }
 Lispish.Form: property public abstract Name : System.String { get; }
@@ -209,7 +206,6 @@ Lispish.FormCall: method public Inside(System.String part) : Lispish.FormCall
 Lispish.FormCall: property public Item[System.String part] : Lispish.FormArgument { get; }
 Lispish.FormPart: constructor public (System.String Name)
 Lispish.FormPart: method public <Clone>$() : Lispish.FormPart
-Lispish.FormPart: method public Deconstruct(ref System.String Name) : System.Void
 Lispish.FormPart: method public Equals(Lispish.FormPart other) : System.Boolean
 Lispish.FormPart: method public override Equals(System.Object obj) : System.Boolean
 Lispish.FormPart: method public override GetHashCode() : System.Int32
@@ -218,7 +214,8 @@ Lispish.FormPart: method public static Binds(System.String written) : Lispish.Fo
 Lispish.FormPart: method public static Clause(System.String head, params Lispish.FormPart[] parts) : Lispish.FormPart
 Lispish.FormPart: method public static Code(System.String written) : Lispish.FormPart
 Lispish.FormPart: method public static Data(System.String written) : Lispish.FormPart
-Lispish.FormPart: method public static Defines(System.String written, Lispish.DefinitionKind kind = 0) : Lispish.FormPart
+Lispish.FormPart: method public static Defines(System.String written) : Lispish.FormPart
+Lispish.FormPart: method public static Defines(System.String written, Lispish.DefinitionKind kind) : Lispish.FormPart
 Lispish.FormPart: method public static Group(System.String name, params Lispish.FormPart[] parts) : Lispish.FormPart
 Lispish.FormPart: method public static Option(System.String keyword, Lispish.PartRole role) : Lispish.FormPart
 Lispish.FormPart: method public static Tuples(System.String name, params Lispish.FormPart[] parts) : Lispish.FormPart
@@ -235,37 +232,35 @@ Lispish.ILispishExtension: method public abstract Register(Lispish.LispishRegist
 Lispish.ILispishExtension: property public abstract Name : System.String { get; }
 Lispish.IOffersFixes: method public abstract FixesFor(Lispish.SourcePosition at) : System.Collections.Generic.IEnumerable<Lispish.Fix>
 Lispish.ISequence: method public abstract TryUncons(ref Lispish.SExprBase first, ref Lispish.ISequence rest) : System.Boolean
-Lispish.IntValue: constructor protected (Lispish.IntValue original)
 Lispish.IntValue: constructor public (System.Int64 Value)
 Lispish.IntValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.IntValue: method public Deconstruct(ref System.Int64 Value) : System.Void
 Lispish.IntValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.IntValue: method public Equals(Lispish.IntValue other) : System.Boolean
 Lispish.IntValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.IntValue: method public override GetHashCode() : System.Int32
 Lispish.IntValue: method public override ToSyntax() : System.String
 Lispish.IntValue: method public static op_Equality(Lispish.IntValue left, Lispish.IntValue right) : System.Boolean
 Lispish.IntValue: method public static op_Inequality(Lispish.IntValue left, Lispish.IntValue right) : System.Boolean
 Lispish.IntValue: method public virtual <Clone>$() : Lispish.IntValue
-Lispish.IntValue: method public virtual Equals(Lispish.IntValue other) : System.Boolean
 Lispish.IntValue: property protected override EqualityContract : System.Type { get; }
 Lispish.IntValue: property public Value : System.Int64 { get; init; }
-Lispish.KeywordValue: constructor protected (Lispish.KeywordValue original)
 Lispish.KeywordValue: constructor public (System.String Name)
 Lispish.KeywordValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.KeywordValue: method public Deconstruct(ref System.String Name) : System.Void
 Lispish.KeywordValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.KeywordValue: method public Equals(Lispish.KeywordValue other) : System.Boolean
 Lispish.KeywordValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.KeywordValue: method public override GetHashCode() : System.Int32
 Lispish.KeywordValue: method public override ToSyntax() : System.String
 Lispish.KeywordValue: method public static op_Equality(Lispish.KeywordValue left, Lispish.KeywordValue right) : System.Boolean
 Lispish.KeywordValue: method public static op_Inequality(Lispish.KeywordValue left, Lispish.KeywordValue right) : System.Boolean
 Lispish.KeywordValue: method public virtual <Clone>$() : Lispish.KeywordValue
-Lispish.KeywordValue: method public virtual Equals(Lispish.KeywordValue other) : System.Boolean
 Lispish.KeywordValue: property protected override EqualityContract : System.Type { get; }
 Lispish.KeywordValue: property public Name : System.String { get; init; }
-Lispish.Label: constructor public (Lispish.SourcePosition At, System.String Text = null)
+Lispish.Label: constructor public (Lispish.SourcePosition At)
+Lispish.Label: constructor public (Lispish.SourcePosition At, System.String Text)
 Lispish.Label: method public <Clone>$() : Lispish.Label
-Lispish.Label: method public Deconstruct(ref Lispish.SourcePosition At, ref System.String Text) : System.Void
 Lispish.Label: method public Equals(Lispish.Label other) : System.Boolean
 Lispish.Label: method public override Equals(System.Object obj) : System.Boolean
 Lispish.Label: method public override GetHashCode() : System.Int32
@@ -303,7 +298,8 @@ Lispish.List: method public GetEnumerator() : Lispish.List.Enumerator
 Lispish.List: method public override Equals(System.Object obj) : System.Boolean
 Lispish.List: method public override GetHashCode() : System.Int32
 Lispish.List: method public override ToSyntax() : System.String
-Lispish.List: method public static Cons(Lispish.SExprBase first, Lispish.List rest, Lispish.SourcePosition position = null) : Lispish.List
+Lispish.List: method public static Cons(Lispish.SExprBase first, Lispish.List rest) : Lispish.List
+Lispish.List: method public static Cons(Lispish.SExprBase first, Lispish.List rest, Lispish.SourcePosition position) : Lispish.List
 Lispish.List: method public static op_Equality(Lispish.List left, Lispish.List right) : System.Boolean
 Lispish.List: method public static op_Inequality(Lispish.List left, Lispish.List right) : System.Boolean
 Lispish.List: method public virtual <Clone>$() : Lispish.List
@@ -359,9 +355,9 @@ Lispish.PartRole: field public const Code = 0
 Lispish.PartRole: field public const Data = 2
 Lispish.PartRole: field public const Value = 1
 Lispish.PartRole: field public value__ : System.Int32
-Lispish.RatioValue: constructor protected (Lispish.RatioValue original)
 Lispish.RatioValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.RatioValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.RatioValue: method public Equals(Lispish.RatioValue other) : System.Boolean
 Lispish.RatioValue: method public ToString(System.String format, System.IFormatProvider provider) : System.String
 Lispish.RatioValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.RatioValue: method public override GetHashCode() : System.Int32
@@ -369,11 +365,9 @@ Lispish.RatioValue: method public override ToSyntax() : System.String
 Lispish.RatioValue: method public static op_Equality(Lispish.RatioValue left, Lispish.RatioValue right) : System.Boolean
 Lispish.RatioValue: method public static op_Inequality(Lispish.RatioValue left, Lispish.RatioValue right) : System.Boolean
 Lispish.RatioValue: method public virtual <Clone>$() : Lispish.RatioValue
-Lispish.RatioValue: method public virtual Equals(Lispish.RatioValue other) : System.Boolean
 Lispish.RatioValue: property protected override EqualityContract : System.Type { get; }
 Lispish.RatioValue: property public Denominator : System.Numerics.BigInteger { get; }
 Lispish.RatioValue: property public Numerator : System.Numerics.BigInteger { get; }
-Lispish.SExprBase: constructor protected ()
 Lispish.SExprBase: constructor protected (Lispish.SExprBase original)
 Lispish.SExprBase: method protected virtual PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.SExprBase: method public ToString() : System.String
@@ -428,32 +422,31 @@ Lispish.SourceText: method public static op_Inequality(Lispish.SourceText left, 
 Lispish.SourceText: property public Name : System.String { get; init; }
 Lispish.SourceText: property public Text : System.String { get; init; }
 Lispish.Step: method public static Value(Lispish.SExprBase value) : Lispish.Step
-Lispish.StringValue: constructor protected (Lispish.StringValue original)
 Lispish.StringValue: constructor public (System.String Value)
 Lispish.StringValue: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
 Lispish.StringValue: method public Deconstruct(ref System.String Value) : System.Void
 Lispish.StringValue: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.StringValue: method public Equals(Lispish.StringValue other) : System.Boolean
 Lispish.StringValue: method public override Equals(System.Object obj) : System.Boolean
 Lispish.StringValue: method public override GetHashCode() : System.Int32
 Lispish.StringValue: method public override ToSyntax() : System.String
 Lispish.StringValue: method public static op_Equality(Lispish.StringValue left, Lispish.StringValue right) : System.Boolean
 Lispish.StringValue: method public static op_Inequality(Lispish.StringValue left, Lispish.StringValue right) : System.Boolean
 Lispish.StringValue: method public virtual <Clone>$() : Lispish.StringValue
-Lispish.StringValue: method public virtual Equals(Lispish.StringValue other) : System.Boolean
 Lispish.StringValue: property protected override EqualityContract : System.Type { get; }
 Lispish.StringValue: property public Value : System.String { get; init; }
-Lispish.Symbol: constructor protected (Lispish.Symbol original)
-Lispish.Symbol: constructor public (System.String Name, System.String Package = null, System.Boolean IsInternal = False)
+Lispish.Symbol: constructor public (System.String Name)
+Lispish.Symbol: constructor public (System.String Name, System.String Package)
+Lispish.Symbol: constructor public (System.String Name, System.String Package, System.Boolean IsInternal)
 Lispish.Symbol: method protected override PrintMembers(System.Text.StringBuilder builder) : System.Boolean
-Lispish.Symbol: method public Deconstruct(ref System.String Name, ref System.String Package, ref System.Boolean IsInternal) : System.Void
 Lispish.Symbol: method public Equals(Lispish.AtomBase other) : System.Boolean
+Lispish.Symbol: method public Equals(Lispish.Symbol other) : System.Boolean
 Lispish.Symbol: method public override Equals(System.Object obj) : System.Boolean
 Lispish.Symbol: method public override GetHashCode() : System.Int32
 Lispish.Symbol: method public override ToSyntax() : System.String
 Lispish.Symbol: method public static op_Equality(Lispish.Symbol left, Lispish.Symbol right) : System.Boolean
 Lispish.Symbol: method public static op_Inequality(Lispish.Symbol left, Lispish.Symbol right) : System.Boolean
 Lispish.Symbol: method public virtual <Clone>$() : Lispish.Symbol
-Lispish.Symbol: method public virtual Equals(Lispish.Symbol other) : System.Boolean
 Lispish.Symbol: property protected override EqualityContract : System.Type { get; }
 Lispish.Symbol: property public IsInternal : System.Boolean { get; init; }
 Lispish.Symbol: property public Name : System.String { get; init; }
@@ -476,38 +469,38 @@ Lispish.VectorValue: property protected override EqualityContract : System.Type 
 Lispish.VectorValue: property public Count : System.Int32 { get; }
 Lispish.VectorValue: property public Item[System.Int32 index] : Lispish.SExprBase { get; }
 Lispish.VectorValue: property public Items : System.Collections.Immutable.ImmutableArray<Lispish.SExprBase> { get; init; }
-class Lispish.BigIntValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.BigIntValue>, System.IEquatable<Lispish.SExprBase>
-class Lispish.ByteValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.ByteValue>, System.IEquatable<Lispish.SExprBase>
-class Lispish.CharacterValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.CharacterValue>, System.IEquatable<Lispish.SExprBase>
-class Lispish.DecimalValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.DecimalValue>, System.IEquatable<Lispish.SExprBase>
-class Lispish.DoubleValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.DoubleValue>, System.IEquatable<Lispish.SExprBase>
 class Lispish.EvalException : System.Exception, System.Runtime.Serialization.ISerializable
-class Lispish.FloatValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.FloatValue>, System.IEquatable<Lispish.SExprBase>
-class Lispish.IntValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.IntValue>, System.IEquatable<Lispish.SExprBase>
-class Lispish.KeywordValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.KeywordValue>, System.IEquatable<Lispish.SExprBase>
-class Lispish.RatioValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.RatioValue>, System.IEquatable<Lispish.SExprBase>, System.IFormattable
-class Lispish.StringValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.SExprBase>, System.IEquatable<Lispish.StringValue>
-class Lispish.Symbol : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.SExprBase>, System.IEquatable<Lispish.Symbol>
 class abstract Lispish.AtomBase : Lispish.SExprBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.SExprBase>
 class abstract Lispish.Form : System.Object
 class abstract Lispish.LispishHost : System.Object
 class abstract Lispish.LispishRegistrar : System.Object
 class abstract Lispish.SExprBase : System.Object, System.IEquatable<Lispish.SExprBase>
+class sealed Lispish.BigIntValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.BigIntValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.BooleanValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.BooleanValue>, System.IEquatable<Lispish.SExprBase>
+class sealed Lispish.ByteValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.ByteValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.CalledFrom : System.Object, System.IEquatable<Lispish.CalledFrom>
+class sealed Lispish.CharacterValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.CharacterValue>, System.IEquatable<Lispish.SExprBase>
+class sealed Lispish.DecimalValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.DecimalValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.Diagnostic : System.Object, System.IEquatable<Lispish.Diagnostic>
+class sealed Lispish.DoubleValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.DoubleValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.Edit : System.Object, System.IEquatable<Lispish.Edit>
 class sealed Lispish.Fix : System.Object, System.IEquatable<Lispish.Fix>
+class sealed Lispish.FloatValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.FloatValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.FormArgument : System.Object
 class sealed Lispish.FormCall : System.Object
 class sealed Lispish.FormPart : System.Object, System.IEquatable<Lispish.FormPart>
+class sealed Lispish.IntValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.IntValue>, System.IEquatable<Lispish.SExprBase>
+class sealed Lispish.KeywordValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.KeywordValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.Label : System.Object, System.IEquatable<Lispish.Label>
 class sealed Lispish.List : Lispish.SExprBase, Lispish.ISequence, System.Collections.Generic.IEnumerable<Lispish.SExprBase>, System.Collections.Generic.IReadOnlyCollection<Lispish.SExprBase>, System.Collections.IEnumerable, System.IEquatable<Lispish.List>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.MapValue : Lispish.SExprBase, System.IEquatable<Lispish.MapValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.NativeForm : Lispish.Form
 class sealed Lispish.NilValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.NilValue>, System.IEquatable<Lispish.SExprBase>
+class sealed Lispish.RatioValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.RatioValue>, System.IEquatable<Lispish.SExprBase>, System.IFormattable
 class sealed Lispish.SetValue : Lispish.SExprBase, System.IEquatable<Lispish.SExprBase>, System.IEquatable<Lispish.SetValue>
 class sealed Lispish.SourceText : System.Object, System.IEquatable<Lispish.SourceText>
+class sealed Lispish.StringValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.SExprBase>, System.IEquatable<Lispish.StringValue>
+class sealed Lispish.Symbol : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.SExprBase>, System.IEquatable<Lispish.Symbol>
 class sealed Lispish.VectorValue : Lispish.SExprBase, Lispish.ISequence, System.Collections.Generic.IEnumerable<Lispish.SExprBase>, System.Collections.Generic.IReadOnlyCollection<Lispish.SExprBase>, System.Collections.Generic.IReadOnlyList<Lispish.SExprBase>, System.Collections.IEnumerable, System.IEquatable<Lispish.SExprBase>, System.IEquatable<Lispish.VectorValue>
 class static Lispish.Numbers : System.Object
 delegate Lispish.NativeFormBody : System.MulticastDelegate, System.ICloneable, System.Runtime.Serialization.ISerializable

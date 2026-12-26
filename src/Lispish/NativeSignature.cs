@@ -16,7 +16,7 @@ internal static partial class NativeSignature
         var agrees = written.Count == expected.Count
             && written.Zip(expected).All(t => t.First == t.Second
                 || t.Second == AnyWord && t.First is not ("(" or ")" or "[" or "]" or "..."));
-        NativeForms.Require(agrees, "the signature does not agree with the parts, which are written {0}",
+        FormFaults.Require(agrees, "the signature does not agree with the parts, which are written {0}",
             Join(expected));
     }
 

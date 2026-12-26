@@ -11,7 +11,6 @@ internal static class Blamed
 
     extension(Blame)
     {
-
         /// <summary>
         /// A value as it is shown in an error, cut short if it is very long. A lazy sequence is not read to show it, as
         /// that could go on for ever, or do something: what it has not produced yet is shown as "...".
@@ -25,51 +24,18 @@ internal static class Blamed
         }
 
         /// <summary>The Lispish name for the type of a value.</summary>
-        internal static string TypeName(SExprBase value) => value switch
-        {
-            RecordValue record => record.Type.Name,
-            ByteValue => "Byte",
-            IntValue or BigIntValue => "Integer",
-            RatioValue => "Ratio",
-            PairValue => "Pair",
-            DecimalValue => "Decimal",
-            FloatValue => "Float",
-            DoubleValue => "Double",
-            StringValue => "String",
-            CharacterValue => "Character",
-            Symbol => "Symbol",
-            KeywordValue => "Keyword",
-            BooleanValue => "Boolean",
-            NilValue => "nil",
-            DotNetObject { Value: { } inner } => ObjectTypeName(inner.GetType()),
-            TypedValue typed => TypeName(typed.Type),
-            BuiltinFunction or ClosureValue or GenericFunction => "Function",
-            MacroValue => "Macro",
-            MapValue => "Map",
-            SetValue => "Set",
-            VectorValue => "Vector",
-            FrameValue => "Frame",
-            GroupedFrameValue => "GroupedFrame",
-            LazyFrameValue => "LazyPlan",
-            ISequence => "List",
-            ProtocolValue => "Protocol",
-            ChanValue => "Channel",
-            PidValue => "Process",
-            RefValue => "Ref",
-            AtomCell => "Atom",
-            _ => "value"
-        };
+        internal static string TypeName(SExprBase value) => value.KindName;
 
         /// <summary>The Lispish name for a .NET type, where it has one.</summary>
         internal static string TypeName(Type type) => Type.GetTypeCode(type) switch
         {
             _ when type.IsEnum => DotNet.NameOf(type),
-            TypeCode.String => "String",
-            TypeCode.Char => "Character",
-            TypeCode.Boolean => "Boolean",
-            TypeCode.Int32 or TypeCode.Int64 => "Integer",
-            TypeCode.Double => "Double",
-            TypeCode.Decimal => "Decimal",
+            TypeCode.String => KindNames.String,
+            TypeCode.Char => KindNames.Character,
+            TypeCode.Boolean => KindNames.Boolean,
+            TypeCode.Int32 or TypeCode.Int64 => KindNames.Integer,
+            TypeCode.Double => KindNames.Double,
+            TypeCode.Decimal => KindNames.Decimal,
             _ => DotNet.NameOf(type)
         };
 
@@ -195,7 +161,7 @@ internal static class Blamed
     }
 
     // What a .NET object is called when it is what Lispish itself made, or has no name that a program could write.
-    private static string ObjectTypeName(Type type)
+    internal static string ObjectTypeName(Type type)
     {
         if (typeof(Task).IsAssignableFrom(type)) return "Task";
         if (type.IsGenericType && type.GetGenericArguments()[0] == typeof(object))
@@ -206,6 +172,6 @@ internal static class Blamed
 
         return !type.IsVisible && typeof(System.Collections.IEnumerable).IsAssignableFrom(type)
             ? "Sequence"
-            : TypeName(type);
+            : Blame.TypeName(type);
     }
 }
