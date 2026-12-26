@@ -326,7 +326,8 @@ internal sealed partial class Server
         _ => 3 // function
     };
 
-    // The names that a document's requires bring in: alias/name for each export once an alias and slash are typed, else the :refer names.
+    // The names that a document's requires bring in, and those that extensions list: alias/name for each export once an alias
+    // and slash are typed, else the :refer names.
     private IEnumerable<string> ImportedNames(string uri, string typed)
     {
         if (_workspace.Find(uri) is not { } file) return [];
@@ -340,6 +341,7 @@ internal sealed partial class Server
         }
 
         if (_crossFile.LoadedNames(file) is { } loaded) names.AddRange(loaded);
+        names.AddRange(_workspace.LibrariesOf(uri)?.ListedNames ?? []);
         return names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
     }
 

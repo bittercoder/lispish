@@ -57,4 +57,23 @@ public class LibraryFolderNamesTests
 
         Assert.Equal(["'shuot' is not defined"], Said(library, file: file));
     }
+
+    [Fact]
+    public void ANameThatTheBuildListsCompletes()
+    {
+        using var library = Library();
+        Build(library, adds: "shout");
+        library.Write("acme/strings.lsp", "(sho");
+        using var client = new TestClient();
+        client.Initialize(library.RootUri);
+        client.Open(library.UriOf("acme/strings.lsp"), "(sho");
+
+        var items = client.Request("textDocument/completion", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(library.UriOf("acme/strings.lsp")),
+            ["position"] = TestClient.Position(0, 4)
+        })["result"]!["items"]!.AsArray();
+
+        Assert.Contains("shout", items.Select(i => (string)i!["label"]!));
+    }
 }
