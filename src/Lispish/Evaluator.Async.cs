@@ -232,7 +232,7 @@ public sealed partial class Evaluator
                 {
                     if (++expansions > MaxExpansions)
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
-                    expr = ForAsync(true, () => Expand(macro, list, env));
+                    expr = ExpandForAsync(macro, list, env);
                     expanded ??= (macro.Name, list.Position);
                     continue;
                 }
@@ -255,6 +255,13 @@ public sealed partial class Evaluator
         {
             throw Unexpected(e, null, expr.Position);
         }
+    }
+
+    // A method of its own, as a lambda in EvalAsync would make it allocate a closure on every entry.
+    private SExprBase ExpandForAsync(MacroValue macro, List list, Environment env)
+    {
+        using var expanding = new Expanding(true);
+        return Expand(macro, list, env);
     }
 
     // Evaluates all but the last of a body, and returns the last, as EvalAllButLast does.
