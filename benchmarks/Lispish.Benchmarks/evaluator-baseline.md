@@ -172,3 +172,36 @@ Per program.
 | `LazyPipeline` | 1,648 | 9% | 4,194,772 |
 | `GenericDispatch` | 21,098 | 6% | 24,765,901 |
 | `MacroLoop` | 38,027 | 1% | 34,369,688 |
+
+## Running from a tree, left to the speed stage
+
+Recorded on 2026-12-26, against `67974c7e`.
+
+`FormNode` matches a form's items against its parts, and macro expansion and the `await` paths read it. `Eval` and the
+forms still run from lists. Running both from a tree that can be executed was put off to the speed stage (S2), where a
+gain in speed can pay for what it allocates.
+
+What was measured is the least such a tree could cost: each head symbol held a two-field node for its list, and `Eval`
+ran the form through it. The node had no child nodes. It was not committed.
+
+| Allocated | Lists | With the node |
+|---|---:|---:|
+| A host evaluates `(if true 1 2)`, built anew | 304 B | 336 B |
+| Cold expansion of `when` | 2,115 B | 2,211 B |
+| Cold expansion of `dotimes` | 15,856 B | 16,710 to 16,892 B |
+| Parsing a one-function program | 1,608 B | 1,688 B |
+| A new evaluator | about 2,453 KB | about 2,464 KB |
+| The same list run again | 256 B | 256 B |
+| A loop of 1,000 turns | 304,496 B | 304,496 B |
+
+- Code that runs once, such as a new macro expansion, has to build its node. Code that runs again allocates nothing
+  more.
+- The load average was 100 to 140, so the times say nothing. Suspended processes were not measured.
+- Not tried: a node field on `List`, which would add 8 B to every cons cell, and a weak table, which adds a lookup to
+  every evaluation.
+- Where a tree might gain: a cached macro call looks up two weak tables (`when-macro` is well over twice the time of
+  `if` above). This has not been tried.
+
+`FormNode` itself costs about 440 B more on a cold expansion of `dotimes`, which asks `awaits?`, once for each call
+site. Other allocations and the size of a suspended process did not change.
+
