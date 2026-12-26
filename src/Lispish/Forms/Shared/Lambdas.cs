@@ -15,6 +15,6 @@ internal static class Lambdas
         }
 
         var closure = Evaluator.MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
-        return closure with { IsLambda = true, DefinedAt = parameters.Position };
+        return closure with { IsLambda = true, DefinedAt = list[1].Position };
     }
 }

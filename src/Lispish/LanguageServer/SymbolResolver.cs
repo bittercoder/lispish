@@ -427,9 +427,9 @@ internal sealed class SymbolResolver
             var items = list.ToArray();
             _canWait = own ? _canWait : name switch
             {
-                "lambda" or "=>" or "lazy-seq" or "defmethod" or "defmacro" or "extend" => false,
+                "lambda" or "fn" or "defn" or "=>" or "lazy-seq" or "defmethod" or "defmacro" or "extend" => false,
                 "define" when items.Length >= 2 && items[1] is List => false,
-                "define-async" or "async-lambda" or "go" or "go-loop" => true,
+                "define-async" or "defn-async" or "async-lambda" or "fn-async" or "go" or "go-loop" => true,
                 _ => _canWait
             };
 

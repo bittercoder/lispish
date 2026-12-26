@@ -31,7 +31,30 @@ public sealed partial class Evaluator
         return protocol.Functions.All(function => function.HasMethodFor(type));
     }
 
-    internal static Symbol ProtocolName(List form, Environment env)
+    // What can be told of a defprotocol without running it: its name, and how each signature is written.
+    internal static void CheckProtocol(List form, Environment env)
+    {
+        ProtocolName(form, env);
+        foreach (var signature in Signatures(form)) ReadSignature(signature);
+    }
+
+    // A string after the name says what the protocol is for.
+    private static List Signatures(List form) =>
+        form.Count > 2 && form[2] is StringValue ? form.Rest.Rest.Rest : form.Rest.Rest;
+
+    // (function [parameter...] ["doc"])
+    private static (Symbol Function, List Parameters, string? Doc) ReadSignature(SExprBase signature)
+    {
+        if (signature is not List { Count: 2 or 3 } pair
+            || pair.Count == 3 && pair[2] is not StringValue
+            || pair[0] is not Symbol { Package: null } function || BindingList.Of(pair[1]) is not { } parameters)
+            throw Misshapen($"defprotocol: expected (function [parameter...]), got {signature.ToSyntax()}",
+                signature, "this is not a function of the protocol",
+                "Write each function as its name and its parameters, as in (show [x]).");
+        return (function, parameters, (pair.Count == 3 ? (StringValue)pair[2] : null)?.Value);
+    }
+
+    private static Symbol ProtocolName(List form, Environment env)
     {
         if (form.Count < 2)
             throw Misshapen("defprotocol expects (defprotocol name (function [parameter...])...)", form);
@@ -48,19 +71,14 @@ public sealed partial class Evaluator
     {
         var name = ProtocolName(form, env);
 
-        // Every signature is checked before anything is defined.
-        // A string after the name says what the protocol is for, and one after a signature what its function does.
+        // Every signature is checked before anything is defined. A string after the name says what the protocol is
+        // for, and one after a signature what its function does.
         var protocolDoc = form.Count > 2 && form[2] is StringValue text ? text.Value : null;
-        var signatures = protocolDoc is null ? form.Rest.Rest : form.Rest.Rest.Rest;
+        var signatures = Signatures(form);
         var functions = ImmutableArray.CreateBuilder<GenericFunction>(signatures.Count);
         foreach (var signature in signatures)
         {
-            if (signature is not List { Count: 2 or 3 } pair
-                || pair.Count == 3 && pair[2] is not StringValue
-                || pair[0] is not Symbol { Package: null } function || BindingList.Of(pair[1]) is not { } parameters)
-                throw Misshapen($"defprotocol: expected (function [parameter...]), got {signature.ToSyntax()}",
-                    signature, "this is not a function of the protocol",
-                    "Write each function as its name and its parameters, as in (show [x]).");
+            var (function, parameters, doc) = ReadSignature(signature);
             if (parameters.IsEmpty)
                 throw new EvalException(
                     $"defprotocol: {function.Name} needs at least one parameter", signature.Position);
@@ -76,7 +94,7 @@ public sealed partial class Evaluator
                 throw new EvalException(
                     $"defprotocol: {function.Name} is already a generic function", function.Position);
             functions.Add(new GenericFunction(function.Name, parameters.Count)
-                { Parameters = parameters, DefinedAt = parameters.Position, ProtocolName = name.Name, Doc = (pair.Count == 3 ? (StringValue)pair[2] : null)?.Value });
+                { Parameters = parameters, DefinedAt = parameters.Position, ProtocolName = name.Name, Doc = doc });
         }
 
         var protocol = new ProtocolValue(name.Name, functions.MoveToImmutable()) { Doc = protocolDoc };

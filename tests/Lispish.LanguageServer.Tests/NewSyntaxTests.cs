@@ -83,7 +83,7 @@ public class NewSyntaxTests
     [InlineData("(defn f [] (await (delay-async 1)))\n(f)")]
     [InlineData("(defn-async f [] ((fn [] (await (delay-async 1)))))\n(f)")]
     public void AnAwaitInAPlainFunctionIsReported(string source) => Assert.Contains(
-        "await can only be used in the body of defn-async or fn-async",
+        "this waits, and the function around it cannot",
         (string)Assert.Single(Diagnostics(source))["message"]!);
 
     [Theory]
@@ -96,8 +96,8 @@ public class NewSyntaxTests
     public void SoundCodeHasNoDiagnostics(string source) => Assert.Empty(Diagnostics(source));
 
     [Theory]
-    [InlineData("(defn f [a] a)\n(f 1 2)", "'f' takes 1 argument but is given 2")]
-    [InlineData("(def f (fn [a b] a))\n(f 1)", "'f' takes 2 arguments but is given 1")]
+    [InlineData("(defn f [a] a)\n(f 1 2)", "The function f takes 1 argument but is given 2")]
+    [InlineData("(def f (fn [a b] a))\n(f 1)", "The function f takes 2 arguments but is given 1")]
     public void AWrongCountIsAWarning(string source, string message) =>
         Assert.Equal(message, (string)Assert.Single(Diagnostics(source))["message"]!);
 }

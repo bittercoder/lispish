@@ -41,7 +41,7 @@ internal sealed partial class Server
     [
         "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
         "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
-        "quasiquote", "lambda", "async-lambda"
+        "quasiquote", "lambda", "async-lambda", "fn", "fn-async", "defn", "defn-async"
     ];
 
     // The ranges of the lists that start with one of some words. A lambda's parameters are not a call, though its body has
@@ -52,9 +52,15 @@ internal sealed partial class Server
         {
             if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
             {
-                if (word is "lambda" or "async-lambda")
+                if (word is "lambda" or "async-lambda" or "fn" or "fn-async")
                 {
                     if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
+                }
+                else if (word is "defn" or "defn-async")
+                {
+                    // Only the parameters are no call.
+                    if (TextDefinition.Of(text, node) is { Parameters: var parameters })
+                        yield return new TextRange(parameters.Start, parameters.End);
                 }
                 else
                 {
@@ -605,14 +611,16 @@ internal sealed partial class Server
 
     // A parameter as running writes it, however it is spaced here.
     private static string Written(string parameter) =>
-        string.Join(' ', Parser.ParseAll(parameter).Select(p => p.ToSyntax()));
+        string.Join(' ', Parser.ParseAll(parameter).Select(p => BindingList.Deep(p).ToSyntax()));
 
     // Where running a call would say that what it calls was defined. An async function says nowhere.
     private static SourcePosition DefinedAt(List definition) =>
         definition.ToArray() switch
         {
             [Symbol { Name: "define" }, List signature, ..] => signature.Position,
-            [Symbol { Name: "define" }, Symbol, List { Count: >= 2 } lambda] => lambda.ToArray()[1].Position,
+            [Symbol { Name: "define" or "def" }, Symbol, List { Count: >= 2 } lambda] => lambda.ToArray()[1].Position,
+            [Symbol { Name: "defn" or "defn-async" }, _, StringValue, var parameters, _, ..] => parameters.Position,
+            [Symbol { Name: "defn" or "defn-async" }, _, var parameters, ..] => parameters.Position,
             [Symbol { Name: "defmacro" }, _, var parameters, ..] => parameters.Position,
             [Symbol { Name: "defrecord" or "defgeneric" }, ..] => definition.Position,
             _ => default
@@ -691,7 +699,7 @@ internal sealed partial class Server
             if (resolver.Resolve(use.Range.Start)?.Declaration is not { } declaration) return null;
             var inner = syntaxOf[file.Uri].ListAround(declaration.Range.Start + 1);
             var form = inner?.Children.FirstOrDefault()?.Start == declaration.Range.Start ? inner.Parent : inner;
-            if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] is not ("define" or "def" or "defn")
+            if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] is not ("define" or "def" or "defn" or "defn-async")
                 || form.Children[1].Start != (inner == form ? declaration.Range.Start : inner!.Start))
                 return null;
             parameters = ParametersOfForm(text, form, use.Name)?.Parameters;
