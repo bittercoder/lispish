@@ -5,6 +5,9 @@ namespace Lispish.LanguageServer;
 /// <summary>A name that a top-level form defines.</summary>
 internal sealed record Definition(string Name, string Form, int SymbolKind, int NameStart, int NameEnd, int Start, int End)
 {
+    /// <summary>For a name that import gives to a type, the type as it is written; otherwise null.</summary>
+    public string? Aliased { get; init; }
+
     /// <summary>The form's first line, as the name's signature.</summary>
     public string Signature(string text)
     {
@@ -54,7 +57,12 @@ internal static class Definitions
                 var start = index.Offset(list.Position);
                 var nameStart = index.Offset(name.Position);
                 if (Parser.EndOfExpression(text, start) is not { } end) continue;
-                found.Add(new Definition(name.Name, ((Symbol)list.First).Name, SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end));
+                found.Add(new Definition(name.Name, ((Symbol)list.First).Name, SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end)
+                {
+                    Aliased = kind == DefinitionKind.TypeAlias
+                        ? TypeAliases.In(list).First(a => ReferenceEquals(a.Name, name)).Type
+                        : null
+                });
             }
         }
 
@@ -101,7 +109,7 @@ internal static class Definitions
         DefinitionKind.Function or DefinitionKind.Macro or DefinitionKind.Generic => Function,
         DefinitionKind.Method => Method,
         DefinitionKind.Record => Struct,
-        DefinitionKind.Class => Class,
+        DefinitionKind.Class or DefinitionKind.TypeAlias => Class,
         DefinitionKind.Interface => Interface,
         _ => Variable
     };

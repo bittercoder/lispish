@@ -43,7 +43,7 @@ public sealed partial class Completer
         var name = token.TrimStart('?');
         // Type:Member.A.B: what follows the colon is a chain from a static member.
         var colon = name.IndexOf(':');
-        if (colon > 0) return name.IndexOf(':', colon + 1) < 0 ? ColonChain(start, token, name, colon) : null;
+        if (colon > 0) return name.IndexOf(':', colon + 1) < 0 ? ColonChain(text, start, token, name, colon) : null;
         if (name.IndexOf('.') < 0 || colon >= 0) return null;
         if (Parts(name, lastMayBeEmpty: true) is not { Count: > 1 } parts) return null;
 
@@ -57,7 +57,7 @@ public sealed partial class Completer
         }
 
         // The name of a type, so its static members and the types inside it.
-        if (!DotNet.TryFindType(evaluator.ExpandGlobalAliases(string.Join('.', before)), out var named)
+        if (!DotNet.TryFindType(ExpandAlias(string.Join('.', before), text), out var named)
             || named.ContainsGenericParameters)
             return null;
 
@@ -68,12 +68,12 @@ public sealed partial class Completer
 
     // What can follow the parts after the member in Type:Member.A.B, where the last is being typed. Null if there is only
     // the member, which is completed from the type's static members.
-    private Completions? ColonChain(int start, string token, string name, int colon)
+    private Completions? ColonChain(string text, int start, string token, string name, int colon)
     {
         if (Parts(name[(colon + 1)..], lastMayBeEmpty: true) is not { Count: > 1 } parts) return null;
 
         var typed = parts[^1];
-        if (TypeOfName(name[..colon] + ":" + string.Join('.', parts[..^1]), "", 0, 0) is not { } type) return null;
+        if (TypeOfName(name[..colon] + ":" + string.Join('.', parts[..^1]), text, 0, 0) is not { } type) return null;
 
         var members = InstanceMembers(type).GroupBy(m => m.Name).Select(g => g.First()).ToDictionary(m => m.Name);
         return Matching(start + token.Length - typed.Length, typed, members.Keys, name => members[name].Detail, _ => "member") with { Exclusive = true };
@@ -90,7 +90,7 @@ public sealed partial class Completer
         for (var member = parts.Count - 1; member >= 1; member--)
         {
             if (parts.Take(member).Any(part => part.EndsWith('?'))) continue;
-            if (!DotNet.TryFindType(evaluator.ExpandGlobalAliases(string.Join('.', parts.Take(member))), out var type)) continue;
+            if (!DotNet.TryFindType(ExpandAlias(string.Join('.', parts.Take(member)), text), out var type)) continue;
             return StaticMemberType(type, Bare(parts[member])) is { } first ? Walk(first, parts.Skip(member + 1)) : null;
         }
 
@@ -161,9 +161,9 @@ public sealed partial class Completer
                 var rest = node.Children;
                 if (call == "$") return typeof(string);
                 if (call == "new" && rest.Count > 1 && rest[1].Kind == NodeKind.Atom)
-                    return DotNet.TryFindType(evaluator.ExpandGlobalAliases(Word(rest[1])), out var made) ? made : null;
+                    return DotNet.TryFindType(ExpandAlias(Word(rest[1]), text), out var made) ? made : null;
                 if (call is "cast" or "as" && rest.Count > 1 && rest[1].Kind == NodeKind.Atom)
-                    return DotNet.TryFindType(evaluator.ExpandGlobalAliases(Word(rest[1])), out var cast) ? cast : null;
+                    return DotNet.TryFindType(ExpandAlias(Word(rest[1]), text), out var cast) ? cast : null;
                 if (call.Length > 1 && call[0] == '.' && rest.Count > 1 && TypeOfNode(rest[1], text, cursor, depth + 1) is { } owner)
                     return Walk(owner, [call[1..]]);
                 return TypeOfName(call, text, cursor, depth);
@@ -180,7 +180,7 @@ public sealed partial class Completer
         if (colon > 0)
         {
             var rest = name[(colon + 1)..];
-            if (!DotNet.TryFindType(evaluator.ExpandGlobalAliases(name[..colon]), out var type) || rest.Contains(':')
+            if (!DotNet.TryFindType(ExpandAlias(name[..colon], text), out var type) || rest.Contains(':')
                 || Parts(rest, lastMayBeEmpty: false) is not { } chain)
                 return null;
             return StaticMemberType(type, Bare(chain[0])) is { } first ? Walk(first, chain.Skip(1)) : null;
@@ -241,7 +241,7 @@ public sealed partial class Completer
 
     private static string Short(Type type) => type == typeof(void) ? "void"
         : type.IsArray ? Short(type.GetElementType()!) + "[]"
-        : type.IsGenericType ? $"{type.Name[..type.Name.IndexOf('`')]}<{string.Join(", ", type.GetGenericArguments().Select(Short))}>"
+        : type.IsGenericType && type.Name.IndexOf('`') is > 0 and var tick ? $"{type.Name[..tick]}<{string.Join(", ", type.GetGenericArguments().Select(Short))}>"
         : type.Name;
 
     // Whether a string has its closing quote, which a string that is still being typed does not.
@@ -325,7 +325,7 @@ public sealed partial class Completer
                 if (TypeOfName(name[..colon] + ":" + string.Join('.', chain[..^1]), text, cursor, 0) is { } given)
                     found = Methods(given, member, isStatic: false);
             }
-            else if (DotNet.TryFindType(evaluator.ExpandGlobalAliases(name[..colon]), out var type)) found = Methods(type, member, isStatic: true);
+            else if (DotNet.TryFindType(ExpandAlias(name[..colon], text), out var type)) found = Methods(type, member, isStatic: true);
         }
         else if (name.Length > 1 && name[0] == '.')
         {
@@ -338,7 +338,7 @@ public sealed partial class Completer
             var before = parts[..^1];
             if (TypeOfChain(before, text, cursor, 0) is { } value) found = Methods(value, member, isStatic: false);
             else if (!before.Any(part => part.EndsWith('?'))
-                && DotNet.TryFindType(evaluator.ExpandGlobalAliases(string.Join('.', before)), out var named))
+                && DotNet.TryFindType(ExpandAlias(string.Join('.', before), text), out var named))
                 found = Methods(named, member, isStatic: true);
         }
 

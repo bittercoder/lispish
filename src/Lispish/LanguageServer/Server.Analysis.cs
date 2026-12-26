@@ -61,7 +61,7 @@ internal sealed partial class Server
         var result = Diagnostics.Of(text);
         if (result.Count > 0) return result;
         AddFlowProblems(result, text);
-        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text, KnownForms) is not { } resolver)
+        if (_workspace.Find(uri) is not { } file || ResolverOf(uri, text) is not { } resolver)
             return result;
 
         var index = new TextIndex(text);
@@ -525,7 +525,7 @@ internal sealed partial class Server
         var text = TextOf(parameters);
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var result = new JsonArray();
-        if (!_inlayHintsEnabled || _workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text, KnownForms) is not { } resolver) return result;
+        if (!_inlayHintsEnabled || _workspace.Find(uri) is not { } file || ResolverOf(uri, text) is not { } resolver) return result;
         var index = new TextIndex(text);
         var range = parameters["range"]!;
         var from = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);

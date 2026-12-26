@@ -68,8 +68,7 @@ internal sealed class ImportForm() : Form("import")
                 throw new EvalException(usage, item.Position);
 
             var full = $"{context.ExpandAliases(space)}.{name.Name}";
-            var found = new[] { "", "<>", "<,>", "<,,>", "<,,,>" }.Select(suffix => full + suffix)
-                .FirstOrDefault(candidate => DotNet.TryFindType(candidate, out _));
+            var found = TypeAliases.Open(full);
             if (found is null) throw new EvalException($"Unknown .NET type: {full}", name.Position);
             context.DefineAlias(name.Name, found);
             imported.Add(name);

@@ -13,6 +13,26 @@ internal sealed class CrossFile(Workspace workspace)
     public Origin? OriginOf(FileInfo file, string name, int? at = null) =>
         Direct(file, name, at, 0) is { } found ? Follow(found, 0) : null;
 
+    /// <summary>The type aliases that a file has from what it requires, by the name it writes, with what each stands for.</summary>
+    public IReadOnlyDictionary<string, string> ImportedAliases(FileInfo file)
+    {
+        var found = new Dictionary<string, string>();
+        foreach (var require in file.Requires)
+        {
+            if (workspace.Resolve(file, require) is not { } target) continue;
+            var exports = target.Exports.ToHashSet();
+            foreach (var definition in target.Definitions.Where(d => d.Aliased is not null && exports.Contains(d.Name)))
+            {
+                if (require.Alias is { } alias) found[$"{alias}/{definition.Name}"] = definition.Aliased!;
+                else if (require.Refer.Count == 0) found[definition.Name] = definition.Aliased!;
+                foreach (var referred in require.Refer.Where(r => r.Name == definition.Name))
+                    found[referred.Local] = definition.Aliased!;
+            }
+        }
+
+        return found;
+    }
+
     // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
     private Origin Follow(Origin origin, int depth)
     {
@@ -87,7 +107,7 @@ internal sealed class CrossFile(Workspace workspace)
             foreach (var (file, require) in workspace.Importers(exporter))
             {
                 if (require.IsLoad && exporter.ModuleName is not null) continue;
-                if (SymbolResolver.TryCreate(file.Text, workspace.Forms()) is not { } resolver) continue;
+                if (SymbolResolver.TryCreate(file.Text, workspace.Forms(), ImportedAliases(file).Keys) is not { } resolver) continue;
                 foreach (var referred in require.Refer.Where(r => r.Name == name))
                 {
                     // Under a :rename the original name is only written in the require; elsewhere the name means something else.

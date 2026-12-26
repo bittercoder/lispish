@@ -79,7 +79,8 @@ internal sealed class SymbolResolver
 
     /// <summary>A resolver for a document, or null if the text does not parse.</summary>
     /// <param name="forms">The forms there are, where a host has added to the language's.</param>
-    public static SymbolResolver? TryCreate(string text, FormRegistry? forms = null)
+    /// <param name="imported">The type aliases that the files which the text requires give it.</param>
+    public static SymbolResolver? TryCreate(string text, FormRegistry? forms = null, IEnumerable<string>? imported = null)
     {
         var registry = forms ?? Evaluator.CoreForms;
         IReadOnlyList<SExprBase> parsed;
@@ -96,8 +97,10 @@ internal sealed class SymbolResolver
         // What the program defines by a name is what the name means, not a host's form of it.
         var index = new TextIndex(text);
         var seen = new FormsInText(registry, () => Defining.Names(parsed));
+        var aliases = parsed.OfType<List>().SelectMany(TypeAliases.In).Select(a => a.Name.Name)
+            .Concat(imported ?? []).ToHashSet();
         new Walker(text, index, resolver._written, resolver._qualified, resolver._patternHeads,
-                resolver._notCalls, resolver._clauseWords, resolver._data, registry, seen)
+                resolver._notCalls, resolver._clauseWords, resolver._data, registry, seen, aliases)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -143,7 +146,8 @@ internal sealed class SymbolResolver
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
         HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
         FormRegistry forms,
-        FormsInText seen)
+        FormsInText seen,
+        HashSet<string> aliases)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -175,12 +179,48 @@ internal sealed class SymbolResolver
                 var start = index.Offset(member.Position);
                 var length = member.Package!.Length + 1 + member.Name.Length;
                 if (start + length <= text.Length && string.CompareOrdinal(text, start, member.Package + ":" + member.Name, 0, length) == 0)
+                {
                     qualified.Add(new Qualified(new TextRange(start, start + length), member.Package, member.Name));
+                    AliasesIn(member.Package + ":" + member.Name, start);
+                }
+
                 return;
             }
 
             if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
+            // Such as Alias.Member or List<Alias>, which write an alias without being one.
+            if (!aliases.Contains(symbol.Name) && scope.Find(symbol.Name) is null && AliasesIn(symbol.Name, range.Start))
+                return;
             written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false, kind));
+        }
+
+        // Writes down the type aliases in a name: at its start, before a dot or a colon, and among its type arguments,
+        // but not a member's own name, which is what follows a colon.
+        private bool AliasesIn(string name, int start)
+        {
+            if (aliases.Count == 0) return false;
+            var found = false;
+            for (var from = 0; from < name.Length;)
+            {
+                var end = from;
+                while (end < name.Length && name[end] is not ('<' or '>' or ',' or ':')) end++;
+                if (end > from && (from == 0 || name[from - 1] != ':'))
+                {
+                    var part = name[from..end];
+                    var dot = part.IndexOf('.');
+                    var alias = aliases.Contains(part) ? part : dot > 0 && aliases.Contains(part[..dot]) ? part[..dot] : null;
+                    if (alias is not null)
+                    {
+                        var range = new TextRange(start + from, start + from + alias.Length);
+                        written.Add(new Written(range, alias, null, false, UseKind.Type));
+                        found = true;
+                    }
+                }
+
+                from = end + 1;
+            }
+
+            return found;
         }
 
         // A match pattern: a name binds, (or pattern...) tries each, (case pattern...) or (Type pattern) names a case or a
@@ -345,6 +385,17 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     Define(items, scope, top);
                     return true;
+                case "import" when top && count == 4 && items[2] is KeywordValue { Name: "as" }:
+                    Reference(items[0], scope);
+                    Reference(items[1], scope);
+                    DeclareGlobal(items[3], declaration: true);
+                    return true;
+                case "import" when top && count == 2 && items[1] is List { Count: >= 2 } types:
+                    Reference(items[0], scope);
+                    NotACall(types);
+                    Reference(types.First, scope);
+                    foreach (var type in types.Rest) DeclareGlobal(type, declaration: true);
+                    return true;
                 case "defpattern" when count >= 3:
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
@@ -361,6 +412,15 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
                     InterfaceMembers(items.Skip(2), scope);
+                    return true;
+                case "defexception" when count >= 3:
+                    // (defexception Name [:base Type] (field...)), where a field is a name or (name Type).
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    if (count > 3 && items[2] is KeywordValue { Name: "base" }) Reference(items[3], scope, UseKind.Type);
+                    if (items[^1] is List fields)
+                        foreach (var field in fields)
+                            if (field is List { Count: 2 } typed) Reference(typed[1], scope, UseKind.Type);
                     return true;
                 case "defunion" when count >= 2:
                     // The union and each of its cases are defined for the whole document; their fields are data.
@@ -818,13 +878,23 @@ internal sealed class SymbolResolver
                         MethodBody(items, 0, 2, 4, scope, typeAt: 3);
                         break;
                     case "property" or "event":
+                        MemberType(items, scope);
                         foreach (var accessor in items.Skip(2))
                             if (accessor is List { Count: >= 2, First: Symbol { Name: "get" or "set" or "init" or "add" or "remove" } } a)
                                 MethodBody(a.ToArray(), 0, 1, 2, scope);
                         break;
+                    case "field" when items.Length >= 3:
+                        MemberType(items, scope);
+                        break;
                     default:
                         // :implements and :extends hold more members; any other list is a method written as (Name (this ...) body...).
                         if (items[0] is KeywordValue { Name: "args" }) WalkAll(items.Skip(1), scope);
+                        else if (items[0] is KeywordValue { Name: "implements" or "extends" } && items.Length >= 2)
+                        {
+                            // The type may be written in a list of its own.
+                            Reference(items[1] is List { Count: 1 } wrapped ? wrapped.First : items[1], scope, UseKind.Type);
+                            Members(items.Skip(2), scope);
+                        }
                         else if (items[0] is KeywordValue) Members(items.Skip(1), scope);
                         else if (items.Length >= 2 && items[1] is List) MethodBody(items, 0, 1, 2, scope);
                         break;
@@ -845,16 +915,26 @@ internal sealed class SymbolResolver
                         MethodBody(items, 0, 2, 4, scope, typeAt: 3);
                         break;
                     case "property" or "event":
+                        MemberType(items, scope);
                         foreach (var accessor in items.Skip(2))
                             if (accessor is List { Count: >= 2, First: Symbol { Name: "get" or "set" or "init" or "add" or "remove" } } a)
                                 MethodBody(a.ToArray(), 0, 1, 2, scope);
                         break;
                     default:
+                        if (items[0] is KeywordValue { Name: "extends" })
+                            foreach (var type in items.Skip(1)) Reference(type, scope, UseKind.Type);
                         if (items[0] is KeywordValue) break;
                         if (items.Length >= 3 && items[1] is List) MethodBody(items, 0, 1, 3, scope, typeAt: 2);
                         break;
                 }
             }
+        }
+
+        // The type of a field, property or event, which follows its name.
+        private void MemberType(SExprBase[] items, Scope scope)
+        {
+            if (items.Length >= 3 && items[2] is Symbol { Name: not ("get" or "set" or "init" or "add" or "remove") } type)
+                Reference(type, scope, UseKind.Type);
         }
 
         private void MethodBody(SExprBase[] items, int head, int parameters, int body, Scope scope, int typeAt = -1,

@@ -75,7 +75,7 @@ internal sealed partial class Server
     {
         var tokens = new List<Token>();
         var styles = Highlighter.Classify(text, names: false, KnownForms);
-        var resolver = SymbolResolver.TryCreate(text, KnownForms);
+        var resolver = ResolverOf(uri, text);
         var covered = new HashSet<int>();
         if (resolver is not null)
         {
@@ -90,6 +90,14 @@ internal sealed partial class Server
                 else (type, modifiers) = KindOfGlobal(text, definitions, file, use.Name, isCall, modifiers);
                 tokens.Add(new Token(use.Range.Start, use.Range.End, type, modifiers));
                 covered.Add(use.Range.Start);
+                // What follows an alias and a dot is a member of its type.
+                if (type == "type" && use.Range.End < text.Length && text[use.Range.End] == '.')
+                {
+                    var end = use.Range.End + 1;
+                    while (end < text.Length && !Highlighter.EndsName(text, end) && text[end] is not ('<' or '>' or ',')) end++;
+                    tokens.Add(new Token(use.Range.End + 1, end, isCall ? "function" : "property", 0));
+                    covered.Add(use.Range.End + 1);
+                }
             }
 
             // The words that start the clauses of a host's forms.
@@ -132,8 +140,9 @@ internal sealed partial class Server
             if (node.Kind == NodeKind.List) AddMemberTokens(text, node.Children, tokens, covered);
             if (node.Kind != NodeKind.Atom) continue;
             var colon = text.IndexOf(':', node.Start, node.End - node.Start);
-            if (colon <= node.Start || colon >= node.End - 1 || !char.IsLetter(text[node.Start]) || covered.Contains(node.Start)) continue;
-            tokens.Add(new Token(node.Start, colon, "type", 0));
+            if (colon <= node.Start || colon >= node.End - 1 || !char.IsLetter(text[node.Start]) || covered.Contains(colon + 1)) continue;
+            // An alias before the colon has been told already.
+            if (!covered.Contains(node.Start)) tokens.Add(new Token(node.Start, colon, "type", 0));
             tokens.Add(new Token(colon + 1, node.End, IsHead(text, node.Start) ? "function" : "property", 0));
             covered.Add(node.Start);
             covered.Add(colon + 1);

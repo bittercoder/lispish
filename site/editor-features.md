@@ -53,6 +53,15 @@ only when nothing else could have been meant.
 While a file doesn't parse, the outline and definitions are unavailable. Completion still offers the names from the
 last successful parse, and parameter help, folding and selection still work.
 
+## Type aliases
+
+A name that [`import`](dotnet-types.md#import) gives to a .NET type works like your other definitions. It has completion, hover,
+go to definition, references and rename. Members are offered after `Alias:` and `Alias.`.
+
+The editor only reads an `import` written at the top level of a file, or of a file that you `require`. It doesn't see
+one that's inside a function or made by a macro. An `import` of a list, such as `(import (System.Text StringBuilder))`,
+uses the type's own name, so you can't rename it.
+
 ## Workspaces and modules
 
 The server reads every `.lsp` file in the folders you open, except under `bin`, `obj`, `node_modules` and `.git`. It

@@ -20,6 +20,8 @@ internal static class Defining
     public static IReadOnlyList<(SExprBase Name, DefinitionKind Kind)> In(List form, FormsInText forms)
     {
         if (form is not { Count: >= 2, First: Symbol { Package: null } head }) return [];
+        if (head.Name == "import")
+            return [.. TypeAliases.In(form).Select(a => ((SExprBase)a.Name, DefinitionKind.TypeAlias))];
         var second = form.ElementAt(1);
         var makesFunction = second is List
             || form.Count > 2 && form.ElementAt(2) is List { IsEmpty: false, First: Symbol lambda } && IsLambda(lambda.Name);
@@ -50,6 +52,8 @@ internal static class Defining
     {
         if (form is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, var second, ..] }) return [];
         string Word(Node node) => text[node.Start..node.End];
+        if (Word(head) == "import")
+            return [.. TypeAliases.In(text, form).Select(a => (a.Name, DefinitionKind.TypeAlias))];
         var makesFunction = second.Kind == NodeKind.List
             || form.Children is [_, _, { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } lambda, ..] }, ..]
             && IsLambda(Word(lambda));

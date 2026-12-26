@@ -22,6 +22,25 @@ public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOn
 /// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
 public sealed partial class Completer(Evaluator evaluator)
 {
+    /// <summary>The type names that the files which the text requires give to types, each with what it stands for.</summary>
+    internal IReadOnlyDictionary<string, string> Imported { get; init; } = new Dictionary<string, string>();
+
+    // A type's name with the aliases in it expanded: those the text imports, or has from what it requires, and then
+    // those the session has. Nothing is run, so what a macro or a function imports is not known.
+    private string ExpandAlias(string name, string text)
+    {
+        var scope = new Environment();
+        foreach (var (alias, type) in Imported) scope.DefineAlias(alias, type);
+        foreach (var form in Read(text).Top)
+        foreach (var (written, type) in TypeAliases.In(text, form))
+        {
+            var full = Evaluator.ExpandAliases(type, scope);
+            scope.DefineAlias(text[written.Start..written.End], TypeAliases.Open(full) ?? full);
+        }
+
+        return evaluator.ExpandGlobalAliases(Evaluator.ExpandAliases(name, scope));
+    }
+
     private static readonly string[] ReplCommands = ["clear", "exit", "in-module", "more", "quit"];
 
     // The tree of the text last asked about, which most of what follows reads.
@@ -267,7 +286,7 @@ public sealed partial class Completer(Evaluator evaluator)
         DefinitionKind.Macro => "macro",
         DefinitionKind.Generic or DefinitionKind.Method => "generic",
         DefinitionKind.Record => "record-type",
-        DefinitionKind.Class => "class",
+        DefinitionKind.Class or DefinitionKind.TypeAlias => "class",
         DefinitionKind.Interface => "protocol",
         _ => "value"
     };
@@ -305,9 +324,9 @@ public sealed partial class Completer(Evaluator evaluator)
         // Only what could be a type's name is looked up, as .NET throws for some other text, such as "a[".
         var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>' or ',');
         if (typed.Contains(':') || !isName) return Completions.None;
-        return DotNet.TryFindType(evaluator.ExpandGlobalAliases(typeName), out var type)
+        return DotNet.TryFindType(ExpandAlias(typeName, text), out var type)
             ? Matching(start, typed, DotNet.StaticMemberNames(type), kind: _ => "member")
-            : Matching(start, typed, StaticsWritten(text, Read(text), typeName), kind: _ => "member");
+            : Matching(start, typed, StaticsWritten(text, Read(text), ExpandAlias(typeName, text)), kind: _ => "member");
     }
 
     // The static members of a class that the text defines.

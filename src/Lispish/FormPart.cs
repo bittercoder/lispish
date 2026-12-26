@@ -39,7 +39,10 @@ public enum DefinitionKind
     Method,
     Record,
     Class,
-    Interface
+    Interface,
+
+    /// <summary>A name that import gives to a type.</summary>
+    TypeAlias
 }
 
 // What a part of a core form is besides its role, which a form that is added has no need of yet.
