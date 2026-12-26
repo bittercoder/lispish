@@ -330,6 +330,15 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>
+    /// <see cref="Define"/> for a symbol that <see cref="Evaluator.RequireBindable"/> has passed, which has noted the
+    /// binding.
+    /// </summary>
+    internal void DefineChecked(string name, SExprBase value)
+    {
+        lock (this) Bind(name, value);
+    }
+
+    /// <summary>
     /// <see cref="Define"/> without the lock, for the arguments and other names a scope is made to hold. Only the
     /// thread that made the scope may use it, before anything else could be writing to it. Others may be reading.
     /// </summary>

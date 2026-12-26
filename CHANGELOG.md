@@ -24,7 +24,7 @@
   - `defmacro` can now take the name of a form that isn't reserved. It was an error.
   - After `(require lispish.common-lisp :refer (let cond))`, the templates of your own macros mean Common Lisp's `let`
     and `cond` too. Write `lisp/let` or `lisp/cond` in a template that uses Lispish's.
-  - Names that start `lisp/` can't be defined.
+  - Names that start `lisp/` can't be defined, and `require` can't use `lisp` as an alias.
 - The editor warns, as `shadowed-form`, when a program hides a built-in form.
 
 ### Fixed

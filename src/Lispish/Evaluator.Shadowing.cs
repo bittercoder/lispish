@@ -9,7 +9,8 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     /// <summary>The names that nothing else may be called.</summary>
-    internal static readonly FrozenSet<string> ReservedNames = FrozenSet.Create(StringComparer.Ordinal,
+    // Made when first asked for, as the forms ask while they are made, which may be before this file's statics are.
+    internal static FrozenSet<string> ReservedNames => field ??= FrozenSet.Create(StringComparer.Ordinal,
         "quote", "quasiquote", "unquote", "unquote-splicing", "module", "needs", "if", "do", "define", "set!", "lambda",
         "defmacro", "try", "throw", "await", "require", "import");
 
@@ -57,10 +58,21 @@ public sealed partial class Evaluator
     /// <summary>Raises the error for binding a name that is the language's.</summary>
     internal static void RequireUnreserved(string name, SourcePosition at)
     {
+        if (IsOriginal(name) || ReservedNames.Contains(name)) throw ReservedName(name, at);
+    }
+
+    // The same for set!, which may run many times over, so is answered from what the symbol remembers.
+    internal static void RequireAssignable(Symbol name)
+    {
+        if (IsOriginal(name.Name) || CoreForms.Find(name) is { Form.Reserved: true }) throw ReservedName(name.Name, name.Position);
+    }
+
+    // Apart, so that nothing is allocated for a name that is not reserved.
+    private static EvalException ReservedName(string name, SourcePosition at)
+    {
         var original = IsOriginal(name);
-        if (!original && !ReservedNames.Contains(name)) return;
         var bare = Unprefixed(name);
-        throw new EvalException(original
+        return new EvalException(original
             ? $"{name} is a reserved name: names that start {OriginalPrefix} are the language's own"
             : $"{name} is a reserved name, so nothing else can be called it", at)
         {

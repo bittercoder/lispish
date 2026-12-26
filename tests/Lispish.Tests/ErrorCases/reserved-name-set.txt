@@ -1,0 +1,13 @@
+error: Reserved name
+  ┌─ reserved-name-set.lsp:2:9
+  │
+2 │   (set! if limit))
+  │         ^^ if cannot be defined or bound
+
+if always means what the language says it does, unlike most built-in names.
+
+Call it something else, such as my-if.
+
+Called from:
+
+    reserved-name-set.lsp:3:1, calling reset
