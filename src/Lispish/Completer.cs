@@ -123,9 +123,9 @@ public sealed partial class Completer(Evaluator evaluator)
         foreach (var (local, how) in CompletionScope.Locals(text, Read(text), cursor, start, Forms)) written[local] = (how, "local");
         // Where a clause of the form around could be started, its word is offered.
         foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form");
-        var names = text[..start].Trim() == "("
-            ? evaluator.GlobalNames().Concat(ReplCommands)
-            : evaluator.GlobalNames();
+        var keeps = SourceReading.At(text, start).KeepsOldForms;
+        var global = evaluator.GlobalNames().Where(n => keeps || !evaluator.IsRemovedName(n));
+        var names = text[..start].Trim() == "(" ? global.Concat(ReplCommands) : global;
         names = names.Concat(written.Keys).Concat(DotNet.Children(""));
         return Matching(start, token, names, name => written.TryGetValue(name, out var line) ? line.Detail : Describe(name),
             name => written.TryGetValue(name, out var line) ? line.Kind

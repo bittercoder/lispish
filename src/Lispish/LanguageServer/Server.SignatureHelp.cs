@@ -92,7 +92,8 @@ internal sealed partial class Server
     // How a member of a class body or a special form is written, in each way that its signature gives.
     private List<(string Name, List<string> Parameters)> FormSignatures(string text, Node list, string name)
     {
-        var signature = FormHelp.MemberForm(text, list)?.Signature ?? Evaluator.FormOf(name)?.Signature;
+        var signature = FormHelp.MemberForm(text, list)?.Signature
+            ?? (IsRemovedAt(text, list.Start, name) ? null : Evaluator.FormOf(name)?.Signature);
         return signature is null ? [] : [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
     }
 
@@ -116,7 +117,7 @@ internal sealed partial class Server
                     : ParametersOfDefinition(origin.File.Text, imported);
         }
 
-        if (Evaluator.Describe(bare) is (_, { } signature) && signature.Length > 2)
+        if (!IsRemovedAt(text, head.Start, bare) && Evaluator.Describe(bare) is (_, { } signature) && signature.Length > 2)
         {
             var words = signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
             return (name, Join(words.Skip(1)));
@@ -124,6 +125,10 @@ internal sealed partial class Server
 
         return null;
     }
+
+    // Whether nothing is to be said of a name, as it is one that what is written at the offset may not use.
+    private bool IsRemovedAt(string text, int offset, string name) =>
+        Evaluator.IsRemovedName(name) && !SourceReading.At(text, offset).KeepsOldForms;
 
     // Parameters as words, with "&" joined to the name after it.
     private static List<string> Join(IEnumerable<string> words)

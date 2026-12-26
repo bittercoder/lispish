@@ -36,6 +36,7 @@ public sealed partial class Evaluator
     {
         var options = ReadOptions(list.Rest, env, "names", Kinds);
         var found = NamesIn(env)
+            .Where(n => !IsRemovedName(n.Name))
             .Where(n => options.Flags.Count == 0 || options.Flags.Contains(n.Kind))
             // A record type and its constructor share a name, and the type is listed first.
             .OrderBy(n => n.Name, StringComparer.Ordinal)
@@ -43,6 +44,10 @@ public sealed partial class Evaluator
             .Select(n => new RecordValue(_nameType, [new Symbol(n.Name), new KeywordValue(n.Kind)]));
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
     }
+
+    // A name that has had another take its place is still there for code that keeps the old forms, but nothing that
+    // lists or suggests names tells of it, unless a program has given it a meaning of its own.
+    internal bool IsRemovedName(string name) => OldForms.IsOldHead(name) && !TakenInSession(name);
 
     /// <summary>What a name at the top level is bound to, if it is bound.</summary>
     internal bool TryGlobalValue(string name, out SExprBase value) => (_replScope ?? _global).TryLookup(name, out value);

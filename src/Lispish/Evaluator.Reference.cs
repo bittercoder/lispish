@@ -79,6 +79,7 @@ public sealed partial class Evaluator
             .Select(d => new ReferenceEntry(d.Key, "exception", null, null, d.Value.Area,
                 Formatter.Format(d.Value.Form.ToSyntax(), null, _forms), null)),
         .. NamesIn(_replScope ?? _global)
+            .Where(n => !IsRemovedName(n.Name))
             .OrderBy(n => n.Name, StringComparer.Ordinal)
             .ThenBy(n => n.Kind is "record-type" ? 0 : 1)
             .Select(n =>
