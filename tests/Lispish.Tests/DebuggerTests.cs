@@ -59,6 +59,33 @@ public sealed class DebuggerTests : IDisposable
     }
 
     [Fact]
+    public void ADefnWithBindingVectorsStopsWithItsLocals()
+    {
+        var path = Write("""
+            (defn add [a b]
+              (let [sum (+ a b)]
+                (* sum 1)))
+            (def x (add 1 2))
+            """);
+        using var evaluator = new Evaluator();
+        var debugger = new Debugger(evaluator);
+        debugger.SetBreakpoints(path, [3]);
+        IReadOnlyList<(string Name, string Value)>? locals = null;
+        IReadOnlyList<string>? stack = null;
+        debugger.Stopped += stop =>
+        {
+            locals ??= stop.Frames[0].Locals();
+            stack ??= [..stop.Frames.Select(f => $"{f.Name} {f.Line}")];
+            return Resume.Continue;
+        };
+
+        evaluator.EvalFile(path);
+
+        Assert.Equal([("a", "1"), ("b", "2"), ("sum", "3")], locals!.OrderBy(l => l.Name, StringComparer.Ordinal));
+        Assert.Equal(["add 3", "<top-level> 4"], stack);
+    }
+
+    [Fact]
     public void AStopHappensOnceEachTimeTheLineIsReached()
     {
         var path = Write(Program);
