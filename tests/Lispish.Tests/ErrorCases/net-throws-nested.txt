@@ -1,8 +1,8 @@
 error: System.Int32:Parse failed: The input string 'two' was not in a correct format.
-  ┌─ net-throws-nested.lsp:1:41
+  ┌─ net-throws-nested.lsp:1:35
   │
-1 │ (define (parse-all xs) (map (lambda (x) (System.Int32:Parse x)) xs))
-  │                                         ^^^^^^^^^^^^^^^^^^^^^^
+1 │ (defn parse-all [xs] (map (fn [x] (System.Int32:Parse x)) xs))
+  │                                   ^^^^^^^^^^^^^^^^^^^^^^
 
 Called from:
 

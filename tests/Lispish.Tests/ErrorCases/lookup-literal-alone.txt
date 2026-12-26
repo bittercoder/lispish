@@ -1,8 +1,8 @@
 error: Wrong number of arguments
   ┌─ lookup-literal-alone.lsp:1:1
   │
-1 │ (#(1 2))
-  │ ^^^^^^^^ [...] needs an index
+1 │ ([1 2])
+  │ ^^^^^^^ [...] needs an index
 
 [...] is written:
 

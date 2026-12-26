@@ -1,5 +1,5 @@
 (require lispish.frames :as f)
-(define path (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-scan-bad-value.csv"))
-(f/write (f/columns :qty #("many")) path)
-(define plan (f/scan path :types {:qty :int}))
+(def path (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-scan-bad-value.csv"))
+(f/write (f/columns :qty ["many"]) path)
+(def plan (f/scan path :types {:qty :int}))
 (f/collect plan)

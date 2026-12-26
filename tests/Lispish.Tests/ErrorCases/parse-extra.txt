@@ -1,12 +1,12 @@
 error: Parse error
   ┌─ parse-extra.lsp:2:11
   │
-1 │ ╭ (define (f x)
+1 │ ╭ (defn f [x]
 2 │ │   (+ x 1)))
   │ ╰──────────- this form is already complete
   │             ^ Unexpected ')'
 
 Remove the extra )
 
-    (define (f x)
+    (defn f [x]
       (+ x 1))

@@ -1,2 +1,2 @@
-(define new 5)
+(def new 5)
 (new System.Object)

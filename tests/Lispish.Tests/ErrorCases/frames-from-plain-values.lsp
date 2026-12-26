@@ -1,2 +1,2 @@
 (require lispish.frames :as f)
-(f/from #(1 2))
+(f/from [1 2])

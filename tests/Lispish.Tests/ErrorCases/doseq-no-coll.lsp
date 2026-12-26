@@ -1,1 +1,1 @@
-(doseq (x) (println x))
+(doseq [x] (println x))

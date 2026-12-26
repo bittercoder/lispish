@@ -1,2 +1,2 @@
 (require lispish.frames :as f)
-(f/rows 5 #())
+(f/rows 5 [])

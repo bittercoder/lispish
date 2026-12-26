@@ -1,1 +1,1 @@
-(define f (comp inc 5))
+(def f (comp inc 5))

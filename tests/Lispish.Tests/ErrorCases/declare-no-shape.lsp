@@ -1,1 +1,1 @@
-(defmacro twice (x) (declare) `(do ,x ,x))
+(defmacro twice [x] (declare) `(do ~x ~x))

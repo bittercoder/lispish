@@ -1,2 +1,2 @@
-(defmacro bad (x) `(+ ,x "a"))
+(defmacro bad [x] `(+ ~x "a"))
 (bad 1)

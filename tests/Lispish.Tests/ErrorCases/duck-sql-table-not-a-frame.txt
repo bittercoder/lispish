@@ -1,8 +1,8 @@
 error: Expected a frame
   ┌─ duck-sql-table-not-a-frame.lsp:4:33
   │
-4 │ (duck/sql "select * from sales" {"sales" #(3 5)})
-  │                                 ^^^^^^^^^^^^^^^^ table sales is a Vector
+4 │ (duck/sql "select * from sales" {"sales" [3 5]})
+  │                                 ^^^^^^^^^^^^^^^ table sales is a Vector
 
 duck/sql: table sales is a frame or a lazy plan, but was given [3 5]
 

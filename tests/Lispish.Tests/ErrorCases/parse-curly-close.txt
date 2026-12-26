@@ -1,10 +1,10 @@
 error: Mismatched bracket
-  ┌─ parse-curly-close.lsp:1:16
+  ┌─ parse-curly-close.lsp:1:13
   │
-1 │ (define m {:a 1))
-  │           - this { needs a }
-  │                ^ this ) does not close the {
+1 │ (def m {:a 1))
+  │        - this { needs a }
+  │             ^ this ) does not close the {
 
 Close the { with } before anything else is closed.
 
-    (define m {:a 1})
+    (def m {:a 1})

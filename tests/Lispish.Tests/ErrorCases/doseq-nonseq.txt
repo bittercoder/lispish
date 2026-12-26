@@ -1,7 +1,7 @@
 error: Type mismatch
   ┌─ doseq-nonseq.lsp:1:11
   │
-1 │ (doseq (x 5) (println x))
+1 │ (doseq [x 5] (println x))
   │           ^ this is an Integer
 
 The doseq form expects this argument to be of this type:

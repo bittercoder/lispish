@@ -1,2 +1,2 @@
-(for-range (i 0 3)
+(for-range [i 0 3]
   (thne (print i)))

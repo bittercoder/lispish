@@ -1,8 +1,8 @@
 error: Reserved name
-  ┌─ reserved-name-lisp-prefix.lsp:1:10
+  ┌─ reserved-name-lisp-prefix.lsp:1:7
   │
-1 │ (define (lisp/map f items)
-  │          ^^^^^^^^ names that start lisp/ are the language's own
+1 │ (defn lisp/map [f items]
+  │       ^^^^^^^^ names that start lisp/ are the language's own
 
 lisp/map means the map that the language gives, so nothing else can be called it.
 

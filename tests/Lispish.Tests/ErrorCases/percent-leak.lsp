@@ -1,3 +1,3 @@
-(define ch (chan))
-(define-async (f) (select (junk) v v))
+(def ch (chan))
+(defn-async f [] (select (junk) v v))
 (await (f))

@@ -1,8 +1,8 @@
 error: Expected a column name
-  ┌─ frames-from-key.lsp:2:11
+  ┌─ frames-from-key.lsp:2:10
   │
-2 │ (f/from #({1 2}))
-  │           ^^^^^ a key of this is an Integer
+2 │ (f/from [{1 2}])
+  │          ^^^^^ a key of this is an Integer
 
 f/from: a column name is a keyword or a string, but a map has the key 1
 

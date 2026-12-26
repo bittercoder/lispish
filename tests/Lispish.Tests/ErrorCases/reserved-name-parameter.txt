@@ -1,8 +1,8 @@
 error: Reserved name
-  ┌─ reserved-name-parameter.lsp:1:23
+  ┌─ reserved-name-parameter.lsp:1:21
   │
-1 │ (define (within limit if)
-  │                       ^^ if cannot be defined or bound
+1 │ (defn within [limit if]
+  │                     ^^ if cannot be defined or bound
 
 if always means what the language says it does, unlike most built-in names.
 

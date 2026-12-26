@@ -1,3 +1,3 @@
-(define (reset limit)
+(defn reset [limit]
   (set! if limit))
 (reset 1)

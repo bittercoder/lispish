@@ -1,14 +1,14 @@
 Process #<pid N> crashed:
 error: defserver: a clause must give (reply value state), (noreply state) or (stop-server reason state), not 0
-  ┌─ server-no-reply.lsp:2:11
+  ┌─ server-no-reply.lsp:2:8
   │
-2 │ (define c (spawn counter 0))
-  │           ^^^^^^^^^^^^^^^^^
+2 │ (def c (spawn counter 0))
+  │        ^^^^^^^^^^^^^^^^^
 error: Server ended
-  ┌─ server-no-reply.lsp:3:30
+  ┌─ server-no-reply.lsp:3:29
   │
-3 │ (define-async (go-) (println (await (call c :get))))
-  │                              ^^^^^^^^^^^^^^^^^^^^^ this call was not answered
+3 │ (defn-async go- [] (println (await (call c :get))))
+  │                             ^^^^^^^^^^^^^^^^^^^^^ this call was not answered
 
 call: the server ended before it answered: (:error "defserver: a clause must give (reply value state), (noreply state) or (stop-server reason state), not 0")
 

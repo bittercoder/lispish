@@ -1,1 +1,1 @@
-(define xs ("a" "b"))
+(def xs ("a" "b"))

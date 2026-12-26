@@ -1,5 +1,5 @@
-(define (wait-a-while)
+(defn wait-a-while []
   (await (Task:Delay 10)))
 
-(define (drain ch)
+(defn drain [ch]
   (<! ch))

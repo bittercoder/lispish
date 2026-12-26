@@ -1,7 +1,7 @@
 error: Missing body
-  ┌─ async-define-empty.lsp:1:16
+  ┌─ async-define-empty.lsp:1:15
   │
-1 │ (define-async (f))
-  │                ^ this function has no body
+1 │ (defn-async f [])
+  │               ^^ this function has no body
 
 Write what it does after the parameters, as in (defn-async f [] (delay-async 100)).

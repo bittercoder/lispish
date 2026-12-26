@@ -1,2 +1,2 @@
-(define (ev n) (= n 0))
+(defn ev [n] (= n 0))
 (ev "x")

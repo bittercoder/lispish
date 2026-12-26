@@ -1,7 +1,7 @@
 error: Index out of range
   ┌─ lookup-vector-range-map.lsp:1:10
   │
-1 │ (apply + (map #(10 20) (list 0 5)))
-  │          ^^^^^^^^^^^^^^^^^^^^^^^^^ a vector is given 5: the vector has 2 items
+1 │ (apply + (map [10 20] (list 0 5)))
+  │          ^^^^^^^^^^^^^^^^^^^^^^^^ a vector is given 5: the vector has 2 items
 
 Use an index from 0 to 1.

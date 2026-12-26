@@ -1,8 +1,8 @@
 error: Type mismatch
-  ┌─ async-error-inside.lsp:1:26
+  ┌─ async-error-inside.lsp:1:24
   │
-1 │ (define-async (g x) (+ x "a"))
-  │                          ^^^ this is a String
+1 │ (defn-async g [x] (+ x "a"))
+  │                        ^^^ this is a String
 
 The + function expects arguments of this type:
 

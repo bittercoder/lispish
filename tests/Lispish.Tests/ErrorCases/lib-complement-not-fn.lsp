@@ -1,1 +1,1 @@
-(define keep (complement 5))
+(def keep (complement 5))

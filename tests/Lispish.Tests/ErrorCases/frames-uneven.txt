@@ -1,9 +1,9 @@
 error: Columns of different lengths
-  ┌─ frames-uneven.lsp:2:25
+  ┌─ frames-uneven.lsp:2:24
   │
-2 │ (f/columns :a #(1 2) :b #(1))
-  │               ------ 2 values, one per row
-  │                         ^^^^ 1 value for :b
+2 │ (f/columns :a [1 2] :b [1])
+  │               ----- 2 values, one per row
+  │                        ^^^ 1 value for :b
 
 f/columns: column :b needs 2 values, one per row like :a, but it has 1
 

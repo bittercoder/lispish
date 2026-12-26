@@ -1,1 +1,1 @@
-(defmacro twice (x) (declare (shape x)))
+(defmacro twice [x] (declare (shape x)))

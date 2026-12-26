@@ -1,2 +1,2 @@
-(defrecord book (title pages))
+(defrecord book [title pages])
 (book "Dune")

@@ -1,8 +1,8 @@
 error: Expected a column name
-  ┌─ frames-rows-header-name.lsp:2:14
+  ┌─ frames-rows-header-name.lsp:2:13
   │
-2 │ (f/rows #(:a 1) #())
-  │              ^ this is an Integer
+2 │ (f/rows [:a 1] [])
+  │             ^ this is an Integer
 
 f/rows: a column name is a keyword or a string, but was given 1
 

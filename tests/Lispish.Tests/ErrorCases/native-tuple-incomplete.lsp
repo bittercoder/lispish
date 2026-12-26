@@ -1,2 +1,2 @@
-(with-all (x 1 y)
+(with-all [x 1 y]
   x)

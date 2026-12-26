@@ -1,8 +1,8 @@
 error: Not in an async function
-  ┌─ async-take-outside.lsp:2:22
+  ┌─ async-take-outside.lsp:2:15
   │
-2 │ (define f (lambda () (<! ch)))
-  │                      ^^^^^^^ this waits, and the function around it cannot
+2 │ (def f (fn [] (<! ch)))
+  │               ^^^^^^^ this waits, and the function around it cannot
 
 await, <!, >! and what uses them work in the body of defn-async or fn-async, and not in a function or lazy-seq written inside one.
 

@@ -1,8 +1,8 @@
 error: nope
-  ┌─ net-throw-custom.lsp:1:13
+  ┌─ net-throw-custom.lsp:1:12
   │
-1 │ (define (f) (throw (new System.InvalidOperationException "nope")))
-  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1 │ (defn f [] (throw (new System.InvalidOperationException "nope")))
+  │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Called from:
 

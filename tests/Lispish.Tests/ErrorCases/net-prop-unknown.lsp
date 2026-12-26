@@ -1,2 +1,2 @@
-(define s "abc")
+(def s "abc")
 s.Lenght

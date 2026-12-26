@@ -1,8 +1,8 @@
 error: Charset that is not UTF-8
-  ┌─ frames-write-format-charset.lsp:2:46
+  ┌─ frames-write-format-charset.lsp:2:45
   │
-2 │ (f/write (f/columns :a #(1)) "fruit" :format "text/csv; charset=iso-8859-1")
-  │                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ charset=iso-8859-1 is not UTF-8
+2 │ (f/write (f/columns :a [1]) "fruit" :format "text/csv; charset=iso-8859-1")
+  │                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ charset=iso-8859-1 is not UTF-8
 
 f/write: files are written as UTF-8, but the media type says charset=iso-8859-1
 

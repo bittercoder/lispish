@@ -1,2 +1,2 @@
-(definterface IShape (Area (this) int))
-(define s (reify IShape (Area (this) 1)))
+(definterface IShape (Area [this] int))
+(def s (reify IShape (Area [this] 1)))

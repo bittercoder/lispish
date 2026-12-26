@@ -1,2 +1,2 @@
-(define names #())
+(def names [])
 (names 0)

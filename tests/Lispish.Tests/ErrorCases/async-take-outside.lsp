@@ -1,3 +1,3 @@
-(define ch (chan))
-(define f (lambda () (<! ch)))
+(def ch (chan))
+(def f (fn [] (<! ch)))
 (f)

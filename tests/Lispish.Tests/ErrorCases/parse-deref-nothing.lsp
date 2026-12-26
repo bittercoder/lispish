@@ -1,2 +1,2 @@
-(define a (atom 1))
+(def a (atom 1))
 (println [a @])

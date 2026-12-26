@@ -1,10 +1,10 @@
 error: Mismatched bracket
-  ┌─ parse-vector-closed-by-paren.lsp:1:17
+  ┌─ parse-vector-closed-by-paren.lsp:1:14
   │
-1 │ (define v [1 2 3)
-  │           - this [ needs a ]
-  │                 ^ this ) does not close the [
+1 │ (def v [1 2 3)
+  │        - this [ needs a ]
+  │              ^ this ) does not close the [
 
 Close the [ with ] before anything else is closed.
 
-    (define v [1 2 3])
+    (def v [1 2 3])

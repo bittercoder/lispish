@@ -1,8 +1,8 @@
 error: Type mismatch
-  ┌─ frames-plan-fails-at-collect.lsp:3:31
+  ┌─ frames-plan-fails-at-collect.lsp:3:28
   │
-3 │ (define slow (f/where plan (> :fruit 1)))
-  │                               ^^^^^^ this is a String
+3 │ (def slow (f/where plan (> :fruit 1)))
+  │                            ^^^^^^ this is a String
 
 The > function expects arguments of this type:
 

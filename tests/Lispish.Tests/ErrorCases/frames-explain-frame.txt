@@ -1,8 +1,8 @@
 error: Expected a lazy plan
   ┌─ frames-explain-frame.lsp:2:12
   │
-2 │ (f/explain (f/columns :fruit #("apple")))
-  │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a frame, which has already run
+2 │ (f/explain (f/columns :fruit ["apple"]))
+  │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a frame, which has already run
 
 f/explain: expected a lazy plan, but was given #<frame 1 row :fruit>
 

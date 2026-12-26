@@ -1,8 +1,8 @@
 error: Unknown keyword
   ┌─ keyword-unknown.lsp:2:4
   │
-1 │ (define (f &key width) width)
-  │         -------------- f takes :width
+1 │ (defn f [&key width] width)
+  │         ------------ f takes :width
 2 │ (f :widht 2)
   │    ^^^^^^ f has no :widht keyword
 

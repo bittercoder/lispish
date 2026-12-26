@@ -1,7 +1,7 @@
 error: Bad clause
-  ┌─ select-bad.lsp:2:27
+  ┌─ select-bad.lsp:2:26
   │
-2 │ (define-async (f) (select (<! ch) v v))
-  │                           ^^^^^^^ this is an operation, not a clause around one
+2 │ (defn-async f [] (select (<! ch) v v))
+  │                          ^^^^^^^ this is an operation, not a clause around one
 
 Write each clause in its own parentheses, as in (select ((<! in) x x) ((>! out 1) sent sent) (:default nil)).

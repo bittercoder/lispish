@@ -2,15 +2,15 @@ Process #<pid N> crashed:
 error: No clause fits
   ┌─ server-unknown-msg.lsp:1:12
   │
-1 │ (defserver counter (init (s) s) (call :get n (reply n n)))
+1 │ (defserver counter (init [s] s) (call :get n (reply n n)))
   │            ^^^^^^^ counter has no call clause for this
 
 Did you mean :get? The call clauses take :get.
 error: Server ended
-  ┌─ server-unknown-msg.lsp:3:30
+  ┌─ server-unknown-msg.lsp:3:29
   │
-3 │ (define-async (go-) (println (await (call c :gett))))
-  │                              ^^^^^^^^^^^^^^^^^^^^^^ this call was not answered
+3 │ (defn-async go- [] (println (await (call c :gett))))
+  │                             ^^^^^^^^^^^^^^^^^^^^^^ this call was not answered
 
 call: the server ended before it answered: (:error "defserver: no call clause fits :gett")
 

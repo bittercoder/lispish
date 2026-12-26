@@ -1,2 +1,2 @@
-(for-range (i 0)
+(for-range [i 0]
   (print i))

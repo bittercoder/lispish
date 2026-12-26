@@ -1,1 +1,1 @@
-(define f (partial 5 1))
+(def f (partial 5 1))

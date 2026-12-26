@@ -1,2 +1,2 @@
-(define in (chan))
+(def in (chan))
 (select ((<! in)))

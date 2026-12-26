@@ -1,7 +1,7 @@
 error: Wrong part
   ┌─ shape-add-handler-chain.lsp:1:7
   │
-1 │ (add! missing.Changed (lambda () nil))
+1 │ (add! missing.Changed (fn [] nil))
   │       ^^^^^^^^^^^^^^^ this is not an event
 
 add! is written:

@@ -1,7 +1,7 @@
 error: Bad let
   ┌─ frames-with-let-shape.lsp:3:14
   │
-3 │ (f/with t :x (let (a) :units))
+3 │ (f/with t :x (let [a] :units))
   │              ^^^^^^^^^^^^^^^^ not a let with names and a body
 
 let expects (let [name value...] body...)

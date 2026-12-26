@@ -1,2 +1,2 @@
 (definterface IShape
-  (method Area (this) System.Double))
+  (method Area [this] System.Double))

@@ -1,1 +1,1 @@
-(dotimes (3) (println "hi"))
+(dotimes [3] (println "hi"))

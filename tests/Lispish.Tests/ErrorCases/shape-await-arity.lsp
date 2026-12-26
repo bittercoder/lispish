@@ -1,2 +1,2 @@
-(define-async (f) (await 1 2))
+(defn-async f [] (await 1 2))
 (await (f))

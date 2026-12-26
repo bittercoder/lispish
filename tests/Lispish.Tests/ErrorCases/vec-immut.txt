@@ -1,8 +1,8 @@
 error: Wrong part
   ┌─ vec-immut.lsp:1:7
   │
-1 │ (add! #(1 2) 3)
-  │       ^^^^^^ this is not an event
+1 │ (add! [1 2] 3)
+  │       ^^^^^ this is not an event
 
 add! is written:
 

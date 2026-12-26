@@ -1,3 +1,3 @@
-(define total 3)
-(define v [1 2 total
+(def total 3)
+(def v [1 2 total
 (println v)

@@ -1,11 +1,11 @@
 error: Wrong part
-  ┌─ lambda-bad-params.lsp:1:9
+  ┌─ lambda-bad-params.lsp:1:5
   │
-1 │ (lambda x x)
-  │         ^ this is not a list of parameters
+1 │ (fn x x)
+  │     ^ this is not a list of parameters
 
-lambda is written:
+fn is written:
 
-    (lambda [parameter...] [doc] body...)
+    (fn [parameter...] [doc] body...)
 
-For example: (lambda [x] (+ x 1))
+For example: (fn [x] (+ x 1))

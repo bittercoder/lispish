@@ -1,8 +1,8 @@
 error: Unbound symbol
-  ┌─ unbound-in-function.lsp:1:20
+  ┌─ unbound-in-function.lsp:1:18
   │
-1 │ (define (f x) (+ x y))
-  │                    ^ nothing is named y
+1 │ (defn f [x] (+ x y))
+  │                  ^ nothing is named y
 
 Called from:
 

@@ -1,9 +1,9 @@
 error: Unknown option
   ┌─ native-unknown-option.lsp:1:21
   │
-1 │ (for-range (i 0 10) :byy 2
+1 │ (for-range [i 0 10] :byy 2
   │                     ^^^^ for-range has no :byy option
 
 Did you mean :by?
 
-    (for-range (i 0 10) :by 2
+    (for-range [i 0 10] :by 2

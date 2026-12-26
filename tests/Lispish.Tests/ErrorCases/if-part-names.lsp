@@ -1,4 +1,4 @@
-(define x 1)
+(def x 1)
 (if (> x 0)
     then "yes"
     else "no")

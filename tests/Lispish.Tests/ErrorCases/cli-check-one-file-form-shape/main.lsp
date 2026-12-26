@@ -1,5 +1,5 @@
-(define 1 2)
+(def 1 2)
 (if true)
-(let (x) x)
-(define (f)
+(let [x] x)
+(defn f []
   (try (f)))

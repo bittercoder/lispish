@@ -1,1 +1,1 @@
-(for-range (0 10) (print 0))
+(for-range [0 10] (print 0))

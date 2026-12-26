@@ -1,8 +1,8 @@
 error: Expected a column name
-  ┌─ frames-pivot-longer-name-type.lsp:3:28
+  ┌─ frames-pivot-longer-name-type.lsp:3:27
   │
-3 │ (f/pivot-longer t #(:units 5))
-  │                            ^ this is an Integer
+3 │ (f/pivot-longer t [:units 5])
+  │                           ^ this is an Integer
 
 f/pivot-longer: a column name is a keyword or a string, but was given 5
 

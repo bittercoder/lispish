@@ -1,8 +1,8 @@
 error: Expected a record or a map
-  ┌─ frames-from-plain-values.lsp:2:11
+  ┌─ frames-from-plain-values.lsp:2:10
   │
-2 │ (f/from #(1 2))
-  │           ^ this is an Integer
+2 │ (f/from [1 2])
+  │          ^ this is an Integer
 
 f/from: each item is a record, a map or a .NET object, but item 0 is 1
 

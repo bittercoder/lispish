@@ -1,3 +1,3 @@
-(define-async (f)
+(defn-async f []
   (require "lib.lsp" :refr (await (go (list (quote x))))))
 (await (f))

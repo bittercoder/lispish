@@ -1,8 +1,8 @@
 error: Type mismatch
-  ┌─ frames-agg-own-inside.lsp:3:25
+  ┌─ frames-agg-own-inside.lsp:3:23
   │
-3 │ (define (boom v) (first 1))
-  │                         ^ this is an Integer
+3 │ (defn boom [v] (first 1))
+  │                       ^ this is an Integer
 
 The first function expects this argument to be of this type:
 

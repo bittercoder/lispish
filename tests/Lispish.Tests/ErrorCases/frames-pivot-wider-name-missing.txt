@@ -1,8 +1,8 @@
 error: Missing column name
-  ┌─ frames-pivot-wider-name-missing.lsp:3:58
+  ┌─ frames-pivot-wider-name-missing.lsp:3:56
   │
-3 │ (f/pivot-wider (f/columns :k #(nil) :v #(1)) :names-from :k :values-from :v)
-  │                                                          ^^ :k is nil in a row
+3 │ (f/pivot-wider (f/columns :k [nil] :v [1]) :names-from :k :values-from :v)
+  │                                                        ^^ :k is nil in a row
 
 f/pivot-wider: :k is missing in a row, so there is no name for its column
 

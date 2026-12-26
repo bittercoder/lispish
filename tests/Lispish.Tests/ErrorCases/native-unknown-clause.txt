@@ -6,5 +6,5 @@ error: Unknown clause
 
 Did you mean then?
 
-    (for-range (i 0 3)
+    (for-range [i 0 3]
       (then (print i)))

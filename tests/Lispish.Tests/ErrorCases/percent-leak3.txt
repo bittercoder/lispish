@@ -1,8 +1,8 @@
 error: Type mismatch
-  ┌─ percent-leak3.lsp:1:23
+  ┌─ percent-leak3.lsp:1:22
   │
-1 │ (define-async (f) (>! 5 1))
-  │                       ^ this is an Integer
+1 │ (defn-async f [] (>! 5 1))
+  │                      ^ this is an Integer
 
 The >! function expects this argument to be of this type:
 

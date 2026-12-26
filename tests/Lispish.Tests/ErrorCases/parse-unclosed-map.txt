@@ -1,10 +1,10 @@
 error: Parse error
-  ┌─ parse-unclosed-map.lsp:1:11
+  ┌─ parse-unclosed-map.lsp:1:8
   │
-1 │ (define m {:a 1
-  │           ^ Unterminated map, missing '}'
-  │                - a } is probably missing here
+1 │ (def m {:a 1
+  │        ^ Unterminated map, missing '}'
+  │             - a } is probably missing here
 
 Line 2 is indented as if the map opened on line 1 had been closed.
 
-    (define m {:a 1})
+    (def m {:a 1})

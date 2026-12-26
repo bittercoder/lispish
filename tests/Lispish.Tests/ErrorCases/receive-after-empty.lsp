@@ -1,2 +1,2 @@
-(define-async (f) (receive (after)))
+(defn-async f [] (receive (after)))
 (await (f))

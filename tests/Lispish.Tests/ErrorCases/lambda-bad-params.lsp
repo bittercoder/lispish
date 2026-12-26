@@ -1,1 +1,1 @@
-(lambda x x)
+(fn x x)

@@ -1,2 +1,2 @@
-(define-async (f) (await (alts nil)))
+(defn-async f [] (await (alts nil)))
 (await (f))

@@ -1,7 +1,7 @@
 error: Nothing to wait for
-  ┌─ select-empty.lsp:1:19
+  ┌─ select-empty.lsp:1:18
   │
-1 │ (define-async (f) (select))
-  │                   ^^^^^^^^ select has no operation here
+1 │ (defn-async f [] (select))
+  │                  ^^^^^^^^ select has no operation here
 
 Write a clause for each operation, as in (select ((<! in) x x) (:default nil)).

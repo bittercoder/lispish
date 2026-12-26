@@ -1,2 +1,2 @@
-(define total 1)
+(def total 1)
 (println [totl])

@@ -1,8 +1,8 @@
 error: Not in an async function
-  ┌─ async-await-outside.lsp:1:13
+  ┌─ async-await-outside.lsp:1:12
   │
-1 │ (define (f) (await (delay-async 1)))
-  │             ^^^^^^^^^^^^^^^^^^^^^^^ this waits, and the function around it cannot
+1 │ (defn f [] (await (delay-async 1)))
+  │            ^^^^^^^^^^^^^^^^^^^^^^^ this waits, and the function around it cannot
 
 await, <!, >! and what uses them work in the body of defn-async or fn-async, and not in a function or lazy-seq written inside one.
 

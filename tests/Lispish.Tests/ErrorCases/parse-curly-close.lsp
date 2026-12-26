@@ -1,1 +1,1 @@
-(define m {:a 1))
+(def m {:a 1))

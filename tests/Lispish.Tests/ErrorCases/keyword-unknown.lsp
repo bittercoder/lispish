@@ -1,2 +1,2 @@
-(define (f &key width) width)
+(defn f [&key width] width)
 (f :widht 2)

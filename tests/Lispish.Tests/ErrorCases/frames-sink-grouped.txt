@@ -1,8 +1,8 @@
 error: Grouped frame
   ┌─ frames-sink-grouped.lsp:2:9
   │
-2 │ (f/sink (f/group-by (f/lazy (f/columns :qty #(1))) :qty) "out.csv")
-  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a grouped frame
+2 │ (f/sink (f/group-by (f/lazy (f/columns :qty [1])) :qty) "out.csv")
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a grouped frame
 
 f/sink: expected a frame, but was given a grouped frame
 

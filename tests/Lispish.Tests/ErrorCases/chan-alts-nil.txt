@@ -1,7 +1,7 @@
 error: Nothing to wait for
-  ┌─ chan-alts-nil.lsp:1:26
+  ┌─ chan-alts-nil.lsp:1:25
   │
-1 │ (define-async (f) (await (alts nil)))
-  │                          ^^^^^^^^^^ alts has no operation here
+1 │ (defn-async f [] (await (alts nil)))
+  │                         ^^^^^^^^^^ alts has no operation here
 
 Put a channel in the list, as in (alts (list ch)).

@@ -1,2 +1,2 @@
-(define total 3)
+(def total 3)
 (+ totl 1)

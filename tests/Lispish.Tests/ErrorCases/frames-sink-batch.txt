@@ -1,8 +1,8 @@
 error: Bad batch
-  ┌─ frames-sink-batch.lsp:2:48
+  ┌─ frames-sink-batch.lsp:2:47
   │
-2 │ (f/sink (f/columns :qty #(1)) "out.csv" :batch 0)
-  │                                                ^ this is less than 1
+2 │ (f/sink (f/columns :qty [1]) "out.csv" :batch 0)
+  │                                               ^ this is less than 1
 
 f/sink: :batch is a whole number above 0, but was given 0
 

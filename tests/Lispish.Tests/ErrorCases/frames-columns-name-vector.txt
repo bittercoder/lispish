@@ -1,8 +1,8 @@
 error: Expected a column name
   ┌─ frames-columns-name-vector.lsp:2:12
   │
-2 │ (f/columns #(:a) #(1))
-  │            ^^^^^ this is a Vector
+2 │ (f/columns [:a] [1])
+  │            ^^^^ this is a Vector
 
 f/columns: a column name is a keyword or a string, but was given [:a]
 

@@ -1,1 +1,1 @@
-(definterface IShape (Area (this) int) (Area (this) int))
+(definterface IShape (Area [this] int) (Area [this] int))

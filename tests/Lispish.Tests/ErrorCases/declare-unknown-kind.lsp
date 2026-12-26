@@ -1,1 +1,1 @@
-(defmacro def-getter (name field) (declare (shape (:nam name) field)) `(define (,name r) (get r ,field)))
+(defmacro def-getter [name field] (declare (shape (:nam name) field)) `(defn ~name [r] (get r ~field)))

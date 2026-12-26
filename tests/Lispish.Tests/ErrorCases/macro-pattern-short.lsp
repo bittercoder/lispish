@@ -1,2 +1,2 @@
-(defmacro m ((a b)) a)
+(defmacro m [[a b]] a)
 (m (1))

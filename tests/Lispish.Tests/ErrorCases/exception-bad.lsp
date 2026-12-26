@@ -1,2 +1,2 @@
-(defexception Oops (Limit))
+(defexception Oops [Limit])
 (throw (new Oops))

@@ -1,4 +1,4 @@
-(define ch (chan 1))
+(def ch (chan 1))
 (>! ch 1)
-(define-async (f) (println (await ch)))
+(defn-async f [] (println (await ch)))
 (await (f))

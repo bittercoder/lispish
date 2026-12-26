@@ -1,8 +1,8 @@
 error: Cannot use the file
-  ┌─ frames-sink-no-folder.lsp:2:31
+  ┌─ frames-sink-no-folder.lsp:2:30
   │
-2 │ (f/sink (f/columns :qty #(1)) "no-such-folder/out.csv")
-  │                               ^^^^^^^^^^^^^^^^^^^^^^^^ its folder does not exist
+2 │ (f/sink (f/columns :qty [1]) "no-such-folder/out.csv")
+  │                              ^^^^^^^^^^^^^^^^^^^^^^^^ its folder does not exist
 
 f/sink cannot write the file: there is no folder no-such-folder
 

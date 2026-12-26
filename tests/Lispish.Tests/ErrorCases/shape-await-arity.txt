@@ -1,8 +1,8 @@
 error: Too many parts
-  ┌─ shape-await-arity.lsp:1:28
+  ┌─ shape-await-arity.lsp:1:27
   │
-1 │ (define-async (f) (await 1 2))
-  │                            ^ this is one more than await takes
+1 │ (defn-async f [] (await 1 2))
+  │                           ^ this is one more than await takes
 
 await is written:
 

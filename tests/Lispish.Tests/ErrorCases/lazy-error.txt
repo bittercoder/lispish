@@ -1,8 +1,8 @@
 error: Type mismatch
-  ┌─ lazy-error.lsp:1:34
+  ┌─ lazy-error.lsp:1:27
   │
-1 │ (define xs (map (lambda (x) (+ x "a")) (list 1 2)))
-  │                                  ^^^ this is a String
+1 │ (def xs (map (fn [x] (+ x "a")) (list 1 2)))
+  │                           ^^^ this is a String
 
 The + function expects arguments of this type:
 

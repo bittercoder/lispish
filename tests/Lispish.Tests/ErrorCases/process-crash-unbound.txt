@@ -1,10 +1,10 @@
 Process #<pid N> crashed:
 error: Unbound symbol
-  ┌─ process-crash-unbound.lsp:1:19
+  ┌─ process-crash-unbound.lsp:1:18
   │
-1 │ (define (worker) (frob 1))
-  │                   ^^^^ nothing is named frob
+1 │ (defn worker [] (frob 1))
+  │                  ^^^^ nothing is named frob
 
 Called from:
 
-    process-crash-unbound.lsp:2:19, calling worker
+    process-crash-unbound.lsp:2:18, calling worker

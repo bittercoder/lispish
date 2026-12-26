@@ -1,8 +1,8 @@
 error: Type mismatch
-  ┌─ filter-pred.lsp:1:35
+  ┌─ filter-pred.lsp:1:31
   │
-1 │ (println (filter (lambda (x) (> x "a")) (list 1 2)))
-  │                                   ^^^ this is a String
+1 │ (println (filter (fn [x] (> x "a")) (list 1 2)))
+  │                               ^^^ this is a String
 
 The > function expects this argument to be of this type:
 
