@@ -247,4 +247,32 @@ public class LibraryFolderNamesTests
 
         Assert.Empty(Said(library));
     }
+
+    [Fact]
+    public void ABuildWhileTheEditorIsOpenUpdatesWhatItSays()
+    {
+        using var library = Library();
+        library.Write("acme/strings.lsp", Uses);
+        using var client = new TestClient();
+        client.Initialize(library.RootUri, watching: true);
+        Assert.Contains("**/bin/**/*.dll",
+            client.ServerRequest("client/registerCapability")["params"]!.ToJsonString());
+        client.Open(library.UriOf("acme/strings.lsp"), Uses);
+        Assert.Empty(Published(client));
+
+        Build(library, adds: "shout");
+        client.Notify("workspace/didChangeWatchedFiles", new JsonObject
+        {
+            ["changes"] = new JsonArray(new JsonObject
+            {
+                ["uri"] = library.UriOf("bin/Debug/net10.0/acme.strings.dll"), ["type"] = 1
+            })
+        });
+
+        Assert.StartsWith("'shuot' is not defined", Assert.Single(Published(client)));
+    }
+
+    private static string[] Published(TestClient client) =>
+        [.. client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+            .Select(d => (string)d!["message"]!)];
 }

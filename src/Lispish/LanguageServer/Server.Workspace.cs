@@ -47,8 +47,10 @@ internal sealed partial class Server
         };
         _notifications["workspace/didChangeWatchedFiles"] = parameters =>
         {
-            foreach (var change in parameters!["changes"]!.AsArray())
-                _workspace.DiskChanged((string)change!["uri"]!);
+            var changed = parameters!["changes"]!.AsArray().Select(change => (string)change!["uri"]!).ToList();
+            foreach (var uri in changed) _workspace.DiskChanged(uri);
+            // A build of a library may have changed which names its C# adds.
+            if (changed.Any(uri => uri.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))) RepublishAll();
         };
         _notifications["workspace/didChangeWorkspaceFolders"] = parameters =>
         {
@@ -83,11 +85,18 @@ internal sealed partial class Server
                     ["method"] = "workspace/didChangeWatchedFiles",
                     ["registerOptions"] = new JsonObject
                     {
-                        ["watchers"] = new JsonArray(new JsonObject { ["globPattern"] = "**/*.lsp" })
+                        ["watchers"] = new JsonArray(
+                            new JsonObject { ["globPattern"] = "**/*.lsp" },
+                            new JsonObject { ["globPattern"] = "**/bin/**/*.dll" })
                     }
                 })
             }
         });
+    }
+
+    private void RepublishAll()
+    {
+        foreach (var (uri, text) in _documents) PublishDiagnostics(uri, Diagnose(uri, text));
     }
 
     private JsonNode? WorkspaceSymbol(JsonNode? parameters)
