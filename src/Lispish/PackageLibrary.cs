@@ -75,8 +75,7 @@ internal sealed record PackageLibrary(
                 {
                     Hint = fix
                 };
-            if (parts.Length > 1 && Libraries.IsReserved(parts[0] + ".")
-                || parts.Length == 1 && Libraries.IsReserved(file[..^".lsp".Length]))
+            if (IsReservedFile(file))
                 throw new PackageException(
                     $"{Named} has the module {ModuleNames.OfFile(file)}, and names that start lispish. "
                     + "are reserved for the modules that ship with Lispish")
@@ -123,6 +122,13 @@ internal sealed record PackageLibrary(
         var shared = parts.Zip(prefix.Split('.'))
             .TakeWhile(p => p.First.Equals(p.Second, StringComparison.OrdinalIgnoreCase)).Count();
         return string.Join('/', parts.Skip(shared).Prepend(folder)) + ".lsp";
+    }
+
+    /// <summary>Whether a file of a package is of a module whose name only Lispish's own may have.</summary>
+    public static bool IsReservedFile(string file)
+    {
+        var folder = file.IndexOf('/');
+        return Libraries.IsReserved(folder < 0 ? file[..^".lsp".Length] : file[..folder] + ".");
     }
 
     /// <summary>What the modules of a package may be called.</summary>

@@ -245,6 +245,29 @@ public sealed class CheckTests : IDisposable
         Assert.Equal((0, "Checked 1 file: no problems."), (Check().Code, Check().Output));
     }
 
+    [Theory]
+    [InlineData("Acme.Strings", "lispish/words.lsp", "In the package, rename lispish/lispish/words.lsp to")]
+    [InlineData("Acme.Strings", "lispish.words.lsp", "In the package, rename lispish/lispish.words.lsp to")]
+    [InlineData("Lispish.Words", "lispish/words.lsp", "Give the package an id that does not start Lispish.")]
+    public void A_library_s_module_with_a_name_that_is_reserved_is_said(string id, string file, string hint)
+    {
+        _folder.Write($"{id}.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <EmbeddedResource Include="modules\**\*.lsp" LogicalName="lispish/%(RecursiveDir)%(Filename).lsp" />
+              </ItemGroup>
+            </Project>
+            """);
+        _folder.Write($"modules/{file}", "(module lispish.words (export))");
+
+        var (code, _, problems) = Check();
+
+        Assert.Equal(1, code);
+        Assert.Contains("warning: Reserved module name", problems);
+        Assert.Contains("names that start lispish. are reserved for Lispish", problems);
+        Assert.Contains(hint, problems);
+    }
+
     private const string Embeds =
         "<EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/acme/%(RecursiveDir)%(Filename).lsp\"";
 

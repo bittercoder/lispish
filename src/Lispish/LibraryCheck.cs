@@ -25,16 +25,29 @@ internal static class LibraryCheck
 
         foreach (var (file, resource) in Elements(read, "EmbeddedResource").SelectMany(item => Resources(beside, item)))
         {
-            if (PackageLibrary.NameInPackage(id, resource) is not { } instead) continue;
-            var text = File.ReadAllText(file);
-            yield return (file, new Diagnostic("Module not named after the package")
-            {
-                IsWarning = true,
-                Primary = new Label(NameIn(text), $"a module of {id} is named {PackageLibrary.NamingRule(id)}"),
-                Source = new SourceText(file, text),
-                Hint = $"In the package, {PackageLibrary.Rename(resource, instead)}."
-            });
+            var instead = PackageLibrary.NameInPackage(id, resource);
+            if (PackageLibrary.IsReservedFile(resource))
+                yield return Warning(file, "Reserved module name", "names that start lispish. are reserved for Lispish",
+                    instead is null || Libraries.IsReserved(id.ToLowerInvariant() + ".")
+                        ? "Give the package an id that does not start Lispish."
+                        : $"In the package, {PackageLibrary.Rename(resource, instead)}.");
+            else if (instead is not null)
+                yield return Warning(file, "Module not named after the package",
+                    $"a module of {id} is named {PackageLibrary.NamingRule(id)}",
+                    $"In the package, {PackageLibrary.Rename(resource, instead)}.");
         }
+    }
+
+    private static (string File, Diagnostic Diagnostic) Warning(string file, string title, string label, string hint)
+    {
+        var text = File.ReadAllText(file);
+        return (file, new Diagnostic(title)
+        {
+            IsWarning = true,
+            Primary = new Label(NameIn(text), label),
+            Source = new SourceText(file, text),
+            Hint = hint
+        });
     }
 
     private static XDocument? Load(string file)
