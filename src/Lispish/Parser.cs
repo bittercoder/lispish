@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Numerics;
 using System.Text;
 
@@ -331,25 +332,29 @@ public static partial class Parser
         private SExprBase ReadSquareVector()
         {
             var (line, column) = (_line, _column);
-            var items = ReadItems(']', "vector");
-            return VectorValue.Of([.. items]) with { Position = Pos(line, column) };
+            var start = ReadItems(']', "vector");
+            var vector = new VectorValue([.. CollectionsMarshal.AsSpan(_stack)[start..]]);
+            _stack.RemoveRange(start, _stack.Count - start);
+            return vector with { Position = Pos(line, column) };
         }
 
         // {:a 1 :b 2} is a literal map: its keys and values are not evaluated.
         private SExprBase ReadMap()
         {
             var (line, column) = (_line, _column);
-            var items = ReadItems('}', "map");
-            if (items.Count % 2 != 0)
+            var start = ReadItems('}', "map");
+            if ((_stack.Count - start) % 2 != 0)
                 throw new ParseException("A map is written with a value for each key", line, column);
             var map = MapValue.Empty.Items.ToBuilder();
-            for (var i = 0; i < items.Count; i += 2)
+            for (var i = start; i < _stack.Count; i += 2)
             {
-                if (map.ContainsKey(items[i]))
-                    throw new ParseException($"The key {items[i].ToSyntax()} is in the map twice", items[i].Position.Line, items[i].Position.Column);
-                map[items[i]] = items[i + 1];
+                var key = _stack[i];
+                if (map.ContainsKey(key))
+                    throw new ParseException($"The key {key.ToSyntax()} is in the map twice", key.Position.Line, key.Position.Column);
+                map[key] = _stack[i + 1];
             }
 
+            _stack.RemoveRange(start, _stack.Count - start);
             return new MapValue(map.ToImmutable()) { Position = Pos(line, column) };
         }
 
@@ -358,21 +363,27 @@ public static partial class Parser
         {
             var (line, column) = (_line, _column);
             SkipTo(_pos + 1);
-            var items = ReadItems('}', "set");
+            var start = ReadItems('}', "set");
             var set = ImmutableHashSet.CreateBuilder<SExprBase>();
-            foreach (var item in items)
+            for (var i = start; i < _stack.Count; i++)
+            {
+                var item = _stack[i];
                 if (!set.Add(item))
                     throw new ParseException($"The item {item.ToSyntax()} is in the set twice", item.Position.Line, item.Position.Column);
+            }
+
+            _stack.RemoveRange(start, _stack.Count - start);
             return new SetValue(set.ToImmutable()) { Position = Pos(line, column) };
         }
 
-        // The expressions up to the closing character, which is read, after the opening one that is at the position.
-        private System.Collections.Generic.List<SExprBase> ReadItems(char close, string what)
+        // Reads the expressions up to the closing character, after the opening one that is at the position, on to the
+        // stack. Returns where they start there.
+        private int ReadItems(char close, string what)
         {
             var (line, column) = (_line, _column);
             Enter();
             SkipTo(_pos + 1);
-            var items = new System.Collections.Generic.List<SExprBase>();
+            var start = _stack.Count;
             while (true)
             {
                 SkipTrivia();
@@ -382,10 +393,10 @@ public static partial class Parser
                 {
                     SkipTo(_pos + 1);
                     _nesting--;
-                    return items;
+                    return start;
                 }
 
-                items.Add(ReadExpr());
+                _stack.Add(ReadExpr());
             }
         }
 

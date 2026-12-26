@@ -199,10 +199,10 @@ internal static class ParseDiagnostics
         var text = source.Text;
         var open = new Stack<Token>();
         Token? last = null; // the latest token, which a missing bracket would follow
-        var closer = text[offset] switch { '[' => ']', '(' => ')', _ => '}' };
+        var closer = CloserOf(text[offset]); // a set's offset is at its #, which closes with }
         foreach (var token in Tokens(text, offset))
         {
-            // A list's items are indented further than its bracket, so a line that starts no further in was not
+            // What is in a bracket is indented further than the bracket, so a line that starts no further in was not
             // meant to be in it.
             if (token.FirstOnLine && !IsCloser(token.Kind) && last is { } before
                 && open.TryPeek(out var list) && token.Indent <= list.Indent)
@@ -249,8 +249,9 @@ internal static class ParseDiagnostics
             if (IsOpener(token.Kind)) open.Push(token);
             else if (IsCloser(token.Kind)) open.TryPop(out _);
             end = token.Offset + token.Length;
-            if (token.Offset == before.Offset) left = indent is { } line ? open.Count(l => line <= l.Indent) : 0;
-            if (token.Offset == before.Offset && left > 0)
+            if (token.Offset != before.Offset) continue;
+            left = indent is { } line ? open.Count(l => line <= l.Indent) : 0;
+            if (left > 0)
             {
                 var closing = Closing(open.Take(left));
                 yield return new Repair($"Add the missing {closing}", Confidence.Likely, (after, 0, closing));
@@ -406,6 +407,20 @@ internal static class ParseDiagnostics
     private readonly record struct Token(
         char Kind, int Offset, int Line, int Column, int Indent, bool FirstOnLine, int EndLine, int EndColumn,
         int Length);
+
+    /// <summary>Whether a closing bracket has nothing to close, or closes a bracket of another kind.</summary>
+    internal static bool HasUnmatchedClose(string text)
+    {
+        var open = new Stack<char>();
+        foreach (var token in Tokens(text, 0))
+        {
+            if (IsOpener(token.Kind)) open.Push(token.Kind);
+            else if (IsCloser(token.Kind) && (!open.TryPop(out var opener) || CloserOf(opener) != token.Kind))
+                return true;
+        }
+
+        return false;
+    }
 
     // Reads as the parser does, but only so far as to tell brackets from what is in strings, characters and comments,
     // and never fails.

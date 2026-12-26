@@ -148,19 +148,8 @@ public static class Parinfer
     }
 
     // Parinfer counts only () and {}, so it can close a list inside a vector that the list is around.
-    private static bool PutsABracketOutOfPlace(string before, string after)
-    {
-        if (before == after || !before.Contains('[')) return false;
-        try
-        {
-            SourceReading.ReadAll(after);
-            return false;
-        }
-        catch (ParseException e)
-        {
-            return e.Kind == ParseErrorKind.Unexpected;
-        }
-    }
+    private static bool PutsABracketOutOfPlace(string before, string after) =>
+        before != after && before.Contains('[') && ParseDiagnostics.HasUnmatchedClose(after);
 
     /// <summary>A mode of the library itself, with its options, and everything that it gives.</summary>
     public static ParinferResult Run(Mode mode, string text, ParinferOptions options) => mode switch
