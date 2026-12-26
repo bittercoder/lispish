@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
@@ -100,7 +101,7 @@ public static partial class ErrorCaseRunner
         var thrown = new ConcurrentQueue<Exception>();
         var hits = new ConcurrentQueue<Hit>();
         var inHandler = new ThreadLocal<bool>();
-        var library = typeof(Evaluator).Assembly;
+        Assembly[] library = [typeof(Evaluator).Assembly, typeof(SExprBase).Assembly];
 
         void FirstChance(object? sender, FirstChanceExceptionEventArgs e)
         {
@@ -110,7 +111,7 @@ public static partial class ErrorCaseRunner
             {
                 thrown.Enqueue(e.Exception);
                 var frames = new StackTrace(fNeedFileInfo: true).GetFrames();
-                var frame = frames.FirstOrDefault(f => f.GetMethod()?.DeclaringType?.Assembly == library);
+                var frame = frames.FirstOrDefault(f => f.GetMethod()?.DeclaringType?.Assembly is { } from && library.Contains(from));
                 if (frame?.GetFileName() is { } file)
                     hits.Enqueue(new Hit(MessageOf(e.Exception), file.Replace('\\', '/'), frame.GetFileLineNumber(), 0));
             }

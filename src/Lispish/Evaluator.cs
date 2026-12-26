@@ -232,7 +232,7 @@ public sealed partial class Evaluator
                     form.Check?.Invoke(context, list);
                     var step = form.Evaluate(context, list);
                     if (step.Scope is null) return Result(step.Expression);
-                    (expr, env) = (step.Expression, step.Scope);
+                    (expr, env) = (step.Expression, Unsafe.As<Environment>(step.Scope));
                     continue;
                 }
 
@@ -425,5 +425,5 @@ public sealed partial class Evaluator
     };
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
-    public static bool IsTruthy(SExprBase value) => value is not (NilValue or BooleanValue { Value: false });
+    public static bool IsTruthy(SExprBase value) => value?.IsTruthy ?? true;
 }

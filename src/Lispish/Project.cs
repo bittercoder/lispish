@@ -269,7 +269,7 @@ internal sealed record Project(
             "The project is for an earlier Lispish", $"this asks for a version below {requires.Limit}",
             $"A later version may change what a program does. Run the project with Lispish {requires.Written}, "
             + "or try it with this one and then ask for this one:",
-            at => Offer(Fix.Replace(at, $"\"{Today}\"", confidence: Confidence.Suggestion)),
+            at => Offer(Fix.Replace(at, $"\"{Today}\"", null, Confidence.Suggestion)),
             text: $"The project is for Lispish {range}, and this is Lispish {LispishVersion.Current}.");
     }
 
@@ -328,7 +328,7 @@ internal sealed record Project(
             Directory.Exists(main) ? "this is a folder" : "there is no such file",
             Suggest.DidYouMean(near) ?? $"The path is from the folder that holds {FileName}. Name a .lsp file there.",
             at => [.. near.Select(n => Fix.Replace(
-                at, $"\"{n}\"", confidence: near.Count == 1 ? Confidence.Likely : Confidence.Suggestion)).OfType<Fix>()]);
+                at, $"\"{n}\"", null, near.Count == 1 ? Confidence.Likely : Confidence.Suggestion)).OfType<Fix>()]);
     }
 
     /// <summary>

@@ -1,7 +1,7 @@
-# The 0.4.0 syntax
+# The 0.5.0 syntax
 
-Working notes for the switch. Progress: the tracker artifact "Lispish 0.4.0 syntax switch". This directory is deleted
-when 0.4.0 is merged.
+Working notes for the switch. Progress: the tracker artifact "Lispish 0.5.0 syntax switch". This directory is deleted
+when 0.5.0 is merged.
 
 ## Reader
 
@@ -23,7 +23,7 @@ Unchanged: `'` `` ` `` `#'f` `{}` `#{}` `#C(re im)` `##Inf` `;` `#| |#`, numbers
 
 ## Forms
 
-| Today | 0.4.0 |
+| Today | 0.5.0 |
 |---|---|
 | `(define x v)` | `(def x v)` |
 | `(define (f a b) body)` | `(defn f [a b] body)` |
@@ -38,7 +38,7 @@ Unchanged: `'` `` ` `` `#'f` `{}` `#{}` `#C(re im)` `##Inf` `;` `#| |#`, numbers
 - Every form that binds names takes a vector: parameter lists, `let`-like bindings, record and class fields, method
   parameters, macro parameters, vector patterns. Clauses (`cond`, `case`, `match`, `receive`, `select`) stay lists.
 - Steps 4 to 8 accept both the old list and the new vector. Step 9 makes the old one an error that says what to write.
-- Not in 0.4.0: destructuring, multi-arity `defn`, `(fn name [..])`, `loop`/`recur`.
+- Not in 0.5.0: destructuring, multi-arity `defn`, `(fn name [..])`, `loop`/`recur`.
 
 ## Calling values
 
@@ -53,12 +53,12 @@ Unchanged: `'` `` ` `` `#'f` `{}` `#{}` `#C(re im)` `##Inf` `;` `#| |#`, numbers
 - A reader turns text into forms with source positions. Nothing past it may depend on s-expression text.
 - A module can name the reader it brings. A top-level `(require that.module ...)` switches reader for the rest of the
   file; the REPL keeps it for later entries. This is decided from the text, without loading the module.
-- The registry is internal in 0.4.0.
+- The registry is internal in 0.5.0.
 - A reader says what it supports (bracket completion, parinfer, formatting, highlighting); tools switch off the rest.
 - `lispish.common-lisp` brings the Common Lisp reader: `,` `,@` unquote, `#\a` and `\a` are characters, `#(...)` is a
   vector, `[...]` is a vector, `~` and `@` are ordinary characters in names.
 - In a file read that way, `lambda` is there whatever `:refer` names, and the module's definition forms take lists.
-- Values print the 0.4.0 way everywhere: `[1 2 3]`, `\a`.
+- Values print the 0.5.0 way everywhere: `[1 2 3]`, `\a`.
 
 ## Baseline
 

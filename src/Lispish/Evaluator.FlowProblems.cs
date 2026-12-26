@@ -7,10 +7,9 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     private static Fix? Wrapped(SourcePosition at, string function) =>
-        SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } start
-            && Parser.EndOfExpression(source.Text, start) is { } end
-                ? Fix.Replace(at, $"({function} {source.Text[start..end]})", $"Wrap it in ({function} ...)")
-                : null;
+        SourceStore.ExpressionAt(at) is { } written
+            ? Fix.Replace(at, $"({function} {written})", $"Wrap it in ({function} ...)")
+            : null;
 
     private void DefineFlowProblems() =>
         DefineBuiltin("%flow-raise", args =>

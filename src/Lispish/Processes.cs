@@ -8,6 +8,8 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record PidValue(long Id) : AtomBase
 {
+    internal override string KindName => "Process";
+
     // What a pid is the address of. A pid that is kept keeps its process's reason for ending, and no more.
     internal LispishProcess? Target { get; set; }
 
@@ -22,6 +24,8 @@ public sealed record PidValue(long Id) : AtomBase
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record RefValue(long Id) : AtomBase
 {
+    internal override string KindName => "Ref";
+
 
     public override string ToSyntax() => $"#<ref {Id}>";
 }
@@ -51,6 +55,8 @@ public sealed class StepLimitExceeded() : Exception("the code took more steps th
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record ReceiveTimeout : AtomBase
 {
+    internal override string KindName => "value";
+
     public static readonly ReceiveTimeout Instance = new();
 
     private ReceiveTimeout()

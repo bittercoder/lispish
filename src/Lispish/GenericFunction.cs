@@ -20,6 +20,8 @@ internal sealed record Method(ImmutableArray<LispType?> Specialisers, SExprBase 
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record GenericFunction : AtomBase
 {
+    internal override string KindName => "Function";
+
     // Replaced rather than changed, so that a thread choosing a method works from one set of them throughout.
     private sealed class Table
     {

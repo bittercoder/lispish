@@ -27,6 +27,9 @@ internal static class Packages
     // What to do about a failure that is in what was asked for.
     private const string CheckHint = "Check each id and version, and that nuget.config names the source that has them.";
 
+    // Lispish has its own copy of this assembly, so a package's is never loaded.
+    private const string Abstractions = "lispish.abstractions";
+
     private static readonly Lock Loading = new();
     // What has been asked for, as it was written, such as 1.*.
     private static readonly Dictionary<string, string> References = new(StringComparer.OrdinalIgnoreCase);
@@ -425,7 +428,11 @@ internal static class Packages
         // Checked before any is loaded, so that a conflict changes nothing. The package's version is compared, as the
         // assembly's is often the same from one release to the next.
         var resolved = PackagesIn(Path.ChangeExtension(main, ".deps.json"));
-        foreach (var (id, version, _) in resolved.Where(p => p.HasAssets))
+        RefuseLaterAbstractions(resolved);
+        var loading = resolved
+            .Where(p => p.HasAssets && !p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        foreach (var (id, version, _, _) in loading)
         {
             if (Loaded.TryGetValue(id, out var existing) && existing != version)
                 throw new PackageException(
@@ -463,19 +470,40 @@ internal static class Packages
             throw;
         }
 
-        foreach (var (id, version, _) in resolved.Where(p => p.HasAssets)) Loaded[id] = version;
+        foreach (var (id, version, _, _) in loading) Loaded[id] = version;
+    }
+
+    // A package built against a later release would otherwise fail where it first used what that release added.
+    private static void RefuseLaterAbstractions((string Id, string Version, bool, string[] DependsOn)[] resolved)
+    {
+        var needed = resolved
+            .FirstOrDefault(p => p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase)).Version;
+        if (needed is null || PackageVersions.Compare(needed, LispishVersion.Current) <= 0) return;
+
+        var by = resolved.FirstOrDefault(p => p.DependsOn.Contains(Abstractions, StringComparer.OrdinalIgnoreCase));
+        var who = by.Id is null ? "the program" : $"{by.Id} {by.Version}";
+        throw new PackageException(
+            $"{who} needs {Abstractions} {needed}, and this is Lispish {LispishVersion.Current}")
+        {
+            Hint = $"Run it with Lispish {needed} or later, or ask for an older version of {by.Id ?? Abstractions}."
+        };
     }
 
     // Every package that was chosen, and whether it has an assembly or a native library to load.
-    private static (string Id, string Version, bool HasAssets)[] PackagesIn(string deps)
+    private static (string Id, string Version, bool HasAssets, string[] DependsOn)[] PackagesIn(string deps)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(deps));
         return document.RootElement.GetProperty("targets").EnumerateObject()
             .SelectMany(target => target.Value.EnumerateObject())
-            .Select(library => (Name: library.Name.Split('/'), HasAssets: new[] { "runtime", "runtimeTargets", "native" }
-                .Any(kind => library.Value.TryGetProperty(kind, out _))))
+            .Select(library => (
+                Name: library.Name.Split('/'),
+                HasAssets: new[] { "runtime", "runtimeTargets", "native" }
+                    .Any(kind => library.Value.TryGetProperty(kind, out _)),
+                DependsOn: library.Value.TryGetProperty("dependencies", out var needs)
+                    ? needs.EnumerateObject().Select(need => need.Name).ToArray()
+                    : []))
             .Where(library => library.Name[0] != "Packages") // the project that was built
-            .Select(library => (library.Name[0], library.Name[1], library.HasAssets))
+            .Select(library => (library.Name[0], library.Name[1], library.HasAssets, library.DependsOn))
             .ToArray();
     }
 }

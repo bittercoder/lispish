@@ -11,7 +11,7 @@ public sealed partial class Evaluator
     internal static bool IsLookup(SExprBase value) => value is KeywordValue or MapValue or SetValue or VectorValue;
 
     /// <summary>Whether a value can be called, as a function or as a lookup.</summary>
-    internal static bool IsCallable(SExprBase value) => IsFunction(value) || IsLookup(value);
+    internal static bool IsCallable(SExprBase value) => DotNet.IsFunction(value) || IsLookup(value);
 
     internal static (int Required, int Most) LookupArity(SExprBase lookup) =>
         (1, lookup is KeywordValue or MapValue ? 2 : 1);

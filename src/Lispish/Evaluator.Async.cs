@@ -383,7 +383,7 @@ public sealed partial class Evaluator
         for (var i = 0; i < values.Length; i++)
             values[i] = await Carry(EvalAsync(writing.Values[i].Code, env, tail: false));
         var step = native.Run(new EvalContext(this, env), form, writing, values);
-        return step.Scope is null ? step.Expression : Eval(step.Expression, step.Scope);
+        return step.Scope is null ? step.Expression : Eval(step.Expression, Unsafe.As<Environment>(step.Scope));
     }
 
     // What evaluates to itself is left, as a keyword that says what follows it must be.

@@ -31,7 +31,8 @@ public class JsonTests
     [Fact]
     public void EveryKindOfValueSaysHowItIsWritten()
     {
-        var missing = typeof(SExprBase).Assembly.GetTypes()
+        Type[] all = [.. typeof(SExprBase).Assembly.GetTypes(), .. typeof(Evaluator).Assembly.GetTypes()];
+        var missing = all
             .Where(t => !t.IsAbstract && typeof(SExprBase).IsAssignableFrom(t))
             .Where(t => !t.IsDefined(typeof(System.Text.Json.Serialization.JsonConverterAttribute), false))
             .Select(t => t.Name);

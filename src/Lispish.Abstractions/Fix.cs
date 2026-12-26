@@ -28,15 +28,18 @@ public sealed partial record Fix(string Title, IReadOnlyList<Edit> Edits, Confid
     /// A fix that puts code in place of the expression that is at a position. Null if the source is not to be had. Code
     /// with a part to fill in, written as &lt;value&gt;, is only ever a suggestion.
     /// </summary>
-    public static Fix? Replace(
-        SourcePosition at, string code, string? title = null, Confidence confidence = Confidence.Likely)
-    {
-        if (SourceStore.Find(at) is not { } source || OffsetOf(source.Text, at) is not { } offset
-            || Parser.EndOfExpression(source.Text, offset) is not { } end)
-            return null;
+    public static Fix? Replace(SourcePosition at, string code) => Replace(at, code, null, Confidence.Likely);
 
-        var written = source.Text[offset..end];
-        return new Fix(title ?? $"Replace {written} with {code}", [new Edit(at, end - offset, code)],
+    /// <summary>The same, with a title of its own.</summary>
+    public static Fix? Replace(SourcePosition at, string code, string? title) =>
+        Replace(at, code, title, Confidence.Likely);
+
+    /// <summary>The same, saying too how sure the fix is.</summary>
+    public static Fix? Replace(SourcePosition at, string code, string? title, Confidence confidence)
+    {
+        if (Hooks.ExpressionAt(at) is not { } written) return null;
+
+        return new Fix(title ?? $"Replace {written} with {code}", [new Edit(at, written.Length, code)],
             HasPlaceholder(code) ? Confidence.Suggestion : confidence);
     }
 

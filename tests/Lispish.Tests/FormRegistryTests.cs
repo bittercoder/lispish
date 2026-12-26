@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Lispish;
-using KernelForm = Lispish.EvalContext.KernelForm;
+using KernelForm = Lispish.CoreEvalContext.KernelForm;
 
 namespace Lispish.Tests;
 
@@ -252,8 +252,8 @@ public class FormRegistryTests
         Assert.Equal("the special form mine has nothing to run it", error.Message);
     }
 
-    // Only a KernelForm can reach the evaluator through a context, which the compiler holds to, as what a context holds
-    // is private and KernelForm is nested in it. The forms that could be an extension are not kernel forms.
+    // Only a KernelForm can reach the evaluator through a context, as the members that do are private to CoreEvalContext
+    // and KernelForm is nested in it. The forms that could be an extension are not kernel forms.
     [Fact]
     public void TheDotNetAndLazyFormsAreNotKernelForms()
     {

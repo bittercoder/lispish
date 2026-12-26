@@ -132,7 +132,7 @@ public sealed partial class Evaluator
         var message = $"{what}: {error.Detail}";
         var known = error.Blame is not null || error.Details is not null || error.Explain is not null;
         known |= error.Fault is not null;
-        var inner = error.Fault?.Explain(error.Detail, null) ?? error.Blame?.Explain(false) ?? error.Diagnostic;
+        var inner = (error.Fault as CallFault)?.Explain(error.Detail, null) ?? error.Blame?.Explain(false) ?? error.Diagnostic;
         return (message, inner with
         {
             Title = known ? inner.Title : "Error in a function", Primary = new Label(default, label), Text = message,

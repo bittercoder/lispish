@@ -25,7 +25,7 @@ public enum PartRole
     Binds
 }
 
-/// <summary>What kind of thing a form defines by name, which editors show it as. See <see cref="FormPart.Defines"/>.</summary>
+/// <summary>What kind of thing a form defines by name, which editors show it as. See <c>FormPart.Defines</c>.</summary>
 public enum DefinitionKind
 {
     Value,
@@ -91,9 +91,14 @@ internal enum PartPlacement
 /// One of the parts of a form. They are matched against what is written in the order given. What is written beyond them
 /// is taken as <see cref="PartRole.Data"/>.
 /// </summary>
-/// <param name="Name">What an error calls it, as in "if needs a test".</param>
-public sealed record FormPart(string Name)
+public sealed record FormPart
 {
+    public FormPart(string Name) => this.Name = Name;
+
+    /// <summary>What an error calls it, as in "if needs a test".</summary>
+    public string Name { get; init; }
+
+
     // Not the same words as a form's WrittenParts. Writing one of these is refused before the form is run, even where
     // the number of parts is right. Those are only looked for once something has failed, and include other names for a
     // part, such as expr, which are too likely to be a variable's to refuse.
@@ -185,7 +190,10 @@ public sealed record FormPart(string Name)
     /// A name that the form defines where it is written, as define does, rather than only in what follows it in the
     /// form. It is bound as a <see cref="Binds"/> part is, and editors list it as the kind of thing given.
     /// </summary>
-    public static FormPart Defines(string written, DefinitionKind kind = DefinitionKind.Value) =>
+    public static FormPart Defines(string written) => Defines(written, DefinitionKind.Value);
+
+    /// <summary>The same, saying what kind of thing is defined.</summary>
+    public static FormPart Defines(string written, DefinitionKind kind) =>
         Binds(written) with { Defined = kind };
 
     /// <summary>

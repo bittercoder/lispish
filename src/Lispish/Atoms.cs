@@ -9,6 +9,8 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record AtomCell : AtomBase
 {
+    internal override string KindName => "Atom";
+
     private SExprBase _value;
 
     public AtomCell(SExprBase value) => _value = value;

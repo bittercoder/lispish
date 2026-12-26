@@ -270,6 +270,40 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
             """));
 
     [PackageFact]
+    public void A_package_that_needs_a_later_lispish_abstractions_is_refused()
+    {
+        var id = $"{feed.Id}.TooNew";
+        feed.Pack("lispish.abstractions", "999.0.0", $$"""namespace {{feed.Id}}; public static class Later;""");
+        feed.Pack(id, "1.0.0", $$"""namespace {{feed.Id}}; public static class TooNew;""",
+            "<PackageReference Include=\"lispish.abstractions\" Version=\"999.0.0\" />");
+
+        var (code, _, errors) = Feed.Finish(feed.Start($"(package \"{id}\" \"1.0.0\")"));
+
+        Assert.Equal(1, code);
+        Assert.Contains(
+            $"{id} 1.0.0 needs lispish.abstractions 999.0.0, and this is Lispish {LispishVersion.Current}", errors);
+    }
+
+    // Lispish supplies that assembly itself, so which version a package was built against is no conflict.
+    [PackageFact]
+    public void Packages_built_against_different_earlier_versions_of_lispish_abstractions_load_together()
+    {
+        foreach (var version in new[] { "0.0.1", "0.0.2" })
+        {
+            feed.Pack("lispish.abstractions", version, $$"""namespace {{feed.Id}}; public static class Earlier;""");
+            feed.Pack($"{feed.Id}.Built{version[^1]}", "1.0.0",
+                $$"""namespace {{feed.Id}}; public static class Built{{version[^1]}} { public static string At => "{{version}}"; }""",
+                $"<PackageReference Include=\"lispish.abstractions\" Version=\"{version}\" />");
+        }
+
+        Assert.Equal((0, "0.0.2", ""), Feed.Finish(feed.Start($"""
+            (package "{feed.Id}.Built1" "1.0.0")
+            (package "{feed.Id}.Built2" "1.0.0")
+            (System.Console:WriteLine {feed.Id}.Built2:At)
+            """)));
+    }
+
+    [PackageFact]
     public void A_floating_version_finds_what_was_published_since()
     {
         var id = $"{feed.Id}.Floating";

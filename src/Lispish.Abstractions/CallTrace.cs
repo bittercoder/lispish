@@ -4,7 +4,12 @@ namespace Lispish;
 /// A call that was waiting for a result when an error was raised. One with no function stands for calls left out of
 /// the middle of a long list, and <see cref="Times"/> says how many.
 /// </summary>
-public sealed record CalledFrom(string? Function, SourcePosition At, int Times = 1);
+public sealed record CalledFrom(string? Function, SourcePosition At, int Times)
+{
+    public CalledFrom(string? Function, SourcePosition At) : this(Function, At, 1)
+    {
+    }
+}
 
 // The calls an error has passed through on its way out. It keeps both ends of a long list, and counts a call that
 // repeats, as in recursion, rather than listing it again, so its size does not grow with the depth.

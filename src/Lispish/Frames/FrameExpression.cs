@@ -9,6 +9,8 @@ namespace Lispish;
 /// </summary>
 internal abstract record FrameExpression : AtomBase
 {
+    internal sealed override string KindName => "value";
+
     /// <summary>The expressions this one is made of.</summary>
     public virtual IEnumerable<FrameExpression> Parts => [];
 

@@ -6,10 +6,29 @@
 
 - Keywords and immutable maps, sets and vectors are functions, as in Clojure: `(:name user)`, `(user :name)`,
   `(map :title books)`. See [Looking things up](https://bittercoder.github.io/lispish/keywords.html#looking-things-up).
+
+## 0.4.0
+
+Macros can declare their shape, and .NET libraries can extend Lispish through the new `lispish.abstractions` package.
+
+### Upgrading from 0.3
+
+A project that says `(:lispish "0.3")` doesn't run on 0.4. Install the 0.4.0 tools, run `lispish upgrade` in the
+project, then `lispish check` and `lispish test`. Change the image tags in your Dockerfiles from `:0.3` to `:0.4`;
+`lispish upgrade` lists them. See [Upgrading](https://bittercoder.github.io/lispish/upgrading.html).
+
+A `(declare ...)` at the start of a macro's body is now read as a declaration, unless the program defines its own
+`declare`.
+
+### Added
+
 - A .NET library can be written as an *extension*, `ILispishExtension`, and given to an evaluator with `Use`. It adds
   functions, async functions, native forms and Lispish of its own, keeps its state per evaluator and is disposed with
   it. `EvalException.BadArgument` and `BadValue` refuse an argument as a built-in does. lispish-web's forms are now an extension,
   `LispishWebExtension`. See [Writing an extension](https://bittercoder.github.io/lispish/extensions.html).
+- A new package, `lispish.abstractions`, is what an extension references: the values, errors, native forms and extension
+  API, without the interpreter. It targets .NET 10. `LispishHost` has `IsFunction` and `ToDotNet`, and every value has
+  `IsTruthy`. Lispish refuses to load a package that needs a later `lispish.abstractions` than its own.
 - `(declare (shape ...))` in a macro says how a call of it is written. A call that doesn't fit is reported as one of a
   built-in form is, and `lispish check`, completion, signature help, the outline, rename and the formatter read the
   shape. `when`, `unless`, `while`, `dotimes`, `doseq`, `doseq-chan`, `if-let` and `when-let` declare theirs, so their
@@ -20,6 +39,13 @@
 - For .NET hosts: `NativeForm` is now a class rather than a record, so it can't be copied with `with`. It has a base
   class, `Form`, which the built-in forms share. `LispishWeb.Start` and `FlowEndpoints` take a `LispishHost`, which
   `Evaluator` is.
+- For .NET hosts: the values (`SExprBase` and the common kinds of it), `EvalException`, `Diagnostic`, `Fix`,
+  `NativeForm` and the extension API moved from `Lispish.dll` to `Lispish.Abstractions.dll`, with the same names and
+  namespace. A host that builds Lispish from source needs no change for the move.
+- For .NET hosts: the kinds of value are sealed, and nothing outside Lispish can derive from `SExprBase` or `AtomBase`.
+  Public constructors and methods of the types that moved have overloads in place of optional parameters, so a call that
+  named one and left out another before it, as `Fix.Replace(at, code, confidence: c)` did, now gives each in order. `Symbol`, `Label`, `Diagnostic` and `FormPart`
+  no longer deconstruct.
 
 ## 0.3.0
 

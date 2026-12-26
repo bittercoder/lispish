@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Example extensions that reference Lispish.Abstractions alone and target .NET 10, as a published extension
+       might. Lispish.Extension.Tests loads them. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lispish.Abstractions\Lispish.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

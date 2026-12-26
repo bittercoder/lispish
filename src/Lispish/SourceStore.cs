@@ -1,8 +1,5 @@
 namespace Lispish;
 
-/// <summary>A piece of source text, and what it is called: a file's path, or null for what was typed or given.</summary>
-public sealed record SourceText(string? Name, string Text);
-
 /// <summary>
 /// Keeps source text so that errors can show it. A file's text is kept with its number. Other text, such as each REPL
 /// entry, is numbered too, and only the latest are kept: a position in text that has been dropped finds nothing,
@@ -29,6 +26,13 @@ public static class SourceStore
             return _latest;
         }
     }
+
+    // The source of the expression that starts at a position, or null if the source is not available.
+    internal static string? ExpressionAt(SourcePosition at) =>
+        Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } start
+        && Parser.EndOfExpression(source.Text, start) is { } end
+            ? source.Text[start..end]
+            : null;
 
     /// <summary>The text a position is in, if it is still kept.</summary>
     public static SourceText? Find(SourcePosition at)

@@ -11,6 +11,14 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record DotNetObject(object Value) : AtomBase
 {
+    internal override string KindName => Value is { } inner ? Blamed.ObjectTypeName(inner.GetType()) : "value";
+
+    internal override bool TryWriteJson(System.Text.Json.Utf8JsonWriter writer, System.Text.Json.JsonSerializerOptions options)
+    {
+        System.Text.Json.JsonSerializer.Serialize(writer, Value, Value.GetType(), options);
+        return true;
+    }
+
     public override string ToSyntax()
     {
         if (Value is System.Numerics.Complex complex) return $"#C({Part(complex.Real)} {Part(complex.Imaginary)})";
