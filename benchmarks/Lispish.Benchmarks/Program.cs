@@ -18,6 +18,33 @@ if (args is ["--process-cost", ..])
     return;
 }
 
+if (args is ["--startup"])
+{
+    Startup.Measure();
+    return;
+}
+
+// --program name [seconds]: what a run of a program in benchmarks/programs takes and allocates.
+if (args is ["--program", var program, .. var rest])
+{
+    Programs.Measure(program, rest is [var seconds] ? double.Parse(seconds) : 5);
+    return;
+}
+
+if (args is ["--web-startup"])
+{
+    await Web.Startup();
+    return;
+}
+
+// --web [requests] [concurrency] [path]: what a request to benchmarks/web-app costs.
+if (args is ["--web", .. var load])
+{
+    await Web.Measure(load is [var n, ..] ? int.Parse(n) : 20_000, load is [_, var c, ..] ? int.Parse(c) : 8,
+        load is [_, _, var path] ? path : null);
+    return;
+}
+
 BenchmarkSwitcher.FromAssembly(typeof(EvaluatorBenchmarks).Assembly).Run(args);
 
 /// <summary>

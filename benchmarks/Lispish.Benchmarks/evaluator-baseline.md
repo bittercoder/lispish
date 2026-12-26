@@ -1,5 +1,7 @@
 # Evaluator baseline
 
+For whole programs, startup, web requests and profiles, see [`../README.md`](../README.md).
+
 Figures for the evaluator before its special forms move from a `switch` to a registry, to compare later versions with.
 The programs are in `Evaluation.cs`, and `EvaluatorBenchmarks` in `Program.cs`. Each checks what it gives in its setup,
 so one that has stopped working shows as `NA` in the table, with the reason in the log.
