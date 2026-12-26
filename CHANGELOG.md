@@ -36,6 +36,15 @@
 - The language server keeps a macro template's `@` when it expands a call, and reports a flow clause written with
   `[ ]` or as anything else that isn't a list.
 
+## 0.5.2
+
+Calls to .NET are faster. Programs behave as they did on 0.5.1, and there is nothing to change in your projects.
+
+### Changed
+
+- Calling .NET members is faster. A program that does little else takes about a quarter less time and allocates a third
+  less.
+
 ## 0.5.1
 
 `lispish` starts faster and programs allocate less. Programs behave as they did on 0.5.0, and there is nothing to

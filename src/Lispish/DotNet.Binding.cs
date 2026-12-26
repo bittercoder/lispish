@@ -16,10 +16,10 @@ internal static partial class DotNet
 
     // A method that can take the arguments, with what to pass it.
     private sealed record Candidate(MethodBase Method, object?[] Arguments, Converted[] Given, Type[] Targets,
-        bool Expanded, int Omitted)
+        bool Expanded, int Omitted, MethodProfile Profile)
     {
         // The positions of the out and ref parameters, whose values the call gives back.
-        public int[] Outputs { get; } = ProfileOf(Method).Outputs;
+        public int[] Outputs => Profile.Outputs;
     }
 
     // An out parameter takes no argument. (A ref one does, and so does an in one.)
@@ -160,7 +160,7 @@ internal static partial class DotNet
         var (next, omitted) = (0, 0); // the argument to use next
         for (var i = 0; i < fixedCount; i++)
         {
-            if (IsOutOnly(parameters[i])) continue; // .NET fills it in
+            if (profile.OutOnly[i]) continue; // .NET fills it in
             if (next >= args.Count)
             {
                 if (!parameters[i].HasDefaultValue) return null;
@@ -169,7 +169,7 @@ internal static partial class DotNet
                 continue;
             }
 
-            targets[next] = ValueType(parameters[i]);
+            targets[next] = profile.ValueTypes[i];
             // As in String.Format("{0}", list), a list is one of the params objects, not all of them.
             if (IsList(args[next]) && targets[next] == typeof(object[])
                 && parameters[i].IsDefined(typeof(ParamArrayAttribute)))
@@ -193,7 +193,7 @@ internal static partial class DotNet
             arguments[^1] = rest;
         }
 
-        return new Candidate(method, arguments, given, targets, expanded, omitted);
+        return new Candidate(method, arguments, given, targets, expanded, omitted, profile);
     }
 
     // Whether a is at least as close as b for every argument, and closer in some way.
@@ -220,19 +220,26 @@ internal static partial class DotNet
             && b.Method.DeclaringType!.IsAssignableFrom(a.Method.DeclaringType);
     }
 
+    // Closes a generic method over its type arguments, then matches it. Null if either can't be done.
+    private static Candidate? Apply(
+        MethodBase method, IReadOnlyList<SExprBase> args, Type[]? typeArguments, bool emptyTarget = false) =>
+        Close(method, typeArguments, args, emptyTarget) is { } closed ? Match(closed, args) : null;
+
     private static System.Collections.Generic.List<Candidate> Applicable(
-        IEnumerable<MethodBase> methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments,
-        bool emptyTarget = false) => methods
-        .Select(m => Close(m, typeArguments, args, emptyTarget))
-        .OfType<MethodBase>()
-        .Select(m => Match(m, args))
-        .OfType<Candidate>()
-        .ToList();
+        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments, bool emptyTarget = false)
+    {
+        var applicable = new System.Collections.Generic.List<Candidate>();
+        foreach (var method in methods)
+            if (Apply(method, args, typeArguments, emptyTarget) is { } candidate)
+                applicable.Add(candidate);
+        return applicable;
+    }
 
     private static Candidate Choose(
         System.Collections.Generic.List<Candidate> candidates, IReadOnlyList<SExprBase> args, string name,
         IEnumerable<MethodBase> methods)
     {
+        if (candidates is [var sole]) return sole;
         var best = candidates.Where(c => !candidates.Any(other => other != c && IsBetter(other, c))).ToList();
         if (best.Count == 1) return best[0];
 
@@ -276,11 +283,13 @@ internal static partial class DotNet
 
     private static SExprBase Call(Candidate chosen, object? receiver, string name)
     {
-        var result = UsesSpans(chosen.Method)
+        var result = chosen.Profile.UsesSpans
             ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
-            : Guard(name, () => chosen.Method is ConstructorInfo constructor
-            ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
-            : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null));
+            : Guard((chosen, receiver, name), static call => call.name, static call =>
+                call.chosen.Method is ConstructorInfo constructor
+                    ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null)
+                    : call.chosen.Method.Invoke(
+                        call.receiver, BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null));
         if (chosen.Outputs.Length == 0) return ToLispish(result);
 
         // The return value, if there is one, then what was left in each out and ref parameter.
@@ -304,7 +313,9 @@ internal static partial class DotNet
         (dotted, imports), static key =>
         {
             var (dotted, imports) = (key.Item1, key.Item2.Spaces);
-            return new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args, imports))
+            // Type arguments are looked up at each call, as what they name can change when an assembly is loaded.
+            var plain = dotted.Contains('<') ? null : dotted[1..];
+            return new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args, imports, plain: plain))
             {
                 TakesTypes = true,
                 // The type of the object isn't known yet, so whether there is such a method is found out when called.
@@ -321,10 +332,10 @@ internal static partial class DotNet
 
     // Reads a property or field of the first argument, or calls its method, or an extension method, with the others.
     private static SExprBase UseMember(
-        string dotted, IReadOnlyList<SExprBase> args, string[] imports, Type[]? given = null)
+        string dotted, IReadOnlyList<SExprBase> args, string[] imports, Type[]? given = null, string? plain = null)
     {
         if (args.Count == 0) throw new EvalException($"{dotted} needs an object to be used on", default);
-        var (name, written) = SplitMethodName(dotted[1..]);
+        var (name, written) = plain is null ? SplitMethodName(dotted[1..]) : (plain, null);
         var typeArguments = given ?? written;
         SExprBase[] rest = args.Count == 1 ? [] : new SExprBase[args.Count - 1];
         for (var i = 0; i < rest.Length; i++) rest[i] = args[i + 1];

@@ -1,7 +1,8 @@
 # Where the time goes
 
-Stage S1 of the speed work: real programs measured, to decide what S2 and S3 do. Two parts of S2 are done: the
-needless allocations are gone and the release workflow builds ReadyToRun, and then scopes were made smaller. `Lispish.Benchmarks/evaluator-baseline.md` has the older
+Stage S1 of the speed work: real programs measured, to decide what S2 and S3 do. Three parts of S2 are done: the
+needless allocations are gone and the release workflow builds ReadyToRun, scopes were made smaller, and calling a .NET
+member again was made cheaper. `Lispish.Benchmarks/evaluator-baseline.md` has the older
 figures for single forms.
 
 ## Conditions
@@ -105,6 +106,40 @@ Not done:
   69 ms, and did little for `fib` and `domain`. Doing it safely means knowing that no scope anywhere has bound the name.
 - One scope for all the names of a `let`. A function made by one value must not see the names after it.
 
+## .NET calls
+
+The third part of S2. The members of a type were already kept, and so was the overload chosen for a group of methods and
+the kinds of the arguments. A profile showed that what remained was the work around them, so no cache was added:
+
+- A method that is the only one of its name, such as `.Add` on a list or `BigInteger:Divide`, was never kept, and each
+  call built the lists that choosing among several takes. It is now matched by itself.
+- Finding a kept choice hashed every overload, 27 of them for `StringBuilder.Append`. Now only the first is hashed.
+- Each parameter's type was asked of reflection at each call. It is read once for each method.
+- A call through reflection made a closure.
+
+Both builds measured in one session, alternating five times, with the load average going from 11 to 4. Times are the
+medians of the five.
+
+| Program | Time before | After | Allocated before | After |
+|---|---:|---:|---:|---:|
+| `interop` | 13.1 ms | 9.7 ms | 16 MB | 10 MB |
+| `collections` | 23.0 ms | 20.4 ms | 24 MB | 21 MB |
+| `domain` | 36 ms | 32 ms | 39 MB | 32 MB |
+
+The times of `interop` and `collections` were within 0.8 ms of their medians in every run. Two runs of `domain`, one of
+each build, took 10 ms longer than the rest. `fib`, `loop`, `frames`, `channels` and the async ones allocate the same and
+changed by no more than the noise, in an earlier session with a load of 9 to 65.
+
+A call to the only method of its name allocates about 600 B, from 1,400 B, and a call chosen among several about 110 B
+less (`DotNetCallAllocationTests`).
+
+A cache at the call site would now gain little: finding the kept choice is about 3% of the samples of `interop`. Left in
+those programs:
+
+- A call with a list or a function as an argument is chosen afresh each time, with generic type inference. That is
+  `System.String:Join` of a sequence in `collections`, and every LINQ method given a lambda.
+- The extension methods of a name are gathered from the imported namespaces at each call.
+
 ## Startup
 
 The release workflow builds ReadyToRun since the first part of S2 (`-p:LispishReadyToRun=true`). No release has been
@@ -189,10 +224,9 @@ In order. "Estimated" means worked out from the profile.
 2. **Resolve variables ahead, with a scope as one object of slots.** The scopes are done (see Smaller scopes):
    13 to 57% less allocation in the programs that changed, but only 4 to 11% less time in call- and loop-heavy code. Variables are not resolved ahead,
    so lookup, 9 to 38% of CPU in S1, is much as it was.
-3. **Cache at the call site.** Estimated. The .NET member or overload chosen, and whether a head is a form, a chain or a
-   function. It addresses `DotNet.*` (half of `interop`, a fifth of `collections`) and the 5% of checks in `fib`.
-   Expect 20 to 40% on interop-heavy code and about 5% elsewhere. A cache must still notice a name being redefined and
-   an assembly being loaded.
+3. **Cache at the call site.** The .NET half is done without one (see .NET calls): 26% less time in `interop`, where 20
+   to 40% was estimated, and 11% in `collections`. Keeping whether a head is a form, a chain or a function, the 5% of
+   checks in `fib`, is not done, and is estimated at about 5%. A cache must still notice a name being redefined.
 4. **One node tree for sync and async.** It is what items 2 and 3 would hang on, and it keeps them from being written
    twice. By itself the evidence for a gain is weak: after item 1, async `fib` is still about 2.5 times sync `fib`, and much of
    that is `ValueTask` state machines, which a tree does not remove. `Awaits` lookups are 2% of `loop-async`. Code that

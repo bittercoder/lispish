@@ -21,8 +21,10 @@ internal static partial class DotNet
 
     private static bool IsFixed(Type type) => type.GetType() == RuntimeTypeType && !type.IsCollectible;
 
-    private static TypeProfile ProfileOf(Type type) => IsFixed(type)
-        ? TypeProfiles.GetOrAdd(type, static t => new TypeProfile(t))
+    // What is in the dictionary is fixed, and asking whether a type is costs more than finding it there.
+    private static TypeProfile ProfileOf(Type type) =>
+        TypeProfiles.TryGetValue(type, out var kept) ? kept
+        : IsFixed(type) ? TypeProfiles.GetOrAdd(type, static t => new TypeProfile(t))
         : new TypeProfile(type);
 
     /// <summary>The answers that are asked of a type again and again. A name's answer is found the first time.</summary>
@@ -120,38 +122,57 @@ internal static partial class DotNet
     private static MethodInfo[] ConversionsOf(Type type) => ProfileOf(type).Conversions;
 
     /// <summary>What a method's parameters are, and what is made of them whenever it is called.</summary>
-    private sealed class MethodProfile(MethodBase method)
+    private sealed class MethodProfile
     {
+        public MethodProfile(MethodBase method)
+        {
+            Parameters = method.GetParameters();
+            ValueTypes = Array.ConvertAll(Parameters, ValueType);
+            OutOnly = Array.ConvertAll(Parameters, IsOutOnly);
+            Inputs = Parameters.Where(p => !IsOutOnly(p)).ToArray();
+            Outputs = Parameters.Where(p => p.ParameterType.IsByRef && (p.IsOut || !p.IsIn))
+                .Select(p => p.Position)
+                .ToArray();
+            ContainsGenericParameters = method.ContainsGenericParameters;
+            HasParamArray = Parameters is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute));
+            CanBeCalled = !Parameters.Any(p => ValueType(p) is { IsPointer: true }
+                || ValueType(p).IsByRefLike && (p.ParameterType.IsByRef || !IsSpan(p.ParameterType)));
+            UsesSpans = Parameters.Any(p => IsSpan(p.ParameterType))
+                || method is MethodInfo { ReturnType: var returns } && IsSpan(returns);
+            GenericArity = method is MethodInfo { IsGenericMethodDefinition: true } definition
+                ? definition.GetGenericArguments().Length
+                : 0;
+        }
+
         // Shared, as reflection would otherwise copy them each time, so none of these may be changed.
-        public ParameterInfo[] Parameters { get; } = method.GetParameters();
+        public ParameterInfo[] Parameters { get; }
+
+        // The type that each parameter's argument is converted to, and whether it takes none.
+        public Type[] ValueTypes { get; }
+
+        public bool[] OutOnly { get; }
 
         // The parameters that take an argument: all but the out-only ones.
-        public ParameterInfo[] Inputs { get; } = method.GetParameters().Where(p => !IsOutOnly(p)).ToArray();
+        public ParameterInfo[] Inputs { get; }
 
         // The positions of the out and ref parameters, whose values the call gives back.
-        public int[] Outputs { get; } = method.GetParameters()
-            .Where(p => p.ParameterType.IsByRef && (p.IsOut || !p.IsIn))
-            .Select(p => p.Position)
-            .ToArray();
+        public int[] Outputs { get; }
 
-        public bool ContainsGenericParameters { get; } = method.ContainsGenericParameters;
+        public bool ContainsGenericParameters { get; }
 
-        public bool HasParamArray { get; } = method.GetParameters() is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute));
+        public bool HasParamArray { get; }
 
         // Spans can be passed, but not by reference, and pointers not at all.
-        public bool CanBeCalled { get; } = !method.GetParameters().Any(p => ValueType(p) is { IsPointer: true }
-            || ValueType(p).IsByRefLike && (p.ParameterType.IsByRef || !IsSpan(p.ParameterType)));
+        public bool CanBeCalled { get; }
 
-        public bool UsesSpans { get; } = method.GetParameters().Any(p => IsSpan(p.ParameterType))
-            || method is MethodInfo { ReturnType: var returns } && IsSpan(returns);
+        public bool UsesSpans { get; }
 
-        public int GenericArity { get; } = method is MethodInfo { IsGenericMethodDefinition: true } definition
-            ? definition.GetGenericArguments().Length
-            : 0;
+        public int GenericArity { get; }
     }
 
     private static MethodProfile ProfileOf(MethodBase method) =>
-        IsFixed(method.DeclaringType ?? typeof(object)) && !MayUnload(method)
+        MethodProfiles.TryGetValue(method, out var kept) ? kept
+        : IsFixed(method.DeclaringType ?? typeof(object)) && !MayUnload(method)
         ? MethodProfiles.GetOrAdd(method, static m => new MethodProfile(m))
         : new MethodProfile(method);
 

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
@@ -19,7 +20,9 @@ internal static partial class DotNet
     // which ranges it fits.
     private readonly record struct Shape(Type? Type, int Fits);
 
-    private sealed class ChoiceKey : IEquatable<ChoiceKey>
+    // The number of methods and the first of them are expected to tell one group from another, so only they are hashed.
+    // Equality compares them all. A key needs at least one method, and one alone has a key only for type arguments.
+    private readonly struct ChoiceKey : IEquatable<ChoiceKey>
     {
         private readonly MethodBase[] _methods;
         private readonly Type[]? _typeArguments;
@@ -30,7 +33,8 @@ internal static partial class DotNet
         {
             (_methods, _typeArguments, _shapes) = (methods, typeArguments, shapes);
             var hash = new HashCode();
-            foreach (var method in methods) hash.Add(method);
+            hash.Add(methods.Length);
+            hash.Add(methods[0]);
             foreach (var shape in shapes) hash.Add(shape);
             if (typeArguments is not null) foreach (var type in typeArguments) hash.Add(type);
             _hash = hash.ToHashCode();
@@ -39,7 +43,6 @@ internal static partial class DotNet
         // Null if an argument is of a kind that the shape can't say how it will convert: a list or a function, say.
         public static ChoiceKey? For(MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments)
         {
-            if (methods.Length < 2 && typeArguments is null) return null; // one method has nothing to choose between
             var shapes = new Shape[args.Count];
             for (var i = 0; i < shapes.Length; i++)
             {
@@ -50,13 +53,13 @@ internal static partial class DotNet
             return new ChoiceKey(methods, typeArguments, shapes);
         }
 
-        public bool Equals(ChoiceKey? other) => other is not null && _hash == other._hash
+        public bool Equals(ChoiceKey other) => _hash == other._hash
             && SameItems(_shapes, other._shapes)
             && SameItems(_methods, other._methods)
             && (_typeArguments is null ? other._typeArguments is null
                 : other._typeArguments is not null && SameItems(_typeArguments, other._typeArguments));
 
-        public override bool Equals(object? obj) => Equals(obj as ChoiceKey);
+        public override bool Equals(object? obj) => obj is ChoiceKey other && Equals(other);
 
         public override int GetHashCode() => _hash;
     }
@@ -70,6 +73,7 @@ internal static partial class DotNet
     // Not a span's SequenceEqual, which refuses an array that is really of a more derived type, as reflection's are.
     private static bool SameItems<T>(T[] a, T[] b)
     {
+        if (ReferenceEquals(a, b)) return true;
         if (a.Length != b.Length) return false;
         for (var i = 0; i < a.Length; i++)
             if (!EqualityComparer<T>.Default.Equals(a[i], b[i]))
@@ -104,26 +108,39 @@ internal static partial class DotNet
     }
 
     /// <summary>
-    /// Chooses which of the methods the arguments mean, remembering it for arguments of the same shape. False if none
-    /// of them can take the arguments.
+    /// Chooses which of the methods the arguments mean. A choice among several, or one with type arguments, is kept for
+    /// arguments of the same shape. False if no method can take the arguments.
     /// </summary>
     private static bool TryResolve(
-        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments, string name, out Candidate chosen)
+        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments, string name,
+        [NotNullWhen(true)] out Candidate? chosen)
     {
+        if (methods.Length == 0 || methods.Length == 1 && typeArguments is null)
+            return TryOnly(methods, args, typeArguments, out chosen);
+
         var key = ChoiceKey.For(methods, args, typeArguments);
-        if (key is not null && Choices.TryGetValue(key, out var known) && Match(known, args) is { } cached)
+        if (key is { } wanted && Choices.TryGetValue(wanted, out var known) && Match(known, args) is { } cached)
         {
             chosen = cached;
             return true;
         }
 
         var applicable = Applicable(methods, args, typeArguments);
-        chosen = null!;
+        chosen = null;
         if (applicable.Count == 0) return false;
 
         chosen = Choose(applicable, args, name, methods);
-        if (key is not null && !MayUnload(methods, args, typeArguments) && Volatile.Read(ref _choiceCount) < MaxChoices && Choices.TryAdd(key, chosen.Method))
+        if (key is { } found && Volatile.Read(ref _choiceCount) < MaxChoices && !MayUnload(methods, args, typeArguments)
+            && Choices.TryAdd(found, chosen.Method))
             Interlocked.Increment(ref _choiceCount);
         return true;
+    }
+
+    private static bool TryOnly(
+        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments,
+        [NotNullWhen(true)] out Candidate? chosen)
+    {
+        chosen = methods is [var only] ? Apply(only, args, typeArguments) : null;
+        return chosen is not null;
     }
 }

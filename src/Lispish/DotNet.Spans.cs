@@ -14,8 +14,6 @@ internal static partial class DotNet
         && type.GetGenericTypeDefinition() is var definition
         && (definition == typeof(Span<>) || definition == typeof(ReadOnlySpan<>));
 
-    private static bool UsesSpans(MethodBase method) => ProfileOf(method).UsesSpans;
-
     // The array that a value gives a span parameter. A string gives characters to read, but not to write.
     private static bool TryConvertToSpan(SExprBase value, Type span, out Converted converted)
     {
