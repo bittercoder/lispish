@@ -399,4 +399,49 @@ public sealed class LibraryTests : IDisposable
             return PackagePath.Materialize(read.PathOf("acme/a.lsp"));
         }
     }
+
+    [Fact]
+    public void A_copy_that_was_left_part_written_is_written_again()
+    {
+        InCopyCache(Library("Cut", ("acme/a.lsp", "(module acme.a (export a))")), path =>
+        {
+            var written = PackagePath.Materialize(path);
+            File.WriteAllText(written, "(mod");
+            Assert.Equal("(module acme.a (export a))", File.ReadAllText(PackagePath.Materialize(path)));
+        });
+    }
+
+    [Fact]
+    public void A_copy_that_many_ask_for_at_once_is_whole_for_each()
+    {
+        var text = "; " + new string('x', 4_000_000);
+        InCopyCache(Library("Many", ("acme/a.lsp", text)), path =>
+        {
+            for (var round = 0; round < 20; round++)
+            {
+                Packages.TestCache.Value = Path.Combine(_folder.Path, "round" + round);
+                Parallel.For(0, 32, new ParallelOptions { MaxDegreeOfParallelism = 16 },
+                    _ => Assert.Equal(text.Length, File.ReadAllText(PackagePath.Materialize(path)).Length));
+            }
+        });
+    }
+
+    // Restores the library, and runs with a cache of its own for the path of its first file.
+    private void InCopyCache(TestLibrary library, Action<string> run)
+    {
+        var folder = Path.Combine(_folder.Path, "copies");
+        Directory.CreateDirectory(folder);
+        LibraryFixture.Restored(folder, [(library.Id, library.Version)], library);
+        var read = Packages.ReadRestored(
+            Path.Combine(folder, ".lispish", "packages", Packages.MainAssembly))[library.Id];
+        Packages.TestCache.Value = Path.Combine(_folder.Path, "cache");
+        try
+        {
+            run(read.PathOf(library.Files.Keys.First()));
+        }
+        finally
+        {
+            Packages.TestCache.Value = null;
+        }
+    }
 }

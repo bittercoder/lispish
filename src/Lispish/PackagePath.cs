@@ -64,18 +64,30 @@ internal static class PackagePath
         var library = PackageLibrary.Find(id, version)!;
         var folder = Copies.GetOrAdd((Sources, library), static key => System.IO.Path.Combine(
             key.Sources, Hash(key.Library), key.Library.Id, key.Library.Version));
-        var written = System.IO.Path.GetFullPath(file, folder);
-        if (File.Exists(written)) return written;
+        foreach (var (name, text) in library.Files) Write(System.IO.Path.GetFullPath(name, folder), text);
+        return System.IO.Path.GetFullPath(file, folder);
+    }
 
-        foreach (var (name, text) in library.Files)
+    // Written beside and then renamed, so that no one reads part of it. One that is not of the right length is written
+    // again.
+    private static void Write(string target, string text)
+    {
+        if (IsWhole()) return;
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
+        var beside = $"{target}.{Guid.NewGuid():N}.tmp";
+        File.WriteAllText(beside, text);
+        try
         {
-            var target = System.IO.Path.GetFullPath(name, folder);
-            if (File.Exists(target)) continue;
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
-            File.WriteAllText(target, text);
+            File.Move(beside, target, overwrite: true);
+        }
+        // Windows does not replace a file that is being read, which another may have just written.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException && IsWhole())
+        {
+            File.Delete(beside);
         }
 
-        return written;
+        bool IsWhole() => new FileInfo(target) is { Exists: true } found
+            && found.Length == Encoding.UTF8.GetByteCount(text);
     }
 
     /// <summary>The package's path that a file on disk is a copy of, or null if it is not a copy.</summary>
