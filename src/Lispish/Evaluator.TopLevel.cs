@@ -97,7 +97,9 @@ public sealed partial class Evaluator
         static bool Mentions(SExprBase code, params string[] names) => code switch
         {
             Symbol symbol => names.Contains(symbol.Name),
-            _ => ItemsIn(code).Any(item => Mentions(item, names))
+            List list => list.Any(item => Mentions(item, names)),
+            VectorValue or MapValue or SetValue => ItemsIn(code).Any(item => Mentions(item, names)),
+            _ => false
         };
     }
 
@@ -117,7 +119,9 @@ public sealed partial class Evaluator
                 && bound is MacroValue macro && !_coreMacros.Contains(macro),
             // What is quoted is data.
             List { IsEmpty: false } quoted when Is(quoted.First, "quote") => false,
-            _ => ItemsIn(code).Any(item => MightSuspend(item, env))
+            List list => list.Any(item => MightSuspend(item, env)),
+            VectorValue or MapValue or SetValue => ItemsIn(code).Any(item => MightSuspend(item, env)),
+            _ => false
         };
     }
 
@@ -125,12 +129,12 @@ public sealed partial class Evaluator
     {
         List { IsEmpty: false } list => !Is(list.First, "quote") && !Is(list.First, "quasiquote")
             && (Is(list.First, "defmacro") || list.Any(DefinesMacro)),
-        _ => ItemsIn(code).Any(DefinesMacro)
+        VectorValue or MapValue or SetValue => ItemsIn(code).Any(DefinesMacro),
+        _ => false
     };
 
     private static IEnumerable<SExprBase> ItemsIn(SExprBase code) => code switch
     {
-        List list => list,
         VectorValue vector => vector.Items,
         SetValue set => set.Items,
         MapValue map => map.Items.SelectMany(entry => new[] { entry.Key, entry.Value }),
