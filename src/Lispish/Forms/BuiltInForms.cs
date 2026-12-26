@@ -6,11 +6,11 @@ internal static class BuiltInForms
     // The order is what completions and listings show.
     public static BuiltInForm[] All() =>
     [
-        new QuoteForm(), new QuasiquoteForm(), new UnquoteForm(), new UnquoteSplicingForm(), new DefineForm(),
+        new QuoteForm(), new QuasiquoteForm(), new UnquoteForm(), new UnquoteSplicingForm(), new DefForm(), new DefineForm(),
         new DefmacroForm(), new MacroexpandOnceForm(), new MacroexpandForm(), new MacroexpandAllForm(),
         new DefrecordForm(), new DefexceptionForm(), new DefclassForm(), new DefinterfaceForm(),
         new ReifyForm(), new BaseForm(), new RaiseEventForm(), new DefgenericForm(), new DefmethodForm(),
-        new DefprotocolForm(), new ExtendForm(), new LambdaForm(), new AsyncLambdaForm(), new AwaitForm(),
+        new DefprotocolForm(), new ExtendForm(), new FnForm(), new FnAsyncForm(), new LambdaForm(), new AsyncLambdaForm(), new AwaitForm(),
         new ReflectForm(), new NamespacesForm(), new TypesForm(), new NamesForm(), new ModulesForm(),
         new LazySeqForm(), new NewForm(), new MutableDictForm(), new MutableSetForm(), new SetForm(),
         new AddHandlerForm(), new RemoveHandlerForm(), new CastForm(), new AsForm(), new TypeOfForm(),

@@ -26,7 +26,7 @@ public sealed partial class Evaluator
         if (FixEdits.Rewrite(at, written, corrected, title, confidence) is { } fix)
             return diagnostic with { Hint = intro, Fixes = [fix] };
 
-        var code = corrected.ToSyntax();
+        var code = SuggestedCode.Of(corrected);
         if (code.Length > MaxClauses) return diagnostic;
         return diagnostic with { Hint = $"{intro}\n\n    {code}" };
     }

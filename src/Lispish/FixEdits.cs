@@ -68,7 +68,7 @@ internal static class FixEdits
         {
             // Writing it all again loses the layout, so it is only done to what is on one line.
             if (form.Contains('\n')) return null;
-            changes = [(0, form.Length, wanted)];
+            changes = [(0, form.Length, SuggestedCode.Of(corrected))];
         }
 
         return new Fix(
@@ -141,7 +141,7 @@ internal static class FixEdits
 
         if (from is not List list || to is not List wanted || text[start] != '(')
         {
-            changes.Add((start, end - start, to.ToSyntax()));
+            changes.Add((start, end - start, SuggestedCode.Of(to)));
             return true;
         }
 
@@ -195,7 +195,7 @@ internal static class FixEdits
             else
             {
                 var at = i > 0 ? spans[i - 1]!.Value.End : start + 1;
-                changes.Add((at, 0, i > 0 ? " " + made[j].ToSyntax() : made[j].ToSyntax() + " "));
+                changes.Add((at, 0, i > 0 ? " " + SuggestedCode.Of(made[j]) : SuggestedCode.Of(made[j]) + " "));
             }
 
             i += taken;

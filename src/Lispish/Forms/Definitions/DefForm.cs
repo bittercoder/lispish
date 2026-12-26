@@ -1,0 +1,71 @@
+using P = Lispish.CoreFormParts;
+
+namespace Lispish;
+
+/// <summary>
+/// (def name value) binds name in the current scope and returns the symbol, so the REPL echoes the name.
+/// </summary>
+internal sealed class DefForm() : WaitingForm("def")
+{
+    protected override Evaluator.SpecialForm Describe() => new("(def name value)", "Binds name to the value in the current scope.")
+    {
+        CheckStatically = static (form, scope) => Target(form, scope),
+        Example = "(def total 0)",
+        WrittenParts = ["name", "value"],
+        Fits = static f => f.Length == 3 && f[1] is Symbol,
+        Parts = [FormPart.Defines("name"), P.Value("value")],
+        Arity = new(2, 2, "name", "value")
+    };
+
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        var (evaluator, env) = Reach(context);
+        var name = Target(form, env);
+        env.DefineChecked(name.Name, evaluator.Named(evaluator.Eval(form[2], env), name.Name));
+        return Step.Value(name);
+    }
+
+    public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
+    {
+        Target(form, env);
+        return Wait.For(form[2], env);
+    }
+
+    public override Wait Resume(
+        Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
+    {
+        var name = (Symbol)form[1];
+        env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
+        return Wait.Value(name);
+    }
+
+    private static Symbol Target(List form, Environment env)
+    {
+        if (form.Count >= 2 && form[1] is List { IsEmpty: false, First: Symbol } signature)
+            throw Signature(form, signature);
+        if (form.Count != 3) throw Evaluator.BadForm("def expects (def name value)", form, env);
+        if (form[1] is not Symbol { Package: null } name)
+            throw Evaluator.Misshapen($"def: expected a symbol to define, got {form[1].ToSyntax()}", form, form[1],
+                "this is not a name");
+        Evaluator.RequireBindable(name, env);
+        return name;
+    }
+
+    // (def (add a b) body), as define has it.
+    private static EvalException Signature(List form, List signature) =>
+        new("def expects (def name value)", signature.Position)
+        {
+            Explain = _ =>
+            {
+                var written = new List([
+                    new Symbol("defn"), signature.First, VectorValue.Of(signature.Rest), .. form.Rest.Rest
+                ]);
+                var diagnostic = new Diagnostic("def expects (def name value)")
+                {
+                    Primary = new Label(default, "def names a value, and this is not a name")
+                };
+                return Evaluator.Corrected(diagnostic, form.Position, form, written, Confidence.Certain,
+                    "Write it with defn", "defn defines a function. Did you mean:");
+            }
+        };
+}
