@@ -77,6 +77,10 @@ internal sealed partial class Library
             return false;
         }
 
+        // A program that hosts Lispish may say the same things, and is not packed.
+        bool Sets(string property, string value) => project.Descendants().Any(x =>
+            x.Name.LocalName == property && x.Value.Trim().EndsWith(value, StringComparison.OrdinalIgnoreCase));
+        if (Sets("OutputType", "Exe") || Sets("IsPackable", "false")) return false;
         return project.Descendants().Any(x => x.Name.LocalName switch
         {
             "EmbeddedResource" => ((string?)x.Attribute("LogicalName")

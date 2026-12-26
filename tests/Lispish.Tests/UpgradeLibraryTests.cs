@@ -44,6 +44,22 @@ public sealed class UpgradeLibraryTests : IDisposable
             """.ReplaceLineEndings("\n"), output);
     }
 
+    // A program that hosts Lispish refers to it too, and is not to be packed or upgraded as a library.
+    [Theory]
+    [InlineData("<OutputType>Exe</OutputType>")]
+    [InlineData("<IsPackable>false</IsPackable>")]
+    public void A_csproj_of_a_program_that_refers_to_Lispish_is_not_a_library(string property)
+    {
+        _folder.Write("Host.csproj", $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>{property}</PropertyGroup>
+              <ItemGroup><PackageReference Include="Lispish.Abstractions" Version="0.1.0" /></ItemGroup>
+            </Project>
+            """);
+
+        Assert.Null(Lispish.Library.Find(_folder.Path, "check"));
+    }
+
     [Fact]
     public void Says_so_where_there_is_nothing_to_change()
     {
