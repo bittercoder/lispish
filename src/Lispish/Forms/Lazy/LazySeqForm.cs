@@ -5,7 +5,7 @@ namespace Lispish;
 /// <summary>
 /// (lazy-seq body...) makes a sequence whose body is evaluated when it is first read, not now.
 /// </summary>
-internal sealed class LazySeqForm() : Form("lazy-seq")
+internal sealed class LazySeqForm() : BuiltInForm("lazy-seq")
 {
     protected override Evaluator.SpecialForm Describe() => new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.")
     {

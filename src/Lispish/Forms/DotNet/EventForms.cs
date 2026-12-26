@@ -5,7 +5,7 @@ namespace Lispish;
 /// <summary>
 /// (add! event handler) and (remove! event handler), where the event is written as Type:Event or (.Event object).
 /// </summary>
-internal abstract class ChangeEventForm(string name, bool add) : Form(name)
+internal abstract class ChangeEventForm(string name, bool add) : BuiltInForm(name)
 {
     public override Step Evaluate(EvalContext context, List list)
     {

@@ -4,7 +4,7 @@ namespace Lispish;
 internal static class BuiltInForms
 {
     // The order is what completions and listings show.
-    public static Form[] All() =>
+    public static BuiltInForm[] All() =>
     [
         new QuoteForm(), new QuasiquoteForm(), new UnquoteForm(), new UnquoteSplicingForm(), new DefineForm(),
         new DefmacroForm(), new MacroexpandOnceForm(), new MacroexpandForm(), new MacroexpandAllForm(),

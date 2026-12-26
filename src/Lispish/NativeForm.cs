@@ -13,7 +13,7 @@ public delegate Step NativeFormBody(EvalContext context, FormCall call);
 /// before <see cref="Run"/> is called. Macro expansion, async functions, completion and help go by the parts too, so
 /// they should say what <see cref="Run"/> does with each.
 /// </summary>
-public sealed record NativeForm
+public sealed class NativeForm : Form
 {
     /// <summary>
     /// How it is written, such as <c>(for-range (name from to) [:by step] [body...])</c>. The first word is the form's
@@ -37,7 +37,8 @@ public sealed record NativeForm
     /// </summary>
     public required NativeFormBody Run { get; init; }
 
-    internal string Name => Signature is ['(', .. var rest] ? rest.Split(' ', ')')[0] : "";
+    /// <summary>The first word of the <see cref="Signature"/>.</summary>
+    public override string Name => Signature is ['(', .. var rest] ? rest.Split(' ', ')')[0] : "";
 }
 
 /// <summary>

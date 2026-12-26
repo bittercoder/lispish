@@ -122,7 +122,7 @@ public sealed partial class Evaluator
         /// <summary>
         /// The class of a special form of the language's own, which then is what evaluates it in both kinds of code.
         /// </summary>
-        internal Form? Form
+        internal BuiltInForm? Form
         {
             get => _form;
             init
@@ -133,7 +133,7 @@ public sealed partial class Evaluator
             }
         }
 
-        private readonly Form? _form;
+        private readonly BuiltInForm? _form;
 
         /// <summary>The class again, if it says for itself how it waits.</summary>
         internal WaitingForm? Waiter { get; private init; }

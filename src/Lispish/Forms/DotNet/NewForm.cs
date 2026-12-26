@@ -5,7 +5,7 @@ namespace Lispish;
 /// <summary>
 /// (new Type argument...) makes a .NET object.
 /// </summary>
-internal sealed class NewForm() : Form("new")
+internal sealed class NewForm() : BuiltInForm("new")
 {
     protected override Evaluator.SpecialForm Describe() => new("(new Type argument...)", "Makes a .NET object.", "Type")
     {

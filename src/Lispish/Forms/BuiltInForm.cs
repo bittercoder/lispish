@@ -8,11 +8,11 @@ namespace Lispish;
 /// function as its parts say: what is a value is waited for first. A <see cref="KernelForm"/> can reach the evaluator, and
 /// a <see cref="WaitingForm"/> says for itself what it waits for.
 /// </summary>
-internal abstract class Form(string name)
+internal abstract class BuiltInForm(string name) : Form
 {
     private Evaluator.SpecialForm? _descriptor;
 
-    public string Name { get; } = name;
+    public sealed override string Name { get; } = name;
 
     /// <summary>Whether nothing else may be called by its name.</summary>
     public bool Reserved { get; } = Evaluator.ReservedNames.Contains(name);

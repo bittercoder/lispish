@@ -5,7 +5,7 @@ namespace Lispish;
 /// <summary>
 /// (namespaces [namespace] [:recursive] [option...]) lists the namespaces directly inside one, or the top level ones.
 /// </summary>
-internal sealed class NamespacesForm() : Form("namespaces")
+internal sealed class NamespacesForm() : BuiltInForm("namespaces")
 {
     protected override Evaluator.SpecialForm Describe() => new("(namespaces [namespace] [:recursive] [option...])", "Lists the .NET namespaces directly inside one, or the top level ones.")
     {

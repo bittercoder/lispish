@@ -3,7 +3,7 @@ namespace Lispish;
 /// <summary>
 /// (import Type :as Name) lets Name be written for the .NET type. (import Namespace) lets .Name call the extension methods in the namespace.
 /// </summary>
-internal sealed class ImportForm() : Form("import")
+internal sealed class ImportForm() : BuiltInForm("import")
 {
     protected override Evaluator.SpecialForm Describe() => new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type")
     {

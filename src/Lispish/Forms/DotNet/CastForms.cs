@@ -7,7 +7,7 @@ namespace Lispish;
 /// also asks them for the conversion where one is written as an argument of a .NET member, to know the type the member is
 /// to be given.
 /// </summary>
-internal abstract class ConversionForm(string name) : Form(name)
+internal abstract class ConversionForm(string name) : BuiltInForm(name)
 {
     public override Step Evaluate(EvalContext context, List form) =>
         Step.Value(DotNet.ToLispish(Convert(context, form).Value));
@@ -115,7 +115,7 @@ internal sealed class AsForm() : ConversionForm("as")
 /// <summary>
 /// (typeof Type) is the System.Type that the name stands for in the current scope.
 /// </summary>
-internal sealed class TypeOfForm() : Form("typeof")
+internal sealed class TypeOfForm() : BuiltInForm("typeof")
 {
     protected override Evaluator.SpecialForm Describe() => new("(typeof Type)", "Gives the .NET type, to be passed to a function such as instance?.", "Type")
     {

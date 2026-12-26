@@ -277,7 +277,7 @@ public class FormRegistryTests
     }
 
     // A form is added as it is, with nothing generated: one given only a context, and one that says what it waits for.
-    private sealed class TwiceForm() : Form("twice")
+    private sealed class TwiceForm() : BuiltInForm("twice")
     {
         protected override Evaluator.SpecialForm Describe() =>
             new("(twice x)", "A test's form.") { Parts = [FormPart.Value("x")] };

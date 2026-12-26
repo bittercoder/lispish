@@ -6,7 +6,7 @@ namespace Lispish;
 /// <summary>
 /// (reflect type [:static|:instance|:all] [option...]) lists the type's public properties, fields, events and methods.
 /// </summary>
-internal sealed class ReflectForm() : Form("reflect")
+internal sealed class ReflectForm() : BuiltInForm("reflect")
 {
     protected override Evaluator.SpecialForm Describe() => new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type")
     {

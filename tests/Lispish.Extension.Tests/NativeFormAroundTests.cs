@@ -69,23 +69,21 @@ public class NativeFormAroundTests
 
 public class NativeFormAwaitedValueTests
 {
-    private static readonly NativeForm Pick = new()
+    private static NativeForm Picking(NativeFormBody run) => new()
     {
         Signature = "(pick x y [:or fallback])",
         Doc = "Lists what it was given.",
         Example = "(pick 1 2)",
         Parts = [FormPart.Value("x"), FormPart.Value("y"), FormPart.Option(":or", PartRole.Value)],
-        Run = static (_, _) => Step.Value(NilValue.Instance)
+        Run = run
     };
 
     private static string Run(string source)
     {
         using var evaluator = new Evaluator();
-        evaluator.DefineForm(Pick with
-        {
-            Run = static (_, call) => Step.Value(new StringValue(string.Join(' ',
-                call["x"].Value.ToSyntax(), call["y"].Value.ToSyntax(), call.Find(":or")?.Value.ToSyntax() ?? "-")))
-        });
+        evaluator.DefineForm(Picking(
+            static (_, call) => Step.Value(new StringValue(string.Join(' ',
+                call["x"].Value.ToSyntax(), call["y"].Value.ToSyntax(), call.Find(":or")?.Value.ToSyntax() ?? "-")))));
         return ((StringValue)evaluator.EvalAll(source)).Value;
     }
 

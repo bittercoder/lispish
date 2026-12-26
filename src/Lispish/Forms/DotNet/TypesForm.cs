@@ -5,7 +5,7 @@ namespace Lispish;
 /// <summary>
 /// (types namespace [:recursive] [option...]) lists the public types in a namespace, leaving out those nested in other types.
 /// </summary>
-internal sealed class TypesForm() : Form("types")
+internal sealed class TypesForm() : BuiltInForm("types")
 {
     protected override Evaluator.SpecialForm Describe() => new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.")
     {
