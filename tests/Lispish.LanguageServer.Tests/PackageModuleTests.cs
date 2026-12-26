@@ -231,4 +231,17 @@ public class PackageModuleTests
         client.Open(workspace.UriOf("app.lsp"), User);
         Assert.Empty(Messages(client));
     }
+
+    [Theory]
+    [InlineData("(package \"Acme.Words\" \"1.0.0\")\n", 0)]
+    [InlineData("", 1)]
+    public void AModuleThatAPackageFormOfAnotherFileMayGiveIsNotSaidToBeMissing(string form, int warnings)
+    {
+        using var workspace = new TempWorkspace(
+            ("app.lsp", form + "(require \"b.lsp\")\n"), ("b.lsp", "(require acme.words)\n"));
+        using var client = new TestClient();
+        client.Initialize(workspace.RootUri);
+        client.Open(workspace.UriOf("b.lsp"), "(require acme.words)\n");
+        Assert.Equal(warnings, Messages(client).Length);
+    }
 }

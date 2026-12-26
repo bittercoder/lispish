@@ -34,6 +34,9 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     /// <summary>Whether it is a file inside a package, or a copy of one, which is not the user's to change.</summary>
     public bool IsPackaged => PackagePath.Is(Uri);
 
+    /// <summary>Whether the file has a <c>package</c> form, which may give a module to any file that runs after.</summary>
+    public bool HasPackageForm { get; init; }
+
     /// <summary>Whether the file has a <c>load</c> that is not followed: not a literal path, or not where it runs in the file's own scope.</summary>
     public bool UnfollowedLoad { get; init; }
 
@@ -340,6 +343,7 @@ internal sealed class Workspace
         return new FileInfo(uri, text, open, module, Definitions.Find(text, known), requires)
         {
             ExportList = exports,
+            HasPackageForm = forms.Any(f => f is List { IsEmpty: false } form && Evaluator.Is(form.First, "package")),
             Deprecations = Deprecation.In(forms),
             UnfollowedLoad = forms.Sum(CountLoads) > loads
         };

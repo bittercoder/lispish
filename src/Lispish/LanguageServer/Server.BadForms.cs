@@ -231,7 +231,7 @@ internal sealed partial class Server
             if (_workspace.Resolve(file, require) is { } found) Referred(list, found, found.ModuleName, rangeOf, add);
             else if (Missing(file, byName ? ModuleNames.ToFile(target) : target, byName)
                      // A package form can give any module, and nothing is restored to see.
-                     && !(byName && forms.Any(f => f is List { IsEmpty: false } form && Evaluator.Is(form.First, "package"))))
+                     && !(byName && _workspace.Files.Any(f => f.HasPackageForm)))
             {
                 var restore = byName && _workspace.LibrariesOf(file.Uri) is { NotRestored: true }
                     ? "; lispish restore gets the modules of the project's packages"
