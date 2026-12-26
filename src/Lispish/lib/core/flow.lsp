@@ -69,6 +69,8 @@
 (define (%flow-count xs) (if (empty? xs) 0 (count xs)))
 ; A closure, a built-in or a generic function.
 (define (%flow-fn? x) (%function? x))
+; Where data is also accepted, a vector, set or other lookup is data.
+(define (%flow-code? x) (and (%function? x) (not (%lookup? x))))
 (define (%flow-nat? x) (and (integer? x) (not (neg? x))))
 (define (%flow-pos? x) (and (integer? x) (pos? x)))
 (define (%flow-bool? x) (or (equals x true) (equals x false)))

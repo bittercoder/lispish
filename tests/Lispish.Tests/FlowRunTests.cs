@@ -48,6 +48,23 @@ public class FlowRunTests : IDisposable
             """));
     }
 
+    // A vector or set can be called, but as a source it is still the items to feed.
+    [Theory]
+    [InlineData("#(1 2 3)")]
+    [InlineData("(set 1 2 3)")]
+    public async Task A_source_of_a_vector_or_set_feeds_its_items(string items)
+    {
+        Assert.Equal("#(1 2 3)", await Go($$"""
+            (define out (chan 10))
+            (define g (flow lin
+              (src (flow/source {{items}}))
+              (snk (flow/sink out) :in src)))
+            (await (flow/run g))
+            (close! out)
+            (sorted (await (items out)))
+            """));
+    }
+
     [Fact]
     public async Task A_running_flow_is_a_map_that_names_its_graph()
     {
