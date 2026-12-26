@@ -1,0 +1,9 @@
+error: Unknown way to combine
+  ┌─ lookup-pivot-combine.lsp:3:66
+  │
+3 │ (f/pivot-wider s :names-from :fruit :values-from :units :combine {1 2})
+  │                                                                  ^^^^^ this is not a way to combine values
+
+f/pivot-wider: :combine is a function or :sum, :mean, :min, :max, :median, :count, :first or :last, but was given {1 2}
+
+Use :sum, :mean, :min, :max, :median, :count, :first, :last or a function of a vector.

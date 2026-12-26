@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ lookup-sort-comparator.lsp:2:7
+  │
+2 │ (sort :year books)
+  │       ^^^^^ this is a Keyword
+
+The sort function expects this argument to be:
+
+    a function that says whether one item comes before another
+
+But this argument has this value:
+
+    :year
+
+A keyword, map, set or vector looks a value up and cannot compare two. Write a function that does, as in (sort (lambda (a b) (< (:a a) (:a b))) items).

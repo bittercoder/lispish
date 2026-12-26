@@ -58,5 +58,8 @@ An index outside the vector throws an error. `nth` returns `nil` instead.
 ;error> Index 2 is out of range for a vector of 2 items
 ```
 
-You can pass any of these where a function is taken, including to a .NET method that takes a delegate. A
+You can pass any of these where a function is taken, including to a .NET method that takes a delegate. A .NET method
+that can also take the value itself is given the value.
+
+`sort` needs a function that compares two items, so it throws an error for these. A
 [mutable dictionary or set](collections.md#mutable-collections) isn't a function. Read it with `get` or `has?`.

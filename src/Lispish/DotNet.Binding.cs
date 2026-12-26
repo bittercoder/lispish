@@ -61,9 +61,11 @@ internal static partial class DotNet
         _ => value
     };
 
+    // What an argument costs to pass as it is to a parameter that takes anything.
+    private const int ObjectCost = 30;
+
     private static bool TryConvert(SExprBase value, Type target, out Converted converted)
     {
-        const int ObjectCost = 30;
         converted = default;
         if (value is TypedValue typed && !IsSpan(target)) return TryConvertTyped(typed, target, out converted);
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
@@ -239,12 +241,25 @@ internal static partial class DotNet
         if (closest is [var only]) return only;
 
         var given = "(" + string.Join(" ", args.Select(a => a.ToSyntax())) + ")";
-        var hint = candidates.Count > 0 && args.Any(IsFunction)
-            ? "; say which delegate a function is with (cast System.Func<...> function)"
-            : "";
         if (candidates.Count == 0) throw NoneTakes($"No {name} method takes {given}", name, args, methods);
-        throw new EvalException($"{name} is ambiguous for {given}{hint}", default);
+        var delegates = args.Select((arg, i) =>
+            IsFunction(arg) || Evaluator.IsLookup(arg) && candidates.Any(c => TakesDelegate(c, i))).Any(made => made);
+        var hint = delegates ? "; say which delegate a function is with (cast System.Func<...> function)" : "";
+        throw new EvalException($"{name} is ambiguous for {given}{hint}", default)
+        {
+            Explain = _ => new Diagnostic("More than one method fits")
+            {
+                Primary = new Label(default, $"more than one {name} takes these arguments"),
+                Hint = delegates
+                    ? "Say which delegate a function is with (cast System.Func<...> function)."
+                    : "Say which type an argument is with (cast Type value)."
+            }
+        };
     }
+
+    private static bool TakesDelegate(Candidate candidate, int argument) =>
+        candidate.Method.GetParameters() is var parameters && argument < parameters.Length
+        && Signature(parameters[argument].ParameterType) is not null;
 
     /// <summary>
     /// Calls whichever of the methods best fits the arguments. Errors carry no position, as the caller supplies it.

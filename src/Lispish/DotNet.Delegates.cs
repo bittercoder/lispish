@@ -24,10 +24,12 @@ internal static partial class DotNet
 
         var parameters = signature.GetParameters();
         if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike)) return false;
-        if (Evaluator.IsLookup(function))
+        var lookup = Evaluator.IsLookup(function);
+        if (lookup)
         {
+            // A Comparison would be given two items to order, which a lookup cannot do.
             var (required, most) = Evaluator.LookupArity(function);
-            if (parameters.Length < required || parameters.Length > most) return false;
+            if (parameters.Length < required || parameters.Length > most || IsComparison(target)) return false;
         }
 
         var async = (function as BuiltinFunction)?.Async;
@@ -50,9 +52,14 @@ internal static partial class DotNet
         }
 
         // A built-in may take any number of arguments, so the delegate with the fewest parameters is preferred.
-        converted = new(DelegateFor(function, target), 5 + parameters.Length + preference);
+        // A lookup is also a value, so where a parameter takes it as it is, that one is chosen.
+        var cost = (lookup ? ObjectCost : 0) + 5 + parameters.Length + preference;
+        converted = new(DelegateFor(function, target), cost);
         return true;
     }
+
+    private static bool IsComparison(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Comparison<>);
 
     private static Delegate DelegateFor(SExprBase function, Type type)
     {

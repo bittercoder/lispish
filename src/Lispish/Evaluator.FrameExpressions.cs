@@ -169,11 +169,13 @@ public sealed partial class Evaluator
                 || head.Name.Contains('.') && !(head.Home ?? env).TryLookup(head.Name, out _)))
             return ThroughFunction(list, 1, true, env, locals, summary);
 
-        if (head is null && ReadsRow(list.First, env, locals))
+        // A keyword whose arguments read the row is a lookup in each of their values.
+        var looksUp = list.First is KeywordValue && list.Rest.Any(a => ReadsRow(a, env, locals));
+        if (head is null && !looksUp && ReadsRow(list.First, env, locals))
             throw Bad("The function that a column expression calls cannot itself depend on the row",
                 "Function from a column", "this function is chosen by a row",
                 list.First is KeywordValue key
-                    ? $"To read a column, write it alone, as {key.ToSyntax()}. To call a function, put it first."
+                    ? $"To read a column, write it alone, as {key.ToSyntax()}."
                     : "Put the function's name first, and use a column only in its arguments.");
         return Make(CallMaker, [list.First, AsQuoted(list), .. list.Rest.Select(Inner)]);
     }

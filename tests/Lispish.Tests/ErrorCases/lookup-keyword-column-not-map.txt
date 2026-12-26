@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ lookup-keyword-column-not-map.lsp:3:24
+  │
+3 │ (f/with s :name (:name :units))
+  │                        ^^^^^^ this is an Integer
+
+The :name function expects this argument to be of this type:
+
+    hash-map
+
+But this argument has this value:
+
+    1
+
+:name looks itself up in a map, as in (:name {:name 1}).

@@ -21,6 +21,8 @@
   (if (empty? more)
       (check-arg x (%seqable? x) "a collection" :hint (%collection-hint x))
       (do (check-arg x (%function? x) "a function that says whether one item comes before another")
+        (check-arg x (not (%lookup? x)) "a function that says whether one item comes before another"
+                   :hint "A keyword, map, set or vector looks a value up and cannot compare two. Write a function that does, as in (sort (lambda (a b) (< (:a a) (:a b))) items).")
         (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more)))))
   (let (before? (if (empty? more) ordered? x)
         items (if (empty? more) x (first more))
