@@ -16,6 +16,10 @@ dotnet tool install --global lispish
 dotnet tool install --global lispish-web
 ```
 
+Releases after 0.5.0 have a package of each tool for each platform, such as `lispish.linux-x64`. The code in it is
+compiled ahead of time, so the tool starts faster. The install picks the one for your machine, so copy those packages
+too if you keep a feed of your own.
+
 With the .NET 10 SDK, the install fails with `Settings file 'DotnetToolSettings.xml' was not found in the package`.
 
 To install a particular release, add `--version 0.5.0` to each command. A prerelease, such as `0.6.0-rc.1`, needs

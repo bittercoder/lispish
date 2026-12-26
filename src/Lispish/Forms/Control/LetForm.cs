@@ -87,7 +87,7 @@ internal sealed class LetForm() : WaitingForm("let")
             var message = $"let: expected a name to bind, got {rest.First.ToSyntax()}";
             throw new EvalException(message, rest.First.Position)
             {
-                Explain = form is null ? null : _ => ExplainPairs(form) ?? new Diagnostic(message)
+                Explain = form is null ? null : Explainer(form, message)
             };
         }
 
@@ -96,6 +96,10 @@ internal sealed class LetForm() : WaitingForm("let")
         Evaluator.RequireBindable(name, env);
         return name;
     }
+
+    // Apart from NameAt, which would otherwise allocate the closure's captures for every binding.
+    private static Func<SourcePosition, Diagnostic> Explainer(List form, string message) =>
+        _ => ExplainPairs(form) ?? new Diagnostic(message);
 
     // (let ((x 1) (y 2)) ...), with each name and its value in a list, as Scheme and Common Lisp write them.
     private static Diagnostic? ExplainPairs(List form)

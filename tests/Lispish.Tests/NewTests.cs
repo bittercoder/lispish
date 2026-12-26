@@ -172,7 +172,7 @@ public sealed class NewTests : IDisposable
         var csproj = File.ReadAllText(At($"{name}/{name}.csproj"));
         Assert.Contains($"Include=\"Lispish\" Value=\"{Version}\"", csproj);
         if (kind == "extension")
-            Assert.Contains($"Include=\"lispish.abstractions\" Version=\"{Version}.0\"", csproj);
+            Assert.Contains($"Include=\"lispish.abstractions\" Version=\"{VersionRequirement.AsPackage(Version)}\"", csproj);
         Assert.DoesNotContain("0.1.0", File.ReadAllText(At($"{name}/README.md")));
     }
 

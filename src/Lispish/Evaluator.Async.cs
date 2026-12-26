@@ -232,7 +232,7 @@ public sealed partial class Evaluator
                 {
                     if (++expansions > MaxExpansions)
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
-                    expr = ForAsync(true, () => Expand(macro, list, env));
+                    expr = ExpandForAsync(macro, list, env);
                     expanded ??= (macro.Name, list.Position);
                     continue;
                 }
@@ -255,6 +255,13 @@ public sealed partial class Evaluator
         {
             throw Unexpected(e, null, expr.Position);
         }
+    }
+
+    // A method of its own, as a lambda in EvalAsync would make it allocate a closure on every entry.
+    private SExprBase ExpandForAsync(MacroValue macro, List list, Environment env)
+    {
+        using var expanding = new Expanding(true);
+        return Expand(macro, list, env);
     }
 
     // Evaluates all but the last of a body, and returns the last, as EvalAllButLast does.
@@ -695,13 +702,6 @@ public sealed partial class Evaluator
         return ExpandWhole(code, env);
     }
 
-    // Expands macros for code that is, or is not, evaluated by EvalAsync.
-    private static T ForAsync<T>(bool forAsync, Func<T> expand)
-    {
-        using var expanding = new Expanding(forAsync);
-        return expand();
-    }
-
     // (awaits? code) says whether there is an await in the code once its macros are expanded. A macro uses it to choose
     // what to expand to, so the names are looked up where the macro was called. In code that EvalAsync runs, a using or
     // a load counts too, as either may have to wait.
@@ -723,7 +723,8 @@ public sealed partial class Evaluator
         _expandingToLook = true;
         try
         {
-            return ForAsync(orUsing, () => ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0));
+            using var expanding = new Expanding(orUsing);
+            return ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0);
         }
         catch (EvalException) // evaluating it will report this, if it gets that far
         {

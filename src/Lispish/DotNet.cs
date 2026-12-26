@@ -237,7 +237,7 @@ internal static partial class DotNet
     public static Type FindType(string name, SourcePosition at) =>
         TryFindType(name, out var type) ? type : throw UnknownType(name, at);
 
-    private static readonly ConcurrentDictionary<(Type, string), BuiltinFunction> StaticMethods = new();
+    private static readonly ConcurrentDictionary<(Type, string, string), BuiltinFunction> StaticMethods = new();
 
     /// <summary>
     /// The value of the static property or field that <c>Type:Member</c> names, read afresh every time, or the
@@ -259,29 +259,34 @@ internal static partial class DotNet
         }
 
         var members = StaticMembersOf(type, name);
+        if (Array.Find(members, IsValueMember) is { } value) return ReadStaticValue(symbol, value);
+
+        if (Array.Exists(members, static m => m is EventInfo))
+            throw new EvalException($"{symbol.ToSyntax()} is an event; use add! or remove!", at);
+
+        if (Array.Exists(members, static m => m is MethodInfo { IsSpecialName: false }))
+            // Not kept where the function would hold a type that may be unloaded, the type's own or one given to it.
+            return type.IsCollectible || typeArguments is not null && Array.Exists(typeArguments, static t => t.IsCollectible)
+                ? MethodFunction(symbol, members, typeArguments)
+            : StaticMethods.GetOrAdd((type, symbol.Package!, symbol.Name),
+                static (_, found) => MethodFunction(found.symbol, found.members, found.typeArguments),
+                (symbol, members, typeArguments));
+
+        throw UnknownMember(type, name, true, at, $"{symbol.Package} has no public static member named {symbol.Name}");
+    }
+
+    // The member's name is built from the symbol only if the read fails.
+    private static SExprBase ReadStaticValue(Symbol symbol, MemberInfo member)
+    {
         try
         {
-            foreach (var member in members)
-            {
-                if (member is FieldInfo field)
-                    return Guard(symbol.ToSyntax(), () => ToLispish(field.GetValue(null)));
-                if (member is PropertyInfo property && property.GetIndexParameters().Length == 0)
-                    return Guard(symbol.ToSyntax(), () => ToLispish(property.GetValue(null)));
-            }
+            return Guard((symbol, member), static read => read.symbol.ToSyntax(),
+                static read => ToLispish(ValueOf(read.member, null)));
         }
         catch (EvalException e)
         {
-            throw e.At(at);
+            throw e.At(symbol.Position);
         }
-
-        if (members.OfType<EventInfo>().Any())
-            throw new EvalException($"{symbol.ToSyntax()} is an event; use add! or remove!", at);
-
-        if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
-            return type.IsCollectible ? MethodFunction(symbol, members, typeArguments)
-            : StaticMethods.GetOrAdd((type, symbol.ToSyntax()), _ => MethodFunction(symbol, members, typeArguments));
-
-        throw UnknownMember(type, name, true, at, $"{symbol.Package} has no public static member named {symbol.Name}");
     }
 
     private static BuiltinFunction MethodFunction(Symbol symbol, MemberInfo[] members, Type[]? typeArguments)
@@ -323,8 +328,7 @@ internal static partial class DotNet
     /// <summary>The names of the public static members of a type, which Type:Member can use.</summary>
     public static IEnumerable<string> StaticMemberNames(Type type) => type.ContainsGenericParameters ? [] : type
         .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-        .Where(m => m is FieldInfo { IsSpecialName: false } or EventInfo
-            || m is PropertyInfo property && property.GetIndexParameters().Length == 0
+        .Where(m => m is EventInfo || IsValueMember(m) && m is not FieldInfo { IsSpecialName: true }
             || m is MethodInfo { IsSpecialName: false }
                 && (m.DeclaringType != typeof(object) || type == typeof(object)))
         .Select(m => m.Name);

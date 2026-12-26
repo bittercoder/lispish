@@ -290,7 +290,7 @@ internal static partial class DotNet
         return new List(outputs.ToArray());
     }
 
-    private static readonly ConcurrentDictionary<(string, string), BuiltinFunction> InstanceMembers = new();
+    private static readonly ConcurrentDictionary<(string, ImportSet), BuiltinFunction> InstanceMembers = new();
 
     /// <summary>Whether a name is one such as <c>.Length</c>, which stands for a member of its first argument.</summary>
     public static bool IsMemberName(string name) =>
@@ -300,10 +300,10 @@ internal static partial class DotNet
     /// The function that <c>.Member</c> stands for, where these namespaces have been imported for their extension
     /// methods.
     /// </summary>
-    public static BuiltinFunction InstanceMember(string dotted, string[] imports) => InstanceMembers.GetOrAdd(
-        (dotted, string.Join(';', imports)), static (key, imports) =>
+    public static BuiltinFunction InstanceMember(string dotted, ImportSet imports) => InstanceMembers.GetOrAdd(
+        (dotted, imports), static key =>
         {
-            var dotted = key.Item1;
+            var (dotted, imports) = (key.Item1, key.Item2.Spaces);
             return new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args, imports))
             {
                 TakesTypes = true,
@@ -317,7 +317,7 @@ internal static partial class DotNet
                     };
                 }
             };
-        }, imports);
+        });
 
     // Reads a property or field of the first argument, or calls its method, or an extension method, with the others.
     private static SExprBase UseMember(
@@ -326,7 +326,8 @@ internal static partial class DotNet
         if (args.Count == 0) throw new EvalException($"{dotted} needs an object to be used on", default);
         var (name, written) = SplitMethodName(dotted[1..]);
         var typeArguments = given ?? written;
-        var rest = args.Skip(1).ToArray();
+        SExprBase[] rest = args.Count == 1 ? [] : new SExprBase[args.Count - 1];
+        for (var i = 0; i < rest.Length; i++) rest[i] = args[i + 1];
 
         // A list has no .NET members, and neither does nil, but either can be given to an extension method.
         var receiver = Natural(args[0]);
@@ -334,16 +335,12 @@ internal static partial class DotNet
         var type = receiver is null ? null : MemberType(args[0], receiver);
         var members = type is null ? [] : InstanceMembersOf(type, name);
         if (receiver is Array array && name == "Item" && rest.Length > 0)
-            return Guard(dotted, () => ToLispish(array.GetValue(Indices(dotted, rest))));
+            return ReadElement(dotted, array, rest);
 
-        var value = members.FirstOrDefault(m => m is FieldInfo
-            || m is PropertyInfo property && property.GetIndexParameters().Length == 0);
-        if (value is not null && rest.Length == 0)
-            return Guard(dotted, () => ToLispish(value is FieldInfo field
-                ? field.GetValue(receiver)
-                : ((PropertyInfo)value).GetValue(receiver)));
+        var value = Array.Find(members, IsValueMember);
+        if (value is not null && rest.Length == 0) return ReadValue(dotted, value, receiver);
 
-        if (value is null && members.OfType<EventInfo>().Any())
+        if (value is null && Array.Exists(members, static m => m is EventInfo))
             throw new EvalException($"{name} is an event; use add! or remove!", default);
 
         // Methods, and the getters of indexers, which take arguments as methods do.
@@ -364,6 +361,22 @@ internal static partial class DotNet
         if (value is not null) throw new EvalException($"{NameOf(type!)}.{name} is not a method", default);
         throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");
     }
+
+    // These two pass what they need as state: a lambda that captured it would allocate at every read.
+    private static SExprBase ReadElement(string dotted, Array array, SExprBase[] indices) => Guard(
+        (dotted, array, indices), static read => read.dotted,
+        static read => ToLispish(read.array.GetValue(Indices(read.dotted, read.indices))));
+
+    private static SExprBase ReadValue(string dotted, MemberInfo member, object? receiver) => Guard(
+        (dotted, member, receiver), static read => read.dotted,
+        static read => ToLispish(ValueOf(read.member, read.receiver)));
+
+    // Whether a member is one that is read as a value: a field, or a property that takes no arguments.
+    internal static bool IsValueMember(MemberInfo member) =>
+        member is FieldInfo || member is PropertyInfo property && property.GetIndexParameters().Length == 0;
+
+    private static object? ValueOf(MemberInfo member, object? receiver) =>
+        member is FieldInfo field ? field.GetValue(receiver) : ((PropertyInfo)member).GetValue(receiver);
 
     // The type whose members .Member would be looked for on, if the first argument has any.
     internal static Type? TargetType(SExprBase target)
@@ -387,11 +400,19 @@ internal static partial class DotNet
     }
 
     // The indices of an array element, one for each of its dimensions.
-    private static int[] Indices(string dotted, IReadOnlyList<SExprBase> args) => args
-        .Select(a => TryConvert(a, typeof(int), out var index) && index.Value is int i
-            ? i
-            : throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default))
-        .ToArray();
+    private static int[] Indices(string dotted, IReadOnlyList<SExprBase> args)
+    {
+        var indices = new int[args.Count];
+        for (var at = 0; at < indices.Length; at++)
+        {
+            var a = args[at];
+            indices[at] = TryConvert(a, typeof(int), out var index) && index.Value is int i
+                ? i
+                : throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default);
+        }
+
+        return indices;
+    }
 
     private static PropertyInfo[] Indexers(Type type, string name) => ProfileOf(type).Indexers(name);
 
@@ -504,8 +525,7 @@ internal static partial class DotNet
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo { GetMethod.IsPublic: true });
         value = member switch
         {
-            FieldInfo field => Guard(name, () => ToLispish(field.GetValue(receiver))),
-            PropertyInfo property => Guard(name, () => ToLispish(property.GetValue(receiver))),
+            FieldInfo or PropertyInfo => ReadValue(name, member, receiver),
             _ => null!
         };
         return member is not null;
@@ -540,11 +560,15 @@ internal static partial class DotNet
     };
 
     // Turns what .NET throws while a member is used into an evaluation error.
-    private static T Guard<T>(string name, Func<T> use)
+    private static T Guard<T>(string name, Func<T> use) =>
+        Guard((name, use), static guarded => guarded.name, static guarded => guarded.use());
+
+    // For what is run often: with its parts passed as state, a caller needs no closure and no name until it fails.
+    private static T Guard<TState, T>(TState state, Func<TState, string> named, Func<TState, T> use)
     {
         try
         {
-            return use();
+            return use(state);
         }
         catch (Exception e) when (FromLispish(e) is { } error) // a delegate's own error says more than what wraps it
         {
@@ -553,15 +577,18 @@ internal static partial class DotNet
         }
         catch (TargetInvocationException e) when (e.InnerException is { } inner)
         {
+            var name = named(state);
             throw Failed(name, inner);
         }
         catch (AggregateException e)
         {
+            var name = named(state);
             throw Failed(name, e);
         }
         // such as a ref struct result, or an index that is out of range
         catch (Exception e) when (e is NotSupportedException or ArgumentException or IndexOutOfRangeException)
         {
+            var name = named(state);
             throw new EvalException($"{name} failed: {Worded(e)}", default, e);
         }
     }

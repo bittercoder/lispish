@@ -46,29 +46,40 @@ internal static partial class DotNet
 
         public (Type Element, ConstructorInfo Constructor)? Collection => _collection.Value;
 
-        public MemberInfo[] All(BindingFlags flags) => _all.GetOrAdd(flags, f => type.GetMembers(f));
+        // Looked up for every member that is used, so the factories take their state: a lambda that reads the type
+        // would be a new delegate each time.
+        public MemberInfo[] All(BindingFlags flags) =>
+            _all.GetOrAdd(flags, static (f, t) => t.GetMembers(f), type);
 
-        public MemberInfo[] Instance(string name) => _instance.GetOrAdd(name, n => FindInstanceMembers(type, n));
+        public MemberInfo[] Instance(string name) =>
+            _instance.GetOrAdd(name, static (n, t) => FindInstanceMembers(t, n), type);
 
-        public MemberInfo[] Static(string name) => _static.GetOrAdd(name, n => type.GetMember(n, StaticFlags));
+        public MemberInfo[] Static(string name) =>
+            _static.GetOrAdd(name, static (n, t) => t.GetMember(n, StaticFlags), type);
 
         // The methods that .Name may call, and the getters of indexers, which take arguments as methods do. The same
         // array each time, so that a choice among them can be recognised.
-        public MethodBase[] Callable(string name) => _callable.GetOrAdd(name, n => Instance(n).OfType<MethodInfo>()
-            .Where(m => !m.IsSpecialName)
-            .Concat(Indexers(n).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
-            .ToArray<MethodBase>());
+        public MethodBase[] Callable(string name) => _callable.GetOrAdd(name, static (n, profile) =>
+            profile.Instance(n).OfType<MethodInfo>()
+                .Where(m => !m.IsSpecialName)
+                .Concat(profile.Indexers(n).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
+                .ToArray<MethodBase>(), this);
 
-        public PropertyInfo[] Indexers(string name) => _indexers.GetOrAdd(name, n => FindIndexers(type, n));
+        public PropertyInfo[] Indexers(string name) =>
+            _indexers.GetOrAdd(name, static (n, t) => FindIndexers(t, n), type);
 
         // The operators of a name, such as op_Addition, that the type declares or inherits.
-        public MethodInfo[] Operators(string name) => _operators.GetOrAdd(name, n => type.GetMethods(StaticFlags)
-            .Where(m => m.Name == n && m.IsSpecialName && !m.ContainsGenericParameters).ToArray());
+        public MethodInfo[] Operators(string name) =>
+            _operators.GetOrAdd(name, static (n, t) => FindOperators(t, n), type);
 
         public ConstructorInfo[] Constructors => _constructors.Value;
 
         public MethodInfo[] Conversions => _conversions.Value;
     }
+
+    private static MethodInfo[] FindOperators(Type type, string name) => type.GetMethods(StaticFlags)
+        .Where(m => m.Name == name && m.IsSpecialName && !m.ContainsGenericParameters)
+        .ToArray();
 
     // An interface doesn't report the members of those it extends.
     private static MemberInfo[] FindInstanceMembers(Type type, string name)

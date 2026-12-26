@@ -1,11 +1,12 @@
 # Where the time goes
 
-Stage S1 of the speed work: real programs measured, to decide what S2 and S3 do. `Lispish.Benchmarks/evaluator-baseline.md`
-has the older figures for single forms.
+Stage S1 of the speed work: real programs measured, to decide what S2 and S3 do. The first part of S2 is done: the
+needless allocations are gone, and the release workflow builds ReadyToRun. `Lispish.Benchmarks/evaluator-baseline.md` has the older
+figures for single forms.
 
 ## Conditions
 
-- 2026-12-27, commit `956d9915`, Apple M1 Pro (10 cores, 32 GB), macOS 15.7.3, .NET 11.0.1 Arm64, Release.
+- 2026-12-27, Apple M1 Pro (10 cores, 32 GB), macOS 15.7.3, .NET 11.0.1 Arm64, Release. S1 measured `956d9915`, and the "after" figures are from the first part of S2.
 - **The machine was busy**, with a load average from 4 to 80. The times in the program, startup and web tables were taken
   at 4 to 10. Allocation figures repeat almost to the byte, so trust them over times.
 - `loop` and `loop-async` have two speeds from process to process (80 or 102 ms, 155 or 190 ms), whatever the change.
@@ -33,8 +34,7 @@ python3 benchmarks/sample.py --warm 6 -- $B --web 400000 8 /summary
 dotnet-trace collect --profile gc-verbose -o fib.nettrace -- $B --program fib 2
 dotnet run -c Release --project benchmarks/Lispish.Profile -- fib.nettrace
 
-# The experiments behind the estimates below. Apply one, build, run, and take it out again.
-git apply benchmarks/spikes/cheap-allocations.patch
+# An experiment behind the estimates below. Apply it, build, run, and take it out again.
 git apply benchmarks/spikes/no-thread-statics.patch
 ```
 
@@ -43,26 +43,26 @@ put 80% of `loop-async` in `DotNet.StaticType`. The system sampler, which `sampl
 
 ## Programs
 
-Medians from one pass. A second pass agreed within 3%. A later session ran `fib` in 14 to 15 ms, so allow 30% between
-sessions.
+Times are medians after the first part of S2. Allocation is shown before it (`956d9915`) and after. A later session ran
+`fib` in 14 to 18 ms, so allow 30% between sessions.
 
-| Program | What it is | Time | CPU | Allocated | GC pause |
-|---|---|---:|---:|---:|---:|
-| `fib` | 57,000 calls | 18 ms | 18 ms | 17 MB | 2% |
-| `fib-await-once` | `fib` called from an async function | 14 ms | 14 ms | 17 MB | 2% |
-| `fib-async` | `fib` with every call awaited | 55 ms | 56 ms | 53 MB | 6% |
-| `loop` | 100,000 turns of `while`, `let`, `set!` | 81 ms | 81 ms | 93 MB | 1% |
-| `loop-async` | the same with an await each turn | 186 ms | 188 ms | 199 MB | 2% |
-| `collections` | `map`, `filter`, `reduce`, maps over 1,000 items | 25 ms | 29 ms | 35 MB | 8% |
-| `domain` | records, unions and `match`, 10,000 items | 41 ms | 41 ms | 71 MB | 3% |
-| `interop` | at least 20,000 .NET calls | 16 ms | 16 ms | 24 MB | 3% |
-| `frames` | 20 reports over a 3,000-row frame | 0.9 ms | 1.0 ms | 2 MB | 3% |
-| `channels` | 10,000 values through an unbuffered channel | 46 ms | 210 ms | 56 MB | 5% |
-| `processes` | 100 processes, 10,000 messages | 77 ms | 290 ms | 141 MB | 31% |
-| `yield` | 10,000 awaits that suspend | 104 ms | 225 ms | 76 MB | 30% |
+| Program | What it is | Time | CPU | Allocated before | After | GC pause |
+|---|---|---:|---:|---:|---:|---:|
+| `fib` | 57,000 calls | 18 ms | 18 ms | 17 MB | 17 MB | 2% |
+| `fib-await-once` | `fib` called from an async function | 14 ms | 14 ms | 17 MB | 17 MB | 2% |
+| `fib-async` | `fib` with every call awaited | 45 ms | 46 ms | 53 MB | 33 MB | 5% |
+| `loop` | 100,000 turns of `while`, `let`, `set!` | 80 ms | 80 ms | 93 MB | 87 MB | 2% |
+| `loop-async` | the same with an await each turn | 151 ms | 153 ms | 199 MB | 98 MB | 1% |
+| `collections` | `map`, `filter`, `reduce`, maps over 1,000 items | 25 ms | 27 ms | 35 MB | 32 MB | 8% |
+| `domain` | records, unions and `match`, 10,000 items | 40 ms | 40 ms | 71 MB | 66 MB | 3% |
+| `interop` | at least 20,000 .NET calls | 13 ms | 14 ms | 24 MB | 17 MB | 3% |
+| `frames` | 20 reports over a 3,000-row frame | 1.0 ms | 1.0 ms | 2 MB | 2 MB | 4% |
+| `channels` | 10,000 values through an unbuffered channel | 43 ms | 200 ms | 56 MB | 39 MB | 4% |
+| `processes` | 100 processes, 10,000 messages | 71 ms | 287 ms | 141 MB | 131 MB | 26% |
+| `yield` | 10,000 awaits that suspend | 99 ms | 243 ms | 76 MB | 64 MB | 30% |
 
 - A call costs about 300 B: a scope, its array of names, its array of values and the argument array.
-- Async code takes about 2.3 to 3.9 times the time of the same sync code, and allocates 2.1 to 3.1 times as much.
+- Async code takes about 1.9 to 2.5 times the time of the same sync code, and allocates 1.1 to 1.9 times as much.
   Only the code with the awaits pays: `fib-await-once` is no slower than `fib`.
 - Where CPU is well above the time, thread pool threads are spinning. With
   `DOTNET_ThreadPool_UnfairSemaphoreSpinLimit=0`, `channels` used 73 ms of CPU in place of 211, and took 58 ms in place
@@ -72,16 +72,26 @@ sessions.
 
 ## Startup
 
-| | JIT (as shipped) | ReadyToRun |
+The release workflow builds ReadyToRun since the first part of S2 (`-p:LispishReadyToRun=true`). No release has been
+published that way yet.
+
+| | JIT | ReadyToRun |
 |---|---:|---:|
-| `lispish --version` | 34 ms | 29 ms |
-| `lispish hello.lsp` | 170 ms | 96 ms |
+| `lispish --version` | 31 ms | 30 ms |
+| `lispish hello.lsp` | 164 ms | 94 ms |
 | `lispish test`, 1 file | 265 ms | 172 ms |
 | `lispish test`, 10 files | 342 ms | 244 ms |
-| `lispish-web`, `lispish new web` to its first answer | 1,336 ms | 699 ms |
+| `lispish-web hello.lsp` | 285 ms | 210 ms |
+| `lispish-web`, `lispish new web` to its first answer | 1,294 ms | 708 ms |
 
-Medians of 9 to 15 runs of `dotnet publish` output. ReadyToRun was
-`dotnet publish -r osx-arm64 --self-contained false -p:PublishReadyToRun=true`.
+Medians of 11 to 25 runs of `dotnet publish` output on osx-arm64. The two `lispish test` rows are from S1.
+
+| Size | JIT | ReadyToRun |
+|---|---:|---:|
+| `lispish` package for one platform | 1.5 MB | 3.5 to 3.7 MB |
+| `lispish-web` package for one platform | 18 MB | 43 to 46 MB |
+| `lispish`, unpacked | 3.9 MB | 8.1 to 8.9 MB |
+| `lispish-web`, unpacked | 49 MB | 106 to 115 MB |
 
 The first evaluator of a process takes about 130 ms: 37 ms to read and parse `lib/core` (6.5 MB allocated) and 91 ms to
 evaluate it, of which 71 ms is the JIT. A later one takes 8 to 14 ms and 2.4 MB, which is what `lispish test` pays for
@@ -93,20 +103,22 @@ endpoints. The next route takes 25 ms.
 
 ## Web requests
 
-`ab -k -c 8`, server figures only. `/none` is a 404, which runs no Lispish.
+`ab -k -c 8`, server figures only. `/none` is a 404, which runs no Lispish. CPU and requests per second vary by 30% or
+more from run to run here, so compare allocation.
 
-| Route | Allocated per request | CPU per request | Requests/s |
-|---|---:|---:|---:|
-| `/none` | 2.4 KB | 107 µs | 61,000 |
-| `/hello/{name}` | 18 KB | 160 to 220 µs | 31,000 to 37,000 |
-| `/todos/{id}` (filters 100 items) | 73 KB | 220 to 270 µs | 16,000 |
-| `/summary` | 207 KB | 290 to 330 µs | 13,000 |
+| Route | Allocated before | After | CPU per request | Requests/s |
+|---|---:|---:|---:|---:|
+| `/none` | 2.4 KB | 2.4 KB | 107 µs | 61,000 |
+| `/hello/{name}` | 18 KB | 15 KB | 190 to 230 µs | 30,000 to 36,000 |
+| `/todos/50` (filters 100 items) | 74 KB | 45 KB | 260 µs | 16,000 to 17,000 |
+| `/summary` | 207 KB | 134 KB | 300 µs | 14,000 to 16,000 |
 
-Under load, most CPU samples are in sockets, ASP.NET Core and waiting threads. `Eval` and `TryLookup` together are under
-10% of samples by nearest Lispish method. What Lispish adds is mostly allocation, and the largest single part of it was a
-string that `.Member` builds from the imports at every use (27 to 31% of the sampled allocation).
+Under load, most CPU samples are in sockets, ASP.NET Core and waiting threads. In S1, `Eval` and `TryLookup` together
+were under 10% of samples by nearest Lispish method. What Lispish adds is mostly allocation.
 
 ## By mechanism, on the sync path
+
+This section was measured in S1, before the allocations were removed, so its shares have moved since.
 
 Share of CPU samples of running threads, by nearest Lispish method (`sample.py`).
 
@@ -131,24 +143,14 @@ were 32% of `loop-async`'s allocation and 38% of `fib-async`'s.
 
 ## Recommendation for S2
 
-In order. "Measured" means a prototype was run; "estimated" means worked out from the profile.
+In order. "Estimated" means worked out from the profile.
 
-1. **Stop allocating where nothing needs it.** Small, local changes, with no new design.
-   `spikes/cheap-allocations.patch` does four: the lambda in `EvalAsync`, the one in `let`'s `NameAt`, the imports string
-   of `.Member`, and a cache of static field and property reads. Measured:
-
-   | | Allocation | Time |
-   |---|---:|---:|
-   | `loop-async` | -47% | -17% (in two passes of three) |
-   | `fib-async` | -37% | -18% |
-   | `channels` | -29% | -11% |
-   | web `/todos/50` | -22% | within noise |
-   | web `/summary` | -18% | within noise |
-   | `loop`, `processes` | -6 to -7% | 0 to -10% |
-
-   The patch is a prototype: it has no tests, its imports cache misses when two scopes both import, and its static read
-   cache needs a check against aliases and unloaded types. `UseMember` still allocates an iterator and closures at each
-   call (about 18% of `/todos/50` after the patch).
+1. **Stop allocating where nothing needs it.** Done. These allocated at every use: the lambda in `EvalAsync`, the one
+   in `let`'s `NameAt`, the imports string of `.Member`, closures in `DotChain`, alias expansion, member lookup and
+   `UseMember`, and the name and closures of a `Type:Member` read. None of them needed a cache of values: the imports in
+   scope are one interned `ImportSet`, and the rest pass their state to the lambda. `DotNetMemberCacheTests` checks
+   that naming a member again allocates nothing. `fib-async` allocates 37% less, `loop-async` 51%, `channels` 29%,
+   `interop` 29% and web `/todos/50` 40%.
 2. **Resolve variables ahead, with a scope as one object of slots.** Estimated. It addresses the two largest sync costs:
    lookup (9 to 38% of CPU) and scopes (37 to 89% of allocation). A scope today is the `Environment` and two arrays;
    one object with its values in fields or one array would take a call from about 300 B to 100 B or less. Expect 40 to
@@ -159,7 +161,7 @@ In order. "Measured" means a prototype was run; "estimated" means worked out fro
    Expect 20 to 40% on interop-heavy code and about 5% elsewhere. A cache must still notice a name being redefined and
    an assembly being loaded.
 4. **One node tree for sync and async.** It is what items 2 and 3 would hang on, and it keeps them from being written
-   twice. By itself the evidence for a gain is weak: after item 1, async `fib` is still about 3 times sync `fib`, and much of
+   twice. By itself the evidence for a gain is weak: after item 1, async `fib` is still about 2.5 times sync `fib`, and much of
    that is `ValueTask` state machines, which a tree does not remove. `Awaits` lookups are 2% of `loop-async`. Code that
    runs once pays to build the tree (`evaluator-baseline.md`), and startup runs a lot of code once, so measure
    `--startup` with it.
@@ -167,9 +169,9 @@ In order. "Measured" means a prototype was run; "estimated" means worked out fro
 Not worth doing: moving `_depth` and `_nestedExpansions` off `[ThreadStatic]`. `spikes/no-thread-statics.patch`, which
 simply shares them, gave 0 to 3%, although thread-static access shows as 8 to 10% of samples.
 
-Outside S2, and larger than any of it for short-lived programs: **ship ReadyToRun builds** (the table under Startup).
-The container images are the easy case. A .NET tool package would need one for each runtime identifier, which was not
-tried.
+Done outside this list, and larger than any of it for short-lived programs: the release workflow builds ReadyToRun (the tables under
+Startup). The images and the tools use one package for each platform. `lispish.any` and `lispish-web.any` hold IL, for
+platforms that have none.
 
 ## S3 (emitting IL)
 
@@ -182,7 +184,9 @@ Not justified now.
 
 ## Not measured
 
-- Linux, x64, .NET 10, server GC, and a quiet machine.
+- Times on Linux, x64 and .NET 10, server GC, and a quiet machine.
+- Startup of the ReadyToRun builds anywhere but osx-arm64.
+- The Windows packages. They build, but none has been run.
 - Retained heap and working set (`--process-cost` covers suspended processes).
 - Awaits of real I/O, more than 8 concurrent requests, and routes with request bodies.
 - `require` of many files and packages, `lispish test` of a web project, and the language server or debugger.

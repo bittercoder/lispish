@@ -23,8 +23,13 @@ public sealed partial class Evaluator
         if (written.Length < 3 || written[0] == '.' || !written.Contains('.')) return null;
 
         var home = symbol.Home ?? env;
-        if (home.TryLookup(symbol, out _)) return null;
+        return home.TryLookup(symbol, out _) ? null : SplitChain(symbol, env, home);
+    }
 
+    // Apart from DotChain, which .Member goes through each time, as the lambdas here make a method allocate on entry.
+    private static Chain? SplitChain(Symbol symbol, Environment env, Environment home)
+    {
+        var written = symbol.Name;
         var everyLink = written[0] == '?';
         if (DotParts(everyLink ? written[1..] : written) is not { } parts) return null;
         if (parts.Skip(1).Any(part => !char.IsLetter(part.Text[0]) && part.Text[0] != '_')) return null;
@@ -147,7 +152,7 @@ public sealed partial class Evaluator
 
     // The methods among the members of a name, none if there is a field or a property of it.
     private static System.Reflection.MethodInfo[] MethodsOnly(System.Reflection.MemberInfo[] members) =>
-        members.Any(m => m is System.Reflection.FieldInfo || m is System.Reflection.PropertyInfo p && p.GetIndexParameters().Length == 0)
+        members.Any(DotNet.IsValueMember)
             ? []
             : [.. members.OfType<System.Reflection.MethodInfo>().Where(m => !m.IsSpecialName)];
 
@@ -264,23 +269,28 @@ public sealed partial class Evaluator
     internal static string ExpandAliases(
         string written, Environment env, IReadOnlyCollection<string>? local = null, Environment? otherwise = null)
     {
-        bool TryAlias(string name, out string type) =>
-            env.TryLookupAlias(name, out type)
-            || otherwise?.TryLookupAlias(name, out type) == true
-            && TypeAliases.Open(name) is null;
-
         var open = written.IndexOf('<');
         if (local?.Contains(written) == true) return written;
-        if (open < 0) return TryAlias(written, out var type) ? type : written;
+        if (open < 0) return TryAlias(written, env, otherwise, out var type) ? type : written;
 
         var definition = written[..open];
-        if (TryAlias(definition, out var aliased))
+        if (TryAlias(definition, env, otherwise, out var aliased))
             definition = aliased.IndexOf('<') is >= 0 and var bracket ? aliased[..bracket] : aliased;
 
         return TypeNames.TrySplitGeneric(written, out _, out var arguments)
-            ? $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env, local, otherwise)))}>"
+            ? ExpandArguments(definition, arguments, env, local, otherwise)
             : definition + written[open..];
     }
+
+    private static bool TryAlias(string name, Environment env, Environment? otherwise, out string type) =>
+        env.TryLookupAlias(name, out type)
+        || otherwise?.TryLookupAlias(name, out type) == true
+        && TypeAliases.Open(name) is null;
+
+    // Apart from ExpandAliases, which every Type:Member goes through, as the lambda would make it allocate on entry.
+    private static string ExpandArguments(string definition, IEnumerable<string> arguments, Environment env,
+        IReadOnlyCollection<string>? local, Environment? otherwise) =>
+        $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env, local, otherwise)))}>";
 
     // What a symbol is looked up in: the scope that a macro's template writes it in, and then the one the code is run
     // in, as the expansion itself may have defined the name there, with import, defclass or defrecord. Every place that
@@ -310,13 +320,10 @@ public sealed partial class Evaluator
     }
 
     // The namespaces whose extension methods a .Member that is written here can be.
-    private static string[] ImportsFor(Symbol member, Environment env)
+    private static ImportSet ImportsFor(Symbol member, Environment env)
     {
         var (first, then) = ScopesOf(member, env);
-        var imports = first.Imports();
-        return then?.Imports() is { Length: > 0 } more
-            ? [.. imports.Union(more).Order(StringComparer.Ordinal)]
-            : imports;
+        return then is null ? first.ImportsInScope : first.ImportsInScope.Union(then.ImportsInScope);
     }
 
     // The aliases among a member's type arguments. The member's own name is never an alias.
