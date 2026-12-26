@@ -274,7 +274,7 @@ public sealed partial class Evaluator
     // lists one of each, so no form can be added without its doc. The editor reads each signature (see FormHelp): a
     // parameter written as Type, or type, offers only types, and a word written as :keyword in brackets is offered as a
     // keyword. Write them that way and completion and signature help follow.
-    internal static FormRegistry CoreForms { get; } = new FormRegistry([]).With(LanguageForms.All());
+    internal static FormRegistry CoreForms { get; } = new FormRegistry([]).With(BuiltInForms.All());
 
     /// <summary>How a special form is written and what it does; null if the name is not one.</summary>
     public static SpecialForm? SpecialFormOf(string name) => CoreForms.Find(name);
