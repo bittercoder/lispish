@@ -7,7 +7,7 @@
 - Keywords and immutable maps, sets and vectors are functions, as in Clojure: `(:name user)`, `(user :name)`,
   `(map :title books)`. See [Looking things up](https://bittercoder.github.io/lispish/keywords.html#looking-things-up).
 - `[a b]` is a vector, `~x`, `~@x` and `@x` are short for `unquote`, `unquote-splicing` and `deref`, and `\a` is a
-  character. The old ways of writing them still work. A name can no longer start with `~`, `@` or `\`, or hold `[` or
+  character. A name can no longer start with `~`, `@` or `\`, or hold `[` or
   `]` other than as an array type's `[]`, unless the file requires `lispish.common-lisp`.
 - A top-level `(require lispish.common-lisp ...)` changes how the rest of the file is read: `~` and `@` are ordinary
   characters. In the REPL and the playground, this lasts for later entries too.
@@ -17,6 +17,15 @@
 
 ### Changed
 
+- **Breaking:** the old ways of writing are now errors that say what to write, and editors offer to rewrite most of
+  them. Write `def` or `defn` for `define`, `defn-async` for `define-async`, `fn` for `lambda` and `=>`, and `fn-async`
+  for `async-lambda`.
+- **Breaking:** names are bound in a vector, as in `(let [x 1] x)` and `(defn add [a b] (+ a b))`. A list there is an
+  error, and so is a `(name value)` pair in a list of its own.
+- **Breaking:** `#(1 2)` is written `[1 2]`, and `#\a` is written `\a`.
+- Files that require `lispish.common-lisp` keep all of the old ways. So does code that's built with `list` or `cons`.
+- A native form of an extension shows the groups that bind names with `[ ]`, and takes a vector there. An extension
+  built for an earlier version still loads.
 - Vectors print as `[1 2 3]` and characters as `\a`, everywhere a value is shown, including in Common Lisp files.
 - Errors, hints, signatures, the library's definitions and what `macroexpand` shows of it are written with the new
   forms. A macro whose shape is written with vectors says that an argument is not a vector, rather than not a list.

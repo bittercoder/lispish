@@ -63,7 +63,7 @@ public partial class AsyncTests
     public async Task AnErrorInAnAsyncMethod_FaultsItsTask(string body, string message)
     {
         using var evaluator = new Evaluator();
-        var task = TaskOfRun(evaluator, $"{Setup}(defclass T (method M (this) System.Threading.Tasks.Task<int> {body})) (.M (new T))");
+        var task = TaskOfRun(evaluator, $"{Setup}(defclass T (method M [this] System.Threading.Tasks.Task<int> {body})) (.M (new T))");
         var error = await Assert.ThrowsAsync<EvalException>(() => task);
         Assert.Equal(message, error.Detail);
     }

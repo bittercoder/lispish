@@ -45,16 +45,16 @@ public sealed class SilentMistakeTests
         Rendered("(defserver s\n  (init [] 1)\n  (init [] 2))"));
 
     [Theory]
-    [InlineData("(init () 1) 5", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not 5")]
-    [InlineData("(init () 1) ()", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not ()")]
-    [InlineData("(init () 1) (\"call\" :a s 1)", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not (\"call\" :a s 1)")]
+    [InlineData("(init [] 1) 5", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not 5")]
+    [InlineData("(init [] 1) ()", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not ()")]
+    [InlineData("(init [] 1) (\"call\" :a s 1)", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not (\"call\" :a s 1)")]
     [InlineData("(init) (call :a s (reply 1 s))", "defserver: an init clause is (init [parameter...] body...)")]
-    [InlineData("(init () 1) (call :a s)", "defserver: a call clause is (call pattern state body...)")]
-    [InlineData("(init () 1) (tell :a)", "defserver: a tell clause is (tell pattern state body...)")]
-    [InlineData("(init () 1) (info)", "defserver: an info clause is (info pattern state body...)")]
-    [InlineData("(init () 1) (terminate r)", "defserver: a terminate clause is (terminate reason state body...)")]
-    [InlineData("(init () 1) (terminate r s 1) (terminate r s 2)", "defserver: there is more than one terminate clause")]
-    [InlineData("(init () 1) (call :a 5 (reply 1 2))", "defserver: a call clause takes a name for the state, not 5")]
+    [InlineData("(init [] 1) (call :a s)", "defserver: a call clause is (call pattern state body...)")]
+    [InlineData("(init [] 1) (tell :a)", "defserver: a tell clause is (tell pattern state body...)")]
+    [InlineData("(init [] 1) (info)", "defserver: an info clause is (info pattern state body...)")]
+    [InlineData("(init [] 1) (terminate r)", "defserver: a terminate clause is (terminate reason state body...)")]
+    [InlineData("(init [] 1) (terminate r s 1) (terminate r s 2)", "defserver: there is more than one terminate clause")]
+    [InlineData("(init [] 1) (call :a 5 (reply 1 2))", "defserver: a call clause takes a name for the state, not 5")]
     public void A_defserver_clause_of_the_wrong_shape_is_an_error(string clauses, string message)
     {
         var said = Rendered($"(defserver s {clauses})");
@@ -222,9 +222,9 @@ public sealed class SilentMistakeTests
     private const string Cl = "(require lispish.common-lisp :refer (let let* defclass make-instance defmethod))\n";
 
     [Theory]
-    [InlineData("(let [(x 1 2)] x)", "let: a binding is (name value), not (x 1 2)")]
+    [InlineData("(let ((x 1 2)) x)", "let: a binding is (name value), not (x 1 2)")]
     [InlineData("(let* ((x 1) (y 2 3)) x)", "let: a binding is (name value), not (y 2 3)")]
-    [InlineData("(let [(x 1) (y 2 3)] x)", "let: a binding is (name value), not (y 2 3)")]
+    [InlineData("(let ((x 1) (y 2 3)) x)", "let: a binding is (name value), not (y 2 3)")]
     [InlineData("(defclass s () ((a :initarg :a)))\n(make-instance 's :b 1)", "make-instance: s has no initarg :b")]
     [InlineData("(defclass s () ((a :initarg :a)))\n(make-instance 's :a)", "make-instance: :a has no value")]
     public void Common_Lisp_refuses_what_it_used_to_drop(string source, string said)

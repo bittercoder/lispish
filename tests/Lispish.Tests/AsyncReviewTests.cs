@@ -49,8 +49,8 @@ public partial class AsyncTests
     }
 
     [Theory]
-    [InlineData("doseq (x '(1))")]
-    [InlineData("dotimes (i 1)")]
+    [InlineData("doseq [x '(1)]")]
+    [InlineData("dotimes [i 1]")]
     public async Task ALoopThatLoadsAFileThatAwaits_CanBeSuspended(string loop)
     {
         using var folder = new ScriptFolder();

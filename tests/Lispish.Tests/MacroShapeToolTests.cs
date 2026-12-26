@@ -91,7 +91,7 @@ public sealed class MacroShapeToolTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(require \"loops.lsp\" :as l)\n(defn f [] (l/for-range (i 0) i))\n")]
+    [InlineData("(require \"loops.lsp\" :as l)\n(defn f [] (l/for-range [i 0] i))\n")]
     [InlineData("(require \"loops.lsp\" :refer (for-range))\n(defn f [] (for-range [i 0] i))\n")]
     public void Check_reports_a_call_that_does_not_fit_without_running_it(string program)
     {
@@ -102,7 +102,7 @@ public sealed class MacroShapeToolTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(require \"loops.lsp\" :as l)\n(defn f [] (l/for-range (i 0 3) (+ i 1)))\n")]
+    [InlineData("(require \"loops.lsp\" :as l)\n(defn f [] (l/for-range [i 0 3] (+ i 1)))\n")]
     [InlineData("(require \"loops.lsp\" :refer (deftwice))\n(deftwice twelve 6)\n(defn f [] (twelve))\n")]
     public void Check_says_nothing_of_what_fits(string program) => Assert.Equal((0, ""), Check(program));
 

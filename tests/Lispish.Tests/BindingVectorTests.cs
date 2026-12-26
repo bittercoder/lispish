@@ -30,10 +30,9 @@ public class BindingVectorTests
     public void TheTopLevelAwaitsInABindingVector(string code, string result) => Assert.Equal(result, Eval(code));
 
     [Theory]
-    [InlineData("((lambda [a b] (+ a b)) 1 2)", "3")]
-    [InlineData("((=> [a b] (+ a b)) 1 2)", "3")]
-    [InlineData("((=> x (+ x 1)) 1)", "2")]
-    [InlineData("(.Result ((async-lambda [a] a) 4))", "4")]
+    [InlineData("((fn [a b] (+ a b)) 1 2)", "3")]
+    [InlineData("((fn [x] (+ x 1)) 1)", "2")]
+    [InlineData("(.Result ((fn-async [a] a) 4))", "4")]
     [InlineData("(defn-async f [] (await ((fn-async [a] a) 4))) (.Result (f))", "4")]
     public void ParametersMayBeAVector(string code, string result) => Assert.Equal(result, Eval(code));
 

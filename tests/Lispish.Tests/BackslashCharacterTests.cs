@@ -21,7 +21,7 @@ public class BackslashCharacterTests
     [InlineData(@"\u03BB")]
     [InlineData(@"\x41")]
     public void ABackslashReadsTheCharacterThatHashBackslashDoes(string text) =>
-        Assert.Equal(Parser.Parse("#" + text), Parser.Parse(text));
+        Assert.Equal(Readers.CommonLisp.ReadOne("#" + text), Parser.Parse(text));
 
     [Theory]
     [InlineData("a", @"\a")]

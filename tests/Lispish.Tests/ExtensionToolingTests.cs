@@ -55,7 +55,7 @@ public class ExtensionToolingTests
 
     // The shape that a macro of the extension's Lispish declares is known without running the program.
     [Theory]
-    [InlineData("(greeting-each (g (list \"a\")) (print g))", 0, "no problems")]
+    [InlineData("(greeting-each [g (list \"a\")] (print g))", 0, "no problems")]
     [InlineData("(defn f []\n  (greeting-each g (print 1)))", 1, "[name names]")]
     [InlineData("(defn greeting-each [x] x)\n(defn f [] (greeting-each 1))", 0, "no problems")]
     public void CheckKnowsTheShapesOfItsMacros(string source, int status, string reported)

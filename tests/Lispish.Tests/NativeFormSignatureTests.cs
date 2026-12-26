@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public class NativeFormSignatureTests
 {
     [Theory]
-    [InlineData("(for-range |", "(name from to)")]
+    [InlineData("(for-range |", "[name from to]")]
     [InlineData("(for-range [i 0 3] |", "[body...]")]
     [InlineData("(for-range [i 0 3] :by |", "[:by step]")]
     [InlineData("(for-range [i 0 3] :by 2 |", "[body...]")]
