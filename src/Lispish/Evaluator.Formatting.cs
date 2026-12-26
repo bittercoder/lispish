@@ -17,7 +17,7 @@ public partial class Evaluator
             throw new EvalException("%read-interpolation expects a string", default);
         try
         {
-            var (control, expressions) = Parser.ParseInterpolation(template.Value);
+            var (control, expressions) = Parser.ParseInterpolation(template.Value, template.Position);
             var result = List.Empty;
             for (var i = expressions.Count - 1; i >= 0; i--) result = List.Cons(expressions[i], result);
             return List.Cons(new StringValue(control), result, default);

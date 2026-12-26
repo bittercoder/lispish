@@ -15,12 +15,16 @@ public static partial class Parser
     {
         public ReaderCapabilities Capabilities => ReaderCapabilities.All;
 
+        public bool KeepsOldForms => dialect == Dialect.CommonLisp;
+
+        public Dialect Dialect => dialect;
+
         public SExprBase? Read(string text, ref TextPoint at, int file, int entry)
         {
             var stack = RentStack();
             try
             {
-                var cursor = new Cursor(text, stack, dialect, at) { File = file, Entry = entry };
+                var cursor = new Cursor(text, stack, this, at) { File = file, Entry = entry };
                 cursor.SkipTrivia();
                 var form = cursor.AtEnd ? null : cursor.ReadExpr();
                 at = cursor.Point;
@@ -39,7 +43,7 @@ public static partial class Parser
             var stack = RentStack();
             try
             {
-                var cursor = new Cursor(text, stack, dialect, TextPoint.Start);
+                var cursor = new Cursor(text, stack, this, TextPoint.Start);
                 cursor.SkipTrivia();
                 if (cursor.AtEnd) throw cursor.Error("Expected an expression but found end of input");
                 var result = cursor.ReadExpr();
@@ -58,7 +62,7 @@ public static partial class Parser
             var stack = RentStack();
             try
             {
-                return new Cursor(text, stack, dialect, TextPoint.Start).EndOfExpression(start);
+                return new Cursor(text, stack, this, TextPoint.Start).EndOfExpression(start);
             }
             catch (ParseException)
             {

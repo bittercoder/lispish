@@ -21,6 +21,7 @@
 - The debugger reads expressions and breakpoint conditions with the reader of the file it's stopped in.
 - In `lispish.common-lisp`, a `defun` or `defparameter` with something that isn't a name, and a `defun` with no body,
   report it with Common Lisp examples.
+- An error in the code between the braces of `$` underlines the template string rather than the whole call.
 
 ### Fixed
 

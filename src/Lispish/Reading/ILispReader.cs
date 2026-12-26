@@ -29,6 +29,9 @@ internal interface ILispReader
 {
     ReaderCapabilities Capabilities { get; }
 
+    /// <summary>Whether what this reads goes on using the forms that bind names in lists, and define and lambda.</summary>
+    bool KeepsOldForms => false;
+
     /// <summary>
     /// The form that starts at or after a point, which is moved past it, or null when there are no more. The file and
     /// entry are those of <see cref="SourcePosition"/>.

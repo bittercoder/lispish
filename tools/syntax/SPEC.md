@@ -62,24 +62,25 @@ Unchanged: `'` `` ` `` `#'f` `{}` `#{}` `#C(re im)` `##Inf` `;` `#| |#`, numbers
 
 ## Common Lisp mode
 
-Code is Common Lisp if the Common Lisp reader read it, and its position says so (`SourcePosition.IsCommonLisp`). There is
-no flag on the file, module or environment.
+Code keeps the old forms if its reader says so (`ILispReader.KeepsOldForms`, which only the Common Lisp reader does), and
+its position records it (`SourcePosition.KeepsOldForms`). There is no flag on the file, module or environment.
 
-| Code | Common Lisp? |
+| Code | Keeps the old forms? |
 |---|---|
 | In a file, after a top-level require of the module | yes |
 | A REPL or debugger entry read with that reader | yes |
 | Written by a template | as the template was written, wherever the macro is called |
 | Passed to a macro | as the caller wrote it |
+| Between the braces of `$` | as the string that holds it, whose position all of it has |
 | Built with `list` or `cons` | the list has no position; its quoted symbols have their own |
 
 `lispish.common-lisp` is read as Lispish and written in the new forms, so its expansions never need the exception.
 
 ### For step 9
 
-- Refuse `define`, `define-async`, `lambda`, `async-lambda` and `=>` only where the head symbol has a location and is not
-  Common Lisp.
-- Refuse a list of bindings at `BindingList.Of` only where the list has a location and is not Common Lisp. A list with no
+- Refuse `define`, `define-async`, `lambda`, `async-lambda` and `=>` only where the head symbol has a location and does
+  not keep the old forms.
+- Refuse a list of bindings at `BindingList.Of` only where the list has a location and does not keep them. A list with no
   position was built by code and is taken. Give `BindingList.Of` no other exception.
 - Keep the kernel `lambda` and `define`: Common Lisp code calls them, not macros of the module.
 - A host that requires the module in one `Parser.ParseAll` and evaluates a second text without the require gets the
