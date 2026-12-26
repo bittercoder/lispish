@@ -30,8 +30,10 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal), env);
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
+        var shape = MacroShape.Take(name, parameters, ref body, doc, env.TryLookup("declare", out _));
         env.Define(name.Name,
-            new MacroValue(name.Name, parameters, [..body], env) { DefinedAt = parameters.Position, Doc = doc });
+            new MacroValue(name.Name, parameters, [..body], env)
+                { DefinedAt = parameters.Position, Doc = doc, Shape = shape });
         evaluator.MacrosChanged();
         return Step.Value(name);
     }

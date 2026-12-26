@@ -1,21 +1,25 @@
 namespace Lispish;
 
 // Matches what is written against the parts of a native form, and says what is wrong with what does not fit.
-internal sealed class NativeShape(NativeForm form)
+internal sealed class NativeShape(string name, string signature, string? example, IReadOnlyList<FormPart> formParts)
 {
+    public NativeShape(NativeForm form) : this(form.Name, form.Signature, form.Example, form.Parts)
+    {
+    }
+
     public NativeWriting Match(List written, Environment scope)
     {
         var writing = new NativeWriting(null!, [], []) { Scope = scope };
-        var match = Match(written, written.Rest, form.Parts, PartMatcher.ForForm(form.Parts), form.Name, writing);
+        var match = Match(written, written.Rest, formParts, PartMatcher.ForForm(formParts), name, writing);
         return writing with { Match = match };
     }
 
     public EvalException UnknownClause(Symbol head, string meant) =>
-        new($"{form.Name}: unknown clause {head.Name}", head.Position)
+        new($"{name}: unknown clause {head.Name}", head.Position)
         {
             Explain = _ => new Diagnostic("Unknown clause")
             {
-                Primary = new Label(default, $"{form.Name} has no {head.Name} clause"),
+                Primary = new Label(default, $"{name} has no {head.Name} clause"),
                 Hint = Suggest.DidYouMean([meant]),
                 Fixes = FixEdits.Renames(head.Position, head.Name, [meant])
             }
@@ -60,7 +64,7 @@ internal sealed class NativeShape(NativeForm form)
 
             if (part.Placement == PartPlacement.Clause && !part.Repeats && seen.Contains(part))
                 throw Wrong(written, item, "Too many parts", $"there is more than one {part.Name} clause",
-                    $"{form.Name} takes one {part.Name} clause");
+                    $"{name} takes one {part.Name} clause");
 
             if (part.Positional && part.Role == PartRole.Code) Suspect(written, item, parts, writing);
             seen.Add(part);
@@ -116,22 +120,48 @@ internal sealed class NativeShape(NativeForm form)
             var clause = part.Placement == PartPlacement.Clause;
             var (matcher, _) = PartMatcher.ForGroup(part);
             return new NativeNode(part, item,
-                Match(list, clause ? list.Rest : list, inside, matcher, clause ? part.Name : $"the {part.Name}",
+                Match(list, clause ? list.Rest : list, inside, matcher, clause || part.Name.StartsWith('(') ? part.Name : $"the {part.Name}",
                     writing), -1);
         }
 
-        if (part.Role == PartRole.Binds)
+        if (part.Special == PartSpecial.Literal && !IsLiteral(part.Name, item))
+            throw Wrong(written, item, "Wrong part", $"expected {part.Name}, got {item.ToSyntax()}",
+                $"{part.Name} goes here");
+
+        if (part.Special == PartSpecial.NameList) Names(written, item, writing);
+        else if (part.Role == PartRole.Binds)
         {
-            if (item is not Symbol { Package: null } name)
+            if (item is not Symbol { Package: null } bound)
                 throw Wrong(written, item, "Wrong part", $"expected a name to bind, got {item.ToSyntax()}",
                     "this is not a name");
-            Evaluator.RequireBindable(name, writing.Scope);
+            Evaluator.RequireBindable(bound, writing.Scope);
         }
 
         if (part.Role != PartRole.Value) return new NativeNode(part, item, null, -1);
         var node = new NativeNode(part, item, null, writing.Values.Count);
         writing.Values.Add(node);
         return node;
+    }
+
+    private static bool IsLiteral(string word, SExprBase item) => item switch
+    {
+        Symbol symbol => symbol.Name == word,
+        KeywordValue keyword => word[0] == ':' && word.AsSpan(1).SequenceEqual(keyword.Name),
+        _ => false
+    };
+
+    // A name, or a list of them, which may take a list apart, as the parameters of a function are written.
+    private void Names(List written, SExprBase item, NativeWriting writing)
+    {
+        if (item is Symbol { Package: null } bound)
+        {
+            if (bound.Name is not ['&', ..]) Evaluator.RequireBindable(bound, writing.Scope);
+        }
+        else if (item is List list)
+            foreach (var each in list) Names(list, each, writing);
+        else
+            throw Wrong(written, item, "Wrong part", $"expected a name to bind, got {item.ToSyntax()}",
+                "this is not a name");
     }
 
     // A call of a name that is nearly a clause's, and is written nowhere else in the form, so is not bound in it. It is
@@ -164,16 +194,18 @@ internal sealed class NativeShape(NativeForm form)
             _ => part.Parts is null ? part.Name : Written(part)
         };
 
-    private static string Written(FormPart group) => NativeSignature.Render(group with { Optional = false });
+    // A macro's group is named as it is written.
+    private static string Written(FormPart group) =>
+        group.Name.StartsWith('(') ? group.Name : NativeSignature.Render(group with { Optional = false });
 
     private EvalException UnknownOption(List written, KeywordValue unknown, IReadOnlyList<FormPart> parts)
     {
         var at = unknown.Position.IsKnown ? unknown.Position : written.Position;
         var word = unknown.ToSyntax();
         var options = parts.Where(p => p.Placement == PartPlacement.Option).Select(p => p.Name).ToList();
-        return new EvalException($"{form.Name}: unknown option {word}", at)
+        return new EvalException($"{name}: unknown option {word}", at)
         {
-            Explain = _ => Evaluator.UnknownOption(form.Name, word, options, at)
+            Explain = _ => Evaluator.UnknownOption(name, word, options, at)
         };
     }
 
@@ -181,10 +213,10 @@ internal sealed class NativeShape(NativeForm form)
     private EvalException Wrong(List written, SExprBase? at, string title, string message, string label)
     {
         var position = at is { Position.IsKnown: true } ? at.Position : written.Position;
-        return new EvalException($"{form.Name}: {message}", position)
+        return new EvalException($"{name}: {message}", position)
         {
-            Explain = _ => Evaluator.WrittenAs(title, form.Name, form.Signature,
-                new Label(default, label), $"For example: {form.Example}")
+            Explain = _ => Evaluator.WrittenAs(title, name, signature,
+                new Label(default, label), example is null ? null : $"For example: {example}")
         };
     }
 }

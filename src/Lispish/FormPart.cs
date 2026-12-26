@@ -68,7 +68,10 @@ internal enum PartSpecial
     TypeName,
 
     /// Data in which nothing is a name in scope.
-    Quoted
+    Quoted,
+
+    /// A keyword or a word that is written as the part's name is, as a macro's shape may ask for.
+    Literal
 }
 
 // How a part is found among what is written.
@@ -107,6 +110,9 @@ public sealed record FormPart(string Name)
     public PartRole Role { get; init; }
 
     internal PartSpecial Special { get; init; }
+
+    // What a signature calls it where that is not its name, as for what is written after a macro's option.
+    internal string? Shown { get; init; }
 
     /// <summary>
     /// Whether it is the body of the form, which editors and the formatter indent under it, with what is written before

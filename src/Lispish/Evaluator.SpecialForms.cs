@@ -82,8 +82,8 @@ public sealed partial class Evaluator
             ? null
             : Shapes.GetValue(this, static form => new FormShape(form._parts!, form.SignatureParts, form.Layout)
             {
-                // A host's signature is checked against its parts when the form is defined.
-                OneParameterPerPart = form.FromHost
+                // A host's signature is checked against its parts when the form is defined, and a macro's is made from them.
+                OneParameterPerPart = form.ByPartsOnly
             });
 
         /// <summary>
@@ -91,6 +91,15 @@ public sealed partial class Evaluator
         /// name means, and the language's tools don't know it by name.
         /// </summary>
         internal bool FromHost => Native is not null;
+
+        /// <summary>Whether it is what a macro declares of how it is written, rather than a form.</summary>
+        internal bool FromMacro { get; init; }
+
+        /// <summary>
+        /// Whether only its parts say anything of it, so that tools know nothing of it by its name, as for a host's form
+        /// and a macro.
+        /// </summary>
+        internal bool ByPartsOnly => FromHost || FromMacro;
 
         /// <summary>How its arguments are broken over lines.</summary>
         internal FormLayout Layout { get; init; }
@@ -139,7 +148,7 @@ public sealed partial class Evaluator
         /// Whether its parts say something of names: that it binds or defines some, or that some of what is written in
         /// it is not code. Editing help walks such a form by its parts.
         /// </summary>
-        internal bool Scopes => _scopes || FromHost;
+        internal bool Scopes => _scopes || ByPartsOnly;
 
         private static bool SaysOfNames(FormPart part) =>
             part.Role == PartRole.Binds || part.Special is PartSpecial.Quoted or PartSpecial.Template

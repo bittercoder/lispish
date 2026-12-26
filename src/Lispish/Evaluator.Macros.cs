@@ -17,6 +17,9 @@ public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SEx
     /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>
     public string? Doc { get; init; }
 
+    /// <summary>How a call of it is written, where it declares that; null if not.</summary>
+    internal Evaluator.SpecialForm? Shape { get; init; }
+
     /// <summary>Where its parameters were written.</summary>
     internal SourcePosition DefinedAt { get; init; }
 
@@ -216,6 +219,9 @@ public sealed partial class Evaluator
         if (PerEvaluator<List, Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))
             return known.Code;
+
+        // Once for each call that is expanded, so it costs nothing where the expansion is what is run.
+        if (macro.Shape is { } shape) MacroShape.Check(shape, call, env);
 
         var scope = new Environment(macro.Environment) { Frame = Frame.Call, Expanding = (macro, call) };
         try
