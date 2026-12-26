@@ -23,7 +23,7 @@ modules. Releases after 0.4.0 can use libraries.
 ## Making a library
 
 A library is a .NET class library with no C# in it. Keep each module in the folder that its name spells: `acme.strings`
-is `acme/strings.lsp`.
+is `acme/strings.lsp`. Its modules are [named after the package](#naming-modules).
 
 ```lisp no-run
 ; acme/strings.lsp
@@ -73,22 +73,31 @@ versions:
 </ItemGroup>
 ```
 
+## Naming modules
+
+A package's modules are named after its id, in lower case. `Acme.Strings` can hold `acme.strings`, in
+`acme/strings.lsp`, and modules under it such as `acme.strings.words`, in `acme/strings/words.lsp`. Names that start
+`lispish.` are reserved.
+
+Loading a package that has any other module is an error that says what to rename, and so is restoring it. To find out
+before you pack, run `lispish check` in the folder of the `.csproj`. It warns about each file that the package would
+hold under another name, if the `.csproj` embeds the files as the one above does.
+
 ## What a module sees
 
 A module of a package is apart from the program. It sees the language, its own package and the packages that its package
 depends on. It can't see names that the program defines, or files on disk.
 
 - Name other packages as `PackageReference` items in the `.csproj`. The `(package ...)` form is an error in a library.
-- `(require "helper.lsp")` reads a file from the same package.
+- `(require "helper.lsp")` reads a file from the same folder of the package.
+- A `require` that a macro of the library writes means what it means in the library. A module or path that the caller
+  passes to the macro is found from the caller's file.
 - `load` is an error in a library, because what it defines would be global.
 
 The project can require only the packages that it lists. To require a module of a dependency, list that package too.
 
 A file of the program comes before a package module of the same name. Two listed packages can't have a module of one
-name.
-
-Start your module names with a prefix of your own, such as `acme.`. Names that start `lispish.` are reserved, and a
-package that uses one is refused.
+name. That can only happen when one id starts with the other, as with `Acme` and `Acme.Strings`.
 
 ## Adding C#
 
@@ -114,12 +123,15 @@ public sealed class Shouting : ILispishExtension
 }
 ```
 
-A project that lists the package gets the extension, and so does one that lists a package which depends on it. The
-function is then available to the whole program, without a `require`. The class needs a public constructor with no
-parameters.
+A project gets the extensions of the packages that it references: those it lists, and those that they depend on. A
+library that wraps another's functions works without its users listing that one. A package outside the project's
+dependencies adds nothing.
 
-List the names that the extension adds after the class, for editors, which don't run it. The extension can't add names
-that start `lispish.`.
+An extension's functions are available to the whole program, without a `require`. The class needs a public constructor
+with no parameters.
+
+List the names that the extension adds after the class, for editors, which don't run it. Neither those names nor the
+extension's own `Name` can start `lispish.`.
 
 ## Errors and editors
 

@@ -10,6 +10,9 @@
   [Libraries in packages](https://bittercoder.github.io/lispish/libraries.html).
 - A library can carry a C# extension, named with `[assembly: LispishExtension(typeof(...))]` from
   `lispish.abstractions`. The attribute can list the names that the extension adds, for editors.
+- A package's modules are named after its id in lower case (`Acme.Strings` holds `acme.strings` and what is under it),
+  and names that start `lispish.` stay reserved. `lispish restore` and loading refuse a package that does otherwise, and
+  `lispish check` in a library's folder warns before it is packed.
 
 ### Changed
 
