@@ -29,7 +29,7 @@ internal static partial class CSharpFile
             if (node is LiteralExpressionSyntax plain && plain.IsKind(SyntaxKind.StringLiteralExpression)
                 && literal.Code != plain.Token.ValueText)
             {
-                notes.Add(new Note(plain.SpanStart, "a literal that the tool decodes wrongly, so it is left"));
+                notes.Add(new Note(plain.SpanStart, NoteKind.LeftLiteral, "a literal that the tool decodes wrongly, so it is left"));
                 continue;
             }
 
@@ -43,37 +43,31 @@ internal static partial class CSharpFile
         Embedded literal, int at, Options options, bool commonLisp, List<Edit> edits, List<Note> notes)
     {
         var code = literal.Code;
-        var looksOld = LooksOld().IsMatch(code);
+        var looksOld = Detection.LooksOld(code);
         if (!StartsAsCode().IsMatch(code))
         {
-            if (looksOld) notes.Add(new Note(at, "a literal mentions the old syntax but is not code; left"));
+            if (looksOld) notes.Add(new Note(at, NoteKind.NotCode, "a literal mentions the old syntax but is not code; left"));
             return;
         }
 
         var before = edits.Count;
         var inner = new List<Note>();
-        commonLisp |= CommonLisp().IsMatch(code);
-        var comma = false;
-        bool Accept(FileRewrite rewritten)
-        {
-            comma = !code.Contains('`') && rewritten.Edits.Count > 0
-                                        && rewritten.Edits.All(e => e.Category == Category.Unquote);
-            return !comma;
-        }
-
-        var read = literal.Rewrite(options, commonLisp, edits, inner, Accept);
-        if (!read && UnfinishedOldForm().IsMatch(code))
+        commonLisp |= Detection.LooksCommonLisp(code);
+        var read = literal.Rewrite(options, commonLisp, edits, inner);
+        if (!read && Detection.LooksUnfinished(code))
         {
             inner.Clear();
-            read = literal.Rewrite(options, commonLisp, edits, inner, Accept, partial: true);
-            if (edits.Count > before) notes.Add(new Note(at, "unfinished code was rewritten: check it"));
+            read = literal.Rewrite(options, commonLisp, edits, inner, partial: true);
+            if (edits.Count > before)
+                notes.Add(new Note(at, NoteKind.UnfinishedLiteral, "unfinished code was rewritten: check it"));
         }
+
         if (edits.Count > before) notes.AddRange(inner);
-        else if (comma || inner.Any(n => n.Message.Contains("not written out"))
+        else if (inner.Any(n => n.Kind is NoteKind.NotWrittenOut or NoteKind.BareComma)
                  || looksOld && !(read && commonLisp && inner.Count == 0))
         {
-            var why = inner.Count > 0 ? inner[0].Message : read ? "nothing to rewrite" : "a comma without a backquote";
-            notes.Add(new Note(at, $"a literal seems to have the old syntax and is left: {why}"));
+            var why = inner.Count > 0 ? inner[0].Message : "nothing to rewrite";
+            notes.Add(new Note(at, NoteKind.LeftLiteral, $"a literal seems to have the old syntax and is left: {why}"));
         }
     }
 
@@ -201,13 +195,4 @@ internal static partial class CSharpFile
 
     [GeneratedRegex(@"\A\s*(;[^\n]*\n\s*)*(\(|'[(#]|`|#\(|#\\)")]
     private static partial Regex StartsAsCode();
-
-    [GeneratedRegex(@"\((define|define-async|lambda|async-lambda|=>)[\s)]|\((let|when-let|if-let|doseq|dotimes|using) \(|\((defmacro|defrecord) [^\s()]+ \(|#\(|#\\\S")]
-    private static partial Regex LooksOld();
-
-    [GeneratedRegex(@"\A\s*\(.*?(?<=\()(define|define-async|lambda|async-lambda|let|when-let|if-let|doseq|dotimes|using|defmacro|defrecord) |\A\((define|define-async|lambda|async-lambda|let|when-let|if-let|doseq|dotimes|using|defmacro|defrecord) ", RegexOptions.Singleline)]
-    private static partial Regex UnfinishedOldForm();
-
-    [GeneratedRegex(@"\((defun|defparameter|defvar|setf|defstruct) ")]
-    private static partial Regex CommonLisp();
 }

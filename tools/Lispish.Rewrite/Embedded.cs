@@ -29,8 +29,7 @@ internal sealed class Embedded
         foreach (var c in name) Add(c, start, end);
     }
 
-    public bool Rewrite(Options options, bool commonLisp, List<Edit> edits, List<Note> notes,
-        Func<FileRewrite, bool>? accept = null, bool partial = false)
+    public bool Rewrite(Options options, bool commonLisp, List<Edit> edits, List<Note> notes, bool partial = false)
     {
         var code = Code;
         FileRewrite rewritten;
@@ -40,15 +39,14 @@ internal sealed class Embedded
         }
         catch (ReadException e)
         {
-            Report(notes, e.Offset, $"not read ({e.Message})");
+            Report(notes, e.Offset, NoteKind.Unreadable, $"not read ({e.Message})");
             return false;
         }
 
-        if (accept is not null && !accept(rewritten)) return false;
-        foreach (var note in rewritten.Notes) Report(notes, note.Offset, note.Message);
+        foreach (var note in rewritten.Notes) Report(notes, note.Offset, note.Kind, note.Message);
         if (rewritten.Edits.Any(e => SplitsHole(e.Start) || SplitsHole(e.End)))
         {
-            Report(notes, 0, "an edit would fall inside a hole");
+            Report(notes, 0, NoteKind.Hole, "an edit would fall inside a hole");
             return false;
         }
 
@@ -56,7 +54,8 @@ internal sealed class Embedded
         return true;
     }
 
-    public void Report(List<Note> notes, int offset, string message) => notes.Add(new Note(Start(offset), message));
+    private void Report(List<Note> notes, int offset, NoteKind kind, string message) =>
+        notes.Add(new Note(Start(offset), kind, message));
 
     private bool SplitsHole(int at) => _holes.Any(h => h.Start < at && at < h.End);
 

@@ -28,29 +28,33 @@ internal enum Slot
 }
 
 // Slot is at the argument At, and at every one after it if Repeats. An At below zero counts from the end.
-internal sealed record FormRule(Slot Slot, int At, bool Repeats = false, string? NewName = null);
+// CommonLispKeeps is for the forms that lispish.common-lisp redefines, which go on taking lists where it is required.
+internal sealed record FormRule(Slot Slot, int At, bool Repeats = false, string? NewName = null, bool CommonLispKeeps = false);
 
 internal static class Forms
 {
+    public static readonly IReadOnlySet<string> OldNames =
+        new HashSet<string> { "define", "define-async", "lambda", "async-lambda", "=>" };
+
     // Where each form binds names. define, define-async and => are rewritten on their own; forms that are not here are
     // code all through.
     public static readonly IReadOnlyDictionary<string, FormRule> Table = new Dictionary<string, FormRule>
     {
-        ["lambda"] = new(Slot.Parameters, 1, NewName: "fn"),
+        ["lambda"] = new(Slot.Parameters, 1, NewName: "fn", CommonLispKeeps: true),
         ["async-lambda"] = new(Slot.Parameters, 1, NewName: "fn-async"),
         ["fn"] = new(Slot.Parameters, 1),
         ["fn-async"] = new(Slot.Parameters, 1),
         ["defmacro"] = new(Slot.MacroParameters, 2),
         ["defpattern"] = new(Slot.Parameters, 2),
         ["defgeneric"] = new(Slot.Parameters, 2),
-        ["defmethod"] = new(Slot.Parameters, 2),
+        ["defmethod"] = new(Slot.Parameters, 2, CommonLispKeeps: true),
 
-        ["let"] = new(Slot.Bindings, 1),
+        ["let"] = new(Slot.Bindings, 1, CommonLispKeeps: true),
         ["when-let"] = new(Slot.Bindings, 1),
         ["if-let"] = new(Slot.Bindings, 1),
         ["doseq"] = new(Slot.Bindings, 1),
         ["doseq-chan"] = new(Slot.Bindings, 1),
-        ["dotimes"] = new(Slot.Bindings, 1),
+        ["dotimes"] = new(Slot.Bindings, 1, CommonLispKeeps: true),
         ["using"] = new(Slot.Bindings, 1),
         // Forms of the tests' own extensions.
         ["for-range"] = new(Slot.Bindings, 1),
@@ -58,7 +62,7 @@ internal static class Forms
 
         ["defrecord"] = new(Slot.Fields, 2),
         ["defexception"] = new(Slot.Fields, -1),
-        ["defclass"] = new(Slot.Member, 2, Repeats: true),
+        ["defclass"] = new(Slot.Member, 2, Repeats: true, CommonLispKeeps: true),
         ["definterface"] = new(Slot.Member, 2, Repeats: true),
         ["reify"] = new(Slot.Member, 1, Repeats: true),
         ["defunion"] = new(Slot.UnionPart, 2, Repeats: true),
@@ -73,4 +77,9 @@ internal static class Forms
         ["case"] = new(Slot.CaseClauses, 2),
         ["declare"] = new(Slot.Shape, 1, Repeats: true),
     };
+    // The heads that say a form may be written the old way. Not those of forms whose own shape stays as it was.
+    public static IEnumerable<string> OldHeads => OldNames.Concat(Table
+        .Where(form => form.Value.Slot is not (Slot.MatchClauses or Slot.CaseClauses or Slot.Shape)
+                       && form.Key is not ("fn" or "fn-async"))
+        .Select(form => form.Key));
 }

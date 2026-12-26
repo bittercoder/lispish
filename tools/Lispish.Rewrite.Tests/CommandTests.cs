@@ -30,6 +30,7 @@ public sealed class CommandTests : IDisposable
         var page = File("docs/b.md", "```lisp\n(define x 1)\n```\n");
         var code = File("c.cs", "var x = \"(define x 1)\";\n");
         var built = File("bin/d.lsp", "(define x 1)");
+        var elsewhere = File("worktrees/e.lsp", "(define x 1)");
 
         var (exit, output) = Run("rewrite", _folder);
 
@@ -38,6 +39,7 @@ public sealed class CommandTests : IDisposable
         Assert.Equal("```lisp\n(def x 1)\n```\n", System.IO.File.ReadAllText(page));
         Assert.Equal("var x = \"(def x 1)\";\n", System.IO.File.ReadAllText(code));
         Assert.Equal("(define x 1)", System.IO.File.ReadAllText(built));
+        Assert.Equal("(define x 1)", System.IO.File.ReadAllText(elsewhere));
         Assert.Contains("a.lsp: defs 2", output);
         Assert.Contains("a.lsp:2: old form in quoted data", output);
     }
@@ -50,6 +52,15 @@ public sealed class CommandTests : IDisposable
         var lsp = File("a.lsp", "(define x #(1))");
         Run("rewrite", option, value, lsp);
         Assert.Equal(after, System.IO.File.ReadAllText(lsp));
+    }
+
+    [Fact]
+    public void CountsTheUnsurePlacesByKind()
+    {
+        File("a.lsp", "(f a, b) (map lambda xs) (map define xs)");
+        var (_, output) = Run("rewrite", _folder);
+        Assert.Contains("2 an old name used other than to call it", output);
+        Assert.Contains("1 a comma outside a backquote", output);
     }
 
     [Fact]

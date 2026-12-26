@@ -9,7 +9,7 @@ internal static class Command
         + "  categories: defs, params, bindings, vectors, unquote, chars";
 
     private static readonly string[] Extensions = [".lsp", ".md", ".cs"];
-    private static readonly string[] Skipped = ["bin", "obj", "node_modules", ".git"];
+    private static readonly string[] Skipped = ["bin", "obj", "node_modules", ".git", "worktrees"];
 
     private sealed class Misuse(string message) : Exception(message);
 
@@ -77,7 +77,7 @@ internal static class Command
     {
         var files = request.Paths.SelectMany(Files).ToList();
         var totals = new SortedDictionary<Category, int>();
-        var unsure = new Dictionary<string, int>();
+        var unsure = new Dictionary<NoteKind, int>();
         var changed = 0;
         foreach (var path in files)
         {
@@ -101,8 +101,7 @@ internal static class Command
             foreach (var note in result.Notes)
             {
                 output.WriteLine($"  {path}:{lines.At(note.Offset).Line}: {note.Message}");
-                var kind = Kind(note.Message);
-                unsure[kind] = unsure.GetValueOrDefault(kind) + 1;
+                unsure[note.Kind] = unsure.GetValueOrDefault(note.Kind) + 1;
             }
         }
 
@@ -111,17 +110,36 @@ internal static class Command
         output.WriteLine($"edits: {string.Join(", ", totals.Select(c => $"{Name(c.Key)} {c.Value}"))}");
         output.WriteLine($"unsure: {unsure.Values.Sum()}");
         foreach (var (kind, count) in unsure.OrderByDescending(u => u.Value))
-            output.WriteLine($"  {count} {kind}");
+            output.WriteLine($"  {count} {Label(kind)}");
     }
 
     private static string Name(Category category) => category.ToString().ToLowerInvariant();
 
-    // The message without the names and code that are particular to the place.
-    private static string Kind(string message) =>
-        message.EndsWith("takes Common Lisp input, whose shapes are not converted", StringComparison.Ordinal)
-            ? "a macro takes Common Lisp input, whose shapes are not converted"
-            : message.StartsWith("inline code", StringComparison.Ordinal) ? "inline code has the old syntax"
-            : message.Split(" (")[0];
+    private static string Label(NoteKind kind) => kind switch
+    {
+        NoteKind.Comment => "a comment has the old syntax",
+        NoteKind.String => "a string has the old syntax",
+        NoteKind.InlineCode => "inline code has the old syntax",
+        NoteKind.OtherBlock => "a block that is not rewritten has the old syntax",
+        NoteKind.ReplOutput => "repl output has the old syntax",
+        NoteKind.NotCode => "a literal mentions the old syntax but is not code",
+        NoteKind.LeftLiteral => "a literal seems to have the old syntax and is left",
+        NoteKind.UnfinishedLiteral => "unfinished code was rewritten",
+        NoteKind.Unreadable => "not read",
+        NoteKind.Hole => "an edit would fall inside a hole",
+        NoteKind.NotWrittenOut => "a name, parameter list or bindings not written out",
+        NoteKind.BareComma => "a comma outside a backquote",
+        NoteKind.CommonLispBindings => "bindings start with a list, as Common Lisp's do",
+        NoteKind.CommonLispInput => "a macro takes Common Lisp input, whose shapes are not converted",
+        NoteKind.CommonLispCheck => "check what is run in Common Lisp mode",
+        NoteKind.MacroShape => "a macro shape describes a binding list",
+        NoteKind.QuotedData => "an old form in quoted data",
+        NoteKind.OldName => "an old name used other than to call it",
+        NoteKind.NewName => "a new name used as an ordinary one",
+        NoteKind.NewReaderSyntax => "there is already new reader syntax",
+        NoteKind.NotAFunction => "define-async of what is not a function",
+        _ => kind.ToString()
+    };
 
     private static FileRewrite Rewrite(string path, string kind, string text, Options options)
     {
@@ -141,7 +159,7 @@ internal static class Command
                         {
                             Notes =
                             [
-                                .. result.Notes.Append(new Note(mention,
+                                .. result.Notes.Append(new Note(mention, NoteKind.CommonLispCheck,
                                         "the file uses Common Lisp mode: check the literals that are run in it"))
                                     .OrderBy(n => n.Offset)
                             ]
@@ -152,7 +170,7 @@ internal static class Command
         }
         catch (ReadException e)
         {
-            return new FileRewrite(text, [], [new Note(e.Offset, $"not read ({e.Message})")]);
+            return new FileRewrite(text, [], [new Note(e.Offset, NoteKind.Unreadable, $"not read ({e.Message})")]);
         }
     }
 }

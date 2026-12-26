@@ -2,11 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace Lispish.Rewrite;
 
-internal sealed record Note(int Offset, string Message);
-
 internal sealed partial class Rewriter
 {
-    internal static readonly HashSet<string> OldNames = ["define", "define-async", "lambda", "async-lambda", "=>"];
     private static readonly HashSet<string> NewNames = ["def", "defn", "defn-async", "fn", "fn-async"];
     private static readonly HashSet<string> TakesCode = ["eval", "macroexpand", "macroexpand-1", "macroexpand-all", "awaits?"];
 
@@ -28,7 +25,7 @@ internal sealed partial class Rewriter
         var rewriter = new Rewriter(code, comments, options ?? Options.All, commonLisp || nodes.Any(RequiresCommonLisp));
         foreach (var node in nodes)
         {
-            if (!rewriter._commonLisp) rewriter.ReaderSyntax(node);
+            if (!rewriter._commonLisp) rewriter.ReaderSyntax(node, quasiquotes: 0);
             rewriter.Walk(node);
         }
 
@@ -56,18 +53,18 @@ internal sealed partial class Rewriter
 
     private void Name(Node node, string name)
     {
-        if (OldNames.Contains(name)) Unsure(node, $"{name} is an old name, used other than to call it");
-        if (NewNames.Contains(name)) Unsure(node, $"{name} is a new name, used here as an ordinary one");
+        if (Forms.OldNames.Contains(name)) Unsure(node, NoteKind.OldName, $"{name} is an old name, used other than to call it");
+        if (NewNames.Contains(name)) Unsure(node, NoteKind.NewName, $"{name} is a new name, used here as an ordinary one");
         if (!_commonLisp && (name[0] is '~' or '@' or '\\' || ArraySuffix().Replace(name, "").AsSpan().ContainsAny('[', ']')))
-            Unsure(node, "there is already [ ], ~, @ or \\ here, which now means something: check it");
+            Unsure(node, NoteKind.NewReaderSyntax, "there is already [ ], ~, @ or \\ here, which now means something: check it");
     }
 
     // Quoted data is left as it is written, as it need not be code.
     private void Data(Node node, bool reported = false)
     {
-        if (!reported && (LooksLikeOldForm(node) || node.Word is { } word && OldNames.Contains(word)))
+        if (!reported && (LooksLikeOldForm(node) || node.Word is { } word && Forms.OldNames.Contains(word)))
         {
-            Unsure(node, "old form in quoted data, left as it is");
+            Unsure(node, NoteKind.QuotedData, "old form in quoted data, left as it is");
             reported = true;
         }
 
@@ -78,12 +75,9 @@ internal sealed partial class Rewriter
     }
 
     private static bool LooksLikeOldForm(Node node) =>
-        node.Head?.Word is { } word
-        && (OldNames.Contains(word)
-            || Forms.Table.TryGetValue(word, out var rule)
-            && rule.Slot is Slot.Parameters or Slot.MacroParameters or Slot.Bindings or Slot.Fields);
+        node.Head?.Word is { } word && Forms.OldHeads.Contains(word);
 
-    private void ReaderSyntax(Node node)
+    private void ReaderSyntax(Node node, int quasiquotes)
     {
         switch (node.Kind)
         {
@@ -93,12 +87,21 @@ internal sealed partial class Rewriter
             case NodeKind.Character:
                 Add(node.Start, node.Start + 1, Category.Chars, "");
                 break;
+            case NodeKind.Prefix when node.Text == "`":
+                quasiquotes++;
+                break;
             case NodeKind.Prefix when node.Text is "," or ",@":
-                Add(node.Start, node.Start + node.Text.Length, Category.Unquote, "~" + node.Text[1..]);
+                if (quasiquotes > 0) Add(node.Start, node.Start + node.Text.Length, Category.Unquote, "~" + node.Text[1..]);
+                else if (_options.Has(Category.Unquote))
+                    Unsure(node, NoteKind.BareComma, "a comma outside a backquote is left as it is");
+                quasiquotes--;
+                break;
+            case NodeKind.List when node.Head?.Word == "quasiquote":
+                quasiquotes++;
                 break;
         }
 
-        foreach (var child in node.Children) ReaderSyntax(child);
+        foreach (var child in node.Children) ReaderSyntax(child, quasiquotes);
     }
 
     private void Form(Node node, string word)
@@ -126,7 +129,8 @@ internal sealed partial class Rewriter
             Arrow(node, prefix);
             from = 2;
         }
-        else if (Forms.Table.TryGetValue(name, out var rule) && (!_commonLisp || name == "async-lambda"))
+        else if (Forms.Table.TryGetValue(name, out var rule)
+                 && !(_commonLisp && rule.CommonLispKeeps && prefix.Length == 0))
         {
             if (rule.NewName is not null) Rename(node.Head!, prefix + rule.NewName);
             Apply(rule, node);
@@ -307,7 +311,7 @@ internal sealed partial class Rewriter
     private void Shape(Node node)
     {
         if (node.Head?.Word == "shape" && node.Children.Any(c => c.Head?.Kind == NodeKind.List))
-            Unsure(node, "a macro shape describes a binding list, which is not rewritten");
+            Unsure(node, NoteKind.MacroShape, "a macro shape describes a binding list, which is not rewritten");
 
         if (Keyword(node) == ":example")
             foreach (var part in node.Children.Skip(1))
@@ -319,11 +323,11 @@ internal sealed partial class Rewriter
 
     private void Bindings(Node node)
     {
-        if (node.Kind != NodeKind.List) Unsure(node, "bindings that are not written out");
+        if (node.Kind != NodeKind.List) Unsure(node, NoteKind.NotWrittenOut, "bindings that are not written out");
         else
         {
             if (node.Children is [{ Kind: NodeKind.List }, ..])
-                Unsure(node, "the bindings start with a list, as Common Lisp's do");
+                Unsure(node, NoteKind.CommonLispBindings, "the bindings start with a list, as Common Lisp's do");
             Bracket(node, Category.Bindings);
         }
 
@@ -335,13 +339,13 @@ internal sealed partial class Rewriter
         var target = node.Children[1];
         var function = target.Kind == NodeKind.List && target.Children.Count > 0;
         var newName = name == "define-async" ? "defn-async" : function ? "defn" : "def";
-        if (name == "define-async" && !function) Unsure(node, "define-async of what is not a function");
+        if (name == "define-async" && !function) Unsure(node, NoteKind.NotAFunction, "define-async of what is not a function");
         Rename(node.Head!, prefix + newName);
         if (function) Signature(node, target);
         else
         {
             if (target.Kind != NodeKind.Atom && target.Prefix != ",")
-                Unsure(target, "what is defined is not written out");
+                Unsure(target, NoteKind.NotWrittenOut, "what is defined is not written out");
             Walk(target);
         }
     }
@@ -351,7 +355,7 @@ internal sealed partial class Rewriter
     {
         var name = signature.Children[0];
         var parameters = signature.Children.Skip(1).ToList();
-        if (name.Kind == NodeKind.List) Unsure(name, "what is defined is not written out");
+        if (name.Kind == NodeKind.List) Unsure(name, NoteKind.NotWrittenOut, "what is defined is not written out");
         var close = signature.Closed ? signature.End - 1 : signature.End;
         var first = parameters.Count > 0 ? parameters[0].Start : close;
         Walk(name);
@@ -412,7 +416,7 @@ internal sealed partial class Rewriter
     {
         if (node.Kind != NodeKind.List)
         {
-            Unsure(node, "a parameter list that is not written out");
+            Unsure(node, NoteKind.NotWrittenOut, "a parameter list that is not written out");
             Walk(node);
             return;
         }
@@ -436,16 +440,16 @@ internal sealed partial class Rewriter
         }
     }
 
-    private void Unsure(Node node, string message) => _notes.Add(new Note(node.Start, message));
+    private void Unsure(Node node, NoteKind kind, string message) => _notes.Add(new Note(node.Start, kind, message));
 
     private void ReportProse(IReadOnlyList<Node> nodes)
     {
         foreach (var comment in _comments)
-            if (OldSyntax().IsMatch(_code.AsSpan(comment.Start, comment.End - comment.Start)))
-                _notes.Add(new Note(comment.Start, "a comment has the old syntax"));
+            if (Detection.HasOldSyntax(_code.AsSpan(comment.Start, comment.End - comment.Start)))
+                _notes.Add(new Note(comment.Start, NoteKind.Comment, "a comment has the old syntax"));
         foreach (var node in nodes.SelectMany(Descendants))
-            if (node.Kind == NodeKind.String && OldSyntax().IsMatch(node.Text))
-                Unsure(node, "a string has the old syntax");
+            if (node.Kind == NodeKind.String && Detection.HasOldSyntax(node.Text))
+                Unsure(node, NoteKind.String, "a string has the old syntax");
     }
 
     private static IEnumerable<Node> Descendants(Node node) => node.Children.SelectMany(Descendants).Prepend(node);
@@ -455,14 +459,11 @@ internal sealed partial class Rewriter
         if (!nodes.Any(n => n.Head?.Word == "module" && n.Children.ElementAtOrDefault(1)?.Text == "lispish.common-lisp"))
             return;
         foreach (var macro in nodes.Where(n => n.Head?.Word == "defmacro" && n.Children.Count > 1))
-            Unsure(macro, $"{macro.Children[1].Text} takes Common Lisp input, whose shapes are not converted");
+            Unsure(macro, NoteKind.CommonLispInput, $"{macro.Children[1].Text} takes Common Lisp input, whose shapes are not converted");
     }
 
     [GeneratedRegex(@"\[,*\]")]
     private static partial Regex ArraySuffix();
-
-    [GeneratedRegex(@"\((define|define-async|lambda|async-lambda|=>|let|when-let|if-let|doseq|dotimes|using|defmacro|defrecord)(?=[\s)])|#\(|#\\\S|,@")]
-    internal static partial Regex OldSyntax();
 
     // What to put around a parameter list that is being written anew.
     private (string, string) Brackets() => _options.Has(Category.Params) ? ("[", "]") : ("(", ")");

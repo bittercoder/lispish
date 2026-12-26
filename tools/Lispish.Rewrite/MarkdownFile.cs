@@ -18,11 +18,11 @@ internal static partial class MarkdownFile
         foreach (var block in blocks)
         {
             var before = edits.Count;
-            var isCommonLisp = commonLisp || CommonLisp().IsMatch(TextOf(text, block));
+            var isCommonLisp = commonLisp || Detection.LooksCommonLisp(TextOf(text, block));
             Rewrite(text, block, options, isCommonLisp, edits, notes);
             if (usesCommonLisp && !isCommonLisp && edits.Count > before
                 && !TextOf(text, block).Contains("lispish.common-lisp", StringComparison.Ordinal))
-                notes.Add(new Note(StartOf(block), "rewritten, on a page that uses Common Lisp mode: check this block"));
+                notes.Add(new Note(StartOf(block), NoteKind.CommonLispCheck, "rewritten, on a page that uses Common Lisp mode: check this block"));
         }
 
         ReportSpans(prose, notes);
@@ -111,8 +111,8 @@ internal static partial class MarkdownFile
                 notes.AddRange(rewritten.Notes.Select(n => n with { Offset = n.Offset + offset }));
                 break;
             default:
-                foreach (var line in block.Lines.Where(l => OldSyntax(text[l.Start..l.End])))
-                    notes.Add(new Note(line.Start,
+                foreach (var line in block.Lines.Where(l => Detection.HasOldSyntax(text.AsSpan(l.Start, l.End - l.Start))))
+                    notes.Add(new Note(line.Start, NoteKind.OtherBlock,
                         $"a {(block.Info.Length > 0 ? block.Info : "plain")} block has the old syntax; left"));
                 break;
         }
@@ -137,7 +137,7 @@ internal static partial class MarkdownFile
             var at = written.IndexOf(prompt, StringComparison.Ordinal);
             if (at < 0)
             {
-                if (OldSyntax(written)) notes.Add(new Note(line.Start, "repl output has the old syntax; left"));
+                if (Detection.HasOldSyntax(written)) notes.Add(new Note(line.Start, NoteKind.ReplOutput, "repl output has the old syntax; left"));
                 continue;
             }
 
@@ -182,15 +182,13 @@ internal static partial class MarkdownFile
         List<Edit> edits, List<Note> notes) =>
         Join(text, block, lines, skip).Rewrite(options, commonLisp, edits, notes);
 
-    private static bool OldSyntax(string text) => Rewriter.OldSyntax().IsMatch(text);
-
     private static void ReportSpans(string prose, List<Note> notes)
     {
         foreach (Match span in CodeSpan().Matches(prose))
         {
             var code = span.Groups["code"].Value;
-            if (OldSyntax(code) || Rewriter.OldNames.Contains(code))
-                notes.Add(new Note(span.Index, $"inline code has the old syntax: `{code.ReplaceLineEndings(" ")}`"));
+            if (Detection.HasOldSyntax(code) || Forms.OldNames.Contains(code))
+                notes.Add(new Note(span.Index, NoteKind.InlineCode, $"inline code has the old syntax: `{code.ReplaceLineEndings(" ")}`"));
         }
     }
 
@@ -199,7 +197,4 @@ internal static partial class MarkdownFile
 
     [GeneratedRegex(@"(?<!`)(?<ticks>`+)(?!`)(?<code>(?:(?!\k<ticks>)(?!\n[ \t]*\r?\n).)+)\k<ticks>(?!`)", RegexOptions.Singleline)]
     private static partial Regex CodeSpan();
-
-    [GeneratedRegex(@"\(require lispish\.common-lisp|\((defun|defparameter|defvar|setf|defstruct) ")]
-    private static partial Regex CommonLisp();
 }
