@@ -36,7 +36,7 @@ internal static class WebHost
     /// <summary>Every name, of which several are common words.</summary>
     public static readonly FrozenSet<string> Names = Forms.Concat([
         "append-two", "append-all", "%endpoint-result", "endpoint-verb-attribute", "endpoint-member", "ok", "created",
-        "%endpoint-verbs", "%endpoint-options", "%lifetimes", "%endpoint-shape", "%endpoint-fail", "%one-of?",
+        "%endpoint-verbs", "%endpoint-options", "%lifetimes", "%endpoint-shape", "%endpoint-fail", "%endpoint-one-of?",
         "%endpoint-title", "%check-endpoint", "%check-endpoint-rest", "%check-endpoint-body",
         "%check-routes", "%check-endpoint-await",
         "no-content", "not-found", "bad-request", "status", "text", "endpoint-name"

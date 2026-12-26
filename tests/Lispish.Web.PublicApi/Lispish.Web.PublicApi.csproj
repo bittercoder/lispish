@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The library part of lispish-web, compiled without the InternalsVisibleTo that the program has for running
+       files and commands. So what it adds to an evaluator, it adds with what any extension has. Building it is the
+       test. -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TargetFramework>$(LispishFramework)</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WolverineFx.Http" Version="7.0.1" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" Version="7.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
+    <Compile Include="..\..\src\Lispish.Web\*.cs" Exclude="..\..\src\Lispish.Web\Program.cs" />
+    <EmbeddedResource Include="..\..\src\Lispish.Web\web.lsp" LogicalName="Lispish.Web.web.lsp" />
+  </ItemGroup>
+
+</Project>

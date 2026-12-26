@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Runtime.CompilerServices;
 using JasperFx.CodeGeneration;
 using JasperFx.CodeGeneration.Model;
 using Lispish;
@@ -22,72 +21,15 @@ namespace Lispish.Web;
 /// <summary>Web support for Lispish: endpoints defined in .lsp files, served by ASP.NET Core and Wolverine.</summary>
 public static class LispishWeb
 {
-    private sealed class State
-    {
-        public readonly List<SExprBase> ServiceHooks = [];
-        public readonly List<SExprBase> AppHooks = [];
-    }
-
-    private static readonly ConditionalWeakTable<Evaluator, State> States = new();
-
     // The category of the log of Lispish errors in endpoints.
     private const string ErrorLog = "Lispish.Web.Errors";
 
     /// <summary>An evaluator that also has the web forms, such as <c>defendpoints</c>, <c>serve</c> and the hooks.</summary>
     public static Evaluator NewEvaluator()
     {
-        // Wolverine compiles code against the endpoint classes, which it can't for ones that may be unloaded.
-        var evaluator = new Evaluator { DefaultAssemblyLoadContext = AssemblyLoadContextKind.Default };
-        var state = States.GetOrCreateValue(evaluator);
-
-        // (configure-services (lambda (services) ...)) is run with the IServiceCollection before the server is built.
-        evaluator.DefineInCore("configure-services", args => Hook(args, "configure-services", state.ServiceHooks));
-        // (configure-app (lambda (app) ...)) is run with the WebApplication, after Wolverine's endpoints are mapped.
-        evaluator.DefineInCore("configure-app", args => Hook(args, "configure-app", state.AppHooks));
-        evaluator.DefineInCore("endpoint-name", args => new Symbol(EndpointName(args)));
-        // (serve [:urls "http://localhost:5000"]) serves until the program is stopped.
-        evaluator.DefineInCore("serve", args => Serve(evaluator, args));
-
-        // Namespaces can only be imported from assemblies that are loaded.
-        _ = new[]
-        {
-            typeof(WolverineGetAttribute), typeof(Microsoft.AspNetCore.Http.Results),
-            typeof(Microsoft.AspNetCore.Mvc.FromHeaderAttribute), typeof(Microsoft.AspNetCore.Http.TagsAttribute), typeof(ServiceCollectionServiceExtensions),
-            typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute)
-        };
-
-        using var stream = typeof(LispishWeb).Assembly.GetManifestResourceStream("Lispish.Web.web.lsp")
-            ?? throw new InvalidOperationException("The embedded resource Lispish.Web.web.lsp is missing");
-        using var reader = new StreamReader(stream);
-        // Its positions are kept but not shown, as those of the core library are, so that an error in it is reported
-        // where the program called it.
-        var source = reader.ReadToEnd();
-        var file = SourcePosition.InternEmbedded(EmbeddedSources.Scheme + "/web.lsp", source);
-        // The web forms are part of the language here, so they are evaluated where its own are.
-        foreach (var form in Parser.ParseAll(source, file, 0)) evaluator.EvalInCore(form);
+        var evaluator = new Evaluator();
+        evaluator.Use(new LispishWebExtension());
         return evaluator;
-    }
-
-    private static SExprBase Hook(IReadOnlyList<SExprBase> args, string name, List<SExprBase> hooks)
-    {
-        if (args.Count != 1) throw new EvalException($"{name} expects a function", default);
-        if (args[0] is not (ClosureValue or BuiltinFunction or GenericFunction))
-            throw EvalException.Blaming($"{name}: expected a function, got {args[0].ToSyntax()}",
-                new Blame(0, name, "a function", args[0])
-                {
-                    Hint = $"Give the function to run, as in ({name} (lambda (x) ...))."
-                });
-        hooks.Add(args[0]);
-        return NilValue.Instance;
-    }
-
-    // get /todos/{id} is Get_todos_id, which names the method (and so the operation, in OpenAPI).
-    private static string EndpointName(IReadOnlyList<SExprBase> args)
-    {
-        if (args is not [Symbol verb, StringValue route])
-            throw new EvalException("endpoint-name expects (endpoint-name verb route)", default);
-        var words = System.Text.RegularExpressions.Regex.Replace(route.Value, "[^A-Za-z0-9]+", "_").Trim('_');
-        return $"{char.ToUpperInvariant(verb.Name[0])}{verb.Name[1..]}_{words}".TrimEnd('_');
     }
 
     private static WebApplicationOptions HostOptions() =>
@@ -154,7 +96,7 @@ public static class LispishWeb
     private static EvalException Refusal(string message, string title, string label, string hint, string? text = null) =>
         new(message, default)
         {
-            Explain = _ => new Diagnostic(title) { Primary = new Label(default, label), Text = text, Hint = hint }
+            Details = new Diagnostic(title) { Primary = new Label(default, label), Text = text, Hint = hint }
         };
 
     /// <summary>
@@ -162,11 +104,12 @@ public static class LispishWeb
     /// given. With null for <paramref name="urls"/>, ASP.NET Core's configuration says where.
     /// </summary>
     public static async Task<RunningServer> Start(
-        Evaluator evaluator, string? urls = "http://127.0.0.1:0", TextWriter? errors = null, FlowEndpointOptions? flows = null)
+        ILispishHost evaluator, string? urls = "http://127.0.0.1:0", TextWriter? errors = null, FlowEndpointOptions? flows = null)
     {
         var listening = urls ?? ConfiguredUrls();
         if (flows is not null) FlowEndpoints.CheckAddresses(listening, flows);
-        var state = States.TryGetValue(evaluator, out var found) ? found : new State();
+        // An evaluator without the web forms has no hooks to run.
+        var web = evaluator.Extension<LispishWebExtension>();
         var assemblies = evaluator.CurrentAssemblies().ToArray();
 
         var builder = WebApplication.CreateBuilder(HostOptions());
@@ -184,7 +127,7 @@ public static class LispishWeb
             options.ServiceLocationPolicy = ServiceLocationPolicy.AlwaysAllowed;
         });
         builder.Services.AddWolverineHttp();
-        foreach (var hook in state.ServiceHooks) evaluator.Call(hook, Evaluator.FromDotNet(builder.Services));
+        foreach (var hook in web?.ServiceHooks ?? []) evaluator.Call(hook, Evaluator.FromDotNet(builder.Services));
 
         var app = builder.Build();
         // An error from Lispish is shown with its source, for whoever is running the server, and answered here with a
@@ -220,7 +163,7 @@ public static class LispishWeb
             flowEndpoints.Map(app);
         }
 
-        foreach (var hook in state.AppHooks) evaluator.Call(hook, Evaluator.FromDotNet(app));
+        foreach (var hook in web?.AppHooks ?? []) evaluator.Call(hook, Evaluator.FromDotNet(app));
         await app.StartAsync();
         var server = new RunningServer(app, flowEndpoints);
         // Kestrel:Endpoints settings, and the program's hooks, can listen elsewhere than the addresses checked above.
@@ -247,17 +190,16 @@ public static class LispishWeb
         foreach (var url in Parts(written.Value))
         {
             if (IsUrl(url)) continue;
-            throw EvalException.Blaming($"serve: {written.ToSyntax()} is not a URL", new Blame(argument, "serve", "URL", written)
-            {
-                Fault = ("Not a URL", $"{written.ToSyntax()} is not an address to listen on"),
-                Hint = "Write a scheme, a host and a port, as in (serve :urls \"http://localhost:5000\")."
-            });
+            throw EvalException.BadArgument("serve", argument, "URL", written,
+                "Write a scheme, a host and a port, as in (serve :urls \"http://localhost:5000\").",
+                message: $"serve: {written.ToSyntax()} is not a URL", title: "Not a URL",
+                label: $"{written.ToSyntax()} is not an address to listen on");
         }
 
         return written.Value;
     }
 
-    private static SExprBase Serve(Evaluator evaluator, IReadOnlyList<SExprBase> args)
+    internal static SExprBase Serve(ILispishHost evaluator, IReadOnlyList<SExprBase> args)
     {
         string? urls = null;
         int urlsAt = 0, tokenAt = 0;
@@ -283,22 +225,19 @@ public static class LispishWeb
         var options = flows ? new FlowEndpointOptions { Token = token, AllowControl = control, AllowRemote = remote } : null;
         // Checked here so that a refusal is a Lispish error, shown against the call, rather than a crash.
         if (token is not null && string.IsNullOrWhiteSpace(token))
-            throw EvalException.Blaming("serve: the :flows-token is empty, which would leave the flow endpoints open",
-                new Blame(tokenAt, "serve", "a secret", new StringValue(token))
-                {
-                    Fault = ("Empty token", "this token is empty"),
-                    Hint = "Give a secret, as in (serve :flows true :flows-token \"a-long-secret\"), or leave :flows-token out."
-                });
+            throw EvalException.BadArgument("serve", tokenAt, "a secret", new StringValue(token),
+                "Give a secret, as in (serve :flows true :flows-token \"a-long-secret\"), or leave :flows-token out.",
+                message: "serve: the :flows-token is empty, which would leave the flow endpoints open",
+                title: "Empty token", label: "this token is empty");
         const string why = "The flow endpoints show the inside of the program, so they are only served on loopback.";
         const string elsewhere = "add :flows-remote true to serve them there, with :flows-token to ask for a secret";
         if (flows && !remote && Parts(urls ?? ConfiguredUrls()).FirstOrDefault(FlowEndpoints.IsOpen) is { } open)
         {
             if (urls is not null)
-                throw EvalException.Blaming(FlowsOpenOn(open), new Blame(urlsAt, "serve", "a loopback URL", new StringValue(urls))
-                {
-                    Fault = ("Flows on an open address", $"other machines can reach {open}"),
-                    Hint = $"{why} Write a loopback address, such as \"http://localhost:5000\", or {elsewhere}."
-                });
+                throw EvalException.BadArgument("serve", urlsAt, "a loopback URL", new StringValue(urls),
+                    $"{why} Write a loopback address, such as \"http://localhost:5000\", or {elsewhere}.",
+                    message: FlowsOpenOn(open), title: "Flows on an open address",
+                    label: $"other machines can reach {open}");
             throw Refusal(FlowsOpenOn(open), "Flows on an open address", $"with no :urls, this listens on {open}, as configured",
                 $"Write (serve :urls \"http://localhost:5000\" :flows true), or {elsewhere}.", why);
         }

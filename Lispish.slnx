@@ -21,5 +21,6 @@
     <Project Path="tests/Lispish.Playground.Tests/Lispish.Playground.Tests.csproj" />
     <Project Path="tests/Lispish.Site.Tests/Lispish.Site.Tests.csproj" />
     <Project Path="tests/Lispish.Web.Tests/Lispish.Web.Tests.csproj" />
+    <Project Path="tests/Lispish.Web.PublicApi/Lispish.Web.PublicApi.csproj" />
   </Folder>
 </Solution>

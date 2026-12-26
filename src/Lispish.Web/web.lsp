@@ -28,7 +28,7 @@
 (define (%endpoint-fail part message label hint)
   (%syntax-error part "Bad endpoint" (System.String:Concat "defendpoints: " message) label hint))
 
-(define (%one-of? x xs) (some (lambda (y) (equals x y)) xs))
+(define (%endpoint-one-of? x xs) (some (lambda (y) (equals x y)) xs))
 
 (define (endpoint-verb-attribute verb)
   (case verb
@@ -50,10 +50,10 @@
   (let (verb (first clause))
     (cond
      (keyword? verb)
-     (unless (%one-of? (pr-str verb) %endpoint-options)
+     (unless (%endpoint-one-of? (pr-str verb) %endpoint-options)
        (%unknown-word verb "Unknown option" (System.String:Concat "defendpoints: unknown option " (pr-str verb))
                       "defendpoints has no such option" %endpoint-options "options"))
-     (not (%one-of? (pr-str verb) %endpoint-verbs))
+     (not (%endpoint-one-of? (pr-str verb) %endpoint-verbs))
      (%unknown-word verb "Unknown verb" (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or options")
                     "this is not a verb" %endpoint-verbs "verbs")
      (empty? (rest clause))

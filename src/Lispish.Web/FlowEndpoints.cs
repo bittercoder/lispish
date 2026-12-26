@@ -27,18 +27,18 @@ public sealed class FlowEndpointOptions
     public bool AllowRemote { get; init; }
 }
 
-public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions options, CancellationToken stopping)
+public sealed class FlowEndpoints(ILispishHost evaluator, FlowEndpointOptions options, CancellationToken stopping)
 {
     private readonly CancellationToken _stopping = stopping;
-    private Evaluator Evaluator => evaluator;
-    private readonly SExprBase _registered = evaluator.CoreValue("flow/registered")!;
-    private readonly SExprBase _find = evaluator.CoreValue("flow/find")!;
-    private readonly SExprBase _info = evaluator.CoreValue("flow/info")!;
-    private readonly SExprBase _inspect = evaluator.CoreValue("flow/inspect")!;
-    private readonly SExprBase _graph = evaluator.CoreValue("flow/graph-info")!;
-    private readonly SExprBase _drain = evaluator.CoreValue("flow/drain")!;
-    private readonly SExprBase _control = evaluator.CoreValue("flow/control")!;
-    private readonly SExprBase _subscribe = evaluator.CoreValue("flow/subscribe")!;
+    private ILispishHost Evaluator => evaluator;
+    private readonly SExprBase _registered = evaluator.LanguageValue("flow/registered")!;
+    private readonly SExprBase _find = evaluator.LanguageValue("flow/find")!;
+    private readonly SExprBase _info = evaluator.LanguageValue("flow/info")!;
+    private readonly SExprBase _inspect = evaluator.LanguageValue("flow/inspect")!;
+    private readonly SExprBase _graph = evaluator.LanguageValue("flow/graph-info")!;
+    private readonly SExprBase _drain = evaluator.LanguageValue("flow/drain")!;
+    private readonly SExprBase _control = evaluator.LanguageValue("flow/control")!;
+    private readonly SExprBase _subscribe = evaluator.LanguageValue("flow/subscribe")!;
     private int _subscriptions;
 
     public int Subscriptions => Volatile.Read(ref _subscriptions);
@@ -97,7 +97,7 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
             try
             {
                 // drain's task is for the end of the flow, so it is not waited for.
-                if (action != "drain") return Json(await evaluator.CallAndAwait(_control, fl, new StringValue(action)));
+                if (action != "drain") return Json(await evaluator.CallAsync(_control, fl, new StringValue(action)));
                 evaluator.Call(_drain, fl);
                 return Json(evaluator.Call(_info, fl));
             }

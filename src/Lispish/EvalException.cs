@@ -159,16 +159,23 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <param name="expected">What the function takes there, such as <c>a String</c> or <c>a positive number</c>.</param>
     /// <param name="actual">The argument it was given.</param>
     /// <param name="hint">What to do about it, such as how to write the call.</param>
+    /// <param name="message">
+    /// What <c>catch</c> sees, where "name: expected ..., got ..." would not say what is wrong.
+    /// </param>
+    /// <param name="title">For an argument that is wrong for another reason than its type: the error's title.</param>
+    /// <param name="label">With a title, what to say under the argument.</param>
     public static EvalException BadArgument(
-        string function, int argument, string expected, SExprBase actual, string hint)
+        string function, int argument, string expected, SExprBase actual, string hint,
+        string? message = null, string? title = null, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(function);
         ArgumentOutOfRangeException.ThrowIfNegative(argument);
         ArgumentNullException.ThrowIfNull(actual);
-        return Blaming($"{function}: expected {expected}, got {actual.ToSyntax()}",
+        return Blaming(message ?? $"{function}: expected {expected}, got {actual.ToSyntax()}",
             new Blame(argument, function, expected, actual)
             {
-                Hint = hint, Unmapped = $"{function} is given {Blame.Describe(actual)} in this"
+                Hint = hint, Unmapped = $"{function} is given {Blame.Describe(actual)} in this",
+                Fault = title is null ? null : (title, label ?? $"this is {Blame.Describe(actual)}")
             });
     }
 
