@@ -6,7 +6,7 @@ namespace Lispish.Extension.Tests;
 /// <summary>The page on writing an extension shows what is compiled and run here.</summary>
 public class ExtensionDocsTests
 {
-    private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..");
+    internal static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..");
 
     private static List<string> Fences(string language) =>
     [

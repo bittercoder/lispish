@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Lispish.Extension.Example\Lispish.Extension.Example.csproj" />
     <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
     <ProjectReference Include="..\..\src\Lispish.Web\Lispish.Web.csproj" />
   </ItemGroup>
@@ -35,10 +36,6 @@
     <Compile Include="..\Lispish.Tests\ErrorCriteria.cs" Link="ErrorCriteria.cs" />
     <Compile Include="..\Lispish.Tests\RaiseSites.cs" Link="RaiseSites.cs" />
     <Compile Include="..\Lispish.Tests\NativeErrorCases.cs" Link="NativeErrorCases.cs" />
-    <Compile Include="..\Lispish.Extension.Example\ForRange.cs" Link="ForRange.cs" />
-    <Compile Include="..\Lispish.Extension.Example\FaultyForm.cs" Link="FaultyForm.cs" />
-    <Compile Include="..\Lispish.Extension.Example\OtherForms.cs" Link="OtherForms.cs" />
-    <Compile Include="..\Lispish.Extension.Example\Greetings.cs" Link="Greetings.cs" />
   </ItemGroup>
 
 </Project>
