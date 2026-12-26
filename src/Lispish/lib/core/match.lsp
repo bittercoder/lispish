@@ -108,7 +108,7 @@
 (defn %match-clause-code [clause v after async?]
   (let [flat? (and (not (%match-guarded? clause)) (not (%match-or? (first clause))) (%match-shallow? (first clause)))
         fail (gensym "fail")
-        function (if async? 'fn-async 'fn)
+        function (if async? `fn-async `fn)
         call (fn [code] (if async? `(await ~code) code))
         code (fn [fail-code]
                (%match-test (first clause) v '()
