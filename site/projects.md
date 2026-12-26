@@ -5,7 +5,7 @@ NuGet packages it uses and which file to run.
 
 ```lisp no-run
 (project todo
-  (:lispish "0.2")
+  (:lispish "0.3")
   (:packages ("Newtonsoft.Json" "13.0.3"))
   (:main "src/app.lsp"))
 ```
@@ -94,17 +94,17 @@ The folder is for one version of .NET. Restore with the same release that runs t
 
 ### Versions
 
-`(:lispish "0.2")` means version 0.2.0 or later, up to the next version that may break your program. While the major
+`(:lispish "0.3")` means version 0.3.0 or later, up to the next version that may break your program. While the major
 number is 0, a new minor version may. From 1.0, only a new major version may.
 
 | The project asks for | It runs on |
 | --- | --- |
-| `"0.2"` | 0.2.0 up to, but not including, 0.3 |
-| `"0.2.3"` | 0.2.3 up to, but not including, 0.3 |
+| `"0.3"` | 0.3.0 up to, but not including, 0.4 |
+| `"0.3.2"` | 0.3.2 up to, but not including, 0.4 |
 | `"1.2"` | 1.2.0 up to, but not including, 2.0 |
 
-A prerelease comes before its release. `"0.2"` doesn't run on 0.2.0-rc.1, so write `"0.2.0-rc.1"` to try a release
-candidate. A prerelease of the next version that may break, such as 0.3.0-rc.1, doesn't run `"0.2"` either.
+A prerelease comes before its release. `"0.3"` doesn't run on 0.3.0-rc.1, so write `"0.3.0-rc.1"` to try a release
+candidate. A prerelease of the next version that may break, such as 0.4.0-rc.1, doesn't run `"0.3"` either.
 
 The version is checked first. A project written for a later Lispish is refused with both versions, even if it uses
 parts that yours doesn't know:
@@ -116,7 +116,7 @@ error: This Lispish is too old for the project
 2 │   (:lispish "99.0")
   │             ^^^^^^ the project needs Lispish 99.0
 
-The project needs Lispish 99.0 or later (below 100.0), and this is Lispish 0.2.0.
+The project needs Lispish 99.0 or later (below 100.0), and this is Lispish 0.3.0.
 ```
 
 ## In a container
@@ -124,7 +124,7 @@ The project needs Lispish 99.0 or later (below 100.0), and this is Lispish 0.2.0
 The [`lispish` image](installing.md#container-images) starts in `/app`. Mount a project there and it runs:
 
 ```sh
-docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.2
+docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.3
 ```
 
 The `lispish-web` image has no .NET SDK. A project that lists `:packages` has to be

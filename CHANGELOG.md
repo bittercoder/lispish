@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+Most special forms are now ordinary names, which a program can define for itself. See **Changed**.
+
+### Upgrading from 0.2
+
+A project that says `(:lispish "0.2")` doesn't run on 0.3. Install the 0.3.0 tools, run `lispish upgrade` in the
+project, then `lispish check` and `lispish test`. Change the image tags in your Dockerfiles from `:0.2` to `:0.3`;
+`lispish upgrade` lists them. See [Upgrading](https://bittercoder.github.io/lispish/upgrading.html).
 
 ### Added
 

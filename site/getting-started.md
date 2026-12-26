@@ -104,6 +104,6 @@ with status 1.
 `dotnet run --project src/Lispish -- --help` lists what else the command takes.
 
 `--version` prints the version of Lispish. A program can read the same string with `(lispish-version)`. A build is
-version 0.2.0 unless you give it another, as in `dotnet publish src/Lispish -p:LispishVersion=0.3.0`.
+version 0.3.0 unless you give it another, as in `dotnet publish src/Lispish -p:LispishVersion=0.4.0`.
 
 Next, [start a REPL session](tutorial-repl.md) on your own machine.

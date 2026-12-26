@@ -20,16 +20,16 @@ Upgrade then lists other places that name an old version: the `ghcr.io/bittercod
 `.yml` and `.yaml` files in the project's folder. You change those yourself.
 
 ```text
-project.lsp: (:lispish "0.1") is now (:lispish "0.2").
+project.lsp: (:lispish "0.2") is now (:lispish "0.3").
 Change these too:
-  Dockerfile:1: ghcr.io/bittercoder/lispish:0.1 to ghcr.io/bittercoder/lispish:0.2
+  Dockerfile:1: ghcr.io/bittercoder/lispish:0.2 to ghcr.io/bittercoder/lispish:0.3
 Next: lispish check, then lispish test.
 ```
 
 Version 0.1 had no `lispish test`. If no file in `tests/` has a `deftest`, upgrade says so. Put each check in a
 [test](testing.md) before you run `lispish test`.
 
-`lispish upgrade --to 0.2.3` asks for a version you choose. The Lispish you run it with must be able to run that
+`lispish upgrade --to 0.3.2` asks for a version you choose. The Lispish you run it with must be able to run that
 version.
 
 ## How long a deprecated name lasts
