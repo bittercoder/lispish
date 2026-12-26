@@ -8,7 +8,10 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
     /// <summary>For a name that import gives to a type, the type as it is written; otherwise null.</summary>
     public string? Aliased { get; init; }
 
-    /// <summary>The form's first line, as the name's signature.</summary>
+    /// <summary>
+    /// The form's first line, as the name's signature. For a defn whose parameters are below that line, its head, name and
+    /// parameters.
+    /// </summary>
     public string Signature(string text)
     {
         var form = text[Start..End];
