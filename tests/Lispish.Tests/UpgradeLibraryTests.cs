@@ -76,7 +76,7 @@ public sealed class UpgradeLibraryTests : IDisposable
         Library(Marker + "    <!-- <PackageReference Include=\"lispish.abstractions\" Version=\"0.1.0\" /> -->");
         var before = Csproj;
 
-        Upgrade();
+        Upgrade(running: "0.4.0");
 
         Assert.Equal(before, Csproj);
     }
