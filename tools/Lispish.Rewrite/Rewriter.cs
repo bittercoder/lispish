@@ -8,15 +8,28 @@ internal sealed class Rewriter
     private readonly List<Edit> _edits = [];
     private readonly IReadOnlyList<Span> _comments;
 
-    private Rewriter(string code, IReadOnlyList<Span> comments) => (_code, _comments) = (code, comments);
+    private readonly Options _options;
+    private readonly bool _commonLisp;
 
-    public static Rewritten Rewrite(string code)
+    private Rewriter(string code, IReadOnlyList<Span> comments, Options options, bool commonLisp) =>
+        (_code, _comments, _options, _commonLisp) = (code, comments, options, commonLisp);
+
+    public static Rewritten Rewrite(string code, Options? options = null, bool commonLisp = false)
     {
         var nodes = Reader.Read(code, out var comments);
-        var rewriter = new Rewriter(code, comments);
-        foreach (var node in nodes) rewriter.Walk(node);
+        var rewriter = new Rewriter(code, comments, options ?? Options.All, commonLisp || nodes.Any(RequiresCommonLisp));
+        foreach (var node in nodes)
+        {
+            if (!rewriter._commonLisp) rewriter.ReaderSyntax(node);
+            rewriter.Walk(node);
+        }
+
         return new Rewritten(Edits.Apply(code, rewriter._edits), rewriter._edits);
     }
+
+    public static bool RequiresCommonLisp(Node node) =>
+        node.Head?.Word == "require" && node.Children.Count > 1
+        && node.Children[1].Text.Trim('"') == "lispish.common-lisp";
 
     private void Walk(Node node)
     {
@@ -24,6 +37,24 @@ internal sealed class Rewriter
         else
             foreach (var child in node.Children)
                 Walk(child);
+    }
+
+    private void ReaderSyntax(Node node)
+    {
+        switch (node.Kind)
+        {
+            case NodeKind.Vector:
+                Bracket(node, Category.Vectors, opening: 2);
+                break;
+            case NodeKind.Character:
+                Add(node.Start, node.Start + 1, Category.Chars, "");
+                break;
+            case NodeKind.Prefix when node.Text is "," or ",@":
+                Add(node.Start, node.Start + node.Text.Length, Category.Unquote, "~" + node.Text[1..]);
+                break;
+        }
+
+        foreach (var child in node.Children) ReaderSyntax(child);
     }
 
     private void Form(Node node, string word)
@@ -40,7 +71,7 @@ internal sealed class Rewriter
             Arrow(node, prefix);
             from = 2;
         }
-        else if (Forms.Table.TryGetValue(name, out var rule))
+        else if (Forms.Table.TryGetValue(name, out var rule) && (!_commonLisp || name == "async-lambda"))
         {
             if (rule.NewName is not null) Rename(node.Head!, prefix + rule.NewName);
             Apply(rule, node);
@@ -270,7 +301,14 @@ internal sealed class Rewriter
         var close = signature.End - 1;
         var first = parameters.Count > 0 ? parameters[0].Start : close;
         Walk(name);
-        Add(signature.Start, signature.Start + 1, Category.Defs, "");
+        if (!_options.Has(Category.Defs))
+        {
+            ParameterItems(parameters);
+            return;
+        }
+
+        var (open, shut) = Brackets();
+        Add(signature.Start, signature.Start + 1, Category.Defs, Touches(signature.Start) ? " " : "");
 
         var before = new List<Piece>();
         var doc = Docstring(form);
@@ -282,16 +320,16 @@ internal sealed class Rewriter
 
         var gap = _code.AsSpan(name.End, first - name.End).IsWhiteSpace();
         if (doc is null && parameters.Count == 0) before.Add(new Insert(" "));
-        before.Add(new Insert("["));
+        before.Add(new Insert(open));
         if (gap && (doc is not null || parameters.Count == 0))
             _edits.Add(new Edit(name.End, first, Category.Defs, before));
         else
         {
             if (doc is not null) _edits.Add(new Edit(name.End, name.End, Category.Defs, before[..^1]));
-            Add(first, first, Category.Params, "[");
+            Add(first, first, Category.Defs, open);
         }
 
-        Add(close, close + 1, Category.Params, "]");
+        Add(close, close + 1, Category.Defs, shut);
         ParameterItems(parameters);
     }
 
@@ -312,8 +350,9 @@ internal sealed class Rewriter
         Rename(node.Head!, prefix + "fn");
         if (parameters.Kind == NodeKind.Atom)
         {
-            Add(parameters.Start, parameters.Start, Category.Defs, "[");
-            Add(parameters.End, parameters.End, Category.Defs, "]");
+            var (open, shut) = Brackets();
+            Add(parameters.Start, parameters.Start, Category.Defs, open);
+            Add(parameters.End, parameters.End, Category.Defs, shut);
         }
         else Parameters(parameters);
     }
@@ -345,14 +384,22 @@ internal sealed class Rewriter
         }
     }
 
-    private void Bracket(Node list, Category category)
+    // What to put around a parameter list that is being written anew.
+    private (string, string) Brackets() => _options.Has(Category.Params) ? ("[", "]") : ("(", ")");
+
+    // Whether something that is not space or an opening bracket comes straight before, which [ would run on from.
+    private bool Touches(int at) => at > 0 && !char.IsWhiteSpace(_code[at - 1]) && _code[at - 1] is not ('(' or '[' or '{' or '\'' or '`' or '~' or '@' or ',');
+
+    private void Bracket(Node list, Category category, int opening = 1)
     {
-        Add(list.Start, list.Start + 1, category, "[");
+        Add(list.Start, list.Start + opening, category, Touches(list.Start) ? " [" : "[");
         Add(list.End - 1, list.End, category, "]");
     }
 
     private void Rename(Node head, string name) => Add(head.Start, head.End, Category.Defs, name);
 
-    private void Add(int start, int end, Category category, string text) =>
-        _edits.Add(Edit.Replace(start, end, category, text));
+    private void Add(int start, int end, Category category, string text)
+    {
+        if (_options.Has(category)) _edits.Add(Edit.Replace(start, end, category, text));
+    }
 }
