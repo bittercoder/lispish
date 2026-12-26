@@ -193,8 +193,8 @@ public sealed class LibraryTests : IDisposable
 
     [Theory]
     [InlineData(typeof(ReservedNameExtension), "has an extension named lispish.mine, and lispish. names are reserved")]
-    [InlineData(typeof(NotAnExtension), "names Lispish.Tests.NotAnExtension as an extension, which is not a class")]
-    [InlineData(typeof(FailingExtension), "the extension Lispish.Tests.FailingExtension of")]
+    [InlineData(typeof(NotAnExtension), "names NotAnExtension as an extension, which is not a class")]
+    [InlineData(typeof(FailingExtension), "the extension FailingExtension of")]
     public void An_extension_that_cannot_be_used_is_refused(Type extension, string said)
     {
         var run = Run("(say 1)", [Library("Bad") with { Extensions = [extension] }]);

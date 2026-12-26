@@ -270,6 +270,8 @@ Lispish.Label: method public static op_Inequality(Lispish.Label left, Lispish.La
 Lispish.Label: property public At : Lispish.SourcePosition { get; init; }
 Lispish.Label: property public Length : System.Int32 { get; init; }
 Lispish.Label: property public Text : System.String { get; init; }
+Lispish.LispishExtensionAttribute: constructor public (System.Type extension)
+Lispish.LispishExtensionAttribute: property public Extension : System.Type { get; }
 Lispish.LispishHost: method public abstract Call(Lispish.SExprBase function, params Lispish.SExprBase[] arguments) : Lispish.SExprBase
 Lispish.LispishHost: method public abstract CallAsync(Lispish.SExprBase function, params Lispish.SExprBase[] arguments) : System.Threading.Tasks.Task<Lispish.SExprBase>
 Lispish.LispishHost: method public abstract CurrentAssemblies() : System.Collections.Generic.IEnumerable<System.Reflection.Assembly>
@@ -492,6 +494,7 @@ class sealed Lispish.FormPart : System.Object, System.IEquatable<Lispish.FormPar
 class sealed Lispish.IntValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.IntValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.KeywordValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.KeywordValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.Label : System.Object, System.IEquatable<Lispish.Label>
+class sealed Lispish.LispishExtensionAttribute : System.Attribute
 class sealed Lispish.List : Lispish.SExprBase, Lispish.ISequence, System.Collections.Generic.IEnumerable<Lispish.SExprBase>, System.Collections.Generic.IReadOnlyCollection<Lispish.SExprBase>, System.Collections.IEnumerable, System.IEquatable<Lispish.List>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.MapValue : Lispish.SExprBase, System.IEquatable<Lispish.MapValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.NativeForm : Lispish.Form

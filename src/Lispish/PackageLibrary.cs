@@ -59,7 +59,8 @@ internal sealed record PackageLibrary(
         foreach (var file in Files.Keys)
         {
             var parts = file.Split('/');
-            if (parts.Any(p => p is "" or "." or ".."))
+            // A colon could name a drive, and these are written to disk for an editor to open.
+            if (parts.Any(p => p is "" or "." or ".." || p.Contains(':')))
                 throw new PackageException($"{Named} has a file named {ResourceFolder}{file}, which is not a path")
                 {
                     Hint = fix

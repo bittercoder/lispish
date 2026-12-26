@@ -90,11 +90,13 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
     public void A_package_form_gives_a_script_the_library()
     {
         PackBoth();
-        var (code, log, errors) = feed.Run($"""
+        // In a process of its own, as what a process has loaded is restored along with what it asks for next, and the
+        // other tests have feeds that do not have these.
+        feed.Write("script/script.lsp", $"""
             (package "{Greet}" "1.0.0")
             (require {Module} :refer (greet))
             (System.Console:WriteLine (greet "Bob"))
             """);
-        Assert.Equal((0, ""), (code, errors));
+        Assert.Equal((0, "hello BOB", ""), feed.Lispish("script", ["script.lsp"]));
     }
 }

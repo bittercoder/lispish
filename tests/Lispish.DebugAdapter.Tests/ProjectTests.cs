@@ -88,6 +88,7 @@ public sealed partial class AdapterTests
         Assert.Equal(module, File.ReadAllText(path));
         _client.Request("continue");
         Assert.Equal(("", 0), Ended());
+        Packages.Forget("Acme.Debugged");
     }
 
     [Fact]
