@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ macro-shape-unknown-option.lsp:4:24
+  │
+4 │ (unless-empty (list 1) :lable "a" 1)
+  │                        ^^^^^^ unless-empty has no :lable option
+
+Did you mean :label?
+
+    (unless-empty (list 1) :label "a" 1)

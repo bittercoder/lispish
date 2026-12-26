@@ -1,0 +1,11 @@
+error: Too many parts
+  ┌─ macro-shape-too-many.lsp:6:19
+  │
+6 │ (for-range (i 2 5 9) i)
+  │                   ^ this is one more than (name from to) takes
+
+for-range is written:
+
+    (for-range (name from to) [body...])
+
+For example: (for-range (i 0 3) (println i))

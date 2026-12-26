@@ -1,0 +1,7 @@
+error: Unknown kind
+  ┌─ declare-define-kind.lsp:1:44
+  │
+1 │ (defmacro m (x) (declare (shape (:define x :thing))) x)
+  │                                            ^^^^^^ this is not a kind
+
+The kinds are :value, :function, :macro, :record and :class.

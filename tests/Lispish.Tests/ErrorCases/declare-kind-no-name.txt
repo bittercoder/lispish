@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-kind-no-name.lsp:1:33
+  │
+1 │ (defmacro m (x) (declare (shape (:name))) x)
+  │                                 ^^^^^^^ this does not name one part
+
+Write (:name name).

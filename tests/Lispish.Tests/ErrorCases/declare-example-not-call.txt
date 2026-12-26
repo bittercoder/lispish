@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-example-not-call.lsp:1:35
+  │
+1 │ (defmacro m (x) (declare (shape x (:example m))) x)
+  │                                   ^^^^^^^^^^^^ this is not one call
+
+Write (:example (m ...)).

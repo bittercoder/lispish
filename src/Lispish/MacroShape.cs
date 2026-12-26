@@ -142,14 +142,11 @@ internal static class MacroShape
             var clause = item is List { IsEmpty: false, First: KeywordValue { Name: "clause" } };
             var part = section == Section.Key && !clause ? Option(item, declaration) : Part(item, declaration);
             // A clause is found by the word it starts with, so it may be written after what repeats.
-            if (part.Placement == PartPlacement.Positional && section is Section.Rest or Section.AfterRest
-                && parts.Any(p => p is { Placement: PartPlacement.Positional, Repeats: true }))
+            if (part.Placement == PartPlacement.Positional && (section == Section.AfterRest
+                || section == Section.Rest && parts.Any(p => p is { Placement: PartPlacement.Positional, Repeats: true })))
                 throw Wrong(declaration, item, "Too many parts", "one part follows &, and it repeats",
                     "this is a second part after &",
                     "For a list written over and over, give one part after &, such as (name value).");
-            if (part.Placement == PartPlacement.Positional && section == Section.AfterRest)
-                throw Wrong(declaration, item, "Wrong part", "nothing comes between & part and &key",
-                    "this is after what repeats", "The order is: parts, &optional parts, & part, &key parts.");
             if (part.Placement == PartPlacement.Positional)
                 part = part with { Optional = section != Section.Required, Repeats = section == Section.Rest };
             else if (part.Placement == PartPlacement.Clause)
@@ -300,7 +297,7 @@ internal static class MacroShape
             : shape.Most == int.MaxValue ? "any number of arguments" : Suggest.Plural(shape.Most, "argument");
         throw Wrong(declaration, written, "Shape does not fit",
             $"the shape lets a call have {allows}, but {parameters.ToSyntax()} takes {takes}",
-            $"{name} takes {takes}",
+            $"this allows {allows}, but {name} takes {takes}",
             "Make the shape and the parameters take the same number of arguments.");
     }
 
@@ -309,18 +306,21 @@ internal static class MacroShape
         if (example.First is not Symbol head || head.Name != name)
             throw Wrong(declaration, example.First, "Wrong part", $"the example is not a call of {name}",
                 $"this is not {name}", $"Write (:example ({name} ...)).");
+        string reason;
         try
         {
             Check(shape with { Example = null }, example, new Environment());
+            return;
         }
         catch (EvalException error)
         {
-            var reason = error.Detail.StartsWith(name + ": ", StringComparison.Ordinal)
+            reason = error.Detail.StartsWith(name + ": ", StringComparison.Ordinal)
                 ? error.Detail[(name.Length + 2)..]
                 : error.Detail;
-            throw Wrong(declaration, example, "Example does not fit", $"the example does not fit the shape: {reason}",
-                reason, $"Change the example or the shape, which is written {shape.Signature}.");
         }
+
+        throw Wrong(declaration, example, "Example does not fit", $"the example does not fit the shape: {reason}",
+            reason, $"Change the example or the shape, which is written {shape.Signature}.");
     }
 
     /// <summary>Raises the error for a call that is not written as its macro's shape says.</summary>
@@ -331,7 +331,11 @@ internal static class MacroShape
         var end = declared.IndexOfAny(' ', ')');
         var name = call.First is Symbol head ? head.Name : declared[..end].ToString();
         var signature = $"({name}{declared[end..]}";
-        var matcher = new NativeShape(name, signature, shape.Example, shape.Parts!);
+        var own = $"({declared[..end]}";
+        var example = shape.Example is { } given && given.StartsWith(own, StringComparison.Ordinal)
+            ? $"({name}{given[own.Length..]}"
+            : shape.Example;
+        var matcher = new NativeShape(name, signature, example, shape.Parts!);
         var writing = matcher.Match(call, env);
         foreach (var (word, meant) in writing.Suspects)
             if (!env.TryLookup(word, out _))

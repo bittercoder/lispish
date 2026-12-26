@@ -1,0 +1,7 @@
+error: Too many parts
+  ┌─ declare-second.lsp:3:3
+  │
+3 │   (declare (shape x))
+  │   ^^^^^^^^^^^^^^^^^^^ this is the second declaration
+
+Put everything in one (declare (shape ...)).

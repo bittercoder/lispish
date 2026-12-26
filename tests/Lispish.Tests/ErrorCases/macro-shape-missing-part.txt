@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ macro-shape-missing-part.lsp:6:12
+  │
+6 │ (for-range (i 2) i)
+  │            ^^^^^ to is missing from (name from to)
+
+for-range is written:
+
+    (for-range (name from to) [body...])
+
+For example: (for-range (i 0 3) (println i))

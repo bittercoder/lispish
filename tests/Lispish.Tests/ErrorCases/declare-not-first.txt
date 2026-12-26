@@ -1,0 +1,7 @@
+error: Declaration out of place
+  ┌─ declare-not-first.lsp:3:3
+  │
+3 │   (declare (shape x))
+  │   ^^^^^^^^^^^^^^^^^^^ this is after other code
+
+Put it first in the body, after the doc string.

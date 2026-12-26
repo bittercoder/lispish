@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-after-rest-key.lsp:1:40
+  │
+1 │ (defmacro m (& xs) (declare (shape & x &optional y)) nil)
+  │                                        ^^^^^^^^^ this is out of order
+
+The order is: parts, &optional parts, & part, &key parts.

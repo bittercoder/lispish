@@ -1,0 +1,7 @@
+error: Shape does not fit
+  ┌─ declare-params-mismatch.lsp:1:28
+  │
+1 │ (defmacro m (x y) (declare (shape x &optional y)) `(list ,x ,y))
+  │                            ^^^^^^^^^^^^^^^^^^^^^ this allows 1 argument, but m takes 2 arguments
+
+Make the shape and the parameters take the same number of arguments.

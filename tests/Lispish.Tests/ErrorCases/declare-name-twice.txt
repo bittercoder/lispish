@@ -1,0 +1,7 @@
+error: Name used twice
+  ┌─ declare-name-twice.lsp:1:37
+  │
+1 │ (defmacro m (a b) (declare (shape x x)) nil)
+  │                                     ^ x is already a part
+
+Give each part of a list its own name.

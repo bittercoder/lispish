@@ -1,0 +1,7 @@
+error: Missing part
+  ┌─ declare-no-body.lsp:1:21
+  │
+1 │ (defmacro twice (x) (declare (shape x)))
+  │                     ^^^^^^^^^^^^^^^^^^^ nothing follows this
+
+Write the code that the macro makes after the declaration.

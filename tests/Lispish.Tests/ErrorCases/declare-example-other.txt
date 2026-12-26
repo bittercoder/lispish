@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-example-other.lsp:1:46
+  │
+1 │ (defmacro m (x) (declare (shape x (:example (n 1)))) x)
+  │                                              ^ this is not m
+
+Write (:example (m ...)).

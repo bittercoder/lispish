@@ -1,0 +1,7 @@
+error: Missing part
+  ┌─ declare-no-shape.lsp:1:21
+  │
+1 │ (defmacro twice (x) (declare) `(do ,x ,x))
+  │                     ^^^^^^^^^ nothing is declared
+
+A declaration is written (declare (shape part...)).

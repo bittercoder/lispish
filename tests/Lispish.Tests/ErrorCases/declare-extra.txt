@@ -1,0 +1,7 @@
+error: Too many parts
+  ┌─ declare-extra.lsp:1:40
+  │
+1 │ (defmacro twice (x) (declare (shape x) x) `(do ,x ,x))
+  │                                        ^ this is after the shape
+
+A declaration is written (declare (shape part...)).

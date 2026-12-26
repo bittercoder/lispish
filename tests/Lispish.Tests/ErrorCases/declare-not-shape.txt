@@ -1,0 +1,9 @@
+error: Unknown declaration
+  ┌─ declare-not-shape.lsp:1:31
+  │
+1 │ (defmacro twice (x) (declare (shap x)) `(do ,x ,x))
+  │                               ^^^^ this is not (shape ...)
+
+Did you mean shape?
+
+    (defmacro twice (x) (declare (shape x)) `(do ,x ,x))

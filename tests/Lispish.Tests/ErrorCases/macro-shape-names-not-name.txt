@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ macro-shape-names-not-name.lsp:4:9
+  │
+4 │ (fn1 (a 2) a)
+  │         ^ this is not a name
+
+fn1 is written:
+
+    (fn1 params [body...])

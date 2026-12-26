@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-bad-option.lsp:1:41
+  │
+1 │ (defmacro m (& xs) (declare (shape &key (a b))) nil)
+  │                                         ^^^^^ this does not name an option
+
+Write a name after &key, as in &key step for :step, or a kind such as (:name as).

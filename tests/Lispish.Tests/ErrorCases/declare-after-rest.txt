@@ -1,0 +1,7 @@
+error: Too many parts
+  ┌─ declare-after-rest.lsp:1:40
+  │
+1 │ (defmacro m (& xs) (declare (shape & x y)) nil)
+  │                                        ^ this is a second part after &
+
+For a list written over and over, give one part after &, such as (name value).

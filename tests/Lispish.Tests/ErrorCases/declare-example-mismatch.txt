@@ -1,0 +1,7 @@
+error: Example does not fit
+  ┌─ declare-example-mismatch.lsp:1:45
+  │
+1 │ (defmacro m (x) (declare (shape x (:example (m 1 2)))) x)
+  │                                             ^^^^^^^ 2 is one more than m takes
+
+Change the example or the shape, which is written (m x).

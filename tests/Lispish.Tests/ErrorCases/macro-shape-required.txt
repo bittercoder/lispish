@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ main.lsp:2:14
+  │
+2 │ (l/for-range (i 2) i)
+  │              ^^^^^ to is missing from (name from to)
+
+l/for-range is written:
+
+    (l/for-range (name from to) [body...])
+
+For example: (l/for-range (i 0 3) (println i))

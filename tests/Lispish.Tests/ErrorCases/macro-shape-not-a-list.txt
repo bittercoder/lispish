@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ macro-shape-not-a-list.lsp:6:12
+  │
+6 │ (for-range 5 i)
+  │            ^ this is not a list, as (name from to) is
+
+for-range is written:
+
+    (for-range (name from to) [body...])
+
+For example: (for-range (i 0 3) (println i))

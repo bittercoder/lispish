@@ -1,0 +1,7 @@
+error: Too many parts
+  ┌─ declare-example-twice.lsp:1:52
+  │
+1 │ (defmacro m (x) (declare (shape x (:example (m 1)) (:example (m 2)))) x)
+  │                                                    ^^^^^^^^^^^^^^^^ this is the second example
+
+Keep one (:example ...).

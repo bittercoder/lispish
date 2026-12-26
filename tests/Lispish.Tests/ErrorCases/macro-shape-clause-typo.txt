@@ -1,0 +1,9 @@
+error: Unknown clause
+  ┌─ macro-shape-clause-typo.lsp:4:24
+  │
+4 │ (branch true (then 1) (esle 2))
+  │                        ^^^^ branch has no esle clause
+
+Did you mean else?
+
+    (branch true (then 1) (else 2))

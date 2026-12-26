@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ macro-shape-literal.lsp:4:8
+  │
+4 │ (for x of (list 1) x)
+  │        ^^ in goes here
+
+for is written:
+
+    (for name in coll [body...])

@@ -1,0 +1,7 @@
+error: Missing part
+  ┌─ declare-empty-marker.lsp:1:38
+  │
+1 │ (defmacro m (& xs) (declare (shape x &optional)) nil)
+  │                                      ^^^^^^^^^ nothing follows this
+
+Write the part after &optional, as in &optional body.

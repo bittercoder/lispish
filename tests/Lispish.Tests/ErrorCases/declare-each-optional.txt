@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-each-optional.lsp:1:33
+  │
+1 │ (defmacro m (x) (declare (shape (:each name &optional value))) x)
+  │                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this cannot be written over and over
+
+Write (:each name value), with no &optional, &, &key or clause.

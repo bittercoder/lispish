@@ -1,0 +1,9 @@
+error: Unknown kind of part
+  ┌─ declare-unknown-kind.lsp:1:52
+  │
+1 │ (defmacro def-getter (name field) (declare (shape (:nam name) field)) `(define (,name r) (get r ,field)))
+  │                                                    ^^^^ this is not a kind of part
+
+Did you mean :name?
+
+    (defmacro def-getter (name field) (declare (shape (:name name) field)) `(define (,name r) (get r ,field)))

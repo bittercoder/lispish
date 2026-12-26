@@ -1,0 +1,7 @@
+error: Missing part
+  ┌─ declare-clause-no-word.lsp:1:36
+  │
+1 │ (defmacro m (& xs) (declare (shape (:clause))) nil)
+  │                                    ^^^^^^^^^ this has no word
+
+Write (:clause word part...), as in (:clause else & body).

@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ macro-shape-not-a-name.lsp:6:13
+  │
+6 │ (for-range (5 2 3) 1)
+  │             ^ this is not a name
+
+for-range is written:
+
+    (for-range (name from to) [body...])
+
+For example: (for-range (i 0 3) (println i))

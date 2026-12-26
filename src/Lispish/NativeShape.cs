@@ -52,6 +52,9 @@ internal sealed class NativeShape(string name, string signature, string? example
                 }
 
                 if (item is KeywordValue unknown && HasOptions(parts)) throw UnknownOption(written, unknown, parts);
+                if (item is List { IsEmpty: false, First: Symbol { Package: null } word }
+                    && Suggest.Similar(word.Name, Clauses(parts)) is [var near, ..])
+                    throw UnknownClause(word, near);
                 throw Wrong(written, item, "Too many parts", $"{item.ToSyntax()} is one more than {what} takes",
                     $"this is one more than {what} takes");
             }
@@ -169,11 +172,14 @@ internal sealed class NativeShape(string name, string signature, string? example
     private static void Suspect(List written, SExprBase item, IReadOnlyList<FormPart> parts, NativeWriting writing)
     {
         if (item is not List { IsEmpty: false, First: Symbol { Package: null } head } || head.Name.Contains('.')) return;
-        var clauses = parts.Where(p => p.Placement == PartPlacement.Clause).Select(p => p.Name).ToList();
+        var clauses = Clauses(parts);
         if (clauses.Count == 0) return;
         if (Suggest.Similar(head.Name, clauses) is [var meant, ..] && Times(written, head.Name) == 1)
             writing.Suspects.Add((head, meant));
     }
+
+    private static System.Collections.Generic.List<string> Clauses(IReadOnlyList<FormPart> parts) =>
+        parts.Where(p => p.Placement == PartPlacement.Clause).Select(p => p.Name).ToList();
 
     private static int Times(SExprBase code, string name) => code switch
     {

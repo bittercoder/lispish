@@ -1,0 +1,9 @@
+error: Unknown clause
+  ┌─ macro-shape-clause-misspelled.lsp:4:23
+  │
+4 │ (guarded (println 1) (finaly (println 2)) (println 3))
+  │                       ^^^^^^ guarded has no finaly clause
+
+Did you mean finally?
+
+    (guarded (println 1) (finally (println 2)) (println 3))

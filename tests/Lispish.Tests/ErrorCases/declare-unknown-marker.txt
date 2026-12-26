@@ -1,0 +1,9 @@
+error: Unknown marker
+  ┌─ declare-unknown-marker.lsp:1:37
+  │
+1 │ (defmacro twice (x) (declare (shape &rest x)) `(do ,x ,x))
+  │                                     ^^^^^ this is not a marker
+
+Did you mean &?
+
+    (defmacro twice (x) (declare (shape & x)) `(do ,x ,x))
