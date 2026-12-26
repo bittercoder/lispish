@@ -7,6 +7,11 @@ namespace Lispish.LanguageServer;
 /// <param name="ExtensionsKnown">Whether the evaluator that is asked for names has the extensions.</param>
 internal sealed record ProjectLibraries(PackageScope Scope, bool NotRestored, bool ExtensionsKnown)
 {
+    /// <summary>A library with no build to read, so that any name may be one that its C# adds.</summary>
+    public static readonly ProjectLibraries Unbuilt = new(PackageScope.Empty, false, false) { IsUnbuilt = true };
+
+    public bool IsUnbuilt { get; private init; }
+
     private static readonly ConcurrentDictionary<string, (DateTime Project, DateTime Restored, ProjectLibraries? Found)>
         Restored = new();
 
@@ -74,5 +79,5 @@ internal sealed record ProjectLibraries(PackageScope Scope, bool NotRestored, bo
     public IEnumerable<string> ListedNames => Extensions.SelectMany(e => e.Adds);
 
     /// <summary>Whether an extension that has not been run may add any name at all, as it lists none.</summary>
-    public bool HasUnknownNames => !ExtensionsKnown && Extensions.Any(e => e.Adds.Count == 0);
+    public bool HasUnknownNames => IsUnbuilt || !ExtensionsKnown && Extensions.Any(e => e.Adds.Count == 0);
 }

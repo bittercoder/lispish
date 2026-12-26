@@ -8,13 +8,13 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal static class BuiltLibrary
 {
-    private static readonly ConcurrentDictionary<string, (DateTime Written, ProjectLibraries? Found)> Read = new();
+    private static readonly ConcurrentDictionary<string, (DateTime Written, ProjectLibraries Found)> Read = new();
 
-    public static ProjectLibraries? Of(Library library)
+    public static ProjectLibraries Of(Library library)
     {
         var name = Path.GetFileNameWithoutExtension(library.Csproj);
         var assembly = Outputs(library, name).MaxBy(File.GetLastWriteTimeUtc);
-        if (assembly is null) return null;
+        if (assembly is null) return ProjectLibraries.Unbuilt;
         var written = File.GetLastWriteTimeUtc(assembly);
         if (Read.TryGetValue(library.Csproj, out var known) && known.Written == written) return known.Found;
         var found = Names(assembly, name);
@@ -28,7 +28,7 @@ internal static class BuiltLibrary
         return Directory.Exists(bin) ? Directory.EnumerateFiles(bin, name + ".dll", SearchOption.AllDirectories) : [];
     }
 
-    private static ProjectLibraries? Names(string assembly, string name)
+    private static ProjectLibraries Names(string assembly, string name)
     {
         try
         {
@@ -39,7 +39,7 @@ internal static class BuiltLibrary
         // A build may be writing the file as it is read.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException)
         {
-            return null;
+            return ProjectLibraries.Unbuilt;
         }
     }
 }

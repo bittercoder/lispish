@@ -76,4 +76,38 @@ public class LibraryFolderNamesTests
 
         Assert.Contains("shout", items.Select(i => (string)i!["label"]!));
     }
+
+    [Fact]
+    public void BeforeItIsBuiltNoNameIsUnknown()
+    {
+        using var library = Library();
+
+        Assert.Empty(Said(library));
+    }
+
+    [Fact]
+    public void WithNoNamesListedNoNameIsUnknown()
+    {
+        using var library = Library();
+        Build(library);
+
+        Assert.Empty(Said(library));
+    }
+
+    [Fact]
+    public void AnAssemblyThatCannotBeReadLeavesNoNameUnknown()
+    {
+        using var library = Library();
+        library.Write("bin/Debug/net10.0/acme.strings.dll", "not an assembly");
+
+        Assert.Empty(Said(library));
+    }
+
+    [Fact]
+    public void ALibraryThatRefersToNothingHasEveryUnknownNameReported()
+    {
+        using var library = Library(Csproj.Replace("<PackageReference Include=\"lispish.abstractions\" Version=\"0.5.0\" />", ""));
+
+        Assert.Equal(["'shout' is not defined", "'shuot' is not defined"], Said(library));
+    }
 }
