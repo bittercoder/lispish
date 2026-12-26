@@ -63,9 +63,12 @@ internal static class Command
             ? category
             : throw new Misuse($"no category {name}"));
 
-    private static IEnumerable<string> Files(string path)
+    private static IEnumerable<string> Files(string path, string? kind)
     {
-        if (File.Exists(path)) return [path];
+        if (File.Exists(path))
+            return kind is not null || Extensions.Contains(Path.GetExtension(path))
+                ? [path]
+                : throw new Misuse($"{path} is not .lsp, .md or .cs: say which it is with --as");
         if (!Directory.Exists(path)) throw new Misuse($"no file or folder {path}");
         return Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
             .Where(f => Extensions.Contains(Path.GetExtension(f))
@@ -75,7 +78,7 @@ internal static class Command
 
     private static void Run(Request request, TextWriter output)
     {
-        var files = request.Paths.SelectMany(Files).ToList();
+        var files = request.Paths.SelectMany(path => Files(path, request.Kind)).ToList();
         var totals = new SortedDictionary<Category, int>();
         var unsure = new Dictionary<NoteKind, int>();
         var changed = 0;

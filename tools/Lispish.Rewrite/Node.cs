@@ -1,6 +1,6 @@
 namespace Lispish.Rewrite;
 
-internal enum NodeKind { List, Vector, Map, Set, Complex, Prefix, Atom, String, Character }
+internal enum NodeKind { List, Vector, Bracket, Map, Set, Complex, Prefix, Atom, String, Character }
 
 internal sealed record Node(NodeKind Kind, int Start, int End, string Text, IReadOnlyList<Node> Children)
 {

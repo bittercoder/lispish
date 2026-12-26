@@ -50,8 +50,17 @@ internal static partial class CSharpFile
             return;
         }
 
+        if (code.Contains('`') && ReadsAsProse(code))
+        {
+            if (looksOld || code.Contains(','))
+                notes.Add(new Note(at, NoteKind.LeftLiteral, "a literal with backquotes reads as prose and is left"));
+            return;
+        }
+
         var before = edits.Count;
         var inner = new List<Note>();
+        var guessed = !commonLisp && Detection.LooksCommonLisp(code)
+                      && !code.Contains("(require lispish.common-lisp", StringComparison.Ordinal);
         commonLisp |= Detection.LooksCommonLisp(code);
         var read = literal.Rewrite(options, commonLisp, edits, inner);
         if (!read && Detection.LooksUnfinished(code))
@@ -63,6 +72,9 @@ internal static partial class CSharpFile
         }
 
         if (edits.Count > before) notes.AddRange(inner);
+        else if (guessed && looksOld)
+            notes.Add(new Note(at, NoteKind.CommonLispCheck,
+                "a literal is left as Common Lisp, though it does not require it: check it"));
         else if (inner.Any(n => n.Kind is NoteKind.NotWrittenOut or NoteKind.BareComma)
                  || looksOld && !(read && commonLisp && inner.Count == 0))
         {
@@ -70,6 +82,28 @@ internal static partial class CSharpFile
             notes.Add(new Note(at, NoteKind.LeftLiteral, $"a literal seems to have the old syntax and is left: {why}"));
         }
     }
+
+    // English that quotes names with backquotes can be read as code: a word among the forms, or a backquote that
+    // closes what another opened.
+    private static bool ReadsAsProse(string code)
+    {
+        IReadOnlyList<Node> nodes;
+        try
+        {
+            nodes = Reader.Read(code, out _, partial: true);
+        }
+        catch (ReadException)
+        {
+            return !code.TrimStart().StartsWith('(');
+        }
+
+        return nodes.Count > 1 && nodes.Any(n => n.Kind == NodeKind.Atom)
+               || nodes.Any(n => Closes(n, code));
+    }
+
+    private static bool Closes(Node node, string code) =>
+        node.Prefix == "`" && node.End < code.Length && code[node.End] == '`'
+        || node.Children.Any(child => Closes(child, code));
 
     private static (int Start, int End) Hole(
         string source, InterpolatedStringExpressionSyntax literal, InterpolationSyntax hole)
@@ -100,9 +134,10 @@ internal static partial class CSharpFile
         if (quotes >= 3) return Raw(source, at + quotes, end - quotes, holes);
 
         var (from, to) = (at + 1, end - 1);
+        var newline = NewLineOf(source);
         Func<string, string> escape = verbatim
-            ? s => s.Replace("\"", "\"\"")
-            : s => s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n");
+            ? s => s.Replace("\"", "\"\"").ReplaceLineEndings(newline)
+            : s => s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n");
         if (interpolated)
         {
             var plain = escape;
@@ -137,6 +172,8 @@ internal static partial class CSharpFile
         return result;
     }
 
+    private static string NewLineOf(string source) => source.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+
     private static (string Value, int Length) Escape(ReadOnlySpan<char> text)
     {
         string? simple = text[1] switch
@@ -166,9 +203,10 @@ internal static partial class CSharpFile
             from = source.IndexOf('\n', from) + 1;
         }
 
+        var newline = NewLineOf(source);
         var result = new Embedded(from, multiline
-            ? s => s.Replace("\n", "\n" + prefix)
-            : s => s.Replace("\n", " "));
+            ? s => s.ReplaceLineEndings("\n").Replace("\n", newline + prefix)
+            : s => s.ReplaceLineEndings(" "));
         var lineStart = true;
         for (var i = from; i < to;)
         {

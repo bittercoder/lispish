@@ -20,6 +20,11 @@ internal static partial class MarkdownFile
             var before = edits.Count;
             var isCommonLisp = commonLisp || Detection.LooksCommonLisp(TextOf(text, block));
             Rewrite(text, block, options, isCommonLisp, edits, notes);
+            var guessed = isCommonLisp && !commonLisp
+                          && !TextOf(text, block).Contains("(require lispish.common-lisp", StringComparison.Ordinal);
+            if (guessed && edits.Count == before && Detection.HasOldSyntax(TextOf(text, block)))
+                notes.Add(new Note(StartOf(block), NoteKind.CommonLispCheck,
+                    "left as Common Lisp, though it does not require it: check this block"));
             if (usesCommonLisp && !isCommonLisp && edits.Count > before
                 && !TextOf(text, block).Contains("lispish.common-lisp", StringComparison.Ordinal))
                 notes.Add(new Note(StartOf(block), NoteKind.CommonLispCheck, "rewritten, on a page that uses Common Lisp mode: check this block"));
@@ -156,16 +161,18 @@ internal static partial class MarkdownFile
             Reader.Read(code);
             return true;
         }
-        catch (ReadException)
+        catch (ReadException e)
         {
-            return false;
+            return !e.Unfinished;
         }
     }
 
     private static Embedded Join(string text, Block block, List<Line> lines, int skip)
     {
         var indent = new string(' ', block.Indent);
-        var code = new Embedded(lines.Count > 0 ? lines[0].Start : 0, s => s.Replace("\n", "\n" + indent));
+        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var code = new Embedded(lines.Count > 0 ? lines[0].Start : 0,
+            s => s.ReplaceLineEndings("\n").Replace("\n", newline + indent));
         for (var i = 0; i < lines.Count; i++)
         {
             var from = lines[i].Start;

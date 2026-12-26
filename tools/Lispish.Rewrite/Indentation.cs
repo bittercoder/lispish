@@ -38,10 +38,12 @@ internal sealed class Indentation
 
         var resolved = _edits.Select(edit => edit with
         {
-            Pieces = [.. edit.Pieces.Select(p => p is NewLine line ? new Insert("\n" + Indent(line)) : p)]
+            Pieces = [.. edit.Pieces.Select(p => p is NewLine line ? new Insert(Break + Indent(line)) : p)]
         });
         return [.. Edits.InOrder(resolved.Concat(indents))];
     }
+
+    private string Break => _code.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
 
     private string Indent(NewLine line) => new(' ', NewColumn(line.Anchor) + 2);
 

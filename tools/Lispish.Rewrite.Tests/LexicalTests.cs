@@ -19,7 +19,7 @@ public class LexicalTests
     private const string Everything = "(define (f a) (let (x #(#\\a)) `,x))";
 
     [Theory]
-    [InlineData("Defs", "(defn f (a) (let (x #(#\\a)) `,x))")]
+    [InlineData("Defs", "(defn f [a] (let (x #(#\\a)) `,x))")]
     [InlineData("Params", "(define (f a) (let (x #(#\\a)) `,x))")]
     [InlineData("Defs,Params", "(defn f [a] (let (x #(#\\a)) `,x))")]
     [InlineData("Bindings", "(define (f a) (let [x #(#\\a)] `,x))")]

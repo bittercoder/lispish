@@ -28,13 +28,18 @@ internal enum Slot
 }
 
 // Slot is at the argument At, and at every one after it if Repeats. An At below zero counts from the end.
+// With AfterDocstring a string at At is passed over.
 // CommonLispKeeps is for the forms that lispish.common-lisp redefines, which go on taking lists where it is required.
-internal sealed record FormRule(Slot Slot, int At, bool Repeats = false, string? NewName = null, bool CommonLispKeeps = false);
+internal sealed record FormRule(Slot Slot, int At, bool Repeats = false, string? NewName = null, bool CommonLispKeeps = false,
+    bool AfterDocstring = false);
 
 internal static class Forms
 {
     public static readonly IReadOnlySet<string> OldNames =
         new HashSet<string> { "define", "define-async", "lambda", "async-lambda", "=>" };
+
+    public static readonly IReadOnlySet<string> NewNames =
+        new HashSet<string> { "def", "defn", "defn-async", "fn", "fn-async" };
 
     // Where each form binds names. define, define-async and => are rewritten on their own; forms that are not here are
     // code all through.
@@ -44,6 +49,8 @@ internal static class Forms
         ["async-lambda"] = new(Slot.Parameters, 1, NewName: "fn-async"),
         ["fn"] = new(Slot.Parameters, 1),
         ["fn-async"] = new(Slot.Parameters, 1),
+        ["defn"] = new(Slot.Parameters, 2, AfterDocstring: true),
+        ["defn-async"] = new(Slot.Parameters, 2, AfterDocstring: true),
         ["defmacro"] = new(Slot.MacroParameters, 2),
         ["defpattern"] = new(Slot.Parameters, 2),
         ["defgeneric"] = new(Slot.Parameters, 2),
@@ -80,6 +87,6 @@ internal static class Forms
     // The heads that say a form may be written the old way. Not those of forms whose own shape stays as it was.
     public static IEnumerable<string> OldHeads => OldNames.Concat(Table
         .Where(form => form.Value.Slot is not (Slot.MatchClauses or Slot.CaseClauses or Slot.Shape)
-                       && form.Key is not ("fn" or "fn-async"))
+                       && !NewNames.Contains(form.Key))
         .Select(form => form.Key));
 }

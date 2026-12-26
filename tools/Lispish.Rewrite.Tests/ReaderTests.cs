@@ -13,10 +13,14 @@ public class ReaderTests
         var files = new TheoryData<string>();
         foreach (var top in new[] { "src", "tests", "examples", "editors", "benchmarks" })
         foreach (var file in Directory.EnumerateFiles(Path.Combine(Root(), top), "*.lsp", SearchOption.AllDirectories))
-            if (!file.Contains("/bin/") && !file.Contains("/obj/"))
+            if (!file.Contains("/bin/") && !file.Contains("/obj/") && !HoldsNewSyntax(file))
                 files.Add(Path.GetRelativePath(Root(), file));
         return files;
     }
+
+    // Error cases that have new syntax in them on purpose, which the old parser read as parts of names.
+    private static bool HoldsNewSyntax(string file) =>
+        Path.GetFileName(file) is "macro-unquote-tilde.lsp" or "foreign-defn-rewritten.lsp" or "parse-square.lsp";
 
     [Theory]
     [MemberData(nameof(LispFiles))]

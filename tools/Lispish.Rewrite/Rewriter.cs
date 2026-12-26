@@ -1,10 +1,7 @@
-using System.Text.RegularExpressions;
-
 namespace Lispish.Rewrite;
 
-internal sealed partial class Rewriter
+internal sealed class Rewriter
 {
-    private static readonly HashSet<string> NewNames = ["def", "defn", "defn-async", "fn", "fn-async"];
     private static readonly HashSet<string> TakesCode = ["eval", "macroexpand", "macroexpand-1", "macroexpand-all", "awaits?"];
 
     private readonly List<Note> _notes = [];
@@ -54,9 +51,9 @@ internal sealed partial class Rewriter
     private void Name(Node node, string name)
     {
         if (Forms.OldNames.Contains(name)) Unsure(node, NoteKind.OldName, $"{name} is an old name, used other than to call it");
-        if (NewNames.Contains(name)) Unsure(node, NoteKind.NewName, $"{name} is a new name, used here as an ordinary one");
-        if (!_commonLisp && (name[0] is '~' or '@' or '\\' || ArraySuffix().Replace(name, "").AsSpan().ContainsAny('[', ']')))
-            Unsure(node, NoteKind.NewReaderSyntax, "there is already [ ], ~, @ or \\ here, which now means something: check it");
+        if (Forms.NewNames.Contains(name)) Unsure(node, NoteKind.NewName, $"{name} is a new name, used here as an ordinary one");
+        if (!_commonLisp && name[0] == '@')
+            Unsure(node, NoteKind.NewReaderSyntax, "there is already @ here, which now means something: check it");
     }
 
     // Quoted data is left as it is written, as it need not be code.
@@ -84,14 +81,16 @@ internal sealed partial class Rewriter
             case NodeKind.Vector:
                 Bracket(node, Category.Vectors, opening: 2);
                 break;
-            case NodeKind.Character:
+            case NodeKind.Character when node.Text[0] == '#':
                 Add(node.Start, node.Start + 1, Category.Chars, "");
                 break;
             case NodeKind.Prefix when node.Text == "`":
                 quasiquotes++;
                 break;
             case NodeKind.Prefix when node.Text is "," or ",@":
-                if (quasiquotes > 0) Add(node.Start, node.Start + node.Text.Length, Category.Unquote, "~" + node.Text[1..]);
+                if (quasiquotes > 0)
+                    Add(node.Start, node.Start + node.Text.Length, Category.Unquote,
+                        (Touches(node.Start) ? " ~" : "~") + node.Text[1..]);
                 else if (_options.Has(Category.Unquote))
                     Unsure(node, NoteKind.BareComma, "a comma outside a backquote is left as it is");
                 quasiquotes--;
@@ -144,6 +143,7 @@ internal sealed partial class Rewriter
     {
         var items = form.Children;
         var at = rule.At < 0 ? items.Count + rule.At : rule.At;
+        if (rule.AfterDocstring && at + 1 < items.Count && items[at].Kind == NodeKind.String) at++;
         for (var i = 1; i < Math.Min(at, items.Count); i++) Walk(items[i]);
         if (at < 1 || at >= items.Count) return;
         switch (rule.Slot)
@@ -323,15 +323,15 @@ internal sealed partial class Rewriter
 
     private void Bindings(Node node)
     {
-        if (node.Kind != NodeKind.List) Unsure(node, NoteKind.NotWrittenOut, "bindings that are not written out");
+        if (node.Kind is not (NodeKind.List or NodeKind.Bracket)) Unsure(node, NoteKind.NotWrittenOut, "bindings that are not written out");
         else
         {
             if (node.Children is [{ Kind: NodeKind.List }, ..])
                 Unsure(node, NoteKind.CommonLispBindings, "the bindings start with a list, as Common Lisp's do");
-            Bracket(node, Category.Bindings);
+            if (node.Kind == NodeKind.List) Bracket(node, Category.Bindings);
         }
 
-        foreach (var child in node.Kind == NodeKind.List ? node.Children : [node]) Walk(child);
+        foreach (var child in node.Kind is NodeKind.List or NodeKind.Bracket ? node.Children : [node]) Walk(child);
     }
 
     private void Definition(Node node, string prefix, string name)
@@ -365,7 +365,7 @@ internal sealed partial class Rewriter
             return;
         }
 
-        var (open, shut) = Brackets();
+        const string open = "[", shut = "]";
         Add(signature.Start, signature.Start + 1, Category.Defs, Touches(signature.Start) ? " " : "");
 
         var doc = Docstring(form);
@@ -405,15 +405,20 @@ internal sealed partial class Rewriter
         Rename(node.Head!, prefix + "fn");
         if (parameters.Kind == NodeKind.Atom)
         {
-            var (open, shut) = Brackets();
-            Add(parameters.Start, parameters.Start, Category.Defs, open);
-            Add(parameters.End, parameters.End, Category.Defs, shut);
+            Add(parameters.Start, parameters.Start, Category.Defs, "[");
+            Add(parameters.End, parameters.End, Category.Defs, "]");
         }
         else Parameters(parameters);
     }
 
     private void Parameters(Node node, bool destructures = false, Category category = Category.Params)
     {
+        if (node.Kind == NodeKind.Bracket)
+        {
+            ParameterItems(node.Children, destructures);
+            return;
+        }
+
         if (node.Kind != NodeKind.List)
         {
             Unsure(node, NoteKind.NotWrittenOut, "a parameter list that is not written out");
@@ -432,7 +437,7 @@ internal sealed partial class Rewriter
         foreach (var item in items)
         {
             defaulted |= item.Word is "&optional" or "&key";
-            if (item.Kind != NodeKind.List) Walk(item);
+            if (item.Kind is not (NodeKind.List or NodeKind.Bracket)) Walk(item);
             else if (destructures && !defaulted) Parameters(item, destructures: true);
             else
                 foreach (var part in item.Children.Skip(1))
@@ -461,12 +466,6 @@ internal sealed partial class Rewriter
         foreach (var macro in nodes.Where(n => n.Head?.Word == "defmacro" && n.Children.Count > 1))
             Unsure(macro, NoteKind.CommonLispInput, $"{macro.Children[1].Text} takes Common Lisp input, whose shapes are not converted");
     }
-
-    [GeneratedRegex(@"\[,*\]")]
-    private static partial Regex ArraySuffix();
-
-    // What to put around a parameter list that is being written anew.
-    private (string, string) Brackets() => _options.Has(Category.Params) ? ("[", "]") : ("(", ")");
 
     // Whether something that is not space or an opening bracket comes straight before, which [ would run on from.
     private bool Touches(int at) => at > 0 && !char.IsWhiteSpace(_code[at - 1]) && _code[at - 1] is not ('(' or '[' or '{' or '\'' or '`' or '~' or '@' or ',');
