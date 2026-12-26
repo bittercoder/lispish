@@ -74,12 +74,12 @@ internal sealed partial class Server
     private List<Token> TokensOf(string uri, string text)
     {
         var tokens = new List<Token>();
-        var styles = Highlighter.Classify(text, names: false, KnownForms);
+        var styles = Highlighter.Classify(text, names: false, FormsFor(uri));
         var resolver = ResolverOf(uri, text);
         var covered = new HashSet<int>();
         if (resolver is not null)
         {
-            var definitions = Definitions.Find(text, KnownForms);
+            var definitions = Definitions.Find(text, FormsFor(uri));
             var file = _workspace.Find(uri);
             foreach (var use in resolver.Uses)
             {

@@ -1,0 +1,111 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer.Tests;
+
+/// <summary>What an editor does with a macro that declares its shape, in the file and from one it requires.</summary>
+public sealed class MacroShapeTests : IDisposable
+{
+    private const string Macros =
+        """
+        (module loops (export for-range deftable))
+        (defmacro for-range ((name from to) & body)
+          (declare (shape ((:name name) from (:outside to)) & body))
+          `(map (lambda (,name) ,@body) (range ,from ,to)))
+        (defmacro deftable (name & columns)
+          (declare (shape (:define name) & (:data column)))
+          `(define ,name (quote ,columns)))
+
+        """;
+
+    private const string Require = "(require \"loops.lsp\" :as l)\n";
+
+    private readonly TempWorkspace _files = new();
+    public void Dispose() => _files.Dispose();
+
+    private (TestClient Client, ReferencesTests.Marked At, string Uri) Open(string marked)
+    {
+        _files.Write("loops.lsp", Macros);
+        var at = new ReferencesTests.Marked(marked);
+        _files.Write("main.lsp", at.Text);
+        var uri = _files.UriOf("main.lsp");
+        var client = new TestClient();
+        client.Initialize(_files.RootUri);
+        client.Open(uri, at.Text);
+        return (client, at, uri);
+    }
+
+    private JsonNode Ask(string method, string marked)
+    {
+        var (client, at, uri) = Open(marked);
+        using (client)
+            return client.Request(method, new JsonObject
+            {
+                ["textDocument"] = TestClient.Uri(uri),
+                ["position"] = TestClient.Position(at.Line, at.Character),
+                ["options"] = new JsonObject { ["tabSize"] = 2, ["insertSpaces"] = true }
+            })["result"]!;
+    }
+
+    private JsonArray Problems(string source)
+    {
+        var (client, _, uri) = Open(source);
+        using (client)
+        {
+            while (true)
+            {
+                var published = client.Notification("textDocument/publishDiagnostics");
+                if ((string?)published["uri"] == uri) return published["diagnostics"]!.AsArray();
+            }
+        }
+    }
+
+    [Fact]
+    public void ACallThatDoesNotFitIsReportedAtTheWrongPart()
+    {
+        var problem = Assert.Single(Problems(Require + "(define (f) (l/for-range (i 0 3 9) i))\n"))!;
+        Assert.Contains("this is one more than (name from to) takes", (string)problem["message"]!);
+        Assert.Equal(32, (int)problem["range"]!["start"]!["character"]!);
+    }
+
+    [Fact]
+    public void WhatFitsHasNoProblem() => Assert.Empty(Problems(
+        Require + "(l/deftable users id name)\n(define (f) (l/for-range (i 0 3) (list i users)))\n"));
+
+    [Fact]
+    public void ACompletionOffersWhatTheMacroBinds()
+    {
+        var items = Ask("textDocument/completion", Require + "(l/for-range (index 0 3) ind^)")["items"]!.AsArray();
+        Assert.Contains("index", items.Select(i => (string)i!["label"]!));
+    }
+
+    [Fact]
+    public void SignatureHelpShowsTheShape()
+    {
+        var help = Ask("textDocument/signatureHelp", Require + "(l/for-range (i 0 3) ^)");
+        Assert.Equal("(l/for-range (name from to) [body...])", (string)help["signatures"]![0]!["label"]!);
+        Assert.Equal(1, (int)help["activeParameter"]!);
+    }
+
+    [Fact]
+    public void ADefinitionThatTheMacroMakesIsInTheOutline()
+    {
+        var symbols = Ask("textDocument/documentSymbol", Require + "(l/deftable users id)\n^").AsArray();
+        Assert.Contains("users", symbols.Select(s => (string)s!["name"]!));
+    }
+
+    [Fact]
+    public void GoToDefinitionFindsWhatTheMacroBindsAndDefines()
+    {
+        var bound = Ask("textDocument/definition", Require + "(l/for-range (i 0 3) (print ^i))");
+        Assert.Equal(14, (int)bound["range"]!["start"]!["character"]!);
+        var defined = Ask("textDocument/definition", Require + "(l/deftable users id)\n(print us^ers)");
+        Assert.Equal(1, (int)defined["range"]!["start"]!["line"]!);
+    }
+
+    [Fact]
+    public void FormattingIndentsTheBodyUnderTheMacro()
+    {
+        var edits = Ask("textDocument/formatting", Require + "(l/for-range (i 0 3)\n(print i))\n^").AsArray();
+        Assert.Contains("\n  (print i)", (string)Assert.Single(edits)!["newText"]!);
+    }
+}

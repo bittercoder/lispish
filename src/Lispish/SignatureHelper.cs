@@ -19,9 +19,10 @@ public sealed class SignatureHelper(Evaluator evaluator)
         if (syntax.InsideCommentOrString(cursor)) return null;
         var typing = cursor;
         while (typing > 0 && !Highlighter.EndsName(text, typing - 1)) typing--;
-        var locals = CompletionScope.Locals(text, syntax, cursor, typing, evaluator.Forms).Select(l => l.Name).ToHashSet();
+        var forms = evaluator.EditingForms;
+        var locals = CompletionScope.Locals(text, syntax, cursor, typing, forms).Select(l => l.Name).ToHashSet();
 
-        var seen = FormsInText.Of(text, evaluator.Forms, syntax);
+        var seen = FormsInText.Of(text, forms, syntax);
 
         // The call is the innermost list that does not have the cursor on its name, and that is a call that is known.
         for (var list = syntax.ListAround(cursor); list is not null; list = list.Parent)
@@ -32,7 +33,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var name = text[head.Start..head.End];
             if (locals.Contains(name)) return null;
 
-            var ways = WaysOf(text, syntax, list, name);
+            var ways = seen.MacroFor(name) is { } macro ? Ways(MacroShape.Named(macro, name).Signature) : WaysOf(text, syntax, list, name);
             if (ways.Count == 0)
             {
                 if (new Completer(evaluator).MethodsNamed(name, text, cursor, list) is { } method)

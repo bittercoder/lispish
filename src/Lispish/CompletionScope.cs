@@ -156,6 +156,13 @@ internal static class CompletionScope
             else if (parentHead is "property" or "event" or ":implements" or ":extends" or "definterface" or "extend")
                 Parameters(at(1), "parameter");
 
+            // What a macro says of its own parts is all that there is to go by.
+            if (seen.MacroFor(written) is { Described: { } declared })
+            {
+                ByParts(form, declared);
+                continue;
+            }
+
             // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
             if (seen.IsOwn(written)) continue;
 

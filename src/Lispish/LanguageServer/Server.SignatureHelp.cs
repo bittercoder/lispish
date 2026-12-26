@@ -26,20 +26,24 @@ internal sealed partial class Server
             var head = list.Children[0];
             if (offset <= head.End) continue; // on the name itself: the call is the one around it
             var name = text[head.Start..head.End];
-            var written = ParametersOf(uri, text, head, name) is { } found
+            // A macro that declares its shape is written as that says, whatever its parameters are.
+            var shaped = FormsInText.Of(text, FormsFor(uri), syntax).MacroFor(name);
+            var written = shaped is not null
+                ? [.. FormHelp.Alternatives(MacroShape.Named(shaped, name).Signature).Select(FormHelp.Parse)]
+                : ParametersOf(uri, text, head, name) is { } found
                 ? [(found.Name, found.Parameters)]
                 : FormSignatures(text, list, name);
             // Not a call that is known: the call around it is the one that is being written, if there is one.
             if (written.Count == 0)
             {
-                if (new Completer(Evaluator) { Imported = ImportedAliases(uri) }.MethodsNamed(name, text, offset, list) is { } method) return DotNetSignatures(method, list, offset);
+                if (new Completer(Evaluator) { Imported = ImportedAliases(uri), Forms = FormsFor(uri) }.MethodsNamed(name, text, offset, list) is { } method) return DotNetSignatures(method, list, offset);
                 continue;
             }
 
             // Of two ways of writing a form, the one that fits is the one whose first part is a list if the first argument is.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var chosen = Math.Max(0, written.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList));
-            var active = SignatureHelper.ActivePart(FormsInText.Of(text, KnownForms, syntax).Find(name)?.Described, text, list, offset)
+            var active = SignatureHelper.ActivePart(FormsInText.Of(text, FormsFor(uri), syntax).Find(name)?.Described, text, list, offset)
                 ?? list.Children.Skip(1).Count(c => c.End < offset);
             var signatures = new JsonArray();
             foreach (var (written_name, shown) in written)

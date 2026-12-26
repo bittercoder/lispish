@@ -122,7 +122,7 @@ internal sealed partial class Server
     // The checks again on the document with its macros expanded, reporting only what lies inside an argument as written.
     private void AnalyseExpansion(Expansion expansion, Report add)
     {
-        if (SymbolResolver.TryCreate(expansion.Text, KnownForms) is not { } resolver) return;
+        if (SymbolResolver.TryCreate(expansion.Text, FormsFor(expansion.File)) is not { } resolver) return;
         var file = expansion.File;
         var syntax = Syntax.Of(expansion.Text);
         var uses = resolver.Uses.ToList();
@@ -269,9 +269,16 @@ internal sealed partial class Server
         && origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList() is { Count: > 0 } defined
         && defined.All(d => d.Form == "defmacro");
 
+    // A macro that says how it is written, and that cannot be seen through by expanding it, is read by what it says.
+    private bool IsReadByShape(FileInfo file, string name) =>
+        _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
+        && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is not null
+        && FindTemplate(file, name, []) is null;
+
     private bool IsOpaque(FileInfo file, string name)
     {
         if (OpaqueHeads.Contains(name)) return true;
+        if (IsReadByShape(file, name)) return false;
         if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.
         if (_crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin && origin.File.Definitions.Any(d => d.Name == origin.Name && d.Form == "defmacro"))

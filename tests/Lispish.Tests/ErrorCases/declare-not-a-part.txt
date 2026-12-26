@@ -4,4 +4,4 @@ error: Wrong part
 1 │ (defmacro m (x) (declare (shape 5)) x)
   │                                 ^ this is not a part
 
-A part is a name, a :keyword or 'word written as it is, a list of parts, or one of (:name x), (:names x), (:define x), (:value x), (:data x), (:type x), (:clause word part...) and (:each part...).
+A part is a name, a :keyword or 'word written as it is, a list of parts, or one of (:name x), (:names x), (:define x), (:outside x), (:data x), (:type x), (:clause word part...) and (:each part...).

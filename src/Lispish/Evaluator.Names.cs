@@ -17,7 +17,9 @@ public sealed partial class Evaluator
                 : throw EvalException.Misused("doc-string expects (doc-string 'name)");
             // A macro is brief in a list of names, but how it is written is what its doc is read for.
             var written = TryGlobalValue(name, out var value) && value is MacroValue macro
-                ? $"({string.Join(" ", macro.Parameters.Select(p => p.ToSyntax()).Prepend(name))})"
+                ? macro.Shape is { } shape
+                    ? MacroShape.Named(shape, name).Signature
+                    : $"({string.Join(" ", macro.Parameters.Select(p => p.ToSyntax()).Prepend(name))})"
                 : Brief(name);
             return written is { } brief
                 ? new StringValue(DocOf(name) is { } doc ? $"{brief}\n{doc}" : brief)
@@ -61,6 +63,15 @@ public sealed partial class Evaluator
     /// <summary>The forms this evaluator has, which editing help goes by.</summary>
     internal FormRegistry Forms => _forms;
 
+    /// <summary>The forms, with the shapes of the macros that the session has, for editing help.</summary>
+    internal FormRegistry EditingForms => _forms.WithMacros(ShapeInSession);
+
+    // What a macro of the session declares. Those of the library are known without asking.
+    private SpecialForm? ShapeInSession(string name) =>
+        TryGlobalValue(name, out var value) && value is MacroValue { Shape: { } shape } macro && macro.Environment != _core
+            ? shape
+            : null;
+
     /// <summary>
     /// The special form that a name means at the top level; null if this evaluator has none by it, or the program has
     /// given the name to something of its own.
@@ -83,6 +94,7 @@ public sealed partial class Evaluator
                 : value is GenericFunction { Parameters: { } written }
                     ? string.Join(" ", written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax()))
                     : null;
+        if (value is MacroValue { Shape: { } shape }) return ("macro", MacroShape.Named(shape, name).Signature);
         return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
     }
 

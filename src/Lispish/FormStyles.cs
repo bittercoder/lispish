@@ -54,14 +54,19 @@ internal readonly record struct FormStyle(string? Head, int? Body, Context Conte
     {
         if (Context == Context.Quoted) return Context.Quoted;
         if (Context is Context.Binding or Context.Pairs) return Context.Code;
+        // Those that are known by name keep their layout, whether or not they declare a shape.
+        if (index == 1)
+            switch (Head)
+            {
+                case "if-let" or "when-let": return Context.Pairs;
+                case "define-async" or "doseq" or "dotimes" or "=>": return Context.Binding;
+            }
+
         // A list of names, or of names and values, is told by the part.
         if (part is { Special: PartSpecial.NameList }) return Context.Binding;
         if (part is { PassesOnBinds: true }) return part.StartsAgain ? Context.Pairs : Context.Binding;
         return Head switch
         {
-            // Macros, which have no parts to say it.
-            "if-let" or "when-let" when index == 1 => Context.Pairs,
-            "define-async" or "doseq" or "dotimes" or "=>" when index == 1 => Context.Binding,
             "defclass" or "definterface" or "reify" when index > 0 => Context.Member,
             ":implements" or ":extends" or "property" or "event" when index > 1 => Context.Member,
             "defendpoints" when index > 1 => Context.Endpoint,
@@ -173,7 +178,9 @@ internal sealed class FormStyles
                 && c.Children.FirstOrDefault() is { Text: ":lispish" }))
             return new FormStyle(head, 1, context);
 
-        var shape = FormOf(head)?.Described;
+        var form = FormOf(head);
+        var shape = form?.Described;
+        var declared = form is { FromMacro: true };
         int? body = context switch
         {
             Context.Member when !head.StartsWith(':') => head switch
@@ -186,9 +193,10 @@ internal sealed class FormStyles
             // A clause of a form has the body that its own parts say, where they do.
             _ when part is { Placement: PartPlacement.Clause }
                 && FormShape.BodyOf(part.Parts) is { } ofClause => ofClause,
-            _ => _macros.TryGetValue(head, out var own) ? own
-                : shape?.Body is { } said ? said
-                : shape is null && BodyOfNamed(head) is { } known ? known
+            _ when declared && shape!.Body is { } said => said,
+            _ => _macros.TryGetValue(head, out var own) && !declared ? own
+                : shape?.Body is { } described ? described
+                : (shape is null || declared) && BodyOfNamed(head) is { } known ? known
                 : head.StartsWith("def", StringComparison.Ordinal) || head.StartsWith("with-", StringComparison.Ordinal) ? 1
                 : null
         };

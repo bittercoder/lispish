@@ -7,7 +7,8 @@ internal sealed partial class Server
 {
     private void RegisterFeatures()
     {
-        _requests["textDocument/documentSymbol"] = parameters => WithFlowSymbols(TextOf(parameters));
+        _requests["textDocument/documentSymbol"] = parameters => WithFlowSymbols(
+            TextOf(parameters), FormsFor((string)parameters!["textDocument"]!["uri"]!));
         _requests["textDocument/definition"] = Definition;
         _requests["textDocument/references"] = References;
         _requests["textDocument/documentHighlight"] = DocumentHighlight;
@@ -25,17 +26,19 @@ internal sealed partial class Server
             var range = parameters!["range"]!;
             return Formatting.RangeEdits(text,
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
-                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!), KnownForms);
+                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!),
+                FormsFor((string)parameters["textDocument"]!["uri"]!));
         };
         _requests["textDocument/onTypeFormatting"] = parameters =>
         {
             var text = TextOf(parameters);
             var offset = CursorOffset(new TextIndex(text), parameters);
-            return (string?)parameters!["ch"] switch
+            var forms = FormsFor((string)parameters!["textDocument"]!["uri"]!);
+            return (string?)parameters["ch"] switch
             {
-                "\n" => Formatting.IndentEdits(text, offset, KnownForms),
+                "\n" => Formatting.IndentEdits(text, offset, forms),
                 // Closing the outermost bracket of a top-level form formats that form.
-                ")" => Formatting.ClosingEdits(text, offset, KnownForms),
+                ")" => Formatting.ClosingEdits(text, offset, forms),
                 _ => []
             };
         };
@@ -48,13 +51,14 @@ internal sealed partial class Server
             return CodeActions.For(uri, text,
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
                 index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!),
-                FindingsOf(uri, text), KnownForms);
+                FindingsOf(uri, text), FormsFor(uri));
         };
         _requests["textDocument/semanticTokens/full"] = parameters => SemanticTokens(parameters, range: false);
         _requests["textDocument/semanticTokens/range"] = parameters => SemanticTokens(parameters, range: true);
         _requests["textDocument/foldingRange"] = FoldingRanges;
         _requests["textDocument/selectionRange"] = SelectionRanges;
-        _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters), KnownForms);
+        _requests["textDocument/formatting"] = parameters => Formatting.Edits(
+            TextOf(parameters), FormsFor((string)parameters!["textDocument"]!["uri"]!));
     }
 
     private JsonNode? Definition(JsonNode? parameters)
@@ -138,6 +142,23 @@ internal sealed partial class Server
 
     // Only a host adds forms, so without one the language's are all there are, and no evaluator need be made for them.
     private FormRegistry KnownForms => _make is null ? Evaluator.CoreForms : Evaluator.Forms;
+
+    // The same, with the shapes of the macros that a file is given by what it requires.
+    private FormRegistry FormsFor(string uri) => FormsFor(_workspace.Find(uri));
+
+    private FormRegistry FormsFor(FileInfo? file)
+    {
+        if (file is null || file.Requires.Count == 0) return KnownForms;
+        var found = new Dictionary<string, Lispish.Evaluator.SpecialForm?>(StringComparer.Ordinal);
+        return KnownForms.WithMacros(name =>
+        {
+            if (!found.TryGetValue(name, out var shape))
+                found[name] = shape = _crossFile.OriginOf(file, name) is { } origin && origin.File.Uri != file.Uri
+                    ? MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name)
+                    : null;
+            return shape;
+        });
+    }
 
     private JsonNode? Hover(JsonNode? parameters)
     {
@@ -232,7 +253,7 @@ internal sealed partial class Server
         var cursor = CursorOffset(index, parameters);
         var items = new JsonArray();
         var uri = (string)parameters!["textDocument"]!["uri"]!;
-        var completions = new Completer(Evaluator) { Imported = ImportedAliases(uri) }.Complete(text, cursor);
+        var completions = new Completer(Evaluator) { Imported = ImportedAliases(uri), Forms = FormsFor(uri) }.Complete(text, cursor);
         if (completions.Items.Count == 0 && ClassStatics(uri, text, index, cursor) is { } statics)
             completions = statics;
         var start = completions.Items.Count > 0 ? completions.Start : index.NameStart(cursor);

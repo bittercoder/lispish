@@ -76,7 +76,7 @@ internal sealed partial class Server
             current = builder.ToString();
             map = [.. next];
             changed = true;
-            if (SymbolResolver.TryCreate(current, KnownForms) is not { } created) { failed = true; break; }
+            if (SymbolResolver.TryCreate(current, FormsFor(file)) is not { } created) { failed = true; break; }
             resolver = created;
             syntax = Syntax.Of(current);
         }
@@ -87,7 +87,7 @@ internal sealed partial class Server
         var unanalysable = failed || resolver.Uses.Any(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code
             && heads2.ContainsKey(u.Range.Start) && IsUserMacro(file, u.Name));
         if (!changed && !unanalysable) return null;
-        var expanded = file with { Text = current, Definitions = Definitions.Find(current, KnownForms) };
+        var expanded = file with { Text = current, Definitions = Definitions.Find(current, FormsFor(file)) };
         var known = new HashSet<string>(expanded.Definitions.Select(d => d.Name));
         known.UnionWith(ImportedNames(current, syntax.Top));
         known.UnionWith(ProtocolFunctions(current, syntax.Top).Keys);
@@ -118,8 +118,11 @@ internal sealed partial class Server
     // (defmacro name (parameter... [& rest]) `template) where the template unquotes nothing but parameters.
     private static MacroTemplate? TemplateOf(string text, Node form)
     {
-        if (form.Children.Count != 4 || form.Children[2] is not { Kind: NodeKind.List } parameters
-            || form.Children[3] is not { Kind: NodeKind.List } body || body.Start == 0 || text[body.Start - 1] != '`'
+        // What it declares of its shape is not part of what it makes.
+        var children = form.Children.Where((c, i) => i < 3 || !(c is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }
+            && Word(text, head) == "declare")).ToList();
+        if (children.Count != 4 || children[2] is not { Kind: NodeKind.List } parameters
+            || children[3] is not { Kind: NodeKind.List } body || body.Start == 0 || text[body.Start - 1] != '`'
             || body.Start >= 2 && text[body.Start - 2] is '\'' or '`' or ',' or '@')
             return null;
 

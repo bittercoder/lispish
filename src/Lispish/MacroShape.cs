@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 // What a macro says of how its call is written, with (declare (shape part... (:example code))) at the start of its body.
@@ -9,16 +11,18 @@ internal static class MacroShape
 
     private const string PartWays =
         "A part is a name, a :keyword or 'word written as it is, a list of parts, or one of (:name x), (:names x), "
-        + "(:define x), (:value x), (:data x), (:type x), (:clause word part...) and (:each part...).";
+        + "(:define x), (:outside x), (:data x), (:type x), (:clause word part...) and (:each part...).";
 
     private static readonly string[] Directives =
-        [":name", ":names", ":define", ":value", ":data", ":type", ":clause", ":each", ":example"];
+        [":name", ":names", ":define", ":outside", ":data", ":type", ":clause", ":each", ":example"];
 
     private static readonly Dictionary<string, DefinitionKind> Kinds = new(StringComparer.Ordinal)
     {
         ["value"] = DefinitionKind.Value, ["function"] = DefinitionKind.Function, ["macro"] = DefinitionKind.Macro,
         ["record"] = DefinitionKind.Record, ["class"] = DefinitionKind.Class,
     };
+
+    private static readonly ConditionalWeakTable<List, Evaluator.SpecialForm> OfLibraries = [];
 
     /// <summary>
     /// The shape that a macro's body declares, or null if it declares none. The declaration is taken off the body.
@@ -48,7 +52,11 @@ internal static class MacroShape
                 throw Wrong((List)later, later, "Too many parts", "a macro has one declaration",
                     "this is the second declaration", "Put everything in one (declare (shape ...)).");
 
-        return Read(name.Name, parameters, declaration, doc);
+        // Every evaluator reads the library's own declarations, so each of those is read once. A program's is not kept,
+        // as a macro's template may give one list to macros of different names.
+        return declaration.Position.SourceId is { } id && EmbeddedSources.IsEmbedded(id)
+            ? OfLibraries.GetValue(declaration, _ => Read(name.Name, parameters, declaration, doc))
+            : Read(name.Name, parameters, declaration, doc);
     }
 
     // (declare (shape ...)), or any (declare ...) where nothing else could be meant by the name.
@@ -184,7 +192,7 @@ internal static class MacroShape
         var part = item switch
         {
             Symbol { Package: null } => Part(item, declaration),
-            List { IsEmpty: false, First: KeywordValue { Name: "name" or "names" or "define" or "value" or "data" or "type" } } =>
+            List { IsEmpty: false, First: KeywordValue { Name: "name" or "names" or "define" or "outside" or "data" or "type" } } =>
                 Part(item, declaration),
             _ => throw Wrong(declaration, item, "Wrong part", $"expected the name of an option, got {item.ToSyntax()}",
                 "this does not name an option",
@@ -235,7 +243,7 @@ internal static class MacroShape
                 var tuples = FormPart.Tuples("list", [.. each]);
                 return tuples with { Name = Render(tuples) };
 
-            case "name" or "names" or "define" or "value" or "data" or "type":
+            case "name" or "names" or "define" or "outside" or "data" or "type":
                 var most = directive.Name == "define" ? 3 : 2;
                 if (list.Count < 2 || list.Count > most || list[1] is not Symbol { Package: null, Name: not ['&', ..] } name)
                     throw Wrong(declaration, list, "Wrong part", $"{written} takes the name of the part",
@@ -262,7 +270,7 @@ internal static class MacroShape
     {
         "name" => part with { Role = PartRole.Binds },
         "names" => part with { Role = PartRole.Binds, Special = PartSpecial.NameList },
-        "value" => part with { Role = PartRole.Value },
+        "outside" => part with { Role = PartRole.Value },
         "data" => part with { Role = PartRole.Data, Special = PartSpecial.Quoted },
         _ => part with { Role = PartRole.Data, Special = PartSpecial.TypeName }
     };
@@ -323,19 +331,30 @@ internal static class MacroShape
             reason, $"Change the example or the shape, which is written {shape.Signature}.");
     }
 
+    /// <summary>The shape with the macro called by a name, which may be written through an alias.</summary>
+    public static Evaluator.SpecialForm Named(Evaluator.SpecialForm shape, string name)
+    {
+        var declared = shape.Signature.AsSpan(1);
+        var end = declared.IndexOfAny(' ', ')');
+        if (declared[..end].SequenceEqual(name)) return shape;
+        var own = $"({declared[..end]}";
+        return shape with
+        {
+            Signature = $"({name}{declared[end..]}",
+            Example = shape.Example is { } example && example.StartsWith(own, StringComparison.Ordinal)
+                ? $"({name}{example[own.Length..]}"
+                : shape.Example
+        };
+    }
+
     /// <summary>Raises the error for a call that is not written as its macro's shape says.</summary>
     public static void Check(Evaluator.SpecialForm shape, List call, Environment env)
     {
         // Named as it is written here, which may be through an alias.
         var declared = shape.Signature.AsSpan(1);
-        var end = declared.IndexOfAny(' ', ')');
-        var name = call.First is Symbol head ? head.Name : declared[..end].ToString();
-        var signature = $"({name}{declared[end..]}";
-        var own = $"({declared[..end]}";
-        var example = shape.Example is { } given && given.StartsWith(own, StringComparison.Ordinal)
-            ? $"({name}{given[own.Length..]}"
-            : shape.Example;
-        var matcher = new NativeShape(name, signature, example, shape.Parts!);
+        var name = call.First is Symbol head ? head.Name : declared[..declared.IndexOfAny(' ', ')')].ToString();
+        var named = Named(shape, name);
+        var matcher = new NativeShape(name, named.Signature, named.Example, named.Parts!);
         var writing = matcher.Match(call, env);
         foreach (var (word, meant) in writing.Suspects)
             if (!env.TryLookup(word, out _))

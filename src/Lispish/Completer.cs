@@ -25,6 +25,15 @@ public sealed partial class Completer(Evaluator evaluator)
     /// <summary>The type names that the files which the text requires give to types, each with what it stands for.</summary>
     internal IReadOnlyDictionary<string, string> Imported { get; init; } = new Dictionary<string, string>();
 
+    private readonly FormRegistry? _given;
+
+    /// <summary>The forms there are, and the shapes of the macros that the text may call.</summary>
+    internal FormRegistry Forms
+    {
+        get => _given ?? evaluator.EditingForms;
+        init => _given = value;
+    }
+
     // A type's name with the aliases in it expanded: those the text imports, or has from what it requires, and then
     // those the session has. Nothing is run, so what a macro or a function imports is not known.
     private string ExpandAlias(string name, string text)
@@ -109,9 +118,9 @@ public sealed partial class Completer(Evaluator evaluator)
         }
 
         // A REPL command is only recognised when it is the whole line.
-        var written = Written(text, Read(text), start, evaluator.Forms);
+        var written = Written(text, Read(text), start, Forms);
         // What the forms around the cursor bind hides a name of the same spelling that is defined.
-        foreach (var (local, how) in CompletionScope.Locals(text, Read(text), cursor, start, evaluator.Forms)) written[local] = (how, "local");
+        foreach (var (local, how) in CompletionScope.Locals(text, Read(text), cursor, start, Forms)) written[local] = (how, "local");
         // Where a clause of the form around could be started, its word is offered.
         foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form");
         var names = text[..start].Trim() == "("
@@ -142,7 +151,7 @@ public sealed partial class Completer(Evaluator evaluator)
             if (form.Children is not [{ Kind: NodeKind.Atom } head, ..]) continue;
             var word = text[head.Start..head.End];
             // What a form is written with follows from its signature, which a special form cannot be without.
-            var signature = evaluator.FormOf(word)?.Signature ?? (evaluator.Describe(word) is (_, { } written) ? written : null);
+            var signature = FormsInText.Of(text, Forms, Read(text)).MacroFor(word)?.Signature ?? evaluator.FormOf(word)?.Signature ?? (evaluator.Describe(word) is (_, { } written) ? written : null);
             if (signature is not null)
                 foreach (var keyword in FormHelp.KeywordsIn(signature)) offered.TryAdd(keyword, null);
             foreach (var member in FormHelp.MembersOf(text, form).Where(m => m.Head.StartsWith(':'))) offered.TryAdd(member.Head, member.Signature);
@@ -179,7 +188,7 @@ public sealed partial class Completer(Evaluator evaluator)
         if (start == 0 || text[start - 1] != '(') return [];
         var chain = CompletionScope.Around(Read(text), start);
         if (chain.Count < 2 || chain[^2].Children is not [{ Kind: NodeKind.Atom } head, ..]
-            || FormsInText.Of(text, evaluator.Forms, Read(text)).Find(text[head.Start..head.End])?.Described is not { Parts: var parts })
+            || FormsInText.Of(text, Forms, Read(text)).Find(text[head.Start..head.End])?.Described is not { Parts: var parts })
             return [];
         return parts.Where(p => p.Placement == PartPlacement.Clause)
             .Select(p => (p.Name, NativeSignature.Render(p with { Optional = false, Repeats = false })));
@@ -241,7 +250,7 @@ public sealed partial class Completer(Evaluator evaluator)
     // The types that could be written: those the text defines, those the session has, the C# names, and the namespaces that hold the rest.
     private Completions Types(string text, int start, int cursor, FormHelp.TypeKind kind = FormHelp.TypeKind.Any)
     {
-        var written = Written(text, Read(text), start, evaluator.Forms).Where(w => kind switch
+        var written = Written(text, Read(text), start, Forms).Where(w => kind switch
             {
                 FormHelp.TypeKind.Class => w.Value.Kind is "class" or "record-type",
                 FormHelp.TypeKind.Interface => w.Value.Kind is "protocol",
@@ -304,7 +313,7 @@ public sealed partial class Completer(Evaluator evaluator)
     /// </summary>
     public string? Documentation(string name, string? text = null)
     {
-        if (text is not null && Written(text, Read(text), -1, evaluator.Forms).TryGetValue(name, out var defined)) return $"{defined.Detail}\n{defined.Kind}";
+        if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined)) return $"{defined.Detail}\n{defined.Kind}";
         if (evaluator.Describe(name) is not var (kind, _) || evaluator.Brief(name) is not { } brief) return null;
         return $"{brief}\n{kind}" + (evaluator.DocOf(name) is { } doc ? $"\n\n{doc}" : "");
     }

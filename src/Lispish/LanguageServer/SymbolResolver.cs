@@ -96,7 +96,7 @@ internal sealed class SymbolResolver
         var resolver = new SymbolResolver();
         // What the program defines by a name is what the name means, not a host's form of it.
         var index = new TextIndex(text);
-        var seen = new FormsInText(registry, () => Defining.Names(parsed));
+        var seen = new FormsInText(registry, () => Defining.Names(parsed), () => MacroShapes.Declared(parsed));
         var aliases = parsed.OfType<List>().SelectMany(TypeAliases.In).Select(a => a.Name.Name)
             .Concat(imported ?? []).ToHashSet();
         // As a program runs, a value with an alias's name is what a dot after the name reads.
@@ -365,17 +365,35 @@ internal sealed class SymbolResolver
                 case Symbol: Reference(node, scope); return;
                 case List { IsEmpty: false } list:
                     var items = list.ToArray();
-                    // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
-                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null && !seen.IsOwn(head.Name))
+                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
                     {
-                        var form = forms.Find(head);
+                        // What a macro declares of its shape is data, not a call.
+                        if (items is [_, List { IsEmpty: false, First: Symbol { Name: "shape" } }] && head.Name == "declare"
+                            && !seen.IsOwn(head.Name))
+                        {
+                            NoCallsIn(list);
+                            if (list.Position.IsKnown) onlyData.Add(index.Offset(list.Position));
+                            return;
+                        }
+
+                        if (seen.MacroFor(head.Name) is { } macro)
+                        {
+                            ByParts(macro, list, items, scope, top);
+                            return;
+                        }
+                    }
+
+                    // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
+                    if (items[0] is Symbol { Package: null } own && scope.Find(own.Name) is null && !seen.IsOwn(own.Name))
+                    {
+                        var form = forms.Find(own);
                         // A host's form of a name is never one of those below, whatever it is called.
                         if (form is { FromHost: true })
                         {
                             ByParts(form, list, items, scope, top);
                             return;
                         }
-                        else if (Special(Evaluator.Unprefixed(head.Name), items, scope, top)) return;
+                        else if (Special(Evaluator.Unprefixed(own.Name), items, scope, top)) return;
                         else if (form is { Scopes: true })
                         {
                             ByParts(form, list, items, scope, top);
@@ -749,11 +767,11 @@ internal sealed class SymbolResolver
         {
             var parts = form.PartsOf(list);
             Reference(items[0], scope);
-            Items(items, 1, PartMatcher.ForForm(parts), new Walked(scope, top, form.FromHost), scope);
+            Items(items, 1, PartMatcher.ForForm(parts), new Walked(scope, top, form.ByPartsOnly), scope);
         }
 
         // Where the form is written, which a value is evaluated in, and what of the form matters to all its parts.
-        private readonly record struct Walked(Scope Around, bool Top, bool FromHost);
+        private readonly record struct Walked(Scope Around, bool Top, bool ByPartsOnly);
 
         // The items of a list from one on, matched against parts. It gives the scope with what they bind.
         private Scope Items(SExprBase[] items, int from, PartMatcher matcher, Walked form, Scope scope)
@@ -803,7 +821,7 @@ internal sealed class SymbolResolver
             if (part.Defined is not null)
             {
                 // What a host's form defines in a body is local to it, as what define names there is.
-                if (form.FromHost && !form.Top) Declare(item, form.Around);
+                if (form.ByPartsOnly && !form.Top) Declare(item, form.Around);
                 else DeclareGlobal(item, declaration: form.Top);
                 return scope;
             }
@@ -818,7 +836,7 @@ internal sealed class SymbolResolver
                 if (from == 1)
                 {
                     // The word of a host's clause names nothing. That of the language's is coloured as a call is.
-                    if (!form.FromHost) Reference(inside[0], scope);
+                    if (!form.ByPartsOnly) Reference(inside[0], scope);
                     else if (inside[0] is Symbol word && RangeOf(word) is { } range) clauseWords.Add(range);
                 }
 
@@ -827,14 +845,14 @@ internal sealed class SymbolResolver
             }
 
             // Nothing in a host's data is a call, however it is written.
-            if (form.FromHost && part.Role == PartRole.Data)
+            if (form.ByPartsOnly && part.Role == PartRole.Data)
             {
                 NoCallsIn(item);
                 if (item is List && item.Position.IsKnown) onlyData.Add(index.Offset(item.Position));
             }
             if (part.Special == PartSpecial.TypeName) Walk(item, scope, top: false);
             // A word where the language's form has a list, as in (using x 1), is most likely a name that is not one.
-            else if (part.Parts is not null && !form.FromHost) Walk(item, scope, top: false);
+            else if (part.Parts is not null && !form.ByPartsOnly) Walk(item, scope, top: false);
             else if (part.Special == PartSpecial.Template) Unquoted(item, scope);
             else if (part.Role == PartRole.Code) Walk(item, scope, top: false);
             // A value is evaluated before the form is run, where it is written, but for those the language evaluates as

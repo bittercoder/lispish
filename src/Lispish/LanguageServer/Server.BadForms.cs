@@ -66,6 +66,30 @@ internal sealed partial class Server
             return new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
         }
 
+        var seen = new FormsInText(FormsFor(file), () => Defining.Names(forms), () => MacroShapes.Declared(forms));
+
+        void Report(EvalException? error, List list)
+        {
+            if (error is null || SeverityOf("bad-form", Warning) is not (> 0 and var severity)) return;
+            findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
+            opaque.Add(RangeOf(list));
+        }
+
+        // The parts of a shaped macro's call that are code, which is all of it that can be judged.
+        void Parts(IEnumerable<SExprBase> items, PartMatcher matcher)
+        {
+            foreach (var item in items)
+            {
+                var part = matcher.Next(item);
+                if (part.Parts is not null && item is List group)
+                {
+                    var (inner, from) = PartMatcher.ForGroup(part);
+                    Parts(group.Skip(from), inner);
+                }
+                else if (part.Role is PartRole.Code or PartRole.Value) Walk(item, false);
+            }
+        }
+
         void Walk(SExprBase code, bool cannotWait)
         {
             if (code is not List { IsEmpty: false } list || !list.Position.IsKnown
@@ -78,6 +102,21 @@ internal sealed partial class Server
                 if (name is "defn" or "defun" && !defined.Contains(name))
                 {
                     OtherDefinition(list, name);
+                    return;
+                }
+
+                if (name == "defmacro" && !defined.Contains(name))
+                {
+                    Report(Evaluator.DeclarationError(list, defined), list);
+                    return;
+                }
+
+                // Unless a local has taken the name.
+                if (seen.MacroFor(written!) is { } macro
+                    && !(resolver.Resolve(index.Offset(((Symbol)list.First).Position)) is { IsLocal: true }))
+                {
+                    if (Evaluator.ShapeError(macro, list, defined) is { } wrong) Report(wrong, list);
+                    else Parts(list.Rest, PartMatcher.ForForm(macro.Parts));
                     return;
                 }
 

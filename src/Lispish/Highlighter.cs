@@ -26,6 +26,7 @@ public static class Highlighter
     /// <summary>The same, for code that may use forms that a host has added.</summary>
     internal static Style[] Classify(string text, bool names, FormRegistry forms)
     {
+        FormsInText? seen = null;
         var styles = new Style[text.Length];
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
@@ -91,7 +92,15 @@ public static class Highlighter
                 else if (IsNumber(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Number, start, i - start);
                 else if (c == ':' && i - start > 1) Array.Fill(styles, Style.Keyword, start, i - start);
                 else if (names && IsName(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Name, start, i - start);
-                var at = atHead && !character ? forms.Find(text.AsSpan(start, i - start))?.Described?.NamesAt ?? 0 : 0;
+                var at = 0;
+                if (atHead && !character)
+                {
+                    var form = forms.Find(text.AsSpan(start, i - start));
+                    // A macro that declares its shape says where its names are, as a form does.
+                    if (form is null)
+                        form = (seen ??= FormsInText.Of(text, forms)).MacroFor(text[start..i]);
+                    at = form?.Described?.NamesAt ?? 0;
+                }
                 if (at > 0) (untilNames, namesNext) = (at - 1, at == 1);
                 else (untilNames, namesNext) = (Math.Max(untilNames - 1, 0), untilNames == 1);
                 atHead = false;

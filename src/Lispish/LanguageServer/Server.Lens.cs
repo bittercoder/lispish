@@ -21,7 +21,7 @@ internal sealed partial class Server
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var index = new TextIndex(text);
         var result = new JsonArray();
-        foreach (var d in Definitions.Find(text, KnownForms).Where(d => d.SymbolKind != 6))
+        foreach (var d in Definitions.Find(text, FormsFor(uri)).Where(d => d.SymbolKind != 6))
             result.Add(new JsonObject
             {
                 ["range"] = index.Range(d.NameStart, d.NameEnd),

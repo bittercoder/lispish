@@ -10,8 +10,7 @@ public sealed partial class Evaluator
     internal EvalException? ShapeError(List form, IReadOnlyCollection<string> defined)
     {
         if (form.IsEmpty || form.First is not Symbol { Package: null } head) return null;
-        var env = new Environment(_global);
-        foreach (var name in defined) env.Define(name, NilValue.Instance);
+        var env = DefinedBy(defined);
 
         // What the program may call instead of the form is left alone, as it may be written in another way.
         var called = Meaning(head, env, null, out var special);
@@ -39,6 +38,41 @@ public sealed partial class Evaluator
         {
             return error;
         }
+    }
+
+    /// <summary>The error that expanding a call of a macro would raise for how it is written, or null.</summary>
+    internal EvalException? ShapeError(SpecialForm macro, List call, IReadOnlyCollection<string> defined)
+    {
+        try
+        {
+            MacroShape.Check(macro, call, DefinedBy(defined));
+            return null;
+        }
+        catch (EvalException error)
+        {
+            return error;
+        }
+    }
+
+    /// <summary>The error that running a defmacro would raise for the shape it declares, or null.</summary>
+    internal static EvalException? DeclarationError(List form, IReadOnlyCollection<string> defined)
+    {
+        try
+        {
+            MacroShapes.Read(form, defined.Contains("declare"));
+            return null;
+        }
+        catch (EvalException error)
+        {
+            return error;
+        }
+    }
+
+    private Environment DefinedBy(IReadOnlyCollection<string> defined)
+    {
+        var env = new Environment(_global);
+        foreach (var name in defined) env.Define(name, NilValue.Instance);
+        return env;
     }
 
     // What (define (name parameter...) body...) would refuse of the function it makes.

@@ -40,7 +40,8 @@ internal static class Definitions
 
         var index = new TextIndex(text);
         var found = new List<Definition>();
-        var seen = new FormsInText(known ?? Evaluator.CoreForms, () => Defining.Names(forms));
+        var seen = new FormsInText(
+            known ?? Evaluator.CoreForms, () => Defining.Names(forms), () => MacroShapes.Declared(forms));
         foreach (var form in forms)
         {
             if (form is List { Count: >= 2 } union && union.First is Symbol { Package: null, Name: "defunion" } unionHead)

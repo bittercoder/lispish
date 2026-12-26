@@ -134,7 +134,7 @@ internal sealed partial class Server
         // An alias from another file is renamed there too.
         var imported = ImportedAliases(uri).Keys.ToList();
         if (imported.Contains(oldName)) imported.Add(newName);
-        var again = SymbolResolver.TryCreate(renamed, KnownForms, imported)?.Resolve(shifted[0].Start);
+        var again = SymbolResolver.TryCreate(renamed, FormsFor(uri), imported)?.Resolve(shifted[0].Start);
         if (again is not null && again.Occurrences.Select(o => o.Range).SequenceEqual(shifted)) return;
 
         var clash = again is not null && again.Occurrences.Count > shifted.Count
