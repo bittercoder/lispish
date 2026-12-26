@@ -258,6 +258,10 @@ public sealed class CheckTests : IDisposable
     [InlineData($"<ItemGroup>{Embeds} /></ItemGroup><Import Project=\"more.props\" />", "")]
     [InlineData($"<PropertyGroup Condition=\"false\"><PackageId>Other</PackageId></PropertyGroup><ItemGroup>{Embeds} /></ItemGroup>", "")]
     [InlineData($"<ItemGroup>{Embeds} /></ItemGroup>", "<Project><PropertyGroup><PackageId>Acme</PackageId></PropertyGroup></Project>")]
+    [InlineData("<ItemGroup><EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/$(Folder)/%(RecursiveDir)%(Filename).lsp\" /></ItemGroup>", "")]
+    [InlineData("<ItemGroup><EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/%(Culture)/%(RecursiveDir)%(Filename).lsp\" /></ItemGroup>", "")]
+    [InlineData("<ItemGroup><EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/@(Folder)/%(RecursiveDir)%(Filename).lsp\" /></ItemGroup>", "")]
+    [InlineData("<ItemGroup><EmbeddedResource Include=\"acme\\**\\*.lsp\"><LogicalName Condition=\"false\">lispish/acme/%(RecursiveDir)%(Filename).lsp</LogicalName></EmbeddedResource></ItemGroup>", "")]
     public void A_library_that_check_cannot_be_sure_of_is_not_warned_about(string body, string above)
     {
         _folder.Write("lib/Acme.Strings.csproj", $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");

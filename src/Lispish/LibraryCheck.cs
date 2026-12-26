@@ -59,7 +59,7 @@ internal static class LibraryCheck
     private static bool IsPlain(XDocument project) =>
         !Elements(project, "Import").Any()
         && !Elements(project, "Choose").Any()
-        && new[] { "EmbeddedResource", "PackageId", "AssemblyName" }.SelectMany(name => Elements(project, name))
+        && new[] { "EmbeddedResource", "LogicalName", "PackageId", "AssemblyName" }.SelectMany(name => Elements(project, name))
             .All(used => !used.AncestorsAndSelf().Any(x => x.Attribute("Condition") is not null
                                                           || x.Name.LocalName == "Target")
                          && used.Attribute("Remove") is null && used.Attribute("Exclude") is null
@@ -92,6 +92,8 @@ internal static class LibraryCheck
             return [];
 
         var under = name[Embedded.Length..^PerFile.Length];
+        // What MSBuild would work out is not worked out here.
+        if (new[] { "$(", "%(", "@(" }.Any(m => under.Contains(m, StringComparison.Ordinal))) return [];
         var parts = include.Replace('\\', '/').Split('/');
         if (parts is not [.. var fixedParts, "**", "*.lsp"] || fixedParts.Any(p => p.Contains('*') || p.Contains('$')))
             return [];
