@@ -85,7 +85,7 @@ hold under another name, if the `.csproj` embeds the files as the one above does
 
 `lispish check` doesn't run MSBuild. It says nothing about a project that has an import, an `Exclude` or a `Remove` on
 embedded files, or a condition on them or on the id. The same goes for a `Directory.Build` file that sets the id or
-embeds files.
+embeds files. It also passes over a `LogicalName` that takes a property or a list from MSBuild.
 
 ## What a module sees
 
