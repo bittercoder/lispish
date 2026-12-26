@@ -207,9 +207,12 @@ public sealed partial class Evaluator
         if (function is GenericFunction generic)
             return InvokeMethod(generic, generic.Dispatch(args, at, call), args, at, call);
         if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at, call);
-        if (IsLookup(function)) return CallBuiltin(LookupOf(function), args, at, call);
+        if (function is not ClosureValue closure)
+        {
+            if (IsLookup(function)) return CallLookup(function, args, at, call);
+            closure = (ClosureValue)function; // a built-in that didn't check is reported by the last-resort guard
+        }
 
-        var closure = (ClosureValue)function; // a built-in that didn't check is reported by the last-resort guard
         var scope = Bind(closure, args, at, call);
         SExprBase result = NilValue.Instance;
         try

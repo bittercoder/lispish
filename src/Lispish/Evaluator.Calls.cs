@@ -5,7 +5,7 @@ namespace Lispish;
 // What more there is to say when there is nothing that can be called.
 public sealed partial class Evaluator
 {
-    private static EvalException NotAFunction(List call, SExprBase value) =>
+    private EvalException NotAFunction(List call, SExprBase value) =>
         MutableLookup(call, value) ?? new($"Not a function: {call.First.ToSyntax()}", call.First.Position)
         {
             Explain = where => AdviseNotAFunction(new Diagnostic("Not a function")
@@ -18,15 +18,13 @@ public sealed partial class Evaluator
         };
 
     // A mutable collection can be changed under a caller, so it is read with a function rather than called.
-    private static EvalException? MutableLookup(List call, SExprBase value)
+    private EvalException? MutableLookup(List call, SExprBase value)
     {
-        if (value is not DotNetObject { Value: { } inner }) return null;
-        var (kind, read, argument) = inner is System.Collections.IDictionary ? ("dictionary", "get", "key")
-            : inner.GetType().GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISet<>))
-                ? ("set", "has?", "item")
-                : default;
-        if (kind is null) return null;
+        if (value is not DotNetObject
+            || Invoke(CoreValue("%mutable-kind"), [value], default) is not StringValue { Value: var kind })
+            return null;
 
+        var (read, argument) = kind == "set" ? ("has?", "item") : ("get", "key");
         var name = call.First.ToSyntax();
         var written = call.Count > 1 ? call[1].ToSyntax() : $"<{argument}>";
         return new EvalException($"Not a function: {name} is a mutable {kind}", call.First.Position)

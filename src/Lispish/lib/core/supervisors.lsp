@@ -5,11 +5,11 @@
 ; crash, or (temporary child), which never is.
 (define (child id function & args)
   "Says how a supervisor starts a child, and by what name it knows it. It is restarted whenever it ends, unless it is made transient or temporary."
-  (check-arg function (%flow-fn? function) "a child's function")
+  (check-arg function (%function? function) "a child's function")
   (list :child id function args :permanent))
 
 (define (%child-spec? spec)
-  (and (list? spec) (= (count spec) 5) (equals (first spec) :child) (%flow-fn? (nth 2 spec))))
+  (and (list? spec) (= (count spec) 5) (equals (first spec) :child) (%function? (nth 2 spec))))
 
 (define (%child-with-restart spec restart) (list :child (nth 1 spec) (nth 2 spec) (nth 3 spec) restart))
 

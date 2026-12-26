@@ -317,8 +317,6 @@ public sealed partial class Evaluator
                     callee = method.Body;
                 }
 
-                if (IsLookup(callee)) callee = LookupOf(callee);
-
                 if (callee is BuiltinFunction builtin)
                 {
                     if (builtin.KnowsSite) NoteSite(call, list.Position, env);
@@ -326,7 +324,7 @@ public sealed partial class Evaluator
                     return Result(CallBuiltin(builtin, args, list.Position, call));
                 }
 
-                var closure = (ClosureValue)callee;
+                if (callee is not ClosureValue closure) return Result(CallLookup(callee, args, list.Position, call));
                 expansions = 0;
                 env = Bind(closure, args, list.Position, call);
                 if (list.Position.IsKnown) enteredFrom = list.Position;
