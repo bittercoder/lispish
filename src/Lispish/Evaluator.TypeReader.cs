@@ -21,7 +21,33 @@ public sealed partial class Evaluator
 
         private EvalException Unknown(SExprBase member) => what == "reify" && member is Symbol type
             ? BareInterface(type)
-            : Fail($"unknown member {member.ToSyntax()}", member);
+            : what == "definterface" && member is List { Count: >= 4, First: Symbol { Name: "method" } } method
+                && method[1] is Symbol name && method[2] is List parameters && method[3] is Symbol
+                ? MethodInInterface(method, name, parameters)
+                : Fail($"unknown member {member.ToSyntax()}", member);
+
+        // A method as defclass has it, where an interface writes only its name, parameters and what it returns.
+        private EvalException MethodInInterface(List method, Symbol name, List parameters)
+        {
+            var withThis = parameters.IsEmpty ? new List(new Symbol("this")) : parameters;
+            var signature = new List([name, withThis, .. method.Rest.Rest.Rest]);
+            return new($"definterface: unknown member {method.ToSyntax()}", method.Position)
+            {
+                Explain = _ =>
+                {
+                    // Where this is missing too, the hint shows it: an edit of () alone would leave a stray space.
+                    var fix = parameters is { IsEmpty: false, First: Symbol { Name: "this" } }
+                        ? FixEdits.Rewrite(method.Position, method, signature, "Write it without method", Confidence.Likely)
+                        : null;
+                    return new Diagnostic("Unknown member")
+                    {
+                        Primary = new Label(default, "an interface's method is written without the word method"),
+                        Hint = $"Write its name, parameters and return type, as in {signature.ToSyntax()}.",
+                        Fixes = fix is null ? [] : [fix]
+                    };
+                }
+            };
+        }
 
         // (reify IThing (M (this) 1)), as Clojure has it.
         private EvalException BareInterface(Symbol written) =>

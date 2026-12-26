@@ -12,6 +12,8 @@
   `defclass`, `definterface`, `reify`, `defexception`, `defunion`, type arguments such as `.OfType<Name>`, the
   extension methods that an `import` brings, `defmethod` and `match` with a record. A name that a module's macro writes,
   as in `Name.Member`, is read in the module.
+- `(method Name (this) Type)` in a `definterface`, which is how `defclass` writes a method, now says how an interface
+  writes it.
 - `as` with a ref struct, such as `System.Span<System.Int32>`, or with `System.Void`, and a value that doesn't fit, is
   now a Lispish error that points at your code. It showed .NET's message about `Nullable`.
 - The error for `(import X)`, where `X` is not a namespace, points at `X` and says what to write.

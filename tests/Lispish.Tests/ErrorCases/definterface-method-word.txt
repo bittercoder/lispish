@@ -1,0 +1,10 @@
+error: Unknown member
+  ┌─ definterface-method-word.lsp:2:3
+  │
+2 │   (method Area (this) System.Double))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an interface's method is written without the word method
+
+Write its name, parameters and return type, as in (Area (this) System.Double).
+
+    (definterface IShape
+      (Area (this) System.Double))
