@@ -260,4 +260,30 @@ public class ExtensionTests
         Assert.Contains("^^^^ this is in the past", shown);
         Assert.Contains("Give a time to come.", shown);
     }
+
+    [Theory]
+    [InlineData("(define (map x) x)")]
+    [InlineData("(if true (define map 1))")]
+    [InlineData("(do (defrecord map (x)))")]
+    [InlineData("(defmacro mine-too () '(define map 1))\n(mine-too)")]
+    public void HoweverSourceDefinesANameTheLanguageHasItIsRefused(string source)
+    {
+        using var evaluator = new Evaluator();
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", source))));
+
+        Assert.Equal("the extension mine: map is defined already, so mine.lsp cannot define it", error.Message);
+        Assert.Equal("(2)", evaluator.EvalAll("(map (lambda (x) (+ x 1)) '(1))").ToSyntax());
+    }
+
+    [Fact]
+    public void SourceMayDefineItsOwnNameAgain()
+    {
+        using var evaluator = new Evaluator();
+
+        evaluator.Use(new Adds("mine", l => l.Source("mine.lsp", "(define mine 1)\n(define mine 2)")));
+
+        Assert.Equal("2", evaluator.EvalAll("mine").ToSyntax());
+    }
 }

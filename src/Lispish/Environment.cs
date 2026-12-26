@@ -145,6 +145,7 @@ public sealed class Environment(Environment? parent = null)
     /// </summary>
     internal void Link(string name, Cell cell)
     {
+        if (Refuses(name)) return;
         NoteBinding(FormRegistry.IdOf(name));
         lock (this)
         {
@@ -219,6 +220,7 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Binds (or rebinds) a record type's name in this scope.</summary>
     public void DefineType(RecordType type)
     {
+        if (Refuses(type.Name, type: true)) return;
         LazyInitializer.EnsureInitialized(ref _types)[type.Name] = type;
         NoteType(type.Name);
     }
@@ -230,11 +232,23 @@ public sealed class Environment(Environment? parent = null)
     {
         public ConcurrentDictionary<string, bool>? Named;
         public BoundForms? Forms;
+        public Func<string, bool, bool>? MayDefine;
     }
 
     private RootNotes? _notes;
 
     private RootNotes Notes => LazyInitializer.EnsureInitialized(ref _notes);
+
+    /// <summary>
+    /// Asked before the outermost scope takes a name, or a record type of a name, while an extension's Lispish loads:
+    /// if it says no, the definition is passed over. However the definition comes about, it comes here.
+    /// </summary>
+    internal Func<string, bool, bool>? MayDefine
+    {
+        set => Notes.MayDefine = value;
+    }
+
+    private bool Refuses(string name, bool type = false) => Parent is null && _notes?.MayDefine?.Invoke(name, type) == false;
 
     private void NoteType(string name)
     {
@@ -334,6 +348,7 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Binds (or rebinds) a name in this scope.</summary>
     public void Define(string name, SExprBase value)
     {
+        if (Refuses(name)) return;
         NoteBinding(FormRegistry.IdOf(name));
         lock (this) Bind(name, value);
     }
@@ -344,6 +359,7 @@ public sealed class Environment(Environment? parent = null)
     /// </summary>
     internal void DefineChecked(string name, SExprBase value)
     {
+        if (Refuses(name)) return;
         lock (this) Bind(name, value);
     }
 

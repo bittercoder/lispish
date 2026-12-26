@@ -184,23 +184,46 @@ public sealed partial class Evaluator : LispishHost
                 NativeForms.Refuse($"{failed}, at line {e.Line}, column {e.Column}: {e.Detail}", e);
             }
 
-            foreach (var name in Defining.Names(forms))
-                NativeForms.Require(!evaluator._core.TryLookup(name, out _) && !evaluator._forms.Contains(name),
-                    Prefix($"{{0}} is defined already, so {fileName} cannot define it"), name);
-            foreach (var form in forms)
-                try
+            var added = new HashSet<(string Name, bool Type)>();
+            string? taken = null;
+            var core = evaluator._core;
+            core.MayDefine = (name, type) =>
+            {
+                if (added.Contains((name, type))) return true;
+                var had = type ? core.TryLookupType(name, out _)
+                    : core.TryLookup(name, out _) || evaluator._forms.Contains(name);
+                if (had) taken ??= name;
+                else added.Add((name, type));
+                return !had;
+            };
+            try
+            {
+                foreach (var form in forms)
                 {
-                    evaluator.EvalInCore(form);
-                }
-                catch (EvalException e)
-                {
-                    var written = form.ToSyntax();
-                    if (written.Length > 60) written = written[..57] + "...";
-                    NativeForms.Refuse($"{failed}, in {written}: {e.Detail}", e);
-                }
+                    EvalException? error = null;
+                    try
+                    {
+                        evaluator.EvalInCore(form);
+                    }
+                    catch (EvalException e)
+                    {
+                        error = e;
+                    }
 
-            foreach (var name in Defining.Names(forms))
-                if (evaluator._core.TryLookup(name, out var value) && value is MacroValue { Shape: { } shape })
+                    // Before any error, which may have come of passing over the definition.
+                    NativeForms.Require(taken is null, Prefix($"{{0}} is defined already, so {fileName} cannot define it"),
+                        taken);
+                    if (error is not null)
+                        NativeForms.Refuse($"{failed}, in {Blame.Shown(form)}: {error.Detail}", error);
+                }
+            }
+            finally
+            {
+                core.MayDefine = null;
+            }
+
+            foreach (var (name, type) in added)
+                if (!type && core.TryLookup(name, out var value) && value is MacroValue { Shape: { } shape })
                     evaluator._forms = evaluator._forms.Declaring(name, shape);
         }
 
