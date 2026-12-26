@@ -1,9 +1,9 @@
 error: Values of different kinds
-  ┌─ recursion-mutual.lsp:1:25
+  ┌─ recursion-mutual.lsp:1:23
   │
-1 │ (define (ev n) (if (= n 0) true (od (- n 1))))
-  │                       - this is a String
-  │                         ^ this is an Integer
+1 │ (defn ev [n] (if (= n 0) true (od (- n 1))))
+  │                     - this is a String
+  │                       ^ this is an Integer
 
 = compares two values of one kind, and was given "x", a String, and 0, an Integer.
 

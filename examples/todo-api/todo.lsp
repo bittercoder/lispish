@@ -34,15 +34,15 @@
   (property Items List<Todo>)
   (property Clock System.Func<System.DateTime>))
 
-(define (next-id store) (+ 1 (.Count (.Items store))))
+(defn next-id [store] (+ 1 (.Count (.Items store))))
 
-(define (find-todo store id)
-  (first (filter (lambda (todo) (= (.Id todo) id)) (.Items store))))
+(defn find-todo [store id]
+  (first (filter (fn [todo] (= (.Id todo) id)) (.Items store))))
 
 ; ---- services
 
 ; One TodoStore, shared by every request. (service Type) alone lets the container build it.
-(define store (new TodoStore (new List<Todo>) (lambda () System.DateTime:UtcNow)))
+(def store (new TodoStore (new List<Todo>) (fn [] System.DateTime:UtcNow)))
 (.Add (.Items store) (new Todo 1 "try Lispish on the web" false))
 (service TodoStore store)
 
@@ -52,35 +52,35 @@
   (:prefix "/todos")
 
   ; A list of records is sent as JSON.
-  (get "" ((store TodoStore)) List<Todo>
+  (get "" [(store TodoStore)] List<Todo>
     (.Items store))
 
   ; {id} is read into the parameter of the same name. Returning nil is a 404.
-  (get "/{id}" ((id int) (store TodoStore)) Todo
+  (get "/{id}" [(id int) (store TodoStore)] Todo
     (find-todo store id))
 
   ; The parameter of a class type is the JSON body. CreationResponse is a 201 with a Location header.
-  (post "" ((body NewTodo) (store TodoStore)) Wolverine.Http.CreationResponse
-    (let (todo (new Todo (next-id store) (.Title body) false))
+  (post "" [(body NewTodo) (store TodoStore)] Wolverine.Http.CreationResponse
+    (let [todo (new Todo (next-id store) (.Title body) false)]
       (.Add (.Items store) todo)
       (new Wolverine.Http.CreationResponse (System.String:Concat "/todos/" (.Id todo)))))
 
   ; A method that returns void is a 204. Attributes go first in the body.
-  (delete "/{id}" ((id int) (store TodoStore)) void
+  (delete "/{id}" [(id int) (store TodoStore)] void
     (:attributes (Tags "todos"))
-    (.RemoveAll (.Items store) (lambda (todo) (= (.Id todo) id)))))
+    (.RemoveAll (.Items store) (fn [todo] (= (.Id todo) id)))))
 
 (defendpoints MiscEndpoints
   ; Parameters that are not in the route come from the query string.
-  (get "/search" ((q string) (limit int)) string
+  (get "/search" [(q string) (limit int)] string
     (System.String:Concat "searching for " q ", at most " limit))
 
   ; Attributes on a parameter: this one is read from a header.
-  (get "/whoami" ((agent string (:attributes (FromHeader :Name "X-Agent")))) string
+  (get "/whoami" [(agent string (:attributes (FromHeader :Name "X-Agent")))] string
     (System.String:Concat "hello, " agent))
 
   ; With no return type written it is IResult, which gives the status code and body directly.
-  (get "/teapot" ()
+  (get "/teapot" []
       (status 418)))
 
 (serve :urls (or (System.Environment:GetEnvironmentVariable "LISPISH_URLS") "http://localhost:5000"))

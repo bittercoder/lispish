@@ -1,2 +1,2 @@
-(define (within limit if)
+(defn within [limit if]
   (< if limit))

@@ -5,7 +5,7 @@ namespace Lispish.DebugAdapter.Tests;
 /// <summary>What is launched may be a project, or the file that a project runs.</summary>
 public sealed partial class AdapterTests
 {
-    private string Project(string clauses = "", string? version = null, string main = "(define x 1)\n(println \"ran\")\n")
+    private string Project(string clauses = "", string? version = null, string main = "(def x 1)\n(println \"ran\")\n")
     {
         Directory.CreateDirectory(Path.Combine(_folder, "src"));
         File.WriteAllText(Path.Combine(_folder, "project.lsp"), $"""
@@ -73,7 +73,7 @@ public sealed partial class AdapterTests
     [Fact]
     public void SteppingIntoAPackageShowsACopyOfItsFile()
     {
-        const string module = "(module acme.debugged (export twice))\n(define (twice x)\n  (+ x x))\n";
+        const string module = "(module acme.debugged (export twice))\n(defn twice [x]\n  (+ x x))\n";
         var main = Project("(:packages (\"Acme.Debugged\" \"1.0.0\"))",
             main: "(require acme.debugged :refer (twice))\n(twice 2)\n");
         Lispish.Tests.LibraryFixture.Restored(_folder, [("Acme.Debugged", "1.0.0")], new Lispish.Tests.TestLibrary(
@@ -96,7 +96,7 @@ public sealed partial class AdapterTests
     {
         Project(version: "99.0");
         var other = Path.Combine(_folder, "src", "other.lsp");
-        File.WriteAllText(other, "(define y 1)\n");
+        File.WriteAllText(other, "(def y 1)\n");
         Start(other);
 
         Assert.Equal(("", 0), Ended());

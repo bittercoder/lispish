@@ -1,8 +1,8 @@
 error: Missing columns
   ┌─ frames-pivot-longer-empty.lsp:3:19
   │
-3 │ (f/pivot-longer t #())
-  │                   ^^^ this is empty
+3 │ (f/pivot-longer t [])
+  │                   ^^ this is empty
 
 f/pivot-longer needs at least one column to turn into rows
 

@@ -96,7 +96,7 @@ rows and text in others.
 ```lisp
 (require lispish.frames :as f)
 (f/write (f/columns :units [3 5]) "sales.csv")
-(define (label units) (if (> units 4) "many" 0.5))
+(defn label [units] (if (> units 4) "many" 0.5))
 
 (f/sink (f/with (f/scan "sales.csv") :label (label :units)) "labels.csv" :batch 1)
 ;error> f/sink: :label is double in some rows and string in others, so it cannot be read a batch at a time
@@ -121,7 +121,7 @@ them.
 (require lispish.frames :as f)
 (f/write (f/columns :units [3 0 5 2]) "sales.csv")
 
-(define batches (f/batch 2 (f/where (f/scan "sales.csv") (> :units 0))))
+(def batches (f/batch 2 (f/where (f/scan "sales.csv") (> :units 0))))
 (map f/shape (await (ch/into [] batches)))
 ;=> ([2 1] [1 1])
 ```

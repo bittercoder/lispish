@@ -1,6 +1,6 @@
-(define-async (pause)
+(defn-async pause []
   (delay-async 1))
-(define-async (wait-each)
-  (for-range (i 0 3)
+(defn-async wait-each []
+  (for-range [i 0 3]
     (await (pause))))
 (await (wait-each))

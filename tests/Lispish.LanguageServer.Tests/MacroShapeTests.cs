@@ -8,12 +8,12 @@ public sealed class MacroShapeTests : IDisposable
     private const string Macros =
         """
         (module loops (export for-range deftable))
-        (defmacro for-range ((name from to) & body)
-          (declare (shape ((:name name) from (:outside to)) & body))
-          `(map (lambda (,name) ,@body) (range ,from ,to)))
-        (defmacro deftable (name & columns)
+        (defmacro for-range [[name from to] & body]
+          (declare (shape [(:name name) from (:outside to)] & body))
+          `(map (fn [~name] ~@body) (range ~from ~to)))
+        (defmacro deftable [name & columns]
           (declare (shape (:define name) & (:data column)))
-          `(define ,name (quote ,columns)))
+          `(def ~name (quote ~columns)))
 
         """;
 
@@ -62,14 +62,14 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void ACallThatDoesNotFitIsReportedAtTheWrongPart()
     {
-        var problem = Assert.Single(Problems(Require + "(define (f) (l/for-range (i 0 3 9) i))\n"))!;
-        Assert.Contains("this is one more than (name from to) takes", (string)problem["message"]!);
-        Assert.Equal(32, (int)problem["range"]!["start"]!["character"]!);
+        var problem = Assert.Single(Problems(Require + "(defn f [] (l/for-range (i 0 3 9) i))\n"))!;
+        Assert.Contains("this is one more than [name from to] takes", (string)problem["message"]!);
+        Assert.Equal(31, (int)problem["range"]!["start"]!["character"]!);
     }
 
     [Fact]
     public void WhatFitsHasNoProblem() => Assert.Empty(Problems(
-        Require + "(l/deftable users id name)\n(define (f) (l/for-range (i 0 3) (list i users)))\n"));
+        Require + "(l/deftable users id name)\n(defn f [] (l/for-range (i 0 3) (list i users)))\n"));
 
     [Fact]
     public void ACompletionOffersWhatTheMacroBinds()
@@ -82,7 +82,7 @@ public sealed class MacroShapeTests : IDisposable
     public void SignatureHelpShowsTheShape()
     {
         var help = Ask("textDocument/signatureHelp", Require + "(l/for-range (i 0 3) ^)")!;
-        Assert.Equal("(l/for-range (name from to) [body...])", (string)help["signatures"]![0]!["label"]!);
+        Assert.Equal("(l/for-range [name from to] [body...])", (string)help["signatures"]![0]!["label"]!);
         Assert.Equal(1, (int)help["activeParameter"]!);
     }
 
@@ -105,7 +105,7 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void RenameFollowsWhatTheMacroBinds()
     {
-        var (client, at, uri) = Open(Require + "(define i 9)\n(l/for-range (^i 0 i) (print i))\n(print i)\n");
+        var (client, at, uri) = Open(Require + "(def i 9)\n(l/for-range (^i 0 i) (print i))\n(print i)\n");
         using (client)
         {
             var changes = client.Request("textDocument/rename", new JsonObject
@@ -123,24 +123,24 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void AnAwaitWhereALibraryMacroCannotWaitIsStillReported()
     {
-        var problem = Assert.Single(Problems("(define (f x) (when x (await (timeout 1))))\n(f 1)\n"))!;
+        var problem = Assert.Single(Problems("(defn f [x] (when x (await (timeout 1))))\n(f 1)\n"))!;
         Assert.StartsWith("this waits, and the function around it cannot", (string)problem["message"]!);
     }
 
     [Fact]
     public void AnAwaitThatAShapedMacroMayMoveIntoAsyncCodeIsNotReported() => Assert.Empty(Problems(
         """
-        (defmacro bg (& body) (declare (shape & body)) `(go ,@body))
-        (defmacro later (x) (declare (shape x)) `(async-lambda () ,x))
-        (define (f) (bg (await (timeout 1))))
-        (define (g) (later (await (timeout 1))))
+        (defmacro bg [& body] (declare (shape & body)) `(go ~@body))
+        (defmacro later [x] (declare (shape x)) `(fn-async [] ~x))
+        (defn f [] (bg (await (timeout 1))))
+        (defn g [] (later (await (timeout 1))))
 
         """));
 
     [Fact]
     public void AnAwaitInALambdaWrittenInAShapedMacrosArgumentIsReported()
     {
-        var problems = Problems(Require + "(define-async (f) (l/for-range (i 0 3) (lambda () (await (timeout i)))))\n");
+        var problems = Problems(Require + "(defn-async f [] (l/for-range (i 0 3) (fn [] (await (timeout i)))))\n");
         Assert.StartsWith("this waits, and the function around it cannot", (string)Assert.Single(problems)!["message"]!);
     }
 
@@ -151,7 +151,7 @@ public sealed class MacroShapeTests : IDisposable
     [InlineData("(-> 5 (clamp 0 10) (-> (clamp 1 2)))")]
     [InlineData("(-> true (when))")]
     public void AStepThatIsThreadedIntoIsNotCheckedWithoutWhatIsThreaded(string code) => Assert.Empty(Problems(
-        "(defmacro clamp (x low high) (declare (shape x low high)) `(max ,low (min ,x ,high)))\n" + code + "\n"));
+        "(defmacro clamp [x low high] (declare (shape x low high)) `(max ~low (min ~x ~high)))\n" + code + "\n"));
 
     [Theory]
     [InlineData("(require \"own.lsp\" :refer (when unless))")]
@@ -160,8 +160,8 @@ public sealed class MacroShapeTests : IDisposable
     public void WhatARequireBringsUnderALibraryMacrosNameIsNotTheLibrarys(string require)
     {
         _files.Write("own.lsp", "(module own (export when unless w u))\n"
-            + "(define (when) 1)\n(defmacro unless (a) a)\n(define (w) 1)\n(defmacro u (a) a)\n");
-        _files.Write("plain.lsp", "(define (when) 1)\n(defmacro unless (a) a)\n");
+            + "(defn when [] 1)\n(defmacro unless [a] a)\n(defn w [] 1)\n(defmacro u [a] a)\n");
+        _files.Write("plain.lsp", "(defn when [] 1)\n(defmacro unless [a] a)\n");
         Assert.Empty(Problems(require + "\n(when)\n(unless 1)\n"));
         var hover = Ask("textDocument/hover", require + "\n(wh^en)");
         Assert.DoesNotContain("test", (string?)hover?["contents"]?["value"] ?? "");
@@ -170,8 +170,8 @@ public sealed class MacroShapeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(define (f when) (when ^))")]
-    [InlineData("(define (f) (let (unless (lambda (a) a)) (unless ^)))")]
+    [InlineData("(defn f [when] (when ^))")]
+    [InlineData("(defn f [] (let [unless (fn [a] a)] (unless ^)))")]
     public void SignatureHelpIsNotTheMacrosWhereALocalHasTakenTheName(string code)
     {
         var help = Ask("textDocument/signatureHelp", code);
@@ -182,7 +182,7 @@ public sealed class MacroShapeTests : IDisposable
     public void HoverShowsTheShape()
     {
         var hover = Ask("textDocument/hover", Require + "(l/for-r^ange (i 0 3) i)")!;
-        Assert.Contains("(l/for-range (name from to) [body...])", (string)hover["contents"]!["value"]!);
+        Assert.Contains("(l/for-range [name from to] [body...])", (string)hover["contents"]!["value"]!);
     }
 
     [Fact]

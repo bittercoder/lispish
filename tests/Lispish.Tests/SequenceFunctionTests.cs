@@ -4,7 +4,7 @@ namespace Lispish.Tests;
 
 public class SequenceFunctionTests
 {
-    private const string From = "(define (numbers-from n) (lazy-seq (cons n (numbers-from (+ n 1)))))";
+    private const string From = "(defn numbers-from [n] (lazy-seq (cons n (numbers-from (+ n 1)))))";
 
     private static string Eval(string source, int maxDepth = 100)
     {
@@ -40,8 +40,8 @@ public class SequenceFunctionTests
 
     [Theory]
     // nothing is read until an item is needed
-    [InlineData("(define s (take 3 (lazy-seq (no-such-function)))) 'ok", "ok")]
-    [InlineData("(define s (drop 3 (lazy-seq (no-such-function)))) 'ok", "ok")]
+    [InlineData("(def s (take 3 (lazy-seq (no-such-function)))) 'ok", "ok")]
+    [InlineData("(def s (drop 3 (lazy-seq (no-such-function)))) 'ok", "ok")]
     [InlineData("(first (take 0 (lazy-seq (no-such-function))))", "nil")]
     // taking one item doesn't look for a second
     [InlineData("(take 1 (cons 1 (lazy-seq (no-such-function))))", "(1)")]
@@ -52,7 +52,7 @@ public class SequenceFunctionTests
     {
         Assert.Equal("(100000)", Eval("(take 1 (drop 100000 (numbers-from 0)))", maxDepth: 10));
         Assert.Equal("5000", Eval("""
-            (define (last-of s) (if (empty? (rest s)) (first s) (last-of (rest s))))
+            (defn last-of [s] (if (empty? (rest s)) (first s) (last-of (rest s))))
             (last-of (take 5001 (numbers-from 0)))
             """, maxDepth: 10));
     }
@@ -69,9 +69,9 @@ public class SequenceFunctionTests
 public class MapAndFilterTests
 {
     private const string Definitions = """
-        (define (numbers-from n) (lazy-seq (cons n (numbers-from (+ n 1)))))
-        (define (square n) (* n n))
-        (define (large? n) (> n 100000))
+        (defn numbers-from [n] (lazy-seq (cons n (numbers-from (+ n 1)))))
+        (defn square [n] (* n n))
+        (defn large? [n] (> n 100000))
         """;
 
     private static string Eval(string source, int maxDepth = 100)
@@ -86,13 +86,13 @@ public class MapAndFilterTests
     [InlineData("(map square '(1 2 3))", "(1 4 9)")]
     [InlineData("(map square nil)", "()")]
     [InlineData("(map first '((1 2) (3)))", "(1 3)")] // a builtin
-    [InlineData("(map (lambda (n) (define m (+ n 1)) m) '(1 2))", "(2 3)")]
+    [InlineData("(map (fn [n] (def m (+ n 1)) m) '(1 2))", "(2 3)")]
     [InlineData("(take 4 (map square (numbers-from 0)))", "(0 1 4 9)")]
-    [InlineData("(filter (lambda (n) (> n 1)) '(1 2 3))", "(2 3)")]
+    [InlineData("(filter (fn [n] (> n 1)) '(1 2 3))", "(2 3)")]
     [InlineData("(filter large? '(1 2))", "()")]
     [InlineData("(filter first '((1) (false) (nil) () (0)))", "((1) (0))")] // anything but nil and false passes
-    [InlineData("(take 3 (filter (lambda (n) (= 0 (- n (* 2 (int (/ n 2)))))) (numbers-from 1)))", "(2 4 6)")]
-    [InlineData("(define factor 10) (map (lambda (n) (* n factor)) '(1 2))", "(10 20)")]
+    [InlineData("(take 3 (filter (fn [n] (= 0 (- n (* 2 (int (/ n 2)))))) (numbers-from 1)))", "(2 4 6)")]
+    [InlineData("(def factor 10) (map (fn [n] (* n factor)) '(1 2))", "(10 20)")]
     public void MapAndFilter(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
@@ -100,16 +100,16 @@ public class MapAndFilterTests
         Assert.Equal("(100001 100002)", Eval("(take 2 (filter large? (numbers-from 0)))", maxDepth: 10));
 
     [Theory]
-    [InlineData("(define s (map no-op (lazy-seq (no-such-function)))) 'ok")]
-    [InlineData("(define s (filter no-op (lazy-seq (no-such-function)))) 'ok")]
+    [InlineData("(def s (map no-op (lazy-seq (no-such-function)))) 'ok")]
+    [InlineData("(def s (filter no-op (lazy-seq (no-such-function)))) 'ok")]
     public void NothingIsReadUntilNeeded(string source) =>
-        Assert.Equal("ok", Eval("(define (no-op x) x)" + source));
+        Assert.Equal("ok", Eval("(defn no-op [x] x)" + source));
 
     [Fact]
     public void TheFunctionRunsOncePerItem_AndOnlyForItemsRead()
     {
         // (check n) fails for 3, so reading the first two items must not call it for the third.
-        const string check = "(define (check n) (if (= n 3) (no-such-function) n)) (define s (map check '(1 2 3)))";
+        const string check = "(defn check [n] (if (= n 3) (no-such-function) n)) (def s (map check '(1 2 3)))";
 
         Assert.Equal("(1 2)", Eval(check + "(take 2 s)"));
         Assert.Throws<EvalException>(() => Eval(check + "(take 3 s)"));
@@ -121,8 +121,8 @@ public class MapAndFilterTests
     [InlineData("(map first 2)", "map: expected a list, got 2")]
     [InlineData("(filter first)", "filter takes exactly two arguments")]
     [InlineData("(first (map first '(1)))", "first: expected a list, got 1")]
-    [InlineData("(first (map (lambda (a b) a) '(1)))", "The function takes 2 argument(s) but was given 1")]
-    [InlineData("(first (map (lambda (n) (/ n 0)) '(1)))", "Division by zero")]
+    [InlineData("(first (map (fn [a b] a) '(1)))", "The function takes 2 argument(s) but was given 1")]
+    [InlineData("(first (map (fn [n] (/ n 0)) '(1)))", "Division by zero")]
     public void Rejects(string source, string message)
     {
         var error = Assert.Throws<EvalException>(() => Eval(source));

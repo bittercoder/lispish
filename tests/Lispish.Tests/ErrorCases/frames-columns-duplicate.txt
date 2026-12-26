@@ -1,9 +1,9 @@
 error: Two columns of one name
-  ┌─ frames-columns-duplicate.lsp:2:20
+  ┌─ frames-columns-duplicate.lsp:2:19
   │
-2 │ (f/columns :a #(1) :a #(2))
+2 │ (f/columns :a [1] :a [2])
   │            -- the first :a is here
-  │                    ^^ a second :a column
+  │                   ^^ a second :a column
 
 f/columns: two columns are named :a
 

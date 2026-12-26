@@ -20,7 +20,7 @@ public class FlowTransformTests
     }
 
     private const string Linear = """
-        (define (twice x) (* x 2))
+        (defn twice [x] (* x 2))
         (flow lin
           (src (flow/source (list 1 2 3)))
           (dbl (flow/map twice) :in src)
@@ -28,25 +28,25 @@ public class FlowTransformTests
         """;
 
     private const string Triage = """
-        (define (classify x) :normal)
-        (define (add-customer x) x)
+        (defn classify [x] :normal)
+        (defn add-customer [x] x)
         (flow triage
           (tickets (flow/source (list 1 2 3)))
           (route   (flow/split classify :ports [:urgent :normal :spam]) :in tickets)
           (enrich  (flow/map add-customer :parallel 4) :in [route :normal])
           (all     (flow/merge) :in [route :urgent] (enrich :buffer 10 :slide))
-          (store   (flow/sink (lambda (x) x)) :in all)
-          (drop-spam (flow/each (lambda (x) x)) :in [route :spam]))
+          (store   (flow/sink (fn [x] x)) :in all)
+          (drop-spam (flow/each (fn [x] x)) :in [route :spam]))
         """;
 
     private const string Nested = """
-        (define inner
+        (def inner
           (flow inner
             (:inputs {:in lookup})
             (:outputs {:out norm})
             (lookup (flow/map inc))
             (norm (flow/map dec) :in lookup)))
-        (define mid
+        (def mid
           (flow mid
             (:inputs {:in pre})
             (:outputs {:out post})
@@ -74,7 +74,7 @@ public class FlowTransformTests
     public void AddNodeMakesCanonicalEdgesAndAGraphThatChecks() =>
         Assert.Equal("true",
             OnLinear("""
-                (let (g (flow/add-node lin 'more (flow/sink println) :in 'dbl))
+                (let [g (flow/add-node lin 'more (flow/sink println) :in 'dbl)]
                   (and (= (first (get (get (get g :nodes) 'more) :in)) (flow/ref 'dbl))
                        (empty? (flow/validate g))))
                 """));
@@ -83,7 +83,7 @@ public class FlowTransformTests
     public void AddNodeTakesALabelAndLocation() =>
         Assert.Equal("(\"Extra\" \"x.lsp:3\")",
             OnLinear("""
-                (let (n (get (get (flow/add-node lin 'more (flow/sink println) :in 'dbl :label "Extra" :loc "x.lsp:3") :nodes) 'more))
+                (let [n (get (get (flow/add-node lin 'more (flow/sink println) :in 'dbl :label "Extra" :loc "x.lsp:3") :nodes) 'more)]
                   (list (get n :label) (get n :loc)))
                 """));
 
@@ -111,7 +111,7 @@ public class FlowTransformTests
     public void ReplaceNodeWithADescriptorKeepsPositionInputAndConsumers() =>
         Assert.Equal("([src dbl out] true true)",
             OnLinear("""
-                (let (g (flow/replace-node lin 'dbl (flow/filter (lambda (x) true))))
+                (let [g (flow/replace-node lin 'dbl (flow/filter (fn [x] true)))]
                   (list (get g :order)
                         (= (get (get (get g :nodes) 'dbl) :in) (get (get (get lin :nodes) 'dbl) :in))
                         (= (get (get (get g :nodes) 'dbl) :op) :filter)))
@@ -125,8 +125,8 @@ public class FlowTransformTests
                   (src (flow/source (list 1)))
                   (dbl (flow/map inc :label "Doubler") :in src)
                   (out (flow/sink println) :in dbl))
-                (let (g2 (assoc g :nodes (assoc (get g :nodes) 'dbl (assoc (get (get g :nodes) 'dbl) :loc "f.lsp:9")))
-                      n (get (get (flow/replace-node g2 'dbl (flow/map dec)) :nodes) 'dbl))
+                (let [g2 (assoc g :nodes (assoc (get g :nodes) 'dbl (assoc (get (get g :nodes) 'dbl) :loc "f.lsp:9")))
+                      n (get (get (flow/replace-node g2 'dbl (flow/map dec)) :nodes) 'dbl)]
                   (list (get n :label) (get n :loc)))
                 """));
 
@@ -134,9 +134,9 @@ public class FlowTransformTests
     public void ReplaceNodeWithAFunctionChangesOnlyTheFunction() =>
         Assert.Equal("(true true)",
             OnLinear("""
-                (let (g (flow/replace-node lin 'dbl inc)
+                (let [g (flow/replace-node lin 'dbl inc)
                       old (get (get lin :nodes) 'dbl)
-                      new (get (get g :nodes) 'dbl))
+                      new (get (get g :nodes) 'dbl)]
                   (list (= (get new :fn) inc)
                         (= (dissoc new :fn) (dissoc old :fn))))
                 """));
@@ -165,7 +165,7 @@ public class FlowTransformTests
     public void RemoveNodeDropsALeaf() =>
         Assert.Equal("([src dbl out] false)",
             OnLinear("""
-                (let (g (flow/remove-node (flow/add-node lin 'extra (flow/sink println) :in 'dbl) 'extra))
+                (let [g (flow/remove-node (flow/add-node lin 'extra (flow/sink println) :in 'dbl) 'extra)]
                   (list (get g :order) (has? (get g :nodes) 'extra)))
                 """));
 
@@ -177,8 +177,8 @@ public class FlowTransformTests
     public void SpliceRewiresConsumersToTheProducerKeepingTheirEdgeOptions() =>
         Assert.Equal("([tickets route all store drop-spam] (route :buffer 10 :slide))",
             OnTriage("""
-                (let (g (flow/remove-node triage 'enrich :splice true)
-                      e (second (get (get (get g :nodes) 'all) :in)))
+                (let [g (flow/remove-node triage 'enrich :splice true)
+                      e (second (get (get (get g :nodes) 'all) :in))]
                   (list (get g :order)
                         (list (get e :from) :buffer (get e :buffer) (get e :overflow))))
                 """));
@@ -187,7 +187,7 @@ public class FlowTransformTests
     public void SpliceReadsThroughToThePortOfTheProducer() =>
         Assert.Equal("(route :normal)",
             OnTriage("""
-                (let (e (second (get (get (get (flow/remove-node triage 'enrich :splice true) :nodes) 'all) :in)))
+                (let [e (second (get (get (get (flow/remove-node triage 'enrich :splice true) :nodes) 'all) :in))]
                   (list (get e :from) (get e :port)))
                 """));
 
@@ -195,7 +195,7 @@ public class FlowTransformTests
     public void SpliceOnALinearFlowJoinsTheNeighbours() =>
         Assert.Equal("([src out] src)",
             OnLinear("""
-                (let (g (flow/remove-node lin 'dbl :splice true))
+                (let [g (flow/remove-node lin 'dbl :splice true)]
                   (list (get g :order) (get (first (get (get (get g :nodes) 'out) :in)) :from)))
                 """));
 
@@ -230,14 +230,14 @@ public class FlowTransformTests
     [Fact]
     public void ConnectAppendsAnEdgeToTheInputs() =>
         Assert.Equal("(a b)",
-            Eval(Fan + "(map (lambda (e) (get e :from)) (get (get (get (flow/connect fan 'b 'm) :nodes) 'm) :in))"));
+            Eval(Fan + "(map (fn [e] (get e :from)) (get (get (get (flow/connect fan 'b 'm) :nodes) 'm) :in))"));
 
     [Fact]
     public void ConnectTakesAPortReferenceWithOptions() =>
         Assert.Equal("(route :normal 5)",
             OnTriage("""
-                (let (g (flow/connect triage '([route :normal] :buffer 5) 'all)
-                      e (nth 2 (get (get (get g :nodes) 'all) :in)))
+                (let [g (flow/connect triage '([route :normal] :buffer 5) 'all)
+                      e (nth 2 (get (get (get g :nodes) 'all) :in))]
                   (list (get e :from) (get e :port) (get e :buffer)))
                 """));
 
@@ -278,7 +278,7 @@ public class FlowTransformTests
                   (m (flow/merge) :in a b)
                   (out (flow/sink println) :in m)
                   (side (flow/sink println) :in b))
-                (map (lambda (e) (get e :from)) (get (get (get (flow/disconnect fan2 'b 'm) :nodes) 'm) :in))
+                (map (fn [e] (get e :from)) (get (get (get (flow/disconnect fan2 'b 'm) :nodes) 'm) :in))
                 """));
 
     [Fact]
@@ -301,7 +301,7 @@ public class FlowTransformTests
                   (out (flow/sink println) :in m)
                   (side-a (flow/sink println) :in a)
                   (side-c (flow/sink println) :in c))
-                (map (lambda (e) (get e :from)) (get (get (get (flow/reconnect trio 'a 'm 'c) :nodes) 'm) :in))
+                (map (fn [e] (get e :from)) (get (get (get (flow/reconnect trio 'a 'm 'c) :nodes) 'm) :in))
                 """));
 
     // ---- diff
@@ -314,7 +314,7 @@ public class FlowTransformTests
     public void DiffNamesAddedNodesAndEdges() =>
         Assert.Equal("([more] [[dbl nil more]])",
             OnLinear("""
-                (let (d (flow/diff lin (flow/add-node lin 'more (flow/sink println) :in 'dbl)))
+                (let [d (flow/diff lin (flow/add-node lin 'more (flow/sink println) :in 'dbl))]
                   (list (get (get d :nodes) :added) (get (get d :edges) :added)))
                 """));
 
@@ -322,8 +322,8 @@ public class FlowTransformTests
     public void DiffNamesRemovedNodesAndEdges() =>
         Assert.Equal("([extra] [[dbl nil extra]])",
             OnLinear("""
-                (let (more (flow/add-node lin 'extra (flow/sink println) :in 'dbl)
-                      d (flow/diff more lin))
+                (let [more (flow/add-node lin 'extra (flow/sink println) :in 'dbl)
+                      d (flow/diff more lin)]
                   (list (get (get d :nodes) :removed) (get (get d :edges) :removed)))
                 """));
 
@@ -331,9 +331,9 @@ public class FlowTransformTests
     public void DiffNamesChangedKeysAsOldNewPairs() =>
         Assert.Equal("([:map :filter] true)",
             OnTriage("""
-                (let (g (flow/replace-node triage 'enrich (flow/filter add-customer))
+                (let [g (flow/replace-node triage 'enrich (flow/filter add-customer))
                       d (flow/diff triage g)
-                      c (get (get (get d :nodes) :changed) 'enrich))
+                      c (get (get (get d :nodes) :changed) 'enrich)]
                   (list (get c :op) (has? c :opts)))
                 """));
 
@@ -345,7 +345,7 @@ public class FlowTransformTests
     public void DiffSeesAChangedEdgeOption() =>
         Assert.Equal("(all)",
             OnTriage("""
-                (let (g (flow/reconnect triage 'enrich 'all '(enrich :buffer 3)))
+                (let [g (flow/reconnect triage 'enrich 'all '(enrich :buffer 3))]
                   (keys (get (get (flow/diff triage g) :nodes) :changed)))
                 """));
 
@@ -353,8 +353,8 @@ public class FlowTransformTests
     public void DiffIsSymmetric() =>
         Assert.Equal("(true true true)",
             OnLinear("""
-                (let (g (flow/add-node (flow/replace-node lin 'dbl (flow/filter inc)) 'more (flow/sink println) :in 'dbl)
-                      ab (flow/diff lin g) ba (flow/diff g lin))
+                (let [g (flow/add-node (flow/replace-node lin 'dbl (flow/filter inc)) 'more (flow/sink println) :in 'dbl)
+                      ab (flow/diff lin g) ba (flow/diff g lin)]
                   (list (= (get (get ab :nodes) :added) (get (get ba :nodes) :removed))
                         (= (get (get ab :edges) :added) (get (get ba :edges) :removed))
                         (= (get (get (get (get ab :nodes) :changed) 'dbl) :op)
@@ -365,7 +365,7 @@ public class FlowTransformTests
     public void DiffNamesChangedDefaultsAndPolicies() =>
         Assert.Equal("(true true)",
             OnLinear("""
-                (let (d (flow/diff lin (flow/add-policy (assoc lin :defaults {:buffer 4}) :all :retry 2)))
+                (let [d (flow/diff lin (flow/add-policy (assoc lin :defaults {:buffer 4}) :all :retry 2))]
                   (list (= (get d :defaults) (list {} {:buffer 4}))
                         (= (count (second (get d :policies))) 1)))
                 """));
@@ -423,9 +423,9 @@ public class FlowTransformTests
     public void InlinedGraphIsValidAndHasNoSubflows() =>
         Assert.Equal("(true true)",
             OnNested("""
-                (let (g (flow/inline outer))
+                (let [g (flow/inline outer)]
                   (list (empty? (flow/validate g))
-                        (empty? (filter (lambda (id) (= (get (get (get g :nodes) id) :kind) :subflow)) (get g :order)))))
+                        (empty? (filter (fn [id] (= (get (get (get g :nodes) id) :kind) :subflow)) (get g :order)))))
                 """));
 
     [Fact]
@@ -436,7 +436,7 @@ public class FlowTransformTests
                   (src (flow/source (list 1)))
                   (enrich (flow/subflow inner) :in (src :buffer 5 :slide))
                   (out (flow/sink println) :in enrich))
-                (let (e (first (get (get (get (flow/inline tuned) :nodes) 'enrich/lookup) :in)))
+                (let [e (first (get (get (get (flow/inline tuned) :nodes) 'enrich/lookup) :in))]
                   (list (get e :buffer) (get e :overflow)))
                 """));
 
@@ -444,7 +444,7 @@ public class FlowTransformTests
     public void InlineRoutesNamedPorts() =>
         Assert.Equal("[[a :source []] [b :source []] [sub/p :map [a]] [sub/q :map [b]] [sub/j :merge [sub/p sub/q]] [out :sink [sub/j]]]",
             Eval("""
-                (define two
+                (def two
                   (flow two
                     (:inputs {:x p :y q})
                     (:outputs {:z j})
@@ -472,7 +472,7 @@ public class FlowTransformTests
     public void InlineBakesTheInnerDefaultsIntoTheInnerNodes() =>
         Assert.Equal("(7 nil)",
             Eval("""
-                (define tuned-inner
+                (def tuned-inner
                   (flow tuned-inner
                     (defaults :buffer 7)
                     (:inputs {:in a})
@@ -482,7 +482,7 @@ public class FlowTransformTests
                   (src (flow/source (list 1)))
                   (s (flow/subflow tuned-inner) :in src)
                   (out (flow/sink println) :in s))
-                (let (g (flow/inline host))
+                (let [g (flow/inline host)]
                   (list (get (get (get (get g :nodes) 's/a) :opts) :buffer)
                         (get (get (get (get g :nodes) 'out) :opts) :buffer)))
                 """));
@@ -491,12 +491,12 @@ public class FlowTransformTests
     public void InlineAimsTheInnerPoliciesAtTheInnerNodes() =>
         Assert.Equal("(1 true false)",
             OnNested("""
-                (define pinner (flow/add-policy inner :map :retry 2))
+                (def pinner (flow/add-policy inner :map :retry 2))
                 (flow phost
                   (src (flow/source (list 1)))
                   (s (flow/subflow pinner) :in src)
                   (out (flow/sink println) :in s))
-                (let (ps (get (flow/inline phost) :policies) m (get (first ps) :match))
+                (let [ps (get (flow/inline phost) :policies) m (get (first ps) :match)]
                   (list (count ps) (has? m 's/lookup) (has? m 'out)))
                 """));
 
@@ -504,9 +504,9 @@ public class FlowTransformTests
     public void InlineRetargetsOuterPoliciesThatNameTheSubflow() =>
         Assert.Equal("(true false)",
             OnNested("""
-                (let (g (flow/add-policy (flow/inline outer 'enrich) :all :retry 1)
+                (let [g (flow/add-policy (flow/inline outer 'enrich) :all :retry 1)
                       h (flow/add-policy outer (set 'enrich) :retry 3)
-                      m (get (first (get (flow/inline h) :policies)) :match))
+                      m (get (first (get (flow/inline h) :policies)) :match)]
                   (list (has? m 'enrich/pre) (has? m 'enrich)))
                 """));
 
@@ -514,7 +514,7 @@ public class FlowTransformTests
     public void InlineBakesInnerDefaultsOnlyWhereANodeTakesThem() =>
         Assert.Equal("true",
             Eval("""
-                (define rich
+                (def rich
                   (flow rich
                     (defaults :buffer 7 :parallel 2)
                     (:inputs {:in a})
@@ -525,7 +525,7 @@ public class FlowTransformTests
                   (src (flow/source (list 1)))
                   (s (flow/subflow rich) :in src)
                   (out (flow/sink println) :in s))
-                (let (g (flow/inline host2))
+                (let [g (flow/inline host2)]
                   (and (= (get (get (get (get g :nodes) 's/a) :opts) :parallel) 2)
                        (= (get (get (get (get g :nodes) 's/z) :opts) :parallel) 2)))
                 """));
@@ -536,8 +536,8 @@ public class FlowTransformTests
     public void AddPolicyAppendsARule() =>
         Assert.Equal("(1 :map 3 :skip)",
             OnLinear("""
-                (let (ps (get (flow/add-policy lin :map :retry 3 :then :skip) :policies)
-                      p (first ps))
+                (let [ps (get (flow/add-policy lin :map :retry 3 :then :skip) :policies)
+                      p (first ps)]
                   (list (count ps) (get p :match) (get p :retry) (get p :then)))
                 """));
 
@@ -563,8 +563,8 @@ public class FlowTransformTests
     public void WithFixtureSwapsASourceAndASinkAtOnce() =>
         Assert.Equal("(true true)",
             OnLinear("""
-                (let (seen (atom '())
-                      g (flow/with-fixture lin {'src (list 10 20) 'out (lambda (x) (swap! seen cons x))}))
+                (let [seen (atom '())
+                      g (flow/with-fixture lin {'src (list 10 20) 'out (fn [x] (swap! seen cons x))})]
                   (list (= (get (get (get g :nodes) 'src) :fn) (list 10 20))
                         (empty? (flow/validate g))))
                 """));
@@ -572,7 +572,7 @@ public class FlowTransformTests
     [Fact]
     public void WithFixtureKeepsTheShapeOfTheGraph() =>
         Assert.Equal("true",
-            OnLinear("(empty? (flow/diff lin (flow/with-fixture lin {'src (list 10 20) 'out (lambda (x) x)})))"));
+            OnLinear("(empty? (flow/diff lin (flow/with-fixture lin {'src (list 10 20) 'out (fn [x] x)})))"));
 
     // ---- everything keeps the form
 
@@ -580,7 +580,7 @@ public class FlowTransformTests
     public void TransformsKeepTheFormOfUntouchedNodes() =>
         Assert.Equal("true",
             OnTriage("""
-                (let (g (flow/add-node triage 'extra (flow/sink println) :in 'all))
+                (let [g (flow/add-node triage 'extra (flow/sink println) :in 'all)]
                   (= (get (get (get g :nodes) 'enrich) :form) (get (get (get triage :nodes) 'enrich) :form)))
                 """));
 }

@@ -20,7 +20,7 @@ public sealed class NewSyntaxCheckTests : IDisposable
     [InlineData("(using [r (new System.IO.StringReader \"a\")] (.ReadLine r))")]
     [InlineData("(doseq [x [1]] (println x)) (dotimes [i 1] (println i))")]
     [InlineData("(if-let [x 1] x 0) (when-let [y 1] y)")]
-    [InlineData("((=> [a b] (+ a b)) 1 2)")]
+    [InlineData("((fn [a b] (+ a b)) 1 2)")]
     [InlineData("(defmacro m [[name value] & body] `(let [~name ~value] ~@body)) (m [z 1] z)")]
     [InlineData("(defrecord p [x y]) (defexception Bad [(Code int)]) (p-x (p 1 2)) (new Bad \"m\" 1)")]
     [InlineData("(defgeneric area [shape]) (defmethod area [(shape int)] shape) (area 1)")]

@@ -67,11 +67,11 @@
   (let [given (rest (rest clause))]
     (cond
      (empty? given)
-     (%endpoint-fail clause (System.String:Concat title " has no parameter list or body") "this has no parameter list"
+     (%endpoint-fail clause (System.String:Concat title " has no parameter vector or body") "this has no parameter vector"
                      %endpoint-shape)
      (not (list? (%binding-list (first given))))
-     (%endpoint-fail (first given) (System.String:Concat title " needs its parameter list here")
-                     "the parameter list goes here, [] for none" %endpoint-shape)
+     (%endpoint-fail (first given) (System.String:Concat title " needs its parameter vector here")
+                     "the parameter vector goes here, [] for none" %endpoint-shape)
      :else
      (%check-endpoint-body clause (rest given) title))))
 

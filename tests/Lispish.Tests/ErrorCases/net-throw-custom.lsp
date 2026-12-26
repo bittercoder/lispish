@@ -1,2 +1,2 @@
-(define (f) (throw (new System.InvalidOperationException "nope")))
+(defn f [] (throw (new System.InvalidOperationException "nope")))
 (f)

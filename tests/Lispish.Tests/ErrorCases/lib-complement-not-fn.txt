@@ -1,8 +1,8 @@
 error: Bad argument
-  ┌─ lib-complement-not-fn.lsp:1:26
+  ┌─ lib-complement-not-fn.lsp:1:23
   │
-1 │ (define keep (complement 5))
-  │                          ^ this is an Integer
+1 │ (def keep (complement 5))
+  │                       ^ this is an Integer
 
 The complement function expects this argument to be:
 

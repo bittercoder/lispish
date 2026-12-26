@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public class MacroExpandTests
 {
     private const string Macros =
-        "(defmacro inc2 (x) `(+ ,x 1)) (defmacro twice (x) `(inc2 (inc2 ,x))) (defmacro again (x) `(twice ,x)) ";
+        "(defmacro inc2 [x] `(+ ~x 1)) (defmacro twice [x] `(inc2 (inc2 ~x))) (defmacro again [x] `(twice ~x)) ";
 
     private static string Eval(string source)
     {
@@ -22,23 +22,23 @@ public class MacroExpandTests
     [InlineData("(macroexpand-all '(again 5))", "(+ (+ 5 1) 1)")]
     [InlineData("(macroexpand-1 '(list (inc2 1)))", "(list (inc2 1))")] // only the whole form
     [InlineData("(macroexpand 5)", "5")]
-    [InlineData("(macroexpand-all '(list (inc2 1) '(inc2 2) `(inc2 ,(inc2 3))))",
+    [InlineData("(macroexpand-all '(list (inc2 1) '(inc2 2) `(inc2 ~(inc2 3))))",
         "(list (+ 1 1) '(inc2 2) `(inc2 ,(+ 3 1)))")]
     // names being bound are not calls
-    [InlineData("(macroexpand-all '(let (inc2 (inc2 1)) inc2))", "(let (inc2 (+ 1 1)) inc2)")]
-    [InlineData("(macroexpand-all '(lambda (inc2 x) (inc2 x)))", "(lambda (inc2 x) (inc2 x))")]
-    [InlineData("(macroexpand-all '(define (inc2 x) (inc2 x)))", "(define (inc2 x) (inc2 x))")]
+    [InlineData("(macroexpand-all '(let [inc2 (inc2 1)] inc2))", "(let [inc2 (+ 1 1)] inc2)")]
+    [InlineData("(macroexpand-all '(fn [inc2 x] (inc2 x)))", "(fn [inc2 x] (inc2 x))")]
+    [InlineData("(macroexpand-all '(defn inc2 [x] (inc2 x)))", "(defn inc2 [x] (inc2 x))")]
     // a local macro is seen
-    [InlineData("(let () (defmacro m () 1) (macroexpand '(m)))", "1")]
-    [InlineData("(macroexpand-all '(defrecord rule (when then)))", "(defrecord rule (when then))")]
-    [InlineData("(macroexpand-all '(defgeneric g (inc2 x)))", "(defgeneric g (inc2 x))")]
-    [InlineData("(macroexpand-all '(defprotocol p (inc2 (x))))", "(defprotocol p (inc2 (x)))")]
-    [InlineData("(macroexpand-all '(extend rule p (inc2 (x) (inc2 x))))", "(extend rule p (inc2 (x) (+ x 1)))")]
+    [InlineData("(let [] (defmacro m [] 1) (macroexpand '(m)))", "1")]
+    [InlineData("(macroexpand-all '(defrecord rule [when then]))", "(defrecord rule [when then])")]
+    [InlineData("(macroexpand-all '(defgeneric g [inc2 x]))", "(defgeneric g [inc2 x])")]
+    [InlineData("(macroexpand-all '(defprotocol p (inc2 [x])))", "(defprotocol p (inc2 [x]))")]
+    [InlineData("(macroexpand-all '(extend rule p (inc2 [x] (inc2 x))))", "(extend rule p (inc2 [x] (+ x 1)))")]
     // a local binding hides a macro
-    [InlineData("(macroexpand-all '(let (inc2 car) (inc2 x)))", "(let (inc2 car) (inc2 x))")]
-    [InlineData("(macroexpand-all '(lambda (inc2) (inc2 1)))", "(lambda (inc2) (inc2 1))")]
-    [InlineData("(macroexpand-all '(define (f & inc2) (inc2 1)))", "(define (f & inc2) (inc2 1))")]
-    [InlineData("(macroexpand-all '(list (let (inc2 car) 1) (inc2 1)))", "(list (let (inc2 car) 1) (+ 1 1))")]
+    [InlineData("(macroexpand-all '(let [inc2 car] (inc2 x)))", "(let [inc2 car] (inc2 x))")]
+    [InlineData("(macroexpand-all '(fn [inc2] (inc2 1)))", "(fn [inc2] (inc2 1))")]
+    [InlineData("(macroexpand-all '(defn f [& inc2] (inc2 1)))", "(defn f [& inc2] (inc2 1))")]
+    [InlineData("(macroexpand-all '(list (let [inc2 car] 1) (inc2 1)))", "(list (let [inc2 car] 1) (+ 1 1))")]
     public void Expands(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
@@ -46,17 +46,17 @@ public class MacroExpandTests
     {
         var output = new StringWriter();
         Repl.Run(new StringReader("""
-            (defmacro m (n) `(let (limit ,n) (map (lambda (index) (+ index limit 1000000)) (list 1 2 3 4 5 6 7 8))))
-            (defmacro each (x) `(let (,'a ,x) (list ,'a ,'a)))
+            (defmacro m [n] `(let [limit ~n] (map (fn [index] (+ index limit 1000000)) (list 1 2 3 4 5 6 7 8))))
+            (defmacro each [x] `(let [~'a ~x] (list ~'a ~'a)))
             (macroexpand-1 '(each 1))
             (macroexpand-1 '(m 10))
             """), output);
         var text = output.ToString();
-        Assert.Contains("(let (a 1)\n  (list a a))", text);
+        Assert.Contains("(let [a 1]\n  (list a a))", text);
         Assert.Contains("""
-            (let (limit 10)
+            (let [limit 10]
               (map
-                (lambda (index) (+ index limit 1000000))
+                (fn [index] (+ index limit 1000000))
                 (list 1 2 3 4 5 6 7 8)))
             """, text);
     }

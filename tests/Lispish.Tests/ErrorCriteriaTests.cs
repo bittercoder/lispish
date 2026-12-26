@@ -3,7 +3,7 @@ namespace Lispish.Tests;
 /// <summary>That each check derived from the writing-errors skill catches what it is for, and passes a good error.</summary>
 public class ErrorCriteriaTests
 {
-    private const string Source = "(define total 1)\n(+ totl 1)";
+    private const string Source = "(def total 1)\n(+ totl 1)";
 
     private const string Good =
         """

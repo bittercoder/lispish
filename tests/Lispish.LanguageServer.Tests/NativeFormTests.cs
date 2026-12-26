@@ -43,7 +43,7 @@ public class NativeFormTests
     [Fact]
     public void RenameChangesANameThatAFormBindsWhereItIsSeen()
     {
-        const string source = "(define i 9)\n(for-range (^i 0 i) (print i) (then (+ i 1)))\n(print i)\n";
+        const string source = "(def i 9)\n(for-range [^i 0 i] (print i) (then (+ i 1)))\n(print i)\n";
         var changes = Ask("textDocument/rename", source, p => p["newName"] = "n")["changes"]![Uri]!.AsArray();
         // Not the i that the range goes to, which is the one around it, or any outside the form.
         Assert.Equal(["1:12", "1:26", "1:38"], changes
@@ -53,7 +53,7 @@ public class NativeFormTests
     [Fact]
     public void DefinitionOfAUseIsWhereTheFormBindsIt()
     {
-        var found = Ask("textDocument/definition", "(for-range (i 0 3) (print ^i))\n");
+        var found = Ask("textDocument/definition", "(for-range [i 0 3] (print ^i))\n");
         var start = (found is JsonArray many ? many[0]! : found)["range"]!["start"]!;
         Assert.Equal((0, 12), ((int)start["line"]!, (int)start["character"]!));
     }
@@ -75,8 +75,8 @@ public class NativeFormTests
 
     [Theory]
     [InlineData("(for-r^\n", "for-range")]
-    [InlineData("(for-range (index 0 3) (print ind^))\n", "index")]
-    [InlineData("(for-range (i 0 3) (unt^))\n", "until")]
+    [InlineData("(for-range [index 0 3] (print ind^))\n", "index")]
+    [InlineData("(for-range [i 0 3] (unt^))\n", "until")]
     public void CompletionKnowsAFormAndWhatItBinds(string marked, string offered)
     {
         var found = Ask("textDocument/completion", marked);
@@ -87,7 +87,7 @@ public class NativeFormTests
     [Fact]
     public void SignatureHelpMarksThePartAtTheCursor()
     {
-        var found = Ask("textDocument/signatureHelp", "(for-range (i 0 3) :by ^)\n");
+        var found = Ask("textDocument/signatureHelp", "(for-range [i 0 3] :by ^)\n");
         Assert.Equal(1, (int)found["activeParameter"]!);
         Assert.Equal(ForRange.Form.Signature, (string?)found["signatures"]![0]!["label"]);
     }
@@ -95,22 +95,22 @@ public class NativeFormTests
     [Fact]
     public void FormattingIndentsAFormsBody()
     {
-        var edits = Ask("textDocument/formatting", "(for-range (i 0 3)\n(print i))\n").AsArray();
-        Assert.Equal("(for-range (i 0 3)\n  (print i))\n", (string?)Assert.Single(edits)!["newText"]);
+        var edits = Ask("textDocument/formatting", "(for-range [i 0 3]\n(print i))\n").AsArray();
+        Assert.Equal("(for-range [i 0 3]\n  (print i))\n", (string?)Assert.Single(edits)!["newText"]);
     }
 
     // The words of a form's clauses are keywords, and the name it binds is a variable rather than a call.
     [Fact]
     public void SemanticTokensTellTheClauseWordsAndTheNames()
     {
-        const string source = "(for-range (i 0 3) (then i))\n";
+        const string source = "(for-range [i 0 3] (then i))\n";
         var data = Ask("textDocument/semanticTokens/full", source)["data"]!.AsArray().Select(n => (int)n!).ToArray();
         var (tokens, column) = (new List<(int Column, int Type)>(), 0);
         for (var i = 0; i < data.Length; i += 5)
             tokens.Add((column += data[i + 1], data[i + 3]));
         // In the order of the legend: macro 1, variable 2, keyword 5.
         Assert.Contains((source.IndexOf("for-range", StringComparison.Ordinal), 5), tokens);
-        Assert.Contains((source.IndexOf("(i", StringComparison.Ordinal) + 1, 2), tokens);
+        Assert.Contains((source.IndexOf("[i", StringComparison.Ordinal) + 1, 2), tokens);
         Assert.Contains((source.IndexOf("then", StringComparison.Ordinal), 5), tokens);
     }
 }

@@ -1,11 +1,7 @@
-error: Wrong part
-  ┌─ shape-defn-body.lsp:1:1
+error: Missing body
+  ┌─ shape-defn-body.lsp:1:11
   │
 1 │ (defn add [a b])
-  │ ^^^^^^^^^^^^^^^^ this function has no body
+  │           ^^^^^ this function has no body
 
-defn is written:
-
-    (defn name [doc] [parameter...] body...)
-
-For example: (defn add [a b] (+ a b))
+Write what it does after the parameters, as in (defn add [a b] nil).

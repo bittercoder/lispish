@@ -21,9 +21,9 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
         Parts =
         [
             FormPart.Defines("name", DefinitionKind.Function), P.Docstring,
-            P.Parameters("list of parameters"), P.Deferred("body...")
+            P.Parameters("vector of parameters"), P.Deferred("body...")
         ],
-        Arity = new(3, int.MaxValue, "name", "list of parameters", "body")
+        Arity = new(3, int.MaxValue, "name", "vector of parameters", "body")
     };
 
     public override Step Evaluate(EvalContext context, List form)
@@ -44,14 +44,25 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
 
         var at = DefnLayout.ParametersAt(form);
         var written = form[at];
-        if (BindingList.Of(written) is not { } parameters) throw Wrong(written, "this is not a list of parameters");
+        if (BindingList.Of(written) is not { } parameters) throw Wrong(written, "this is not a vector of parameters");
         var body = form.Rest.Rest.Rest;
         if (at == 3) body = body.Rest;
-        if (body.IsEmpty) throw Wrong(label: "this function has no body");
+        if (body.IsEmpty) throw NoBody(name.Name, written, form.Position);
 
         Evaluator.RequireBindable(name, env);
         var closure = Evaluator.MakeClosure(name.Name, parameters, body, env, form.Position);
         var doc = at == 3 ? ((StringValue)form[2]).Value : closure.Doc;
         return (name, closure with { DefinedAt = written.Position, Doc = doc });
     }
+
+    private EvalException NoBody(string name, SExprBase parameters, SourcePosition formAt) =>
+        new($"{Name}: {name} has no body", parameters.Position.IsKnown ? parameters.Position : formAt)
+    {
+        Explain = _ => new Diagnostic("Missing body")
+        {
+            Primary = new Label(default, "this function has no body"),
+            Hint = $"Write what it does after the parameters, as in ({Name} {name} {parameters.ToSyntax()} "
+                + (isAsync ? "(delay-async 100))." : "nil).")
+        }
+    };
 }

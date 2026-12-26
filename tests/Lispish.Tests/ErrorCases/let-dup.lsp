@@ -1,1 +1,1 @@
-(define (f a a) 1)
+(defn f [a a] 1)

@@ -1,9 +1,9 @@
 Process #<pid N> crashed:
 error: Type mismatch
-  ┌─ process-crash.lsp:1:42
+  ┌─ process-crash.lsp:1:35
   │
-1 │ (define p (spawn (async-lambda () (first 5))))
-  │                                          ^ this is an Integer
+1 │ (def p (spawn (fn-async [] (first 5))))
+  │                                   ^ this is an Integer
 
 The first function expects this argument to be of this type:
 

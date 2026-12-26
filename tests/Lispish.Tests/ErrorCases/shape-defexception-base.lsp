@@ -1,1 +1,1 @@
-(defexception Bad :base 5 (why))
+(defexception Bad :base 5 [why])

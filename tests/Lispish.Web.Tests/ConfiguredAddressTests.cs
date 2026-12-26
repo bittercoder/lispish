@@ -174,7 +174,7 @@ public sealed class ConfiguredAddressTests : IDisposable
     public async Task A_connection_from_another_machine_gets_no_flows()
     {
         using var evaluator = LispishWeb.NewEvaluator();
-        evaluator.EvalAll("(configure-app (lambda (app) (Lispish.Web.Tests.FromAfar:Add app)))");
+        evaluator.EvalAll("(configure-app (fn [app] (Lispish.Web.Tests.FromAfar:Add app)))");
         await using var server = await LispishWeb.Start(evaluator, "http://127.0.0.1:0", flows: new FlowEndpointOptions());
         using var client = new HttpClient { BaseAddress = server.BaseAddress };
         var response = await client.GetAsync("/_lispish/flows", TestContext.Current.CancellationToken);

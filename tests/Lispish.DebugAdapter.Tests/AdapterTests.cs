@@ -134,7 +134,7 @@ public sealed partial class AdapterTests : IDisposable
         return frames[0]!;
     }
 
-    private const string Add = "(define (add a b)\n  (+ a b))\n(define x (add 1 2))\n(println x)\n";
+    private const string Add = "(defn add [a b]\n  (+ a b))\n(def x (add 1 2))\n(println x)\n";
 
     [Fact]
     public void AStoppedProgramShowsItsFramesAndLocals()
@@ -164,7 +164,7 @@ public sealed partial class AdapterTests : IDisposable
     [Fact]
     public void WhatIsEvaluatedIsReadByThePausedFilesReader()
     {
-        var path = Program("(require lispish.common-lisp)\n(define ~x 5)\n(println ~x)\n");
+        var path = Program("(require lispish.common-lisp)\n(def ~x 5)\n(println ~x)\n");
         Start(path, null, (path, [3]));
         _client.Event("stopped");
 
@@ -207,7 +207,7 @@ public sealed partial class AdapterTests : IDisposable
     [Fact]
     public void AnErrorIsShownAndEndsTheProgram()
     {
-        var path = Program("(define a 1)\n(nope)\n");
+        var path = Program("(def a 1)\n(nope)\n");
         Start(path);
         _client.Event("terminated");
         Assert.Contains(_client.Output(), line => line.Contains("nope"));
@@ -225,7 +225,7 @@ public sealed partial class AdapterTests : IDisposable
     [Fact]
     public void AListIsOpenedIntoItsItems()
     {
-        var path = Program("(define (f xs)\n  (first xs))\n(f '(7 8))\n");
+        var path = Program("(defn f [xs]\n  (first xs))\n(f '(7 8))\n");
         Start(path, null, (path, [2]));
         _client.Event("stopped");
         var frame = Top()["id"]!.GetValue<int>();
@@ -277,11 +277,11 @@ public sealed partial class AdapterTests : IDisposable
     }
 
     private const string Workers = """
-        (define-async (handle name)
+        (defn-async handle [name]
           (receive :go (println "got" name))
           (println name))
-        (define a (spawn (async-lambda () (await (handle "a")))))
-        (define b (spawn (async-lambda () (await (handle "b")))))
+        (def a (spawn (fn-async [] (await (handle "a")))))
+        (def b (spawn (fn-async [] (await (handle "b")))))
         (send b :go)
         (await (wait-exit b))
         (send a :go)
@@ -341,15 +341,15 @@ public sealed partial class AdapterTests : IDisposable
     public void AStopInAProcessPausesTheOtherProcesses()
     {
         var path = Program("""
-            (define ticks (atom 0))
-            (define-async (ticker)
+            (def ticks (atom 0))
+            (defn-async ticker []
               (receive (after 1 (swap! ticks inc)))
               (await (ticker)))
-            (define-async (stopper)
+            (defn-async stopper []
               (receive (after 50 nil))
               (println "stop here"))
-            (spawn (async-lambda () (await (ticker))))
-            (define s (spawn (async-lambda () (await (stopper)))))
+            (spawn (fn-async [] (await (ticker))))
+            (def s (spawn (fn-async [] (await (stopper)))))
             (await (wait-exit s))
             """);
         Start(path, null, (path, [7]));
@@ -398,8 +398,8 @@ public sealed partial class AdapterTests : IDisposable
     public void AStopInTheMainCodeMarksNoOtherThreadAsStopped()
     {
         var path = Program("""
-            (define-async (waiter) (receive :go nil))
-            (define w (spawn (async-lambda () (await (waiter)))))
+            (defn-async waiter [] (receive :go nil))
+            (def w (spawn (fn-async [] (await (waiter)))))
             (println "stop here")
             (send w :go)
             (await (wait-exit w))
@@ -416,7 +416,7 @@ public sealed partial class AdapterTests : IDisposable
     [Fact]
     public void SteppingDoesNotGoIntoTheCoreLibraryUnlessAsked()
     {
-        var path = Program("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");
+        var path = Program("(def a 1)\n(second '(1 2 3))\n(def b 2)\n");
         Start(path, null, (path, [2]));
         _client.Event("stopped");
         _client.Request("stepIn");
@@ -429,7 +429,7 @@ public sealed partial class AdapterTests : IDisposable
     [Fact]
     public void SteppingCanGoIntoTheCoreLibrary()
     {
-        var path = Program("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");
+        var path = Program("(def a 1)\n(second '(1 2 3))\n(def b 2)\n");
         Start(path, new JsonObject { ["stepIntoCore"] = true }, (path, [2]));
         _client.Event("stopped");
         _client.Request("stepIn");

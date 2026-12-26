@@ -5,7 +5,7 @@ namespace Lispish.LanguageServer.Tests;
 public class CodeLensAndCallHierarchyTests
 {
     private const string Uri = "file:///a.lsp";
-    private const string Source = "(define (leaf) 1)\n(define (mid) (leaf) (leaf))\n(define (top) (mid) (leaf))\n(define unused-var 3)";
+    private const string Source = "(defn leaf [] 1)\n(defn mid [] (leaf) (leaf))\n(defn top [] (mid) (leaf))\n(def unused-var 3)";
 
     private static TestClient Open(string text)
     {
@@ -60,7 +60,7 @@ public class CodeLensAndCallHierarchyTests
     public void TheCountIncludesFilesThatImportTheName()
     {
         using var ws = new TempWorkspace(
-            ("lib.lsp", "(module lib (export twice))\n(define (twice x) (* 2 x))\n(twice 1)"),
+            ("lib.lsp", "(module lib (export twice))\n(defn twice [x] (* 2 x))\n(twice 1)"),
             ("main.lsp", "(require lib :refer (twice))\n(twice 1)\n(twice 2)"));
         using var client = new TestClient();
         client.Initialize(ws.RootUri, [ws.RootUri]);
@@ -79,11 +79,11 @@ public class CodeLensAndCallHierarchyTests
     public void PreparingOnADefinitionOrACallGivesTheFunction()
     {
         using var client = Open(Source);
-        var onDefinition = Assert.Single(Prepare(client, 1, 10)!.AsArray())!;
+        var onDefinition = Assert.Single(Prepare(client, 1, 7)!.AsArray())!;
         Assert.Equal("mid", (string?)onDefinition["name"]);
         Assert.Equal(12, (int?)onDefinition["kind"]);
         Assert.Equal(Uri, (string?)onDefinition["uri"]);
-        var onCall = Assert.Single(Prepare(client, 2, 15)!.AsArray())!;
+        var onCall = Assert.Single(Prepare(client, 2, 14)!.AsArray())!;
         Assert.Equal("mid", (string?)onCall["name"]);
         Assert.Equal(1, (int?)onCall["selectionRange"]!["start"]!["line"]);
     }
@@ -93,14 +93,14 @@ public class CodeLensAndCallHierarchyTests
     {
         using var client = Open(Source);
         Assert.Null(Prepare(client, 1, 2)); // define
-        Assert.Null(Prepare(client, 1, 20)); // the space between two calls
+        Assert.Null(Prepare(client, 1, 19)); // the space between two calls
     }
 
     [Fact]
     public void IncomingCallsAreGroupedByCaller()
     {
         using var client = Open(Source);
-        var item = Prepare(client, 0, 10)!.AsArray()[0]!;
+        var item = Prepare(client, 0, 7)!.AsArray()[0]!;
         var incoming = client.Request("callHierarchy/incomingCalls", new JsonObject { ["item"] = item.DeepClone() })["result"]!.AsArray();
         Assert.Equal(["mid", "top"], incoming.Select(c => (string?)c!["from"]!["name"]).Order());
         var mid = incoming.Single(c => (string?)c!["from"]!["name"] == "mid")!;
@@ -111,7 +111,7 @@ public class CodeLensAndCallHierarchyTests
     public void OutgoingCallsAreGroupedByCallee()
     {
         using var client = Open(Source);
-        var item = Prepare(client, 2, 10)!.AsArray()[0]!;
+        var item = Prepare(client, 2, 7)!.AsArray()[0]!;
         var outgoing = client.Request("callHierarchy/outgoingCalls", new JsonObject { ["item"] = item.DeepClone() })["result"]!.AsArray();
         Assert.Equal(["leaf", "mid"], outgoing.Select(c => (string?)c!["to"]!["name"]).Order());
         Assert.Single(outgoing.Single(c => (string?)c!["to"]!["name"] == "leaf")!["fromRanges"]!.AsArray());
@@ -121,12 +121,12 @@ public class CodeLensAndCallHierarchyTests
     public void CallsAcrossFilesAreFollowed()
     {
         using var ws = new TempWorkspace(
-            ("lib.lsp", "(module lib (export twice))\n(define (twice x) (* 2 x))"),
-            ("main.lsp", "(require lib :refer (twice))\n(define (run) (twice 2))"));
+            ("lib.lsp", "(module lib (export twice))\n(defn twice [x] (* 2 x))"),
+            ("main.lsp", "(require lib :refer (twice))\n(defn run [] (twice 2))"));
         using var client = new TestClient();
         client.Initialize(ws.RootUri, [ws.RootUri]);
         client.Open(ws.UriOf("main.lsp"), File.ReadAllText(Path.Combine(ws.Path, "main.lsp")));
-        var run = client.Request("textDocument/prepareCallHierarchy", At(ws.UriOf("main.lsp"), 1, 10))["result"]![0]!;
+        var run = client.Request("textDocument/prepareCallHierarchy", At(ws.UriOf("main.lsp"), 1, 7))["result"]![0]!;
         var outgoing = client.Request("callHierarchy/outgoingCalls", new JsonObject { ["item"] = run.DeepClone() })["result"]!.AsArray();
         var twice = Assert.Single(outgoing)!["to"]!;
         Assert.Equal("twice", (string?)twice["name"]);

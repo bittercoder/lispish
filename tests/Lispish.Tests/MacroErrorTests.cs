@@ -18,8 +18,8 @@ public class MacroErrorTests
     public void PointsAtTheCall()
     {
         var error = Fail("""
-            (defmacro bad (x)
-              `(+ ,x "one"))
+            (defmacro bad [x]
+              `(+ ~x "one"))
               (bad 1)
             """);
         Assert.Equal("+: not a number: \"one\" (in expansion of bad)", error.Detail);
@@ -29,14 +29,14 @@ public class MacroErrorTests
     [Fact]
     public void AnUnboundNameInATemplatePointsAtTheCall()
     {
-        var error = Fail("(defmacro m () `nowhere)\n(list (m))");
+        var error = Fail("(defmacro m [] `nowhere)\n(list (m))");
         Assert.Equal("Unbound symbol: nowhere (in expansion of m)", error.Detail);
         Assert.Equal(2, error.Position.Line);
     }
 
     [Theory]
-    [InlineData("(define (f x) x) (defmacro m () `(f)) (m)", "The function f takes 1 argument(s)")]
-    [InlineData("(define (f x) x) (define (g) (m)) (defmacro m () `(f 1 2)) (+ 1 (g))", "The function f takes 1 argument(s)")]
+    [InlineData("(defn f [x] x) (defmacro m [] `(f)) (m)", "The function f takes 1 argument(s)")]
+    [InlineData("(defn f [x] x) (defn g [] (m)) (defmacro m [] `(f 1 2)) (+ 1 (g))", "The function f takes 1 argument(s)")]
     public void ACallThatFailsInAnExpansionSaysSo(string source, string start)
     {
         var detail = Fail(source).Detail;
@@ -48,15 +48,15 @@ public class MacroErrorTests
     public void CodeNestedTooDeeplyIsAnError() => SmallStack.Run(() => Assert.Equal(
         "The code made by the macro m is nested too deeply",
         Fail("""
-            (define (nest n acc) (if (= n 0) acc (nest (- n 1) (list 'list acc))))
-            (defmacro m () (nest 200000 1))
+            (defn nest [n acc] (if (= n 0) acc (nest (- n 1) (list 'list acc))))
+            (defmacro m [] (nest 200000 1))
             (m)
             """).Detail));
 
     [Fact]
     public void AnErrorInAnArgumentKeepsItsOwnPlace()
     {
-        var error = Fail("(defmacro m (x) `(list ,x))\n(m\n  (nowhere))");
+        var error = Fail("(defmacro m [x] `(list ~x))\n(m\n  (nowhere))");
         Assert.Equal("Unbound symbol: nowhere", error.Detail);
         Assert.Equal(3, error.Position.Line);
     }
@@ -64,7 +64,7 @@ public class MacroErrorTests
     [Fact]
     public void AnErrorWhileExpandingKeepsItsPlaceInTheMacro()
     {
-        var error = Fail("(defmacro m ()\n  (nowhere))\n(m)");
+        var error = Fail("(defmacro m []\n  (nowhere))\n(m)");
         Assert.Equal("Unbound symbol: nowhere", error.Detail);
         Assert.Equal(2, error.Position.Line);
     }

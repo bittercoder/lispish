@@ -1,2 +1,2 @@
-(define (lisp/map f items)
+(defn lisp/map [f items]
   (list f items))

@@ -17,11 +17,11 @@ public sealed class TwoSidedComparisonTests
         Assert.Equal(
             """
             error: Values of different kinds
-              ┌─ input:1:21
+              ┌─ input:1:19
               │
-            1 │ (define (ev n) (= n 0))
-              │                   - this is a String
-              │                     ^ this is an Integer
+            1 │ (defn ev [n] (= n 0))
+              │                 - this is a String
+              │                   ^ this is an Integer
 
             = compares two values of one kind, and was given "x", a String, and 0, an Integer.
 
@@ -31,12 +31,12 @@ public sealed class TwoSidedComparisonTests
 
                 input:2:1, calling ev
             """.ReplaceLineEndings("\n"),
-            Shown("(define (ev n) (= n 0))\n(ev \"x\")"));
+            Shown("(defn ev [n] (= n 0))\n(ev \"x\")"));
 
     [Theory]
     [InlineData("(= 1 1 :a)", "this is an Integer", "this is a Keyword")]
     [InlineData("(/= 1 2 \"a\")", "this is an Integer", "this is a String")]
-    [InlineData("(< 1 #\\a)", "this is an Integer", "this is a Character")]
+    [InlineData("(< 1 \\a)", "this is an Integer", "this is a Character")]
     [InlineData("(< 1.5M 2.5)", "this is a Decimal", "this is a Double")]
     public void Neither_side_is_said_to_be_expected(string source, string first, string second)
     {

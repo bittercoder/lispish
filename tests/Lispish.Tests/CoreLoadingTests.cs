@@ -11,7 +11,7 @@ public class CoreLoadingTests
 
     [Fact]
     public void AFileIsLoadedAfterTheFilesItNeeds() =>
-        Assert.Equal(["a", "b", "c"], Order(File("c", "(needs b)"), File("b", "(needs a)"), File("a", "(define x 1)")));
+        Assert.Equal(["a", "b", "c"], Order(File("c", "(needs b)"), File("b", "(needs a)"), File("a", "(def x 1)")));
 
     [Fact]
     public void FilesThatNeedNothingAreInAlphabeticalOrder() =>
@@ -26,7 +26,7 @@ public class CoreLoadingTests
     [Fact]
     public void TheNeedsFormIsNotPartOfTheFilesCode()
     {
-        var file = File("a", "(needs b c) (define x 1) (define y 2)");
+        var file = File("a", "(needs b c) (def x 1) (def y 2)");
         Assert.Equal(["b", "c"], file.Needs);
         Assert.Equal(2, file.Forms.Count);
     }

@@ -1,7 +1,7 @@
 error: Wrong part
   ┌─ library-dotimes-without-name.lsp:1:11
   │
-1 │ (dotimes (3) (println "hi"))
+1 │ (dotimes [3] (println "hi"))
   │           ^ this is not a name
 
 dotimes is written:

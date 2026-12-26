@@ -1,1 +1,1 @@
-(defmacro m (x) (declare (shape (:name))) x)
+(defmacro m [x] (declare (shape (:name))) x)

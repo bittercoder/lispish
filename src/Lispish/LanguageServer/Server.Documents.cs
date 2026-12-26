@@ -118,9 +118,13 @@ internal sealed partial class Server
     // How a definition is declared: its head, such as the name and parameters. A macro is its whole text, as its body is what callers see.
     private static string DeclaredAs(string text, Definition d)
     {
-        if (d.Form.Contains("macro")) return text[d.Start..d.End];
-        var form = Syntax.Of(text[d.Start..d.End]).Top.FirstOrDefault();
-        return form is { Children.Count: > 1 } ? text.Substring(d.Start + form.Children[1].Start, form.Children[1].End - form.Children[1].Start) : d.Signature(text);
+        var written = text[d.Start..d.End];
+        if (d.Form.Contains("macro")) return written;
+        var form = Syntax.Of(written).Top.FirstOrDefault();
+        if (form is not { Children.Count: > 1 }) return d.Signature(text);
+        return TextDefinition.Of(written, form) is { } found
+            ? $"{found.Name.TextIn(written)} {found.Parameters.TextIn(written)}"
+            : form.Children[1].TextIn(written);
     }
 
     private void PublishDiagnostics(string uri, JsonArray diagnostics) => Notify("textDocument/publishDiagnostics",

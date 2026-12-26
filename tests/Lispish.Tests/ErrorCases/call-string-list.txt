@@ -1,8 +1,8 @@
 error: Not a function
-  ┌─ call-string-list.lsp:1:13
+  ┌─ call-string-list.lsp:1:10
   │
-1 │ (define xs ("a" "b"))
-  │             ^^^ this is a String
+1 │ (def xs ("a" "b"))
+  │          ^^^ this is a String
 
 Only a function can be called, and the first item of a list is what is called.
 

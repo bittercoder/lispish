@@ -80,7 +80,7 @@ public class FrameMarkdownTests
     [InlineData("(f/columns :only [nil \"a\" nil] \"two words\" [1 2 3])")]
     public void AFrameComesBackFromItsMarkdown(string frame)
     {
-        var source = $"(define one {frame})\n(define two (f/parse-markdown (f/to-markdown one)))\n";
+        var source = $"(def one {frame})\n(def two (f/parse-markdown (f/to-markdown one)))\n";
         Assert.Equal(Eval(source + "(map identity (f/schema one))"), Eval(source + "(map identity (f/schema two))"));
         Assert.Equal(Eval(source + "(map identity one)"), Eval(source + "(map identity two)"));
     }
@@ -90,7 +90,7 @@ public class FrameMarkdownTests
     {
         using var evaluator = new Evaluator();
         evaluator.EvalAll(Require);
-        evaluator.EvalAll("(define pipes (new System.String \\| 1000000))");
+        evaluator.EvalAll("(def pipes (new System.String \\| 1000000))");
         evaluator.EvalAll("(f/parse-markdown (str pipes \"\\n\" \"|-|\\n\" \"|a|\\n|-|\\n\" (new System.String \\\\ 1000000)))");
     }, TestContext.Current.CancellationToken);
 }

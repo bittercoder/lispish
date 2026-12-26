@@ -62,7 +62,7 @@ public class MultiThreadTests : IDisposable
     [Fact]
     public async Task ThreadsCannotBeChangedOnceProcessesHaveStarted()
     {
-        await Run("(spawn (async-lambda () nil))");
+        await Run("(spawn (fn-async [] nil))");
         Assert.Throws<InvalidOperationException>(() => _evaluator.ProcessThreads = 2);
     }
 
@@ -71,7 +71,7 @@ public class MultiThreadTests : IDisposable
     [Fact]
     public async Task AKillSentToABusyProcessIsTheReasonItEnded() =>
         Assert.Equal(":killed", await Run("""
-            (define busy (spawn (lambda () (log "started") (sleep 300))))
+            (def busy (spawn (fn [] (log "started") (sleep 300))))
             (await (log-count 1))
             (exit busy :kill)
             (await (wait-exit busy))
@@ -81,10 +81,10 @@ public class MultiThreadTests : IDisposable
     public async Task ProcessesRunOnMoreThanOneThread()
     {
         await Run("""
-            (define-async (worker) (receive :go (log (thread-id))))
-            (define ps (apply list (map (lambda (i) (spawn worker)) (range 0 8))))
-            (doseq (p ps) (send p :go))
-            (doseq (p ps) (await (wait-exit p)))
+            (defn-async worker [] (receive :go (log (thread-id))))
+            (def ps (apply list (map (fn [i] (spawn worker)) (range 0 8))))
+            (doseq [p ps] (send p :go))
+            (doseq [p ps] (await (wait-exit p)))
             """);
         Assert.Equal(8, Log.Length);
         Assert.True(Log.Distinct().Count() > 1, string.Join(",", Log));
@@ -94,8 +94,8 @@ public class MultiThreadTests : IDisposable
     public async Task AProcessThatBlocksItsThreadDoesNotStopOneOnAnother()
     {
         await Run("""
-            (define slow (spawn (async-lambda () (sleep 400) (log "slow"))))
-            (define quick (spawn (async-lambda () (log "quick"))))
+            (def slow (spawn (fn-async [] (sleep 400) (log "slow"))))
+            (def quick (spawn (fn-async [] (log "quick"))))
             (await (wait-exit quick))
             (await (wait-exit slow))
             """);
@@ -109,18 +109,18 @@ public class MultiThreadTests : IDisposable
     {
         await Run("""
             (defserver counter
-              (init (n) n)
+              (init [n] n)
               (call :get n (reply n n))
               (call (list :add k) n (reply :ok (+ n k))))
-            (define c (spawn counter 0))
-            (define-async (client times)
+            (def c (spawn counter 0))
+            (defn-async client [times]
               (if (> times 0)
                   (do (await (call c (list :add 1)))
                       (await (client (- times 1))))))
-            (define me (spawn (async-lambda ()
-                                (let (clients (apply list (map (lambda (i) (spawn-monitor client 100)) (range 0 20))))
-                                  (doseq (c clients) (receive (list :down r p reason) nil))
-                                  (log (await (call c :get)))))))
+            (def me (spawn (fn-async []
+                             (let [clients (apply list (map (fn [i] (spawn-monitor client 100)) (range 0 20)))]
+                               (doseq [c clients] (receive (list :down r p reason) nil))
+                               (log (await (call c :get)))))))
             (await (wait-exit me))
             """);
         Assert.Equal(["2000"], Log);
@@ -130,13 +130,13 @@ public class MultiThreadTests : IDisposable
     public async Task MessagesFromOneProcessArriveInTheOrderSent()
     {
         await Run("""
-            (define-async (collect n seen)
+            (defn-async collect [n seen]
               (if (= n 0)
-                  (log (apply str (map (lambda (x) (str x ",")) (reverse seen))))
+                  (log (apply str (map (fn [x] (str x ",")) (reverse seen))))
                   (receive m (await (collect (- n 1) (cons m seen))))))
-            (define sink (spawn collect 200 (list)))
-            (define source (spawn (async-lambda ()
-                                    (doseq (i (range 0 200)) (send sink i)))))
+            (def sink (spawn collect 200 (list)))
+            (def source (spawn (fn-async []
+                                 (doseq [i (range 0 200)] (send sink i)))))
             (await (wait-exit sink))
             """);
         var expected = string.Concat(Enumerable.Range(0, 200).Select(i => i + ","));
@@ -149,13 +149,13 @@ public class MultiThreadTests : IDisposable
     public async Task ALinkedCrashEndsProcessesOnOtherThreads()
     {
         var reason = await Run("""
-            (define-async (link-to next)
+            (defn-async link-to [next]
               (link next)
               (log "linked")
               (receive :never nil))
-            (define tail-end (spawn (async-lambda () (receive :never nil))))
-            (define ps (reduce (lambda (next i) (spawn link-to next)) tail-end (range 0 7)))
-            (define first-one ps)
+            (def tail-end (spawn (fn-async [] (receive :never nil))))
+            (def ps (reduce (fn [next i] (spawn link-to next)) tail-end (range 0 7)))
+            (def first-one ps)
             (await (log-count 7))
             (exit tail-end :boom)
             (await (wait-exit first-one))
@@ -167,17 +167,17 @@ public class MultiThreadTests : IDisposable
     public async Task EveryEndOfALinkedChildIsToldToAParentThatTrapsExits()
     {
         await Run("""
-            (define-async (collect-exits n told)
+            (defn-async collect-exits [n told]
               (if (= n 0)
                   told
                   (receive (list :exit from reason) :when (equals reason :done)
                            (await (collect-exits (- n 1) (+ told 1))))))
-            (define me (spawn (async-lambda ()
-                                (trap-exit true)
-                                (doseq (i (range 0 200))
-                                  (spawn-link (async-lambda () (exit :done))))
-                                (let (told (await (collect-exits 200 0)))
-                                  (log told)))))
+            (def me (spawn (fn-async []
+                             (trap-exit true)
+                             (doseq [i (range 0 200)]
+                               (spawn-link (fn-async [] (exit :done))))
+                             (let [told (await (collect-exits 200 0))]
+                               (log told)))))
             (await (wait-exit me))
             """);
         Assert.Equal(["200"], Log);
@@ -187,14 +187,14 @@ public class MultiThreadTests : IDisposable
     public async Task EveryEndOfAMonitoredProcessIsToldWhateverThreadItWasOn()
     {
         await Run("""
-            (define-async (count-downs n)
+            (defn-async count-downs [n]
               (if (= n 0)
                   :all
                   (receive (list :down r p reason) (await (count-downs (- n 1))))))
-            (define me (spawn (async-lambda ()
-                                (doseq (i (range 0 300))
-                                  (spawn-monitor (async-lambda () nil)))
-                                (log (await (count-downs 300))))))
+            (def me (spawn (fn-async []
+                             (doseq [i (range 0 300)]
+                               (spawn-monitor (fn-async [] nil)))
+                             (log (await (count-downs 300))))))
             (await (wait-exit me))
             """);
         Assert.Equal([":all"], Log);
@@ -204,15 +204,15 @@ public class MultiThreadTests : IDisposable
     public async Task LinkingToAProcessThatEndsAtTheSameTimeIsAlwaysSeen()
     {
         await Run("""
-            (define-async (count-exits n told)
+            (defn-async count-exits [n told]
               (if (= n 0)
                   told
                   (receive (list :exit from reason) (await (count-exits (- n 1) (+ told 1))))))
-            (define me (spawn (async-lambda ()
-                                (trap-exit true)
-                                (let (gone (apply list (map (lambda (i) (spawn (async-lambda () nil))) (range 0 200))))
-                                  (doseq (p gone) (link p))
-                                  (log (await (count-exits 200 0)))))))
+            (def me (spawn (fn-async []
+                             (trap-exit true)
+                             (let [gone (apply list (map (fn [i] (spawn (fn-async [] nil))) (range 0 200)))]
+                               (doseq [p gone] (link p))
+                               (log (await (count-exits 200 0)))))))
             (await (wait-exit me))
             """);
         Assert.Equal(["200"], Log);
@@ -222,14 +222,14 @@ public class MultiThreadTests : IDisposable
     public async Task SupervisorsRestartChildrenOnOtherThreads()
     {
         await Run("""
-            (define-async (worker name) (log "start" name) (receive :never nil))
-            (define result nil)
-            (define-async (children-of sup)
-              (let (p (spawn (async-lambda () (set! result (await (call sup :which-children))))))
+            (defn-async worker [name] (log "start" name) (receive :never nil))
+            (def result nil)
+            (defn-async children-of [sup]
+              (let [p (spawn (fn-async [] (set! result (await (call sup :which-children)))))]
                 (await (wait-exit p))
                 result))
-            (define sup (spawn supervisor :one-for-all
-                               (list (child :a worker :a) (child :b worker :b) (child :c worker :c) (child :d worker :d))))
+            (def sup (spawn supervisor :one-for-all
+                            (list (child :a worker :a) (child :b worker :b) (child :c worker :c) (child :d worker :d))))
             (await (System.Threading.Tasks.Task:Delay 100))
             (exit (second (first (await (children-of sup)))) :boom)
             (await (System.Threading.Tasks.Task:Delay 300))
@@ -245,8 +245,8 @@ public class MultiThreadTests : IDisposable
         for (var round = 0; round < 10; round++)
         {
             await Run("""
-                (define-async (idle) (receive :never nil))
-                (doseq (i (range 0 20)) (spawn idle))
+                (defn-async idle [] (receive :never nil))
+                (doseq [i (range 0 20)] (spawn idle))
                 """);
             _evaluator.StopProcesses();
         }
@@ -261,17 +261,17 @@ public class MultiThreadTests : IDisposable
     public async Task ManyProcessesEvaluateMacrosAndFunctionsAtTheSameTime()
     {
         await Run("""
-            (define-async (fib n) (if (< n 2) n (+ (await (fib (- n 1))) (await (fib (- n 2))))))
-            (defrecord point (x y))
+            (defn-async fib [n] (if (< n 2) n (+ (await (fib (- n 1))) (await (fib (- n 2))))))
+            (defrecord point [x y])
             (defunion shape (circle r) (rect w h))
-            (define (area s) (match s (circle r) (* r r 3) (rect w h) (* w h)))
-            (define-async (work i)
-              (let (a (await (fib 12))
+            (defn area [s] (match s (circle r) (* r r 3) (rect w h) (* w h)))
+            (defn-async work [i]
+              (let [a (await (fib 12))
                     p (point i (* i 2))
-                    s (if (even? i) (circle i) (rect i 2)))
+                    s (if (even? i) (circle i) (rect i 2))]
                 (log (str i ":" a ":" (+ (point-x p) (point-y p)) ":" (area s) ":" (apply + (map inc (list 1 2 3)))))))
-            (define-async (wait-all ps) (unless (empty? ps) (await (wait-exit (first ps))) (await (wait-all (rest ps)))))
-            (await (wait-all (apply list (map (lambda (i) (spawn work i)) (range 0 100)))))
+            (defn-async wait-all [ps] (unless (empty? ps) (await (wait-exit (first ps))) (await (wait-all (rest ps)))))
+            (await (wait-all (apply list (map (fn [i] (spawn work i)) (range 0 100)))))
             """);
         Assert.Empty(_crashes);
         Assert.Equal(100, Log.Length);
@@ -283,7 +283,7 @@ public class MultiThreadTests : IDisposable
     public async Task ProcessesThatDefineTypesAtTheSameTimeLoseNone()
     {
         var spawns = string.Concat(Enumerable.Range(0, 200).Select(i =>
-            $"(spawn (async-lambda () (defrecord rec{i} (x y)) (log (rec{i}-x (rec{i} {i} 2)))))\n"));
+            $"(spawn (fn-async [] (defrecord rec{i} [x y]) (log (rec{i}-x (rec{i} {i} 2)))))\n"));
         await Run(spawns + "(await (log-count 200))");
         Assert.Empty(_crashes);
         Assert.Equal(Enumerable.Range(0, 200).Select(i => i.ToString()).Order(StringComparer.Ordinal),

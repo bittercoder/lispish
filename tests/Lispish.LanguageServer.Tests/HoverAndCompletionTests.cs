@@ -26,9 +26,9 @@ public class HoverAndCompletionTests
     [Fact]
     public void HoveringOnAUseShowsTheDefinitionsSignature()
     {
-        using var client = Open("(define (square x)\n  (* x x))\n(square 4)");
+        using var client = Open("(defn square [x]\n  (* x x))\n(square 4)");
         var text = Hover(client, 2, 2);
-        Assert.Contains("(define (square x)", text);
+        Assert.Contains("(defn square [x]", text);
         Assert.DoesNotContain("(* x x)", text); // only the first line
     }
 
@@ -76,12 +76,12 @@ public class HoverAndCompletionTests
     [Fact]
     public void CompletesTheDocumentsOwnDefinitions()
     {
-        using var client = Open("(define (squarer x) x)\n");
+        using var client = Open("(defn squarer [x] x)\n");
         // Typing makes the text unparseable, so the names come from when it last was.
         client.Notify("textDocument/didChange", new JsonObject
         {
             ["textDocument"] = new JsonObject { ["uri"] = Uri, ["version"] = 2 },
-            ["contentChanges"] = new JsonArray(new JsonObject { ["text"] = "(define (squarer x) x)\n(squa" })
+            ["contentChanges"] = new JsonArray(new JsonObject { ["text"] = "(defn squarer [x] x)\n(squa" })
         });
         var items = client.Request("textDocument/completion", At(1, 5))["result"]!["items"]!.AsArray();
         var item = Assert.Single(items, i => (string?)i!["label"] == "squarer")!;
@@ -105,13 +105,13 @@ public class HoverAndCompletionTests
     {
         using var client = new TestClient();
         client.Initialize();
-        client.Open(Uri, "(define total 3)\n(defrecord point (x y))\n(define (area r) r)\n(ma");
+        client.Open(Uri, "(def total 3)\n(defrecord point [x y])\n(defn area [r] r)\n(ma");
         var items = client.Request("textDocument/completion", At(3, 3))["result"]!["items"]!.AsArray();
         Assert.Equal(3, KindOf(items, "map")); // function
 
-        client.Open(Uri, "(define total 3)\n(defrecord point (x y))\n(to");
+        client.Open(Uri, "(def total 3)\n(defrecord point [x y])\n(to");
         Assert.Equal(6, KindOf(client.Request("textDocument/completion", At(2, 3))["result"]!["items"]!.AsArray(), "total")); // variable
-        client.Open(Uri, "(defrecord point (x y))\n(poi");
+        client.Open(Uri, "(defrecord point [x y])\n(poi");
         Assert.Equal(22, KindOf(client.Request("textDocument/completion", At(1, 4))["result"]!["items"]!.AsArray(), "point")); // struct
         client.Open(Uri, "(quot");
         Assert.Equal(14, KindOf(client.Request("textDocument/completion", At(0, 5))["result"]!["items"]!.AsArray(), "quote")); // keyword
@@ -120,7 +120,7 @@ public class HoverAndCompletionTests
     [Fact]
     public void OffersNothingWhereNoNameIsBeingTyped()
     {
-        using var client = Open("(define x 1)\n");
+        using var client = Open("(def x 1)\n");
         Assert.Empty(client.Request("textDocument/completion", At(1, 0))["result"]!["items"]!.AsArray());
     }
 }

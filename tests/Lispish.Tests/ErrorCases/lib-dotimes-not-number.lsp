@@ -1,1 +1,1 @@
-(dotimes (i "3") (println i))
+(dotimes [i "3"] (println i))

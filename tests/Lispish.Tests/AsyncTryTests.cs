@@ -4,16 +4,16 @@ public partial class AsyncTests
 {
     // "log" records what happens, in order, and is what most of these give.
     private const string Logging = """
-        (define log (new System.Collections.Generic.List<System.String>))
-        (define (note x) (.Add log x) x)
-        (define-async (later x) (await (A:Nothing)) x)
+        (def log (new System.Collections.Generic.List<System.String>))
+        (defn note [x] (.Add log x) x)
+        (defn-async later [x] (await (A:Nothing)) x)
 
         """;
 
-    private const string Logged = "(map (lambda (x) x) log)";
+    private const string Logged = "(map (fn [x] x) log)";
 
     private static Task<string> Ran(string body) =>
-        Eval($"{Logging}(define-async (f) {body} {Logged}) (f)");
+        Eval($"{Logging}(defn-async f [] {body} {Logged}) (f)");
 
     [Theory]
     [InlineData("(try (note (await (later \"a\"))) (finally (note \"f\")))", "(\"a\" \"f\")")]
@@ -42,7 +42,7 @@ public partial class AsyncTests
     [Fact]
     public async Task AnErrorThatIsNotCaught_IsAsItWas()
     {
-        var error = await Fails("(define-async (f)\n  (try (await (A:Fails))\n    (catch System.FormatException e 1)\n"
+        var error = await Fails("(defn-async f []\n  (try (await (A:Fails))\n    (catch System.FormatException e 1)\n"
             + "    (finally (await (A:Nothing)))))\n(f)");
         Assert.Equal("await: broken", error.Detail);
         Assert.IsType<InvalidOperationException>(error.InnerException);
@@ -53,7 +53,7 @@ public partial class AsyncTests
     public async Task AwaitInACatchPattern_IsAnError()
     {
         var error = await Fails(
-            "(define-async (f) (try 1 (catch (System.Exception :Message (await (A:Later 1))) e 1))) (f)");
+            "(defn-async f [] (try 1 (catch (System.Exception :Message (await (A:Later 1))) e 1))) (f)");
         Assert.Equal("await cannot be used in a catch pattern", error.Detail);
     }
 }

@@ -69,7 +69,7 @@ public partial class AsyncTests
     [InlineData("(await (A:Nothing))", "nil")]
     [InlineData("(await (System.Threading.Tasks.Task:Delay 1))", "nil")]
     public async Task Await_TakesTasksAndValueTasks(string body, string expected) =>
-        Assert.Equal(expected, await Eval($"(define-async (f) {body}) (f)"));
+        Assert.Equal(expected, await Eval($"(defn-async f [] {body}) (f)"));
 
     [Theory]
     [InlineData("(+ (await (A:Later 1)) (await (A:Value 2)))", "3")]
@@ -82,25 +82,25 @@ public partial class AsyncTests
     [InlineData("(and false (await (A:Fails)))", "false")]
     [InlineData("(or (await (A:Later nil)) (await (A:Later 2)) (await (A:Fails)))", "2")]
     [InlineData("(do (await (A:Nothing)) (await (A:Later 4)))", "4")]
-    [InlineData("(let (x (await (A:Later 1)) y (+ x (await (A:Later 2)))) (await (A:Nothing)) (* x y))", "3")]
-    [InlineData("(define x (await (A:Later 6))) x", "6")]
+    [InlineData("(let [x (await (A:Later 1)) y (+ x (await (A:Later 2)))] (await (A:Nothing)) (* x y))", "3")]
+    [InlineData("(def x (await (A:Later 6))) x", "6")]
     [InlineData("(when true (await (A:Later 7)))", "7")]
     [InlineData("(-> (A:Later 8) await (+ 1))", "9")]
     [InlineData("(apply + 1 (list (await (A:Later 2))))", "3")]
     public async Task Await_WorksInsideOtherForms(string body, string expected) =>
-        Assert.Equal(expected, await Eval($"(define-async (f) {body}) (f)"));
+        Assert.Equal(expected, await Eval($"(defn-async f [] {body}) (f)"));
 
     [Fact]
     public async Task ValuesKeepTheirTypeFromOneAsyncFunctionToAnother() =>
         Assert.Equal("(1/2 :k (1) \\a)", await Eval(
-            "(define-async (g x) x) (define-async (f) (list (await (g 1/2)) (await (g :k)) (await (g '(1))) (await (g \\a)))) (f)"));
+            "(defn-async g [x] x) (defn-async f [] (list (await (g 1/2)) (await (g :k)) (await (g '(1))) (await (g \\a)))) (f)"));
 
     [Fact]
     public async Task AsyncLambda_IsAFunction() =>
         Assert.Equal("(2 3)", await Eval("""
-            (define-async (f)
-              (let (inc (async-lambda (x) (+ 1 (await (A:Later x))))
-                    tasks (map inc (list 1 2)))
+            (defn-async f []
+              (let [inc (fn-async [x] (+ 1 (await (A:Later x))))
+                    tasks (map inc (list 1 2))]
                 (list (await (first tasks)) (await (first (rest tasks))))))
             (f)
             """));
@@ -109,9 +109,9 @@ public partial class AsyncTests
     public void AsyncFunctions_ArePrintedAndNamedAsFunctions()
     {
         using var evaluator = new Evaluator();
-        Assert.Equal("#<function f>", Run(evaluator, "(define-async (f) 1) f").ToSyntax());
-        Assert.Equal("#<function g>", Run(evaluator, "(let (g (async-lambda () 1)) g)").ToSyntax());
-        Assert.Equal("#<function>", Run(evaluator, "(async-lambda () 1)").ToSyntax());
+        Assert.Equal("#<function f>", Run(evaluator, "(defn-async f [] 1) f").ToSyntax());
+        Assert.Equal("#<function g>", Run(evaluator, "(let [g (fn-async [] 1)] g)").ToSyntax());
+        Assert.Equal("#<function>", Run(evaluator, "(fn-async [] 1)").ToSyntax());
     }
 
     [Fact]
@@ -119,8 +119,8 @@ public partial class AsyncTests
     {
         using var evaluator = new Evaluator();
         var task = TaskFrom(evaluator, """
-            (define source (new System.Threading.Tasks.TaskCompletionSource<System.Int32>))
-            (define-async (f) (+ 1 (await (.Task source))))
+            (def source (new System.Threading.Tasks.TaskCompletionSource<System.Int32>))
+            (defn-async f [] (+ 1 (await (.Task source))))
             (f)
             """);
         Assert.False(task.IsCompleted);
@@ -129,15 +129,15 @@ public partial class AsyncTests
     }
 
     [Theory]
-    [InlineData("(define-async (f n) (if (= n 0) :done (await (f (- n 1))))) (f 100000)")]
-    [InlineData("(define-async (f n) (await (A:Nothing)) (if (= n 0) :done (await (f (- n 1))))) (f 20000)")]
+    [InlineData("(defn-async f [n] (if (= n 0) :done (await (f (- n 1))))) (f 100000)")]
+    [InlineData("(defn-async f [n] (await (A:Nothing)) (if (= n 0) :done (await (f (- n 1))))) (f 20000)")]
     [InlineData("""
-        (define-async (f n) (cond (= n 0) :done :else (do (let (m (- n 1)) (and true (or false (await (f m))))))))
+        (defn-async f [n] (cond (= n 0) :done :else (do (let [m (- n 1)] (and true (or false (await (f m))))))))
         (f 100000)
         """)]
     [InlineData("""
-        (define-async (ev n) (if (= n 0) :done (await (od (- n 1)))))
-        (define-async (od n) (await (A:Done)) (if (= n 0) :odd (await (ev (- n 1)))))
+        (defn-async ev [n] (if (= n 0) :done (await (od (- n 1)))))
+        (defn-async od [n] (await (A:Done)) (if (= n 0) :odd (await (ev (- n 1)))))
         (ev 20000)
         """)]
     public async Task AsyncTailCalls_DoNotNest(string source) => Assert.Equal(":done", await Eval(source, maxDepth: 2));
@@ -145,14 +145,14 @@ public partial class AsyncTests
     [Fact]
     public async Task OtherAsyncCalls_CountTowardsTheDepthLimit()
     {
-        var error = await Fails("(define-async (f n) (+ 1 (await (f n)))) (f 1)");
+        var error = await Fails("(defn-async f [n] (+ 1 (await (f n)))) (f 1)");
         Assert.StartsWith("The stack is full after ", error.Detail); // well before the depth limit
     }
 
     [Fact]
     public async Task AFailedTask_FailsAtTheAwait()
     {
-        var error = await Fails("(define-async (f)\n  (await (A:Fails)))\n(f)");
+        var error = await Fails("(defn-async f []\n  (await (A:Fails)))\n(f)");
         Assert.Equal("await: broken", error.Detail);
         Assert.IsType<InvalidOperationException>(error.InnerException);
         Assert.Equal(new SourcePosition(3, 3), error.Position);
@@ -162,16 +162,16 @@ public partial class AsyncTests
     public async Task AnErrorInAnAsyncFunction_IsInItsTask()
     {
         using var evaluator = new Evaluator();
-        var task = TaskFrom(evaluator, "(define-async (f) (await (System.Threading.Tasks.Task:Delay 1)) (nope)) (f)");
+        var task = TaskFrom(evaluator, "(defn-async f [] (await (System.Threading.Tasks.Task:Delay 1)) (nope)) (f)");
         var error = await Assert.ThrowsAsync<EvalException>(() => task);
         Assert.Equal("Unbound symbol: nope", error.Detail);
         Assert.True(error.Position.IsKnown);
     }
 
     [Theory]
-    [InlineData("(define-async (f) (await 1)) (f)", "await expects a Task or ValueTask, got 1")]
-    [InlineData("(define-async (f) (await)) (f)", "await expects (await task)")]
-    [InlineData("(define-async (f) `(1 ,(await (A:Done)))) (f)", "await is not supported inside quasiquote yet")]
+    [InlineData("(defn-async f [] (await 1)) (f)", "await expects a Task or ValueTask, got 1")]
+    [InlineData("(defn-async f [] (await)) (f)", "await expects (await task)")]
+    [InlineData("(defn-async f [] `(1 ~(await (A:Done)))) (f)", "await is not supported inside quasiquote yet")]
     public async Task Await_WhereItIsNotSupported_SaysSo(string source, string message)
     {
         var error = await Fails(source);
@@ -183,10 +183,10 @@ public partial class AsyncTests
         "await can only be used in the body of defn-async or fn-async, not in a function or lazy-seq written inside it";
 
     [Theory]
-    [InlineData("(define (f) (await (A:Done))) (f)")]
-    [InlineData("((lambda () (await (A:Done))))")]
-    [InlineData("(define-async (f) ((lambda () (await (A:Done))))) (f)")]
-    [InlineData("(define-async (f) (first (lazy-seq (list (await (A:Done)))))) (f)")]
+    [InlineData("(defn f [] (await (A:Done))) (f)")]
+    [InlineData("((fn [] (await (A:Done))))")]
+    [InlineData("(defn-async f [] ((fn [] (await (A:Done))))) (f)")]
+    [InlineData("(defn-async f [] (first (lazy-seq (list (await (A:Done)))))) (f)")]
     public async Task Await_OutsideAnAsyncFunction_IsAnError(string source)
     {
         var error = await Assert.ThrowsAsync<EvalException>(async () =>
@@ -201,22 +201,22 @@ public partial class AsyncTests
     public async Task AMacroDefinedAgain_IsLookedAtAgain()
     {
         using var evaluator = new Evaluator();
-        Run(evaluator, Setup + "(defmacro m () 1) (define-async (f) (m))");
+        Run(evaluator, Setup + "(defmacro m [] 1) (defn-async f [] (m))");
         Assert.Equal(1L, await TaskFrom(evaluator, "(f)"));
-        Run(evaluator, "(defmacro m () '(await (A:Later 2)))");
-        Assert.Equal(2L, await TaskFrom(evaluator, "(define-async (g) (m)) (g)"));
+        Run(evaluator, "(defmacro m [] '(await (A:Later 2)))");
+        Assert.Equal(2L, await TaskFrom(evaluator, "(defn-async g [] (m)) (g)"));
     }
 
     [Fact]
     public async Task AsyncTailCallsThroughAMacro_DoNotRunOutOfExpansions() =>
         Assert.Equal(":done", await Eval(
-            "(define-async (f n) (if (= n 0) :done (when true (await (f (- n 1)))))) (f 20000)"));
+            "(defn-async f [n] (if (= n 0) :done (when true (await (f (- n 1)))))) (f 20000)"));
 
     [Fact]
     public void MacroexpandAll_LeavesTheParametersOfAnAsyncLambda()
     {
         using var own = new Evaluator();
-        Assert.Equal("(async-lambda (when) (when 1))",
-            Run(own, "(macroexpand-all '(async-lambda (when) (when 1)))").ToSyntax());
+        Assert.Equal("(fn-async [when] (when 1))",
+            Run(own, "(macroexpand-all '(fn-async [when] (when 1)))").ToSyntax());
     }
 }

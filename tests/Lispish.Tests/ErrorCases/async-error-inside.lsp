@@ -1,3 +1,3 @@
-(define-async (g x) (+ x "a"))
-(define-async (f) (await (g 1)))
+(defn-async g [x] (+ x "a"))
+(defn-async f [] (await (g 1)))
 (await (f))

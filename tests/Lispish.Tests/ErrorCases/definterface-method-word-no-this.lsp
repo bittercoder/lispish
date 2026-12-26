@@ -1,2 +1,2 @@
 (definterface IShape
-  (method Scale (factor) System.Double))
+  (method Scale [factor] System.Double))

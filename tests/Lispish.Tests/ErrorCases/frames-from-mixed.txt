@@ -1,8 +1,8 @@
 error: Expected a record or a map
-  ┌─ frames-from-mixed.lsp:2:18
+  ┌─ frames-from-mixed.lsp:2:17
   │
-2 │ (f/from #({:a 1} "two"))
-  │                  ^^^^^ this is a String
+2 │ (f/from [{:a 1} "two"])
+  │                 ^^^^^ this is a String
 
 f/from: each item is a record, a map or a .NET object, but item 1 is "two"
 

@@ -37,7 +37,7 @@ order they're declared.
 
 ```lisp
 (require lispish.frames :as f)
-(defrecord fruit (name price))
+(defrecord fruit [name price])
 
 (f/from (list (fruit "apple" 0.50M) (fruit "pear" 0.75M)))
 ```
@@ -46,7 +46,7 @@ Maps have no order, so their keys are sorted. A key that a map lacks is missing 
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/from [{:fruit "apple" :count 3} {:fruit "pear"}]))
+(def stock (f/from [{:fruit "apple" :count 3} {:fruit "pear"}]))
 
 (f/column-names stock)
 ;=> [:count :fruit]
@@ -95,7 +95,7 @@ it was made only from those, and `DateTime` values otherwise.
 ```lisp
 (require lispish.frames :as f)
 
-(define scores (f/columns :score [90 nil 72]))
+(def scores (f/columns :score [90 nil 72]))
 (f/column (f/schema scores) :type)
 ;=> [:int]
 ```

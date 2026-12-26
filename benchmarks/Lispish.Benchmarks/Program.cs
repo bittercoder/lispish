@@ -62,28 +62,28 @@ public class EvaluatorBenchmarks
     {
         _evaluator = new Evaluator();
         foreach (var form in Parser.ParseAll("""
-            (define (fib n) (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
-            (define (sum-to n acc) (if (= n 0) acc (sum-to (- n 1) (+ acc n))))
-            (define (sum-floats n acc) (if (= n 0) acc (sum-floats (- n 1) (+ acc 0.5))))
-            (define (numbers-from n) (lazy-seq (cons n (numbers-from (+ n 1)))))
-            (define (small? n) (< n 5))
-            (define (big? n) (< 100 n))
-            (defrecord circle (radius))
-            (defrecord rect (width height))
-            (defgeneric area (shape))
-            (defmethod area ((s circle)) (* 3 (circle-radius s) (circle-radius s)))
-            (defmethod area ((s rect)) (* (rect-width s) (rect-height s)))
-            (define c (circle 2))
-            (define r (rect 3 4))
-            (define (count-small n acc) (if (= n 0) acc (count-small (- n 1) (cond (< n 5) (+ acc 1) :else (and true acc)))))
-            (define (areas n acc) (if (= n 0) acc (areas (- n 1) (+ acc (area c) (area r)))))
+            (defn fib [n] (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
+            (defn sum-to [n acc] (if (= n 0) acc (sum-to (- n 1) (+ acc n))))
+            (defn sum-floats [n acc] (if (= n 0) acc (sum-floats (- n 1) (+ acc 0.5))))
+            (defn numbers-from [n] (lazy-seq (cons n (numbers-from (+ n 1)))))
+            (defn small? [n] (< n 5))
+            (defn big? [n] (< 100 n))
+            (defrecord circle [radius])
+            (defrecord rect [width height])
+            (defgeneric area [shape])
+            (defmethod area [(s circle)] (* 3 (circle-radius s) (circle-radius s)))
+            (defmethod area [(s rect)] (* (rect-width s) (rect-height s)))
+            (def c (circle 2))
+            (def r (rect 3 4))
+            (defn count-small [n acc] (if (= n 0) acc (count-small (- n 1) (cond (< n 5) (+ acc 1) :else (and true acc)))))
+            (defn areas [n acc] (if (= n 0) acc (areas (- n 1) (+ acc (area c) (area r)))))
             """))
             _evaluator.Eval(form);
 
         _fib = Parser.Parse("(fib 22)");
         _loop = Parser.Parse("(sum-to 100000 0)");
         _floatLoop = Parser.Parse("(sum-floats 100000 0.0)");
-        _lazy = Parser.Parse("(first (drop 2000 (filter big? (map (lambda (n) (+ n 1)) (numbers-from 0)))))");
+        _lazy = Parser.Parse("(first (drop 2000 (filter big? (map (fn [n] (+ n 1)) (numbers-from 0)))))");
         _generic = Parser.Parse("(areas 20000 0)");
         _macros = Parser.Parse("(count-small 100000 0)");
     }

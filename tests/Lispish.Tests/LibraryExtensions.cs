@@ -22,7 +22,7 @@ public sealed class ReservedSourceExtension : ILispishExtension
 {
     public string Name => "acme.writing";
 
-    public void Register(LispishRegistrar lispish) => lispish.Source("taking.lsp", "(define lispish.mine 1)");
+    public void Register(LispishRegistrar lispish) => lispish.Source("taking.lsp", "(def lispish.mine 1)");
 }
 
 public sealed class ReservedNameExtension : ILispishExtension

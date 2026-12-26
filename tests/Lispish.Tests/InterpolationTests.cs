@@ -23,7 +23,7 @@ public class InterpolationTests
     [InlineData("(count [[1 totl]])")]
     public void AnErrorInALiteralInATemplateIsPlacedAtTheForm(string expression)
     {
-        var error = Assert.Throws<EvalException>(() => Eval($"(define x 1)\n(println\n  ($ \"{{{expression}}}\"))"));
+        var error = Assert.Throws<EvalException>(() => Eval($"(def x 1)\n(println\n  ($ \"{{{expression}}}\"))"));
 
         Assert.Equal(3, error.Position.Line);
     }
@@ -31,31 +31,31 @@ public class InterpolationTests
     [Theory]
     [InlineData("($ \"plain\")", "\"plain\"")]
     [InlineData("($ \"\")", "\"\"")]
-    [InlineData("(define Name \"sam\") ($ \"Hello {Name}\")", "\"Hello sam\"")]
+    [InlineData("(def Name \"sam\") ($ \"Hello {Name}\")", "\"Hello sam\"")]
     [InlineData("($ (Name \"sam\") \"Hello {Name}\")", "\"Hello sam\"")]
     [InlineData("($ (Total 1234.5) \"{Total,10:N2}|\")", "\"  1,234.50|\"")]
-    [InlineData("(let (a 1 b? nil) ($ \"{a}{a,-3}|{b?}|{{a}}\"))", "\"11  ||{a}\"")]
+    [InlineData("(let [a 1 b? nil] ($ \"{a}{a,-3}|{b?}|{{a}}\"))", "\"11  ||{a}\"")]
     // each binding can use the ones before it
     [InlineData("($ (x 2) (y (* x x)) \"{x} {y}\")", "\"2 4\"")]
-    [InlineData("(define (f total-due) ($ \"{total-due:N1}\")) (f 2)", "\"2.0\"")]
+    [InlineData("(defn f [total-due] ($ \"{total-due:N1}\")) (f 2)", "\"2.0\"")]
     [InlineData("($ \"{(+ 1 2)}\")", "\"3\"")]
     [InlineData("($ \"{3} {\\\"a}b\\\"} {:k} { (+ 1 2) }\")", "\"3 a}b :k 3\"")]
     [InlineData("($ (x 2) \"{(* x 1.5):N2}|{(str \\\"a:b,}\\\"),6}|\")", "\"3.00| a:b,}|\"")]
-    [InlineData("($ \"{#\\\\}}{#\\\\:}{'(a b)}\")", "\"}:(a b)\"")]
+    [InlineData("($ \"{\\\\}}{\\\\:}{'(a b)}\")", "\"}:(a b)\"")]
     [InlineData("($ (x 1) \"{($ \\\"<{x}>\\\")}\")", "\"<1>\"")]
     [InlineData("($ \"{(System.Math:Max 1 2)}\")", "\"2\"")]
-    [InlineData("($ \"{#\\\\a}{#\\\\space}{#\\\\x41:x}|\")", "\"a A|\"")]
+    [InlineData("($ \"{\\\\a}{\\\\space}{\\\\x41:x}|\")", "\"a A|\"")]
     [InlineData("($ \"{'x}{`y}{'z,3}|{'w:N2}\")", "\"xy  z|w\"")]
     public void Builds(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
     [InlineData("($ (Total 1234.5) :culture " + German + " \"{Total:N2}\")", "\"1.234,50\"")]
-    [InlineData("(define x 1.5) ($ :culture " + German + " \"{x}\")", "\"1,5\"")]
+    [InlineData("(def x 1.5) ($ :culture " + German + " \"{x}\")", "\"1,5\"")]
     public void TakesACulture(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
     [InlineData("($)", "$ needs a template")]
-    [InlineData("(define t \"a\") ($ t)", "$: the template must be a string, got t")]
+    [InlineData("(def t \"a\") ($ t)", "$: the template must be a string, got t")]
     [InlineData("($ \"{}\")", "$: expected an expression in \"{}\"")]
     [InlineData("($ \"{a b}\")", "$: expected }, a width or a format after a in \"{a b}\"")]
     [InlineData("($ \"{(f}\")", "$: in \"{(f}\": ")]
@@ -79,9 +79,9 @@ public class InterpolationTests
 
     [Theory]
     [InlineData("(println ($ \"{(5)}\"))")]
-    [InlineData("(let (a 1) ($ \"{(5)}\"))")]
+    [InlineData("(let [a 1] ($ \"{(5)}\"))")]
     [InlineData("(println (str \"x\") ($ \"{(\\\"a\\\")}\"))")]
-    [InlineData("(dotimes (i ($ \"{(5)}\")) i)")]
+    [InlineData("(dotimes [i ($ \"{(5)}\")] i)")]
     public void TheCodeAroundATemplateIsNotRewrittenForAnErrorInIt(string source)
     {
         using var evaluator = new Evaluator();

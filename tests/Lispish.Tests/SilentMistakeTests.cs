@@ -24,10 +24,10 @@ public sealed class SilentMistakeTests
             Did you mean call? The clauses are init, call, tell, info and terminate.
 
                 (defserver counter
-                  (init (s) s)
+                  (init [s] s)
                   (call :get n (reply n n)))
             """),
-        Rendered("(defserver counter\n  (init (s) s)\n  (cal :get n (reply n n)))"));
+        Rendered("(defserver counter\n  (init [s] s)\n  (cal :get n (reply n n)))"));
 
     [Fact]
     public void A_second_init_clause_is_an_error_that_shows_the_first() => Assert.Equal(
@@ -35,14 +35,14 @@ public sealed class SilentMistakeTests
             error: Clause written twice
               ┌─ input:3:3
               │
-            2 │   (init () 1)
+            2 │   (init [] 1)
               │   ----------- the first one
-            3 │   (init () 2))
+            3 │   (init [] 2))
               │   ^^^^^^^^^^^ a second init clause
 
             Keep one init clause.
             """),
-        Rendered("(defserver s\n  (init () 1)\n  (init () 2))"));
+        Rendered("(defserver s\n  (init [] 1)\n  (init [] 2))"));
 
     [Theory]
     [InlineData("(init () 1) 5", "defserver: a clause is a list that starts with init, call, tell, info or terminate, not 5")]
@@ -76,14 +76,14 @@ public sealed class SilentMistakeTests
     }
 
     [Theory]
-    [InlineData(":max-restart 1", "supervisor: unknown option :max-restart", "Did you mean :max-restarts? The options are :max-restarts and :per.", 49)]
-    [InlineData(":bogus 1", "supervisor: unknown option :bogus", "The options are :max-restarts and :per.", 49)]
-    [InlineData(":max-restarts", "supervisor: :max-restarts has no value", null, 49)]
-    [InlineData(":max-restarts \"3\"", "supervisor: :max-restarts is a number, 0 or more, not \"3\"", null, 63)]
-    [InlineData(":per -1", "supervisor: :per is a number of milliseconds, more than 0, not -1", null, 54)]
+    [InlineData(":max-restart 1", "supervisor: unknown option :max-restart", "Did you mean :max-restarts? The options are :max-restarts and :per.", 46)]
+    [InlineData(":bogus 1", "supervisor: unknown option :bogus", "The options are :max-restarts and :per.", 46)]
+    [InlineData(":max-restarts", "supervisor: :max-restarts has no value", null, 46)]
+    [InlineData(":max-restarts \"3\"", "supervisor: :max-restarts is a number, 0 or more, not \"3\"", null, 60)]
+    [InlineData(":per -1", "supervisor: :per is a number of milliseconds, more than 0, not -1", null, 51)]
     public void A_supervisor_option_that_is_wrong_crashes_it_at_that_option(string options, string title, string? hint, int column)
     {
-        var said = Crash($"(define s (spawn supervisor :one-for-one (list) {options}))");
+        var said = Crash($"(def s (spawn supervisor :one-for-one (list) {options}))");
         Assert.Contains(title, said);
         if (hint is not null) Assert.Contains(hint, said);
         Assert.Contains($"┌─ input:1:{column}", said);
@@ -122,8 +122,8 @@ public sealed class SilentMistakeTests
     public void A_receive_timeout_that_is_not_the_last_after_clause_is_an_error(string receive, string at, string caret)
     {
         // It is checked where it is written, so it need not be called.
-        var said = Rendered($"(define-async (f) {receive})\n(await (f))");
-        var column = int.Parse(at.Split(':')[1]) + "(define-async (f) ".Length;
+        var said = Rendered($"(defn-async f [] {receive})\n(await (f))");
+        var column = int.Parse(at.Split(':')[1]) + "(defn-async f [] ".Length;
         Assert.StartsWith("error: Misplaced timeout", said);
         Assert.Contains("Write (after milliseconds body...) as the last clause.", said);
         Assert.Contains($"input:1:{column}", said);
@@ -139,7 +139,7 @@ public sealed class SilentMistakeTests
     {
         using var own = new Evaluator();
         Assert.Equal(expected, own.EvalAll(
-            $"(define out (chan 1))\n(define p (spawn (async-lambda () (>! out {receive}))))\n(send p :after)\n(<! out)")
+            $"(def out (chan 1))\n(def p (spawn (fn-async [] (>! out {receive}))))\n(send p :after)\n(<! out)")
             .ToSyntax());
     }
 
@@ -162,16 +162,16 @@ public sealed class SilentMistakeTests
     [InlineData("\"nope\"")]
     public void Flow_control_refuses_an_action_it_does_not_have(string action) => Assert.Contains(
         "flow/control: the action is \"pause\", \"resume\" or \"stop\"",
-        Rendered($"(define f (flow/start (flow f (a (flow/source (list 1))) (b (flow/sink (lambda (x) x)) :in a))))\n(flow/control f {action})"));
+        Rendered($"(def f (flow/start (flow f (a (flow/source (list 1))) (b (flow/sink (fn [x] x)) :in a))))\n(flow/control f {action})"));
 
     [Theory]
     [InlineData("(reduce + 1 (list 1) 5)", "reduce: too many arguments")]
     [InlineData("(range 1 2 3 4)", "range: too many arguments")]
     [InlineData("(join \",\" (list 1) 5)", "join: too many arguments")]
     [InlineData("(sort > (list 1 2) 9)", "sort: too many arguments")]
-    [InlineData("(pad-left 5 \"a\" #\\. #\\x)", "Wrong number of arguments")]
-    [InlineData("(pad-right 5 \"a\" #\\. #\\x)", "Wrong number of arguments")]
-    [InlineData("(center 5 \"a\" #\\. 1)", "Wrong number of arguments")]
+    [InlineData("(pad-left 5 \"a\" \\. \\x)", "Wrong number of arguments")]
+    [InlineData("(pad-right 5 \"a\" \\. \\x)", "Wrong number of arguments")]
+    [InlineData("(center 5 \"a\" \\. 1)", "Wrong number of arguments")]
     [InlineData("(get {:a 1} :b 2 3)", "Wrong number of arguments")]
     [InlineData("(stop-server :normal 1 2 3)", "stop-server: too many arguments")]
     public void An_argument_too_many_is_an_error_at_the_call(string source, string message)
@@ -197,10 +197,10 @@ public sealed class SilentMistakeTests
 
     private const string Counter = """
         (defserver counter
-          (init (n) n)
+          (init [n] n)
           (call :get n (reply n n))
           (call :boom n (reply (first n) n)))
-        (define c (spawn counter 7))
+        (def c (spawn counter 7))
 
         """;
 

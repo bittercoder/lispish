@@ -8,11 +8,11 @@ public class FrameExpressionTests
     private const string Require = "(require lispish.frames :as f)\n";
 
     private const string Sales = """
-        (define sales (f/columns
-          :region ["north" "south" "north" nil]
-          :units [3 0 nil 8]
-          :price [2.5 4.0 1.0 nil]
-          :day (list (new System.DateOnly 2026 1 2) (new System.DateOnly 2026 2 3) nil (new System.DateOnly 2027 3 4))))
+        (def sales (f/columns
+        :region ["north" "south" "north" nil]
+        :units [3 0 nil 8]
+        :price [2.5 4.0 1.0 nil]
+        :day (list (new System.DateOnly 2026 1 2) (new System.DateOnly 2026 2 3) nil (new System.DateOnly 2027 3 4))))
 
         """;
 
@@ -84,7 +84,7 @@ public class FrameExpressionTests
     [InlineData("(let (u (or :units 0) d (* u 2)) (+ d u))", "[9 0 0 24]")]
     [InlineData("(case :region \"north\" \"N\" \"?\")", "[\"N\" \"?\" \"N\" \"?\"]")]
     [InlineData("(match :region \"south\" 1 _ 2)", "[2 1 2 2]")]
-    [InlineData("(if-let (r :region) (.ToUpper r) \"-\")", "[\"NORTH\" \"SOUTH\" \"NORTH\" \"-\"]")]
+    [InlineData("(if-let [r :region] (.ToUpper r) \"-\")", "[\"NORTH\" \"SOUTH\" \"NORTH\" \"-\"]")]
     [InlineData("(let [u (or :units 0) d (* u 2)] (+ d u))", "[9 0 0 24]")]
     [InlineData("(let [r :region] (.ToUpper r))", "[\"NORTH\" \"SOUTH\" \"NORTH\" nil]")]
     public void LogicAndControl(string expression, string values) => Assert.Equal(values, With(expression));
@@ -103,29 +103,29 @@ public class FrameExpressionTests
     public void StringsAndDates(string expression, string values) => Assert.Equal(values, With(expression));
 
     [Theory]
-    [InlineData("(define limit 2) (f/column (f/where sales (> :units limit)) :units)", "[3 8]")]
-    [InlineData("(define (big? n) (> (or n 0) 2)) (f/column (f/where sales (big? :units)) :units)", "[3 8]")]
-    [InlineData("(f/column (f/where sales (=> r (= (get r :region) \"south\"))) :units)", "[0]")]
-    [InlineData("(define (south? r) (= (get r :region) \"south\")) (f/column (f/where sales south?) :units)", "[0]")]
-    [InlineData("(f/column (f/with sales :x (=> r (count (keys r)))) :x)", "[4 4 4 4]")]
-    [InlineData("(define n 0) (define (next!) (set! n (+ n 1)) n) (f/column (f/with sales :x (next!)) :x)", "[1 1 1 1]")]
-    [InlineData("(define n 0) (define (tag u) (set! n (+ n 1)) n) (f/column (f/with sales :x (tag :units)) :x)", "[1 2 3 4]")]
-    [InlineData("(define tags {:region \"a\"}) (f/column (f/with sales :x (get tags (lit :region))) :x)", "[\"a\" \"a\" \"a\" \"a\"]")]
+    [InlineData("(def limit 2) (f/column (f/where sales (> :units limit)) :units)", "[3 8]")]
+    [InlineData("(defn big? [n] (> (or n 0) 2)) (f/column (f/where sales (big? :units)) :units)", "[3 8]")]
+    [InlineData("(f/column (f/where sales (fn [r] (= (get r :region) \"south\"))) :units)", "[0]")]
+    [InlineData("(defn south? [r] (= (get r :region) \"south\")) (f/column (f/where sales south?) :units)", "[0]")]
+    [InlineData("(f/column (f/with sales :x (fn [r] (count (keys r)))) :x)", "[4 4 4 4]")]
+    [InlineData("(def n 0) (defn next! [] (set! n (+ n 1)) n) (f/column (f/with sales :x (next!)) :x)", "[1 1 1 1]")]
+    [InlineData("(def n 0) (defn tag [u] (set! n (+ n 1)) n) (f/column (f/with sales :x (tag :units)) :x)", "[1 2 3 4]")]
+    [InlineData("(def tags {:region \"a\"}) (f/column (f/with sales :x (get tags (lit :region))) :x)", "[\"a\" \"a\" \"a\" \"a\"]")]
     [InlineData("(f/column (f/with sales :x (lit :open)) :x)", "[:open :open :open :open]")]
     [InlineData("(f/column (f/with sales \"Unit Price\" :price :y (col \"Unit Price\")) :y)", "[2.5 4.0 1.0 nil]")]
-    [InlineData("(define which :units) (f/column (f/with sales :x (col which)) :x)", "[3 0 nil 8]")]
-    [InlineData("(define (twice x) (* x 2)) (f/column (f/with sales :x (map twice (list (or :units 0) 1))) :x)", "[(6 2) (0 2) (0 2) (16 2)]")]
-    [InlineData("(f/column (f/with sales :x (count (filter (=> c (= c \\o)) (.ToCharArray (or :region \"\"))))) :x)", "[1 1 1 0]")]
-    [InlineData("(f/column (f/with sales :x (let (r (or :region \"\")) (count (filter (=> c (.Contains r (str c))) (list \"n\" \"o\"))))) :x)", "[2 1 2 0]")]
+    [InlineData("(def which :units) (f/column (f/with sales :x (col which)) :x)", "[3 0 nil 8]")]
+    [InlineData("(defn twice [x] (* x 2)) (f/column (f/with sales :x (map twice (list (or :units 0) 1))) :x)", "[(6 2) (0 2) (0 2) (16 2)]")]
+    [InlineData("(f/column (f/with sales :x (count (filter (fn [c] (= c \\o)) (.ToCharArray (or :region \"\"))))) :x)", "[1 1 1 0]")]
+    [InlineData("(f/column (f/with sales :x (let [r (or :region \"\")] (count (filter (fn [c] (.Contains r (str c))) (list \"n\" \"o\"))))) :x)", "[2 1 2 0]")]
     public void VariablesAndFunctions(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     // What the program calls its own things does not matter to what a verb writes around them.
     [Theory]
-    [InlineData("(define frame 2) (f/column (f/where sales (> :units frame)) :units)", "[3 8]")]
-    [InlineData("(define test 2) (define column 1) (f/column (f/where sales (> :units (+ test column))) :units)", "[8]")]
-    [InlineData("(define (+ a b) \"mine\") (f/column (f/with sales :x (+ :units 1)) :x)", "[\"mine\" \"mine\" \"mine\" \"mine\"]")]
-    [InlineData("(let (> <) (f/column (f/where sales (> :units 2)) :units))", "[0]")]
-    [InlineData("(define (f/x) 1) (define (where a) a) (where (f/column (f/where sales (> :units 5)) :units))", "[8]")]
+    [InlineData("(def frame 2) (f/column (f/where sales (> :units frame)) :units)", "[3 8]")]
+    [InlineData("(def test 2) (def column 1) (f/column (f/where sales (> :units (+ test column))) :units)", "[8]")]
+    [InlineData("(defn + [a b] \"mine\") (f/column (f/with sales :x (+ :units 1)) :x)", "[\"mine\" \"mine\" \"mine\" \"mine\"]")]
+    [InlineData("(let [> <] (f/column (f/where sales (> :units 2)) :units))", "[0]")]
+    [InlineData("(defn f/x [] 1) (defn where [a] a) (where (f/column (f/where sales (> :units 5)) :units))", "[8]")]
     public void TheProgramsNamesMeanWhatItSays(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
@@ -147,14 +147,14 @@ public class FrameExpressionTests
     [InlineData("(f/with sales :x (try :units))", "try cannot be used in a column expression")]
     [InlineData("(f/with sales :x (desc :units))", "desc")]
     [InlineData("(f/with sales :x)", "name")]
-    [InlineData("(define n 1) (f/with sales :x (n :units))", "Not a function")]
+    [InlineData("(def n 1) (f/with sales :x (n :units))", "Not a function")]
     public void WhatIsWrongIsSaid(string source, string message) => Assert.Contains(message, Error(source).Message);
 
     // An error is shown at the part of the program's expression that raised it.
     [Theory]
     [InlineData("(f/with sales :x\n  (* 2\n     (/ :units 0)))", 3)]
     [InlineData("(f/where sales\n  (< :region \"n\"))", 2)]
-    [InlineData("(define (bad x)\n  (first x))\n(f/with sales :x (bad :units))", 2)]
+    [InlineData("(defn bad [x]\n  (first x))\n(f/with sales :x (bad :units))", 2)]
     public void AnErrorIsShownWhereItWasWritten(string source, int line)
     {
         var lines = (Require + Sales).Split('\n').Length - 1;
@@ -164,16 +164,16 @@ public class FrameExpressionTests
     [Theory]
     [InlineData("(> :units minimum)", "units")]
     [InlineData("(and (> :a 1) (if :b (+ :c 1) (col \"d e\")))", "a,b,c,d e")]
-    [InlineData("(let (x :a) (+ x (lit :no)))", "a")]
+    [InlineData("(let [x :a] (+ x (lit :no)))", "a")]
     [InlineData("(shout (.ToUpper :a) (str :b))", "a,b")]
-    [InlineData("(count (filter (=> x (= x :not-a-column)) :tags))", "tags")]
+    [InlineData("(count (filter (fn [x] (= x :not-a-column)) :tags))", "tags")]
     [InlineData("(+ 1 2)", "")]
-    [InlineData("(=> r (get r :a))", null)]
+    [InlineData("(fn [r] (get r :a))", null)]
     public void TheColumnsAnExpressionReadsAreKnown(string expression, string? columns)
     {
         using var evaluator = new Evaluator();
-        var made = evaluator.EvalAll(Require + "(define minimum 1) (define (shout a b) a)\n"
-            + $"(defmacro expression-of (x) (%frame-expression x))\n(expression-of {expression})");
+        var made = evaluator.EvalAll(Require + "(def minimum 1) (defn shout [a b] a)\n"
+            + $"(defmacro expression-of [x] (%frame-expression x))\n(expression-of {expression})");
 
         var read = evaluator.ColumnsRead((FrameExpression)made);
 
@@ -182,7 +182,7 @@ public class FrameExpressionTests
 
     [Fact]
     public void AVerbCanBeAwaitedIn() => Assert.Equal("[3 8]", Eval(
-        "(define-async (big) (f/column (f/where sales (> :units (await (System.Threading.Tasks.Task:FromResult 2)))) :units))\n"
+        "(defn-async big [] (f/column (f/where sales (> :units (await (System.Threading.Tasks.Task:FromResult 2)))) :units))\n"
         + "(await (big))"));
 
     [Theory]

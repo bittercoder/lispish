@@ -44,7 +44,7 @@ public class LineEditorMultilineTests
 
     [Fact]
     public void WithParinfer_AltEnterStartsAnIndentedLine_AndTheBracketsFollowIt() =>
-        Assert.Equal("(define (f x)\n  (* x 2))", Read(true, [.. Type("(define (f x)"), AltEnter, .. Type("(* x 2"), Enter]));
+        Assert.Equal("(defn f [x]\n  (* x 2))", Read(true, [.. Type("(defn f [x]"), AltEnter, .. Type("(* x 2"), Enter]));
 
     [Fact]
     public void WithParinfer_EnterInTheMiddleOfCodeStartsAnIndentedLine() =>

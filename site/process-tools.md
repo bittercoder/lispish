@@ -8,8 +8,8 @@ A *registered name* lets you reach a process without passing its pid around. `(r
 can then use `(send :name message)`, or `(call :name request)` for a [server](servers.md).
 
 ```lisp
-(define logger
-  (spawn (async-lambda ()
+(def logger
+  (spawn (fn-async []
            (receive m (println "log:" m)))))
 
 (register :logger logger)
@@ -37,10 +37,10 @@ number of `await`s).
 `(process-mailbox pid)` returns a task for the messages still in a mailbox.
 
 ```lisp
-(define p (spawn (async-lambda () (receive :never nil))))
+(def p (spawn (fn-async [] (receive :never nil))))
 (send p :hello)
 (await (System.Threading.Tasks.Task:Delay 30))
-(define info (await (process-info p)))
+(def info (await (process-info p)))
 (list (get info :status) (get info :mailbox-length) (await (process-mailbox p)))
 ;=> (:waiting 1 (:hello))
 ```
@@ -52,13 +52,13 @@ and `(group-join name pid)` adds another. `(group-send name message)` sends to e
 were.
 
 ```lisp
-(define seen (atom {}))
+(def seen (atom {}))
 
-(define-async (listener name)
+(defn-async listener [name]
   (receive message (swap! seen assoc name message)))
 
-(define a (spawn listener :a))
-(define b (spawn listener :b))
+(def a (spawn listener :a))
+(def b (spawn listener :b))
 (group-join :all a)
 (group-join :all b)
 (println (group-send :all :hello))

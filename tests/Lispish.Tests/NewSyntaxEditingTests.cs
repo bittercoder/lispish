@@ -59,13 +59,13 @@ public class NewSyntaxEditingTests
     public void BracesAreBrackets(string text, string expected) => Assert.Equal(expected, Styles(text));
 
     [Fact]
-    public void AClosingBraceEndsAName() => Assert.Contains("total", Complete("(define total 1) {:a tot|}"));
+    public void AClosingBraceEndsAName() => Assert.Contains("total", Complete("(def total 1) {:a tot|}"));
 
     [Theory]
-    [InlineData("(define total 1) ~tot|")]
-    [InlineData("(define total 1) ~@tot|")]
-    [InlineData("(define total 1) (f @tot|")]
-    [InlineData("(define total 1) [tot|")]
+    [InlineData("(def total 1) ~tot|")]
+    [InlineData("(def total 1) ~@tot|")]
+    [InlineData("(def total 1) (f @tot|")]
+    [InlineData("(def total 1) [tot|")]
     public void ANameAfterAPrefixOrBracketIsCompleted(string source) => Assert.Contains("total", Complete(source));
 
     [Theory]
@@ -114,7 +114,7 @@ public class NewSyntaxFormattingTests
     [InlineData("#{1\n2}", "#{1\n  2}")]
     [InlineData("(f System.Byte[]   Int32[,] String[][] x)", "(f System.Byte[] Int32[,] String[][] x)")]
     [InlineData("( f [ a ] { :b 1 } )", "(f [a] {:b 1})")]
-    [InlineData("#(1   2 (f   3))", "#(1 2 (f 3))")]
+    [InlineData("[1   2 (f   3)]", "[1 2 (f 3)]")]
     public void NewSyntaxIsLaidOut(string source, string expected)
     {
         Assert.Equal(expected + "\n", Formatter.Format(source));
@@ -185,7 +185,7 @@ public sealed class BreakpointReaderTests : IDisposable
     {
         File.WriteAllText(_file, "(require lispish.common-lisp)\n(flow f)\n");
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(require lispish.common-lisp)\n(define ~ true)");
+        evaluator.EvalAll("(require lispish.common-lisp)\n(def ~ true)");
         var breakpoint = FlowBreakpoint.AtLine(_file, 2, "~");
 
         Assert.Null(breakpoint.Problem);

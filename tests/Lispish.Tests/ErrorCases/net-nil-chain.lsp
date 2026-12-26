@@ -1,2 +1,2 @@
-(define s nil)
+(def s nil)
 s.Length

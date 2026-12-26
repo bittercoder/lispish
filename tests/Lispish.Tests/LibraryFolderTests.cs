@@ -9,7 +9,7 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
     private static string Framework => $"net{System.Environment.Version.Major}.0";
 
     // Writes a library in a folder of its own, with a test of its module.
-    private string Library(string suffix, string references = "", string module = "(define (name) \"Ada\")",
+    private string Library(string suffix, string references = "", string module = "(defn name [] \"Ada\")",
         string test = "(is (= \"Ada\" (name)))")
     {
         var lower = suffix.ToLowerInvariant();
@@ -38,7 +38,7 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
         feed.AddAbstractions();
         Library(suffix,
             $"<PackageReference Include=\"lispish.abstractions\" Version=\"{LispishVersion.Current}\" />",
-            "(define (name) (shouted \"Ada\"))", "(is (= \"ADA\" (name)))");
+            "(defn name [] (shouted \"Ada\"))", "(is (= \"ADA\" (name)))");
         feed.Write($"{suffix}/Shouting.cs", $$"""
             using Lispish;
             [assembly: LispishExtension(typeof({{feed.Id}}.{{suffix}}), "shouted")]
@@ -164,7 +164,7 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
     {
         Library("Helped");
         File.Delete(Path.Combine(feed.Path, "Helped", "tests", "helped.lsp"));
-        feed.Write("Helped/tests/helper.lsp", "(define (help) 1)");
+        feed.Write("Helped/tests/helper.lsp", "(defn help [] 1)");
 
         var (code, output, errors) = feed.Lispish("Helped", ["pack"]);
 

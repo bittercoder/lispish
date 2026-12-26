@@ -57,7 +57,7 @@ public class AbstractionsTests
     }
 
     [Theory]
-    [InlineData("(lambda (x) x)", true)]
+    [InlineData("(fn [x] x)", true)]
     [InlineData("first", true)]
     [InlineData("shout", true)]
     [InlineData(":a", true)]
@@ -66,7 +66,7 @@ public class AbstractionsTests
     public void AHostSaysWhetherAValueCanBeCalled(string code, bool expected)
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(defgeneric shout (x))");
+        evaluator.EvalAll("(defgeneric shout [x])");
         var value = evaluator.EvalAll(code);
         LispishHost host = evaluator;
 

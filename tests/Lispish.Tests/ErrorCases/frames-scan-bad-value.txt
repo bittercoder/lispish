@@ -1,9 +1,9 @@
 error: Value of the wrong type
-  ┌─ frames-scan-bad-value.lsp:4:22
+  ┌─ frames-scan-bad-value.lsp:4:19
   │
-4 │ (define plan (f/scan path :types {:qty :int}))
-  │                      ^^^^ line 2 of the data has "many"
-  │                                        ---- :qty is read as :int because of this
+4 │ (def plan (f/scan path :types {:qty :int}))
+  │                   ^^^^ line 2 of the data has "many"
+  │                                     ---- :qty is read as :int because of this
 
 f/scan: line 2, column :qty: "many" is not of type :int
 

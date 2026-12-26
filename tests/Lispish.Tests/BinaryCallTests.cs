@@ -32,12 +32,12 @@ public class BinaryCallTests
     [InlineData("(= 1 1.0)", "true")]
     [InlineData("(>= 1 2)", "false")]
     [InlineData("(<= 1/2 0.5)", "true")]
-    [InlineData("(define + -) (+ 5 2)", "3")] // a redefined name is called, not the original
-    [InlineData("(define (f g) (g 1 2)) (f *)", "2")]
+    [InlineData("(def + -) (+ 5 2)", "3")] // a redefined name is called, not the original
+    [InlineData("(defn f [g] (g 1 2)) (f *)", "2")]
     public void TwoArgumentCallsGiveTheSameResults(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
     [Fact]
     public void ArgumentsAreStillEvaluatedLeftToRight() =>
-        Assert.Equal("(1 2)", Eval("(define log '()) (define (note x) (define log (cons x log)) x) (list (note 1) (note 2))"));
+        Assert.Equal("(1 2)", Eval("(def log '()) (defn note [x] (def log (cons x log)) x) (list (note 1) (note 2))"));
 }

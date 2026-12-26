@@ -2,7 +2,7 @@ error: Wrong part
   ┌─ shape-defmacro.lsp:1:17
   │
 1 │ (defmacro twice x x)
-  │                 ^ this is not a list of parameters
+  │                 ^ this is not a vector of parameters
 
 defmacro is written:
 

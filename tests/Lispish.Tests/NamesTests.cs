@@ -23,7 +23,7 @@ public class NamesTests
             "#<function point-y>",
             "#<function point?>"
         ],
-        Items("(defrecord point (x y)) (names :match \"point\")"));
+        Items("(defrecord point [x y]) (names :match \"point\")"));
 
     [Theory]
     [InlineData(":special-form", "#<special-form defrecord>")]
@@ -35,7 +35,7 @@ public class NamesTests
     [InlineData(":value", "#<value answer>")]
     public void CanBeNarrowedToAKind(string kind, string expected)
     {
-        var items = Items($"(defgeneric area (shape)) (define answer 42) (names {kind})");
+        var items = Items($"(defgeneric area [shape]) (def answer 42) (names {kind})");
         Assert.Contains(expected, items);
         Assert.All(items, i => Assert.StartsWith($"#<{kind[1..]} ", i));
     }
@@ -59,9 +59,9 @@ public class NamesTests
     [InlineData("(lispish-name-kind n)", ":special-form")]
     [InlineData("(lispish-name? n)", "true")]
     public void NamesAreRecords(string source, string expected) => Assert.Equal(
-        expected, Eval($"(define n (first (names :special-form :match \"if\"))) {source}").ToSyntax());
+        expected, Eval($"(def n (first (names :special-form :match \"if\"))) {source}").ToSyntax());
 
     [Fact]
     public void IncludesNamesLocalToWhereItIsCalled() => Assert.Equal(
-        ["#<value local-thing>"], Items("(define f (lambda (local-thing) (names :match \"local-thing\"))) (f 1)"));
+        ["#<value local-thing>"], Items("(def f (fn [local-thing] (names :match \"local-thing\"))) (f 1)"));
 }

@@ -4,8 +4,8 @@ These pages describe each part of the language, from how code is written to macr
 is a function that writes code.
 
 ```lisp
-(defmacro twice (form)
-  `(do ,form ,form))
+(defmacro twice [form]
+  `(do ~form ~form))
 
 (twice (println "hi"))
 ;out> hi

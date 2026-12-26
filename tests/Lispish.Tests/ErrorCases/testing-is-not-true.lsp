@@ -1,3 +1,3 @@
 (require lispish.testing :refer (deftest is))
-(define (ready?) false)
+(defn ready? [] false)
 (is (ready?))

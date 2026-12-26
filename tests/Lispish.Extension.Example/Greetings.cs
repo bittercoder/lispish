@@ -41,12 +41,14 @@ public sealed class Greetings : ILispishExtension, IDisposable
             "name", "Greets someone, loudly.");
         lispish.Form(OtherForms.DefTwice);
         lispish.Source("greetings.lsp", """
-            (define (greet-all names) "Greets each of the names." (map greet names))
-            (defmacro greeting-of (name) `(greet ,name))
-            (defmacro greeting-each ((name names) & body)
+            (defn greet-all
+              "Greets each of the names."
+              [names] (map greet names))
+            (defmacro greeting-of [name] `(greet ~name))
+            (defmacro greeting-each [[name names] & body]
               "Evaluates the body with name bound to a greeting of each of the names."
-              (declare (shape ((:name name) names) & body))
-              `(doseq (,name (greet-all ,names)) ,@body))
+              (declare (shape [(:name name) names] & body))
+              `(doseq [~name (greet-all ~names)] ~@body))
             """);
     }
 

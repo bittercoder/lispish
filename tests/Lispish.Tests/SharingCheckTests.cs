@@ -26,7 +26,7 @@ public class SharingCheckTests : IDisposable
     [Fact]
     public void ByDefaultAMutableArgumentIsWarnedOfAndTheProcessStarts()
     {
-        Assert.StartsWith("#<pid", Run("(spawn (lambda (d) 1) (mutable-dict))"));
+        Assert.StartsWith("#<pid", Run("(spawn (fn [d] 1) (mutable-dict))"));
         var warning = Assert.Single(_warnings);
         Assert.Contains("spawn", warning);
         Assert.Contains("argument 1", warning);
@@ -35,14 +35,14 @@ public class SharingCheckTests : IDisposable
     [Fact]
     public void ImmutableArgumentsAreNotWarnedOf()
     {
-        Run("(spawn (lambda (a b c d) 1) 1 \"s\" {:a #(1)} (atom 0))");
+        Run("(spawn (fn [a b c d] 1) 1 \"s\" {:a [1]} (atom 0))");
         Assert.Empty(_warnings);
     }
 
     [Fact]
     public void AMutableVariableTheFunctionUsesIsWarnedOf()
     {
-        Run("(let (d (mutable-dict)) (spawn (lambda () (get d :a))))");
+        Run("(let [d (mutable-dict)] (spawn (fn [] (get d :a))))");
         var warning = Assert.Single(_warnings);
         Assert.Contains("spawn", warning);
         Assert.Contains("`d`", warning);
@@ -53,7 +53,7 @@ public class SharingCheckTests : IDisposable
     [InlineData("spawn-monitor")]
     public void TheOtherWaysToStartAProcessCheckTooAndSayWhichTheyAre(string start)
     {
-        Run($"(spawn (async-lambda () (let (d (mutable-dict)) ({start} (lambda (x) 1) d))))");
+        Run($"(spawn (fn-async [] (let [d (mutable-dict)] ({start} (fn [x] 1) d))))");
         SpinWait.SpinUntil(() => _warnings.Count > 0, TimeSpan.FromSeconds(10));
         Assert.StartsWith($"{start}: argument 1", Assert.Single(_warnings));
     }
@@ -61,21 +61,21 @@ public class SharingCheckTests : IDisposable
     [Fact]
     public void AMutableVariableUsedInsideALiteralIsWarnedOf()
     {
-        Run("(let (d (mutable-dict)) (spawn (lambda () {:k #(d)})))");
+        Run("(let [d (mutable-dict)] (spawn (fn [] {:k [d]})))");
         Assert.Contains("`d`", Assert.Single(_warnings));
     }
 
     [Fact]
     public void AMutableVariableTheFunctionDoesNotUseIsNotWarnedOf()
     {
-        Run("(let (d (mutable-dict)) (spawn (lambda () 1)))");
+        Run("(let [d (mutable-dict)] (spawn (fn [] 1)))");
         Assert.Empty(_warnings);
     }
 
     [Fact]
     public void ImmutableVariablesAreNotWarnedOf()
     {
-        Run("(let (n 1 a (atom 0) m {:k 1}) (spawn (lambda () (list n a m))))");
+        Run("(let [n 1 a (atom 0) m {:k 1}] (spawn (fn [] (list n a m))))");
         Assert.Empty(_warnings);
     }
 
@@ -83,9 +83,9 @@ public class SharingCheckTests : IDisposable
     public void StrictMakesItAnErrorAndNoProcessStarts()
     {
         _evaluator.SharingCheck = SharingCheck.Strict;
-        var error = Assert.Throws<EvalException>(() => Run("(spawn (lambda (d) 1) (mutable-dict))"));
+        var error = Assert.Throws<EvalException>(() => Run("(spawn (fn [d] 1) (mutable-dict))"));
         Assert.Contains("argument 1", error.Message);
-        Assert.Throws<EvalException>(() => Run("(let (d (mutable-dict)) (spawn (lambda () (get d :a))))"));
+        Assert.Throws<EvalException>(() => Run("(let [d (mutable-dict)] (spawn (fn [] (get d :a))))"));
         Assert.Empty(_warnings);
     }
 
@@ -93,7 +93,7 @@ public class SharingCheckTests : IDisposable
     public void OffSaysNothing()
     {
         _evaluator.SharingCheck = SharingCheck.Off;
-        Run("(spawn (lambda (d) 1) (mutable-dict))");
+        Run("(spawn (fn [d] 1) (mutable-dict))");
         Assert.Empty(_warnings);
     }
 
@@ -107,7 +107,7 @@ public class SharingCheckTests : IDisposable
     public void AProgramCanMakeItStrict()
     {
         Run("(sharing-check :strict)");
-        Assert.Throws<EvalException>(() => Run("(spawn (lambda (d) 1) (mutable-dict))"));
+        Assert.Throws<EvalException>(() => Run("(spawn (fn [d] 1) (mutable-dict))"));
     }
 
     [Fact]

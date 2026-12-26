@@ -19,13 +19,13 @@ public class FixTests
     [Fact]
     public void A_near_name_is_a_likely_fix_that_is_shown_as_corrected_code()
     {
-        const string source = "(define total 1)\n(+ totl 1)";
+        const string source = "(def total 1)\n(+ totl 1)";
         var error = Fails(source);
 
         var fix = Assert.Single(error.Diagnostic.Fixes);
         Assert.Equal(Confidence.Likely, fix.Confidence);
         Assert.Equal("Did you mean total?", fix.Title);
-        Assert.Equal("(define total 1)\n(+ total 1)", Applied(source, fix));
+        Assert.Equal("(def total 1)\n(+ total 1)", Applied(source, fix));
         Assert.Equal(
             """
             error: Unbound symbol
@@ -58,10 +58,10 @@ public class FixTests
         Assert.Empty(Fails("(zzzzqqq 1)").Diagnostic.Fixes);
 
     [Theory]
-    [InlineData("(defrecord book (title))\n(book-titel 1)", "(defrecord book (title))\n(book-title 1)")]
+    [InlineData("(defrecord book [title])\n(book-titel 1)", "(defrecord book [title])\n(book-title 1)")]
     [InlineData("(require lispish.common-lisp :refer (defunn))", "(require lispish.common-lisp :refer (defun))")]
-    [InlineData("(define s \"abc\")\ns.Lenght", "(define s \"abc\")\ns.Length")]
-    [InlineData("(define s \"abc\")\n(.ToUper s)", "(define s \"abc\")\n(.ToUpper s)")]
+    [InlineData("(def s \"abc\")\ns.Lenght", "(def s \"abc\")\ns.Length")]
+    [InlineData("(def s \"abc\")\n(.ToUper s)", "(def s \"abc\")\n(.ToUpper s)")]
     [InlineData("(new System.StringBuilder)", "(new System.Text.StringBuilder)")]
     public void Each_kind_of_near_name_has_a_fix_that_edits_only_the_name(string source, string corrected)
     {
@@ -86,15 +86,15 @@ public class FixTests
 
     [Theory]
     // Where the indentation says it was left out.
-    [InlineData("(define (f x)\n  (+ x 1)\n(println (f 2))", "(define (f x)\n  (+ x 1))\n(println (f 2))")]
-    [InlineData("(define (f x)\n  (+ x (* x 2)\n(println 1)", "(define (f x)\n  (+ x (* x 2)))\n(println 1)")]
+    [InlineData("(defn f [x]\n  (+ x 1)\n(println (f 2))", "(defn f [x]\n  (+ x 1))\n(println (f 2))")]
+    [InlineData("(defn f [x]\n  (+ x (* x 2)\n(println 1)", "(defn f [x]\n  (+ x (* x 2)))\n(println 1)")]
     // At the end, where nothing says otherwise.
     [InlineData("(println (+ 1 2)", "(println (+ 1 2))")]
-    [InlineData("(define (f x)\n  (+ x 1)))", "(define (f x)\n  (+ x 1))")]
-    [InlineData("(define m {:a 1))", "(define m {:a 1})")]
-    [InlineData("(define v #(1 2 3])", "(define v #(1 2 3))")]
+    [InlineData("(defn f [x]\n  (+ x 1)))", "(defn f [x]\n  (+ x 1))")]
+    [InlineData("(def m {:a 1))", "(def m {:a 1})")]
+    [InlineData("(def v [1 2 3))", "(def v [1 2 3])")]
     [InlineData("(println \"hello)", "(println \"hello\")")]
-    [InlineData("(define x 1) #| note", "(define x 1) #| note |#")]
+    [InlineData("(def x 1) #| note", "(def x 1) #| note |#")]
     public void A_bracket_or_quote_that_does_not_balance_has_a_fix(string source, string corrected)
     {
         var error = Assert.Throws<ParseException>(() => SourceStore.Parse(source));
@@ -115,24 +115,24 @@ public class FixTests
     }
 
     [Theory]
-    [InlineData("(define x 1)\n(if (> x 0)\n    then \"yes\" ; told\n    else \"no\")",
-        "(define x 1)\n(if (> x 0)\n    \"yes\" ; told\n    \"no\")", Confidence.Certain)]
-    [InlineData("(define x 1)\n(if true then (5))", "(define x 1)\n(if true 5)", Confidence.Certain)]
-    [InlineData("(define x 1)\n(cond (= x 2) :a else :b)", "(define x 1)\n(cond (= x 2) :a true :b)", Confidence.Certain)]
-    [InlineData("(define x 1)\n(cond ((= x 2) :a)\n      (else :b))",
-        "(define x 1)\n(cond (= x 2) :a\n      true :b)", Confidence.Likely)]
+    [InlineData("(def x 1)\n(if (> x 0)\n    then \"yes\" ; told\n    else \"no\")",
+        "(def x 1)\n(if (> x 0)\n    \"yes\" ; told\n    \"no\")", Confidence.Certain)]
+    [InlineData("(def x 1)\n(if true then (5))", "(def x 1)\n(if true 5)", Confidence.Certain)]
+    [InlineData("(def x 1)\n(cond (= x 2) :a else :b)", "(def x 1)\n(cond (= x 2) :a true :b)", Confidence.Certain)]
+    [InlineData("(def x 1)\n(cond ((= x 2) :a)\n      (else :b))",
+        "(def x 1)\n(cond (= x 2) :a\n      true :b)", Confidence.Likely)]
     [InlineData("(let ((x 1)\n      (y 2)) ; both\n  (+ x y))", "(let [x 1\n      y 2] ; both\n  (+ x y))",
         Confidence.Certain)]
-    [InlineData("(define (area w h) (* w h))\n(area w 2 h 3)", "(define (area w h) (* w h))\n(area 2 3)",
+    [InlineData("(defn area [w h] (* w h))\n(area w 2 h 3)", "(defn area [w h] (* w h))\n(area 2 3)",
         Confidence.Certain)]
-    [InlineData("(define (f &key width) width)\n(f width 2)", "(define (f &key width) width)\n(f :width 2)",
+    [InlineData("(defn f [&key width] width)\n(f width 2)", "(defn f [&key width] width)\n(f :width 2)",
         Confidence.Certain)]
-    [InlineData("(define (f &key width) width)\n(f :widht 2)", "(define (f &key width) width)\n(f :width 2)",
+    [InlineData("(defn f [&key width] width)\n(f :widht 2)", "(defn f [&key width] width)\n(f :width 2)",
         Confidence.Likely)]
     [InlineData("(cast Type System.Int32 value 1)", "(cast System.Int32 1)", Confidence.Likely)]
     [InlineData("(defrecord name point fields (x y))", "(defrecord point (x y))", Confidence.Likely)]
-    [InlineData("(define (add parameter a parameter b) (+ a b))", "(define (add a b) (+ a b))", Confidence.Likely)]
-    [InlineData("(define x (5))", "(define x 5)", Confidence.Likely)]
+    [InlineData("(defn add [parameter a parameter b] (+ a b))", "(defn add [a b] (+ a b))", Confidence.Likely)]
+    [InlineData("(def x (5))", "(def x 5)", Confidence.Likely)]
     public void Code_of_the_wrong_shape_has_a_fix_that_runs(string source, string corrected, Confidence confidence)
     {
         var fix = Assert.Single(Fails(source).Diagnostic.Fixes);
@@ -150,8 +150,8 @@ public class FixTests
             error: Unknown keyword
               ┌─ input:2:4
               │
-            1 │ (define (f &key width) width)
-              │         -------------- f takes :width
+            1 │ (defn f [&key width] width)
+              │         ------------ f takes :width
             2 │ (f :widht 2)
               │    ^^^^^^ f has no :widht keyword
 
@@ -159,10 +159,10 @@ public class FixTests
 
                 (f :width 2)
             """.ReplaceLineEndings("\n"),
-            DiagnosticRenderer.Render(Fails("(define (f &key width) width)\n(f :widht 2)")));
+            DiagnosticRenderer.Render(Fails("(defn f [&key width] width)\n(f :widht 2)")));
 
     private const string Volume =
-        "(define (set-volume level)\n  (check-arg level (<= level 10) \"a number from 0 to 10\" :fix \"10\")\n  level)\n";
+        "(defn set-volume [level]\n  (check-arg level (<= level 10) \"a number from 0 to 10\" :fix \"10\")\n  level)\n";
 
     [Fact]
     public void A_raised_error_offers_code_for_the_argument_it_blames()
@@ -180,7 +180,7 @@ public class FixTests
     [InlineData(":fix \"<level>\"", "Replace 11 with <level>", Confidence.Suggestion)]
     public void A_fix_may_be_given_its_title_and_how_sure_it_is(string options, string title, Confidence confidence)
     {
-        var error = Fails("(define (f x) (raise-error \"too loud\" :blame x " + options + "))\n(f 11)");
+        var error = Fails("(defn f [x] (raise-error \"too loud\" :blame x " + options + "))\n(f 11)");
 
         var fix = Assert.Single(error.Diagnostic.Fixes);
         Assert.Equal((title, confidence), (fix.Title, fix.Confidence));
@@ -189,7 +189,7 @@ public class FixTests
     [Fact]
     public void Several_fixes_are_suggestions()
     {
-        var error = Fails("(define (f x) (raise-error \"no\" :blame x :fixes (list \"1\" \"2\") :hint \"Use 1 or 2.\"))\n(f 3)");
+        var error = Fails("(defn f [x] (raise-error \"no\" :blame x :fixes (list \"1\" \"2\") :hint \"Use 1 or 2.\"))\n(f 3)");
 
         Assert.All(error.Diagnostic.Fixes, f => Assert.Equal(Confidence.Suggestion, f.Confidence));
         Assert.EndsWith("Use 1 or 2.\n\n    (f 1)\n    (f 2)", DiagnosticRenderer.Render(error));
@@ -201,7 +201,7 @@ public class FixTests
     [InlineData(":blame x :fix \"1\" :confidence :maybe", "raise-error: :confidence is :certain, :likely or :suggestion")]
     public void A_fix_that_cannot_be_offered_is_an_error_of_the_raise(string options, string message)
     {
-        var error = Fails("(define (f x) (raise-error \"no\" " + options + "))\n(f 3)");
+        var error = Fails("(defn f [x] (raise-error \"no\" " + options + "))\n(f 3)");
 
         Assert.Equal(message, error.Detail);
     }

@@ -8,7 +8,7 @@ Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET 
 `(throw exception)` takes a .NET exception object, made with `new`. You can't throw a string or a number.
 
 ```lisp
-(define (withdraw balance amount)
+(defn withdraw [balance amount]
   (when (> amount balance)
     (throw (new System.InvalidOperationException "Not enough money")))
   (- balance amount))
@@ -27,7 +27,7 @@ To report a bad argument, use [`check-arg`](raising-errors.md). It underlines wh
 bound to the exception and the handler's value is the value of the `try`.
 
 ```lisp
-(define (parse-number text)
+(defn parse-number [text]
   (try (System.Int32:Parse text)
     (catch System.FormatException e
       :not-a-number)))
@@ -42,7 +42,7 @@ You can write several `catch` clauses. The first that matches wins, so put speci
 matches any of several types.
 
 ```lisp
-(define (attempt text)
+(defn attempt [text]
   (try (/ 100 (System.Int32:Parse text))
     (catch System.DivideByZeroException e "zero")
     (catch (or System.FormatException System.OverflowException) e "not a number")
@@ -61,7 +61,7 @@ A pattern can require values of the exception's properties, as `(Type :Property 
 like. A clause that doesn't match is passed over.
 
 ```lisp
-(define (check name)
+(defn check [name]
   (try (throw (new System.ArgumentException "Bad value" name))
     (catch (System.ArgumentException :ParamName "age") e "check the age")
     (catch System.ArgumentException e :when (= (.ParamName e) "name") "check the name")

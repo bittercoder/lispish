@@ -11,7 +11,7 @@ public static class OtherForms
     {
         Signature = "(with-all (name value...) body...)",
         Doc = "Evaluates the body with every name bound to its value. No value sees any of the names.",
-        Example = "(with-all (x 1 y 2) (+ x y))",
+        Example = "(with-all [x 1 y 2] (+ x y))",
         Parts = [FormPart.Tuples("pairs", FormPart.Binds("name"), FormPart.Value("value")), FormPart.Code("body...")],
         Run = static (context, call) =>
         {
@@ -41,7 +41,7 @@ public static class OtherForms
     {
         Signature = "(twice-over function x)",
         Doc = "Calls the function with x, and then calls it with the result.",
-        Example = "(twice-over (lambda (n) (* n n)) 3)",
+        Example = "(twice-over (fn [n] (* n n)) 3)",
         Parts = [FormPart.Value("function"), FormPart.Value("x")],
         Run = static (context, call) =>
         {

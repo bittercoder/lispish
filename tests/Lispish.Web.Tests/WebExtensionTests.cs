@@ -2,7 +2,7 @@ namespace Lispish.Web.Tests;
 
 public class WebExtensionTests
 {
-    private const string CountsStarts = "(define starts (atom 0))\n(configure-services (lambda (s) (swap! starts inc)))";
+    private const string CountsStarts = "(def starts (atom 0))\n(configure-services (fn [s] (swap! starts inc)))";
 
     [Fact]
     public async Task AnyEvaluatorCanBeGivenTheWebForms()

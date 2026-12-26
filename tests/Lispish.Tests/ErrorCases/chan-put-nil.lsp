@@ -1,3 +1,3 @@
-(define ch (chan 1))
-(define-async (f) (>! ch nil))
+(def ch (chan 1))
+(defn-async f [] (>! ch nil))
 (await (f))

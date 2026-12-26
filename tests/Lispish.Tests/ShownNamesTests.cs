@@ -14,7 +14,7 @@ public class ShownNamesTests
     [InlineData("(str inc)", "\"#<function inc>\"")]
     [InlineData("(str +)", "\"#<builtin +>\"")]
     [InlineData("(str match)", "\"#<macro match>\"")]
-    [InlineData("(str (lambda (x) x))", "\"#<function>\"")]
+    [InlineData("(str (fn [x] x))", "\"#<function>\"")]
     public void A_function_is_shown_by_name(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
@@ -45,8 +45,8 @@ public class ShownNamesTests
     [Theory]
     [InlineData("(str (mutable-dict (:a 1)))", "\"#<Dictionary {:a 1}>\"")]
     [InlineData("(str (mutable-set 1))", "\"#<HashSet (1)>\"")]
-    [InlineData("(str (.Split \"a b\" #\\space))", "\"#<System.String[] (\\\"a\\\" \\\"b\\\")>\"")]
-    [InlineData("(str (.Select (list 1) (lambda (x) x)))", "\"#<sequence>\"")]
+    [InlineData("(str (.Split \"a b\" \\space))", "\"#<System.String[] (\\\"a\\\" \\\"b\\\")>\"")]
+    [InlineData("(str (.Select (list 1) (fn [x] x)))", "\"#<sequence>\"")]
     public void A_dotnet_collection_is_shown_with_what_it_holds(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 

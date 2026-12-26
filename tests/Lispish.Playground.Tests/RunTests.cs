@@ -23,7 +23,7 @@ public class RunTests
     [Fact]
     public async Task ACodeThatNeverEnds_IsStoppedAtTheLimitOfSteps_AndSaysSo()
     {
-        var output = await RunLimited("(define (spin n) (spin (+ n 1))) (println \"before\") (spin 0) (println \"not reached\")", 100_000);
+        var output = await RunLimited("(defn spin [n] (spin (+ n 1))) (println \"before\") (spin 0) (println \"not reached\")", 100_000);
 
         Assert.Equal("before\n", PrintedBy(output));
         var error = Assert.Single(output, o => o.Kind == OutputKind.Error);
@@ -34,7 +34,7 @@ public class RunTests
     [Fact]
     public async Task AProcessThatCrashes_IsReportedAsAnErrorWithItsColours()
     {
-        var output = await Run("(define p (spawn (async-lambda () (throw (new System.InvalidOperationException \"oops\"))))) (await (wait-exit p))");
+        var output = await Run("(def p (spawn (fn-async [] (throw (new System.InvalidOperationException \"oops\"))))) (await (wait-exit p))");
 
         var error = Assert.Single(output, o => o.Kind == OutputKind.Error);
         Assert.StartsWith("Process #<pid", error.Text);
@@ -49,12 +49,12 @@ public class RunTests
 
     [Fact]
     public async Task ACodeThatTakesManyStepsWithNoLimit_IsRunToTheEnd() =>
-        Assert.Equal([Value("200000")], (await Run("(define (count n) (if (< n 200000) (count (+ n 1)) n)) (count 0)")).Skip(1).ToList());
+        Assert.Equal([Value("200000")], (await Run("(defn count [n] (if (< n 200000) (count (+ n 1)) n)) (count 0)")).Skip(1).ToList());
 
     [Fact]
     public async Task ACodeThatNeverEnds_CannotCatchTheStop()
     {
-        var output = await RunLimited("(define (spin n) (spin (+ n 1))) (try (spin 0) (catch System.Exception e (println \"caught\")))", 50_000);
+        var output = await RunLimited("(defn spin [n] (spin (+ n 1))) (try (spin 0) (catch System.Exception e (println \"caught\")))", 50_000);
 
         Assert.DoesNotContain("caught", PrintedBy(output));
         Assert.Single(output, o => o.Kind == OutputKind.Error);
@@ -77,7 +77,7 @@ public class RunTests
         Assert.Equal("(when a\n  b)", PlaygroundSession.Format("(when a b)", 6));
 
     [Theory]
-    [InlineData("(define (f x) (+ x 1", "))")]
+    [InlineData("(defn f [x] (+ x 1", "))")]
     [InlineData("(a (b c", "))")]
     [InlineData("(a {:k (b", ")})")]
     [InlineData("(a #{1 2", "})")]
@@ -100,7 +100,7 @@ public class RunTests
 
     // The cursor is where the | is.
     [Theory]
-    [InlineData("(define (f x) (+ x 1|\n\n(g)", "))")]
+    [InlineData("(defn f [x] (+ x 1|\n\n(g)", "))")]
     [InlineData("(a (b |) c)", "")]
     [InlineData("(a (b c|\n d)", ")")]
     [InlineData("(a|)\n(b (c", "")]
@@ -163,14 +163,14 @@ public class RunTests
     [Fact]
     public async Task EachRunOnItsOwn_SharesNoDefinitions()
     {
-        await Run("(define x 1)");
+        await Run("(def x 1)");
         Assert.Equal(OutputKind.Error, Assert.Single(await Run("x")).Kind);
     }
 
     [Fact]
     public async Task ALongSequence_IsShownAPageAtATime()
     {
-        var output = await Run("(define (from n) (lazy-seq (cons n (from (+ n 1))))) (from 0)");
+        var output = await Run("(defn from [n] (lazy-seq (cons n (from (+ n 1))))) (from 0)");
         Assert.Equal(Value("; 50 shown, more to come. Type (more) for the next page."), output[^1]);
     }
 
@@ -187,10 +187,10 @@ public class RunTests
         var printed = new TaskCompletionSource<string>();
         await PlaygroundSession.RunOnceAsync(
             """
-            (define-async (later)
+            (defn-async later []
               (await (System.Threading.Tasks.Task:Delay 50))
               (System.Console:WriteLine "late"))
-            (define task (later))
+            (def task (later))
             """,
             output => { if (output.Kind == OutputKind.Printed) printed.TrySetResult(output.Text); });
 

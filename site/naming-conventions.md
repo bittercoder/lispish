@@ -4,8 +4,8 @@ Lispish names are lower case with hyphens, as in `hash-map` and `when-let`, not 
 name also says what kind of thing it is. Follow these conventions, so that your names fit in with the built-in ones.
 
 ```lisp
-(define (add-item cart item) (cons item cart))
-(define (cart-total cart) (apply + cart))
+(defn add-item [cart item] (cons item cart))
+(defn cart-total [cart] (apply + cart))
 
 (cart-total (add-item (add-item '() 5) 7))
 ;=> 12
@@ -36,9 +36,9 @@ When several names are about one kind of thing, start each with that thing. They
 or completes them.
 
 ```lisp
-(define (cart-total cart) (apply + cart))
-(define (cart-count cart) (count cart))
-(define (cart-empty? cart) (empty? cart))
+(defn cart-total [cart] (apply + cart))
+(defn cart-count [cart] (count cart))
+(defn cart-empty? [cart] (empty? cart))
 
 (cart-count '(5 7))
 ;=> 2
@@ -59,7 +59,7 @@ prefix. Don't start a module's name with `lispish.`, which is reserved for [buil
 | --- | --- | --- |
 | `?` | a predicate: it returns `true` or `false` | `empty?`, `even?`, `has?` |
 | `!` | it changes something that exists | `set!`, `swap!`, `reset!`, `put!` |
-| `-async` | it defines, or is, something that awaits | `define-async`, `delay-async` |
+| `-async` | it defines, or is, something that awaits | `defn-async`, `delay-async` |
 
 A `?` name returns only `true` or `false`. If your function returns the thing it found, don't end it in `?`: name it
 `find-` something. The built-in `some` has no `?` because it returns the first true value its function gives.
@@ -68,8 +68,8 @@ A `!` tells the reader to look for what changed, such as an atom, a mutable dict
 returns a new sequence and leaves `items` alone, so it has no `!`.
 
 ```lisp
-(define (adult? age) (>= age 18))
-(define counter (atom 0))
+(defn adult? [age] (>= age 18))
+(def counter (atom 0))
 
 (swap! counter inc)
 ;=> 1
@@ -78,20 +78,19 @@ returns a new sequence and leaves `items` alone, so it has no `!`.
 ```
 
 `-async` goes after the verb. A function that returns a task without awaiting it is an ordinary function, so name it
-for what it returns, as in `fetch-task`. An adjective goes before a noun, as in `async-lambda` and `mutable-dict`.
+for what it returns, as in `fetch-task`. An adjective goes before a noun, as in `mutable-dict`.
 
 ## Defining forms
 
 A form that defines a kind of thing is `def` and the kind, with no hyphen: `defclass`, `defrecord`, `defunion`,
-`defmacro`, `defserver`. Name your own the same way, as in `defwidget`. Keep `define-` for a variant of `define`, as
-`define-async` is.
+`defmacro`, `defserver`. Name your own the same way, as in `defwidget`.
 
 A form that tests a value and binds it to a name starts with the test: `if-let`, `when-let`.
 
 ```lisp
-(define (find-user id) (if (= id 1) "Ada" nil))
+(defn find-user [id] (if (= id 1) "Ada" nil))
 
-(when-let (user (find-user 1))
+(when-let [user (find-user 1)]
   user)
 ;=> "Ada"
 ```
@@ -105,8 +104,8 @@ You can still call a `%` name, which a macro's expansion may need to do. In a mo
 export list instead.
 
 ```lisp
-(define (%double n) (* 2 n))
-(define (quadruple n) (%double (%double n)))
+(defn %double [n] (* 2 n))
+(defn quadruple [n] (%double (%double n)))
 
 (quadruple 3)
 ;=> 12

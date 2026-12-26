@@ -4,7 +4,7 @@ namespace Lispish.Tests;
 
 public class DefInterfaceTests
 {
-    private const string TypeOf = "(define (type-of name) (.GetReturnType (.GetMethod name \"x\"))) ";
+    private const string TypeOf = "(defn type-of [name] (.GetReturnType (.GetMethod name \"x\"))) ";
 
     private static Type Made(string source, string name)
     {
@@ -17,7 +17,7 @@ public class DefInterfaceTests
     [Fact]
     public void MethodsAreAbstract()
     {
-        var type = Made("(definterface IGreets (Greet (this (name string)) string))", "IGreets");
+        var type = Made("(definterface IGreets (Greet [this (name string)] string))", "IGreets");
         Assert.True(type.IsInterface);
         var method = type.GetMethod("Greet")!;
         Assert.True(method.IsAbstract);
@@ -27,7 +27,7 @@ public class DefInterfaceTests
 
     [Fact]
     public void ABodyIsADefaultImplementation() =>
-        Assert.False(Made("(definterface IDefaulted (Hello (this) string \"hi\"))", "IDefaulted")
+        Assert.False(Made("(definterface IDefaulted (Hello [this] string \"hi\"))", "IDefaulted")
             .GetMethod("Hello")!.IsAbstract);
 
     [Fact]
@@ -49,8 +49,8 @@ public class DefInterfaceTests
     {
         var type = Made("""
             (definterface IRepo<T>
-              (All (this) System.Collections.Generic.List<T>)
-              (As<U> (this (item T)) U))
+              (All [this] System.Collections.Generic.List<T>)
+              (As<U> [this (item T)] U))
             """, "IRepo`1");
         Assert.True(type.IsGenericTypeDefinition);
         Assert.True(type.GetMethod("As")!.IsGenericMethodDefinition);
@@ -63,7 +63,7 @@ public class DefInterfaceTests
             (definterface INode
               (:attributes (Obsolete "n"))
               (:extends System.IDisposable)
-              (Next (this) INode))
+              (Next [this] INode))
             """, "INode");
         Assert.Contains(typeof(IDisposable), type.GetInterfaces());
         Assert.Equal(type, type.GetMethod("Next")!.ReturnType);
@@ -72,13 +72,13 @@ public class DefInterfaceTests
 
     [Fact]
     public void StaticMembers() =>
-        Assert.Equal("3", Eval("(definterface IStatics (static Three () int 3)) (IStatics:Three)"));
+        Assert.Equal("3", Eval("(definterface IStatics (static Three [] int 3)) (IStatics:Three)"));
 
     [Theory]
     [InlineData("(definterface 1)", "definterface expects (definterface Name member...)")]
-    [InlineData("(definterface I (A (this) Nope))", "definterface: unknown type Nope")]
+    [InlineData("(definterface I (A [this] Nope))", "definterface: unknown type Nope")]
     [InlineData("(definterface I (wat))", "definterface: unknown member (wat)")]
     [InlineData("(definterface I (:extends string))", "definterface: System.String is not an interface")]
-    [InlineData("(definterface I (A () int))", "definterface: A needs a parameter for the object itself")]
+    [InlineData("(definterface I (A [] int))", "definterface: A needs a parameter for the object itself")]
     public void Mistakes(string source, string message) => Fails(message, source);
 }

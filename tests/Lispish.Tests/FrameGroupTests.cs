@@ -10,13 +10,13 @@ public class FrameGroupTests
     private const string Require = "(require lispish.frames :as f)\n";
 
     private const string Sales = """
-        (define sales (f/columns
-          :region ["north" "south" "north" nil "south" "north"]
-          :fruit ["apple" "apple" "pear" "fig" "apple" "apple"]
-          :units [3 1 nil 8 1 5]
-          :price [2.0 4.0 1.0 nil 4.0 3.0]
-          :day (list (new System.DateOnly 2026 1 2) (new System.DateOnly 2026 2 3) nil (new System.DateOnly 2027 3 4)
-                     (new System.DateOnly 2026 1 1) (new System.DateOnly 2026 1 9))))
+        (def sales (f/columns
+        :region ["north" "south" "north" nil "south" "north"]
+        :fruit ["apple" "apple" "pear" "fig" "apple" "apple"]
+        :units [3 1 nil 8 1 5]
+        :price [2.0 4.0 1.0 nil 4.0 3.0]
+        :day (list (new System.DateOnly 2026 1 2) (new System.DateOnly 2026 2 3) nil (new System.DateOnly 2027 3 4)
+                  (new System.DateOnly 2026 1 1) (new System.DateOnly 2026 1 9))))
 
         """;
 
@@ -83,7 +83,7 @@ public class FrameGroupTests
     [InlineData("(/ (sum :units) (count))", "[2.6666666666666665 1.0 8.0]", ":double")]
     [InlineData("(sum (- :units (mean :units)))", "[0.0 0.0 0.0]", ":double")]
     [InlineData("(if (> (count) 2) (sum :units) 0)", "[8 0 0]", ":int")]
-    [InlineData("(let (total (sum :units) n (count)) (+ total n))", "[11 4 9]", ":int")]
+    [InlineData("(let [total (sum :units) n (count)] (+ total n))", "[11 4 9]", ":int")]
     [InlineData("(-> :units (+ 1) (sum))", "[10 4 9]", ":int")]
     [InlineData("(str (first :fruit) \"!\")", "[\"apple!\" \"apple!\" \"fig!\"]", ":string")]
     public void Summaries(string expression, string values, string type)
@@ -142,23 +142,23 @@ public class FrameGroupTests
 
     [Fact]
     public void AFunctionOfTheProgramsGetsTheGroupsValues() => Assert.Equal("[2 0 0]", Eval(
-        "(define (spread xs) (let (ys (filter (=> x (not (nil? x))) xs)) (- (apply max ys) (apply min ys))))\n"
+        "(defn spread [xs] (let [ys (filter (fn [x] (not (nil? x))) xs)] (- (apply max ys) (apply min ys))))\n"
         + "(f/column (f/agg (f/group-by sales :region) :x (spread :units)) :x)"));
 
     [Fact]
     public void AFunctionGetsEveryValueWithTheMissingOnesAndSeveralColumnsInStep()
     {
         Assert.Equal("[\"3 nil 5\" \"1 1\" \"8\"]", Column(
-            "(f/agg (f/group-by sales :region) :x (join \" \" (map (=> v (if (nil? v) \"nil\" (str v))) :units)))", "x"));
+            "(f/agg (f/group-by sales :region) :x (join \" \" (map (fn [v] (if (nil? v) \"nil\" (str v))) :units)))", "x"));
         Assert.Equal("[3 2 1]", Eval(
-            "(define (pairs a b) (count (map list a b)))\n(f/column (f/agg (f/group-by sales :region) :x (pairs :units :price)) :x)"));
+            "(defn pairs [a b] (count (map list a b)))\n(f/column (f/agg (f/group-by sales :region) :x (pairs :units :price)) :x)"));
         Assert.Equal("[4 3 2]", Eval(
-            "(define (plus xs n) (+ (count xs) n))\n(f/column (f/agg (f/group-by sales :region) :x (plus :units 1)) :x)"));
+            "(defn plus [xs n] (+ (count xs) n))\n(f/column (f/agg (f/group-by sales :region) :x (plus :units 1)) :x)"));
     }
 
     [Fact]
     public void AProgramsOwnMeanIsCalled() => Assert.Equal("[3 2 1]", Eval(
-        "(define (mean xs) (count xs))\n(f/column (f/agg (f/group-by sales :region) :x (mean :units)) :x)"));
+        "(defn mean [xs] (count xs))\n(f/column (f/agg (f/group-by sales :region) :x (mean :units)) :x)"));
 
     [Fact]
     public void ALaterSummaryCannotUseAnEarlierOne() => Assert.Contains("there is no column :a",
@@ -191,7 +191,7 @@ public class FrameGroupTests
     [Fact]
     public void AGroupedFrameIsAValueThatCanBeShared()
     {
-        const string grouped = "(define g (f/group-by sales :region))\n";
+        const string grouped = "(def g (f/group-by sales :region))\n";
         Assert.Equal("#<grouped frame by :region, 3 groups, 6 rows>", Eval(grouped + "g"));
         Assert.Equal("true", Eval(grouped + "(immutable? g)"));
         Assert.Equal("true", Eval(grouped + "(f/grouped? g)"));
@@ -217,9 +217,9 @@ public class FrameGroupTests
     public void AMillionRowsGroupInTime()
     {
         const string source = """
-            (define n 1000000)
-            (define big (f/with (f/columns :v (range n)) :k (mod :v 1000)))
-            (define out (f/agg (f/group-by big :k) :n (count) :s (sum :v) :m (mean :v) :hi (max :v)))
+            (def n 1000000)
+            (def big (f/with (f/columns :v (range n)) :k (mod :v 1000)))
+            (def out (f/agg (f/group-by big :k) :n (count) :s (sum :v) :m (mean :v) :hi (max :v)))
             (list (first (f/shape out)) (f/cell out 0 :s))
             """;
         Assert.Equal("(1000 499500000)", Eval(source));

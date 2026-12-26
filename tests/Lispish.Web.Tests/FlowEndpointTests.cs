@@ -9,12 +9,12 @@ namespace Lispish.Web.Tests;
 public class FlowEndpointTests
 {
     private const string Program = """
-        (define src (chan 100))
-        (define g (flow svc
-          (in (flow/source src))
-          (m (flow/map inc) :in in)
-          (snk (flow/sink (lambda (x) nil)) :in m)))
-        (define fl (flow/start g :name 'svc))
+        (def src (chan 100))
+        (def g (flow svc
+        (in (flow/source src))
+        (m (flow/map inc) :in in)
+        (snk (flow/sink (fn [x] nil)) :in m)))
+        (def fl (flow/start g :name 'svc))
         """;
 
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
@@ -225,11 +225,11 @@ public class FlowEndpointTests
     public async Task The_endpoints_call_the_languages_functions_whatever_the_program_defines()
     {
         await using var host = await Start(new FlowEndpointOptions { AllowControl = true }, Program + """
-            (define (flow/registered) "mine")
-            (define (flow/find id) "mine")
-            (define (flow/info fl) "mine")
-            (define (flow/control fl action) "mine")
-            (define (flow/drain fl) "mine")
+            (defn flow/registered [] "mine")
+            (defn flow/find [id] "mine")
+            (defn flow/info [fl] "mine")
+            (defn flow/control [fl action] "mine")
+            (defn flow/drain [fl] "mine")
             """);
         async Task<string> Act(string action)
         {
@@ -287,10 +287,10 @@ public class FlowEndpointTests
     public async Task Only_the_newest_ended_flows_are_kept_even_if_nobody_lists_them()
     {
         await using var host = await Start(new FlowEndpointOptions(), program: """
-            (define g (flow quick (in (flow/source (list 1))) (snk (flow/sink (lambda (x) nil)) :in in)))
-            (doseq (i (range 20)) (flow/start g))
+            (def g (flow quick (in (flow/source (list 1))) (snk (flow/sink (fn [x] nil)) :in in)))
+            (doseq [i (range 20)] (flow/start g))
             """);
-        await Eventually(() => host.Evaluator.EvalAll("(every? (lambda (fl) (not (equals :running (flow/status fl)))) (flow/registered))").ToSyntax() == "true");
+        await Eventually(() => host.Evaluator.EvalAll("(every? (fn [fl] (not (equals :running (flow/status fl)))) (flow/registered))").ToSyntax() == "true");
         var list = await Json(await host.Client.GetAsync("/_lispish/flows"));
         Assert.Equal(16, list.GetArrayLength());
     }

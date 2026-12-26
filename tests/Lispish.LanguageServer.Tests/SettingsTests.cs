@@ -5,8 +5,8 @@ namespace Lispish.LanguageServer.Tests;
 public class SettingsTests
 {
     private const string Uri = "file:///a.lsp";
-    private const string Arity = "(define (f a) a)\n(f 1 2)";
-    private const string Unused = "(define (g) (let (x 1) 2))";
+    private const string Arity = "(defn f [a] a)\n(f 1 2)";
+    private const string Unused = "(defn g [] (let [x 1] 2))";
 
     private static JsonObject Severity(string code, string level) =>
         new() { ["diagnostics"] = new JsonObject { ["severity"] = new JsonObject { [code] = level } } };
@@ -19,7 +19,7 @@ public class SettingsTests
 
     private static JsonArray Hints(TestClient client)
     {
-        client.Open(Uri, "(define (f a) a)\n(f 1)");
+        client.Open(Uri, "(defn f [a] a)\n(f 1)");
         return client.Request("textDocument/inlayHint", new JsonObject
         {
             ["textDocument"] = TestClient.Uri(Uri),
@@ -77,7 +77,7 @@ public class SettingsTests
     {
         using var client = new TestClient();
         client.Initialize(Severity("wrong-arity", "off"));
-        Assert.Equal(1, (int?)Assert.Single(Diagnose(client, "(define x"))!["severity"]);
+        Assert.Equal(1, (int?)Assert.Single(Diagnose(client, "(def x"))!["severity"]);
     }
 
     [Fact]

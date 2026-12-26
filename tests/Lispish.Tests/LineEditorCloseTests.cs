@@ -20,8 +20,8 @@ public class LineEditorCloseTests
 
     [Fact]
     public void CtrlBracket_AddsTheBracketsThatAreMissing() =>
-        Assert.Equal("(define (f x) (+ x 1))",
-            Read("", [.. "(define (f x) (+ x 1".Select(Key), CtrlBracket, Enter]));
+        Assert.Equal("(defn f [x] (+ x 1))",
+            Read("", [.. "(defn f [x] (+ x 1".Select(Key), CtrlBracket, Enter]));
 
     [Fact]
     public void CtrlBracket_WorksWhenTheTerminalSaysOnlyWhichKey() =>
@@ -29,7 +29,7 @@ public class LineEditorCloseTests
 
     [Fact]
     public void CtrlBracket_ClosesWhatEarlierLinesLeftOpen() =>
-        Assert.Equal("))", Read("(define (f x)\n  (+ x 1\n", CtrlBracket, Enter));
+        Assert.Equal("))", Read("(defn f [x]\n  (+ x 1\n", CtrlBracket, Enter));
 
     [Fact]
     public void CtrlBracket_ClosesAtTheCursor_AndLeavesWhatIsAfterIt()

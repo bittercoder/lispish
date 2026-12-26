@@ -74,12 +74,12 @@ Some errors add a hint:
 | No .NET method takes the arguments | what the methods can be given |
 
 ```lisp
-(define double (func (x) (* x 2)))
+(def double (func [x] (* x 2)))
 ;error> nothing is named func
 ```
 
 ```lisp
-(define (add a b) (+ a b))
+(defn add [a b] (+ a b))
 (add 1)
 ;error> The function add takes 2 argument(s) but was given 1
 ```
@@ -117,15 +117,15 @@ For your own functions and macros, see [raising your own errors](raising-errors.
 Some errors propose a **fix**: the line of your code, written the way it was probably meant.
 
 ```text
-error: let takes names and values in one list
+error: let takes names and values in one vector
   ┌─ input:1:7
   │
-1 │ (let ((x 1)) x)
+1 │ (let [(x 1)] x)
   │       ^^^^^ this name and value are in a list of their own
 
 Write the names and values one after another. Did you mean:
 
-    (let (x 1) x)
+    (let [x 1] x)
 ```
 
 Nothing changes your code unless you ask. In the REPL, `(fix)` makes the change and runs the code from the form that
@@ -149,7 +149,7 @@ The drawing is only for display. An error from Lispish has a one-line `.Message`
 `.Detail` without them.
 
 ```lisp
-(define (add-one x) (+ x 1))
+(defn add-one [x] (+ x 1))
 (add-one "a")
 ;error> +: not a number: "a"
 ```
@@ -171,14 +171,14 @@ A vector, map or set that's never closed is treated the same way.
 error: Parse error
   ┌─ input:1:1
   │
-1 │ (define (f x)
+1 │ (defn f [x]
   │ ^ Unterminated list, missing ')'
 2 │   (+ x 1)
   │          - a ) is probably missing here
 
 Line 3 is indented as if the list opened on line 1 had been closed.
 
-    (define (f x)
+    (defn f [x]
       (+ x 1))
 ```
 

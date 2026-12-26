@@ -57,8 +57,8 @@ public sealed class LibraryTests : IDisposable
     private static string Strings =>
         """
         (module acme.strings (export shout twice))
-        (define (shout s) (str s "!"))
-        (defmacro twice (x) `(str ,x ,x))
+        (defn shout [s] (str s "!"))
+        (defmacro twice [x] `(str ~x ~x))
         """;
 
     [Fact]
@@ -89,10 +89,10 @@ public sealed class LibraryTests : IDisposable
                     (module acme.one.a (export a))
                     (require acme.one.b :refer (b))
                     (require "inner/c.lsp" :refer (c))
-                    (define (a) (str (b) (c)))
+                    (defn a [] (str (b) (c)))
                     """),
-                ("acme/one/b.lsp", "(module acme.one.b (export b)) (define (b) \"b\")"),
-                ("acme/one/inner/c.lsp", "(module acme.one.inner.c (export c)) (define (c) \"c\")"))
+                ("acme/one/b.lsp", "(module acme.one.b (export b)) (defn b [] \"b\")"),
+                ("acme/one/inner/c.lsp", "(module acme.one.inner.c (export c)) (defn c [] \"c\")"))
         ]);
         Assert.Equal((0, "bc", ""), run);
     }
@@ -100,7 +100,7 @@ public sealed class LibraryTests : IDisposable
     [Fact]
     public void A_file_of_the_program_comes_before_a_module_of_a_package()
     {
-        _folder.Write(Own("app/acme/strings.lsp"), Own("(module acme.strings (export shout)) (define (shout s) \"mine\")"));
+        _folder.Write(Own("app/acme/strings.lsp"), Own("(module acme.strings (export shout)) (defn shout [s] \"mine\")"));
         var run = Run("(require acme.strings :refer (shout)) (say (shout \"a\"))",
             [Library("Strings", ("acme/strings.lsp", Strings))]);
         Assert.Equal((0, "mine", ""), run);
@@ -109,17 +109,17 @@ public sealed class LibraryTests : IDisposable
     [Fact]
     public void A_module_of_a_package_does_not_see_what_the_program_defines_or_its_files()
     {
-        _folder.Write(Own("app/acme/helper.lsp"), Own("(module acme.macro.helper (export h)) (define (h) 1)"));
+        _folder.Write(Own("app/acme/helper.lsp"), Own("(module acme.macro.helper (export h)) (defn h [] 1)"));
         var package = Library("One", ("acme/one.lsp", """
             (module acme.one (export a b))
-            (define (a) (secret))
-            (define (b) 1)
+            (defn a [] (secret))
+            (defn b [] 1)
             """));
-        var run = Run("(define (secret) 1) (require acme.one :refer (a)) (a)", [package]);
+        var run = Run("(defn secret [] 1) (require acme.one :refer (a)) (a)", [package]);
         Assert.Equal(1, run.Code);
         Assert.Contains("nothing is named secret", run.Errors);
 
-        var other = Library("Two", ("acme/two.lsp", "(module acme.two (export z)) (require acme.helper) (define z 1)"));
+        var other = Library("Two", ("acme/two.lsp", "(module acme.two (export z)) (require acme.helper) (def z 1)"));
         var hidden = Run("(require acme.two)", [other]);
         Assert.Equal(1, hidden.Code);
         Assert.Contains(Own("acme.helper"), hidden.Errors);
@@ -129,18 +129,18 @@ public sealed class LibraryTests : IDisposable
     public void An_error_in_a_package_is_shown_in_its_source()
     {
         var run = Run("(require acme.one :refer (a)) (a)",
-            [Library("One", ("acme/one.lsp", "(module acme.one (export a))\n(define (a) (+ 1 \"x\"))"))]);
+            [Library("One", ("acme/one.lsp", "(module acme.one (export a))\n(defn a [] (+ 1 \"x\"))"))]);
         Assert.Equal(1, run.Code);
         Assert.Contains($"package:{_id}.One/1.0.0/{Own("acme/one.lsp")}:2:", run.Errors);
-        Assert.Contains("(define (a) (+ 1 \"x\"))", run.Errors);
+        Assert.Contains("(defn a [] (+ 1 \"x\"))", run.Errors);
     }
 
     [Fact]
     public void A_package_that_is_only_depended_on_is_for_the_packages_that_depend_on_it()
     {
-        var words = Library("Words", ("acme/words.lsp", "(module acme.words (export w)) (define (w) \"w\")"));
+        var words = Library("Words", ("acme/words.lsp", "(module acme.words (export w)) (defn w [] \"w\")"));
         var greet = Library("Greet", ("acme/greet.lsp",
-            "(module acme.greet (export g)) (require acme.words :refer (w)) (define (g) (w))")) with
+            "(module acme.greet (export g)) (require acme.words :refer (w)) (defn g [] (w))")) with
         {
             Needs = [words.Id]
         };
@@ -156,7 +156,7 @@ public sealed class LibraryTests : IDisposable
     [Fact]
     public void A_package_that_the_project_does_not_list_gives_nothing()
     {
-        var loaded = Library("Loaded", ("acme/loaded.lsp", "(module acme.loaded (export x)) (define x 1)"));
+        var loaded = Library("Loaded", ("acme/loaded.lsp", "(module acme.loaded (export x)) (def x 1)"));
         Assert.Equal(0, Run("(require acme.loaded)", [loaded]).Code);
         // The process has it loaded, and this program does not ask for it.
         var other = Run("(require acme.loaded)", [Library("Other", ("acme/other.lsp", "(module acme.other (export))"))]);
@@ -168,7 +168,7 @@ public sealed class LibraryTests : IDisposable
     public void A_listed_package_s_extension_is_used_by_the_program_and_its_modules()
     {
         var package = Library("Greet", ("acme/greet.lsp",
-            "(module acme.greet (export g)) (define (g) (acme-greet \"Bob\"))")) with
+            "(module acme.greet (export g)) (defn g [] (acme-greet \"Bob\"))")) with
         {
             Extensions = [typeof(GreetingExtension)]
         };
@@ -181,7 +181,7 @@ public sealed class LibraryTests : IDisposable
     {
         var core = Library("Core") with { Extensions = [typeof(GreetingExtension)] };
         var package = Library("Greet", ("acme/greet.lsp",
-            "(module acme.greet (export g)) (define (g) (acme-greet \"Bob\"))")) with
+            "(module acme.greet (export g)) (defn g [] (acme-greet \"Bob\"))")) with
         {
             Needs = [core.Id]
         };
@@ -229,7 +229,7 @@ public sealed class LibraryTests : IDisposable
         var run = Run("(require acme.one)", [Library("One", ("acme/one.lsp", "(module acme.other (export))"))]);
         Assert.Equal(1, run.Code);
         Assert.Contains("the file acme/one.lsp of the package", run.Errors.Replace(Own("acme/"), "acme/"));
-        var bare = Run("(require acme.two)", [Library("Two", ("acme/two.lsp", "(define x 1)"))]);
+        var bare = Run("(require acme.two)", [Library("Two", ("acme/two.lsp", "(def x 1)"))]);
         Assert.Equal(1, bare.Code);
         Assert.Contains("is not a module", bare.Errors);
     }
@@ -260,10 +260,10 @@ public sealed class LibraryTests : IDisposable
     [Fact]
     public void A_package_s_own_module_comes_before_one_of_a_package_it_depends_on()
     {
-        var theirs = Library("Own.Util", ("acme/own/util.lsp", "(module acme.own.util (export u)) (define (u) \"theirs\")"));
+        var theirs = Library("Own.Util", ("acme/own/util.lsp", "(module acme.own.util (export u)) (defn u [] \"theirs\")"));
         var own = Library("Own",
-            ("acme/own/util.lsp", "(module acme.own.util (export u)) (define (u) \"own\")"),
-            ("acme/own.lsp", "(module acme.own (export a)) (require acme.own.util :refer (u)) (define (a) (u))")) with
+            ("acme/own/util.lsp", "(module acme.own.util (export u)) (defn u [] \"own\")"),
+            ("acme/own.lsp", "(module acme.own (export a)) (require acme.own.util :refer (u)) (defn a [] (u))")) with
         {
             Needs = [theirs.Id]
         };
@@ -274,9 +274,9 @@ public sealed class LibraryTests : IDisposable
     public void The_program_can_declare_a_module_name_that_a_package_uses_inside()
     {
         var package = Library("One",
-            ("acme/one/util.lsp", "(module acme.one.util (export u)) (define (u) \"theirs\")"),
-            ("acme/one.lsp", "(module acme.one (export f)) (require acme.one.util :refer (u)) (define (f) (u))"));
-        _folder.Write(Own("app/acme/one/util.lsp"), Own("(module acme.one.util (export u)) (define (u) \"mine\")"));
+            ("acme/one/util.lsp", "(module acme.one.util (export u)) (defn u [] \"theirs\")"),
+            ("acme/one.lsp", "(module acme.one (export f)) (require acme.one.util :refer (u)) (defn f [] (u))"));
+        _folder.Write(Own("app/acme/one/util.lsp"), Own("(module acme.one.util (export u)) (defn u [] \"mine\")"));
         var run = Run("""
             (require acme.one.util :as u)
             (require acme.one :as a)
@@ -288,11 +288,11 @@ public sealed class LibraryTests : IDisposable
     private static string Helpers =>
         """
         (module acme.macro.m (export with-helper loading))
-        (defmacro with-helper () `(require "helper.lsp" :refer (h)))
-        (defmacro loading () `(load "helper.lsp"))
+        (defmacro with-helper [] `(require "helper.lsp" :refer (h)))
+        (defmacro loading [] `(load "helper.lsp"))
         """;
 
-    private static string Helper => "(module acme.macro.helper (export h)) (define (h) \"helped\")";
+    private static string Helper => "(module acme.macro.helper (export h)) (defn h [] \"helped\")";
 
     [Fact]
     public void A_macro_of_a_package_can_require_a_file_of_its_package_where_it_is_called()
@@ -324,10 +324,10 @@ public sealed class LibraryTests : IDisposable
 
     [Theory]
     [InlineData("(load {0})", "")]
-    [InlineData("(define-async (go) (await (System.Threading.Tasks.Task:Delay 1)) (load {0})) (await (go))", "")]
-    [InlineData("(defmacro m () `(load {0})) (m)", "")]
-    [InlineData("(defmacro m () `(load {0}))", "(m)")]
-    [InlineData("(defmacro m () `(require {0}))", "(m)")]
+    [InlineData("(defn-async go [] (await (System.Threading.Tasks.Task:Delay 1)) (load {0})) (await (go))", "")]
+    [InlineData("(defmacro m [] `(load {0})) (m)", "")]
+    [InlineData("(defmacro m [] `(load {0}))", "(m)")]
+    [InlineData("(defmacro m [] `(require {0}))", "(m)")]
     public void A_file_of_a_package_cannot_reach_a_file_on_disk(string form, string called)
     {
         var secret = Path.Combine(_folder.Path, "secret.lsp").Replace('\\', '/');
@@ -406,15 +406,15 @@ public sealed class LibraryTests : IDisposable
     [
         Library("Front", ("acme/front.lsp", """
             (module acme.front (export from-behind from-self from-nowhere given))
-            (defmacro from-behind () `(require acme.behind :refer (h)))
-            (defmacro from-self () `(require acme.front.self :as self))
-            (defmacro from-nowhere () `(require acme.nowhere))
-            (defmacro given (name) `(require ,name :refer (h)))
-            """), ("acme/front/self.lsp", "(module acme.front.self (export s)) (define (s) \"self\")")) with
+            (defmacro from-behind [] `(require acme.behind :refer (h)))
+            (defmacro from-self [] `(require acme.front.self :as self))
+            (defmacro from-nowhere [] `(require acme.nowhere))
+            (defmacro given [name] `(require ~name :refer (h)))
+            """), ("acme/front/self.lsp", "(module acme.front.self (export s)) (defn s [] \"self\")")) with
         {
             Needs = [$"{_id}.Behind"]
         },
-        Library("Behind", ("acme/behind.lsp", "(module acme.behind (export h)) (define (h) \"behind\")"))
+        Library("Behind", ("acme/behind.lsp", "(module acme.behind (export h)) (defn h [] \"behind\")"))
     ];
 
     [Theory]
@@ -423,7 +423,7 @@ public sealed class LibraryTests : IDisposable
     public void A_module_that_a_package_s_macro_names_is_found_from_the_package(string called, string said)
     {
         // A file of the program that has the name is not what the package means.
-        _folder.Write(Own("app/acme/behind.lsp"), Own("(module acme.behind (export h)) (define (h) \"mine\")"));
+        _folder.Write(Own("app/acme/behind.lsp"), Own("(module acme.behind (export h)) (defn h [] \"mine\")"));
         var libraries = Requiring();
         var run = Run("(require acme.front :refer (from-behind from-self)) " + called,
             libraries, listed: [libraries[0]]);
@@ -435,8 +435,8 @@ public sealed class LibraryTests : IDisposable
     [InlineData("\"mine.lsp\"")]
     public void What_a_caller_gives_a_package_s_macro_to_require_is_found_from_the_caller(string given)
     {
-        _folder.Write(Own("app/acme/mine.lsp"), Own("(module acme.mine (export h)) (define (h) \"mine\")"));
-        _folder.Write("app/mine.lsp", "(module mine (export h)) (define (h) \"mine\")");
+        _folder.Write(Own("app/acme/mine.lsp"), Own("(module acme.mine (export h)) (defn h [] \"mine\")"));
+        _folder.Write("app/mine.lsp", "(module mine (export h)) (defn h [] \"mine\")");
         var libraries = Requiring();
         var run = Run($"(require acme.front :refer (given)) (given {given}) (say (h))", libraries, listed: [libraries[0]]);
         Assert.Equal((0, "mine", ""), run);
@@ -455,7 +455,7 @@ public sealed class LibraryTests : IDisposable
     [Fact]
     public void A_path_typed_in_no_file_to_a_package_s_macro_is_the_caller_s()
     {
-        _folder.Write("app/mine.lsp", "(module mine (export h)) (define (h) \"mine\")");
+        _folder.Write("app/mine.lsp", "(module mine (export h)) (defn h [] \"mine\")");
         var path = new StringValue(Path.Combine(_folder.Path, "app", "mine.lsp")).ToSyntax();
         var libraries = Requiring();
         var run = Run("(require acme.front :refer (given))", libraries, listed: [libraries[0]],
@@ -464,14 +464,14 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(define (ask) (given acme.caller.own) (h))")]
-    [InlineData("(defmacro passing () `(given acme.caller.own)) (define (ask) (passing) (h))")]
+    [InlineData("(defn ask [] (given acme.caller.own) (h))")]
+    [InlineData("(defmacro passing [] `(given acme.caller.own)) (defn ask [] (passing) (h))")]
     public void What_another_package_gives_a_package_s_macro_to_require_is_that_package_s(string asking)
     {
         var libraries = Requiring();
         var caller = Library("Caller",
             ("acme/caller.lsp", $"(module acme.caller (export ask)) (require acme.front :refer (given)) {asking}"),
-            ("acme/caller/own.lsp", "(module acme.caller.own (export h)) (define (h) \"caller's\")")) with
+            ("acme/caller/own.lsp", "(module acme.caller.own (export h)) (defn h [] \"caller's\")")) with
         {
             Needs = [libraries[0].Id]
         };
@@ -482,11 +482,11 @@ public sealed class LibraryTests : IDisposable
     [Fact]
     public void A_name_that_a_caller_computes_is_the_caller_s()
     {
-        _folder.Write(Own("app/acme/mine.lsp"), Own("(module acme.mine (export h)) (define (h) \"mine\")"));
+        _folder.Write(Own("app/acme/mine.lsp"), Own("(module acme.mine (export h)) (defn h [] \"mine\")"));
         var libraries = Requiring();
         var run = Run("""
             (require acme.front :refer (given))
-            (defmacro ask () `(given ,(symbol "acme.mine")))
+            (defmacro ask [] `(given ~(symbol "acme.mine")))
             (ask)
             (say (h))
             """, libraries, listed: [libraries[0]]);
@@ -500,14 +500,14 @@ public sealed class LibraryTests : IDisposable
     [InlineData("(from-async) (say (h))", "behind")]
     public void A_name_that_a_package_s_template_holds_is_looked_up_when_its_require_runs(string called, string said)
     {
-        var behind = Library("Behind", ("acme/behind.lsp", "(module acme.behind (export h)) (define (h) \"behind\")"));
+        var behind = Library("Behind", ("acme/behind.lsp", "(module acme.behind (export h)) (defn h [] \"behind\")"));
         var front = Library("Front", ("acme/front.lsp", """
             (module acme.front (export from-inner maybe data from-async))
-            (defmacro from-inner () (let (name `acme.behind) `(require ,name :refer (h))))
-            (defmacro maybe (flag) `(if ,flag (require acme.nowhere) "none"))
-            (defmacro data () `'(require acme.nowhere))
-            (defmacro from-async () (let (name `acme.behind)
-              `(require ,name :refer (h) :reload (await (System.Threading.Tasks.Task:Delay 1)))))
+            (defmacro from-inner [] (let [name `acme.behind] `(require ~name :refer (h))))
+            (defmacro maybe [flag] `(if ~flag (require acme.nowhere) "none"))
+            (defmacro data [] `'(require acme.nowhere))
+            (defmacro from-async [] (let [name `acme.behind]
+              `(require ~name :refer (h) :reload (await (System.Threading.Tasks.Task:Delay 1)))))
             """)) with
         {
             Needs = [behind.Id]

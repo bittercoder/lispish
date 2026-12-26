@@ -7,7 +7,7 @@ value it's bound to. Both are case-sensitive.
 symbol as a value.
 
 ```lisp
-(define answer 42)
+(def answer 42)
 
 answer
 ;=> 42
@@ -27,7 +27,7 @@ A keyword is also a function. Call it with a map to get the value for that key. 
 give it, when the map has no such key.
 
 ```lisp
-(define book {:title "Emma"})
+(def book {:title "Emma"})
 
 (:title book)
 ;=> "Emma"

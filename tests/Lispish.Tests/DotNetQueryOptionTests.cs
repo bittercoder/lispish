@@ -42,7 +42,7 @@ public class DotNetQueryOptionTests
 
     [Fact]
     public void OptionValuesAreEvaluated() =>
-        Assert.Equal(2, Items($"(define n 2) (types {Sample} :limit n)").Length);
+        Assert.Equal(2, Items($"(def n 2) (types {Sample} :limit n)").Length);
 
     [Fact]
     public void ReflectTakesScopeAndOptionsTogether() => Assert.Equal(

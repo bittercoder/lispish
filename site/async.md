@@ -1,10 +1,10 @@
 # Async
 
-`await` waits for a .NET task without blocking the thread. `define-async` defines a function that can use it.
-`async-lambda` creates one without a name.
+`await` waits for a .NET task without blocking the thread. `defn-async` defines a function that can use it.
+`fn-async` creates one without a name.
 
 ```lisp
-(define-async (later ms value)
+(defn-async later [ms value]
   (await (System.Threading.Tasks.Task:Delay ms))
   value)
 
@@ -16,13 +16,13 @@ A call runs the function up to the first task it has to wait for, then returns a
 things at once, call them all and then await them.
 
 ```lisp
-(define-async (later ms value)
+(defn-async later [ms value]
   (await (System.Threading.Tasks.Task:Delay ms))
   value)
 
-(define-async (both)
-  (let (a (later 20 1)
-        b (later 10 2))
+(defn-async both []
+  (let [a (later 20 1)
+        b (later 10 2)]
     (+ (await a) (await b))))
 
 (await (both))
@@ -37,11 +37,11 @@ error.
 A task that failed or was cancelled throws at the `await`. Catch it with `try`, by the .NET exception's type.
 
 ```lisp
-(define-async (fail)
+(defn-async fail []
   (await (System.Threading.Tasks.Task:Delay 10))
   (throw (new System.InvalidOperationException "no")))
 
-(define-async (safe)
+(defn-async safe []
   (try (await (fail))
        (catch System.InvalidOperationException e -1)))
 
@@ -86,29 +86,29 @@ You look at a task by awaiting it, reading a member such as `.IsFaulted`, or pas
 The report comes about a second after the failure, or when your script ends. A task that you `await` later than that has
 already been reported, and `await` still throws its error. To avoid the report, catch the error inside the block.
 
-Cancellations and process exits aren't reported. Neither are errors in other tasks, such as one from `define-async`
+Cancellations and process exits aren't reported. Neither are errors in other tasks, such as one from `defn-async`
 that nothing awaits.
 
 ## Where it can be written
 
-You can use `await` at the top level, in `define-async` and `async-lambda`, and in a
+You can use `await` at the top level, in `defn-async` and `fn-async`, and in a
 [method that returns a task](class-members.md#async-methods). It works inside `if`, `cond`, `and`, `or`, `do`, `let`,
-`define`, `try` (including `catch` and `finally`), `using`, `raise-error`, `check-on-error`, `dotimes`, `doseq`, calls,
+`def`, `try` (including `catch` and `finally`), `using`, `raise-error`, `check-on-error`, `dotimes`, `doseq`, calls,
 and macros that expand to these. The same goes for forms that await for you, such as [`<!` and `select`](channels.md).
 
-You can't use it in a `lambda` or `lazy-seq`, even one written inside an async function. To await something for each
+You can't use it in a `fn` or `lazy-seq`, even one written inside an async function. To await something for each
 item of a list, use `doseq`.
 
 To run them all at once, start the tasks first. `map` is lazy, so use `(apply list ...)` to make all the calls before
 the first `await`.
 
 ```lisp
-(define-async (later ms value)
+(defn-async later [ms value]
   (await (System.Threading.Tasks.Task:Delay ms))
   value)
 
-(define-async (show-all)
-  (doseq (t (apply list (map (lambda (n) (later 10 n)) (list 1 2 3))))
+(defn-async show-all []
+  (doseq [t (apply list (map (fn [n] (later 10 n)) (list 1 2 3)))]
     (System.Console:WriteLine (await t))))
 
 (await (show-all))
@@ -124,7 +124,7 @@ A `catch` pattern can't use `await`. Neither can forms that don't evaluate their
 async function uses no stack and builds no chain of tasks. Such recursion can go on forever.
 
 ```lisp
-(define-async (count-down n)
+(defn-async count-down [n]
   (if (= n 0)
       :done
       (await (count-down (- n 1)))))
@@ -138,23 +138,23 @@ asynchronously.
 
 ## Asking whether code awaits
 
-A [macro](macros.md) that puts its body inside a `lambda` breaks an `await` written there. `(awaits? code)` returns
+A [macro](macros.md) that puts its body inside a `fn` breaks an `await` written there. `(awaits? code)` returns
 `true` if the code has an `await` once its macros are expanded. An `await` inside a function written in the code
 doesn't count.
 
-The macro can then write an `async-lambda` instead.
+The macro can then write a `fn-async` instead.
 
 ```lisp
-(defmacro twice (& body)
-  (if (awaits? `(do ,@body))
-      `(let (f# (async-lambda () ,@body))
+(defmacro twice [& body]
+  (if (awaits? `(do ~@body))
+      `(let [f# (fn-async [] ~@body)]
          (await (f#))
          (await (f#)))
-      `(let (f# (lambda () ,@body))
+      `(let [f# (fn [] ~@body)]
          (f#)
          (f#))))
 
-(define-async (greet)
+(defn-async greet []
   (twice
     (await (System.Threading.Tasks.Task:Delay 10))
     (System.Console:WriteLine "hello")))

@@ -32,7 +32,7 @@ public sealed class ShapeErrorTests
     [Theory]
     [InlineData("(spawn 5)", 8, "this is an Integer")]
     [InlineData("(send 5 :hi)", 7, "this is an Integer")]
-    [InlineData("(define-async (f) (exit 5 :x))\n(await (f))", 25, "this is an Integer")]
+    [InlineData("(defn-async f [] (exit 5 :x))\n(await (f))", 24, "this is an Integer")]
     [InlineData("(link 5)", 7, "this is an Integer")]
     [InlineData("(register \"a\" nil)", 11, "this is a String")]
     public void An_argument_of_the_wrong_kind_is_underlined(string source, int column, string label)
@@ -43,14 +43,14 @@ public sealed class ShapeErrorTests
     }
 
     [Theory]
-    [InlineData("(lambda x x)", 9, "this is not a list of parameters")]
-    [InlineData("(define 5 1)", 9, "this is not a name")]
+    [InlineData("(fn x x)", 5, "this is not a vector of parameters")]
+    [InlineData("(def 5 1)", 6, "this is not a name")]
     [InlineData("(quote one two)", 12, "this is one more than quote takes")]
     [InlineData("(if true 1 2 3)", 14, "this is one more than if takes")]
-    [InlineData("(define x 1 2)", 13, "this is one more than define takes")]
+    [InlineData("(def x 1 2)", 10, "this is one more than def takes")]
     [InlineData("(new 5)", 6, "this is not a type")]
     [InlineData("(try 1 (catch e 2))", 15, "catch needs a type here, then a name")]
-    [InlineData("(defrecord book title)", 17, "this is not a list of fields")]
+    [InlineData("(defrecord book title)", 17, "this is not a vector of fields")]
     [InlineData("(cond true 1 2)", 14, "this test has no result")]
     public void The_wrong_part_of_a_special_form_is_underlined(string source, int column, string label)
     {
@@ -61,7 +61,7 @@ public sealed class ShapeErrorTests
 
     [Theory]
     [InlineData("(let)")]
-    [InlineData("(define x)")]
+    [InlineData("(def x)")]
     [InlineData("(timeout)")]
     [InlineData("(apply send (list 1))")]
     [InlineData("(require)")]
@@ -78,7 +78,7 @@ public sealed class ShapeErrorTests
     {
         using var own = new Evaluator();
         var error = Assert.Throws<EvalException>(
-            () => own.EvalAll("(defclass Meter (method Read (this) int\n  \"low\"))\n(.Read (new Meter))"));
+            () => own.EvalAll("(defclass Meter (method Read [this] int\n  \"low\"))\n(.Read (new Meter))"));
         var diagnostic = error.Diagnostic;
         Assert.Equal((2, 3, "this gives a String"),
             (diagnostic.Primary!.At.Line, diagnostic.Primary.At.Column, diagnostic.Primary.Text));
@@ -101,7 +101,7 @@ public sealed class ShapeErrorTests
     {
         using var own = new Evaluator();
         var error = Assert.ThrowsAny<EvalException>(
-            () => own.EvalAll($"(define-async (f) {source})\n(.GetAwaiter.GetResult (f))"));
+            () => own.EvalAll($"(defn-async f [] {source})\n(.GetAwaiter.GetResult (f))"));
         Assert.DoesNotContain("expansion", DiagnosticRenderer.Render(error));
     }
 

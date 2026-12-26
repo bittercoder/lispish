@@ -1,1 +1,1 @@
-(+ (spawn (async-lambda () 1)) 1)
+(+ (spawn (fn-async [] 1)) 1)

@@ -1,3 +1,3 @@
-(define-async (f)
-  `(total ,(await (go 2))))
+(defn-async f []
+  `(total ~(await (go 2))))
 (await (f))

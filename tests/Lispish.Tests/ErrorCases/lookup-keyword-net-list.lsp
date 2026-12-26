@@ -1,2 +1,2 @@
-(define ages (new System.Collections.Generic.List<int>))
+(def ages (new System.Collections.Generic.List<int>))
 (:ada ages)

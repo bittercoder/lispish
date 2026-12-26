@@ -54,7 +54,7 @@ public class DotNetReflectTests
     public void MembersAreRecords(string source, string expected) => Assert.Equal(
         expected,
         Eval($"""
-            (define m (first (filter (lambda (m) (= (dotnet-member-name m) 'Parse)) (reflect {Sample}))))
+            (def m (first (filter (fn [m] (= (dotnet-member-name m) 'Parse)) (reflect {Sample}))))
             {source}
             """).ToSyntax());
 

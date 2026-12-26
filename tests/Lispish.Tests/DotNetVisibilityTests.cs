@@ -13,8 +13,8 @@ public class DotNetVisibilityTests
     // .NET's visibility rules are kept; reflection is the way round them, as it is in C#.
     [Fact]
     public void Private_members_are_read_with_reflection() => Assert.Equal("42", Eval(
-        "(define s (new Lispish.Tests.Secretive)) "
-        + "(define flags (System.Enum:Parse<System.Reflection.BindingFlags> \"NonPublic, Instance\")) "
+        "(def s (new Lispish.Tests.Secretive)) "
+        + "(def flags (System.Enum:Parse<System.Reflection.BindingFlags> \"NonPublic, Instance\")) "
         + "(.GetValue (.GetField (.GetType s) \"_secret\" flags) s)"));
 
     [Fact]

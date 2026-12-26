@@ -5,7 +5,7 @@ The [debugger](debugging.md) shows each running [flow](flows.md), and can stop w
 ```lisp
 (flow orders
   (source (flow/source (range 1 6)))
-  (double (flow/map (lambda (n) (* n 2))) :in source)   ; a breakpoint here stops for each item
+  (double (flow/map (fn [n] (* n 2))) :in source)   ; a breakpoint here stops for each item
   (store (flow/sink println) :in double))
 
 (await (flow/wait (flow/start orders)))

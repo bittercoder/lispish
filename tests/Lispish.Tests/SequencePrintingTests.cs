@@ -5,9 +5,9 @@ namespace Lispish.Tests;
 public class SequencePrintingTests
 {
     private const string Definitions = """
-        (define (numbers-from n) (lazy-seq (cons n (numbers-from (+ n 1)))))
-        (define (up-to n m) (lazy-seq (if (> n m) nil (cons n (up-to (+ n 1) m)))))
-        (define (deeper) (lazy-seq (list (deeper))))
+        (defn numbers-from [n] (lazy-seq (cons n (numbers-from (+ n 1)))))
+        (defn up-to [n m] (lazy-seq (if (> n m) nil (cons n (up-to (+ n 1) m)))))
+        (defn deeper [] (lazy-seq (list (deeper))))
         """;
 
     private static string Eval(string expression)

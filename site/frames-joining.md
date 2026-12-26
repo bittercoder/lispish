@@ -5,8 +5,8 @@ a new frame.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :who ["ann" "bob" "cat"] :qty [5 6 7]))
-(define people (f/columns :who ["bob" "ann"] :city ["Oslo" "Rome"]))
+(def orders (f/columns :who ["ann" "bob" "cat"] :qty [5 6 7]))
+(def people (f/columns :who ["bob" "ann"] :city ["Oslo" "Rome"]))
 
 (f/join orders people :on :who :how :left)
 ```
@@ -30,8 +30,8 @@ gets the ending `-right`, or the one you give as `:suffix`. A row with several m
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :who ["ann" "bob" nil] :qty [5 6 7]))
-(define people (f/columns :name ["ann" "dee" nil] :qty [1 2 3]))
+(def orders (f/columns :who ["ann" "bob" nil] :qty [5 6 7]))
+(def people (f/columns :name ["ann" "dee" nil] :qty [1 2 3]))
 
 (f/column-names (f/join orders people :on {:who :name}))
 ;=> [:who :qty :qty-right]
@@ -64,7 +64,7 @@ type `:any`, which keeps each value as it was.
 
 ```lisp
 (require lispish.frames :as f)
-(define wide (f/columns :fruit ["fig" "plum"] :q1 [1 4] :q2 [2 3]))
+(def wide (f/columns :fruit ["fig" "plum"] :q1 [1 4] :q2 [2 3]))
 
 (f/pivot-longer wide [:q1 :q2] :names-to :quarter :values-to :sold)
 ```
@@ -76,7 +76,7 @@ type `:any`, which keeps each value as it was.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit ["fig" "fig" "plum"] :quarter ["q1" "q2" "q2"] :sold [1 2 3]))
+(def sales (f/columns :fruit ["fig" "fig" "plum"] :quarter ["q1" "q2" "q2"] :sold [1 2 3]))
 
 (f/pivot-wider sales :names-from :quarter :values-from :sold)
 ```
@@ -86,7 +86,7 @@ A cell with no value is `nil`. Two values for one cell are an error unless `:com
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit ["fig" "fig"] :quarter ["q1" "q1"] :sold [1 2]))
+(def sales (f/columns :fruit ["fig" "fig"] :quarter ["q1" "q1"] :sold [1 2]))
 
 (f/column (f/pivot-wider sales :names-from :quarter :values-from :sold :combine :sum) :q1)
 ;=> [3]

@@ -17,20 +17,20 @@ public class InteropBenchmarks
     {
         _evaluator = new Evaluator();
         foreach (var form in Parser.ParseAll("""
-            (define s "hello world")
-            (define sb (new System.Text.StringBuilder))
-            (define d (new System.DateTime 2020 1 1))
-            (define span (System.TimeSpan:FromSeconds 5))
-            (define (static-loop n acc) (if (= n 0) acc (static-loop (- n 1) (System.Math:Max n 3))))
-            (define (instance-loop n acc) (if (= n 0) acc (instance-loop (- n 1) (.Length (.ToUpper s)))))
-            (define (overload-loop n acc) (if (= n 0) acc (overload-loop (- n 1) (.Length (.Substring s 2 3)))))
-            (define (property-loop n acc) (if (= n 0) acc (property-loop (- n 1) (.Length s))))
-            (define (construct-loop n acc) (if (= n 0) acc (construct-loop (- n 1) (new System.Text.StringBuilder "x"))))
-            (define (append-loop n acc) (if (= n 0) acc (append-loop (- n 1) (.Append sb "x"))))
-            (define (operator-loop n acc) (if (= n 0) acc (operator-loop (- n 1) (+ d span))))
-            (define (lambda-loop n acc)
-              (if (= n 0) acc (lambda-loop (- n 1) (.Count (.Where (list 1 2 3) (lambda (x) (> x n)))))))
-            (define (list-arg-loop n acc)
+            (def s "hello world")
+            (def sb (new System.Text.StringBuilder))
+            (def d (new System.DateTime 2020 1 1))
+            (def span (System.TimeSpan:FromSeconds 5))
+            (defn static-loop [n acc] (if (= n 0) acc (static-loop (- n 1) (System.Math:Max n 3))))
+            (defn instance-loop [n acc] (if (= n 0) acc (instance-loop (- n 1) (.Length (.ToUpper s)))))
+            (defn overload-loop [n acc] (if (= n 0) acc (overload-loop (- n 1) (.Length (.Substring s 2 3)))))
+            (defn property-loop [n acc] (if (= n 0) acc (property-loop (- n 1) (.Length s))))
+            (defn construct-loop [n acc] (if (= n 0) acc (construct-loop (- n 1) (new System.Text.StringBuilder "x"))))
+            (defn append-loop [n acc] (if (= n 0) acc (append-loop (- n 1) (.Append sb "x"))))
+            (defn operator-loop [n acc] (if (= n 0) acc (operator-loop (- n 1) (+ d span))))
+            (defn lambda-loop [n acc]
+              (if (= n 0) acc (lambda-loop (- n 1) (.Count (.Where (list 1 2 3) (fn [x] (> x n)))))))
+            (defn list-arg-loop [n acc]
               (if (= n 0) acc (list-arg-loop (- n 1) (.Count (new System.Collections.Generic.List<int> (list 1 2 3))))))
             """))
             _evaluator.Eval(form);

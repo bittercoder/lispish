@@ -6,7 +6,7 @@ first, inside the parentheses.
 ```compare csharp
 var total = price * 3;
 ---
-(define total (* price 3))
+(def total (* price 3))
 ```
 
 ## C#

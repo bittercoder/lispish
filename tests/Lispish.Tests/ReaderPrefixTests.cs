@@ -10,8 +10,8 @@ public class ReaderPrefixTests
     [InlineData("@x", "(deref x)")]
     [InlineData("@@x", "(deref (deref x))")]
     [InlineData("@(f x)", "(deref (f x))")]
-    [InlineData("`(a ~b ~@c)", "`(a ,b ,@c)")]
-    [InlineData("[~x@y]", "#((unquote x@y))")]
+    [InlineData("`(a ~b ~@c)", "`(a ~b ~@c)")]
+    [InlineData("[~x@y]", "[(unquote x@y)]")]
     [InlineData("a~b", "a~b")]
     [InlineData("a@b.c", "a@b.c")]
     public void APrefixIsSpecialOnlyAtTheStartOfAToken(string text, string read) =>
@@ -21,7 +21,7 @@ public class ReaderPrefixTests
     public void AnAtomIsDereffedAndATildeUnquotes()
     {
         using var evaluator = new Evaluator();
-        var result = evaluator.EvalAll("(define a (atom 2)) (defmacro twice (x) `(+ ~x ~x)) (twice @a)");
+        var result = evaluator.EvalAll("(def a (atom 2)) (defmacro twice [x] `(+ ~x ~x)) (twice @a)");
 
         Assert.Equal("4", result.ToSyntax());
     }

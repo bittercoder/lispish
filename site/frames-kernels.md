@@ -5,7 +5,7 @@ adds 1 to the whole of `units`, then multiplies that column by the whole of `pri
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :units [3 8] :price [0.5 2.0]))
+(def sales (f/columns :units [3 8] :price [0.5 2.0]))
 
 (f/with sales :total (* (+ :units 1) :price))
 ```
@@ -31,8 +31,8 @@ includes the functions in the table on other values too, such as `quot` of decim
 
 ```lisp
 (require lispish.frames :as f)
-(define t (f/columns :n [1 2]))
-(define (next n) (+ n 1))
+(def t (f/columns :n [1 2]))
+(defn next [n] (+ n 1))
 
 (f/column (f/with t :x (inc :n)) :x)    ; one loop over the array
 ;=> [2 3]

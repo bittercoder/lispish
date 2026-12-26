@@ -8,16 +8,16 @@ public class ClassVisibilityTests
     private const string Items = """
         (defclass Items
           (:extends System.Collections.ObjectModel.Collection<int>
-            (InsertItem (this index item) (base .InsertItem this index item))))
-        (define items (new Items))
+            (InsertItem [this index item] (base .InsertItem this index item))))
+        (def items (new Items))
         """;
 
     private const string Person = """
         (defclass Person
           (:implements System.ComponentModel.INotifyPropertyChanged (event PropertyChanged))
-          (method Touch (this) void
+          (method Touch [this] void
             (raise-event this PropertyChanged this (new System.ComponentModel.PropertyChangedEventArgs "Name"))))
-        (define p (new Person))
+        (def p (new Person))
         """;
 
     // The start of the message, as a class's name has a number if the name was used before.
@@ -31,15 +31,15 @@ public class ClassVisibilityTests
     [Fact]
     public void AnotherClassCannotCallBase() =>
         Refused("base can only be used on an object of Thief", Items + """
-            (defclass Thief (method Steal (this other) void (base .InsertItem other 0 1)))
+            (defclass Thief (method Steal [this other] void (base .InsertItem other 0 1)))
             (.Steal (new Thief) items)
-            """.Replace("(this other)", "(this (other object))"));
+            """.Replace("[this other]", "[this (other object)]"));
 
     [Fact]
     public void BaseMethodsAreNotPublicMembers() =>
         Assert.Equal("0", Eval(Items + """
-            (define (size items) (if (empty? items) 0 (+ 1 (size (rest items)))))
-            (size (filter (lambda (m) (.StartsWith (.Name m) "__")) (map (lambda (m) m) (.GetMethods (.GetType items)))))
+            (defn size [items] (if (empty? items) 0 (+ 1 (size (rest items)))))
+            (size (filter (fn [m] (.StartsWith (.Name m) "__")) (map (fn [m] m) (.GetMethods (.GetType items)))))
             """));
 
     [Fact]
@@ -49,7 +49,7 @@ public class ClassVisibilityTests
     [Fact]
     public void AnotherClassCannotRaiseTheEvent() =>
         Refused("raise-event can only be used on an object of Thief", Person + """
-            (defclass Thief (method Fake (this (other object)) void (raise-event other PropertyChanged other nil)))
+            (defclass Thief (method Fake [this (other object)] void (raise-event other PropertyChanged other nil)))
             (.Fake (new Thief) p)
             """);
 
@@ -57,8 +57,8 @@ public class ClassVisibilityTests
     public void ALambdaInAMethodCanUseThem() =>
         Assert.Equal("\"x\"", Eval("""
             (defclass Holder
-              (method ToString (this) string
-                (define (old) (base .ToString this))
+              (method ToString [this] string
+                (defn old [] (base .ToString this))
                 (old)
                 "x"))
             (.ToString (new Holder))
@@ -67,8 +67,8 @@ public class ClassVisibilityTests
     [Fact]
     public void BaseIsThatOfTheClassTheMethodIsIn() =>
         Assert.Equal("\"b(a)\"", Eval("""
-            (defclass A (method ToString (this) string "a"))
-            (defclass B (:extends A (ToString (this) (System.String:Concat "b(" (base .ToString this) ")"))))
+            (defclass A (method ToString [this] string "a"))
+            (defclass B (:extends A (ToString [this] (System.String:Concat "b(" (base .ToString this) ")"))))
             (defclass C (:extends B))
             (.ToString (new C))
             """));
@@ -79,6 +79,6 @@ public class ClassVisibilityTests
             (.Message (cast System.Exception
               (reify (:extends System.Exception
                        (:args "boom")
-                       (property Message (get (this) (System.String:Concat "<" (base .Message this) ">")))))))
+                       (property Message (get [this] (System.String:Concat "<" (base .Message this) ">")))))))
             """));
 }

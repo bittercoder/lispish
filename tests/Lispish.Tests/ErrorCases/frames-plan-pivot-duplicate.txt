@@ -1,8 +1,8 @@
 error: Two values for one cell
-  ┌─ frames-plan-pivot-duplicate.lsp:3:14
+  ┌─ frames-plan-pivot-duplicate.lsp:3:11
   │
-3 │ (define wide (f/pivot-wider t :names-from :day :values-from :units))
-  │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ rows share :fruit "apple" and :day "mon"
+3 │ (def wide (f/pivot-wider t :names-from :day :values-from :units))
+  │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ rows share :fruit "apple" and :day "mon"
 
 f/pivot-wider: more than one row has :fruit "apple" and :day "mon"
 

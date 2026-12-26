@@ -34,7 +34,7 @@ public class ParseDiagnosticTests
             error: Parse error
               ┌─ input:1:1
               │
-            1 │ (define (f x)
+            1 │ (defn f [x]
               │ ^ Unterminated list, missing ')'
               ⋮
             3 │   (g (h x) ; note
@@ -42,21 +42,21 @@ public class ParseDiagnosticTests
 
             Line 4 is indented as if the list opened on line 3 had been closed.
 
-                (define (f x)
+                (defn f [x]
                   (+ x 1)
                   (g (h x)) ; note
-            """), Render("(define (f x)\n  (+ x 1)\n  (g (h x) ; note\n  x)\n"));
+            """), Render("(defn f [x]\n  (+ x 1)\n  (g (h x) ; note\n  x)\n"));
 
     [Fact]
     public void A_new_top_level_form_shows_that_the_one_before_was_not_closed()
     {
-        var shown = Render("(define (f x)\n  (+ x 1)\n\n(f 2)\n");
+        var shown = Render("(defn f [x]\n  (+ x 1)\n\n(f 2)\n");
         Assert.Contains("2 │   (+ x 1)\n  │          - a ) is probably missing here", shown);
         Assert.Contains("Line 4 is indented as if the list opened on line 1 had been closed.", shown);
     }
 
     [Theory]
-    [InlineData("(list \"(\n)\" #\\( ; (\n  #| ( |# 2")]
+    [InlineData("(list \"(\n)\" \\( ; (\n  #| ( |# 2")]
     [InlineData("(foo\n  a\n  )\n(bar")]
     public void Brackets_that_are_not_code_and_closers_on_their_own_lines_are_passed_over(string source) =>
         Assert.DoesNotContain("is indented as if", Render(source));
@@ -123,8 +123,8 @@ public class ParseDiagnosticTests
     [InlineData("(a 0xfg)", "   ^^^^ Invalid digit 'g'", "The digits of radix 16 are 0-9 and a-f.")]
     [InlineData("(a 300b)", "   ^^^^ Byte '300b'", "A byte is from 0 to 255")]
     [InlineData("(a ##inf)", "   ^^^^^ Unknown symbolic value", "##Inf, ##-Inf and ##NaN")]
-    [InlineData("(a #\\spac)", "   ^^^^^^ Unknown character name", "#\\space")]
-    [InlineData("(a #\\u{1F600})", "   ^^^^^^^^^^ Unknown character name", "#\\x1F600")]
+    [InlineData("(a \\spac)", "   ^^^^^ Unknown character name", "\\space")]
+    [InlineData("(a \\u{1F600})", "   ^^^^^^^^^ Unknown character name", "\\x1F600")]
     [InlineData("(a \"x\\qy\")", "     ^^ Unknown escape sequence", "Write \\\\ for a backslash")]
     [InlineData("(a \"x\\u12\")", "     ^^ Invalid \\u escape", null)]
     [InlineData("(a :)", "   ^ A keyword needs a name", null)]

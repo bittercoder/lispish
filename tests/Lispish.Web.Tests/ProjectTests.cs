@@ -49,7 +49,7 @@ public sealed class ProjectTests : IDisposable
 
     private const string Lib = """
         (require lispish.testing :refer (deftest is))
-        (define (greeting) "ran")
+        (defn greeting [] "ran")
         (deftest "greets" (is (= "ran" (greeting))))
         """;
 
@@ -67,7 +67,7 @@ public sealed class ProjectTests : IDisposable
     public void Files_that_only_define_and_test_are_refused()
     {
         File.WriteAllText(Path.Combine(_folder, "lib.lsp"), Lib);
-        File.WriteAllText(Path.Combine(_folder, "more.lsp"), "(define x 1)");
+        File.WriteAllText(Path.Combine(_folder, "more.lsp"), "(def x 1)");
 
         var (code, _, errors) = Run("", "more.lsp", "lib.lsp");
 
@@ -121,7 +121,7 @@ public sealed class ProjectTests : IDisposable
     [Fact]
     public void Files_are_still_run_in_turn()
     {
-        File.WriteAllText(Path.Combine(_folder, "a.lsp"), "(define x \"from a\")");
+        File.WriteAllText(Path.Combine(_folder, "a.lsp"), "(def x \"from a\")");
         File.WriteAllText(Path.Combine(_folder, "b.lsp"), "(System.Console:WriteLine x)");
         Assert.Equal((0, "from a", ""), Run("", "a.lsp", "b.lsp"));
     }
@@ -134,8 +134,8 @@ public sealed class ProjectTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_folder, "src"));
         Directory.CreateDirectory(Path.Combine(_folder, "tests"));
-        File.WriteAllText(Path.Combine(_folder, "src", "m.lsp"), "(module m (export greeting)) (define greeting \"found\")");
-        File.WriteAllText(Path.Combine(_folder, "tests", "sib.lsp"), "(define greeting \"found\")");
+        File.WriteAllText(Path.Combine(_folder, "src", "m.lsp"), "(module m (export greeting)) (def greeting \"found\")");
+        File.WriteAllText(Path.Combine(_folder, "tests", "sib.lsp"), "(def greeting \"found\")");
         File.WriteAllText(Path.Combine(_folder, "tests", "run.lsp"), program);
         Assert.Equal((0, "found", ""), Run("", "tests/run.lsp"));
     }
@@ -156,7 +156,7 @@ public sealed class ProjectTests : IDisposable
     public async Task The_console_shows_an_error_in_an_endpoint_once()
     {
         File.WriteAllText(Path.Combine(_folder, "server.lsp"), """
-            (defendpoints Failing (get "/fails" () string (/ "one" 2)))
+            (defendpoints Failing (get "/fails" [] string (/ "one" 2)))
             (serve :urls "http://127.0.0.1:0")
             """);
         using var process = Start("server.lsp");

@@ -1,2 +1,2 @@
-(define ch (chan 1))
+(def ch (chan 1))
 (<!! ch 5)

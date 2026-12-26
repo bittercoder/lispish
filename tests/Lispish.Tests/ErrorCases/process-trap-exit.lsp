@@ -1,4 +1,4 @@
-(define-async (f) (trap-exit))
-(define p (spawn f))
+(defn-async f [] (trap-exit))
+(def p (spawn f))
 (await (wait-exit p))
 (<! (timeout 200))

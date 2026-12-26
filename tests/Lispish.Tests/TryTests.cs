@@ -34,13 +34,13 @@ public class TryTests
     [InlineData("(try (throw (new System.InvalidOperationException \"boom\")) "
         + "(catch System.InvalidOperationException e (.Message e)))", "\"boom\"")]
     // finally runs either way, and its value is not used
-    [InlineData("(define log (new System.Collections.Generic.List<System.Int32>)) "
+    [InlineData("(def log (new System.Collections.Generic.List<System.Int32>)) "
         + "(try 1 (finally (.Add log 1))) (try " + Parse + " (catch System.Exception e 2) (finally (.Add log 2))) "
-        + "(map (lambda (x) x) log)", "(1 2)")]
+        + "(map (fn [x] x) log)", "(1 2)")]
     [InlineData("(try 1 (finally 2))", "1")]
     // Thrown by a function that .NET called
-    [InlineData("(define l (new System.Collections.Generic.List<System.Int32> '(1 2))) "
-        + "(try (.Sort l (lambda (a b) (throw (new System.TimeoutException \"slow\")))) "
+    [InlineData("(def l (new System.Collections.Generic.List<System.Int32> '(1 2))) "
+        + "(try (.Sort l (fn [a b] (throw (new System.TimeoutException \"slow\")))) "
         + "(catch System.TimeoutException e (.Message e)))", "\"slow\"")]
     [InlineData("(try (try " + Parse + " (catch System.FormatException e (throw e))) "
         + "(catch System.FormatException e :again))", ":again")]

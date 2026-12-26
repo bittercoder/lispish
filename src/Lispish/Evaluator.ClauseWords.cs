@@ -183,13 +183,16 @@ public sealed partial class Evaluator
         {
             Explain = symbol.Name != "parameter" ? null : _ =>
             {
-                var diagnostic = new Diagnostic(message) { Text = NotWords(["parameter"], "a list of parameters") };
+                var diagnostic = new Diagnostic(message) { Text = NotWords(["parameter"], "a vector of parameters") };
                 // The list as it is written, which for (define (name a b) ...) has the name in it too.
                 if (EnclosingForms(symbol.Position) is not [var written, ..]) return diagnostic;
-                return Corrected(diagnostic,
-                    symbol.Position.Moved(written.Position.Line, written.Position.Column), written,
-                    new List([.. written.Where(p => p is not Symbol { Name: "parameter" })]), Confidence.Likely,
+                var at = symbol.Position.Moved(written.Position.Line, written.Position.Column);
+                var kept = new List([.. written.Where(p => p is not Symbol { Name: "parameter" })]);
+                var isVector = SourceStore.TextFrom(at) is var (source, start) && source.Text[start] == '[';
+                return Corrected(diagnostic, at, AsWritten(written), AsWritten(kept), Confidence.Likely,
                     "Take out parameter");
+
+                SExprBase AsWritten(List list) => isVector ? VectorValue.Of(list) : list;
             }
         };
 }

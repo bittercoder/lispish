@@ -1,8 +1,8 @@
 error: Unknown column
-  ┌─ frames-join-on-item.lsp:3:26
+  ┌─ frames-join-on-item.lsp:3:25
   │
-3 │ (f/join t t :on #(:units :nope))
-  │                          ^^^^^ the left frame has no :nope column
+3 │ (f/join t t :on [:units :nope])
+  │                         ^^^^^ the left frame has no :nope column
 
 f/join: the left frame has no column :nope; its columns are :fruit :units
 

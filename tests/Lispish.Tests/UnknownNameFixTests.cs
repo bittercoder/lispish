@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 [TestClass(DisableParallelization = true)]
 public sealed class UnknownNameFixTests
 {
-    private const string Frames = "(require lispish.frames :as f)\n(define s (f/columns :a (list 1 2) :b (list 3 4)))\n";
+    private const string Frames = "(require lispish.frames :as f)\n(def s (f/columns :a (list 1 2) :b (list 3 4)))\n";
     private const string Flow = "(flow g (a (flow/source (list 1))) (b (flow/map println) :in a) (c (flow/sink (chan 1)) :in b))\n";
 
     private static async Task<string> Fixed(string source)
@@ -21,8 +21,8 @@ public sealed class UnknownNameFixTests
 
     [Theory]
     [InlineData("(ch/map inc :paralel 2 (to-chan (list 1)))", "(ch/map inc :parallel 2 (to-chan (list 1)))")]
-    [InlineData("(define t (ch/mult (to-chan (list 1))))\n(ch/tap t :bufer 1)", "(define t (ch/mult (to-chan (list 1))))\n(ch/tap t :buffer 1)")]
-    [InlineData("(ch/pub (lambda (x) x) :port #(:a) (to-chan (list 1)))", "(ch/pub (lambda (x) x) :ports #(:a) (to-chan (list 1)))")]
+    [InlineData("(def t (ch/mult (to-chan (list 1))))\n(ch/tap t :bufer 1)", "(def t (ch/mult (to-chan (list 1))))\n(ch/tap t :buffer 1)")]
+    [InlineData("(ch/pub (fn [x] x) :port [:a] (to-chan (list 1)))", "(ch/pub (fn [x] x) :ports [:a] (to-chan (list 1)))")]
     [InlineData("(onto-chan! (chan) (list 1) :keep-opn)", "(onto-chan! (chan) (list 1) :keep-open)")]
     [InlineData("(await (supervisor :one-for-one (list) :max-restart 1))", "(await (supervisor :one-for-one (list) :max-restarts 1))")]
     [InlineData("(defstage st :knd :stage)", "(defstage st :kind :stage)")]

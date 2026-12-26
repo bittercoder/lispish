@@ -1,8 +1,8 @@
 error: Type mismatch
   ┌─ type-names-pid.lsp:1:4
   │
-1 │ (+ (spawn (async-lambda () 1)) 1)
-  │    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a Process
+1 │ (+ (spawn (fn-async [] 1)) 1)
+  │    ^^^^^^^^^^^^^^^^^^^^^^^ this is a Process
 
 The + function expects arguments of this type:
 

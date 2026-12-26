@@ -31,9 +31,9 @@ public class DotNetChainMethodTests
         Assert.Equal(Eval(expected), Eval(dotted));
 
     [Theory]
-    [InlineData("(define s \"abc\") s.ToUpper.Length", "3")]
-    [InlineData("(define s \"abc\") s.Trim.ToUpper.Length", "3")]
-    [InlineData("(define s \"a b\") s.Split.Length", "2")]
+    [InlineData("(def s \"abc\") s.ToUpper.Length", "3")]
+    [InlineData("(def s \"abc\") s.Trim.ToUpper.Length", "3")]
+    [InlineData("(def s \"a b\") s.Split.Length", "2")]
     public void AnInstanceMethodThatTakesNothingChainsLikeAProperty(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
@@ -54,10 +54,10 @@ public class DotNetChainMethodTests
     [InlineData("(?System.Math.Acos.CompareTo 1.0)", "(.CompareTo (System.Math.Acos <d>) 1.0)")]
     [InlineData("(System.Math.Acos.CompareTo.ToString 1.0)", "(.ToString (.CompareTo (System.Math.Acos <d>)) 1.0)")]
     [InlineData("(System.Math.Acos.ToString.Length)", "(.Length (.ToString (System.Math.Acos <d>)))")]
-    [InlineData("(let (s \"abc\") (s.Substring.Length))", "(.Length (s.Substring <startIndex>))")]
-    [InlineData("(let (s \"abc\") s?.Substring.Length)", "(.Length (s?.Substring <startIndex>))")]
-    [InlineData("(let (s \"abc\") (s.Trim.Substring.ToUpper 1))", "(.ToUpper (s.Trim.Substring <startIndex>) 1)")]
-    [InlineData("(let (s \"abc\") (s.PadLeft.Length 5))", "(.Length (s.PadLeft <totalWidth>) 5)")]
+    [InlineData("(let [s \"abc\"] (s.Substring.Length))", "(.Length (s.Substring <startIndex>))")]
+    [InlineData("(let [s \"abc\"] s?.Substring.Length)", "(.Length (s?.Substring <startIndex>))")]
+    [InlineData("(let [s \"abc\"] (s.Trim.Substring.ToUpper 1))", "(.ToUpper (s.Trim.Substring <startIndex>) 1)")]
+    [InlineData("(let [s \"abc\"] (s.PadLeft.Length 5))", "(.Length (s.PadLeft <totalWidth>) 5)")]
     public void TheErrorShowsTheCallThatWasMeant(string source, string example) =>
         Assert.Contains(example, Fails(source).Explained.Text);
 
@@ -76,17 +76,17 @@ public class DotNetChainMethodTests
     [Fact]
     public void AnUnknownMemberOfWhatIsNotAMethodIsStillAnUnknownMember() =>
         Assert.Equal("System.String has no public instance member named NoSuch",
-            Assert.Throws<EvalException>(() => Eval("(let (s \"abc\") s.NoSuch.Length)")).Detail);
+            Assert.Throws<EvalException>(() => Eval("(let [s \"abc\"] s.NoSuch.Length)")).Detail);
 
     [Fact]
     public void APropertyOrFieldIsNeverBlamed() =>
-        Assert.Equal("1", Eval("(let (s \"abc\") s.Length.ToString.Length)"));
+        Assert.Equal("1", Eval("(let [s \"abc\"] s.Length.ToString.Length)"));
 
     // A method that needs arguments, read as a value with nothing after it, is not part of a chain, but is as wrong.
     [Theory]
-    [InlineData("(let (s \"abc\") s.Substring)", "s.Substring", "(s.Substring <startIndex>)")]
-    [InlineData("(let (s \"abc\") s?.PadLeft)", "s?.PadLeft", "(s?.PadLeft <totalWidth>)")]
-    [InlineData("(let (s \"abc\") (list s.Substring))", "s.Substring", "(s.Substring <startIndex>)")]
+    [InlineData("(let [s \"abc\"] s.Substring)", "s.Substring", "(s.Substring <startIndex>)")]
+    [InlineData("(let [s \"abc\"] s?.PadLeft)", "s?.PadLeft", "(s?.PadLeft <totalWidth>)")]
+    [InlineData("(let [s \"abc\"] (list s.Substring))", "s.Substring", "(s.Substring <startIndex>)")]
     public void AMethodThatNeedsArgumentsReadAsAValueSaysItHasToBeCalled(string source, string called, string example)
     {
         var (detail, explained) = Fails(source);

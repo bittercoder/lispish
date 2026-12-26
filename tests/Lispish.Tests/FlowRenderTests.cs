@@ -14,11 +14,11 @@ public class FlowRenderTests
         """;
 
     internal const string Prelude = """
-        (define (add graph id descriptor & refs)
+        (defn add [graph id descriptor & refs]
           (flow/append-node graph id (flow/node descriptor refs {:id id})))
-        (define (fn1 x) x)
+        (defn fn1 [x] x)
 
-        (define linear
+        (def linear
           (-> (flow/graph 'orders-etl)
               (add 'orders-queue (flow/source (list 1)))
               (add 'parse-order (flow/map fn1 :parallel 4) 'orders-queue)
@@ -26,37 +26,37 @@ public class FlowRenderTests
               (add 'batch (flow/batch 100) 'valid?)
               (add 'save-batch (flow/each fn1) 'batch)))
 
-        (define triage
+        (def triage
           (-> (flow/graph 'triage :defaults {:buffer 64 :on-error :skip})
               (add 'tickets (flow/source fn1))
-              (add 'route (flow/split fn1 :ports #(:urgent :normal :spam)) 'tickets)
-              (add 'enrich (flow/map fn1 :parallel 4) '#(route :normal))
-              (add 'all (flow/merge) '#(route :urgent) '(enrich :buffer 10 :slide))
+              (add 'route (flow/split fn1 :ports [:urgent :normal :spam]) 'tickets)
+              (add 'enrich (flow/map fn1 :parallel 4) '[route :normal])
+              (add 'all (flow/merge) '[route :urgent] '(enrich :buffer 10 :slide))
               (add 'store (flow/sink fn1) 'all)
-              (add 'drop-spam (flow/each fn1) '#(route :spam))))
+              (add 'drop-spam (flow/each fn1) '[route :spam])))
 
-        (define enrichment
+        (def enrichment
           (-> (flow/graph 'enrichment :inputs {:in 'lookup} :outputs {:out 'normalise})
               (add 'lookup (flow/map fn1 :parallel 8))
               (add 'normalise (flow/map fn1) 'lookup)))
 
-        (define outer
+        (def outer
           (-> (flow/graph 'outer)
               (add 'tickets (flow/source fn1))
               (add 'enrich (flow/subflow enrichment) 'tickets)
               (add 'store (flow/sink fn1) 'enrich)))
 
-        (define running
+        (def running
           {:name 'orders-etl :status :running :at 0 :graph linear
-           :nodes {'orders-queue {:state :running :workers #(1 1) :in 0 :out 12}
-                   'parse-order {:state :running :workers #(2 4) :in 12 :out 10}
-                   'valid? {:state :blocked-on-put :workers #(1 1) :in 10 :out 6}
-                   'batch {:state :blocked-on-take :workers #(1 1) :in 6 :out 0}
-                   'save-batch {:state :done :workers #(0 1) :in 0 :out 0}}
-           :edges #({:from 'orders-queue :port nil :to 'parse-order :depth 16 :cap 16}
-                    {:from 'parse-order :port nil :to 'valid? :depth 3 :cap 16}
-                    {:from 'valid? :port nil :to 'batch :depth 0 :cap nil}
-                    {:from 'batch :port nil :to 'save-batch :depth 0 :cap 16})})
+           :nodes {'orders-queue {:state :running :workers [1 1] :in 0 :out 12}
+                   'parse-order {:state :running :workers [2 4] :in 12 :out 10}
+                   'valid? {:state :blocked-on-put :workers [1 1] :in 10 :out 6}
+                   'batch {:state :blocked-on-take :workers [1 1] :in 6 :out 0}
+                   'save-batch {:state :done :workers [0 1] :in 0 :out 0}}
+           :edges [{:from 'orders-queue :port nil :to 'parse-order :depth 16 :cap 16}
+                   {:from 'parse-order :port nil :to 'valid? :depth 3 :cap 16}
+                   {:from 'valid? :port nil :to 'batch :depth 0 :cap nil}
+                   {:from 'batch :port nil :to 'save-batch :depth 0 :cap 16}]})
         """;
 
     private static string Eval(string source)
@@ -78,7 +78,7 @@ public class FlowRenderTests
             Eval("(flow/->ascii linear)"));
 
     private const string Documented = """
-        (define documented
+        (def documented
           (-> (flow/graph 'd)
               (flow/append-node 'src (flow/node (flow/source (list 1)) '() {:id 'src :doc "Where the numbers come from. Not the other place."}))
               (flow/append-node 'out (flow/node (flow/sink fn1) '(src) {:id 'out}))))
@@ -193,8 +193,8 @@ public class FlowRenderTests
     public void AnEdgeWithAPortAndABufferJoinsThemWithAComma() =>
         Assert.Contains("n_route -->|normal, drop 5| n_enrich", Eval("""
             (flow/->mermaid (-> (flow/graph 'g)
-                                (add 'route (flow/split fn1 :ports #(:normal)))
-                                (add 'enrich (flow/map fn1) '(#(route :normal) :buffer 5 :drop))))
+                                (add 'route (flow/split fn1 :ports [:normal]))
+                                (add 'enrich (flow/map fn1) '([route :normal] :buffer 5 :drop))))
             """));
 
     [Fact]
@@ -264,7 +264,7 @@ public class FlowRenderTests
     [Fact]
     public void ANodeThatTheSnapshotDoesNotMentionIsIdle() =>
         Assert.Contains("n_a([\"<b>a</b><br/><i>source</i>\"]):::idle", Eval("""
-            (flow/->mermaid {:status :created :graph (add (flow/graph 'g) 'a (flow/source fn1)) :nodes {} :edges #()})
+            (flow/->mermaid {:status :created :graph (add (flow/graph 'g) 'a (flow/source fn1)) :nodes {} :edges []})
             """));
 
     [Fact]
@@ -273,7 +273,7 @@ public class FlowRenderTests
             (flow/->mermaid {:status :running
                              :graph (-> (flow/graph 'g) (add 'a (flow/source fn1)) (add 'b (flow/map fn1) '(a :buffer 4 :slide)))
                              :nodes {}
-                             :edges #({:from 'a :port nil :to 'b :depth 2 :cap 4})})
+                             :edges [{:from 'a :port nil :to 'b :depth 2 :cap 4}]})
             """));
 
     [Fact]
@@ -309,7 +309,7 @@ public class FlowRenderTests
                                       (add 'b (flow/each fn1) '(a :buffer 4 :slide))
                                       (add 'c (flow/each fn1) 'a))
                            :nodes {'a {:state :idle :in 0 :out 0} 'b {:state :idle :in 0 :out 0}}
-                           :edges #({:from 'a :port nil :to 'b :depth 2 :cap 4})})
+                           :edges [{:from 'a :port nil :to 'b :depth 2 :cap 4}]})
             """));
 
     // ---- ids, escaping
@@ -331,9 +331,9 @@ public class FlowRenderTests
     [Fact]
     public void SanitisedIdsThatCollideGetASuffix() =>
         Assert.Equal("n_a_b n_a_b_2 n_a_b_3", Eval("""
-            (let (g (-> (flow/graph 'g) (add 'a-b (flow/source fn1)) (add 'a_b (flow/source fn1)) (add 'a.b (flow/source fn1)))
-                  ids (flow/mermaid-ids g))
-              (join " " (map (lambda (id) (get ids id)) (get g :order))))
+            (let [g (-> (flow/graph 'g) (add 'a-b (flow/source fn1)) (add 'a_b (flow/source fn1)) (add 'a.b (flow/source fn1)))
+                  ids (flow/mermaid-ids g)]
+              (join " " (map (fn [id] (get ids id)) (get g :order))))
             """));
 
     [Fact]
@@ -360,8 +360,8 @@ public class FlowRenderTests
     public void MermaidEdgeLabelsAreEscaped() =>
         Assert.Contains("n_p -->|\"a#124;b\"| n_c", Eval("""
             (flow/->mermaid (-> (flow/graph 'g)
-                                (add 'p (flow/split fn1 :ports #(:a|b)))
-                                (add 'c (flow/each fn1) '#(p :a|b))))
+                                (add 'p (flow/split fn1 :ports [:a|b]))
+                                (add 'c (flow/each fn1) '[p :a|b])))
             """));
 
     // ---- subflows
@@ -408,7 +408,7 @@ public class FlowRenderTests
     [Fact]
     public void ASnapshotColoursInnerNodesByTheirFullIds() =>
         Assert.Contains("n_enrich__lookup[\"<b>lookup</b><br/><i>map x8</i>\"]:::running", Eval("""
-            (flow/->mermaid {:status :running :graph outer :edges #()
+            (flow/->mermaid {:status :running :graph outer :edges []
                              :nodes {'enrich/lookup {:state :running :in 1 :out 0}}})
             """));
 
@@ -416,7 +416,7 @@ public class FlowRenderTests
     public void ASnapshotOccupancyOnAnEdgeIntoASubflowIsKeyedByTheInnerNode() =>
         Assert.Contains("n_tickets -->|3/16| n_enrich__lookup", Eval("""
             (flow/->mermaid {:status :running :graph outer :nodes {}
-                             :edges #({:from 'tickets :port nil :to 'enrich/lookup :depth 3 :cap 16})})
+                             :edges [{:from 'tickets :port nil :to 'enrich/lookup :depth 3 :cap 16}]})
             """));
 
     [Fact]
@@ -446,10 +446,10 @@ public class FlowRenderTests
     [Fact]
     public void RegisteringTheSameDisplayAgainDoesNotRepeatIt() =>
         Assert.Equal("1", Eval("""
-            (let (f (lambda (x) {"text/plain" "y"}))
+            (let [f (fn [x] {"text/plain" "y"})]
               (register-display! string? f)
               (register-display! string? f)
-              (str (count (filter (lambda (h) (equals (second h) f)) (deref %display-hooks)))))
+              (str (count (filter (fn [h] (equals (second h) f)) (deref %display-hooks)))))
             """));
 
     // ---- degenerate and large graphs, determinism
@@ -465,8 +465,8 @@ public class FlowRenderTests
     [Fact]
     public void TheOrderOfTheNodesMapDoesNotMatter() =>
         Assert.Equal("true", Eval("""
-            (let (shuffled (assoc triage :nodes (reduce (lambda (m id) (assoc m id (get (get triage :nodes) id)))
-                                                        {} (reverse (get triage :order)))))
+            (let [shuffled (assoc triage :nodes (reduce (fn [m id] (assoc m id (get (get triage :nodes) id)))
+                                                        {} (reverse (get triage :order))))]
               (and (= (flow/->ascii triage) (flow/->ascii shuffled))
                    (= (flow/->mermaid triage) (flow/->mermaid shuffled))
                    (= (flow/->dot triage) (flow/->dot shuffled))
@@ -476,15 +476,15 @@ public class FlowRenderTests
     [Fact]
     public void AGraphOfFortyNodesRendersInAllThreeForms() =>
         Assert.Equal("true", Eval("""
-            (let (g (reduce (lambda (g i)
+            (let [g (reduce (fn [g i]
                               (add g (symbol (str "n" i)) (flow/map fn1) (symbol (str "n" (- i 1)))))
                             (add (flow/graph 'big) 'n0 (flow/source fn1))
                             (range 1 40))
                   g (add g 'end (flow/sink fn1) 'n39)
-                  fan (reduce (lambda (g i) (add g (symbol (str "m" i)) (flow/each fn1) 'src))
+                  fan (reduce (fn [g i] (add g (symbol (str "m" i)) (flow/each fn1) 'src))
                               (add (flow/graph 'fan) 'src (flow/mult))
                               (range 0 39))
-                  fan (add fan 'extra (flow/each fn1) 'src))
+                  fan (add fan 'extra (flow/each fn1) 'src)]
               (and (= 41 (count (get g :order)))
                    (= 41 (count (.Split (flow/->ascii g) " --> ")))
                    (= 87 (count (.Split (flow/->mermaid g) "\n")))

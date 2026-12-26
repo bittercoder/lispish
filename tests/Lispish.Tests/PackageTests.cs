@@ -191,7 +191,7 @@ public sealed class Feed : IDisposable
     public (int Code, string Log, string Errors) Run(string source)
     {
         var name = $"{Guid.NewGuid():N}.lsp";
-        _folder.Write(name, "(define (say x) (.Append log x))\n" + source);
+        _folder.Write(name, "(defn say [x] (.Append log x))\n" + source);
         Packages.TestCache.Value = Cache;
         try
         {

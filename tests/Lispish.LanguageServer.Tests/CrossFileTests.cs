@@ -4,12 +4,12 @@ namespace Lispish.LanguageServer.Tests;
 
 public class CrossFileTests
 {
-    private const string Module = "(module acme.strings (export shout))\n(define (excite s) s)\n(define (shout s) (excite s))\n";
+    private const string Module = "(module acme.strings (export shout))\n(defn excite [s] s)\n(defn shout [s] (excite s))\n";
     private const string User = "(require acme.strings :as s :refer (shout))\n(s/shout \"a\")\n(shout \"b\")\n";
     private const string Renamer = "(require \"mod.lsp\" :refer (shout) :rename ((shout yell)))\n(yell 1)\n";
 
     private static TempWorkspace Files() =>
-        new(("mod.lsp", Module), ("user.lsp", User), ("renamer.lsp", Renamer), ("lib/other.lsp", "(define (shout x) x)"));
+        new(("mod.lsp", Module), ("user.lsp", User), ("renamer.lsp", Renamer), ("lib/other.lsp", "(defn shout [x] x)"));
 
     private static TestClient Start(TempWorkspace ws, params string[] open)
     {
@@ -37,7 +37,7 @@ public class CrossFileTests
         using var ws = Files();
         using var client = Start(ws, file);
         var response = client.Request("textDocument/definition", At(ws, file, line, character));
-        Assert.Equal("mod.lsp:2:9", Where(ws, response["result"]!));
+        Assert.Equal("mod.lsp:2:6", Where(ws, response["result"]!));
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class CrossFileTests
         using var ws = Files();
         using var client = Start(ws, "renamer.lsp");
         var response = client.Request("textDocument/definition", At(ws, "renamer.lsp", 1, 2));
-        Assert.Equal("mod.lsp:2:9", Where(ws, response["result"]!));
+        Assert.Equal("mod.lsp:2:6", Where(ws, response["result"]!));
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class CrossFileTests
     [Fact]
     public void ABuiltInModuleIsNotTakenFromAFile()
     {
-        using var ws = new TempWorkspace(("lispish/frames.lsp", "(define (columns x) x)\n"),
+        using var ws = new TempWorkspace(("lispish/frames.lsp", "(defn columns [x] x)\n"),
             ("user.lsp", "(require lispish.frames :as f)\n(f/columns 1)\n"));
         using var client = Start(ws, "user.lsp");
         Assert.Null(client.Request("textDocument/definition", At(ws, "user.lsp", 1, 4))["result"]);
@@ -71,9 +71,9 @@ public class CrossFileTests
     {
         using var ws = Files();
         using var client = Start(ws, "user.lsp");
-        client.Open(ws.UriOf("mod.lsp"), "\n\n\n(module acme.strings (export shout))\n(define (shout s) s)\n");
+        client.Open(ws.UriOf("mod.lsp"), "\n\n\n(module acme.strings (export shout))\n(defn shout [s] s)\n");
         var response = client.Request("textDocument/definition", At(ws, "user.lsp", 2, 2));
-        Assert.Equal("mod.lsp:4:9", Where(ws, response["result"]!));
+        Assert.Equal("mod.lsp:4:6", Where(ws, response["result"]!));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class CrossFileTests
         var p = At(ws, "user.lsp", 2, 2);
         p["context"] = new JsonObject { ["includeDeclaration"] = true };
         var found = client.Request("textDocument/references", p)["result"]!.AsArray().Select(l => Where(ws, l!)).Order().ToArray();
-        Assert.Equal(new[] { "mod.lsp:0:29", "mod.lsp:2:9", "renamer.lsp:0:27", "renamer.lsp:0:44", "renamer.lsp:0:50", "renamer.lsp:1:1",
+        Assert.Equal(new[] { "mod.lsp:0:29", "mod.lsp:2:6", "renamer.lsp:0:27", "renamer.lsp:0:44", "renamer.lsp:0:50", "renamer.lsp:1:1",
             "user.lsp:0:36", "user.lsp:1:3", "user.lsp:2:1" }.Order(), found);
     }
 
@@ -93,11 +93,11 @@ public class CrossFileTests
     {
         using var ws = Files();
         using var client = Start(ws, "mod.lsp");
-        var p = At(ws, "mod.lsp", 2, 10);
+        var p = At(ws, "mod.lsp", 2, 7);
         p["context"] = new JsonObject { ["includeDeclaration"] = false };
         var found = client.Request("textDocument/references", p)["result"]!.AsArray().Select(l => Where(ws, l!)).ToArray();
         Assert.Contains("user.lsp:1:3", found);
-        Assert.DoesNotContain("mod.lsp:2:9", found);
+        Assert.DoesNotContain("mod.lsp:2:6", found);
         Assert.DoesNotContain(found, f => f.StartsWith("other.lsp"));
     }
 
@@ -133,8 +133,8 @@ public class CrossFileTests
     {
         using var ws = Files();
         using var client = Start(ws, "mod.lsp");
-        var result = Applied(ws, Rename(client, At(ws, "mod.lsp", 2, 10), "yell-loud"));
-        Assert.Equal("(module acme.strings (export yell-loud))\n(define (excite s) s)\n(define (yell-loud s) (excite s))\n", result["mod.lsp"]);
+        var result = Applied(ws, Rename(client, At(ws, "mod.lsp", 2, 7), "yell-loud"));
+        Assert.Equal("(module acme.strings (export yell-loud))\n(defn excite [s] s)\n(defn yell-loud [s] (excite s))\n", result["mod.lsp"]);
         Assert.Equal("(require acme.strings :as s :refer (yell-loud))\n(s/yell-loud \"a\")\n(yell-loud \"b\")\n", result["user.lsp"]);
         Assert.Equal("(require \"mod.lsp\" :refer (yell-loud) :rename ((yell-loud yell)))\n(yell 1)\n", result["renamer.lsp"]);
         Assert.False(result.ContainsKey("other.lsp"));
@@ -159,7 +159,7 @@ public class CrossFileTests
         using var ws = Files();
         using var client = Start(ws, "mod.lsp");
         client.Open(ws.UriOf("user.lsp"), "\n(require acme.strings :refer (shout))\n(shout 1)\n");
-        var response = Rename(client, At(ws, "mod.lsp", 2, 10), "bellow");
+        var response = Rename(client, At(ws, "mod.lsp", 2, 7), "bellow");
         var changes = response["result"]!["changes"]!.AsObject();
         var edits = changes[ws.UriOf("user.lsp")]!.AsArray();
         Assert.Equal([1, 2], edits.Select(e => (int)e!["range"]!["start"]!["line"]!).Order());
@@ -169,9 +169,9 @@ public class CrossFileTests
     public void RenameRefusesAClashInAnImporter()
     {
         using var ws = new TempWorkspace(("mod.lsp", Module),
-            ("user.lsp", "(require acme.strings :refer (shout))\n(define (bellow) 1)\n(shout 1)\n"));
+            ("user.lsp", "(require acme.strings :refer (shout))\n(defn bellow [] 1)\n(shout 1)\n"));
         using var client = Start(ws, "mod.lsp");
-        var response = Rename(client, At(ws, "mod.lsp", 2, 10), "bellow");
+        var response = Rename(client, At(ws, "mod.lsp", 2, 7), "bellow");
         Assert.NotNull(response["error"]);
     }
 
@@ -189,7 +189,7 @@ public class CrossFileTests
     {
         using var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", User), ("broken.lsp", "(require acme.strings :refer (shout)\n(shout"));
         using var client = Start(ws, "mod.lsp");
-        var result = Applied(ws, Rename(client, At(ws, "mod.lsp", 2, 10), "bellow"));
+        var result = Applied(ws, Rename(client, At(ws, "mod.lsp", 2, 7), "bellow"));
         Assert.True(result.ContainsKey("user.lsp"));
         Assert.False(result.ContainsKey("broken.lsp"));
     }
@@ -197,7 +197,7 @@ public class CrossFileTests
 
 public class CrossFileHoverAndCompletionTests
 {
-    private const string Module = "(module acme.strings (export shout yell))\n(define (excite s) s)\n(define (shout s) (excite s))\n(define (yell s) s)\n";
+    private const string Module = "(module acme.strings (export shout yell))\n(defn excite [s] s)\n(defn shout [s] (excite s))\n(defn yell [s] s)\n";
 
     private static (TempWorkspace Ws, TestClient Client) Start(string user)
     {
@@ -226,7 +226,7 @@ public class CrossFileHoverAndCompletionTests
         using (ws) using (client)
         {
             var text = (string?)client.Request("textDocument/hover", At(ws, line, character))["result"]?["contents"]?["value"];
-            Assert.Contains("(define (shout s)", text);
+            Assert.Contains("(defn shout [s]", text);
             Assert.Contains("acme.strings", text);
         }
     }
@@ -270,7 +270,7 @@ public class CrossFileHoverAndCompletionTests
 
 public class BareRequireTests
 {
-    private const string Module = "(module acme.strings (export shout))\n(define (shout s) s)\n";
+    private const string Module = "(module acme.strings (export shout))\n(defn shout [s] s)\n";
     private const string User = "(require acme.strings)\n(shout 1)\n";
 
     private static (TempWorkspace Ws, TestClient Client) Start()
@@ -322,7 +322,7 @@ public class BareRequireTests
         var (ws, client) = Start();
         using (ws) using (client)
         {
-            Assert.Contains("(define (shout s)", (string?)client.Request("textDocument/hover", At(ws))["result"]?["contents"]?["value"]);
+            Assert.Contains("(defn shout [s]", (string?)client.Request("textDocument/hover", At(ws))["result"]?["contents"]?["value"]);
             var def = client.Request("textDocument/definition", At(ws))["result"]!;
             Assert.EndsWith("mod.lsp", (string)def["uri"]!);
         }
@@ -331,7 +331,7 @@ public class BareRequireTests
 
 public class RenamedImportTests
 {
-    private const string Module = "(module acme.strings (export foo))\n(define (foo s) s)\n";
+    private const string Module = "(module acme.strings (export foo))\n(defn foo [s] s)\n";
     private const string User = "(require acme.strings :refer (foo) :rename ((foo barbaz)))\n(foo 1)\n(barbaz 2)\n";
 
     private static JsonObject At(TempWorkspace ws, int line, int character) => new()

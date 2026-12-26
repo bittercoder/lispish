@@ -53,7 +53,7 @@ or join. If `f/where` keeps every row, it returns the same frame.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit ["apple" "fig"] :units [3 8] :note ["ripe" "dry"]))
+(def sales (f/columns :fruit ["apple" "fig"] :units [3 8] :note ["ripe" "dry"]))
 
 (-> sales
     (f/select :fruit :units)   ; shares both arrays

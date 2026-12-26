@@ -3,7 +3,7 @@
 `$` builds a string from a template with expressions in braces, like `$"..."` in C#.
 
 ```lisp
-(define who "Ann")
+(def who "Ann")
 ($ "Hello {who}")
 ;=> "Hello Ann"
 ($ "{who} has {(+ 1 2)} new")

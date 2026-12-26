@@ -57,7 +57,7 @@ internal static class Ws
 
 public class NestedRequireTests
 {
-    private const string Mod = "(module acme.strings (export foo))\n(define (foo s) s)\n";
+    private const string Mod = "(module acme.strings (export foo))\n(defn foo [s] s)\n";
 
     [Theory]
     [InlineData("(when true (require acme.strings :refer (foo)))\n(foo 1)\n")]
@@ -68,13 +68,13 @@ public class NestedRequireTests
         using var ws = new TempWorkspace(("mod.lsp", Mod), ("user.lsp", user));
         using var client = Ws.Start(ws, "user.lsp");
         var line = user.Split('\n').Length - 2;
-        Assert.Equal("mod.lsp:1:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "user.lsp", line, 2))["result"]!));
+        Assert.Equal("mod.lsp:1:6", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "user.lsp", line, 2))["result"]!));
     }
 
     [Fact]
     public void ARequireInsideAFunctionBodyIsScopedToIt()
     {
-        const string user = "(define (f) (require acme.strings :refer (foo)) (foo 1))\n(foo 2)\n";
+        const string user = "(defn f [] (require acme.strings :refer (foo)) (foo 1))\n(foo 2)\n";
         using var ws = new TempWorkspace(("mod.lsp", Mod), ("user.lsp", user));
         using var client = Ws.Start(ws, "user.lsp");
         Assert.Null(client.Request("textDocument/definition", Ws.At(ws, "user.lsp", 1, 2))["result"]);
@@ -86,14 +86,14 @@ public class NestedRequireTests
         const string user = "(when true (require acme.strings :refer (foo)))\n(foo 1)\n";
         using var ws = new TempWorkspace(("mod.lsp", Mod), ("user.lsp", user));
         using var client = Ws.Start(ws, "mod.lsp", "user.lsp");
-        var result = Ws.Rename(client, ws, "mod.lsp", 1, 10, "bar");
+        var result = Ws.Rename(client, ws, "mod.lsp", 1, 7, "bar");
         Assert.Equal("(when true (require acme.strings :refer (bar)))\n(bar 1)\n", result["user.lsp"]);
     }
 }
 
 public class ReExportTests
 {
-    private const string Base = "(module a.base (export foo))\n(define (foo s) s)\n";
+    private const string Base = "(module a.base (export foo))\n(defn foo [s] s)\n";
     private const string Mid = "(module a.mid (export foo))\n(require a.base :refer (foo))\n";
     private const string User = "(require a.mid :refer (foo))\n(foo 1)\n";
     private const string Aliased = "(require a.mid :as m)\n(m/foo 1)\n";
@@ -109,7 +109,7 @@ public class ReExportTests
     {
         using var ws = Files();
         using var client = Ws.Start(ws, file);
-        Assert.Equal("base.lsp:1:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, file, line, character))["result"]!));
+        Assert.Equal("base.lsp:1:6", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, file, line, character))["result"]!));
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class ReExportTests
     {
         using var ws = Files();
         using var client = Ws.Start(ws, "user.lsp");
-        Assert.Contains("(define (foo s)", (string?)client.Request("textDocument/hover", Ws.At(ws, "user.lsp", 1, 2))["result"]?["contents"]?["value"]);
+        Assert.Contains("(defn foo [s]", (string?)client.Request("textDocument/hover", Ws.At(ws, "user.lsp", 1, 2))["result"]?["contents"]?["value"]);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class ReExportTests
     {
         using var ws = Files();
         using var client = Ws.Start(ws, "base.lsp", "mid.lsp", "user.lsp", "aliased.lsp");
-        var found = Ws.Refs(client, ws, "base.lsp", 1, 10);
+        var found = Ws.Refs(client, ws, "base.lsp", 1, 7);
         Assert.Contains("user.lsp:1:1", found);
         Assert.Contains("aliased.lsp:1:3", found);
         Assert.Contains("mid.lsp:0:22", found); // the export list
@@ -139,7 +139,7 @@ public class ReExportTests
         using var ws = Files();
         using var client = Ws.Start(ws, "base.lsp", "mid.lsp", "user.lsp", "aliased.lsp");
         var result = Ws.Rename(client, ws, "user.lsp", 1, 2, "bar");
-        Assert.Equal("(module a.base (export bar))\n(define (bar s) s)\n", result["base.lsp"]);
+        Assert.Equal("(module a.base (export bar))\n(defn bar [s] s)\n", result["base.lsp"]);
         Assert.Equal("(module a.mid (export bar))\n(require a.base :refer (bar))\n", result["mid.lsp"]);
         Assert.Equal("(require a.mid :refer (bar))\n(bar 1)\n", result["user.lsp"]);
         Assert.Equal("(require a.mid :as m)\n(m/bar 1)\n", result["aliased.lsp"]);
@@ -151,8 +151,8 @@ public class ReExportTests
         const string mid = "(module a.mid (export bar))\n(require a.base :refer (foo) :rename ((foo bar)))\n";
         using var ws = new TempWorkspace(("base.lsp", Base), ("mid.lsp", mid), ("user.lsp", "(require a.mid :refer (bar))\n(bar 1)\n"));
         using var client = Ws.Start(ws, "base.lsp", "mid.lsp", "user.lsp");
-        Assert.Equal("base.lsp:1:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "user.lsp", 1, 2))["result"]!));
-        var result = Ws.Rename(client, ws, "base.lsp", 1, 10, "baz");
+        Assert.Equal("base.lsp:1:6", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "user.lsp", 1, 2))["result"]!));
+        var result = Ws.Rename(client, ws, "base.lsp", 1, 7, "baz");
         Assert.Equal("(module a.mid (export bar))\n(require a.base :refer (baz) :rename ((baz bar)))\n", result["mid.lsp"]);
         Assert.False(result.ContainsKey("user.lsp"));
     }
@@ -182,7 +182,7 @@ public class ReExportTests
 
 public class LoadTests
 {
-    private const string Util = "(define (helper s) s)\n";
+    private const string Util = "(defn helper [s] s)\n";
     private const string Main = "(load \"util.lsp\")\n(helper 1)\n";
 
     [Fact]
@@ -190,8 +190,8 @@ public class LoadTests
     {
         using var ws = new TempWorkspace(("util.lsp", Util), ("main.lsp", Main));
         using var client = Ws.Start(ws, "main.lsp");
-        Assert.Equal("util.lsp:0:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
-        Assert.Contains("(define (helper s)", (string?)client.Request("textDocument/hover", Ws.At(ws, "main.lsp", 1, 2))["result"]?["contents"]?["value"]);
+        Assert.Equal("util.lsp:0:6", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
+        Assert.Contains("(defn helper [s]", (string?)client.Request("textDocument/hover", Ws.At(ws, "main.lsp", 1, 2))["result"]?["contents"]?["value"]);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public class LoadTests
     {
         using var ws = new TempWorkspace(("lib/util.lsp", Util), ("main.lsp", "(when true (load \"lib/util.lsp\"))\n(helper 1)\n"));
         using var client = Ws.Start(ws, "main.lsp");
-        Assert.Equal("util.lsp:0:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
+        Assert.Equal("util.lsp:0:6", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public class LoadTests
     {
         using var ws = new TempWorkspace(("base.lsp", Util), ("util.lsp", "(load \"base.lsp\")\n"), ("main.lsp", Main));
         using var client = Ws.Start(ws, "main.lsp");
-        Assert.Equal("base.lsp:0:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
+        Assert.Equal("base.lsp:0:6", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
     }
 
     [Fact]
@@ -225,14 +225,14 @@ public class LoadTests
         using var client = Ws.Start(ws, "util.lsp", "main.lsp");
         Assert.Contains("main.lsp:1:1", Ws.Refs(client, ws, "util.lsp", 0, 10));
         var result = Ws.Rename(client, ws, "main.lsp", 1, 2, "aid");
-        Assert.Equal("(define (aid s) s)\n", result["util.lsp"]);
+        Assert.Equal("(defn aid [s] s)\n", result["util.lsp"]);
         Assert.Equal("(load \"util.lsp\")\n(aid 1)\n", result["main.lsp"]);
     }
 
     [Fact]
     public void ALoadedModuleIsNotFollowed()
     {
-        using var ws = new TempWorkspace(("util.lsp", "(module u (export helper))\n(define (helper s) s)\n"), ("main.lsp", Main));
+        using var ws = new TempWorkspace(("util.lsp", "(module u (export helper))\n(defn helper [s] s)\n"), ("main.lsp", Main));
         using var client = Ws.Start(ws, "main.lsp");
         Assert.Null(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]);
     }
@@ -267,15 +267,15 @@ public class LoadTests
     public void ALoadWhoseFileIsComputedTurnsTheCheckOff()
     {
         using var ws = new TempWorkspace(("util.lsp", Util));
-        Assert.Empty(Undefined(ws, "main.lsp", "(define f \"util.lsp\")\n(load f)\n(nowhere 2)\n"));
+        Assert.Empty(Undefined(ws, "main.lsp", "(def f \"util.lsp\")\n(load f)\n(nowhere 2)\n"));
         Assert.Empty(Undefined(ws, "main.lsp", "(load \"missing.lsp\")\n(nowhere 2)\n"));
-        Assert.Empty(Undefined(ws, "main.lsp", "(define (go) (load \"util.lsp\"))\n(nowhere 2)\n"));
+        Assert.Empty(Undefined(ws, "main.lsp", "(defn go [] (load \"util.lsp\"))\n(nowhere 2)\n"));
     }
 
     [Fact]
     public void ALoadInEachBranchOfAConditionalKnowsTheNamesOfBothAndNeverFlagsEither()
     {
-        using var ws = new TempWorkspace(("win.lsp", "(define (win-helper) 1)"), ("unix.lsp", "(define (unix-helper) 2)"));
+        using var ws = new TempWorkspace(("win.lsp", "(defn win-helper [] 1)"), ("unix.lsp", "(defn unix-helper [] 2)"));
         var found = Undefined(ws, "main.lsp",
             "(if true (load \"win.lsp\") (load \"unix.lsp\"))\n(win-helper)\n(unix-helper)\n(nowhere 2)\n");
         Assert.Equal(["'nowhere' is not defined"], found);
@@ -284,7 +284,7 @@ public class LoadTests
 
 public class RenamedImportLocalTests
 {
-    private const string Mod = "(module acme.strings (export foo))\n(define (foo s) s)\n";
+    private const string Mod = "(module acme.strings (export foo))\n(defn foo [s] s)\n";
     private const string User = "(require acme.strings :refer (foo) :rename ((foo barbaz)))\n(foo 1)\n(barbaz 2)\n(barbaz 3)\n";
 
     private static TempWorkspace Files() => new(("mod.lsp", Mod), ("user.lsp", User), ("other.lsp", "(require acme.strings :refer (foo))\n(foo 1)\n"));
@@ -314,10 +314,10 @@ public class RenamedImportLocalTests
     {
         using var ws = Files();
         using var client = Ws.Start(ws, "mod.lsp", "user.lsp", "other.lsp");
-        var found = Ws.Refs(client, ws, "mod.lsp", 1, 10);
+        var found = Ws.Refs(client, ws, "mod.lsp", 1, 7);
         Assert.Contains("user.lsp:2:1", found);
         Assert.Contains("user.lsp:3:1", found);
-        var result = Ws.Rename(client, ws, "mod.lsp", 1, 10, "bar");
+        var result = Ws.Rename(client, ws, "mod.lsp", 1, 7, "bar");
         Assert.Equal("(require acme.strings :refer (bar) :rename ((bar barbaz)))\n(foo 1)\n(barbaz 2)\n(barbaz 3)\n", result["user.lsp"]);
     }
 

@@ -43,8 +43,8 @@ public class OnTypeFormattingTests
     [InlineData("(define (f x)\n|", "(define (f x)\n  ")]
     [InlineData("(define (f x)\n    |", "(define (f x)\n  ")] // the editor's guess is replaced
     [InlineData("(foo a\n|", "(foo a\n     ")] // arguments line up under the first
-    [InlineData("(define x 1)\n|", "(define x 1)\n")]
-    [InlineData("(define (f x)\n  (if x\n|", "(define (f x)\n  (if x\n      ")]
+    [InlineData("(def x 1)\n|", "(def x 1)\n")]
+    [InlineData("(defn f [x]\n  (if x\n|", "(defn f [x]\n  (if x\n      ")]
     [InlineData("(defn f [x]\n|", "(defn f [x]\n  ")]
     [InlineData("(let [x 1\n|", "(let [x 1\n      ")]
     [InlineData("(let [x 1]\n|", "(let [x 1]\n  ")]
@@ -66,11 +66,11 @@ public class OnTypeFormattingTests
 
     [Fact]
     public void ClosingTheOutermostBracketFormatsTheForm() =>
-        Assert.Equal("(define (f x)\n  (+ x 1))", Type("(define (f x)\n      (+ x 1))|", ")"));
+        Assert.Equal("(defn f [x]\n  (+ x 1))", Type("(defn f [x]\n      (+ x 1))|", ")"));
 
     [Fact]
     public void ClosingAnInnerBracketChangesNothing() =>
-        Assert.Equal("(define (f x)\n      (+ x 1)", Type("(define (f x)\n      (+ x 1)|", ")"));
+        Assert.Equal("(defn f [x]\n      (+ x 1)", Type("(defn f [x]\n      (+ x 1)|", ")"));
 
     [Fact]
     public void ClosingAFormOnALineWithAnotherLeavesTheOtherAlone() =>

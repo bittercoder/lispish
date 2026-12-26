@@ -24,7 +24,7 @@ public class DiagnosticsTests
     {
         using var client = new TestClient();
         client.Initialize();
-        client.Open(Uri, "(define x 1)\n(+ 1 2");
+        client.Open(Uri, "(def x 1)\n(+ 1 2");
         var diagnostic = Assert.Single(Diagnostics(client.Notification("textDocument/publishDiagnostics")));
         Assert.Equal(1, (int?)diagnostic!["severity"]);
         Assert.Equal("lispish", (string?)diagnostic["source"]);

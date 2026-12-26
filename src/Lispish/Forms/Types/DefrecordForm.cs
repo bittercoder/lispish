@@ -11,7 +11,7 @@ internal sealed class DefrecordForm() : DefinitionForm("defrecord")
         Example = "(defrecord book [title author])",
         WrittenParts = ["name", "field", "fields"],
         Fits = static f => f.Length == 3 && f[1] is Symbol && f[2] is List or VectorValue,
-        Parts = [FormPart.Defines("name", DefinitionKind.Record), FormPart.Data("list of fields")]
+        Parts = [FormPart.Defines("name", DefinitionKind.Record), FormPart.Data("vector of fields")]
     };
 
     protected override SExprBase Define(Evaluator evaluator, List form, Environment env) =>

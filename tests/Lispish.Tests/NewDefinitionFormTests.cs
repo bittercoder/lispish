@@ -19,7 +19,7 @@ public class NewDefinitionFormTests
     [Theory]
     [InlineData("(def x 2) x", "2")]
     [InlineData("(def x 2)", "x")]
-    [InlineData("(define (f) (def y 3) y) (f)", "3")]
+    [InlineData("(defn f [] (def y 3) y) (f)", "3")]
     [InlineData("(def f (fn [a] a)) (f 1)", "1")]
     public void DefBindsAName(string code, string result) => Assert.Equal(result, Eval(code));
 
@@ -34,9 +34,9 @@ public class NewDefinitionFormTests
     public void FnMakesAFunction(string code, string result) => Assert.Equal(result, Eval(code));
 
     [Theory]
-    [InlineData("(define (f fn) (fn 1)) (f inc)", "2")]
-    [InlineData("(let (def inc) (def 1))", "2")]
-    [InlineData("(define (defn x) x) (defn 1)", "1")]
+    [InlineData("(defn f [fn] (fn 1)) (f inc)", "2")]
+    [InlineData("(let [def inc] (def 1))", "2")]
+    [InlineData("(defn defn [x] x) (defn 1)", "1")]
     public void TheNewNamesCanStillBeUsedForSomethingElse(string code, string result) => Assert.Equal(result, Eval(code));
 
     [Fact]
@@ -61,7 +61,7 @@ public class NewDefinitionFormTests
     [InlineData("(defn f [a &key (b 2)] (+ a b)) (f 1 :b 3)", "4")]
     [InlineData("(defn f [] \"just this\") (f)", "\"just this\"")]
     [InlineData("(defn count-down [n] (if (> n 0) (count-down (dec n)) n)) (count-down 100000)", "0")]
-    [InlineData("(define (f) (defn g [] 1) (g)) (f)", "1")]
+    [InlineData("(defn f [] (defn g [] 1) (g)) (f)", "1")]
     [InlineData("(defn-async f [a] a) (.Result (f 5))", "5")]
     [InlineData("(defn-async f \"doc\" [a] (await (System.Threading.Tasks.Task:FromResult a))) (.Result (f 5))", "5")]
     public void DefnDefinesAFunction(string code, string result) => Assert.Equal(result, Eval(code));
@@ -70,7 +70,7 @@ public class NewDefinitionFormTests
     [InlineData("(defn f \"Adds.\" [a] a)")]
     [InlineData("(defn f [a] \"Adds.\" a)")]
     [InlineData("(defn-async f \"Adds.\" [a] a)")]
-    [InlineData("(define f (fn [a] \"Adds.\" a))")]
+    [InlineData("(def f (fn [a] \"Adds.\" a))")]
     public void TheDocstringIsKept(string code)
     {
         using var evaluator = new Evaluator();
@@ -82,7 +82,7 @@ public class NewDefinitionFormTests
     [Theory]
     [InlineData("(defn (f a) a)", "defn expects (defn name [parameter...] body...)")]
     [InlineData("(defn f a)", "defn expects (defn name [parameter...] body...)")]
-    [InlineData("(defn f [a])", "defn expects (defn name [parameter...] body...)")]
+    [InlineData("(defn f [a])", "defn: f has no body")]
     public void AMisshapenDefnSaysHowItIsWritten(string code, string message)
     {
         using var evaluator = new Evaluator();

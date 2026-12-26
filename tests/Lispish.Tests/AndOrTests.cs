@@ -29,7 +29,7 @@ public class AndOrTests
     public void GivesTheDecidingValue(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("(define (f n) (and true (if (= n 0) 'done (f (- n 1))))) (f 10000)")]
-    [InlineData("(define (f n) (or (= n 0) (f (- n 1)))) (f 10000)")]
+    [InlineData("(defn f [n] (and true (if (= n 0) 'done (f (- n 1))))) (f 10000)")]
+    [InlineData("(defn f [n] (or (= n 0) (f (- n 1)))) (f 10000)")]
     public void TheLastExpressionIsInTailPosition(string source) => Eval(source, maxDepth: 1);
 }

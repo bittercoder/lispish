@@ -1,8 +1,8 @@
 error: Call failed
-  ┌─ server-not-registered.lsp:1:30
+  ┌─ server-not-registered.lsp:1:29
   │
-1 │ (define-async (ask) (println (await (call :counter :get))))
-  │                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this call failed
+1 │ (defn-async ask [] (println (await (call :counter :get))))
+  │                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this call failed
 
 call: no server is registered as :counter
 

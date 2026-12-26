@@ -1,3 +1,3 @@
-(defrecord book (title pages))
-(define b (book "Dune" 412))
+(defrecord book [title pages])
+(def b (book "Dune" 412))
 (book-titel b)

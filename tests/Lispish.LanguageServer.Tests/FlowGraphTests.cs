@@ -78,9 +78,9 @@ public class FlowGraphTests
         var form = One("""
             (pipeline numbers-out
               (list 1 2 3)
-              (ch/map (lambda (x) (* x 2)))
-              (ch/map (lambda (x) (+ x 1)) :id bump)
-              (ch/map (lambda (x) (- x 1)))
+              (ch/map (fn [x] (* x 2)))
+              (ch/map (fn [x] (+ x 1)) :id bump)
+              (ch/map (fn [x] (- x 1)))
               (ch/sink println))
             """);
         Assert.Equal(["source", "map", "bump", "map-2", "println"], Ids(form));
@@ -115,12 +115,12 @@ public class FlowGraphTests
         string[] docs =
         [
             Triage,
-            "(pipeline p (list 1) (ch/map inc) (ch/map inc) (ch/map (lambda (x) x) :id inc-2) (ch/map inc) (ch/sink println))",
+            "(pipeline p (list 1) (ch/map inc) (ch/map inc) (ch/map (fn [x] x) :id inc-2) (ch/map inc) (ch/sink println))",
             "(pipeline p src (ch/map str) (ch/filter even?) (ch/batch 3) (ch/distinct) (ch/each println))",
             "(flow mixed (numbers (flow/source (list 1 2 3))) (route (flow/split kind-of :ports [:big :small]) :in numbers) (pipeline :in [route :big] (ch/map inc) (ch/each println)) (little (flow/sink println) :in [route :small]))"
         ];
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define (classify x) x) (define (kind-of x) x) (define src (list 1)) (define pages (list 1))");
+        evaluator.EvalAll("(defn classify [x] x) (defn kind-of [x] x) (def src (list 1)) (def pages (list 1))");
         foreach (var doc in docs)
         {
             var form = One(doc);
@@ -134,14 +134,14 @@ public class FlowGraphTests
     {
         using var evaluator = new Evaluator();
         string Eval(string code) => ((StringValue)evaluator.EvalAll(code)).Value;
-        var ops = Eval("(join \" \" (sort (lambda (a b) (< (System.String:CompareOrdinal a b) 0)) (map (lambda (e) (.Substring (str (get e :op)) 1)) (vals (flow/stages)))))");
+        var ops = Eval("(join \" \" (sort (fn [a b] (< (System.String:CompareOrdinal a b) 0)) (map (fn [e] (.Substring (str (get e :op)) 1)) (vals (flow/stages)))))");
         Assert.Equal(ops, string.Join(" ", Flows.StageTable.Keys.Order(StringComparer.Ordinal)));
         foreach (var (op, (kind, args, fnArg)) in Flows.StageTable)
         {
             Assert.Equal(kind, Eval($"(.Substring (str (get (flow/stage :{op}) :kind)) 1)"));
             Assert.Equal(args.ToString(), Eval($"(str (count (get (flow/stage :{op}) :args)))"));
             var names = Eval($"(join \" \" (map str (get (flow/stage :{op}) :args)))").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var fn = Eval($"(let (e (flow/stage :{op})) (if (get e :fn-arg) (str (get e :fn-arg)) \"\"))");
+            var fn = Eval($"(let [e (flow/stage :{op})] (if (get e :fn-arg) (str (get e :fn-arg)) \"\"))");
             Assert.Equal(fnArg, fn == "" ? -1 : Array.IndexOf(names, fn));
         }
     }
@@ -217,7 +217,7 @@ public class FlowGraphTests
     public void TheErrorsAreTheOnesTheRealMacroRaises()
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define xs (list 1))");
+        evaluator.EvalAll("(def xs (list 1))");
         foreach (var doc in new[]
                  {
                      "(flow f (a (flow/source xs)) (b (flow/map inc) :in aa) (c (flow/sink println) :in b))",
@@ -248,7 +248,7 @@ public class FlowGraphTests
             "(flow g (a (flow/source xs)) (b (flow/map inc :label \"Add one\") :in a) (c (flow/sink println) :in b))"
         ];
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define (classify x) x) (define (kind-of x) x) (define xs (list 1)) (define pages (list 1)) (define (fetch-links p) p) (define (keep? x) x)");
+        evaluator.EvalAll("(defn classify [x] x) (defn kind-of [x] x) (def xs (list 1)) (def pages (list 1)) (defn fetch-links [p] p) (defn keep? [x] x)");
         foreach (var doc in docs)
         {
             var expected = ((Lispish.StringValue)evaluator.EvalAll($"(flow/->mermaid {doc.Trim()})")).Value;
@@ -272,7 +272,7 @@ public class FlowGraphTests
     [Fact]
     public void FlowGraphGivesTheNodesEdgesAndMermaidOfTheFormAtAPosition()
     {
-        using var client = Open("(define x 1)\n" + Triage);
+        using var client = Open("(def x 1)\n" + Triage);
         var graph = GraphAt(client, 4, 4);
         Assert.Equal("triage", (string?)graph["name"]);
         Assert.Equal(1, (int?)graph["range"]!["start"]!["line"]);
@@ -292,7 +292,7 @@ public class FlowGraphTests
     [Fact]
     public void FlowGraphByFormIndexAndWithNoFormAtThePosition()
     {
-        using var client = Open("(define x 1)\n(flow a (s (flow/source xs)) (k (flow/sink println) :in s))\n(flow b (s (flow/source xs)) (k (flow/sink println) :in s))");
+        using var client = Open("(def x 1)\n(flow a (s (flow/source xs)) (k (flow/sink println) :in s))\n(flow b (s (flow/source xs)) (k (flow/sink println) :in s))");
         var second = client.Request("lispish/flowGraph", new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["index"] = 1 })["result"]!;
         Assert.Equal("b", (string?)second["name"]);
         Assert.Null(GraphAt(client, 0, 3));
@@ -323,7 +323,7 @@ public class FlowGraphTests
     [Fact]
     public void NodeIdsAreNotReportedAsUndefinedNames()
     {
-        using var client = Open("(define (classify x) x)\n" + Triage);
+        using var client = Open("(defn classify [x] x)\n" + Triage);
         var diagnostics = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray();
         Assert.DoesNotContain(diagnostics, d => (string?)d!["code"] == "undefined-symbol");
     }
@@ -331,7 +331,7 @@ public class FlowGraphTests
     [Fact]
     public void CodeLensesOfferToShowTheGraph()
     {
-        using var client = Open("(define x 1)\n" + Triage);
+        using var client = Open("(def x 1)\n" + Triage);
         var lenses = client.Request("textDocument/codeLens", new JsonObject { ["textDocument"] = TestClient.Uri(Uri) })["result"]!.AsArray();
         var show = Assert.Single(lenses, l => (string?)l!["command"]?["command"] == "lispish.showFlowGraph")!;
         Assert.Equal("Show graph", (string?)show["command"]!["title"]);
@@ -378,7 +378,7 @@ public class FlowGraphTests
     [Fact]
     public void NavigationInsideAPipelineStepIsNotTakenByTheFlow()
     {
-        using var client = Open("(define (parse x) x)\n(pipeline p xs (ch/map parse) (ch/sink println))");
+        using var client = Open("(defn parse [x] x)\n(pipeline p xs (ch/map parse) (ch/sink println))");
         var definition = client.Request("textDocument/definition",
             new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(1, 23) })["result"]!;
         Assert.Equal(0, (int?)definition["range"]!["start"]!["line"]);

@@ -4,8 +4,8 @@
 and loops. They're ordinary forms rather than syntax inside a string, so you can nest them.
 
 ```lisp
-(define name "Ann")
-(define total 1234.5)
+(def name "Ann")
+(def total 1234.5)
 
 (fstr name " owes " (:fmt "N2" total))
 ;=> "Ann owes 1,234.50"
@@ -32,7 +32,7 @@ Anything else is shown as `str` shows it. A list that starts with any other keyw
 Nest directives to line up columns.
 
 ```lisp
-(define stock (list (list "tea" 4) (list "coffee" 12)))
+(def stock (list (list "tea" 4) (list "coffee" 12)))
 
 (System.Console:WriteLine
   (fstr (:each (row stock :sep "\n")

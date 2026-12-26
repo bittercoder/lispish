@@ -17,7 +17,7 @@ public class HighlightTests
     [Fact]
     public void HighlightsEveryUseOfALocalNameAndMarksTheDeclarationAsAWrite()
     {
-        var at = new ReferencesTests.Marked("(define (f §^x) (+ §x (let (x 1) x)))");
+        var at = new ReferencesTests.Marked("(defn f [§^x] (+ §x (let [x 1] x)))");
         using var client = Open(at);
         var result = client.Request("textDocument/documentHighlight", ReferencesTests.Params(at))["result"]!.AsArray();
         Assert.Equal(at.Expected, result.Select(h => $"{(int)h!["range"]!["start"]!["line"]!}:{(int)h["range"]!["start"]!["character"]!}"));
@@ -27,7 +27,7 @@ public class HighlightTests
     [Fact]
     public void HighlightsAGlobalWhereverItIsWritten()
     {
-        var at = new ReferencesTests.Marked("(define (§square x) x)\n(§^square 2)");
+        var at = new ReferencesTests.Marked("(defn §square [x] x)\n(§^square 2)");
         using var client = Open(at);
         var result = client.Request("textDocument/documentHighlight", ReferencesTests.Params(at))["result"]!.AsArray();
         Assert.Equal(2, result.Count);

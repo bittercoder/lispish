@@ -8,7 +8,7 @@ namespace Lispish.Tests;
 /// </summary>
 public class TailCallTests
 {
-    private const string CountDown = "(define (count-down n) (if (= n 0) 'done (count-down (- n 1))))";
+    private const string CountDown = "(defn count-down [n] (if (= n 0) 'done (count-down (- n 1))))";
 
     private static string Eval(int maxDepth, string source)
     {
@@ -24,28 +24,28 @@ public class TailCallTests
 
     [Theory]
     // in the "then" branch
-    [InlineData("(define (f n) (if (> n 0) (f (- n 1)) n)) (f 10000)", "0")]
+    [InlineData("(defn f [n] (if (> n 0) (f (- n 1)) n)) (f 10000)", "0")]
     // accumulating a result
-    [InlineData("(define (sum n total) (if (= n 0) total (sum (- n 1) (+ total n)))) (sum 100000 0)", "5000050000")]
+    [InlineData("(defn sum [n total] (if (= n 0) total (sum (- n 1) (+ total n)))) (sum 100000 0)", "5000050000")]
     // the last of several body expressions
-    [InlineData("(define (f n) (define m (- n 1)) (if (< m 0) 'done (f m))) (f 10000)", "done")]
-    [InlineData("(define (f n) 'ignored (if (= n 0) 'done (f (- n 1)))) (f 10000)", "done")]
+    [InlineData("(defn f [n] (def m (- n 1)) (if (< m 0) 'done (f m))) (f 10000)", "done")]
+    [InlineData("(defn f [n] 'ignored (if (= n 0) 'done (f (- n 1)))) (f 10000)", "done")]
     // nested ifs
-    [InlineData("(define (f n) (if (> n 0) (if true (f (- n 1)) 'no) 'done)) (f 10000)", "done")]
+    [InlineData("(defn f [n] (if (> n 0) (if true (f (- n 1)) 'no) 'done)) (f 10000)", "done")]
     // mutual recursion
-    [InlineData("(define (ev? n) (if (= n 0) true (od? (- n 1)))) (define (od? n) (if (= n 0) false (ev? (- n 1)))) (ev? 100001)", "false")]
+    [InlineData("(defn ev? [n] (if (= n 0) true (od? (- n 1)))) (defn od? [n] (if (= n 0) false (ev? (- n 1)))) (ev? 100001)", "false")]
     // calling a function received as an argument
-    [InlineData("(define (f self n) (if (= n 0) 'done (self self (- n 1)))) (f f 10000)", "done")]
+    [InlineData("(defn f [self n] (if (= n 0) 'done (self self (- n 1)))) (f f 10000)", "done")]
     // an immediately applied lambda in tail position
-    [InlineData("(define (f n) (if (= n 0) 'done ((lambda (m) (f m)) (- n 1)))) (f 10000)", "done")]
+    [InlineData("(defn f [n] (if (= n 0) 'done ((fn [m] (f m)) (- n 1)))) (f 10000)", "done")]
     public void TailCalls_DoNotNest(string source, string expected) => Assert.Equal(expected, Eval(1, source));
 
     [Theory]
-    [InlineData("(define (f n) (+ 1 (f n))) (f 1)")]               // an argument
-    [InlineData("(define (f n) (if (f n) 1 2)) (f 1)")]            // an if test
-    [InlineData("(define (f n) (f n) 'after) (f 1)")]              // not the last body expression
-    [InlineData("(define (f n) (define x (f n)) x) (f 1)")]        // a definition's value
-    [InlineData("(define (f n) ((f n))) (f 1)")]                   // the function being called
+    [InlineData("(defn f [n] (+ 1 (f n))) (f 1)")]               // an argument
+    [InlineData("(defn f [n] (if (f n) 1 2)) (f 1)")]            // an if test
+    [InlineData("(defn f [n] (f n) 'after) (f 1)")]              // not the last body expression
+    [InlineData("(defn f [n] (def x (f n)) x) (f 1)")]        // a definition's value
+    [InlineData("(defn f [n] ((f n))) (f 1)")]                   // the function being called
     public void OtherCalls_StillCountTowardsTheDepthLimit(string source)
     {
         var error = Assert.Throws<EvalException>(() => Eval(50, source));
@@ -55,7 +55,7 @@ public class TailCallTests
     [Fact]
     public void TheDepthLimitIsExact()
     {
-        const string nest = "(define (nest n) (if (= n 1) 'ok (first (list (nest (- n 1))))))";
+        const string nest = "(defn nest [n] (if (= n 1) 'ok (first (list (nest (- n 1))))))";
         Assert.Equal("ok", Eval(5, nest + "(nest 5)"));
         Assert.Throws<EvalException>(() => Eval(5, nest + "(nest 6)"));
     }
@@ -63,20 +63,20 @@ public class TailCallTests
     [Fact]
     public void NestedCallsInsideATailLoop_ReleaseTheirDepth() =>
         Assert.Equal("done", Eval(2,
-            "(define (id x) x) (define (f n) (if (= n 0) 'done (f (id (- n 1))))) (f 10000)"));
+            "(defn id [x] x) (defn f [n] (if (= n 0) 'done (f (id (- n 1))))) (f 10000)"));
 
     [Fact]
     public void EachTailCall_GetsItsOwnScope() =>
         Assert.Equal("(1 2 3)", Eval(10, """
-            (define (make n acc) (if (= n 0) acc (make (- n 1) (cons (lambda () n) acc))))
-            (define (call-all fs) (if (empty? fs) '() (cons ((first fs)) (call-all (rest fs)))))
+            (defn make [n acc] (if (= n 0) acc (make (- n 1) (cons (fn [] n) acc))))
+            (defn call-all [fs] (if (empty? fs) '() (cons ((first fs)) (call-all (rest fs)))))
             (call-all (make 3 '()))
             """));
 
     [Fact]
     public void AWrongArgumentCountInATailCall_ReportsThatCall()
     {
-        var error = Assert.Throws<EvalException>(() => Eval(10, "(define (g x) x)\n(define (f)\n  (g 1 2))\n(f)"));
+        var error = Assert.Throws<EvalException>(() => Eval(10, "(defn g [x] x)\n(defn f []\n  (g 1 2))\n(f)"));
         Assert.Equal(new SourcePosition(3, 3), error.Position);
     }
 }

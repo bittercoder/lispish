@@ -22,7 +22,7 @@ public class JsonErrorTests
     [Fact]
     public void An_error_has_its_message_places_and_fixes()
     {
-        var report = Assert.Single(Reports("(define total 1)\n(+ totl 1)"));
+        var report = Assert.Single(Reports("(def total 1)\n(+ totl 1)"));
 
         Assert.Equal("error", (string?)report["severity"]);
         Assert.Equal("script", (string?)report["source"]);
@@ -48,7 +48,7 @@ public class JsonErrorTests
     [Fact]
     public void What_was_expected_and_given_and_the_calls_are_there()
     {
-        var report = Assert.Single(Reports("(define (add a b) (+ a b))\n(define (f) (add 1))\n(define x (f))"));
+        var report = Assert.Single(Reports("(defn add [a b] (+ a b))\n(defn f [] (add 1))\n(def x (f))"));
 
         Assert.Equal("The function add takes 2 arguments:", (string?)report["expectedIntro"]);
         Assert.Equal("(add a b)", (string?)report["expected"]);
@@ -62,17 +62,17 @@ public class JsonErrorTests
     [Fact]
     public void A_parse_error_has_its_places_in_the_file()
     {
-        var report = Assert.Single(Reports("(define x (+ 1 2)\n"));
+        var report = Assert.Single(Reports("(def x (+ 1 2)\n"));
 
         Assert.EndsWith("main.lsp", (string?)report["labels"]![0]!["file"]);
         var edit = report["fixes"]![0]!["edits"]![0]!;
-        Assert.Equal(("1:18-1:18", ")"), (Place(edit), (string?)edit["newText"]));
+        Assert.Equal(("1:15-1:15", ")"), (Place(edit), (string?)edit["newText"]));
     }
 
     [Fact]
     public void A_crashed_process_is_an_object_too()
     {
-        var report = Assert.Single(Reports("(spawn (lambda () (car 5)))\n(<! (timeout 300))", code: 0));
+        var report = Assert.Single(Reports("(spawn (fn [] (car 5)))\n(<! (timeout 300))", code: 0));
 
         Assert.Equal("process", (string?)report["source"]);
         Assert.StartsWith("#<pid", (string?)report["process"]);
@@ -82,7 +82,7 @@ public class JsonErrorTests
     public void An_error_in_a_callback_that_dotnet_calls_is_an_object_too()
     {
         var report = Assert.Single(Reports(
-            "(define t (new System.Threading.Thread (lambda () (first 5))))\n(.Start t)\n(.Join t)", code: 0));
+            "(def t (new System.Threading.Thread (fn [] (first 5))))\n(.Start t)\n(.Join t)", code: 0));
 
         Assert.Equal("callback", (string?)report["source"]);
         Assert.Equal("Type mismatch", (string?)report["title"]);
@@ -92,8 +92,8 @@ public class JsonErrorTests
     public void A_flow_that_failed_with_nothing_waiting_is_an_object_too()
     {
         var report = Assert.Single(Reports(
-            "(flow f (a (flow/source (list 1))) (b (flow/map (lambda (x) (+ x \"a\"))) :in a)"
-            + " (c (flow/sink (chan 10 :drop)) :in b))\n(define r (flow/start f))\n(<! (timeout 200))", code: 0));
+            "(flow f (a (flow/source (list 1))) (b (flow/map (fn [x] (+ x \"a\"))) :in a)"
+            + " (c (flow/sink (chan 10 :drop)) :in b))\n(def r (flow/start f))\n(<! (timeout 200))", code: 0));
 
         Assert.Equal("error", (string?)report["severity"]);
         Assert.Equal("flow", (string?)report["source"]);

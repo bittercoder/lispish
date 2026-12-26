@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public class FrameTests
 {
     private const string Require = "(require lispish.frames :as f)\n";
-    private const string People = "(define people (f/columns :name [\"ann\" \"bob\"] :age [41 nil]))\n";
+    private const string People = "(def people (f/columns :name [\"ann\" \"bob\"] :age [41 nil]))\n";
 
     private static SExprBase Run(string source)
     {
@@ -93,7 +93,7 @@ public class FrameTests
     [Fact]
     public void FromRecordsKeepsTheOrderOfTheFields()
     {
-        const string records = "(defrecord person (name age))\n(define p (f/from (list (person \"ann\" 41) (person \"bob\" 7))))\n";
+        const string records = "(defrecord person [name age])\n(def p (f/from (list (person \"ann\" 41) (person \"bob\" 7))))\n";
         Assert.Equal("[:name :age]", Eval(records + "(f/column-names p)"));
         Assert.Equal("[41 7]", Eval(records + "(f/column p :age)"));
     }
@@ -101,7 +101,7 @@ public class FrameTests
     [Fact]
     public void FromMapsSortsTheKeysAndFillsWhatIsMissing()
     {
-        const string frame = "(define p (f/from [{:b 1 \"c\" 2} {:a 3}]))\n";
+        const string frame = "(def p (f/from [{:b 1 \"c\" 2} {:a 3}]))\n";
         Assert.Equal("[:a :b :c]", Eval(frame + "(f/column-names p)"));
         Assert.Equal("[nil 3]", Eval(frame + "(f/column p :a)"));
     }
@@ -111,7 +111,7 @@ public class FrameTests
     {
         using var evaluator = new Evaluator();
         var result = evaluator.EvalAll(Require + """
-            (define p (f/from (list (new System.Version 1 2))))
+            (def p (f/from (list (new System.Version 1 2))))
             (vector (f/column-names p) (f/cell p 0 :Minor))
             """);
         Assert.StartsWith("[[:Major :Minor", result.ToSyntax());
@@ -122,7 +122,7 @@ public class FrameTests
     public void FromTakesALinqResultAndTuples()
     {
         Assert.Equal("[:Item1 :Item2]", Eval("(f/column-names (f/from (list (System.ValueTuple:Create 1 \"a\"))))"));
-        Assert.Equal("[2]", Eval("(f/column (f/from (.Where (list (new System.Version 1 2)) (=> v true))) :Minor)"));
+        Assert.Equal("[2]", Eval("(f/column (f/from (.Where (list (new System.Version 1 2)) (fn [v] true))) :Minor)"));
     }
 
     [Fact]
@@ -139,9 +139,9 @@ public class FrameTests
     [InlineData("(get (first people) :name)", "\"ann\"")]
     [InlineData("(count (rest people))", "1")]
     [InlineData("(get (nth 1 people) :name)", "\"bob\"")]
-    [InlineData("(map (lambda (r) (get r :name)) people)", "(\"ann\" \"bob\")")]
-    [InlineData("(map (lambda (r) (get r :age)) (filter (lambda (r) (get r :age)) people))", "(41)")]
-    [InlineData("(reduce (lambda (n r) (inc n)) 0 people)", "2")]
+    [InlineData("(map (fn [r] (get r :name)) people)", "(\"ann\" \"bob\")")]
+    [InlineData("(map (fn [r] (get r :age)) (filter (fn [r] (get r :age)) people))", "(41)")]
+    [InlineData("(reduce (fn [n r] (inc n)) 0 people)", "2")]
     [InlineData("(= people (list {:name \"ann\" :age 41} {:name \"bob\" :age nil}))", "true")]
     public void AFrameIsASequenceOfRowMaps(string source, string expected) => Assert.Equal(expected, Eval(source));
 
@@ -156,12 +156,12 @@ public class FrameTests
     public void SpawnAcceptsAFrame()
     {
         using var evaluator = new Evaluator { SharingCheck = SharingCheck.Strict };
-        evaluator.EvalAll(Require + People + "(spawn (lambda (df) (count df)) people)");
+        evaluator.EvalAll(Require + People + "(spawn (fn [df] (count df)) people)");
     }
 
     [Fact]
     public void AMethodCanBeWrittenForFrames() =>
-        Assert.Equal("2", Eval("(defgeneric height (x))\n(defmethod height ((x frame)) (count x))\n(height people)"));
+        Assert.Equal("2", Eval("(defgeneric height [x])\n(defmethod height [(x frame)] (count x))\n(height people)"));
 
     [Fact]
     public void TheExportsAreCompletedUnderTheAlias()

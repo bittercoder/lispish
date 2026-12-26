@@ -9,9 +9,9 @@ A module is evaluated once, however many times you require it. `:reload true` ev
 at the new definitions. Files that required the old version keep it until they reload too.
 
 ```lisp
-(define (write-version n)
+(defn write-version [n]
   (System.IO.File:WriteAllText "version.lsp"
-    (System.String:Concat "(module demo.version (export number)) (define number " (.ToString n) ")")))
+    (System.String:Concat "(module demo.version (export number)) (def number " (.ToString n) ")")))
 
 (write-version 1)
 (require "version.lsp" :as v)

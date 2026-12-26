@@ -9,7 +9,7 @@ public class DotNetNestedAndArrayTests
     [InlineData("(.ToString System.Environment+SpecialFolder:Desktop)", "\"Desktop\"")]
     public void Nested(string source, string expected) => Assert.Equal(expected, Eval(source));
 
-    private const string Array = "(define a (.Split \"a,b,c\" \",\")) ";
+    private const string Array = "(def a (.Split \"a,b,c\" \",\")) ";
 
     [Theory]
     [InlineData("(.Item a 1)", "\"b\"")]

@@ -8,7 +8,7 @@ public class FrameHintTests
 {
     private const string Source = """
         (require lispish.frames :as f)
-        (define t (f/columns :fruit #("a" "a") :q #("x" "x") :units #(1 2)))
+        (def t (f/columns :fruit ["a" "a"] :q ["x" "x"] :units [1 2]))
 
         """;
 
@@ -26,13 +26,13 @@ public class FrameHintTests
     [InlineData("(f/join t t :on :units :hwo :left)", "Did you mean :how?")]
     [InlineData("(f/pivot-wider t :names-from :q :values-from :units)", ":values-from :units :combine :sum)")]
     [InlineData("(f/append t (f/group-by t :q))", "Summarise it with f/agg")]
-    [InlineData("(define k 5) (f/group-by t k)", "Give a column name, such as :region.")]
-    [InlineData("(f/join (f/columns :units #(\"1\")) t :on :units)", "(f/with t :units (str :units))")]
+    [InlineData("(def k 5) (f/group-by t k)", "Give a column name, such as :region.")]
+    [InlineData("(f/join (f/columns :units [\"1\"]) t :on :units)", "(f/with t :units (str :units))")]
     public void SaysWhatToDo(string source, string hint) => Assert.Contains(hint, FrameErrors.Of(Source + source).Shown);
 
     [Theory]
     [InlineData("(f/join t t :on :units :how :left :how :inner)", "f/join: the option :how is given twice", ":how")]
-    [InlineData("(f/pivot-longer t #(:units :units))", "f/pivot-longer: :units is named twice", ":units")]
+    [InlineData("(f/pivot-longer t [:units :units])", "f/pivot-longer: :units is named twice", ":units")]
     [InlineData("(f/pivot-wider t :names-from :q :values-from :q)", "f/pivot-wider: :names-from and :values-from are both :q", ":q")]
     [InlineData("(f/agg t (count) :n)", "f/agg: expected a name for a column, but was given (count)", "(count)")]
     [InlineData("(f/agg t :x (count :units :fruit))", "count takes one column or expression, or nothing to count the rows, but was given 2", ":fruit")]

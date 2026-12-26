@@ -1,10 +1,11 @@
 # Functions
 
-`(define (name parameter...) body...)` defines a function. It returns the value of the last expression in its body.
+`(defn name [parameter...] body...)` defines a function. Its parameters go in a vector. It returns the value of the last
+expression in its body.
 There's no `return`.
 
 ```lisp
-(define (area width height)
+(defn area [width height]
   (* width height))
 
 (area 3 4)
@@ -22,7 +23,7 @@ To make a function without a name, see [Functions as values](lambdas.md).
 A parameter after `&` collects the remaining arguments into a list.
 
 ```lisp
-(define (report title & items)
+(defn report [title & items]
   (list title items))
 
 (report "Fruit" "apple" "pear")
@@ -37,7 +38,7 @@ Parameters after `&optional` may be left out. A missing one is `nil`, unless you
 default is evaluated at each call that needs it, and it can use the parameters before it.
 
 ```lisp
-(define (greet name &optional (greeting "Hello") punctuation)
+(defn greet [name &optional (greeting "Hello") punctuation]
   (list greeting name punctuation))
 
 (greet "Ada")
@@ -45,7 +46,7 @@ default is evaluated at each call that needs it, and it can use the parameters b
 (greet "Ada" "Hi" "!")
 ;=> ("Hi" "Ada" "!")
 
-(define (span from &optional (to (+ from 10)))
+(defn span [from &optional (to (+ from 10))]
   (list from to))
 
 (span 1)
@@ -57,7 +58,7 @@ default is evaluated at each call that needs it, and it can use the parameters b
 Parameters after `&key` are passed as `:name value` pairs, in any order. They can have defaults too.
 
 ```lisp
-(define (connect host &key (port 80) secure)
+(defn connect [host &key (port 80) secure]
   (list host port secure))
 
 (connect "example.org")
@@ -73,12 +74,14 @@ A keyword given twice, or one without a value, is an error. `&key` can follow `&
 
 ## Docstrings
 
-A string at the start of the body is the function's **docstring**, when more body follows it. `defmacro` and `lambda`
-take one the same way. A lone string, as in `(define (name) "Ann")`, is the return value.
+A string before the parameters is the function's **docstring**. A string at the start of the body is one too, when more
+body follows it. `fn` and `defmacro` take theirs after the parameters. A lone string, as in `(defn name [] "Ann")`, is
+the return value.
 
 ```lisp
-(define (area-of-circle r)
+(defn area-of-circle
   "The area of a circle of radius r.\nIt uses pi from System.Math."
+  [r]
   (* System.Math:PI r r))
 
 (doc area-of-circle)
@@ -101,7 +104,7 @@ offer to complete.
 but the answer is always the same.
 
 ```lisp
-(define answer (constantly 42))
+(def answer (constantly 42))
 
 (answer "any" "arguments")
 ;=> 42
@@ -114,25 +117,25 @@ but the answer is always the same.
 A function sees the names around the place where it was written, and keeps them after that code has finished.
 
 ```lisp
-(define (make-adder n)
-  (lambda (x) (+ x n)))
+(defn make-adder [n]
+  (fn [x] (+ x n)))
 
-(define add-three (make-adder 3))
+(def add-three (make-adder 3))
 (add-three 4)
 ;=> 7
 ```
 
-A `define` inside a function makes a local name.
+A `def` inside a function makes a local name.
 
 A name is looked up when the code runs. A function can use a name that's defined after it, and it sees a global that
 has since been redefined.
 
 ```lisp
-(define (greet) greeting)
-(define greeting "Hello")
+(defn greet [] greeting)
+(def greeting "Hello")
 (greet)
 ;=> "Hello"
-(define greeting "Hi")
+(def greeting "Hi")
 (greet)
 ;=> "Hi"
 ```

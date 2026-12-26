@@ -5,16 +5,16 @@ is a default that the class gets.
 
 ```lisp
 (definterface IShape
-  (Area (this) double)
+  (Area [this] double)
   (property Name string get)
-  (Describe (this) string
+  (Describe [this] string
     (System.String:Concat (.Name this) " of area " (.ToString (.Area this)))))
 
 (defclass Square
   (:implements IShape
-    (Area (this) (* (.Side this) (.Side this))))
+    (Area [this] (* (.Side this) (.Side this))))
   (property Side double)
-  (property Name string (get (this) "square")))
+  (property Name string (get [this] "square")))
 
 (.Describe (new Square 3))
 ;=> "square of area 9"
@@ -30,12 +30,12 @@ An interface can also extend other interfaces, be generic, and have generic meth
 ```lisp no-run
 (definterface IShape<T>
   (:extends System.IDisposable)
-  (Area (this) double)
-  (Scale<U> (this (by U)) T)                        ; generic method
+  (Area [this] double)
+  (Scale<U> [this (by U)] T)                        ; generic method
   (property Name string get set)                    ; get, set and init; get set if none
-  (property Kind string (get (this) "shape"))       ; default property
+  (property Kind string (get [this] "shape"))       ; default property
   (event Changed System.EventHandler)
-  (static Origin () int 0))
+  (static Origin [] int 0))
 ```
 
 An interface can't have [fields](classes.md#properties-and-fields).
@@ -47,13 +47,13 @@ clauses of [`defclass`](classes.md), but no constructors, fields or static metho
 variables around it.
 
 ```lisp
-(define (by-distance-from target)
+(defn by-distance-from [target]
   (reify
     (:implements System.Collections.Generic.IComparer<int>
-      (Compare (this a b)
+      (Compare [this a b]
         (- (System.Math:Abs (- a target)) (System.Math:Abs (- b target)))))))
 
-(define numbers (new System.Collections.Generic.List<int> (list 1 9 4 6)))
+(def numbers (new System.Collections.Generic.List<int> (list 1 9 4 6)))
 (.Sort numbers (by-distance-from 5))
 (System.String:Join " " numbers)
 ;=> "4 6 1 9"
@@ -62,7 +62,7 @@ variables around it.
 If the base class's constructor takes arguments, pass them as `(:args ...)` in the `:extends` clause.
 
 ```lisp
-(define e (reify (:extends System.Exception (:args "boom"))))
+(def e (reify (:extends System.Exception (:args "boom"))))
 (.Message e)
 ;=> "boom"
 ```

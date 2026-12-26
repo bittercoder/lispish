@@ -1,7 +1,7 @@
 error: Wrong number of arguments
   ┌─ macro-arity.lsp:2:1
   │
-1 │ (defmacro twice (x) `(do ,x ,x))
+1 │ (defmacro twice [x] `(do ~x ~x))
   │                 --- twice is defined here
 2 │ (twice)
   │ ^^^^^^^ 0 arguments given

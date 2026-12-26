@@ -1,8 +1,8 @@
 error: Expected rows
-  ┌─ frames-rows-not-rows.lsp:2:15
+  ┌─ frames-rows-not-rows.lsp:2:14
   │
-2 │ (f/rows #(:a) 5)
-  │               ^ this is an Integer
+2 │ (f/rows [:a] 5)
+  │              ^ this is an Integer
 
 f/rows: the rows are a sequence, but were given 5
 

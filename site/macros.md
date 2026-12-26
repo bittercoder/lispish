@@ -10,7 +10,7 @@ Use a macro when a function can't do the job: a form that decides whether, when 
 A function's arguments are all evaluated before it's called. This `my-unless` prints even when it shouldn't.
 
 ```lisp
-(define (my-unless test value)
+(defn my-unless [test value]
   (if test nil value))
 
 (my-unless true (println "too late"))
@@ -20,7 +20,7 @@ A function's arguments are all evaluated before it's called. This `my-unless` pr
 `defmacro` makes a macro. This one returns an `if` form, so the body runs only if the `if` reaches it.
 
 ```lisp
-(defmacro my-unless (test value)
+(defmacro my-unless [test value]
   (list 'if test nil value))
 
 (my-unless true (println "too late"))
@@ -64,11 +64,11 @@ Each call is expanded the first time it runs, and the result is reused. Don't co
 Redefining the macro expands its calls again.
 
 ```lisp
-(defmacro noisy (x)
+(defmacro noisy [x]
   (println "expanding")
   x)
 
-(define (run) (noisy 1))
+(defn run [] (noisy 1))
 
 (run)
 ;out> expanding

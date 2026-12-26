@@ -3,7 +3,7 @@
 A flow is a pipeline written down as data. You can check it, draw it, test it and watch it run.
 
 ```lisp
-(define (shout s) (.ToUpper s))
+(defn shout [s] (.ToUpper s))
 
 (flow greeting
   (names (flow/source (list "ann" "bob")))

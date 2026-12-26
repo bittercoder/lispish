@@ -20,51 +20,51 @@ public sealed class ServerFixture : IAsyncLifetime
     public Lispish.Evaluator Evaluator { get; private set; } = null!;
 
     public const string Program = """
-        (define configured (new System.Collections.Generic.List<System.Boolean>))
-        (configure-services (lambda (services) (.Add configured true)))
+        (def configured (new System.Collections.Generic.List<System.Boolean>))
+        (configure-services (fn [services] (.Add configured true)))
 
-        (define canned (Results:Text "canned"))
-        (defrecord Pin (name points))
+        (def canned (Results:Text "canned"))
+        (defrecord Pin [name points])
 
         (defclass Todo (property Id int) (property Title string) (property Done bool))
         (defclass NewTodo (property Title string))
-        (define todos (new System.Collections.Generic.List<Todo>))
+        (def todos (new System.Collections.Generic.List<Todo>))
         (.Add todos (new Todo 1 "write tests" false))
 
         (defendpoints TodoEndpoints
           (:prefix "/api")
-          (get "/hello/{name}" ((name string)) string
+          (get "/hello/{name}" [(name string)] string
             (System.String:Concat "Hello " name))
-          (get "/todos" () System.Collections.Generic.List<Todo>
+          (get "/todos" [] System.Collections.Generic.List<Todo>
             todos)
-          (get "/todos/{id}" ((id int)) Todo
-            (first (filter (lambda (t) (= (.Id t) id)) todos)))
-          (post "/todos" ((body NewTodo)) Wolverine.Http.CreationResponse
-            (let (todo (new Todo (+ 1 (.Count todos)) (.Title body) false))
+          (get "/todos/{id}" [(id int)] Todo
+            (first (filter (fn [t] (= (.Id t) id)) todos)))
+          (post "/todos" [(body NewTodo)] Wolverine.Http.CreationResponse
+            (let [todo (new Todo (+ 1 (.Count todos)) (.Title body) false)]
               (.Add todos todo)
               (new Wolverine.Http.CreationResponse (System.String:Concat "/api/todos/" (.Id todo)))))
-          (delete "/todos/{id}" ((id int)) void
-            (.RemoveAll todos (lambda (t) (= (.Id t) id))))
-          (get "/search" ((q string) (limit int)) string
+          (delete "/todos/{id}" [(id int)] void
+            (.RemoveAll todos (fn [t] (= (.Id t) id))))
+          (get "/search" [(q string) (limit int)] string
             (System.String:Concat q ":" limit))
-          (get "/agent" ((agent string (:attributes (FromHeader :Name "X-Agent")))) string
+          (get "/agent" [(agent string (:attributes (FromHeader :Name "X-Agent")))] string
             agent)
-          (get "/secret" () string
+          (get "/secret" [] string
             (:attributes (Authorize :Roles "admin"))
             "hidden")
-          (get "/missing" () Microsoft.AspNetCore.Http.IResult
+          (get "/missing" [] Microsoft.AspNetCore.Http.IResult
             (not-found))
-          (get "/half/{n}" ((n int))
+          (get "/half/{n}" [(n int)]
             (if (even? n)
                 (text (.ToString (/ n 2)))
                 (bad-request "the number is odd")))
-          (get "/canned" ()
+          (get "/canned" []
             canned)
-          (get "/data/record" ()
+          (get "/data/record" []
             (ok (Pin "a" (list 1 2))))
-          (get "/data/map" ()
+          (get "/data/map" []
             (ok {:name "a" :tags #{}}))
-          (get "/data/object" () object
+          (get "/data/object" [] object
             (list (Pin "b" nil))))
         """;
 
@@ -176,7 +176,7 @@ public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
     {
         var evaluator = LispishWeb.NewEvaluator();
         var error = Assert.ThrowsAny<Exception>(() =>
-            evaluator.EvalAll("(defendpoints Typo (get \"/x\" () Sting \"hi\"))"));
+            evaluator.EvalAll("(defendpoints Typo (get \"/x\" [] Sting \"hi\"))"));
         Assert.Contains("Sting", error.Message);
         Assert.Contains("not a type", error.Message);
     }
@@ -198,7 +198,7 @@ public class EndpointErrorTests
         using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("""
             (defendpoints FailingEndpoints
-              (get "/fails" () string
+              (get "/fails" [] string
                 (/ "one" 2)))
             """);
         var errors = new StringWriter();
@@ -219,7 +219,7 @@ public class EndpointErrorTests
     {
         using var evaluator = LispishWeb.NewEvaluator();
         var logged = Logged(evaluator);
-        evaluator.EvalAll($"(defendpoints OnceEndpoints (get \"{route}\" () {returns} {body}))");
+        evaluator.EvalAll($"(defendpoints OnceEndpoints (get \"{route}\" [] {returns} {body}))");
         var errors = new StringWriter();
         await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
         using var client = new HttpClient { BaseAddress = server.BaseAddress };
@@ -242,7 +242,7 @@ public class EndpointErrorTests
         using var evaluator = LispishWeb.NewEvaluator();
         var logged = Logged(evaluator);
         evaluator.Define("broken", _ => Evaluator.FromDotNet(new BrokenResult()));
-        evaluator.EvalAll("(defendpoints BrokenEndpoints (get \"/broken\" () (broken)))");
+        evaluator.EvalAll("(defendpoints BrokenEndpoints (get \"/broken\" [] (broken)))");
         var errors = new StringWriter();
         await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
         using var client = new HttpClient { BaseAddress = server.BaseAddress };
@@ -261,7 +261,7 @@ public class EndpointErrorTests
         using var evaluator = LispishWeb.NewEvaluator();
         var logged = Logged(evaluator);
         evaluator.Define("half", _ => Evaluator.FromDotNet(new HalfResult()));
-        evaluator.EvalAll("(defendpoints HalfEndpoints (get \"/half-sent\" () (half)))");
+        evaluator.EvalAll("(defendpoints HalfEndpoints (get \"/half-sent\" [] (half)))");
         var errors = new StringWriter();
         await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
         using var client = new HttpClient { BaseAddress = server.BaseAddress };
@@ -282,7 +282,7 @@ public class EndpointErrorTests
             ((IServiceCollection)((DotNetObject)args[0]).Value).AddSingleton<ILoggerProvider>(provider);
             return NilValue.Instance;
         });
-        evaluator.EvalAll("(configure-services (lambda (services) (record-logs services)))");
+        evaluator.EvalAll("(configure-services (fn [services] (record-logs services)))");
         return provider.Errors;
     }
 
@@ -324,7 +324,7 @@ public class EndpointErrorTests
     public async Task AnIResultEndpointThatGivesNilSaysWhatIsWrong(string route, string returns, string body)
     {
         using var evaluator = LispishWeb.NewEvaluator();
-        evaluator.EvalAll($"(defendpoints NothingEndpoints (get \"{route}\" () {returns} {body}))");
+        evaluator.EvalAll($"(defendpoints NothingEndpoints (get \"{route}\" [] {returns} {body}))");
         var errors = new StringWriter();
         await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
         using var client = new HttpClient { BaseAddress = server.BaseAddress };

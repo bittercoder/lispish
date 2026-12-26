@@ -30,7 +30,7 @@ public class PartWalkTests
 
     [Fact]
     public void ANameBoundAfterItsValueIsGivenWithTheValue() =>
-        Assert.Equal("1:(1:1:Code<x 3:2:Code<y) 2:(f x):Code", Show(Walk("(let (x 1 y 2) (f x))")));
+        Assert.Equal("1:(1:1:Code<x 3:2:Code<y) 2:(f x):Code", Show(Walk("(let [x 1 y 2] (f x))")));
 
     [Fact]
     public void TheWordThatStartsAClauseIsNotOneOfItsItems() =>
@@ -39,14 +39,14 @@ public class PartWalkTests
     [Fact]
     public void AnEmptyListWhereAGroupGoesIsNotOne()
     {
-        var bindings = Items(Walk("(let () 1)"))[0];
+        var bindings = Items(Walk("(let [] 1)"))[0];
         Assert.False(bindings.TryGroup(out _));
     }
 
     [Fact]
     public void WalkingAllocatesNothing()
     {
-        var form = (List)Parser.Parse("(let (x 1 y 2) (+ x y))");
+        var form = (List)Parser.Parse("(let [x 1 y 2] (+ x y))");
         var descriptor = Evaluator.SpecialFormOf("let")!;
         Count(form, descriptor);
         var before = GC.GetAllocatedBytesForCurrentThread();

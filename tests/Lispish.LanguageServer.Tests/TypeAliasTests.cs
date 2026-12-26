@@ -46,13 +46,13 @@ public class TypeAliasTests
         (try 1 (catch §SB e 2) (catch (or §SB System.Exception) e 3) (catch (§SB :Length 0) e 4))
         (mutable-set §SB)
         (mutable-dict (§SB int))
-        (defclass C (:implements §SB (method M (this) §SB nil)) (field f §SB) (property P §SB) (method N (this (a §SB)) §SB a)
-          (static S ((a §SB)) §SB a) (constructor (this (a §SB))))
-        (definterface I (:extends §SB) (N (this (a §SB)) §SB) (property Q §SB get))
-        (reify (:implements §SB (M (this) 1)))
-        (defexception Boom :base §SB (a (b §SB)))
+        (defclass C (:implements §SB (method M [this] §SB nil)) (field f §SB) (property P §SB) (method N [this (a §SB)] §SB a)
+          (static S [(a §SB)] §SB a) (constructor [this (a §SB)]))
+        (definterface I (:extends §SB) (N [this (a §SB)] §SB) (property Q §SB get))
+        (reify (:implements §SB (M [this] 1)))
+        (defexception Boom :base §SB [a (b §SB)])
         (defunion-types U §SB System.String)
-        (define (f x) (match x (§SB s) s (_ nil)))
+        (defn f [x] (match x (§SB s) s (_ nil)))
         """;
 
     [Fact]
@@ -104,10 +104,10 @@ public class TypeAliasTests
     [InlineData("(import System.Math :as M)\nM:PI.ToS^", "ToString")]
     [InlineData("(import System.Math :as M)\nM.PI.ToS^", "ToString")]
     [InlineData("(import (System String))\n(String:^", "Join")]
-    [InlineData("(import System.Text.StringBuilder :as SB)\n(define b (new SB))\n(.App^ b)\nb.App^", "Append")]
-    [InlineData("(import System.Collections.Generic.List<> :as L)\n(define b (new L<int>))\nb.Cou^", "Count")]
+    [InlineData("(import System.Text.StringBuilder :as SB)\n(def b (new SB))\n(.App^ b)\nb.App^", "Append")]
+    [InlineData("(import System.Collections.Generic.List<> :as L)\n(def b (new L<int>))\nb.Cou^", "Count")]
     [InlineData("(import System.Math :as M)\n(import M :as N)\n(N:Ab^", "Abs")]
-    [InlineData("(defclass Thing (static Make () Thing (new Thing)))\n(import Thing :as T)\n(T:^", "Make")]
+    [InlineData("(defclass Thing (static Make [] Thing (new Thing)))\n(import Thing :as T)\n(T:^", "Make")]
     public void Completes(string marked, string offered) => Assert.Contains(offered, Completions(marked));
 
     [Fact]
@@ -220,8 +220,8 @@ public class TypeAliasTests
     }
 
     [Theory]
-    [InlineData("(import System.Math :as M)\n(let (M \"abc\") M.Length)\n(new ^M)")]
-    [InlineData("(import System.Math :as M)\n(define (f M) M.Length)\n(new ^M)")]
+    [InlineData("(import System.Math :as M)\n(let [M \"abc\"] M.Length)\n(new ^M)")]
+    [InlineData("(import System.Math :as M)\n(defn f [M] M.Length)\n(new ^M)")]
     public void RenamingAnAliasLeavesALocalOfTheSameName(string marked)
     {
         var at = new ReferencesTests.Marked(marked);

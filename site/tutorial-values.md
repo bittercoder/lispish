@@ -16,13 +16,14 @@ This tutorial builds a small till for a tea shop. You can edit and run each exam
 
 ## Naming things
 
-`define` gives a value a name. `let` makes names that only last as long as its body.
+`def` gives a value a name. `let` makes names that only last as long as its body. They go in square brackets, each
+with its value.
 
 ```lisp
-(define tea-price 3)
+(def tea-price 3)
 
-(let (cups 2
-      cost (* cups tea-price))
+(let [cups 2
+      cost (* cups tea-price)]
   (str cups " cups cost " cost))
 ;=> "2 cups cost 6"
 ```
@@ -32,7 +33,7 @@ This tutorial builds a small till for a tea shop. You can edit and run each exam
 A *map* holds values under keys. A key that starts with `:` is a *keyword*. `get` looks a key up.
 
 ```lisp
-(define order {:item "tea" :cups 2})
+(def order {:item "tea" :cups 2})
 
 (get order :item)
 ;=> "tea"

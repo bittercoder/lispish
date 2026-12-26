@@ -11,7 +11,7 @@ public class EvaluationAllocationTests
     public async Task ExpandingAMacroInAsyncCode()
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(defmacro one () 1)");
+        evaluator.EvalAll("(defmacro one [] 1)");
         var call = Parser.ParseAll("(one)")[0];
         await evaluator.EvalAsync(call);
 
@@ -24,8 +24,8 @@ public class EvaluationAllocationTests
     {
         using var evaluator = new Evaluator();
 
-        var one = Allocated(evaluator, "(let (a 1) a)");
-        var five = Allocated(evaluator, "(let (a 1 b 1 c 1 d 1 e 1) a)");
+        var one = Allocated(evaluator, "(let [a 1] a)");
+        var five = Allocated(evaluator, "(let [a 1 b 1 c 1 d 1 e 1] a)");
 
         Assert.InRange((five - one) / 4, 0, 184);
     }
@@ -34,7 +34,7 @@ public class EvaluationAllocationTests
     public void CallingAFunction()
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define (f a b c) a)");
+        evaluator.EvalAll("(defn f [a b c] a)");
 
         Assert.InRange(Allocated(evaluator, "(f 1 2 3)"), 0, 456);
     }
@@ -45,7 +45,7 @@ public class EvaluationAllocationTests
     public void UsingAMemberOfAnArray(string code, int most)
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define a (.ToArray (list 1 2)))");
+        evaluator.EvalAll("(def a (.ToArray (list 1 2)))");
 
         Assert.InRange(Allocated(evaluator, code), 0, most);
     }

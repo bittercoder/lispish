@@ -1,1 +1,1 @@
-(add! missing.Changed (lambda () nil))
+(add! missing.Changed (fn [] nil))

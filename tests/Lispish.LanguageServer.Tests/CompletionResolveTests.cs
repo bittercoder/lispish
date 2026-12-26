@@ -20,8 +20,8 @@ public class CompletionResolveTests
     [InlineData("(System.Environment.CurrentDirectory.Le")]
     [InlineData("(?System.Environment.CurrentDirectory.Le")]
     [InlineData("(System.Environment.CurrentDirectory?.Le")]
-    [InlineData("(let (s \"abc\") (?s.Le")]
-    [InlineData("(let (s \"abc\") ($ \"{s?.Le")]
+    [InlineData("(let [s \"abc\"] (?s.Le")]
+    [InlineData("(let [s \"abc\"] ($ \"{s?.Le")]
     public void AChainOfMembersIsCompletedByTheTypeBeforeIt(string text)
     {
         using var client = new TestClient();
@@ -46,8 +46,8 @@ public class CompletionResolveTests
     {
         using var client = new TestClient();
         client.Initialize();
-        client.Open(Uri, "(define (squarer x) x)\n");
-        var item = Assert.Single(Complete(client, "(define (squarer x) x)\n(squa", 1, 5), i => (string?)i!["label"] == "squarer")!;
+        client.Open(Uri, "(defn squarer [x] x)\n");
+        var item = Assert.Single(Complete(client, "(defn squarer [x] x)\n(squa", 1, 5), i => (string?)i!["label"] == "squarer")!;
         Assert.Null(item["documentation"]);
         Assert.NotNull(item["data"]);
     }
@@ -57,13 +57,13 @@ public class CompletionResolveTests
     {
         using var client = new TestClient();
         client.Initialize();
-        client.Open(Uri, "(define (squarer x)\n  (* x x))\n");
-        var items = Complete(client, "(define (squarer x)\n  (* x x))\n(squa", 2, 5);
+        client.Open(Uri, "(defn squarer [x]\n  (* x x))\n");
+        var items = Complete(client, "(defn squarer [x]\n  (* x x))\n(squa", 2, 5);
         var item = Assert.Single(items, i => (string?)i!["label"] == "squarer")!;
         var resolved = client.Request("completionItem/resolve", item.DeepClone())["result"]!;
         Assert.Equal("squarer", (string?)resolved["label"]);
-        Assert.Contains("(define (squarer x)", (string?)resolved["detail"]);
-        Assert.Contains("(define (squarer x)", (string?)resolved["documentation"]!["value"]);
+        Assert.Contains("(defn squarer [x]", (string?)resolved["detail"]);
+        Assert.Contains("(defn squarer [x]", (string?)resolved["documentation"]!["value"]);
         Assert.Equal("markdown", (string?)resolved["documentation"]!["kind"]);
     }
 

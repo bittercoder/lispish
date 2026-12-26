@@ -1,2 +1,2 @@
-(define-async (f) (select))
+(defn-async f [] (select))
 (await (f))

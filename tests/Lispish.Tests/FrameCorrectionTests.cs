@@ -20,8 +20,8 @@ public class FrameCorrectionTests
             {
                 using var evaluator = new Evaluator();
                 var defined = File.ReadLines(Path.Combine(ErrorCase.Folder, name + ".lsp"))
-                    .Where(l => l.StartsWith("(require", StringComparison.Ordinal) || l.StartsWith("(define (", StringComparison.Ordinal)
-                        || l.StartsWith("(define t ", StringComparison.Ordinal) || l.StartsWith("(define s ", StringComparison.Ordinal));
+                    .Where(l => l.StartsWith("(require", StringComparison.Ordinal) || l.StartsWith("(def (", StringComparison.Ordinal)
+                        || l.StartsWith("(def t ", StringComparison.Ordinal) || l.StartsWith("(def s ", StringComparison.Ordinal));
                 evaluator.EvalAll(string.Join('\n', defined) + "\n" + line.Trim());
             }
 

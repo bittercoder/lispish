@@ -5,9 +5,9 @@ namespace Lispish.Tests;
 public class AsyncExpansionErrorTests
 {
     [Theory]
-    [InlineData("(define-async (f) (match (await (chan-take (to-chan (list 1)))) (:a x) x))")]
-    [InlineData("(define-async (f) (let (m (await (chan-take (to-chan (list 1))))) (match m (long a b) a)))")]
-    [InlineData("(define-async (f) (await (chan-take (to-chan (list 1)))) (dolist oops (println 1)))")]
+    [InlineData("(defn-async f [] (match (await (chan-take (to-chan (list 1)))) (:a x) x))")]
+    [InlineData("(defn-async f [] (let [m (await (chan-take (to-chan (list 1))))] (match m (long a b) a)))")]
+    [InlineData("(defn-async f [] (await (chan-take (to-chan (list 1)))) (dolist oops (println 1)))")]
     public async Task The_mistake_is_reported_and_not_the_await(string definition)
     {
         using var evaluator = new Evaluator();

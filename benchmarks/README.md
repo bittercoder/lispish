@@ -75,7 +75,7 @@ Times are medians after the first part of S2. Allocation is shown before it (`95
 
 The second part of S2. A scope is one object of about 100 B. A call's scope is given its function's parameter names and
 the argument array, so it has no arrays of its own, and a lone binding, such as each one `let` makes, is held in two
-fields. Variables are still found by name, walking out through the scopes, so `define` at any depth, macros, the debugger
+fields. Variables are still found by name, walking out through the scopes, so `def` at any depth, macros, the debugger
 and threads see what they did before.
 
 Both builds measured in one session, alternating five times, with the load average going from 9 to 5. Times are the
@@ -99,7 +99,7 @@ cheap to collect.
 
 Not done:
 
-- Finding each variable's place before the code runs. A macro, or a `define` in a branch or a default, can add a name to
+- Finding each variable's place before the code runs. A macro, or a `def` in a branch or a default, can add a name to
   a scope as it runs, so a place found ahead would need a proof or a check at each use.
 - Skipping the walk to reach the language's own names. A trial that skipped it without any check took `loop` from 76 to
   69 ms, and did little for `fib` and `domain`. Doing it safely means knowing that no scope anywhere has bound the name.

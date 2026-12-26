@@ -102,7 +102,7 @@ public class MatchPatternTests
 
     [Fact]
     public void GuardsAreNotRunWhenThePatternFails() =>
-        Assert.Equal("0", Eval("(define hits 0) (match (dot) (circle r) :when (do (define hits 1) true) 1 :else 2) hits"));
+        Assert.Equal("0", Eval("(def hits 0) (match (dot) (circle r) :when (do (def hits 1) true) 1 :else 2) hits"));
 
     [Theory]
     [InlineData("(match \"abc\" (string _ :Length 3) :three :else :other)", ":three")]

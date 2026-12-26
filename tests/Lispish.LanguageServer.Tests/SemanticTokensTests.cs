@@ -66,16 +66,16 @@ public class SemanticTokensTests
     public void ADefinitionsParametersAndUsesAreTold() =>
         Assert.Equal(
             [
-                "0:1:6 keyword", "0:9:3 function+declaration", "0:13:1 parameter+declaration", "0:15:1 parameter+declaration",
-                "0:19:1 function+defaultLibrary", "0:21:1 parameter", "0:23:1 parameter"
+                "0:1:4 keyword", "0:6:3 function+declaration", "0:11:1 parameter+declaration", "0:13:1 parameter+declaration",
+                "0:17:1 function+defaultLibrary", "0:19:1 parameter", "0:21:1 parameter"
             ],
-            Tokens("(define (add a b) (+ a b))"));
+            Tokens("(defn add [a b] (+ a b))"));
 
     [Fact]
     public void LetNamesAreVariables() =>
         Assert.Equal(
             ["0:1:3 keyword", "0:6:1 variable+declaration", "0:8:1 number", "0:11:1 variable"],
-            Tokens("(let (x 1) x)"));
+            Tokens("(let [x 1] x)"));
 
     [Fact]
     public void StringsNumbersKeywordsAndCommentsAreTold() =>
@@ -91,7 +91,7 @@ public class SemanticTokensTests
     public void ADefinedMacroIsAMacroWhereverItIsUsed() =>
         Assert.Equal(
             ["0:1:8 keyword", "0:10:5 macro+declaration", "0:17:1 parameter+declaration", "0:20:1 parameter", "1:1:5 macro", "1:7:1 number"],
-            Tokens("(defmacro twice (f) f)\n(twice 1)"));
+            Tokens("(defmacro twice [f] f)\n(twice 1)"));
 
     [Fact]
     public void ABuiltInMacroAndFunctionAreDefaultLibrary()
@@ -104,13 +104,13 @@ public class SemanticTokensTests
     [Fact]
     public void GlobalVariablesAndTypesAreTold() =>
         Assert.Equal(
-            ["0:1:6 keyword", "0:8:1 variable+declaration", "0:10:1 number", "1:1:3 function", "1:5:1 variable"],
-            Tokens("(define x 1)\n(foo x)"));
+            ["0:1:3 keyword", "0:5:1 variable+declaration", "0:7:1 number", "1:1:3 function", "1:5:1 variable"],
+            Tokens("(def x 1)\n(foo x)"));
 
     [Fact]
     public void ARecordIsAType()
     {
-        var tokens = Tokens("(defrecord point (x y))\n(point 1 2)");
+        var tokens = Tokens("(defrecord point [x y])\n(point 1 2)");
         Assert.Contains("0:11:5 type+declaration", tokens);
         Assert.Contains("1:1:5 type", tokens);
     }
@@ -118,15 +118,15 @@ public class SemanticTokensTests
     [Fact]
     public void ALocalHidesAGlobalOfTheSameName()
     {
-        var tokens = Tokens("(define (f) 1)\n(define (g f) (f 2))");
-        Assert.Contains("1:11:1 parameter+declaration", tokens);
-        Assert.Contains("1:15:1 parameter", tokens);
+        var tokens = Tokens("(defn f [] 1)\n(defn g [f] (f 2))");
+        Assert.Contains("1:9:1 parameter+declaration", tokens);
+        Assert.Contains("1:13:1 parameter", tokens);
     }
 
     [Fact]
     public void AnImportedFunctionIsAFunction()
     {
-        using var ws = new TempWorkspace(("mod.lsp", "(module m (export shout limit))\n(define (shout s) s)\n(define limit 3)\n"));
+        using var ws = new TempWorkspace(("mod.lsp", "(module m (export shout limit))\n(defn shout [s] s)\n(def limit 3)\n"));
         using var client = new TestClient();
         client.Initialize(ws.RootUri);
         var tokens = Tokens("(require m :refer (shout limit))\n(shout limit)", existing: client, uri: ws.UriOf("user.lsp"));

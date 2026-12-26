@@ -5,7 +5,7 @@ public class NativeFormErrorTests
 {
     private const string Written = "for-range is written:\n\n    " +
         "(for-range (name from to) [:by step] [body...] [(until test)] [(then result...)])\n\n" +
-        "For example: (for-range (i 0 10) (print i))";
+        "For example: (for-range [i 0 10] (print i))";
 
     private static EvalException Failing(string source)
     {
@@ -27,16 +27,16 @@ public class NativeFormErrorTests
     [Theory]
     [InlineData("(for-range)", "Missing part", "(for-range)", "(name from to) is missing from for-range")]
     [InlineData("(for-range i 0 3)", "Wrong part", "i", "this is not a list, as (name from to) is")]
-    [InlineData("(for-range (i 0) i)", "Missing part", "(i 0)", "to is missing from the range")]
-    [InlineData("(for-range () i)", "Missing part", "()", "name is missing from the range")]
-    [InlineData("(for-range (i 0 3 4) i)", "Too many parts", "4", "this is one more than the range takes")]
-    [InlineData("(for-range (5 0 3) i)", "Wrong part", "5", "this is not a name")]
-    [InlineData("(for-range (i 0 3) :by)", "Missing part", ":by", "nothing is written after this")]
-    [InlineData("(for-range (i 0 3) :by 1 :by 2)", "Too many parts", ":by", ":by is already given")]
-    [InlineData("(for-range (i 0 3) (then i) (then i))", "Too many parts", "(then i)", "for-range takes one then clause")]
-    [InlineData("(for-range (i 0 3) (then))", "Missing part", "(then)", "result is missing from then")]
-    [InlineData("(for-range (i 0 3) (until))", "Missing part", "(until)", "test is missing from until")]
-    [InlineData("(for-range (i 0 3) (until 1 2))", "Too many parts", "2", "this is one more than until takes")]
+    [InlineData("(for-range [i 0] i)", "Missing part", "[i 0]", "to is missing from the range")]
+    [InlineData("(for-range [] i)", "Missing part", "[]", "name is missing from the range")]
+    [InlineData("(for-range [i 0 3 4] i)", "Too many parts", "4", "this is one more than the range takes")]
+    [InlineData("(for-range [5 0 3] i)", "Wrong part", "5", "this is not a name")]
+    [InlineData("(for-range [i 0 3] :by)", "Missing part", ":by", "nothing is written after this")]
+    [InlineData("(for-range [i 0 3] :by 1 :by 2)", "Too many parts", ":by", ":by is already given")]
+    [InlineData("(for-range [i 0 3] (then i) (then i))", "Too many parts", "(then i)", "for-range takes one then clause")]
+    [InlineData("(for-range [i 0 3] (then))", "Missing part", "(then)", "result is missing from then")]
+    [InlineData("(for-range [i 0 3] (until))", "Missing part", "(until)", "test is missing from until")]
+    [InlineData("(for-range [i 0 3] (until 1 2))", "Too many parts", "2", "this is one more than until takes")]
     public void ItIsReportedAtTheWrongPart(string source, string title, string under, string label)
     {
         var error = Failing(source);
@@ -49,7 +49,7 @@ public class NativeFormErrorTests
     [Fact]
     public void AMisspelledOptionIsSuggested()
     {
-        var error = Failing("(for-range (i 0 3) :byy 2 i)");
+        var error = Failing("(for-range [i 0 3] :byy 2 i)");
         Assert.Equal((":byy", "for-range has no :byy option"), Marked(error));
         Assert.Single(error.Diagnostic.Fixes);
         Assert.Equal("for-range: unknown option :byy (line 1, column 20)", error.Message);
@@ -59,13 +59,13 @@ public class NativeFormErrorTests
     [Fact]
     public void AValueOfTheWrongTypeIsUnderlinedWithWhatTheFormExpects()
     {
-        var error = Failing("(define (f n)\n  (for-range (i 0 n) i))\n(f \"a\")");
+        var error = Failing("(defn f [n]\n  (for-range [i 0 n] i))\n(f \"a\")");
         Assert.Equal(
             """
             error: Type mismatch
               ┌─ input:2:19
               │
-            2 │   (for-range (i 0 n) i))
+            2 │   (for-range [i 0 n] i))
               │                   ^ this is a String
 
             The for-range form expects this argument to be of this type:
@@ -89,7 +89,7 @@ public class NativeFormErrorTests
     [Fact]
     public void TheFormSaysInItsOwnWordsWhatItCannotUse()
     {
-        var error = Failing("(for-range (i 0 3) :by 0 i)");
+        var error = Failing("(for-range [i 0 3] :by 0 i)");
         Assert.Equal(("0", "this is 0"), Marked(error));
         Assert.Equal("for-range: the step cannot be 0 (line 1, column 24)", error.Message);
         Assert.Equal("Give :by a step that moves toward the end, such as 1 or -1.", error.Diagnostic.Hint);
@@ -101,7 +101,7 @@ public class NativeFormErrorTests
         using var evaluator = new Evaluator();
         evaluator.DefineForm(ForRange.Form);
         Assert.Equal("\"for-range: the step cannot be 0\"", evaluator.EvalAll(
-            "(try (for-range (i 0 3) :by 0 i) (catch System.Exception e (.Detail e)))").ToSyntax());
+            "(try (for-range [i 0 3] :by 0 i) (catch System.Exception e (.Detail e)))").ToSyntax());
     }
 }
 
@@ -163,7 +163,7 @@ public class NativeFormMistakeTests
         Assert.Equal("there is a form named if already", Refused(Mine("(if x)", FormPart.Value("x"))));
         Assert.Equal("map is defined already, and a form would hide it", Refused(Mine("(map x)", FormPart.Value("x"))));
         Assert.Equal("mine is defined already, and a form would hide it",
-            Refused(Mine("(mine x)", FormPart.Value("x")), before: "(define mine 1)"));
+            Refused(Mine("(mine x)", FormPart.Value("x")), before: "(def mine 1)"));
         using var evaluator = new Evaluator();
         evaluator.DefineForm(ForRange.Form);
         Assert.Equal("there is a form named for-range already",

@@ -1,2 +1,2 @@
-(define (f) (receive :a 1))
+(defn f [] (receive :a 1))
 (f)

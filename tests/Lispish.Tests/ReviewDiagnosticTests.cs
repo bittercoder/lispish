@@ -12,12 +12,12 @@ public sealed class ReviewDiagnosticTests
         return Assert.Throws<EvalException>(() => own.EvalAll(source));
     }
 
-    private const string Positive = "(define (f x) (check-arg x (> x 0) \"positive\") x)\n";
+    private const string Positive = "(defn f [x] (check-arg x (> x 0) \"positive\") x)\n";
 
     [Theory]
     [InlineData("((partial f) -1)")]
     [InlineData("((comp identity f) -1)")]
-    [InlineData("(define (g) ((partial f) -1))\n(g)")]
+    [InlineData("(defn g [] ((partial f) -1))\n(g)")]
     public void A_function_tail_called_by_core_is_still_placed(string call)
     {
         var error = Fails(Positive + call);
@@ -29,10 +29,10 @@ public sealed class ReviewDiagnosticTests
     [Theory]
     [InlineData("(await ((partial f) -1))")]
     [InlineData("((partial g) -1)\n(await ((partial g) -1))")]
-    [InlineData("(define-async (h) ((partial f) -1))\n(await (h))")]
+    [InlineData("(defn-async h [] ((partial f) -1))\n(await (h))")]
     public async Task A_function_tail_called_by_core_is_still_placed_in_async_code(string call)
     {
-        var source = Positive + "(define-async (g x) (check-arg x (> x 0) \"positive\") x)\n" + call;
+        var source = Positive + "(defn-async g [x] (check-arg x (> x 0) \"positive\") x)\n" + call;
         using var own = new Evaluator();
         var error = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(source));
         Assert.True(error.Position.IsKnown);
@@ -59,21 +59,21 @@ public sealed class ReviewDiagnosticTests
     {
         using var own = new Evaluator();
         Assert.Equal(":caught", own
-            .EvalAll($"(define slots (new Lispish.Tests.ReviewDiagnosticTests+Slots))\n" +
+            .EvalAll($"(def slots (new Lispish.Tests.ReviewDiagnosticTests+Slots))\n" +
                      $"(try {call} (catch System.ArgumentOutOfRangeException e :caught))")
             .ToSyntax());
     }
 
     [Theory]
-    [InlineData("(define (f x) (raise-error \"no\" :blame x))\n(f s)")]
-    [InlineData("(define (f x) (raise-error nil :blame x))\n(f s)")]
-    [InlineData("(define (f x) (check-arg x false \"nothing\"))\n(f s)")]
-    [InlineData("(define (f x) (raise-error \"no\" :blame x :actual x))\n(f (list 1 s))")]
+    [InlineData("(defn f [x] (raise-error \"no\" :blame x))\n(f s)")]
+    [InlineData("(defn f [x] (raise-error nil :blame x))\n(f s)")]
+    [InlineData("(defn f [x] (check-arg x false \"nothing\"))\n(f s)")]
+    [InlineData("(defn f [x] (raise-error \"no\" :blame x :actual x))\n(f (list 1 s))")]
     public void Raising_an_error_does_not_read_a_lazy_sequence(string call)
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define reads (new System.Collections.Generic.List<object>))\n" +
-                          "(define s (map (lambda (x) (.Add reads x) x) (list 1 2 3)))");
+        evaluator.EvalAll("(def reads (new System.Collections.Generic.List<object>))\n" +
+                          "(def s (map (fn [x] (.Add reads x) x) (list 1 2 3)))");
         var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(call));
         DiagnosticRenderer.Render(error);
         Assert.Equal("0", evaluator.EvalAll("(.Count reads)").ToSyntax());
@@ -82,7 +82,7 @@ public sealed class ReviewDiagnosticTests
     [Fact]
     public void A_lazy_sequence_shows_what_has_been_read()
     {
-        var error = Fails("(define s (map identity (list 1 2 3)))\n(first s)\n(define (f x) (raise-error \"no\" :blame x))\n(f s)");
+        var error = Fails("(def s (map identity (list 1 2 3)))\n(first s)\n(defn f [x] (raise-error \"no\" :blame x))\n(f s)");
         Assert.Equal("(1 ...)", error.Diagnostic.Actual);
     }
 
@@ -93,9 +93,9 @@ public sealed class ReviewDiagnosticTests
     public void Thrown_again_later_it_has_no_stale_calls()
     {
         var error = Fails(
-            "(define (f) nope)\n(define (g) (list (f)))\n" +
-            "(define saved (try (g) (catch System.Exception e e)))\n" +
-            "(define (h) (throw saved))\n(define (i) (list (h)))\n(i)");
+            "(defn f [] nope)\n(defn g [] (list (f)))\n" +
+            "(def saved (try (g) (catch System.Exception e e)))\n" +
+            "(defn h [] (throw saved))\n(defn i [] (list (h)))\n(i)");
         Assert.DoesNotContain(Trace(error), c => c.StartsWith("f ", StringComparison.Ordinal) || c.StartsWith("g ", StringComparison.Ordinal));
     }
 
@@ -103,8 +103,8 @@ public sealed class ReviewDiagnosticTests
     public void Thrown_again_from_its_catch_it_keeps_its_calls()
     {
         var error = Fails(
-            "(define (f) nope)\n" +
-            "(define (g) (try (list (f)) (catch System.Exception e (throw e))))\n(list (g))");
+            "(defn f [] nope)\n" +
+            "(defn g [] (try (list (f)) (catch System.Exception e (throw e))))\n(list (g))");
         Assert.Equal(["f 2", "g 3"], Trace(error));
     }
 
@@ -113,8 +113,8 @@ public sealed class ReviewDiagnosticTests
     {
         using var own = new Evaluator();
         var error = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(
-            "(define (f) nope)\n" +
-            "(define-async (g) (try (await (System.Threading.Tasks.Task:Delay 1)) (list (f)) (catch System.Exception e (throw e))))\n" +
+            "(defn f [] nope)\n" +
+            "(defn-async g [] (try (await (System.Threading.Tasks.Task:Delay 1)) (list (f)) (catch System.Exception e (throw e))))\n" +
             "(await (g))"));
         Assert.Equal(["f 2"], Trace(error));
     }
@@ -124,11 +124,11 @@ public sealed class ReviewDiagnosticTests
     {
         using var own = new Evaluator();
         var error = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(
-            "(define (f) nope)\n" +
-            "(define-async (g) (await (System.Threading.Tasks.Task:Delay 1)) (list (f)))\n" +
-            "(define t (g))\n" +
-            "(define-async (first-wait) (await t))\n" +
-            "(define-async (second-wait) (await t))\n" +
+            "(defn f [] nope)\n" +
+            "(defn-async g [] (await (System.Threading.Tasks.Task:Delay 1)) (list (f)))\n" +
+            "(def t (g))\n" +
+            "(defn-async first-wait [] (await t))\n" +
+            "(defn-async second-wait [] (await t))\n" +
             "(try (await (first-wait)) (catch System.Exception e nil))\n" +
             "(await (second-wait))"));
         Assert.DoesNotContain(error.Diagnostic.Calls, c => c.Function == "first-wait");

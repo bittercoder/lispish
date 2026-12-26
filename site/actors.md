@@ -4,8 +4,8 @@ An *actor* is a piece of running code that owns some state and is reached only b
 actors *processes*, as Erlang does.
 
 ```lisp
-(define pinger
-  (spawn (async-lambda ()
+(def pinger
+  (spawn (fn-async []
            (receive :ping (println "pong")))))
 
 (send pinger :ping)

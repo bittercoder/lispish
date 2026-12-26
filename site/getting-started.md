@@ -18,7 +18,7 @@ The output shows the value of each expression and anything printed. In the code,
 a printed line and `;error>` part of an error message.
 
 ```lisp
-(define greeting "Hello")
+(def greeting "Hello")
 ;=> greeting
 
 (System.Console:WriteLine greeting)
@@ -62,7 +62,7 @@ dotnet run --project src/Lispish
 That starts a REPL. In a folder with a [`project.lsp`](projects.md), add `-- repl`.
 
 ```repl
-lispish> (define (square x) (* x x))
+lispish> (defn square [x] (* x x))
 square
 lispish> (square 12)
 144
@@ -87,7 +87,7 @@ lispish> (exit)
 Put code in a file, say `hello.lsp`:
 
 ```lisp no-run
-(define name (if (empty? *args*) "world" (first *args*)))
+(def name (if (empty? *args*) "world" (first *args*)))
 
 (System.Console:WriteLine (System.String:Concat "Hello, " name))
 ```

@@ -1,2 +1,2 @@
-(define (make-clock) 1)
+(defn make-clock [] 1)
 (service make-clock :singleton)

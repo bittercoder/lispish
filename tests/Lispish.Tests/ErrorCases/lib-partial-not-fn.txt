@@ -1,8 +1,8 @@
 error: Bad argument
-  ┌─ lib-partial-not-fn.lsp:1:20
+  ┌─ lib-partial-not-fn.lsp:1:17
   │
-1 │ (define f (partial 5 1))
-  │                    ^ this is an Integer
+1 │ (def f (partial 5 1))
+  │                 ^ this is an Integer
 
 The partial function expects this argument to be:
 

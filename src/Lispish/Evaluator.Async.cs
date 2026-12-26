@@ -439,7 +439,7 @@ public sealed partial class Evaluator
     // An argument of a .NET member, as EvalArgument gives it: a cast also says which type the member is given.
     private async ValueTask<SExprBase> EvalArgumentAsync(SExprBase argument, Environment env)
     {
-        if (argument is not List list || !Awaits(list, env)) return EvalArgument(argument, env);
+        if (argument is not List && !IsLiteral(argument) || !Awaits(argument, env)) return EvalArgument(argument, env);
 
         var code = ExpandWholeForAsync(argument, env);
         return code is List { Count: 3 } cast && ConversionOf(cast, env) is { } conversion
@@ -671,13 +671,13 @@ public sealed partial class Evaluator
     // Changes when what was found in code may no longer hold: a macro has changed, or a special form's name been bound.
     private int Generation => Volatile.Read(ref _macroGeneration) + _boundForms.Version;
 
-    private bool Awaits(List code, Environment env)
+    private bool Awaits(SExprBase code, Environment env)
     {
         var generation = Generation;
-        if (PerEvaluator<List, Awaiting>.TryGet(code, this, out var known) && known.Generation == generation) return known.Value;
+        if (PerEvaluator<SExprBase, Awaiting>.TryGet(code, this, out var known) && known.Generation == generation) return known.Value;
 
         var found = MentionsAwaitExpanded(code, env, orUsing: true);
-        PerEvaluator<List, Awaiting>.Set(code, this, new Awaiting(found, generation));
+        PerEvaluator<SExprBase, Awaiting>.Set(code, this, new Awaiting(found, generation));
         return found;
     }
 
@@ -710,7 +710,7 @@ public sealed partial class Evaluator
         if (args.Count != 1) throw EvalException.Misused("awaits? takes exactly one argument");
 
         _expansionAsked = true;
-        var found = args[0] is List code && MentionsAwaitExpanded(code, _expandingIn ?? _global, orUsing: _expandingForAsync);
+        var found = MentionsAwaitExpanded(args[0], _expandingIn ?? _global, orUsing: _expandingForAsync);
         return Boolean(found);
     }
 
@@ -749,12 +749,7 @@ public sealed partial class Evaluator
     {
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("The code is nested too deeply", code.Position);
-        switch (code)
-        {
-            case VectorValue vector: return FirstAwaitIn(vector.Items, env, orUsing, bound);
-            case SetValue set: return FirstAwaitIn(set.Items, env, orUsing, bound);
-            case MapValue map: return FirstAwaitIn(map.Items.SelectMany(e => new[] { e.Key, e.Value }), env, orUsing, bound);
-        }
+        if (IsLiteral(code)) return FirstAwaitIn(ItemsIn(code), env, orUsing, bound);
 
         if (code is not List { IsEmpty: false } list) return null;
 

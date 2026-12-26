@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public class EditorSafetyTests
 {
     [Theory]
-    [InlineData("(define v  [1 2])", "(define v [1 2])")]
+    [InlineData("(def v  [1 2])", "(def v [1 2])")]
     [InlineData("`(a ~(f  x))", "`(a ~(f x))")]
     [InlineData("`(a ~@xs  b)", "`(a ~@xs b)")]
     [InlineData("(f @(g)  x)", "(f @(g) x)")]
@@ -32,8 +32,8 @@ public class EditorSafetyTests
 
     [Theory]
     [InlineData("(f  System.Byte[]  x)", "(f System.Byte[] x)\n")]
-    [InlineData("`(a  ,@b)", "`(a ,@b)\n")]
-    [InlineData("(f  \"[~\"  #\\[  a@b) ; [", "(f \"[~\" #\\[ a@b) ; [\n")]
+    [InlineData("`(a  ~@b)", "`(a ~@b)\n")]
+    [InlineData("(f  \"[~\"  \\[  a@b) ; [", "(f \"[~\" \\[ a@b) ; [\n")]
     public void WhatUsesNoneIsStillFormatted(string text, string formatted) =>
         Assert.Equal(formatted, Formatter.Format(text));
 

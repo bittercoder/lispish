@@ -1,3 +1,3 @@
-(define (f x)
+(defn f [x]
   (+ x 1)
 (println (f 2))

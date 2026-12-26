@@ -13,7 +13,7 @@ public class NewSyntaxInTemplateTests
     {
         using var evaluator = new Evaluator();
 
-        var result = evaluator.EvalAll($"(define a (atom 1)) ($ \"{template}\")");
+        var result = evaluator.EvalAll($"(def a (atom 1)) ($ \"{template}\")");
 
         Assert.Equal(text, ((StringValue)result).Value);
     }

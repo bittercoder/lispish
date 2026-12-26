@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public class FrameDisplayTests
 {
     private const string Require = "(require lispish.frames :as f)\n";
-    private const string People = "(define people (f/columns :name [\"ann\" \"bob\"] :age [41 nil]))\n";
+    private const string People = "(def people (f/columns :name [\"ann\" \"bob\"] :age [41 nil]))\n";
 
     private static Display Show(string source)
     {

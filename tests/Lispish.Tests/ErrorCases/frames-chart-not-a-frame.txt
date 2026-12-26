@@ -1,8 +1,8 @@
 error: Expected a frame
   ┌─ frames-chart-not-a-frame.lsp:3:8
   │
-3 │ (f/bar #({:fruit "apple"} {:units 3}) :x :fruit :y :units)
-  │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a Vector
+3 │ (f/bar [{:fruit "apple"} {:units 3}] :x :fruit :y :units)
+  │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a Vector
 
 f/bar: expected a frame, but was given [{:fruit "apple"} {:units 3}]
 

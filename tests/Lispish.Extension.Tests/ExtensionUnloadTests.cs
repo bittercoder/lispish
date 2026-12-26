@@ -40,9 +40,9 @@ public class ExtensionUnloadTests
                 (greet-all (list "a" "b"))
                 (greeting-of "Ada")
                 (def-twice width 21)
-                (define-async (f) (await (greet-later "Ada")))
+                (defn-async f [] (await (greet-later "Ada")))
                 (await (f))
-                (define (again) (greet "Ada"))
+                (defn again [] (greet "Ada"))
                 (again)
                 """);
         }

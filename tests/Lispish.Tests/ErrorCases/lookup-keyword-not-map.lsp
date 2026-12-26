@@ -1,2 +1,2 @@
-(define books (list {:title "Emma"}))
+(def books (list {:title "Emma"}))
 (:title books)

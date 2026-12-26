@@ -8,9 +8,9 @@ public class MonitorOrderTests
 {
     // A process that is still starting when it is watched, so that the message is waiting when it first asks for one.
     private const string Slow = """
-        (define (slow) (spawn (async-lambda ()
-                                (System.Threading.Thread:Sleep 50)
-                                (receive m (throw (new System.InvalidOperationException "boom"))))))
+        (defn slow [] (spawn (fn-async []
+                               (System.Threading.Thread:Sleep 50)
+                               (receive m (throw (new System.InvalidOperationException "boom"))))))
         """;
 
     private static async Task<string> Run(string source)
@@ -26,10 +26,10 @@ public class MonitorOrderTests
     public async Task A_monitor_made_before_the_message_that_ends_a_process_gives_the_reason_it_ended()
     {
         var reason = await Run("""
-            (define out (promise-chan))
-            (define p (slow))
-            (spawn (async-lambda ()
-                     (let (ref (monitor p))
+            (def out (promise-chan))
+            (def p (slow))
+            (spawn (fn-async []
+                     (let [ref (monitor p)]
                        (send p :go)
                        (receive (list :down r from reason) (>! out reason)))))
             (<! out)
@@ -41,9 +41,9 @@ public class MonitorOrderTests
     public async Task A_link_made_before_the_message_that_ends_a_process_gives_the_reason_it_ended()
     {
         var reason = await Run("""
-            (define out (promise-chan))
-            (define p (slow))
-            (spawn (async-lambda ()
+            (def out (promise-chan))
+            (def p (slow))
+            (spawn (fn-async []
                      (trap-exit true)
                      (link p)
                      (send p :go)
@@ -57,8 +57,8 @@ public class MonitorOrderTests
     public async Task A_call_to_a_server_that_crashes_on_it_says_why()
     {
         var said = await Run("""
-            (defserver s (init () (System.Threading.Thread:Sleep 50) 0) (call :get n n))
-            (define p (spawn s))
+            (defserver s (init [] (System.Threading.Thread:Sleep 50) 0) (call :get n n))
+            (def p (spawn s))
             (try (await (call p :get)) (catch System.InvalidOperationException e (.Message e)))
             """);
         Assert.StartsWith("\"call: the server ended before it answered: (:error \\\"defserver: a clause must give", said);

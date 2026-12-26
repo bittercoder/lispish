@@ -33,7 +33,7 @@ public class DisplayFormsTests
     {
         Assert.Equal("""{"a":1}""", Show("""(show-json "{\"a\":1}")""")!.Bundle.Single(e => e.Key == "application/json").Value);
         Assert.Equal("""{"a":[1,2,null,true,"x\"y"]}""",
-            Show("""(show-json {"a" #(1 2 nil true "x\"y")})""")!.Bundle.Single(e => e.Key == "application/json").Value);
+            Show("""(show-json {"a" [1 2 nil true "x\"y"]})""")!.Bundle.Single(e => e.Key == "application/json").Value);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class DisplayFormsTests
 
     [Fact]
     public void LazySequencesAreWrittenAsJsonArraysToo() =>
-        Assert.Equal("[[1],[2]]", Json("""(show-json (map (lambda (i) (map inc (list i))) (range 0 2)))"""));
+        Assert.Equal("[[1],[2]]", Json("""(show-json (map (fn [i] (map inc (list i))) (range 0 2)))"""));
 
     [Fact]
     public void ShowImageTakesOnlyAnImageMediaType()

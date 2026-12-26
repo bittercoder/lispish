@@ -1,2 +1,2 @@
-(define prices {"tea" 2})
+(def prices {"tea" 2})
 (prices)

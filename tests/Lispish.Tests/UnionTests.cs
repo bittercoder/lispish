@@ -46,7 +46,7 @@ public class UnionTests
     [InlineData("(shape? (dot))", "true")]
     [InlineData("(shape? 2)", "false")]
     [InlineData("(shape? nil)", "false")]
-    [InlineData("(defrecord point (x y)) (shape? (point 1 2))", "false")]
+    [InlineData("(defrecord point [x y]) (shape? (point 1 2))", "false")]
     public void TheUnionTestsForAnyOfItsCases(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
@@ -83,27 +83,27 @@ public class UnionTests
     [InlineData("(match (rect 2 3) (circle r) 1 :else 9)", "9")] // :else stands for the rest
     [InlineData("(match (circle 5) (circle r) 1 :else 9)", "1")]
     [InlineData("(match (rect 2 3) (circle _) 1 (rect _ h) h (dot) 0)", "3")] // _ takes the place of a field
-    [InlineData("(match (circle 2) (circle r) (do (define a r) (* a 10)) :else 0)", "20")]
-    [InlineData("(define r 7) (match (circle 2) (circle r) r :else 0)", "2")] // the pattern's names hide others
-    [InlineData("(define (area s) (match s (circle r) r (rect w h) w (dot) 0)) (area (rect 4 5))", "4")]
-    [InlineData("(define n 0) (match (circle 1) (circle r) 1 :else (define n 2)) n", "0")] // only one clause runs
+    [InlineData("(match (circle 2) (circle r) (do (def a r) (* a 10)) :else 0)", "20")]
+    [InlineData("(def r 7) (match (circle 2) (circle r) r :else 0)", "2")] // the pattern's names hide others
+    [InlineData("(defn area [s] (match s (circle r) r (rect w h) w (dot) 0)) (area (rect 4 5))", "4")]
+    [InlineData("(def n 0) (match (circle 1) (circle r) 1 :else (def n 2)) n", "0")] // only one clause runs
     [InlineData("(match (shape-or-not (circle 3)) (circle r) r (rect w h) w (dot) 0)", "3")]
     public void MatchPicksTheClauseOfTheCase(string source, string expected) =>
-        Assert.Equal(expected, Eval("(define (shape-or-not x) x) " + source));
+        Assert.Equal(expected, Eval("(defn shape-or-not [x] x) " + source));
 
     [Fact]
     public void MatchEvaluatesItsValueOnce() =>
         Assert.Equal("(1 3)", Eval("""
-            (define calls (mutable-dict))
+            (def calls (mutable-dict))
             (put! calls "n" 0)
-            (define (next) (put! calls "n" (+ (get calls "n") 1)) (circle (get calls "n")))
+            (defn next [] (put! calls "n" (+ (get calls "n") 1)) (circle (get calls "n")))
             (list (match (next) (circle r) r :else 0) (do (next) (match (next) (circle r) r :else 0)))
             """));
 
     [Fact]
     public void ACaseMissingFromMatchIsAnErrorBeforeAnythingRuns() =>
         Fails("match: not exhaustive, missing rect and dot",
-            "(define ran (mutable-dict)) (match (circle 1) (circle r) (put! ran \"yes\" true))");
+            "(def ran (mutable-dict)) (match (circle 1) (circle r) (put! ran \"yes\" true))");
 
     [Fact]
     public void OneMissingCaseIsNamed() =>
@@ -116,7 +116,7 @@ public class UnionTests
 
     [Fact]
     public void ARecordThatIsNotInAUnionIsMatchedByItsFields() =>
-        Assert.Equal("1", Eval("(defrecord point (x y)) (match (point 1 2) (point x y) x :else 0)"));
+        Assert.Equal("1", Eval("(defrecord point [x y]) (match (point 1 2) (point x y) x :else 0)"));
 
     [Fact]
     public void CasesOfTwoUnionsCannotBeMixed() =>

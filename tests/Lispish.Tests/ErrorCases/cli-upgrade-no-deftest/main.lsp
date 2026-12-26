@@ -1,1 +1,1 @@
-(define (total a b) (+ a b))
+(defn total [a b] (+ a b))

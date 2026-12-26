@@ -10,7 +10,7 @@ internal static class MacroShape
     private const string Written = "A declaration is written (declare (shape part...)).";
 
     private const string PartWays =
-        "A part is a name, a :keyword or 'word written as it is, a list of parts, or one of (:name x), (:names x), "
+        "A part is a name, a :keyword or 'word written as it is, a vector of parts, or one of (:name x), (:names x), "
         + "(:define x), (:outside x), (:data x), (:type x), (:clause word part...) and (:each part...).";
 
     private static readonly string[] Directives =
@@ -169,12 +169,12 @@ internal static class MacroShape
                 && (parts.Count > before || parts.Any(p => p is { Placement: PartPlacement.Positional, Repeats: true })))
                 throw Wrong(declaration, item, "Too many parts", "one part follows &, and it repeats",
                     "this is a second part after &",
-                    "For a list written over and over, give one part after &, such as [name value].");
+                    "For a vector written over and over, give one part after &, such as [name value].");
             if (part.Placement != PartPlacement.Option)
                 part = part with { Optional = section != Section.Required, Repeats = section == Section.Rest };
             if (parts.Any(p => p.Name == part.Name))
                 throw Wrong(declaration, item, "Name used twice", $"two parts are named {part.Name}",
-                    $"{part.Name} is already a part", "Give each part of a list its own name.");
+                    $"{part.Name} is already a part", "Give each part of a vector its own name.");
             parts.Add(part);
         }
 
@@ -335,7 +335,7 @@ internal static class MacroShape
                 $"{(group is null ? "this" : group.Name)} allows {allows}, but {(group is null ? name : parameters.ToSyntax())} takes {takes}",
                 group is null
                     ? "Make the shape and the parameters take the same number of arguments."
-                    : "Make the list in the shape and the pattern in the parameters take the same number of items.");
+                    : "Make the vector in the shape and the pattern in the parameters take the same number of items.");
         }
 
         var parameter = parameters;

@@ -20,14 +20,14 @@ public class FlowDebugTests : IDisposable
     private async Task<string> Run(string source) => (await _evaluator.EvalAllAsync(source).WaitAsync(Limit)).ToSyntax();
 
     private const string Chain = """
-        (define out (chan 100))
-        (define g (flow chain
-          (src (flow/source (list 1 2 3)))
-          (dbl (flow/map (lambda (x) (* x 2))) :in src)
-          (inc1 (flow/map (lambda (x) (+ x 1))) :in dbl)
-          (snk (flow/sink out) :in inc1)))
-        (define fl (flow/start g :name "chain"))
-        (define status (await (flow/wait fl)))
+        (def out (chan 100))
+        (def g (flow chain
+        (src (flow/source (list 1 2 3)))
+        (dbl (flow/map (fn [x] (* x 2))) :in src)
+        (inc1 (flow/map (fn [x] (+ x 1))) :in dbl)
+        (snk (flow/sink out) :in inc1)))
+        (def fl (flow/start g :name "chain"))
+        (def status (await (flow/wait fl)))
         (close! out)
         (list status (await (ch/into [] out)))
         """;
@@ -104,10 +104,10 @@ public class FlowDebugTests : IDisposable
         var stops = new List<Stop>();
         debugger.Stopped += stop => { stops.Add(stop); return Resume.Continue; };
         await Run("""
-            (define g (flow chain
-              (src (flow/source (list 1 2 3)))
-              (dbl (flow/map (lambda (x) (if (= x 2) (raise-error "boom") x)) :on-error :skip) :in src)
-              (snk (flow/sink (lambda (x) x)) :in dbl)))
+            (def g (flow chain
+            (src (flow/source (list 1 2 3)))
+            (dbl (flow/map (fn [x] (if (= x 2) (raise-error "boom") x)) :on-error :skip) :in src)
+            (snk (flow/sink (fn [x] x)) :in dbl)))
             (await (flow/wait (flow/start g)))
             """);
         var stop = Assert.Single(stops);
@@ -119,11 +119,11 @@ public class FlowDebugTests : IDisposable
     // ---- what it costs when nothing is listening
 
     private const string Many = """
-        (define g (flow many
-          (src (flow/source (range 5000)))
-          (a (flow/map (lambda (x) x)) :in src)
-          (b (flow/map (lambda (x) x)) :in a)
-          (snk (flow/sink (lambda (x) x)) :in b)))
+        (def g (flow many
+        (src (flow/source (range 5000)))
+        (a (flow/map (fn [x] x)) :in src)
+        (b (flow/map (fn [x] x)) :in a)
+        (snk (flow/sink (fn [x] x)) :in b)))
         (await (flow/wait (flow/start g)))
         """;
 

@@ -6,7 +6,7 @@ The `ch/` functions build a pipeline out of [channels](channels.md): map, filter
 ```lisp
 (await (ch/into [] (->> (to-chan (range 1 10))
                         (ch/filter odd?)
-                        (ch/map (lambda (x) (* x x))))))
+                        (ch/map (fn [x] (* x x))))))
 ;=> [1 9 25 49 81]
 ```
 
@@ -19,7 +19,7 @@ so it closes the input only once [all of them are closed](#merging-and-splitting
 
 ## The stages
 
-These stages return channels. A function you give one can return a task, as an `async-lambda` does. The stage awaits it.
+These stages return channels. A function you give one can return a task, as a `fn-async` does. The stage awaits it.
 
 | Call | Returns |
 |------|---------|
@@ -30,7 +30,7 @@ These stages return channels. A function you give one can return a task, as an `
 | `(ch/distinct option... in)` | a channel without repeats. `:by key-fn` compares keys |
 | `(ch/take n option... in)` | a channel of the first `n` items. Then `in` is closed |
 | `(ch/merge option... in...)` | one channel of the items of all the inputs |
-| `(ch/split classify :ports #(...) option... in)` | a map from each port to a channel |
+| `(ch/split classify :ports [...] option... in)` | a map from each port to a channel |
 
 `ch/distinct` remembers every key it has seen.
 
@@ -50,9 +50,9 @@ that long after the batch's first item arrived.
 for each item. A name that isn't in `:ports` fails the stage.
 
 ```lisp
-(define ports (ch/split (lambda (x) (if (even? x) :even :odd))
-                        :ports [:even :odd] :buffer 8
-                        (to-chan (range 1 7))))
+(def ports (ch/split (fn [x] (if (even? x) :even :odd))
+                     :ports [:even :odd] :buffer 8
+                     (to-chan (range 1 7))))
 
 (list (await (ch/into [] (get ports :even)))
       (await (ch/into [] (get ports :odd))))
@@ -63,9 +63,9 @@ A port that nothing reads holds back the other ports once its buffer is full. If
 items and carries on. [`chan-info`](channels.md#looking-inside) counts them in that port's `:dropped`.
 
 ```lisp
-(define numbers (chan))
-(define ports (ch/split (lambda (x) (if (even? x) :even :odd))
-                        :ports [:even :odd] :buffer 8 numbers))
+(def numbers (chan))
+(def ports (ch/split (fn [x] (if (even? x) :even :odd))
+                     :ports [:even :odd] :buffer 8 numbers))
 (close! (get ports :even))
 (onto-chan! numbers (range 1 7))
 
@@ -113,7 +113,7 @@ With `:parallel 4`, four workers call the function at once. The results still co
 holds back the ones after it.
 
 ```lisp
-(await (ch/into [] (ch/map (async-lambda (x)
+(await (ch/into [] (ch/map (fn-async [x]
                              (when (= x 1) (<! (timeout 30)))
                              x)
                            :parallel 3 (to-chan '(1 2 3)))))
@@ -123,11 +123,11 @@ holds back the ones after it.
 With `:ordered false`, each result is emitted as soon as it's ready.
 
 ```lisp
-(define gate (chan))
-(define out (ch/map (async-lambda (x) (when (= x 1) (<! gate)) x)
-                    :parallel 2 :ordered false (to-chan '(1 2))))
+(def gate (chan))
+(def out (ch/map (fn-async [x] (when (= x 1) (<! gate)) x)
+                 :parallel 2 :ordered false (to-chan '(1 2))))
 
-(define a (<! out))
+(def a (<! out))
 (close! gate)
 
 (list a (<! out))
@@ -144,17 +144,17 @@ error reaches the `ch/each`, `ch/sink`, `ch/reduce` or `ch/into` at the end, who
 [nothing looks at](async.md#errors-nothing-looks-at) is reported.
 
 ```lisp
-(define source (chan 1))
-(define producer
-  (go (let (i (atom 0))
+(def source (chan 1))
+(def producer
+  (go (let [i (atom 0)]
         (while (>! source (swap! i inc)) nil)
         :stopped)))
 
-(define result
-  (try (await (ch/each (lambda (x) x)
+(def result
+  (try (await (ch/each (fn [x] x)
                        (->> source
                             (ch/map inc)
-                            (ch/map (lambda (x) (if (= x 5) (throw (new System.InvalidOperationException "no fives")) x)))
+                            (ch/map (fn [x] (if (= x 5) (throw (new System.InvalidOperationException "no fives")) x)))
                             (ch/map str))))
        (catch System.Exception e (.Message e))))
 

@@ -1,2 +1,2 @@
-(defprotocol Shown (show (x)))
-(extend long Shown (show (x) "n"))
+(defprotocol Shown (show [x]))
+(extend long Shown (show [x] "n"))

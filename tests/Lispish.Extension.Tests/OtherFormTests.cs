@@ -27,8 +27,8 @@ public class OtherFormTests
     [Theory]
     [InlineData("(with-all (x 1 y 2) (+ x y))", "3")]
     [InlineData("(with-all () 1)", "1")]
-    [InlineData("(define x 10) (with-all (x 1 y x) y)", "10")]
-    [InlineData("(twice-over (lambda (n) (* n n)) 3)", "81")]
+    [InlineData("(def x 10) (with-all (x 1 y x) y)", "10")]
+    [InlineData("(twice-over (fn [n] (* n n)) 3)", "81")]
     [InlineData("(twice-over inc 1)", "3")]
     [InlineData("(def-twice width 21) (+ width 1)", "43")]
     public void TheyEvaluate(string source, string result) => Assert.Equal(result, Run(source));
@@ -68,8 +68,8 @@ public class OtherFormTests
 
     [Fact]
     public void TheValuesOfTuplesAreAwaited() => Assert.Equal("3", Run(
-        "(define-async (later x) (delay-async 1) x)\n"
-        + "(define-async (f) (with-all (a (await (later 1)) b (await (later 2))) (+ a b)))\n(await (f))"));
+        "(defn-async later [x] (delay-async 1) x)\n"
+        + "(defn-async f [] (with-all (a (await (later 1)) b (await (later 2))) (+ a b)))\n(await (f))"));
 
     [Theory]
     [InlineData("(with-all (x 1 y) x)", "with-all: value is missing from the last of pairs", "value is missing after this")]
@@ -95,14 +95,14 @@ public class OtherFormTests
     [Fact]
     public void AnErrorInWhatIsCalledIsShownWhereItHappened()
     {
-        var error = Failing("(define (bad n)\n  (first n))\n(twice-over bad 1)");
+        var error = Failing("(defn bad [n]\n  (first n))\n(twice-over bad 1)");
         Assert.Equal(2, error.Position.Line);
     }
 
     [Fact]
     public void CallingAFunctionWithTheWrongNumberOfArgumentsIsReportedAtTheForm()
     {
-        var error = Failing("(twice-over (lambda (a b) a) 1)");
+        var error = Failing("(twice-over (fn [a b] a) 1)");
         Assert.Equal((1, 1), (error.Position.Line, error.Position.Column));
     }
 
@@ -128,13 +128,13 @@ public class OtherFormTests
     }
 
     [Theory]
-    [InlineData("(define (thne x) x) (for-range (i 0 1) (thne i))")]
-    [InlineData("(for-range (i 0 1) (define (thne x) x) (thne i))")]
-    [InlineData("(for-range (i 0 1) (let (thne inc) (thne i)))")]
+    [InlineData("(defn thne [x] x) (for-range (i 0 1) (thne i))")]
+    [InlineData("(for-range (i 0 1) (defn thne [x] x) (thne i))")]
+    [InlineData("(for-range (i 0 1) (let [thne inc] (thne i)))")]
     public void AFunctionWhoseNameIsNearAClauseIsStillCalled(string source) => Assert.Equal("nil", Run(source));
 
     [Fact]
     public void TheHintForAnAwaitInCodeDoesNotSayToHoistWhatChanges() => Assert.StartsWith(
         "for-range decides when this runs",
-        Failing("(define-async (f) (for-range (i 0 3) (await (later i))))\n(await (f))").Diagnostic.Hint);
+        Failing("(defn-async f [] (for-range (i 0 3) (await (later i))))\n(await (f))").Diagnostic.Hint);
 }

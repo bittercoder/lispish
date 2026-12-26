@@ -24,7 +24,7 @@ public class FrameFunctionKernelTests
     private static IEnumerable<string> Column(string[] from, int length, int offset, bool nils) =>
         Enumerable.Range(0, length).Select(i => nils && (i + offset) % 4 == 1 ? "nil" : from[(i * 3 + offset) % from.Length]);
 
-    private static string Vector(IEnumerable<string> cells) => $"#({string.Join(' ', cells)})";
+    private static string Vector(IEnumerable<string> cells) => $"[{string.Join(' ', cells)}]";
 
     // Frames of the columns i and j of ints, d and e of doubles, and m and n of decimals.
     private static IEnumerable<string> Frames()
@@ -49,7 +49,7 @@ public class FrameFunctionKernelTests
         }
 
         // Nothing but nil.
-        yield return "(f/columns :i #(nil nil) :j #(1 2) :d #(nil nil) :e #(1.0 2.0) :m #(nil nil) :n #(1M 2M))";
+        yield return "(f/columns :i [nil nil] :j [1 2] :d [nil nil] :e [1.0 2.0] :m [nil nil] :n [1M 2M])";
     }
 
     private static string Frame(IEnumerable<string> i, IEnumerable<string> j, int length, bool nils) =>
@@ -78,7 +78,7 @@ public class FrameFunctionKernelTests
         {
             var source = $"""
                 (require lispish.frames :as f)
-                (define made (f/with {frame} :x {expression}))
+                (def made (f/with {frame} :x {expression}))
                 (list (f/column made :x) (f/cell (f/schema made) 6 :type))
                 """;
             var expected = Outcome(slow, source);
@@ -151,10 +151,10 @@ public class FrameFunctionKernelTests
     }
 
     [Theory]
-    [InlineData("(define (+ a b) 42)", "(+ :i 1)")]
-    [InlineData("(define (inc x) 42)", "(inc :i)")]
-    [InlineData("(define (min a b) 42)", "(min :i 4)")]
-    [InlineData("(set! even? (lambda (x) 42))", "(even? :i)")]
+    [InlineData("(defn + [a b] 42)", "(+ :i 1)")]
+    [InlineData("(defn inc [x] 42)", "(inc :i)")]
+    [InlineData("(defn min [a b] 42)", "(min :i 4)")]
+    [InlineData("(set! even? (fn [x] 42))", "(even? :i)")]
     public void WhatTheProgramChangedIsUsed(string change, string expression)
     {
         using var fast = new Evaluator();
@@ -175,19 +175,19 @@ public class FrameFunctionKernelTests
 
     // The core library goes on calling its own, so what it does is the same whatever the program changes.
     [Theory]
-    [InlineData("(define (+ a b) 42)", "(inc :i)")]
+    [InlineData("(defn + [a b] 42)", "(inc :i)")]
     [InlineData("(set! + -)", "(inc :i)")]
-    [InlineData("(define (- a b) 42)", "(dec :i)")]
-    [InlineData("(define (< a b) true)", "(abs :i)")]
-    [InlineData("(define (neg? x) true)", "(abs :i)")]
-    [InlineData("(define (< a b) true)", "(min :i 4)")]
-    [InlineData("(define (> a b) true)", "(max :i 4)")]
-    [InlineData("(define (number? x) false)", "(min :i 4)")]
-    [InlineData("(define (/ a b) 42)", "(quot :d 2)")]
-    [InlineData("(define (quot a b) 100)", "(rem :i 2)")]
-    [InlineData("(define (quot a b) 100)", "(mod :i 2)")]
-    [InlineData("(define (rem a b) 1)", "(even? :i)")]
-    [InlineData("(define (= a b) true)", "(zero? :i)")]
+    [InlineData("(defn - [a b] 42)", "(dec :i)")]
+    [InlineData("(defn < [a b] true)", "(abs :i)")]
+    [InlineData("(defn neg? [x] true)", "(abs :i)")]
+    [InlineData("(defn < [a b] true)", "(min :i 4)")]
+    [InlineData("(defn > [a b] true)", "(max :i 4)")]
+    [InlineData("(defn number? [x] false)", "(min :i 4)")]
+    [InlineData("(defn / [a b] 42)", "(quot :d 2)")]
+    [InlineData("(defn quot [a b] 100)", "(rem :i 2)")]
+    [InlineData("(defn quot [a b] 100)", "(mod :i 2)")]
+    [InlineData("(defn rem [a b] 1)", "(even? :i)")]
+    [InlineData("(defn = [a b] true)", "(zero? :i)")]
     public void WhatTheLanguagesFunctionsCallIsNotChangedByTheProgram(string change, string expression)
     {
         using var changed = new Evaluator();
@@ -202,7 +202,7 @@ public class FrameFunctionKernelTests
     private static string Column(string change, string expression) => $"""
         (require lispish.frames :as f)
         {change}
-        (f/column (f/with (f/columns :i #(5 -7 9) :d #(5.0 -7.0 9.0)) :x {expression}) :x)
+        (f/column (f/with (f/columns :i [5 -7 9] :d [5.0 -7.0 9.0]) :x {expression}) :x)
         """;
 
     private static long RowsCalled(string change, string expression)
@@ -211,7 +211,7 @@ public class FrameFunctionKernelTests
         evaluator.EvalAll($"""
             (require lispish.frames :as f)
             {change}
-            (define t (f/columns :i #(5 -7 9) :d #(5.0 -7.0 9.0) :m #(5M -7M 9M)))
+            (def t (f/columns :i [5 -7 9] :d [5.0 -7.0 9.0] :m [5M -7M 9M]))
             """);
         var before = evaluator.FrameRowsCalled;
         Outcome(evaluator, $"(f/with t :x {expression})");

@@ -1,8 +1,8 @@
 Process #<pid N> crashed:
 error: Missing result
-  ┌─ process-receive-bad.lsp:1:44
+  ┌─ process-receive-bad.lsp:1:37
   │
-1 │ (define p (spawn (async-lambda () (receive :a))))
-  │                                            ^^ this pattern has no result after it
+1 │ (def p (spawn (fn-async [] (receive :a))))
+  │                                     ^^ this pattern has no result after it
 
 Clauses are a pattern and then its result, one after another, as in (match x 1 :one :else :other).

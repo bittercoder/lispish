@@ -31,7 +31,7 @@ public class SignatureHelperTests
     {
         Assert.Null(Help("(ma|p 1)"));
         Assert.Null(Help(""));
-        Assert.Null(Help("(define x 1) "));
+        Assert.Null(Help("(def x 1) "));
         Assert.Null(Help("(map \"a b |\")"));
         Assert.Null(Help("(map 1) ; (map |"));
     }
@@ -42,19 +42,19 @@ public class SignatureHelperTests
         var help = Help("(if true ")!;
         Assert.Equal("(if test then [else])", help.Label);
         Assert.Equal(1, help.Active);
-        Assert.Equal("(define (name parameter...) [doc] body...)", Help("(define (f a) ")!.Label);
-        Assert.Equal("(define name expr)", Help("(define x ")!.Label);
+        Assert.Equal("(defn name [doc] [parameter...] body...)", Help("(defn f [a] ")!.Label);
+        Assert.Equal("(def name value)", Help("(def x ")!.Label);
     }
 
     [Fact]
     public void AFunctionTheSessionDefinedShowsItsParameters() =>
-        Assert.Equal("(area r h)", Help("(area 1 ", "(define (area r h) (* r h))")!.Label);
+        Assert.Equal("(area r h)", Help("(area 1 ", "(defn area [r h] (* r h))")!.Label);
 
     [Fact]
     public void AFunctionTheTextDefinesShowsItsParameters()
     {
-        Assert.Equal("(sq x)", Help("(define (sq x) x)\n(sq ")!.Label);
-        Assert.Equal("(twice f x)", Help("(defmacro twice (f x) x)\n(twice ")!.Label);
+        Assert.Equal("(sq x)", Help("(defn sq [x] x)\n(sq ")!.Label);
+        Assert.Equal("(twice f x)", Help("(defmacro twice [f x] x)\n(twice ")!.Label);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class SignatureHelperTests
         Assert.Equal("(map f coll & colls)", Help("(map (zzz 1 |")!.Label);
 
     [Fact]
-    public void ANameBoundAroundTheCursorIsNotTheNameOfTheBuiltIn() => Assert.Null(Help("(define (f map) (map "));
+    public void ANameBoundAroundTheCursorIsNotTheNameOfTheBuiltIn() => Assert.Null(Help("(defn f [map] (map "));
 
     [Fact]
     public void AClassBodySaysWhatCanBeWrittenInIt()
@@ -113,8 +113,8 @@ public class SignatureHelperTests
     [Theory]
     [InlineData("(?System.Environment.CurrentDirectory.Replace \"a\" ", 1)]
     [InlineData("(System.Environment.CurrentDirectory?.Replace ", 0)]
-    [InlineData("(let (s \"abc\") (s?.Substring 1 ", 1)]
-    [InlineData("(let (s \"abc\") (?s.Substring ", 0)]
+    [InlineData("(let [s \"abc\"] (s?.Substring 1 ", 1)]
+    [InlineData("(let [s \"abc\"] (?s.Substring ", 0)]
     public void ANilSafeChainShowsTheMethodAtItsEnd(string source, int active)
     {
         var help = Help(source)!;
@@ -125,20 +125,20 @@ public class SignatureHelperTests
     [Fact]
     public void TheOverloadThatTakesWhatIsWrittenIsShown()
     {
-        Assert.Equal("(Substring startIndex:Int32)", Help("(let (s \"abc\") (s.Substring ")!.Label);
-        Assert.Equal("(Substring startIndex:Int32 length:Int32)", Help("(let (s \"abc\") (s.Substring 1 ")!.Label);
+        Assert.Equal("(Substring startIndex:Int32)", Help("(let [s \"abc\"] (s.Substring ")!.Label);
+        Assert.Equal("(Substring startIndex:Int32 length:Int32)", Help("(let [s \"abc\"] (s.Substring 1 ")!.Label);
     }
 
     [Fact]
     public void AnInstanceMemberWrittenWithADotFirstSkipsTheObject()
     {
-        Assert.Equal("(.Substring startIndex:Int32 length:Int32)", Help("(let (s \"abc\") (.Substring s 1 ")!.Label);
-        Assert.Equal(1, Help("(let (s \"abc\") (.Substring s 1 ")!.Active);
+        Assert.Equal("(.Substring startIndex:Int32 length:Int32)", Help("(let [s \"abc\"] (.Substring s 1 ")!.Label);
+        Assert.Equal(1, Help("(let [s \"abc\"] (.Substring s 1 ")!.Active);
     }
 
     [Fact]
     public void ACallInTheBracesOfATemplateIsHelpedToo() =>
-        Assert.StartsWith("(Substring ", Help("(let (s \"abc\") ($ \"{(s.Substring ")!.Label);
+        Assert.StartsWith("(Substring ", Help("(let [s \"abc\"] ($ \"{(s.Substring ")!.Label);
 
     [Fact]
     public void WhatIsNotAMethodHasNoHelp()

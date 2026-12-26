@@ -52,7 +52,7 @@ public class ReaderSwitchTests
         using var evaluator = new Evaluator();
         evaluator.EvalAll("(require lispish.common-lisp)");
 
-        Assert.Equal("1", evaluator.EvalAll("(define x (atom 1)) @x").ToSyntax());
+        Assert.Equal("1", evaluator.EvalAll("(def x (atom 1)) @x").ToSyntax());
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class ReaderSwitchTests
     {
         var output = new StringWriter();
 
-        Repl.Run(new StringReader("(define a (atom 7))\n@a\n"), output);
+        Repl.Run(new StringReader("(def a (atom 7))\n@a\n"), output);
 
         Assert.Contains("7", output.ToString());
     }

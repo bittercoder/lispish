@@ -46,15 +46,15 @@ public class DotNetReviewFixTests
 {
     // ---- delegates made while a sequence is read, after Eval has returned
 
-    private const string Count = "(lambda (xs) (System.Linq.Enumerable:Count xs (lambda (x) (> x 1))))";
+    private const string Count = "(fn [xs] (System.Linq.Enumerable:Count xs (fn [x] (> x 1))))";
 
     [Theory]
     [InlineData("(map " + Count + " (list (list 1 2 3)))", "(2)")]
     [InlineData("(lazy-seq (list (" + Count + " (list 1 2 3))))", "(2)")]
     [InlineData("(filter " + Count + " (list (list 1 2 3)))", "((1 2 3))")]
-    [InlineData("(defrecord box (n)) (defmethod empty? ((b box)) (= (box-n b) 0)) "
-        + "(defmethod first ((b box)) (" + Count + " (list 1 2 3))) "
-        + "(defmethod rest ((b box)) (box (- (box-n b) 1))) (box 1)", "(2)")]
+    [InlineData("(defrecord box [n]) (defmethod empty? [(b box)] (= (box-n b) 0)) "
+        + "(defmethod first [(b box)] (" + Count + " (list 1 2 3))) "
+        + "(defmethod rest [(b box)] (box (- (box-n b) 1))) (box 1)", "(2)")]
     public void MakesDelegatesWhileASequenceIsRead(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
@@ -62,17 +62,17 @@ public class DotNetReviewFixTests
 
     [Fact]
     public void ReportsAFailureToDispose() => Fails("using: disposing w failed: Cannot access a closed Stream.",
-        "(define s (new System.IO.MemoryStream)) "
-        + "(using (w (new System.IO.StreamWriter s)) (.Write w \"x\") (.Close s))");
+        "(def s (new System.IO.MemoryStream)) "
+        + "(using [w (new System.IO.StreamWriter s)] (.Write w \"x\") (.Close s))");
 
     [Fact]
     public void CatchesAFailureToDispose() => Assert.Equal(":caught", Eval(
-        "(define s (new System.IO.MemoryStream)) (try (using (w (new System.IO.StreamWriter s)) "
+        "(def s (new System.IO.MemoryStream)) (try (using [w (new System.IO.StreamWriter s)] "
         + "(.Write w \"x\") (.Close s)) (catch System.ObjectDisposedException e :caught))"));
 
     [Theory]
     [InlineData("(new System.Collections.Generic.SortedSet<System.Object> (list 1 \"a\"))")]
-    [InlineData("(define h (new System.Collections.Generic.List<System.Collections.Generic.SortedSet<System.Object>>)) "
+    [InlineData("(def h (new System.Collections.Generic.List<System.Collections.Generic.SortedSet<System.Object>>)) "
         + "(.Add h (list 1 \"a\"))")]
     public void ReportsACollectionThatCannotBeMade(string source)
     {
@@ -83,22 +83,22 @@ public class DotNetReviewFixTests
 
     // ---- a one-pass .NET sequence is walked once
 
-    private const string Queue = "(define q (new System.Collections.Concurrent.BlockingCollection<System.Int32>)) "
+    private const string Queue = "(def q (new System.Collections.Concurrent.BlockingCollection<System.Int32>)) "
         + "(.Add q 1) (.Add q 2) (.Add q 3) (.Add q 4) (.CompleteAdding q) "
-        + "(define items (.GetConsumingEnumerable q)) ";
+        + "(def items (.GetConsumingEnumerable q)) ";
 
     [Theory]
-    [InlineData("(define seen (new System.Collections.Generic.List<System.Int32>)) "
-        + "(doseq (x items) (.Add seen x)) (map identity seen)", "(1 2 3 4)")]
+    [InlineData("(def seen (new System.Collections.Generic.List<System.Int32>)) "
+        + "(doseq [x items] (.Add seen x)) (map identity seen)", "(1 2 3 4)")]
     [InlineData("(some identity items)", "1")]
-    [InlineData("(every? (lambda (x) (/= x 2)) items)", "false")]
+    [InlineData("(every? (fn [x] (/= x 2)) items)", "false")]
     [InlineData("(last items)", "4")]
     public void WalksAOnePassSequenceOnce(string walk, string expected) =>
         Assert.Equal(expected, Eval(Queue + walk));
 
     // ---- set! through a cast
 
-    private const string Named = "(define x (new Lispish.Tests.ExplicitlyNamed)) ";
+    private const string Named = "(def x (new Lispish.Tests.ExplicitlyNamed)) ";
 
     [Theory]
     [InlineData("(set! (.Name (cast Lispish.Tests.INamed x)) \"n\") (.Name (cast Lispish.Tests.INamed x))", "\"n\"")]
@@ -108,7 +108,7 @@ public class DotNetReviewFixTests
 
     // ---- exceptions that wrap a function's own
 
-    private const string Fail = "(cast System.Action (lambda () (throw (new System.TimeoutException \"t\"))))";
+    private const string Fail = "(cast System.Action (fn [] (throw (new System.TimeoutException \"t\"))))";
 
     [Theory]
     [InlineData("(try (System.Threading.Tasks.Parallel:Invoke " + Fail + ") "
@@ -125,29 +125,29 @@ public class DotNetReviewFixTests
     [Fact]
     public void RefusesABaseWithAbstractMembers() => Fails(
         "defexception: Lispish.Tests.AbstractError has abstract members",
-        "(defexception E :base Lispish.Tests.AbstractError ())");
+        "(defexception E :base Lispish.Tests.AbstractError [])");
 
     [Fact]
     public void AllowsAnAbstractBaseWithNothingToImplement() => Assert.Equal("\"m\"", Eval(
-        "(defexception E :base Lispish.Tests.PlainAbstractError ()) (.Message (new E \"m\"))"));
+        "(defexception E :base Lispish.Tests.PlainAbstractError []) (.Message (new E \"m\"))"));
 
     // ---- a lambda whose delegate could be one of several
 
     [Fact]
     public void SuggestsACastWhenAFunctionMakesACallAmbiguous()
     {
-        var error = Assert.Throws<EvalException>(() => Eval("(System.Linq.Enumerable:Sum (list 1 2) (lambda (x) x))"));
+        var error = Assert.Throws<EvalException>(() => Eval("(System.Linq.Enumerable:Sum (list 1 2) (fn [x] x))"));
         Assert.EndsWith("; say which delegate a function is with (cast System.Func<...> function)", error.Detail);
     }
 
     [Fact]
     public void CallsTheOverloadTheCastNames() => Assert.Equal("3", Eval(
-        "(System.Linq.Enumerable:Sum (list 1 2) (cast System.Func<System.Int64,System.Int64> (lambda (x) x)))"));
+        "(System.Linq.Enumerable:Sum (list 1 2) (cast System.Func<System.Int64,System.Int64> (fn [x] x)))"));
 
     // ---- operators of a partial order
 
-    private const string Pair = "(define a (new Lispish.Tests.Partial 1 \"a\")) "
-        + "(define b (new Lispish.Tests.Partial 1 \"b\")) ";
+    private const string Pair = "(def a (new Lispish.Tests.Partial 1 \"a\")) "
+        + "(def b (new Lispish.Tests.Partial 1 \"b\")) ";
 
     [Theory]
     [InlineData("(list (< a b) (> a b) (<= a b) (>= a b))", "(false false false false)")]

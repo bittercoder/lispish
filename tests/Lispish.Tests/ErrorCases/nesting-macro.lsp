@@ -1,2 +1,2 @@
-(defmacro forever () '{:ab (forever)})
+(defmacro forever [] '{:ab (forever)})
 (forever)

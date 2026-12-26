@@ -1,7 +1,7 @@
 error: Bad clause
-  ┌─ percent-leak.lsp:2:27
+  ┌─ percent-leak.lsp:2:26
   │
-2 │ (define-async (f) (select (junk) v v))
-  │                           ^^^^^^ this has no name for the value
+2 │ (defn-async f [] (select (junk) v v))
+  │                          ^^^^^^ this has no name for the value
 
 Write each clause in its own parentheses, as in (select ((<! in) x x) ((>! out 1) sent sent) (:default nil)).

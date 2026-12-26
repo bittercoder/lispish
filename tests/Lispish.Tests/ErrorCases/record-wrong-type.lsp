@@ -1,3 +1,3 @@
-(defrecord book (title pages))
-(defrecord film (title))
+(defrecord book [title pages])
+(defrecord film [title])
 (book-title (film "x"))

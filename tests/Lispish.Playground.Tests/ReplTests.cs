@@ -55,9 +55,9 @@ public class ReplTests
     public async Task ADisplayableOfYourOwn_ShowsEveryEntryOfItsBundle()
     {
         await Run("""
-            (defrecord chart (n))
+            (defrecord chart [n])
             (extend chart Displayable
-              (display-bundle (c) {"text/plain" "a chart" "text/html" "<i>chart</i>"}))
+              (display-bundle [c] {"text/plain" "a chart" "text/html" "<i>chart</i>"}))
             """);
         _output.Clear();
         await Run("(chart 3)");
@@ -88,7 +88,7 @@ public class ReplTests
     [Fact]
     public async Task ABundleWithoutPlainText_IsAnError()
     {
-        await Run("(defrecord bad ())\n(extend bad Displayable (display-bundle (b) {\"text/html\" \"x\"}))\n(bad)");
+        await Run("(defrecord bad [])\n(extend bad Displayable (display-bundle [b] {\"text/html\" \"x\"}))\n(bad)");
         Assert.Equal(OutputKind.Error, _output.Last().Kind);
         Assert.Contains("text/plain", _output.Last().Text);
     }
@@ -122,7 +122,7 @@ public class ReplTests
     [InlineData("($ \"in {name?.Le")]
     public async Task Complete_FollowsAChainOfMembers(string source)
     {
-        await Run("(define name \"abc\")");
+        await Run("(def name \"abc\")");
         var found = _session.Complete(source, source.Length);
         Assert.Contains("Length", found.Items);
         Assert.Equal(source.Length - 2, found.Start);
@@ -131,7 +131,7 @@ public class ReplTests
     [Fact]
     public async Task Complete_OffersWhatTheSessionHasDefined()
     {
-        await Run("(define frobnicate 1)");
+        await Run("(def frobnicate 1)");
         var found = _session.Complete("(frob", 5);
         Assert.Equal(1, found.Start);
         Assert.Equal(["frobnicate"], found.Items);
@@ -140,23 +140,35 @@ public class ReplTests
     [Fact]
     public async Task Complete_SaysWhatADefinedFunctionDoes()
     {
-        await Run("(define (frobnicate x) \"Frobs x.\\nAt length.\" x)");
+        await Run("(defn frobnicate\n  \"Frobs x.\\nAt length.\"\n  [x] x)");
         var found = _session.Complete("(frob", 5);
         Assert.Equal("(frobnicate x) - Frobs x.", found.Detail(0));
+    }
+
+    [Theory]
+    [InlineData(50)]
+    [InlineData(-1)]
+    public async Task Complete_TakesACursorOutsideTheTextAsItsNearestEnd(int cursor)
+    {
+        await Run("(defn frobnicate [x] x)");
+        var at = _session.Complete("(frob", Math.Clamp(cursor, 0, 5));
+        var found = _session.Complete("(frob", cursor);
+        Assert.Equal((at.Start, at.Items.Count), (found.Start, found.Items.Count));
+        Assert.Equal(_session.Signature("(frobnicate ", Math.Clamp(cursor, 0, 12))?.Label, _session.Signature("(frobnicate ", cursor)?.Label);
     }
 
     [Fact]
     public async Task Complete_SaysWhatKindEachIs()
     {
-        await Run("(define (frobnicate x) x)");
+        await Run("(defn frobnicate [x] x)");
         Assert.Equal("function", _session.Complete("(frob", 5).Kind(0));
-        Assert.Equal("local", _session.Complete("(define (f frobs) (frob", 23).Kind(0));
+        Assert.Equal("local", _session.Complete("(defn f [frobs] (frob", 21).Kind(0));
     }
 
     [Fact]
     public async Task Documentation_GivesAllThatIsWrittenOfAName()
     {
-        await Run("(define (frobnicate x) \"Frobs x.\\nAt length.\" x)");
+        await Run("(defn frobnicate\n  \"Frobs x.\\nAt length.\"\n  [x] x)");
         Assert.Equal("(frobnicate x)\nfunction\n\nFrobs x.\nAt length.", _session.Documentation("frobnicate", ""));
         Assert.Null(_session.Documentation("not-a-name", ""));
     }
@@ -164,7 +176,7 @@ public class ReplTests
     [Fact]
     public async Task Signature_ShowsTheCallAtTheCursor_IncludingWhatTheSessionDefined()
     {
-        await Run("(define (frobnicate x y) x)");
+        await Run("(defn frobnicate [x y] x)");
         var help = _session.Signature("(frobnicate 1 ", 14)!;
         Assert.Equal("(frobnicate x y)", help.Label);
         Assert.Equal(1, help.Active);
@@ -189,7 +201,7 @@ public class ReplTests
     [Fact]
     public async Task DefinitionsAreKept()
     {
-        await Run("(define x 1)");
+        await Run("(def x 1)");
         Assert.Equal(["1"], await Run("x"));
     }
 
@@ -214,7 +226,7 @@ public class ReplTests
     [InlineData("in-module")]
     public async Task AFunctionOfTheUsersNamedAsACommand_IsCalled(string name)
     {
-        await Run($"(define ({name}) 42)");
+        await Run($"(defn {name} [] 42)");
         Assert.Equal(["42"], await Run($"({name})"));
     }
 
@@ -222,7 +234,7 @@ public class ReplTests
     public async Task InModule_EntersAndLeavesAModule()
     {
         var file = Path.Combine(Directory.CreateTempSubdirectory().FullName, "shapes.lsp");
-        await File.WriteAllTextAsync(file, "(module shapes (export))\n(define secret 42)", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(file, "(module shapes (export))\n(def secret 42)", TestContext.Current.CancellationToken);
         await Run($"(require \"{file.Replace("\\", "\\\\")}\")");
 
         await Run("(in-module shapes)");
@@ -244,7 +256,7 @@ public class ReplTests
     [Fact]
     public async Task Reset_ForgetsEverything()
     {
-        await Run($"(define x 1) '({Numbers(1, 60)})");
+        await Run($"(def x 1) '({Numbers(1, 60)})");
         _session.Reset();
 
         Assert.Equal(["Nothing more to show."], await Run("(more)"));
@@ -255,10 +267,10 @@ public class ReplTests
     public async Task Reset_SilencesWhatWasLeftRunning()
     {
         await Run("""
-            (define-async (later)
+            (defn-async later []
               (await (System.Threading.Tasks.Task:Delay 50))
               (System.Console:WriteLine "late"))
-            (define task (later))
+            (def task (later))
             """);
         _session.Reset();
         _output.Clear();
@@ -271,7 +283,7 @@ public class ReplTests
     [InlineData("(+ 1", true)]
     [InlineData("\"open", true)]
     [InlineData("#| open", true)]
-    [InlineData("(define (f x)\n  x)", false)]
+    [InlineData("(defn f [x]\n  x)", false)]
     [InlineData(")", false)] // a mistake, which running it reports
     [InlineData("", false)]
     public void InputThatNeedsMoreLines_IsRecognised(string source, bool incomplete) =>

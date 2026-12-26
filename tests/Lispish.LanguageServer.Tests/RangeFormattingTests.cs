@@ -37,60 +37,60 @@ public class RangeFormattingTests
     [Fact]
     public void OnlyTheFormUnderTheRangeIsFormatted()
     {
-        const string text = "(define   a\n 1)\n(define   b\n 2)\n(define   c\n 3)\n";
+        const string text = "(def   a\n 1)\n(def   b\n 2)\n(def   c\n 3)\n";
         var formatted = Format(text, (2, 3), (2, 5), out _);
-        Assert.Equal("(define   a\n 1)\n(define b\n  2)\n(define   c\n 3)\n", formatted);
+        Assert.Equal("(def   a\n 1)\n(def b\n  2)\n(def   c\n 3)\n", formatted);
     }
 
     [Fact]
     public void ARangeAcrossFormsFormatsEachOfThem()
     {
-        const string text = "(define   a\n 1)\n(define   b\n 2)\n(define   c\n 3)\n";
+        const string text = "(def   a\n 1)\n(def   b\n 2)\n(def   c\n 3)\n";
         var formatted = Format(text, (1, 0), (2, 3), out _);
-        Assert.Equal("(define a\n  1)\n(define b\n  2)\n(define   c\n 3)\n", formatted);
+        Assert.Equal("(def a\n  1)\n(def b\n  2)\n(def   c\n 3)\n", formatted);
     }
 
     [Fact]
     public void TheEditsAreMinimal()
     {
-        var formatted = Format("(define (f x)\n(+ x 1))\n", (0, 0), (1, 5), out var edits);
-        Assert.Equal("(define (f x)\n  (+ x 1))\n", formatted);
+        var formatted = Format("(defn f [x]\n(+ x 1))\n", (0, 0), (1, 5), out var edits);
+        Assert.Equal("(defn f [x]\n  (+ x 1))\n", formatted);
         Assert.Equal(1, edits);
     }
 
     [Fact]
     public void AFormThatIsAlreadyFormattedNeedsNoEdits()
     {
-        Format("(define x 1)\n(define   y 2)\n", (0, 0), (0, 4), out var edits);
+        Format("(def x 1)\n(def   y 2)\n", (0, 0), (0, 4), out var edits);
         Assert.Equal(0, edits);
     }
 
     [Fact]
     public void AnIndentedFormKeepsItsIndent()
     {
-        var formatted = Format("  (define   x   1)\n", (0, 6), (0, 6), out _);
-        Assert.Equal("  (define x 1)\n", formatted);
+        var formatted = Format("  (def   x   1)\n", (0, 6), (0, 6), out _);
+        Assert.Equal("  (def x 1)\n", formatted);
     }
 
     [Fact]
     public void ARangeBetweenFormsChangesNothing()
     {
-        Format("(define   a 1)\n\n(define   b 2)\n", (1, 0), (1, 0), out var edits);
+        Format("(def   a 1)\n\n(def   b 2)\n", (1, 0), (1, 0), out var edits);
         Assert.Equal(0, edits);
     }
 
     [Fact]
     public void AFormThatIsNotClosedIsLeftAloneButOthersAreFormatted()
     {
-        var formatted = Format("(define   a 1)\n(define   b", (0, 0), (1, 5), out _);
-        Assert.Equal("(define a 1)\n(define   b", formatted);
+        var formatted = Format("(def   a 1)\n(def   b", (0, 0), (1, 5), out _);
+        Assert.Equal("(def a 1)\n(def   b", formatted);
     }
 
     [Fact]
     public void CommentsInsideAFormAreKept()
     {
-        var formatted = Format("(define   x\n; note\n  1)\n", (0, 2), (0, 2), out _);
+        var formatted = Format("(def   x\n; note\n  1)\n", (0, 2), (0, 2), out _);
         Assert.Contains("; note", formatted);
-        Assert.StartsWith("(define x", formatted);
+        Assert.StartsWith("(def x", formatted);
     }
 }

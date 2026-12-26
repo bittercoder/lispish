@@ -6,14 +6,14 @@ namespace Lispish.Tests;
 public class FlowValidationTests
 {
     private const string Prelude = @"
-(define (mk name specs & more)
-  (reduce (lambda (g s)
+(defn mk [name specs & more]
+  (reduce (fn [g s]
             (flow/append-node g (nth 0 s) (flow/node (nth 1 s) (nth 2 s) {:id (nth 0 s) :loc (str (nth 0 s) "".lsp:1"")})))
           (apply flow/graph (cons name more))
           specs))
-(define (codes g) (map (lambda (p) (get p :code)) (flow/validate g)))
-(define (messages g) (join ""\n"" (map (lambda (p) (get p :message)) (flow/validate g))))
-(define triage
+(defn codes [g] (map (fn [p] (get p :code)) (flow/validate g)))
+(defn messages [g] (join ""\n"" (map (fn [p] (get p :message)) (flow/validate g))))
+(def triage
   (mk 'triage
       (list (list 'tickets (flow/source (list 1 2)) '())
             (list 'route (flow/split inc :ports [:urgent :normal :spam]) '(tickets))
@@ -38,11 +38,11 @@ public class FlowValidationTests
     [Fact]
     public void TheTableHasEveryOperation() =>
         Assert.Equal("(:batch :distinct :each :filter :map :mapcat :merge :mult :pub :sink :source :split :subflow)",
-            Eval("(sort (lambda (a b) (< (System.String:CompareOrdinal (str a) (str b)) 0)) (keys (flow/stages)))"));
+            Eval("(sort (fn [a b] (< (System.String:CompareOrdinal (str a) (str b)) 0)) (keys (flow/stages)))"));
 
     [Fact]
     public void AnEntryIsAMapOfWhatDefstageWrote() =>
-        Assert.Equal("(:stage (f) :one)", Eval("(let (e (flow/stage :map)) (list (get e :kind) (get e :args) (get e :output)))"));
+        Assert.Equal("(:stage (f) :one)", Eval("(let [e (flow/stage :map)] (list (get e :kind) (get e :args) (get e :output)))"));
 
     [Fact]
     public void AStageDescriptorHoldsTheFunctionAndTheOptions() =>
@@ -62,7 +62,7 @@ public class FlowValidationTests
 
     [Fact]
     public void ASubflowHoldsItsGraph() =>
-        Assert.Equal("(:subflow g)", Eval("(let (d (flow/subflow (flow/graph 'g))) (list (get d :kind) (get (get d :graph) :name)))"));
+        Assert.Equal("(:subflow g)", Eval("(let [d (flow/subflow (flow/graph 'g))] (list (get d :kind) (get (get d :graph) :name)))"));
 
     [Fact]
     public void AMissingArgumentIsAnError() =>
@@ -74,7 +74,7 @@ public class FlowValidationTests
 
     [Fact]
     public void ARunFunctionCanBeAttachedToAnOperation() =>
-        Assert.Equal("7", Eval("(do (flow/stage-run! :each (lambda () 7)) ((get (flow/stage :each) :run)))"));
+        Assert.Equal("7", Eval("(do (flow/stage-run! :each (fn [] 7)) ((get (flow/stage :each) :run)))"));
 
     // ---- valid graphs
 
@@ -282,18 +282,18 @@ public class FlowValidationTests
     public void BadDefaultsAreReportedWithNoNode()
     {
         Assert.Equal("(:bad-option)", Eval("(codes (mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'out (flow/sink inc) '(src))) :defaults {:buffer -1}))"));
-        Assert.Equal("(nil)", Eval("(map (lambda (p) (get p :node)) (flow/validate (mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'out (flow/sink inc) '(src))) :defaults {:buffer -1})))"));
+        Assert.Equal("(nil)", Eval("(map (fn [p] (get p :node)) (flow/validate (mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'out (flow/sink inc) '(src))) :defaults {:buffer -1})))"));
     }
 
     // ---- subflows
 
     private const string Enrichment = @"
-(define enrichment
+(def enrichment
   (mk 'enrichment
       (list (list 'lookup (flow/map inc) '())
             (list 'norm (flow/map inc) '(lookup)))
       :inputs {:in 'lookup} :outputs {:out 'norm}))
-(define (outer sub-refs sink-refs)
+(defn outer [sub-refs sink-refs]
   (mk 'outer
       (list (list 'src (flow/source (list 1)) '())
             (list 'sub (flow/subflow enrichment) sub-refs)
@@ -331,7 +331,7 @@ public class FlowValidationTests
     public void AProblemInsideASubflowIsShownWithTheOuterPrefix()
     {
         var m = Eval(@"
-(define bad (mk 'bad (list (list 'lookup (flow/map inc :parallel 0) '())) :inputs {:in 'lookup} :outputs {:out 'lookup}))
+(def bad (mk 'bad (list (list 'lookup (flow/map inc :parallel 0) '())) :inputs {:in 'lookup} :outputs {:out 'lookup}))
 (messages (mk 'outer (list (list 'src (flow/source (list 1)) '()) (list 'sub (flow/subflow bad) '(src)) (list 'out (flow/sink inc) '(sub)))))").Trim('"');
         Assert.Contains("node sub/lookup:", m);
         Assert.Contains(":parallel", m);
@@ -343,7 +343,7 @@ public class FlowValidationTests
     public void AMergeOfOneInputIsAWarning()
     {
         var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm (flow/merge) '(src)) (list 'out (flow/sink inc) '(m))))";
-        Assert.Equal("(:warning)", Eval($"(map (lambda (p) (get p :level)) (flow/validate {g}))"));
+        Assert.Equal("(:warning)", Eval($"(map (fn [p] (get p :level)) (flow/validate {g}))"));
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public class FlowValidationTests
         Assert.All(lines, line => Assert.StartsWith("flow g: ", line));
         // An output left unread by a misspelt input is not said, though it is among the Problems.
         Assert.Equal("(:unbound-input :unread-output :bad-option :unread-output)",
-            Eval($"(try (flow/check {g}) (catch FlowInvalid e (map (lambda (p) (get p :code)) (.Problems e))))"));
+            Eval($"(try (flow/check {g}) (catch FlowInvalid e (map (fn [p] (get p :code)) (.Problems e))))"));
     }
 
     [Fact]
@@ -378,7 +378,7 @@ public class FlowValidationTests
 
     [Fact]
     public void AProblemCarriesItsLocationAndNode() =>
-        Assert.Equal("(a \"a.lsp:1\")", Eval("(let (p (first (flow/validate (mk 'g (list (list 'a (flow/map inc) '(nope))))))) (list (get p :node) (get p :loc)))"));
+        Assert.Equal("(a \"a.lsp:1\")", Eval("(let [p (first (flow/validate (mk 'g (list (list 'a (flow/map inc) '(nope))))))] (list (get p :node) (get p :loc)))"));
 
     [Fact]
     public void AnOrderThatDoesNotMatchTheNodesIsReported() =>

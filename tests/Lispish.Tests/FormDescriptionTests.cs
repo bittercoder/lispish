@@ -102,11 +102,11 @@ public class FormDescriptionTests
             Evaluate = static (context, form) => Step.Value(context.Eval(form[1]))
         };
         using var evaluator = With(mine);
-        evaluator.EvalAll("(defmacro mac (v & more) v)");
+        evaluator.EvalAll("(defmacro mac [v & more] v)");
 
         Assert.Equal("(mine 1 (mac 2))", evaluator.EvalAll("(macroexpand-all '(mine (mac 1) (mac 2)))").ToSyntax());
         var task = (Task<object>)((DotNetObject)evaluator.EvalAll(
-            "(define-async (f) (mine (await (System.Threading.Tasks.Task:FromResult 3)) other)) (f)")).Value;
+            "(defn-async f [] (mine (await (System.Threading.Tasks.Task:FromResult 3)) other)) (f)")).Value;
         Assert.Equal(3L, await task);
     }
 
@@ -125,7 +125,7 @@ public class FormDescriptionTests
             Evaluate = static (_, _) => Step.Value(NilValue.Instance)
         };
         using var evaluator = With(mine);
-        evaluator.EvalAll("(defmacro mac (v & more) v) (defmacro also (v & more) :expanded)");
+        evaluator.EvalAll("(defmacro mac [v & more] v) (defmacro also [v & more] :expanded)");
 
         Assert.Equal("(mine (a 1 b 2) 3 (also 4))", evaluator.EvalAll(
             "(macroexpand-all '(mine ((mac a) (mac 1) b (mac 2)) (mac 3) (also (mac 4))))").ToSyntax()
@@ -142,7 +142,7 @@ public class FormDescriptionTests
             Evaluate = static (_, _) => Step.Value(NilValue.Instance)
         };
         using var evaluator = With(mine);
-        evaluator.EvalAll("(defmacro mac (v & more) v)");
+        evaluator.EvalAll("(defmacro mac [v & more] v)");
 
         Assert.Equal("(mine (also 1 (mac 2)))",
             evaluator.EvalAll("(macroexpand-all '(mine (also (mac 1) (mac 2))))").ToSyntax());
@@ -164,12 +164,12 @@ public class FormDescriptionTests
 
     // So that expanding code which calls no macro costs no copy of it, and keeps where it was written.
     [Theory]
-    [InlineData("(let (a 1 b [a 2]) (if a `(x ,b) {:k (list b)}))")]
-    [InlineData("(defclass C (:implements System.IDisposable (Dispose (this) (list 1))))")]
+    [InlineData("(let [a 1 b [a 2]] (if a `(x ~b) {:k (list b)}))")]
+    [InlineData("(defclass C (:implements System.IDisposable (Dispose [this] (list 1))))")]
     public void CodeWithNothingToExpandIsGivenBackAsItWas(string source)
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll($"(define code '{source})");
+        evaluator.EvalAll($"(def code '{source})");
         Assert.Same(evaluator.EvalAll("code"), evaluator.EvalAll("(macroexpand-all code)"));
     }
 
@@ -245,7 +245,7 @@ public class FormDescriptionTests
 
     [Theory]
     [InlineData("(mine 1 2)")]
-    [InlineData("(let (then 2) (mine 1 then))")]
+    [InlineData("(let [then 2] (mine 1 then))")]
     public void AFormThatIsWrittenAsItsPartsSayIsRun(string source)
     {
         using var evaluator = With(Positional());

@@ -152,6 +152,19 @@
                                 (count (rest pattern)))))
     info))
 
+;  A pattern that has been expanded, with its vector patterns written as vectors again, for an error to show.
+(defn %match-written [pattern]
+  (let [head (%match-head pattern)]
+    (cond (or (equals head "%cons") (equals head "%empty")) (apply vector (%match-written-items pattern))
+          (and (list? pattern) (not (empty? pattern))) (apply list (map %match-written pattern))
+          :else pattern)))
+
+(defn %match-written-items [pattern]
+  (let [head (%match-head pattern)]
+    (cond (equals head "%empty") '()
+          (equals head "%cons") (cons (%match-written (second pattern)) (%match-written-items (nth 2 pattern)))
+          :else (list (symbol "&") (%match-written pattern)))))
+
 ; The names that a pattern binds, as strings. It checks the pattern as far as can be before the types are looked for.
 (defn %match-names [pattern]
   (cond (symbol? pattern) (if (equals (str pattern) "_") '() (list (str pattern)))
@@ -161,22 +174,29 @@
           (when (empty? alternatives) (%union-fail "match" "or needs a pattern to try"))
           (doseq [names (rest alternatives)]
             (unless (equals (sort names) (sort (first alternatives)))
-              (%union-fail "match" (str "the alternatives of " (pr-str pattern) " have to bind the same names"))))
+              (%syntax-error pattern "Names differ"
+                             (str "match: the alternatives of " (pr-str (%match-written pattern)) " have to bind the same names")
+                             (str "the alternatives of " (pr-str (%match-written pattern)) " bind different names")
+                             "The result can use a name only if every alternative binds it. Bind the same names in each, or write a clause for each.")))
           (first alternatives))
         (%match-core? pattern) (%match-core-names pattern)
         (%match-record? pattern)
         (do (%match-case pattern)
           (%match-distinct (apply concat (map %match-names (rest pattern)))))
         (and (%match-type? pattern) (keyword? (first pattern)))
-        (let [written (pr-str (cons 'list pattern))]
+        (let [shown (%match-written pattern)
+              written (pr-str (cons 'list shown))]
           (%syntax-error pattern "Unknown pattern"
-                         (str "a list is matched with " written ", got " (pr-str pattern))
+                         (str "a list is matched with " written ", got " (pr-str shown))
                          "a list in a pattern starts with list"
-                         (str "To match a list that starts with " (pr-str (first pattern)) ", write " written ".")))
+                         (str "To match a list that starts with " (pr-str (first shown)) ", write " written ".")))
         (and (%match-type? pattern) (>= (count pattern) 2) (even? (count pattern)) (symbol? (first pattern))
              (every? keyword? (%match-property-names pattern)))
         (%match-distinct (apply concat (map %match-names (%match-type-parts pattern))))
-        :else (%union-fail "match" (str "a type pattern is (Type name), got " (pr-str pattern)))))
+        :else (%syntax-error pattern "Unknown pattern"
+                             (str "match: a type pattern is (Type name), got " (pr-str (%match-written pattern)))
+                             (str (pr-str (%match-written pattern)) " is not a pattern")
+                             "A type pattern is a type and one name, such as (String s).")))
 
 ;  The names that a pattern bound by the compiler, rather than rewritten from another pattern, binds.
 (defn %match-core-names [pattern]
@@ -191,7 +211,7 @@
           (equals head "dict") (%match-distinct (apply concat (map %match-names (%match-dict-patterns pattern))))
           (equals head "%cons") (%match-distinct (apply concat (map %match-names (rest pattern))))
           (equals head "%empty") '()
-          :else (%union-fail "match" (str "not a pattern: " (pr-str pattern))))))
+          :else (%union-fail "match" (str "not a pattern: " (pr-str (%match-written pattern)))))))
 
 ;  (dict key pattern...): the key and pattern of each pair.
 (defn %match-dict-pairs [pattern]

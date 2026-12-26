@@ -9,15 +9,15 @@ messages from a mailbox to a channel. Use them when one part of a program sends 
 sends it to `pid`. If you call `forward` from a process, the pump is linked to that process.
 
 ```lisp
-(define lines (chan 3))
-(define printer
-  (spawn (async-lambda ()
+(def lines (chan 3))
+(def printer
+  (spawn (fn-async []
            (receive "a" (println "got a")
                     (after 1000 nil))
            (receive "b" (println "got b")
                     (after 1000 nil)))))
 
-(define pump (forward lines printer))
+(def pump (forward lines printer))
 (await (onto-chan! lines '("a" "b")))
 (await (wait-exit printer))
 (await (wait-exit pump))
@@ -48,11 +48,11 @@ signal.
 inside a process. It lets `select` wait for a channel and the mailbox at the same time.
 
 ```lisp
-(define work (chan))
-(define ready (chan 1))
-(define worker
-  (spawn (async-lambda ()
-           (let (control (mailbox->chan :stop))
+(def work (chan))
+(def ready (chan 1))
+(def worker
+  (spawn (fn-async []
+           (let [control (mailbox->chan :stop)]
              (>! ready :ready)
              (println (select ((<! work) job (list :job job))
                               ((<! control) m (list :told m))))

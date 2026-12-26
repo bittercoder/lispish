@@ -1,8 +1,8 @@
 error: Nothing to receive
-  ┌─ receive-nothing.lsp:1:19
+  ┌─ receive-nothing.lsp:1:18
   │
-1 │ (define-async (f) (receive))
-  │                   ^^^^^^^^^ there is nothing to wait for
+1 │ (defn-async f [] (receive))
+  │                  ^^^^^^^^^ there is nothing to wait for
 
 receive: needs a pattern to wait for, or an after
 

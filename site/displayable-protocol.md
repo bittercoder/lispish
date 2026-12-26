@@ -4,10 +4,10 @@ The `Displayable` protocol lets a type of your own be shown as [more than text](
 a `display-bundle` method that returns a map from media types to strings:
 
 ```lisp
-(defrecord point (x y))
+(defrecord point [x y])
 
 (extend point Displayable
-  (display-bundle (p)
+  (display-bundle [p]
     {"text/plain" (str "(" (point-x p) ", " (point-y p) ")")
      "text/html" (str "<b>" (point-x p) "</b>, <b>" (point-y p) "</b>")}))
 
@@ -24,10 +24,10 @@ Every media type and its data must be a string, and `text/plain` is required. Th
 [base64](images.md). A bundle that breaks a rule throws when the value is shown:
 
 ```lisp
-(defrecord bare ())
+(defrecord bare [])
 
 (extend bare Displayable
-  (display-bundle (b) {"text/html" "<i>bare</i>"}))
+  (display-bundle [b] {"text/html" "<i>bare</i>"}))
 
 (bare)
 ;error> display-bundle must give a map with text/plain as a string
@@ -41,8 +41,8 @@ Maps and lists have no type of their own to extend. For these, pass `register-di
 returns the bundle.
 
 ```lisp
-(register-display! (lambda (x) (and (hash-map? x) (get x :celsius)))
-                   (lambda (x)
+(register-display! (fn [x] (and (hash-map? x) (get x :celsius)))
+                   (fn [x]
                      {"text/plain" (str (get x :celsius) " C")
                       "text/html" (str "<b>" (get x :celsius) "</b> &deg;C")}))
 

@@ -6,11 +6,11 @@ public class MacroShapeTests
 {
     private const string ForRange =
         """
-        (defmacro for-range ((name from to) & body)
+        (defmacro for-range [[name from to] & body]
           "Runs the body for each number."
-          (declare (shape ((:name name) from to) & body
-                          (:example (for-range (i 0 3) (println i)))))
-          `(map (lambda (,name) ,@body) (range ,from ,to)))
+          (declare (shape [(:name name) from to] & body
+                          (:example (for-range [i 0 3] (println i)))))
+          `(map (fn [~name] ~@body) (range ~from ~to)))
 
         """;
 
@@ -28,23 +28,23 @@ public class MacroShapeTests
 
     [Fact]
     public void A_call_that_fits_the_shape_expands_as_before() =>
-        Assert.Equal("(0 2 4)", Run(ForRange + "(for-range (i 0 3) (* i 2))"));
+        Assert.Equal("(0 2 4)", Run(ForRange + "(for-range [i 0 3] (* i 2))"));
 
     [Theory]
-    [InlineData("(for-range (i 2) i)", "for-range: to is missing from (name from to)")]
-    [InlineData("(for-range (i 2 5 9) i)", "for-range: 9 is one more than (name from to) takes")]
-    [InlineData("(for-range 5 i)", "for-range: (name from to) is a list, not 5")]
-    [InlineData("(for-range (5 2 3) 1)", "for-range: expected a name to bind, got 5")]
-    [InlineData("(for-range)", "for-range: (name from to) is missing from for-range")]
+    [InlineData("(for-range [i 2] i)", "for-range: to is missing from [name from to]")]
+    [InlineData("(for-range [i 2 5 9] i)", "for-range: 9 is one more than [name from to] takes")]
+    [InlineData("(for-range 5 i)", "for-range: [name from to] is a vector, not 5")]
+    [InlineData("(for-range [5 2 3] 1)", "for-range: expected a name to bind, got 5")]
+    [InlineData("(for-range)", "for-range: [name from to] is missing from for-range")]
     public void A_call_that_does_not_fit_says_which_part(string call, string message) =>
         Assert.StartsWith(message, Fails(ForRange + call).Message);
 
     [Fact]
     public void The_error_shows_the_shape_and_the_example()
     {
-        var shown = DiagnosticRenderer.Render(Fails(ForRange + "(for-range (i 2) i)"));
-        Assert.Contains("(for-range (name from to) [body...])", shown);
-        Assert.Contains("For example: (for-range (i 0 3) (println i))", shown);
+        var shown = DiagnosticRenderer.Render(Fails(ForRange + "(for-range [i 2] i)"));
+        Assert.Contains("(for-range [name from to] [body...])", shown);
+        Assert.Contains("For example: (for-range [i 0 3] (println i))", shown);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class MacroShapeTests
     {
         const string macro =
             """
-            (defmacro each (x in coll & rest)
+            (defmacro each [x in coll & rest]
               (declare (shape (:name x) 'in coll &optional :loudly & body &key step (:name as)
                               (:clause finally & forms)))
               nil)
@@ -72,23 +72,23 @@ public class MacroShapeTests
     {
         const string macro =
             """
-            (defmacro with-all (bindings & body)
+            (defmacro with-all [bindings & body]
               (declare (shape (:each (:name name) value) & body))
-              `(let ,bindings ,@body))
+              `(let ~bindings ~@body))
 
             """;
-        Assert.Equal("3", Run(macro + "(with-all (a 1 b 2) (+ a b))"));
+        Assert.Equal("3", Run(macro + "(with-all [a 1 b 2] (+ a b))"));
         Assert.StartsWith("with-all: value is missing from the last of",
-            Fails(macro + "(with-all (a 1 b) a)").Message);
+            Fails(macro + "(with-all [a 1 b] a)").Message);
     }
 
     [Fact]
     public void A_macro_without_a_declaration_is_as_before() =>
-        Assert.Equal("(1 2)", Run("(defmacro m (& xs) `(list ,@xs)) (m 1 2)"));
+        Assert.Equal("(1 2)", Run("(defmacro m [& xs] `(list ~@xs)) (m 1 2)"));
 
     [Fact]
     public void A_function_of_the_programs_own_named_declare_is_still_called() =>
-        Assert.Equal("2", Run("(define (declare x) (+ x 1)) (defmacro m () (declare 1)) (m)"));
+        Assert.Equal("2", Run("(defn declare [x] (+ x 1)) (defmacro m [] (declare 1)) (m)"));
 
     [Theory]
     [InlineData("(declare (shapes x))", "declare: only a shape can be declared, not (shapes x)")]
@@ -104,12 +104,12 @@ public class MacroShapeTests
     [InlineData("(declare (shape x (:example (m))))", "declare: the example does not fit the shape: x is missing from m")]
     [InlineData("(declare (shape x (:example (n 1))))", "declare: the example is not a call of m")]
     public void A_declaration_that_is_wrong_is_refused(string declaration, string message) =>
-        Assert.StartsWith(message, Fails($"(defmacro m (x) {declaration} x)").Message);
+        Assert.StartsWith(message, Fails($"(defmacro m [x] {declaration} x)").Message);
 
     [Fact]
     public void A_declaration_after_other_code_is_refused() =>
         Assert.StartsWith("declare: declare comes before the rest of the body",
-            Fails("(defmacro m (x) (list x) (declare (shape x)) x)").Message);
+            Fails("(defmacro m [x] (list x) (declare (shape x)) x)").Message);
 
     [Fact]
     public void A_macro_required_through_an_alias_is_named_as_it_is_written()
@@ -119,7 +119,7 @@ public class MacroShapeTests
         folder.Write("main.lsp", "(require \"loops.lsp\" :as l)\n(l/for-range (i 2) i)");
         var (code, _, errors) = folder.Run("main.lsp");
         Assert.NotEqual(0, code);
-        Assert.Contains("(l/for-range (name from to) [body...])", errors);
+        Assert.Contains("(l/for-range [name from to] [body...])", errors);
     }
 
     [Theory]
@@ -128,7 +128,7 @@ public class MacroShapeTests
     public void A_clause_before_the_markers_has_to_be_written(string call, string? wrong)
     {
         const string branch =
-            "(defmacro branch (x & clauses) (declare (shape x (:clause then v) &optional (:clause else v))) x) ";
+            "(defmacro branch [x & clauses] (declare (shape x (:clause then v) &optional (:clause else v))) x) ";
         if (wrong is null) Assert.Equal("1", Run(branch + call));
         else Assert.StartsWith(wrong, Fails(branch + call).Detail);
     }

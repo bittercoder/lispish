@@ -1,9 +1,9 @@
 error: Columns of different lengths
-  ┌─ frames-columns-too-long.lsp:2:37
+  ┌─ frames-columns-too-long.lsp:2:36
   │
-2 │ (f/columns :fruit #("apple") :price #(1 2 3))
-  │                   ---------- 1 value, one per row
-  │                                     ^^^^^^^^ 3 values for :price
+2 │ (f/columns :fruit ["apple"] :price [1 2 3])
+  │                   --------- 1 value, one per row
+  │                                    ^^^^^^^ 3 values for :price
 
 f/columns: column :price needs 1 value, one per row like :fruit, but it has 3
 

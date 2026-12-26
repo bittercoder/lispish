@@ -29,11 +29,11 @@ takes care of order 3. The prices are in a second frame, and [`f/join`](frames-j
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :order [1 2 3 4 5 6]
-                          :fruit ["apple" "pear" "apple" "fig" "apple" "pear"]
-                          :units [3 1 nil 5 2 0]))
-(define prices (f/columns :fruit ["apple" "pear" "fig"]
-                          :price [0.50M 0.75M 0.20M]))
+(def orders (f/columns :order [1 2 3 4 5 6]
+                       :fruit ["apple" "pear" "apple" "fig" "apple" "pear"]
+                       :units [3 1 nil 5 2 0]))
+(def prices (f/columns :fruit ["apple" "pear" "fig"]
+                       :price [0.50M 0.75M 0.20M]))
 
 (-> orders
     (f/where (> :units 0))
@@ -48,10 +48,10 @@ rows. Hover over a bar to read its value.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit ["apple" "pear" "fig" "apple"]
-                         :total [1.50M 0.75M 1.00M 1.00M]))
+(def sales (f/columns :fruit ["apple" "pear" "fig" "apple"]
+                      :total [1.50M 0.75M 1.00M 1.00M]))
 
-(define takings
+(def takings
   (-> sales
       (f/group-by :fruit)
       (f/agg :total (sum :total))
@@ -67,13 +67,13 @@ into small frames. Each frame is added to the totals, and the chart is redrawn i
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
-                              {:fruit "fig" :units 5} {:fruit "apple" :units 2})))
-(define (totals frame) (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(def orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
+                           {:fruit "fig" :units 5} {:fruit "apple" :units 2})))
+(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
-(define seen (atom (f/columns)))
-(doseq-chan (batch (f/batch 2 orders))
-  (let (now (swap! seen (=> so-far (totals (f/append so-far batch)))))
+(def seen (atom (f/columns)))
+(doseq-chan [batch (f/batch 2 orders)]
+  (let [now (swap! seen (fn [so-far] (totals (f/append so-far batch))))]
     (display! (update-display "sold" (f/bar now :x :fruit :y :units :height 260)))))
 ```
 
@@ -84,16 +84,16 @@ collected into one frame.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :fruit ["apple" "pear" "apple" "fig"] :units [3 1 nil 5]))
-(define prices (f/columns :fruit ["apple" "pear" "fig"] :price [0.50M 0.75M 0.20M]))
+(def orders (f/columns :fruit ["apple" "pear" "apple" "fig"] :units [3 1 nil 5]))
+(def prices (f/columns :fruit ["apple" "pear" "fig"] :price [0.50M 0.75M 0.20M]))
 
-(define out (chan))
-(define priced (f/from-chan out))
+(def out (chan))
+(def priced (f/from-chan out))
 
 (flow till
   (parts (flow/source (f/batch 2 orders)))
-  (clean (flow/map (=> part (f/where part (> :units 0)))) :in parts)
-  (price (flow/map (=> part (f/join part prices :on :fruit))) :in clean)
+  (clean (flow/map (fn [part] (f/where part (> :units 0)))) :in parts)
+  (price (flow/map (fn [part] (f/join part prices :on :fruit))) :in clean)
   (done  (flow/sink out :close-sink true) :in price))
 
 (await (flow/run till))
@@ -107,14 +107,14 @@ so sending one in a message is [safe and cheap](process-sharing.md).
 
 ```lisp
 (require lispish.frames :as f)
-(define (totals frame) (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
 (defserver shop
-  (init () (f/columns))
+  (init [] (f/columns))
   (tell (list :sold batch) seen (noreply (totals (f/append seen batch))))
   (call :totals seen (reply seen seen)))
 
-(define s (spawn shop))
+(def s (spawn shop))
 (tell s (list :sold (f/columns :fruit ["apple" "pear"] :units [3 1])))
 (tell s (list :sold (f/columns :fruit ["apple"] :units [2])))
 (await (call s :totals))

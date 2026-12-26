@@ -10,7 +10,7 @@ unless what you give it is true.
 ```lisp
 (require lispish.testing :refer (deftest is throws?))
 
-(define (total prices) (reduce + 0 prices))
+(defn total [prices] (reduce + 0 prices))
 
 (deftest "adds the prices"
   (is (= 6 (total (list 1 2 3)))))

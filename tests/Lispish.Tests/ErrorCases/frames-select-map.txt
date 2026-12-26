@@ -1,14 +1,14 @@
 error: Unknown column
-  ┌─ frames-select-map.lsp:3:39
+  ┌─ frames-select-map.lsp:3:35
   │
-3 │ (println (map (lambda (d) (f/select d :unit)) (list t)))
-  │                                       ^^^^^ the frame has no :unit column
+3 │ (println (map (fn [d] (f/select d :unit)) (list t)))
+  │                                   ^^^^^ the frame has no :unit column
 
 f/select: there is no column :unit; the columns are :fruit :units
 
 Did you mean :units?
 
-    (println (map (lambda (d) (f/select d :units)) (list t)))
+    (println (map (fn [d] (f/select d :units)) (list t)))
 
 Called from:
 

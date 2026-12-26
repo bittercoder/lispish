@@ -59,11 +59,11 @@ public class FlowGraphTests
 
     [Fact]
     public void ANodeTakesItsInputsFromReferences() =>
-        Assert.Equal("(a b)", Eval("(map (lambda (e) (get e :from)) (get (flow/node (flow/map inc) '(a [b :x])) :in))"));
+        Assert.Equal("(a b)", Eval("(map (fn [e] (get e :from)) (get (flow/node (flow/map inc) '(a [b :x])) :in))"));
 
     [Fact]
     public void ANodeKeepsTheKindAndTheOp() =>
-        Assert.Equal("(:stage :map)", Eval("(let (n (flow/node (flow/map inc) '(a))) (list (get n :kind) (get n :op)))"));
+        Assert.Equal("(:stage :map)", Eval("(let [n (flow/node (flow/map inc) '(a))] (list (get n :kind) (get n :op)))"));
 
     [Fact]
     public void ANodeLabelDefaultsToTheIdAndAnOptionOrInfoOverridesIt()
@@ -75,14 +75,14 @@ public class FlowGraphTests
     [Fact]
     public void ANodeRecordsWhereAndHowItWasWritten() =>
         Assert.Equal("(\"x.lsp:3\" (flow/map inc))",
-            Eval("(let (n (flow/node (flow/map inc) '(a) {:id 'm :loc \"x.lsp:3\" :form '(flow/map inc)})) (list (get n :loc) (get n :form)))"));
+            Eval("(let [n (flow/node (flow/map inc) '(a) {:id 'm :loc \"x.lsp:3\" :form '(flow/map inc)})] (list (get n :loc) (get n :form)))"));
 
     // ---- graphs
 
     [Fact]
     public void AnEmptyGraphHasEveryKey() =>
         Assert.Equal("(orders [] {} {} [] {} {})",
-            Eval("(let (g (flow/graph 'orders)) (list (get g :name) (get g :order) (get g :nodes) (get g :defaults) (get g :policies) (get g :inputs) (get g :outputs)))"));
+            Eval("(let [g (flow/graph 'orders)] (list (get g :name) (get g :order) (get g :nodes) (get g :defaults) (get g :policies) (get g :inputs) (get g :outputs)))"));
 
     [Fact]
     public void AGraphKeepsTheDefaultsItWasGiven() =>
@@ -91,15 +91,15 @@ public class FlowGraphTests
     [Fact]
     public void NodesAreAppendedInOrder() =>
         Assert.Equal("[src m]", Eval(@"
-(let (g (flow/graph 'g)
+(let [g (flow/graph 'g)
       g (flow/append-node g 'src (flow/node (flow/source (list 1 2)) '()))
-      g (flow/append-node g 'm (flow/node (flow/map inc) '(src))))
+      g (flow/append-node g 'm (flow/node (flow/map inc) '(src)))]
   (get g :order))"));
 
     [Fact]
     public void AppendingDoesNotChangeTheGraphItWasGiven() =>
         Assert.Equal("[]", Eval(@"
-(let (g (flow/graph 'g))
+(let [g (flow/graph 'g)]
   (flow/append-node g 'src (flow/node (flow/source (list 1 2)) '()))
   (get g :order))"));
 
@@ -107,9 +107,9 @@ public class FlowGraphTests
     public void ADuplicateIdFailsAtOnceNamingBothPlaces()
     {
         var message = Fail(@"
-(let (g (flow/graph 'g)
+(let [g (flow/graph 'g)
       g (flow/append-node g 'batch (flow/node (flow/map inc) '() {:loc ""a.lsp:1""}))
-      g (flow/append-node g 'batch (flow/node (flow/map inc) '() {:loc ""a.lsp:9""})))
+      g (flow/append-node g 'batch (flow/node (flow/map inc) '() {:loc ""a.lsp:9""}))]
   g)");
         Assert.Contains("flow g:", message);
         Assert.Contains("the id \"batch\" is used by two nodes", message);
@@ -137,5 +137,5 @@ public class FlowGraphTests
     public void FlowInvalidCarriesTheProblems() =>
         Assert.Equal("(:reserved-id)", Eval(@"
 (try (flow/append-node (flow/graph 'g) 'flow (flow/node (flow/map inc) '()))
-  (catch FlowInvalid e (map (lambda (p) (get p :code)) (.Problems e))))"));
+  (catch FlowInvalid e (map (fn [p] (get p :code)) (.Problems e))))"));
 }

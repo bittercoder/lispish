@@ -20,22 +20,22 @@ public class SymbolResolutionTests
 
     [Fact]
     public void RedefiningAGlobalIsSeenByFunctionsThatAlreadyUsedIt() =>
-        Assert.Equal("(1 2)", Run("(define x 1) (define (get) x) (define first-read (get)) (define x 2) (list first-read (get))"));
+        Assert.Equal("(1 2)", Run("(def x 1) (defn get [] x) (def first-read (get)) (def x 2) (list first-read (get))"));
 
     [Fact]
     public void ALocalDefinedAfterTheGlobalWasUsedShadowsIt() =>
         Assert.Equal("((1 5 5) (1 5 1))", Run("""
-            (define x 1)
-            (define (f define-local)
-              (define before x)
-              (if define-local (define x 5))
+            (def x 1)
+            (defn f [define-local]
+              (def before x)
+              (if define-local (def x 5))
               (list before (if define-local x 5) x))
             (list (f true) (list x 5 x))
             """));
 
     [Fact]
     public void AParameterShadowsAGlobalOfTheSameName() =>
-        Assert.Equal("(10 1)", Run("(define x 1) (define (f x) x) (list (f 10) x)"));
+        Assert.Equal("(10 1)", Run("(def x 1) (defn f [x] x) (list (f 10) x)"));
 
     [Fact]
     public void OneParsedExpressionGivesEachEvaluatorItsOwnGlobals()
@@ -44,8 +44,8 @@ public class SymbolResolutionTests
         using var own = new Evaluator();
         using var own2 = new Evaluator();
         var (one, two) = (own, own2);
-        Run(one, "(define x 1)");
-        Run(two, "(define x 2)");
+        Run(one, "(def x 1)");
+        Run(two, "(def x 2)");
         Assert.Equal("1", one.Eval(expression).ToSyntax());
         Assert.Equal("2", two.Eval(expression).ToSyntax());
         Assert.Equal("1", one.Eval(expression).ToSyntax());
@@ -58,7 +58,7 @@ public class SymbolResolutionTests
         using var own = new Evaluator();
         using var own2 = new Evaluator();
         var (one, two) = (own, own2);
-        Run(one, "(define x 1)");
+        Run(one, "(def x 1)");
         one.Eval(expression);
         var error = Assert.Throws<EvalException>(() => two.Eval(expression));
         Assert.Equal("Unbound symbol: x", error.Detail);
@@ -68,7 +68,7 @@ public class SymbolResolutionTests
     public void EvaluatingASymbolDoesNotChangeItsEqualityOrHash()
     {
         using var evaluator = new Evaluator();
-        Run(evaluator, "(define x 1)");
+        Run(evaluator, "(def x 1)");
         var used = Parser.Parse("x");
         var fresh = Parser.Parse("x");
         evaluator.Eval(used);
@@ -79,5 +79,5 @@ public class SymbolResolutionTests
 
     [Fact]
     public void SpecialFormNamesStillWorkAfterBeingEvaluatedRepeatedly() =>
-        Assert.Equal("(1 2)", Run("(define (f n) (if (< n 3) (cons n (f (+ n 1))) nil)) (f 1)"));
+        Assert.Equal("(1 2)", Run("(defn f [n] (if (< n 3) (cons n (f (+ n 1))) nil)) (f 1)"));
 }

@@ -1,9 +1,9 @@
 error: Nothing to await
-  ┌─ async-await-nontask.lsp:1:26
+  ┌─ async-await-nontask.lsp:1:25
   │
-1 │ (define-async (f) (await 5))
-  │                          ^ this is an Integer, not a task
+1 │ (defn-async f [] (await 5))
+  │                         ^ this is an Integer, not a task
 
 It is a value already, so use it without await.
 
-    (define-async (f) 5)
+    (defn-async f [] 5)

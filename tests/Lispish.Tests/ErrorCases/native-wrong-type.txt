@@ -1,7 +1,7 @@
 error: Type mismatch
   ┌─ native-wrong-type.lsp:2:19
   │
-2 │   (for-range (i 0 n) (print i)))
+2 │   (for-range [i 0 n] (print i)))
   │                   ^ this is a String
 
 The for-range form expects this argument to be of this type:

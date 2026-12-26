@@ -62,10 +62,10 @@ public class ImmutableMapAndSetTests
         Assert.Contains(Eval(source), new[] { expected, orExpected });
 
     [Theory]
-    [InlineData("(let (m {:a 1}) (assoc m :b 2) m)", "{:a 1}")]
-    [InlineData("(let (m {:a 1}) (dissoc m :a) m)", "{:a 1}")]
-    [InlineData("(let (s #{1}) (conj s 2) s)", "#{1}")]
-    [InlineData("(let (s #{1}) (disj s 1) s)", "#{1}")]
+    [InlineData("(let [m {:a 1}] (assoc m :b 2) m)", "{:a 1}")]
+    [InlineData("(let [m {:a 1}] (dissoc m :a) m)", "{:a 1}")]
+    [InlineData("(let [s #{1}] (conj s 2) s)", "#{1}")]
+    [InlineData("(let [s #{1}] (disj s 1) s)", "#{1}")]
     public void ChangingLeavesTheOriginalAlone(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]

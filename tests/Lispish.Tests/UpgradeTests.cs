@@ -66,9 +66,9 @@ public sealed class UpgradeTests : IDisposable
 
     // The word alone is not a test.
     [Theory]
-    [InlineData("; TODO: make these (deftest ...)\n(define x 1)")]
-    [InlineData("(define s \"(deftest\")")]
-    [InlineData("(define form '(deftest \"a\" 1))")]
+    [InlineData("; TODO: make these (deftest ...)\n(def x 1)")]
+    [InlineData("(def s \"(deftest\")")]
+    [InlineData("(def form '(deftest \"a\" 1))")]
     public void A_mention_of_deftest_is_not_a_test(string script)
     {
         Project();
@@ -187,7 +187,7 @@ public sealed class UpgradeTests : IDisposable
     public void An_upgraded_application_passes_a_check_and_its_tests()
     {
         Project();
-        _folder.Write("shapes.lsp", "(module shapes (export area))\n(define (area x) (* x x))");
+        _folder.Write("shapes.lsp", "(module shapes (export area))\n(defn area [x] (* x x))");
         _folder.Write("tests/area.lsp",
             "(require lispish.testing :refer (deftest is))\n(require shapes :as s)\n(deftest \"squares\" (is (= 4 (s/area 2))))");
 

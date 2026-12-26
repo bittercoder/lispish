@@ -6,9 +6,9 @@ graph that isn't running. [Watching a running flow](flows-watching.md) shows how
 ```lisp
 (flow greeting
   (names (flow/source (list "ann" "bob")))
-  (show  (flow/sink (lambda (s) s)) :in names))
+  (show  (flow/sink (fn [s] s)) :in names))
 
-(define idle (flow/inspect greeting))
+(def idle (flow/inspect greeting))
 
 (list (get idle :status) (get idle :id))
 ;=> (:created nil)
@@ -39,7 +39,7 @@ A node has these keys:
 |---|---|
 | `:kind`, `:op` | what the node is |
 | `:state` | see [Node states](#node-states) |
-| `:workers` | `#(busy total)` |
+| `:workers` | `[busy total]` |
 | `:in`, `:out` | items taken and put since the start. A source's `:in` counts what it pulled |
 | `:dropped` | items dropped |
 | `:errors`, `:last-error` | failed attempts, and `{:at :message :item :attempt}` or `nil` |

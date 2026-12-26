@@ -1,2 +1,2 @@
 (println x)
-(define x 1)
+(def x 1)

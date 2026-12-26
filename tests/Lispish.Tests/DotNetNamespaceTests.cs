@@ -56,7 +56,7 @@ public class DotNetNamespaceTests
     public void TypesAreRecords(string source, string expected) => Assert.Equal(
         expected,
         Eval($"""
-            (define t (first (filter (lambda (t) (= (dotnet-type-kind t) :enum)) (types Lispish.Tests.Sample))))
+            (def t (first (filter (fn [t] (= (dotnet-type-kind t) :enum)) (types Lispish.Tests.Sample))))
             {source}
             """).ToSyntax());
 

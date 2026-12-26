@@ -9,8 +9,8 @@ of LINQ methods.
 (-> 10 (- 1) (/ 3))
 ;=> 3
 (->> (list 1 2 3 4)
-     (filter (=> x (> x 1)))
-     (map (=> x (* x x))))
+     (filter (fn [x] (> x 1)))
+     (map (fn [x] (* x x))))
 ;=> (4 9 16)
 ```
 
@@ -18,14 +18,14 @@ A step that is a name on its own is called with the value. A lambda needs a seco
 value is added inside the step.
 
 ```lisp
-(-> 5 inc ((=> x (* x x))))
+(-> 5 inc ((fn [x] (* x x))))
 ;=> 36
 ```
 
 `doto` runs each step on the same value and returns that value. Use it to set up a .NET object.
 
 ```lisp
-(define names
+(def names
   (doto (new System.Collections.Generic.List<System.String>)
     (.Add "Ada")
     (.Add "Alan")))

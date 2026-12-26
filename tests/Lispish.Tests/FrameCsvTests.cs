@@ -170,7 +170,7 @@ public class FrameCsvTests
     [InlineData("(f/columns :day (list (new System.DateOnly 2026 12 24) nil) :at (list (new System.DateTime 2026 12 24) (new System.DateTime 2026 1 2 3 4 5 6)))")]
     public void AFrameComesBackFromItsCsv(string frame)
     {
-        var source = $"(define one {frame})\n(define two (f/parse-csv (f/to-csv one)))\n";
+        var source = $"(def one {frame})\n(def two (f/parse-csv (f/to-csv one)))\n";
         Assert.Equal(Eval(source + "(f/schema one)"), Eval(source + "(f/schema two)"));
         Assert.Equal(Eval(source + "(map identity (f/schema one))"), Eval(source + "(map identity (f/schema two))"));
         Assert.Equal(Eval(source + "(f/to-csv one)"), Eval(source + "(f/to-csv two)"));
@@ -182,7 +182,7 @@ public class FrameCsvTests
     {
         using var evaluator = new Evaluator();
         evaluator.EvalAll(Require);
-        evaluator.EvalAll("(define open (str \"a\\n\\\"\" (new System.String \\x 2000000)))");
+        evaluator.EvalAll("(def open (str \"a\\n\\\"\" (new System.String \\x 2000000)))");
         Assert.Contains("is not closed", Assert.Throws<EvalException>(() => evaluator.EvalAll("(f/parse-csv open)")).Message);
         // Many names alike.
         evaluator.EvalAll("(f/parse-csv (str (new System.String \\, 100000) \"\\n\"))");

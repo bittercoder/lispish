@@ -1,2 +1,2 @@
-(define (f n) (+ 1 (f n)))
+(defn f [n] (+ 1 (f n)))
 (f 0)

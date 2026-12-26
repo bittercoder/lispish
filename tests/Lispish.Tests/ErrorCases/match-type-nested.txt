@@ -1,0 +1,9 @@
+error: Unknown pattern
+  ┌─ match-type-nested.lsp:2:1
+  │
+2 │ ╭ (match pair
+3 │ │   (list a (f [b & more] c)) a
+4 │ │   :else 0)
+  │ ╰──────────^ (f [b & more] c) is not a pattern
+
+A type pattern is a type and one name, such as (String s).

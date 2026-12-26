@@ -1,2 +1,2 @@
 (require lispish.frames :as f)
-(f/lazy #({:fruit "apple"}))
+(f/lazy [{:fruit "apple"}])

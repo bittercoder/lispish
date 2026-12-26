@@ -4,8 +4,8 @@ A lazy sequence computes each item when something first reads it, like an `IEnum
 `yield return`. Unlike an `IEnumerable<T>`, it remembers its items, so each one is computed once.
 
 ```lisp
-(define squares
-  (map (=> x (do (println "squaring" x) (* x x)))
+(def squares
+  (map (fn [x] (do (println "squaring" x) (* x x)))
        (list 1 2 3)))
 
 (first squares)
@@ -21,7 +21,7 @@ when you want something to happen for each item.
 An exception from the function is thrown where the item is read, which may be outside your `try`.
 
 ```lisp
-(define results (map (=> x (/ 1 x)) (list 0)))
+(def results (map (fn [x] (/ 1 x)) (list 0)))
 
 (first results)
 ;error> Division by zero
@@ -34,12 +34,12 @@ An exception from the function is thrown where the item is read, which may be ou
 A function that calls itself inside `lazy-seq` makes a sequence with no end.
 
 ```lisp
-(define (numbers-from n)
+(defn numbers-from [n]
   (lazy-seq (cons n (numbers-from (+ n 1)))))
 
 (take 5 (numbers-from 0))
 ;=> (0 1 2 3 4)
-(take 3 (filter (=> x (> x 100)) (numbers-from 0)))
+(take 3 (filter (fn [x] (> x 100)) (numbers-from 0)))
 ;=> (101 102 103)
 ```
 
@@ -52,7 +52,7 @@ A loop that ends in a [tail call](recursion.md) can walk a sequence of any lengt
 calls deep.
 
 ```lisp
-(define (find-over limit items)
+(defn find-over [limit items]
   (if (> (first items) limit)
       (first items)
       (find-over limit (rest items))))

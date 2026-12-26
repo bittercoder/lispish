@@ -1,10 +1,10 @@
 error: Mismatched bracket
-  ┌─ parse-wrong-bracket.lsp:1:18
+  ┌─ parse-wrong-bracket.lsp:1:19
   │
-1 │ (define v #(1 2 3])
-  │            - this ( needs a )
-  │                  ^ this ] does not close the (
+1 │ (def v (list 1 2 3])
+  │        - this ( needs a )
+  │                   ^ this ] does not close the (
 
 Close the ( with ) before anything else is closed.
 
-    (define v #(1 2 3))
+    (def v (list 1 2 3))

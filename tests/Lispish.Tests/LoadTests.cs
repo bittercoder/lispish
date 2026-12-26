@@ -9,7 +9,7 @@ public sealed class LoadTests : IDisposable
 
     private (int Code, string Log, string Errors) Run(string source)
     {
-        _folder.Write("main.lsp", "(define (say x) (.Append log x))\n" + source);
+        _folder.Write("main.lsp", "(defn say [x] (.Append log x))\n" + source);
         return _folder.Run("main.lsp");
     }
 
@@ -18,14 +18,14 @@ public sealed class LoadTests : IDisposable
     [InlineData("require")]
     public void Makes_what_another_file_defines_available(string how)
     {
-        _folder.Write("greet.lsp", "(define (greet) \"hi\")");
+        _folder.Write("greet.lsp", "(defn greet [] \"hi\")");
         Assert.Equal((0, "hi", ""), Run($"({how} \"greet.lsp\") (say (greet))"));
     }
 
     [Fact]
     public void Paths_are_relative_to_the_file_they_are_written_in()
     {
-        _folder.Write("lib/a.lsp", "(require \"b.lsp\")\n(define (load-c) (load \"c.lsp\"))");
+        _folder.Write("lib/a.lsp", "(require \"b.lsp\")\n(defn load-c [] (load \"c.lsp\"))");
         _folder.Write("lib/b.lsp", "(say \"b\")");
         _folder.Write("lib/c.lsp", "(say \"c\")");
         Assert.Equal((0, "bc", ""), Run("(require \"lib/a.lsp\") (load-c)"));
@@ -50,7 +50,7 @@ public sealed class LoadTests : IDisposable
     [Fact]
     public void An_error_in_another_file_names_it_even_when_called_later()
     {
-        _folder.Write("bad.lsp", "(define (fail)\n  (/ 1 0))");
+        _folder.Write("bad.lsp", "(defn fail []\n  (/ 1 0))");
         var (code, _, errors) = Run("(require \"bad.lsp\")\n(fail)");
         Assert.Equal(1, code);
         Assert.Contains("bad.lsp:2:8", errors);
@@ -84,7 +84,7 @@ public sealed class LoadTests : IDisposable
     [Fact]
     public void A_path_written_in_a_template_is_relative_to_the_macros_file()
     {
-        _folder.Write("lib/m.lsp", "(defmacro helper () `(require \"h.lsp\"))\n(defmacro again () `(load \"h.lsp\"))");
+        _folder.Write("lib/m.lsp", "(defmacro helper [] `(require \"h.lsp\"))\n(defmacro again [] `(load \"h.lsp\"))");
         _folder.Write("lib/h.lsp", "(say \"h\")");
         Assert.Equal((0, "hh", ""), Run("(require \"lib/m.lsp\") (helper) (again)"));
     }
@@ -93,7 +93,7 @@ public sealed class LoadTests : IDisposable
     public void A_file_being_required_can_wait_for_a_thread_that_requires_another()
     {
         _folder.Write("a.lsp", """
-            (say (.Wait (System.Threading.Tasks.Task:Run (cast System.Action (lambda () (require "util.lsp"))))
+            (say (.Wait (System.Threading.Tasks.Task:Run (cast System.Action (fn [] (require "util.lsp"))))
                         (cast System.Int32 5000)))
             """);
         _folder.Write("util.lsp", "1");
@@ -103,7 +103,7 @@ public sealed class LoadTests : IDisposable
     [Fact]
     public void A_form_that_looks_like_a_load_is_left_alone_where_load_is_not_the_builtin()
     {
-        _folder.Write("lib/d.lsp", "(define (data load) `(load \"x.lsp\"))");
+        _folder.Write("lib/d.lsp", "(defn data [load] `(load \"x.lsp\"))");
         Assert.Equal((0, "(load \"x.lsp\")", ""), Run("(require \"lib/d.lsp\") (say (pr-str (data 1)))"));
     }
 

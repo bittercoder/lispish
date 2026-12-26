@@ -1,2 +1,2 @@
 (needs sequences)
-(define ready true)
+(def ready true)

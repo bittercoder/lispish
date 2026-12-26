@@ -62,43 +62,43 @@ public class CompleterChainTests
     [InlineData("(list s.Le")]
     public void AVariableIsTheRootOfAChain(string source)
     {
-        var (written, items) = Complete(source, "(define s \"abc\")");
+        var (written, items) = Complete(source, "(def s \"abc\")");
         Assert.Contains("Length", items);
         Assert.Equal("Le", written);
     }
 
     [Fact]
     public void AChainFromAVariableGoesOnThroughWhatEachMemberGives() =>
-        Assert.Contains("ToString", Complete("(?s.Length.To", "(define s \"abc\")").Items);
+        Assert.Contains("ToString", Complete("(?s.Length.To", "(def s \"abc\")").Items);
 
     [Fact]
     public void AnObjectTheSessionHasIsCompletedByItsType() =>
-        Assert.Contains("Append", Complete("(b.Ap", "(define b (new System.Text.StringBuilder))").Items);
+        Assert.Contains("Append", Complete("(b.Ap", "(def b (new System.Text.StringBuilder))").Items);
 
     [Theory]
-    [InlineData("(let (s \"abc\") (s.Le", "Length")]
-    [InlineData("(let (b (new System.Text.StringBuilder)) (b?.Ap", "Append")]
-    [InlineData("(let (d System.Environment.CurrentDirectory) (?d.Le", "Length")]
-    [InlineData("(let (d System.Environment:CurrentDirectory) (d.Le", "Length")]
-    [InlineData("(let (d (System.IO.Directory:GetCurrentDirectory)) (d.Le", "Length")]
-    [InlineData("(let (n 1 s \"abc\") (s.Length.To", "ToString")]
-    [InlineData("(let (s \"abc\") (let (t s.Length) (t.To", "ToString")]
+    [InlineData("(let [s \"abc\"] (s.Le", "Length")]
+    [InlineData("(let [b (new System.Text.StringBuilder)] (b?.Ap", "Append")]
+    [InlineData("(let [d System.Environment.CurrentDirectory] (?d.Le", "Length")]
+    [InlineData("(let [d System.Environment:CurrentDirectory] (d.Le", "Length")]
+    [InlineData("(let [d (System.IO.Directory:GetCurrentDirectory)] (d.Le", "Length")]
+    [InlineData("(let [n 1 s \"abc\"] (s.Length.To", "ToString")]
+    [InlineData("(let [s \"abc\"] (let [t s.Length] (t.To", "ToString")]
     public void ALocalIsTypedByWhatItWasGiven(string source, string item) => Assert.Contains(item, Complete(source).Items);
 
     [Fact]
     public void ADefinedValueInTheTextIsTypedByWhatItWasGiven() =>
-        Assert.Contains("Length", Complete("(define s \"abc\")\n(s.Le").Items);
+        Assert.Contains("Length", Complete("(def s \"abc\")\n(s.Le").Items);
 
     [Theory]
-    [InlineData("(define s \"abc\") ($ \"length {s.Le", "Length", "Le")]
-    [InlineData("(define s \"abc\") ($ \"length {s?.Le", "Length", "Le")]
-    [InlineData("(define s \"abc\") ($ \"length {?s.Le", "Length", "Le")]
-    [InlineData("(define s \"abc\") ($ \"{s} and {s.Length.To", "ToString", "To")]
+    [InlineData("(def s \"abc\") ($ \"length {s.Le", "Length", "Le")]
+    [InlineData("(def s \"abc\") ($ \"length {s?.Le", "Length", "Le")]
+    [InlineData("(def s \"abc\") ($ \"length {?s.Le", "Length", "Le")]
+    [InlineData("(def s \"abc\") ($ \"{s} and {s.Length.To", "ToString", "To")]
     [InlineData("($ \"in {System.Environment.CurrentDirectory.Le", "Length", "Le")]
     [InlineData("($ \"in {?System.Environment.CurrentDirectory.Le", "Length", "Le")]
     [InlineData("($ \"in {System.Math.Ma", "Max", "Ma")]
-    [InlineData("(let (s \"abc\") ($ \"{s?.Le", "Length", "Le")]
-    [InlineData("(define s \"abc\") ($ \"{(.Length s)} {s.Le", "Length", "Le")]
+    [InlineData("(let [s \"abc\"] ($ \"{s?.Le", "Length", "Le")]
+    [InlineData("(def s \"abc\") ($ \"{(.Length s)} {s.Le", "Length", "Le")]
     [InlineData("($ \"{(System.Math:Ma", "Max", "Ma")]
     public void ATemplateIsCompletedInsideItsBraces(string source, string item, string replaced)
     {
@@ -108,17 +108,17 @@ public class CompleterChainTests
     }
 
     [Theory]
-    [InlineData("(define s \"abc\") ($ \"{s} s.Le")] // outside the braces
-    [InlineData("(define s \"abc\") ($ \"{{s.Le")] // an escaped brace
-    [InlineData("(define s \"abc\") (str \"{s.Le")] // not a template
-    [InlineData("(define s \"abc\") ($ \"{s.Length,Le")] // a width
-    [InlineData("(define s \"abc\") ($ \"{s.Length:Le")] // a format
+    [InlineData("(def s \"abc\") ($ \"{s} s.Le")] // outside the braces
+    [InlineData("(def s \"abc\") ($ \"{{s.Le")] // an escaped brace
+    [InlineData("(def s \"abc\") (str \"{s.Le")] // not a template
+    [InlineData("(def s \"abc\") ($ \"{s.Length,Le")] // a width
+    [InlineData("(def s \"abc\") ($ \"{s.Length:Le")] // a format
     public void WhatIsNotAnExpressionOfATemplateIsNotCompleted(string source) => Assert.Empty(Complete(source).Items);
 
     [Fact]
     public void ANameAfterAQuestionMarkIsCompletedAsAName()
     {
-        var (written, items) = Complete("(?my-v", "(define my-value 1)");
+        var (written, items) = Complete("(?my-v", "(def my-value 1)");
         Assert.Contains("my-value", items);
         Assert.Equal("my-v", written);
     }
@@ -127,19 +127,19 @@ public class CompleterChainTests
     public void MembersAreOfTheTypeAndNotItsStatics()
     {
         var items = Complete("(s.").Items;
-        Assert.DoesNotContain("Join", Complete("(s.", "(define s \"abc\")").Items); // static of String
-        Assert.Contains("Substring", Complete("(s.", "(define s \"abc\")").Items);
-        Assert.DoesNotContain(Complete("(s.", "(define s \"abc\")").Items, i => i.StartsWith("get_"));
+        Assert.DoesNotContain("Join", Complete("(s.", "(def s \"abc\")").Items); // static of String
+        Assert.Contains("Substring", Complete("(s.", "(def s \"abc\")").Items);
+        Assert.DoesNotContain(Complete("(s.", "(def s \"abc\")").Items, i => i.StartsWith("get_"));
         Assert.Empty(items);
     }
 
     [Fact]
     public void TheyAreDescribedByTheTypeTheyGive() =>
-        Assert.Contains("Int32", Found("(s.Le", "(define s \"abc\")").Detail(Found("(s.Le", "(define s \"abc\")").Items.ToList().IndexOf("Length"))!);
+        Assert.Contains("Int32", Found("(s.Le", "(def s \"abc\")").Detail(Found("(s.Le", "(def s \"abc\")").Items.ToList().IndexOf("Length"))!);
 
     [Fact]
     public void TheyAreMembers() =>
-        Assert.Equal("member", Found("(s.Le", "(define s \"abc\")").Kind(Found("(s.Le", "(define s \"abc\")").Items.ToList().IndexOf("Length")));
+        Assert.Equal("member", Found("(s.Le", "(def s \"abc\")").Kind(Found("(s.Le", "(def s \"abc\")").Items.ToList().IndexOf("Length")));
 
     [Theory]
     [InlineData("(No.Such.Le")]
@@ -167,13 +167,13 @@ public class CompleterChainTests
     [Theory]
     [InlineData("(System.Math.Acos.")] // takes arguments, so gives nothing to go on from
     [InlineData("(System.Math.Max.To")]
-    [InlineData("(let (s \"abc\") (s.Substring.Le")]
+    [InlineData("(let [s \"abc\"] (s.Substring.Le")]
     public void AMethodThatNeedsArgumentsHasNothingAfterItUntilItIsCalled(string source) => Assert.Empty(Complete(source).Items);
 
     [Theory]
     [InlineData("(System.IO.Directory.GetCurrentDirectory.Le", "Length")]
     [InlineData("(System.Guid.NewGuid.ToS", "ToString")]
-    [InlineData("(let (s \"abc\") (s.Trim.To", "ToUpper")]
+    [InlineData("(let [s \"abc\"] (s.Trim.To", "ToUpper")]
     public void AMethodThatTakesNothingIsGoneOnFrom(string source, string item) => Assert.Contains(item, Complete(source).Items);
 
     [Fact]

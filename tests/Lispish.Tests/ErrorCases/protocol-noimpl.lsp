@@ -1,2 +1,2 @@
-(defprotocol shape (area (s)))
+(defprotocol shape (area [s]))
 (area 5)

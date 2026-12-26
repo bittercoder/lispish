@@ -1,7 +1,7 @@
 error: Wrong return value
   ┌─ method-wrong-return.lsp:1:41
   │
-1 │ (defclass Meter (method Read (this) int "low"))
+1 │ (defclass Meter (method Read [this] int "low"))
   │                                         ^^^^^ this gives a String
 
 Read is written to return:

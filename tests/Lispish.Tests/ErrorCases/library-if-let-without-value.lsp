@@ -1,1 +1,1 @@
-(if-let (x) x 0)
+(if-let [x] x 0)

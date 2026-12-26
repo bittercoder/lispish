@@ -136,35 +136,35 @@ public class DefineTests
     }
 
     [Fact]
-    public void Define_BindsAValueAndReturnsTheName() => Assert.Equal(["x", "42"], Run("(define x 42)", "x"));
+    public void Define_BindsAValueAndReturnsTheName() => Assert.Equal(["x", "42"], Run("(def x 42)", "x"));
 
     [Fact]
-    public void Define_EvaluatesItsExpression() => Assert.Equal(["x", "7"], Run("(define x (+ 3 4))", "x"));
+    public void Define_EvaluatesItsExpression() => Assert.Equal(["x", "7"], Run("(def x (+ 3 4))", "x"));
 
     [Fact]
     public void Define_CanUseEarlierDefinitions() =>
-        Assert.Equal(["a", "b", "11"], Run("(define a 5)", "(define b (* a 2))", "(+ a b 1 -5)"));
+        Assert.Equal(["a", "b", "11"], Run("(def a 5)", "(def b (* a 2))", "(+ a b 1 -5)"));
 
     [Fact]
-    public void Define_CanRebind() => Assert.Equal(["x", "x", "2"], Run("(define x 1)", "(define x 2)", "x"));
+    public void Define_CanRebind() => Assert.Equal(["x", "x", "2"], Run("(def x 1)", "(def x 2)", "x"));
 
     [Fact]
-    public void Define_DoesNotEvaluateTheName() => Assert.Equal(["x", "x"], Run("(define x 1)", "(define x 2)").Take(2));
+    public void Define_DoesNotEvaluateTheName() => Assert.Equal(["x", "x"], Run("(def x 1)", "(def x 2)").Take(2));
 
     [Fact]
-    public void Define_CanShadowBuiltins() => Assert.Equal(["+", "5"], Run("(define + 5)", "+"));
+    public void Define_CanShadowBuiltins() => Assert.Equal(["+", "5"], Run("(def + 5)", "+"));
 
     [Fact]
-    public void Define_ValueCanBeAFunction() => Assert.Equal(["add", "6"], Run("(define add +)", "(add 1 2 3)"));
+    public void Define_ValueCanBeAFunction() => Assert.Equal(["add", "6"], Run("(def add +)", "(add 1 2 3)"));
 
     [Theory]
     [InlineData("(define)", "expects")]
-    [InlineData("(define () 1)", "expected a symbol")]
-    [InlineData("(define x)", "expects")]
-    [InlineData("(define x 1 2)", "expects")]
-    [InlineData("(define 1 2)", "expected a symbol")]
-    [InlineData("(define pkg:x 2)", "expected a symbol")]
-    [InlineData("(define x undefined-name)", "Unbound symbol")]
+    [InlineData("(def () 1)", "expected a symbol")]
+    [InlineData("(def x)", "expects")]
+    [InlineData("(def x 1 2)", "expects")]
+    [InlineData("(def 1 2)", "expected a symbol")]
+    [InlineData("(def pkg:x 2)", "expected a symbol")]
+    [InlineData("(def x undefined-name)", "Unbound symbol")]
     public void Define_Errors(string source, string message)
     {
         using var own = new Evaluator();
@@ -176,7 +176,7 @@ public class DefineTests
     public void FailedDefine_LeavesTheNameUnbound()
     {
         using var evaluator = new Evaluator();
-        Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(define y (/ 1 0))")));
+        Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(def y (/ 1 0))")));
         Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("y")));
     }
 }
@@ -219,8 +219,8 @@ public class IfTests
     public void TheTestIsEvaluatedExactlyOnce()
     {
         using var evaluator = new Evaluator();
-        Eval("(define n 0)", evaluator);
-        Assert.Equal("1", Eval("(if (define n 1) n 2)", evaluator)); // define returns a symbol, which is true
+        Eval("(def n 0)", evaluator);
+        Assert.Equal("1", Eval("(if (def n 1) n 2)", evaluator)); // define returns a symbol, which is true
     }
 
     [Fact]
@@ -268,99 +268,99 @@ public class LambdaTests
     }
 
     [Fact]
-    public void Lambda_IsAFunctionValue() => Assert.Equal("#<function>", Last("(lambda (x) x)"));
+    public void Lambda_IsAFunctionValue() => Assert.Equal("#<function>", Last("(fn [x] x)"));
 
     [Fact]
-    public void Lambda_CanBeCalledImmediately() => Assert.Equal("7", Last("((lambda (x y) (+ x y)) 3 4)"));
+    public void Lambda_CanBeCalledImmediately() => Assert.Equal("7", Last("((fn [x y] (+ x y)) 3 4)"));
 
     [Fact]
-    public void Lambda_WithNoParameters() => Assert.Equal("5", Last("((lambda () 5))"));
+    public void Lambda_WithNoParameters() => Assert.Equal("5", Last("((fn [] 5))"));
 
     [Fact]
-    public void Lambda_BodyReturnsTheLastExpression() => Assert.Equal("3", Last("((lambda () 1 2 3))"));
+    public void Lambda_BodyReturnsTheLastExpression() => Assert.Equal("3", Last("((fn [] 1 2 3))"));
 
     [Fact]
     public void Lambda_BodyExpressionsRunInOrder() =>
-        Assert.Equal("2", Last("(define n 0)", "((lambda () (define n 2) n))")); // define is local to the call
+        Assert.Equal("2", Last("(def n 0)", "((fn [] (def n 2) n))")); // define is local to the call
 
     [Fact]
-    public void Lambda_ArgumentsAreEvaluated() => Assert.Equal("10", Last("((lambda (x) (* x 2)) (+ 2 3))"));
+    public void Lambda_ArgumentsAreEvaluated() => Assert.Equal("10", Last("((fn [x] (* x 2)) (+ 2 3))"));
 
     [Fact]
     public void Lambda_ParametersShadowOuterNames() =>
-        Assert.Equal(["x", "f", "100", "1"], Run("(define x 1)", "(define (f x) (* x 10))", "(f 10)", "x"));
+        Assert.Equal(["x", "f", "100", "1"], Run("(def x 1)", "(defn f [x] (* x 10))", "(f 10)", "x"));
 
     [Fact]
     public void Define_WithFunctionSyntax() =>
-        Assert.Equal(["square", "81"], Run("(define (square n) (* n n))", "(square 9)"));
+        Assert.Equal(["square", "81"], Run("(defn square [n] (* n n))", "(square 9)"));
 
     [Fact]
     public void Define_NamesTheFunction() =>
-        Assert.Equal(["inc", "#<function inc>"], Run("(define (inc n) (+ n 1))", "inc"));
+        Assert.Equal(["inc", "#<function inc>"], Run("(defn inc [n] (+ n 1))", "inc"));
 
     [Fact]
     public void Define_NamesAnAnonymousFunctionBoundToIt() =>
-        Assert.Equal(["g", "#<function g>", "3"], Run("(define g (lambda (n) (+ n 1)))", "g", "(g 2)"));
+        Assert.Equal(["g", "#<function g>", "3"], Run("(def g (fn [n] (+ n 1)))", "g", "(g 2)"));
 
     [Fact]
     public void Closures_CaptureTheirEnvironment() =>
         Assert.Equal(["make-adder", "add5", "12"],
-            Run("(define (make-adder n) (lambda (x) (+ x n)))", "(define add5 (make-adder 5))", "(add5 7)"));
+            Run("(defn make-adder [n] (fn [x] (+ x n)))", "(def add5 (make-adder 5))", "(add5 7)"));
 
     [Fact]
     public void Closures_KeepSeparateEnvironments() =>
         Assert.Equal(["make-adder", "a", "b", "11", "102"], Run(
-            "(define (make-adder n) (lambda (x) (+ x n)))",
-            "(define a (make-adder 1))",
-            "(define b (make-adder 2))",
+            "(defn make-adder [n] (fn [x] (+ x n)))",
+            "(def a (make-adder 1))",
+            "(def b (make-adder 2))",
             "(a 10)",
             "(b 100)"));
 
     [Fact]
     public void Functions_CanBeArguments() =>
-        Assert.Equal("16", Last("(define (twice f x) (f (f x)))", "(twice (lambda (n) (* n n)) 2)"));
+        Assert.Equal("16", Last("(defn twice [f x] (f (f x)))", "(twice (fn [n] (* n n)) 2)"));
 
     [Fact]
     public void Functions_CanBeReturnedAndCalledDirectly() =>
-        Assert.Equal("8", Last("(define (make-adder n) (lambda (x) (+ x n)))", "((make-adder 3) 5)"));
+        Assert.Equal("8", Last("(defn make-adder [n] (fn [x] (+ x n)))", "((make-adder 3) 5)"));
 
     [Fact]
     public void Functions_CanCallBuiltinsPassedAsValues() =>
-        Assert.Equal("6", Last("(define (apply2 f a b) (f a b))", "(apply2 + 2 4)"));
+        Assert.Equal("6", Last("(defn apply2 [f a b] (f a b))", "(apply2 + 2 4)"));
 
     [Fact]
     public void Recursion_Works() =>
-        Assert.Equal(["f", "done"], Run("(define (f again) (if again (f false) 'done))", "(f true)"));
+        Assert.Equal(["f", "done"], Run("(defn f [again] (if again (f false) 'done))", "(f true)"));
 
     [Fact]
     public void MutualRecursion_Works() =>
         Assert.Equal("done", Last(
-            "(define (ping again) (if again (pong false) 'done))",
-            "(define (pong again) (if again (ping false) 'done))",
+            "(defn ping [again] (if again (pong false) 'done))",
+            "(defn pong [again] (if again (ping false) 'done))",
             "(ping true)"));
 
     [Fact]
     public void Lambda_ErrorsReportTheCallPosition()
     {
         using var evaluator = new Evaluator();
-        evaluator.Eval(Parser.Parse("(define (f x) x)"));
+        evaluator.Eval(Parser.Parse("(defn f [x] x)"));
         var e = Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("\n  (f 1 2)")));
         Assert.Equal(new SourcePosition(2, 3), e.Position);
     }
 
-    [Fact] public void WrongArgumentCount_TooFew() => Fails("takes 2 argument(s) but was given 1", "(define (f a b) a)", "(f 1)");
-    [Fact] public void WrongArgumentCount_TooMany() => Fails("takes 0 argument(s) but was given 1", "((lambda () 1) 2)");
+    [Fact] public void WrongArgumentCount_TooFew() => Fails("takes 2 argument(s) but was given 1", "(defn f [a b] a)", "(f 1)");
+    [Fact] public void WrongArgumentCount_TooMany() => Fails("takes 0 argument(s) but was given 1", "((fn [] 1) 2)");
     [Fact] public void Lambda_NeedsAParameterList() => Fails("lambda expects", "(lambda x x)");
     [Fact] public void Lambda_NeedsABody() => Fails("lambda expects", "(lambda (x))");
-    [Fact] public void Lambda_ParametersMustBeSymbols() => Fails("must be symbols", "(lambda (1) 1)");
-    [Fact] public void Lambda_ParametersMustBeUnique() => Fails("Duplicate parameter: x", "(lambda (x x) x)");
+    [Fact] public void Lambda_ParametersMustBeSymbols() => Fails("must be symbols", "(fn [1] 1)");
+    [Fact] public void Lambda_ParametersMustBeUnique() => Fails("Duplicate parameter: x", "(fn [x x] x)");
     [Fact] public void Define_FunctionNeedsAName() => Fails("expected a function name", "(define (1 x) x)");
     [Fact] public void Define_FunctionNeedsABody() => Fails("at least one body", "(define (f x))");
-    [Fact] public void CallingANonFunction_Errors() => Fails("Not a function", "(define x 1)", "(x 2)");
+    [Fact] public void CallingANonFunction_Errors() => Fails("Not a function", "(def x 1)", "(x 2)");
 
     [Fact]
     public void RunawayRecursion_IsReportedNotCrashed() =>
-        Fails("Call depth exceeded 200", "(define (loop n) (+ 1 (loop n)))", "(loop 1)"); // not a tail call
+        Fails("Call depth exceeded 200", "(defn loop [n] (+ 1 (loop n)))", "(loop 1)"); // not a tail call
 
     [Theory]
     [InlineData("(clear)")]
@@ -378,7 +378,7 @@ public class LambdaTests
     public void DepthIsRestoredAfterAnError()
     {
         using var evaluator = new Evaluator { MaxCallDepth = 5 };
-        evaluator.Eval(Parser.Parse("(define (f n) (if n (+ 1 (f n)) 0))"));
+        evaluator.Eval(Parser.Parse("(defn f [n] (if n (+ 1 (f n)) 0))"));
         for (var i = 0; i < 3; i++)
             Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(f 1)")));
         Assert.Equal("0", evaluator.Eval(Parser.Parse("(f false)")).ToSyntax()); // would fail if depth leaked
@@ -436,7 +436,7 @@ public class ReplTests
 
     [Fact]
     public void Definitions_PersistAcrossLines() =>
-        Assert.Contains("lispish> 10\n", Run("(define x 4)\n(+ x 6)\n"));
+        Assert.Contains("lispish> 10\n", Run("(def x 4)\n(+ x 6)\n"));
 
     [Fact]
     public void Exit_StopsTheLoop() => Assert.DoesNotContain("99", Run("(exit)\n(+ 99 0)\n"));

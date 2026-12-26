@@ -1,8 +1,8 @@
 error: Wrong number of arguments
   ┌─ arity-fn.lsp:2:1
   │
-1 │ (define (add a b) (+ a b))
-  │         --------- add is defined here
+1 │ (defn add [a b] (+ a b))
+  │           ----- add is defined here
 2 │ (add 1 2 3)
   │ ^^^^^^^^^^^ 3 arguments given
 

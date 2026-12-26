@@ -49,17 +49,17 @@ public sealed class DiagnosticTests : IDisposable
     [Fact]
     public void The_text_of_what_was_evaluated_is_kept()
     {
-        var error = Fails("(define x 1)\nnope");
-        Assert.Equal("(define x 1)\nnope", SourceStore.Find(error.Position)!.Text);
+        var error = Fails("(def x 1)\nnope");
+        Assert.Equal("(def x 1)\nnope", SourceStore.Find(error.Position)!.Text);
     }
 
     [Fact]
     public void A_function_of_an_earlier_entry_keeps_its_own_text()
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define (f) nope)");
+        evaluator.EvalAll("(defn f [] nope)");
         var error = Fails("(f)", evaluator);
-        Assert.Equal("(define (f) nope)", SourceStore.Find(error.Position)!.Text);
+        Assert.Equal("(defn f [] nope)", SourceStore.Find(error.Position)!.Text);
     }
 
     [Fact]
@@ -67,11 +67,11 @@ public sealed class DiagnosticTests : IDisposable
     {
         using var limits = SourceStoreLimits.AsShipped();
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(define (f) nope)");
+        evaluator.EvalAll("(defn f [] nope)");
         for (var i = 0; i < SourceStore.MaxEntries; i++) evaluator.EvalAll("1");
         var error = Fails("(f)", evaluator);
         Assert.Null(SourceStore.Find(error.Position));
-        Assert.Equal("Unbound symbol: nope (line 1, column 13)", error.Message);
+        Assert.Equal("Unbound symbol: nope (line 1, column 12)", error.Message);
     }
 
     [Fact]
@@ -88,11 +88,11 @@ public sealed class DiagnosticTests : IDisposable
     public void A_file_loaded_again_after_changing_keeps_both_texts()
     {
         using var evaluator = new Evaluator();
-        var path = _folder.Write("a.lsp", "(define (f) nope)");
+        var path = _folder.Write("a.lsp", "(defn f [] nope)");
         evaluator.EvalAll($"(load \"{path}\")");
-        _folder.Write("a.lsp", "(define (g) other)");
+        _folder.Write("a.lsp", "(defn g [] other)");
         evaluator.EvalAll($"(load \"{path}\")");
-        Assert.Equal("(define (f) nope)", SourceStore.Find(Fails("(f)", evaluator).Position)!.Text);
+        Assert.Equal("(defn f [] nope)", SourceStore.Find(Fails("(f)", evaluator).Position)!.Text);
     }
 
     [Fact]

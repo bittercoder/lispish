@@ -14,10 +14,10 @@ public class MutableNamesTests
     }
 
     [Theory]
-    [InlineData("(let (d (mutable-dict (\"a\" 1))) (put! d \"b\" 2) (count d))", "2")]
+    [InlineData("(let [d (mutable-dict (\"a\" 1))] (put! d \"b\" 2) (count d))", "2")]
     [InlineData("(get (mutable-dict (\"a\" 1)) \"a\")", "1")]
     [InlineData("(.Count (mutable-dict (string int)))", "0")]
-    [InlineData("(let (s (mutable-set 1 2)) (.Add s 3) (count s))", "3")]
+    [InlineData("(let [s (mutable-set 1 2)] (.Add s 3) (count s))", "3")]
     [InlineData("(has? (mutable-set int 1) 1)", "true")]
     [InlineData("(immutable? (mutable-dict))", "false")]
     [InlineData("(immutable? (mutable-set))", "false")]
@@ -39,7 +39,7 @@ public class MutableNamesTests
 
     [Fact]
     public void AProgramCanUseTheOldNamesForItsOwnFunctions() =>
-        Assert.Equal("5", Run("(define (dict x) x) (define (hash-set x) x) (+ (dict 2) (hash-set 3))"));
+        Assert.Equal("5", Run("(defn dict [x] x) (defn hash-set [x] x) (+ (dict 2) (hash-set 3))"));
 
     [Fact]
     public void TheMatchPatternIsCalledDict() =>

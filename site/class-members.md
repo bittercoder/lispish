@@ -11,13 +11,13 @@ that declares the event can raise it, and others subscribe with [`add!`](delegat
 (defclass Person
   (event Renamed System.EventHandler)
   (property Name string)
-  (method Rename (this (name string)) void
+  (method Rename [this (name string)] void
     (set! (.Name this) name)
     (raise-event this Renamed this System.EventArgs:Empty)))
 
-(define p (new Person))
+(def p (new Person))
 (add! (.Renamed p)
-  (lambda (sender args) (System.Console:WriteLine (.Name sender))))
+  (fn [sender args] (System.Console:WriteLine (.Name sender))))
 (.Rename p "Grace")
 ;out> Grace
 ```
@@ -28,11 +28,11 @@ An event stores its handlers. To decide yourself what subscribing does, give it 
 (defclass Door
   (property Log string)
   (event Opened System.EventHandler
-    (add (this handler) (set! (.Log this) "subscribed"))
-    (remove (this handler) (set! (.Log this) "unsubscribed"))))
+    (add [this handler] (set! (.Log this) "subscribed"))
+    (remove [this handler] (set! (.Log this) "unsubscribed"))))
 
-(define door (new Door))
-(add! (.Opened door) (lambda (sender args) nil))
+(def door (new Door))
+(add! (.Opened door) (fn [sender args] nil))
 (.Log door)
 ;=> "subscribed"
 ```
@@ -48,7 +48,7 @@ leave `Attribute` off the type's name, if its namespace is `System` or imported.
   (:attributes (Obsolete "use Task instead"))
   (property Title string))
 
-(define attribute
+(def attribute
   (first (.GetCustomAttributes (.GetType (new Job)) false)))
 (.Message (cast System.ObsoleteAttribute attribute))
 ;=> "use Task instead"
@@ -66,7 +66,7 @@ one with `out` or `ref` parameters, `await` is an error.
 
 ```lisp
 (defclass Doubler
-  (method Run (this (n int)) System.Threading.Tasks.Task<int>
+  (method Run [this (n int)] System.Threading.Tasks.Task<int>
     (await (System.Threading.Tasks.Task:Delay 10))
     (* 2 n)))
 
@@ -83,8 +83,8 @@ declare them yourself. The method's parameter list leaves out the `out` ones. It
 ```lisp
 (defclass Names
   (:extends System.Runtime.Serialization.SerializationBinder
-    (BindToType (this assembly type) nil)
-    (BindToName (this type) (list "library" "book"))))   ; two out parameters
+    (BindToType [this assembly type] nil)
+    (BindToName [this type] (list "library" "book"))))   ; two out parameters
 
 (.BindToName (new Names) (typeof string))
 ;=> ("library" "book")

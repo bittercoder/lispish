@@ -22,7 +22,7 @@ public class DotNetDotSyntaxTests
     [InlineData("System.Int32.MaxValue", "2147483647")]
     [InlineData("(+ 1 System.Int32.MaxValue)", "2147483648")]
     [InlineData("(System.String.Join \",\" (list \"a\" \"b\"))", "\"a,b\"")]
-    [InlineData("(define f System.Math.Max) (f 1 2)", "2")]
+    [InlineData("(def f System.Math.Max) (f 1 2)", "2")]
     [InlineData("(map System.Math.Abs (list -1 2))", "(1 2)")]
     public void ADotStandsForTheColon(string source, string expected) => Assert.Equal(expected, Eval(source));
 
@@ -50,13 +50,13 @@ public class DotNetDotSyntaxTests
     [Fact]
     public void ASymbolThatIsBoundIsNotSplit()
     {
-        Assert.Equal("5", Eval("(define System.Math.PI 5) System.Math.PI"));
-        Assert.Equal("8", Eval("(define (f System.Math.Max) (System.Math.Max 3)) (f (lambda (x) (+ x 5)))"));
+        Assert.Equal("5", Eval("(def System.Math.PI 5) System.Math.PI"));
+        Assert.Equal("8", Eval("(defn f [System.Math.Max] (System.Math.Max 3)) (f (fn [x] (+ x 5)))"));
     }
 
     [Fact]
     public void ALocalNamedLikeTheFirstPartIsTheRootInsteadOfTheType() =>
-        Assert.Equal("3", Eval("(let (System \"abc\") System.Length)"));
+        Assert.Equal("3", Eval("(let [System \"abc\"] System.Length)"));
 
     [Fact]
     public void ANameThatIsNoTypeStaysUnbound() =>
@@ -76,32 +76,32 @@ public class DotNetDotSyntaxTests
         Assert.Equal(Eval(expected), Eval(dotted));
 
     [Theory]
-    [InlineData("(define s \"abc\") s.Length", "3")]
-    [InlineData("(let (s \"abc\") (s.ToUpper))", "\"ABC\"")]
-    [InlineData("(let (s \"abc\") s.Length.ToString)", "\"3\"")]
-    [InlineData("(let (s \"abc\") (s.Substring 1 1))", "\"b\"")]
-    [InlineData("(define b (new System.Text.StringBuilder \"ab\")) b.Length", "2")]
+    [InlineData("(def s \"abc\") s.Length", "3")]
+    [InlineData("(let [s \"abc\"] (s.ToUpper))", "\"ABC\"")]
+    [InlineData("(let [s \"abc\"] s.Length.ToString)", "\"3\"")]
+    [InlineData("(let [s \"abc\"] (s.Substring 1 1))", "\"b\"")]
+    [InlineData("(def b (new System.Text.StringBuilder \"ab\")) b.Length", "2")]
     public void AVariableCanBeTheRootOfAChain(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
     public void NilInTheMiddleOfAChainSaysWhere() =>
         Assert.StartsWith(".Length was read from nil in s.Length",
-            Fails("(let (s nil) s.Length)"));
+            Fails("(let [s nil] s.Length)"));
 
     [Theory]
-    [InlineData("(let (s nil) s?.Length)", "nil")]
-    [InlineData("(let (s \"abc\") s?.Length)", "3")]
-    [InlineData("(let (s nil) s?.Length.ToString)", "nil")]
-    [InlineData("(let (s \"abc\") s?.Length.ToString)", "\"3\"")]
+    [InlineData("(let [s nil] s?.Length)", "nil")]
+    [InlineData("(let [s \"abc\"] s?.Length)", "3")]
+    [InlineData("(let [s nil] s?.Length.ToString)", "nil")]
+    [InlineData("(let [s \"abc\"] s?.Length.ToString)", "\"3\"")]
     [InlineData("Lispish.Tests.StaticFixture.Nothing?.Length", "nil")]
     [InlineData("System.String.Empty?.Length", "0")]
-    [InlineData("(let (s nil) (s?.Substring 1))", "nil")]
+    [InlineData("(let [s nil] (s?.Substring 1))", "nil")]
     public void AQuestionDotPassesNilAlongTheRestOfTheChain(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
     [Fact]
     public void ArgumentsAreNotEvaluatedWhenTheChainStopped() =>
-        Assert.Equal("0", Eval("(let (s nil n 0) (s?.Substring (do (set! n 1) 0)) n)"));
+        Assert.Equal("0", Eval("(let [s nil n 0] (s?.Substring (do (set! n 1) 0)) n)"));
 
     [Fact]
     public void WithoutAQuestionNilStillFailsAfterAStaticMember() =>
@@ -110,15 +110,15 @@ public class DotNetDotSyntaxTests
 
     [Theory]
     [InlineData("?Lispish.Tests.StaticFixture.Nothing.Length", "nil")]
-    [InlineData("(let (s nil) ?s.Length.ToString)", "nil")]
-    [InlineData("(let (s \"abc\") ?s.Length.ToString)", "\"3\"")]
+    [InlineData("(let [s nil] ?s.Length.ToString)", "nil")]
+    [InlineData("(let [s \"abc\"] ?s.Length.ToString)", "\"3\"")]
     [InlineData("?System.Environment.CurrentDirectory.Length.ToString.Length", "System.Environment.CurrentDirectory.Length.ToString.Length")]
     public void ALeadingQuestionMarkPassesNilAlongEveryLink(string source, string expected) =>
         Assert.Equal(Eval(expected), Eval(source));
 
     [Fact]
     public void SetWritesThroughAChain() =>
-        Assert.Equal("5", Eval("(define h (new Lispish.Tests.DotChainHolder)) (set! h.Inner.Number 5) h.Inner.Number"));
+        Assert.Equal("5", Eval("(def h (new Lispish.Tests.DotChainHolder)) (set! h.Inner.Number 5) h.Inner.Number"));
 
     [Fact]
     public void SetWritesThroughAStaticRootChain() =>
@@ -126,33 +126,33 @@ public class DotNetDotSyntaxTests
 
     [Fact]
     public void SetThroughANilIsNothingWhenAQuestionDotSaysSo() =>
-        Assert.Equal("0", Eval("(let (h nil n 0) (set! h?.Number (do (set! n 1) 1)) n)"));
+        Assert.Equal("0", Eval("(let [h nil n 0] (set! h?.Number (do (set! n 1) 1)) n)"));
 
     [Fact]
     public void SetThroughANilFailsWithoutAQuestionDot() =>
-        Assert.StartsWith(".Number was read from nil", Fails("(let (h nil) (set! h.Number 1))"));
+        Assert.StartsWith(".Number was read from nil", Fails("(let [h nil] (set! h.Number 1))"));
 
     [Fact]
     public void SetCannotChangeACopyOfAStruct() =>
         Assert.StartsWith(".X cannot be set on a copy of a struct",
-            Fails("(define h (new Lispish.Tests.Holder)) (set! h.Where.X 1)"));
+            Fails("(def h (new Lispish.Tests.Holder)) (set! h.Where.X 1)"));
 
     [Fact]
     public void AddAndRemoveWorkThroughAChain() =>
         Assert.Equal("1", Eval(
-            "(define count 0) (define (hear n) (set! count (+ count n))) (define h (new Lispish.Tests.DotChainHolder)) "
+            "(def count 0) (defn hear [n] (set! count (+ count n))) (def h (new Lispish.Tests.DotChainHolder)) "
             + "(add! h.Inner.Fired hear) (h.Inner.Fire 1) (remove! h.Inner.Fired hear) (h.Inner.Fire 5) count"));
 
     // The examples of site/dotnet.md.
     [Theory]
-    [InlineData("(define text \"lispish\") text.Length", "7")]
-    [InlineData("(define text \"lispish\") (text.Substring 0 4)", "\"lisp\"")]
-    [InlineData("(define text \"lispish\") (text.ToUpper.Substring 4)", "\"ISH\"")]
-    [InlineData("(let (text nil) text?.Length)", "nil")]
-    [InlineData("(let (text nil) ?text.Substring.Length)", "nil")]
-    [InlineData("(let (text \"lispish\") ?text.Length.ToString)", "\"7\"")]
-    [InlineData("(let (s nil) ($ \"{s?.Length}\"))", "\"\"")]
-    [InlineData("(let (s \"abc\") ($ \"{s.Length} {?s.ToUpper}\"))", "\"3 ABC\"")]
+    [InlineData("(def text \"lispish\") text.Length", "7")]
+    [InlineData("(def text \"lispish\") (text.Substring 0 4)", "\"lisp\"")]
+    [InlineData("(def text \"lispish\") (text.ToUpper.Substring 4)", "\"ISH\"")]
+    [InlineData("(let [text nil] text?.Length)", "nil")]
+    [InlineData("(let [text nil] ?text.Substring.Length)", "nil")]
+    [InlineData("(let [text \"lispish\"] ?text.Length.ToString)", "\"7\"")]
+    [InlineData("(let [s nil] ($ \"{s?.Length}\"))", "\"\"")]
+    [InlineData("(let [s \"abc\"] ($ \"{s.Length} {?s.ToUpper}\"))", "\"3 ABC\"")]
     public void TheDocumentedExamplesGiveWhatIsDocumented(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
@@ -193,7 +193,7 @@ public class DotNetDotSyntaxTests
     [Fact]
     public void AddAndRemoveChangeAStaticEvent() =>
         Assert.Equal("1", Eval(
-            "(define count 0) (define (hear n) (set! count (+ count n))) "
+            "(def count 0) (defn hear [n] (set! count (+ count n))) "
             + "(add! Lispish.Tests.DotHolder.Shouted hear) (Lispish.Tests.DotHolder.Shout 1) "
             + "(remove! Lispish.Tests.DotHolder.Shouted hear) (Lispish.Tests.DotHolder.Shout 5) count"));
 }

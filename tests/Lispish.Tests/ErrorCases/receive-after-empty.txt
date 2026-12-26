@@ -1,8 +1,8 @@
 error: Missing timeout
-  ┌─ receive-after-empty.lsp:1:19
+  ┌─ receive-after-empty.lsp:1:18
   │
-1 │ (define-async (f) (receive (after)))
-  │                   ^^^^^^^^^^^^^^^^^ this after says nothing of how long to wait
+1 │ (defn-async f [] (receive (after)))
+  │                  ^^^^^^^^^^^^^^^^^ this after says nothing of how long to wait
 
 receive: after expects (after milliseconds body...)
 

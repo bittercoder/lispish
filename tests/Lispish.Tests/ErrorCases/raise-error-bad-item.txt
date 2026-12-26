@@ -1,8 +1,8 @@
 error: Bad raise-error option
-  ┌─ raise-error-bad-item.lsp:1:72
+  ┌─ raise-error-bad-item.lsp:1:70
   │
-1 │ (define (f & xs) (raise-error nil :blame xs :expected "a number" :item "first"))
-  │                                                                        ^^^^^^^ this is not the number of an argument
+1 │ (defn f [& xs] (raise-error nil :blame xs :expected "a number" :item "first"))
+  │                                                                      ^^^^^^^ this is not the number of an argument
 
 raise-error: :item counts from 0, got "first"
 

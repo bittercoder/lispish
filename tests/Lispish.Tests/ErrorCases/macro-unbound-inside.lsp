@@ -1,2 +1,2 @@
-(defmacro m () `(frobnicate 1))
+(defmacro m [] `(frobnicate 1))
 (m)

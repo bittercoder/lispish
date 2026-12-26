@@ -1,0 +1,7 @@
+error: Unknown pattern
+  ┌─ match-type-vector.lsp:1:1
+  │
+1 │ (match 1 (f [a & more] b) b :else 2)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ (f [a & more] b) is not a pattern
+
+A type pattern is a type and one name, such as (String s).

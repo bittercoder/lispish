@@ -24,7 +24,7 @@ public sealed class BlameTests
     [Fact]
     public void The_argument_is_underlined_on_the_calling_line_not_where_its_value_was_made()
     {
-        var source = "(defrecord Order (id total))\n(define value (Order 1 2))\n(define x value)\n(+ 100 x)";
+        var source = "(defrecord Order [id total])\n(def value (Order 1 2))\n(def x value)\n(+ 100 x)";
         var error = Fails(source);
         Assert.Equal("+: not a number: #<Order :id 1 :total 2> (line 4, column 8)", error.Message);
         Assert.Equal(
@@ -82,7 +82,7 @@ public sealed class BlameTests
     [Fact]
     public void Record_accessors_name_the_record_they_expect()
     {
-        var error = Fails("(defrecord Order (id))\n(Order-id 5)");
+        var error = Fails("(defrecord Order [id])\n(Order-id 5)");
         Assert.Equal("Order", error.Diagnostic.Expected);
         Assert.Equal("5", error.Diagnostic.Actual);
         Assert.Equal((2, 11), (error.Position.Line, error.Position.Column));
@@ -104,7 +104,7 @@ public sealed class BlameTests
     [Fact]
     public void An_error_from_a_core_function_underlines_what_the_call_was_given()
     {
-        var error = Fails("(define x 5)\n(second x)");
+        var error = Fails("(def x 5)\n(second x)");
         Assert.Equal((2, 9), (error.Position.Line, error.Position.Column));
         Assert.Equal("5", error.Diagnostic.Actual);
     }
@@ -112,8 +112,8 @@ public sealed class BlameTests
     [Fact]
     public void A_call_made_by_a_macro_blames_what_was_written_or_else_the_macro_call()
     {
-        Blames("(defmacro inc (x) `(+ ,x 1))\n(inc :a)", 2, 6, "this is a Keyword");
-        var error = Fails("(defmacro bad () `(+ :a 1))\n(bad)");
+        Blames("(defmacro inc [x] `(+ ~x 1))\n(inc :a)", 2, 6, "this is a Keyword");
+        var error = Fails("(defmacro bad [] `(+ :a 1))\n(bad)");
         Assert.Equal((2, 1), (error.Position.Line, error.Position.Column));
         Assert.EndsWith("(in expansion of bad)", error.Diagnostic.Title);
     }
@@ -125,7 +125,7 @@ public sealed class BlameTests
     [InlineData("(mutable-set System.Int32 (await (System.Threading.Tasks.Task:FromResult 1))\n x)", 2, 2)]
     public async Task Code_that_awaits_blames_the_argument_too(string body, int line, int column)
     {
-        var source = $"(define x \"a\")\n(define-async (f)\n{body})\n(await (f))";
+        var source = $"(def x \"a\")\n(defn-async f []\n{body})\n(await (f))";
         using var own = new Evaluator();
         var inner = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(source));
         Assert.Equal("Type mismatch", inner.Diagnostic.Title);

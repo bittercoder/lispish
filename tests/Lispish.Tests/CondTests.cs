@@ -25,7 +25,7 @@ public class CondTests
 
     [Fact]
     public void AResultIsInTailPosition() => Assert.Equal(
-        "done", Eval("(define (f n) (cond (= n 0) 'done :else (f (- n 1)))) (f 10000)", maxDepth: 1));
+        "done", Eval("(defn f [n] (cond (= n 0) 'done :else (f (- n 1)))) (f 10000)", maxDepth: 1));
 
     [Theory]
     [InlineData("(cond true)")]

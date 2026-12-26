@@ -6,7 +6,7 @@ spelling, as in `.Message`. [Naming conventions](naming-conventions.md) lists al
 ```compare csharp
 bool IsAdult(int age) => age >= 18;
 ---
-(define (adult? age) (>= age 18))
+(defn adult? [age] (>= age 18))
 (adult? 20)
 ;=> true
 ```
@@ -19,10 +19,10 @@ Where C# starts a name with `Is` or `Has`, Lispish ends it in `?`. A name ending
 var count = 0;
 count++;
 ---
-(define count-of (atom 0))
+(def count-of (atom 0))
 (swap! count-of inc)
 ;=> 1
 ```
 
 C# marks an async method with an `Async` suffix. Lispish uses `-async` for forms that define or are something that
-awaits, such as `define-async`.
+awaits, such as `defn-async`.

@@ -1,1 +1,1 @@
-(define-async (f))
+(defn-async f [])

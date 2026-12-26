@@ -13,7 +13,7 @@ public class ExampleCheckerTests
 
     [Fact]
     public Task AValue_MayBeExpectedAfterItsExpression_OrBelowIt() => Passes(
-        "(define x 2) ; a note",
+        "(def x 2) ; a note",
         "(+ x 1) ;=> 3",
         "(list x",
         "      x)",
@@ -21,7 +21,7 @@ public class ExampleCheckerTests
         "\"a;=> b\"");
 
     [Fact]
-    public Task AWrongValue_IsReportedWithItsLine() => Fails("line 11: expected ;=> 4, got 3", "(define x 2)", "(+ x 1) ;=> 4");
+    public Task AWrongValue_IsReportedWithItsLine() => Fails("line 11: expected ;=> 4, got 3", "(def x 2)", "(+ x 1) ;=> 4");
 
     [Fact]
     public Task AnErrorThatWasNotExpected_Fails() => Fails("line 10: error: Unbound symbol", "(nope)");
@@ -55,7 +55,7 @@ public class ExampleCheckerTests
 
     [Fact]
     public Task ALongSequence_IsExpectedByItsFirstPage() => Passes(
-        "(define (from n) (lazy-seq (cons n (from (+ n 1)))))",
+        "(defn from [n] (lazy-seq (cons n (from (+ n 1)))))",
         "(take 2 (from 0)) ;=> (0 1)");
 
     [Theory]

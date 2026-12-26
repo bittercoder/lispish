@@ -7,15 +7,15 @@ The word "generic" here is unrelated to `List<T>`.
 `(name type)` to say which values it's for.
 
 ```lisp
-(defrecord circle (radius))
-(defrecord rect (width height))
+(defrecord circle [radius])
+(defrecord rect [width height])
 
-(defgeneric area (shape))
+(defgeneric area [shape])
 
-(defmethod area ((c circle))
+(defmethod area [(c circle)]
   (* 3 (circle-radius c) (circle-radius c)))
 
-(defmethod area ((r rect))
+(defmethod area [(r rect)]
   (* (rect-width r) (rect-height r)))
 
 (map area (list (circle 2) (rect 2 5)))
@@ -40,10 +40,10 @@ integer and doesn't accept a `bigint`.
 A parameter with no type accepts anything, so you can use it as the fallback.
 
 ```lisp
-(defgeneric describe (x))
-(defmethod describe (x) "something")
-(defmethod describe ((x int)) "a whole number")
-(defmethod describe ((x nil)) "nothing")
+(defgeneric describe [x])
+(defmethod describe [x] "something")
+(defmethod describe [(x int)] "a whole number")
+(defmethod describe [(x nil)] "nothing")
 
 (map describe (list 1 nil "a"))
 ;=> ("a whole number" "nothing" "something")
@@ -55,12 +55,12 @@ All the arguments count. When more than one method fits, the types are compared 
 with a type where the other has none wins.
 
 ```lisp
-(defrecord rock ())
-(defrecord paper ())
+(defrecord rock [])
+(defrecord paper [])
 
-(defgeneric beats (a b))
-(defmethod beats (a b) false)
-(defmethod beats ((a paper) (b rock)) true)
+(defgeneric beats [a b])
+(defmethod beats [a b] false)
+(defmethod beats [(a paper) (b rock)] true)
 
 (beats (paper) (rock))
 ;=> true

@@ -15,7 +15,7 @@ public sealed class CheckTests : IDisposable
         return (code, _folder.Said(output), _folder.Said(errors));
     }
 
-    private void Project(string main = "(define (main) 1)")
+    private void Project(string main = "(defn main [] 1)")
     {
         _folder.Write("project.lsp", $"(project demo (:lispish \"{Today}\") (:main \"app.lsp\"))");
         _folder.Write("app.lsp", main);
@@ -25,8 +25,8 @@ public sealed class CheckTests : IDisposable
     public void A_serve_that_another_file_defines_says_nothing_of_the_web()
     {
         Project("(require \"lib.lsp\")\n(serve)");
-        _folder.Write("lib.lsp", "(define (serve) 1)");
-        _folder.Write("other.lsp", "(define (f) (created 1))");
+        _folder.Write("lib.lsp", "(defn serve [] 1)");
+        _folder.Write("other.lsp", "(defn f [] (created 1))");
 
         var (code, output, problems) = Check();
 
@@ -38,7 +38,7 @@ public sealed class CheckTests : IDisposable
     public void A_call_of_serve_says_nothing_of_the_other_files()
     {
         Project("(serve)");
-        _folder.Write("other.lsp", "(define (f) (created 1))");
+        _folder.Write("other.lsp", "(defn f [] (created 1))");
 
         var (code, output, problems) = Check();
 
@@ -50,7 +50,7 @@ public sealed class CheckTests : IDisposable
     public void A_sound_project_has_no_problems()
     {
         Project("(require shapes :as s)\n(Console:WriteLine (s/area 2))");
-        _folder.Write("shapes.lsp", "(module shapes (export area))\n(define (area x) (* x x))");
+        _folder.Write("shapes.lsp", "(module shapes (export area))\n(defn area [x] (* x x))");
 
         Assert.Equal((0, "Checked 2 files: no problems.", ""), Check());
     }
@@ -59,7 +59,7 @@ public sealed class CheckTests : IDisposable
     public void Nothing_of_the_program_is_run()
     {
         var ran = Path.Combine(_folder.Path, "ran");
-        Project($"(System.IO.File:WriteAllText \"{ran.Replace("\\", "/")}\" \"x\")\n(defmacro m () (System.IO.File:WriteAllText \"{ran.Replace("\\", "/")}\" \"x\"))\n(m)");
+        Project($"(System.IO.File:WriteAllText \"{ran.Replace("\\", "/")}\" \"x\")\n(defmacro m [] (System.IO.File:WriteAllText \"{ran.Replace("\\", "/")}\" \"x\"))\n(m)");
 
         Assert.Equal(0, Check().Code);
         Assert.False(File.Exists(ran));
@@ -68,8 +68,8 @@ public sealed class CheckTests : IDisposable
     [Fact]
     public void Each_problem_is_shown_where_it_is_and_the_files_are_counted()
     {
-        Project("(define (area w h) (* w h))\n(area 2)\n(aera 1 2)");
-        _folder.Write("other.lsp", "(define x (+ 1 2)");
+        Project("(defn area [w h] (* w h))\n(area 2)\n(aera 1 2)");
+        _folder.Write("other.lsp", "(def x (+ 1 2)");
 
         var (code, output, problems) = Check();
 
@@ -88,7 +88,7 @@ public sealed class CheckTests : IDisposable
     public void A_file_checked_by_itself_takes_in_only_what_it_requires()
     {
         _folder.Write("app/main.lsp", "(require shapes :as s)\n(s/area 2)\n(ok 1)");
-        _folder.Write("shapes.lsp", "(module shapes (export area))\n(define (area x) (* x x))");
+        _folder.Write("shapes.lsp", "(module shapes (export area))\n(defn area [x] (* x x))");
         // Were the folder taken in, this would say that the web host is in use, and ok would be one of its names.
         _folder.Write("app/web.lsp.example/api.lsp", "(defendpoints Api)");
         _folder.Write("app/api.lsp", "(defendpoints Api)");
@@ -102,7 +102,7 @@ public sealed class CheckTests : IDisposable
     [Fact]
     public void Deprecated_names_are_shown_but_do_not_fail_the_check()
     {
-        Project("(define (old) 1)\n(deprecate old :since \"0.2\")\n(old)");
+        Project("(defn old [] 1)\n(deprecate old :since \"0.2\")\n(old)");
 
         var (code, output, problems) = Check();
 

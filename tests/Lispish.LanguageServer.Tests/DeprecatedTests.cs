@@ -7,7 +7,7 @@ public class DeprecatedTests
 {
     private const string Uri = "file:///a.lsp";
 
-    private const string Old = "(define (twice x) (* 2 x))\n(define (old x) (if (> x 0) (old 0) x))\n"
+    private const string Old = "(defn twice [x] (* 2 x))\n(defn old [x] (if (> x 0) (old 0) x))\n"
         + "(deprecate old :since \"0.2\" :use twice)\n";
 
     private static List<JsonNode> Of(string text, string code = "deprecated")
@@ -22,7 +22,7 @@ public class DeprecatedTests
     [Fact]
     public void EachUseIsAWarningButNotTheDefinitionOrTheDeprecation()
     {
-        var found = Of(Old + "(old 1)\n(define (f) (map old (list 1)))");
+        var found = Of(Old + "(old 1)\n(defn f [] (map old (list 1)))");
 
         Assert.Equal([3, 4], found.Select(d => (int)d["range"]!["start"]!["line"]!));
         Assert.Equal("'old' is deprecated since 0.2: use twice instead", (string?)found[0]["message"]);
@@ -32,11 +32,11 @@ public class DeprecatedTests
 
     [Fact]
     public void ADeprecatedMacroIsReportedWhereItIsCalled() =>
-        Assert.Single(Of("(defmacro old (x) `(+ 1 ,x))\n(deprecate old :since \"0.2\")\n(old 1)"));
+        Assert.Single(Of("(defmacro old [x] `(+ 1 ~x))\n(deprecate old :since \"0.2\")\n(old 1)"));
 
     [Fact]
     public void ALocalOfTheSameNameIsNotTheDeprecatedOne() =>
-        Assert.Empty(Of(Old + "(define (f old) (old 1))"));
+        Assert.Empty(Of(Old + "(defn f [old] (old 1))"));
 
     [Fact]
     public void ABuiltInThatTheFileDeprecatesIsReported() =>
@@ -63,7 +63,7 @@ public class DeprecatedTests
     public void WhatAModuleDeprecatesIsReportedWhereItIsImported(string user, string message)
     {
         using var ws = new TempWorkspace(
-            ("shapes.lsp", "(module shapes (export area surface))\n(define (surface x) (* x x))\n(define (area x) (surface x))\n"
+            ("shapes.lsp", "(module shapes (export area surface))\n(defn surface [x] (* x x))\n(defn area [x] (surface x))\n"
                 + "(deprecate area :since \"1.4\" :use surface)"),
             ("user.lsp", user));
         using var client = new TestClient();
@@ -93,8 +93,8 @@ public class DeprecatedTests
         Assert.Equal("twice", (string?)fix["edit"]!["changes"]![Uri]![0]!["newText"]);
     }
 
-    private const string Shapes = "(module shapes (export area size surface))\n(define (surface x) (* x x))\n"
-        + "(define (side x) x)\n(define (area x) (surface x))\n(define (size x) (side x))\n"
+    private const string Shapes = "(module shapes (export area size surface))\n(defn surface [x] (* x x))\n"
+        + "(defn side [x] x)\n(defn area [x] (surface x))\n(defn size [x] (side x))\n"
         + "(deprecate area :since \"1.4\" :use surface)\n(deprecate size :since \"1.4\" :use side)\n";
 
     // What the quick fixes of the deprecations in a file that uses shapes would write.
@@ -135,7 +135,7 @@ public class DeprecatedTests
 
     [Fact]
     public void AReplacementWrittenWithTheModulesAliasIsNotGivenASecondOne() =>
-        Assert.Empty(Fixes("(module shapes (export area))\n(require other :as o)\n(define (area x) x)\n(deprecate area :since \"1.4\" :use o/surface)",
+        Assert.Empty(Fixes("(module shapes (export area))\n(require other :as o)\n(defn area [x] x)\n(deprecate area :since \"1.4\" :use o/surface)",
             "(require shapes :as s)\n(s/area 3)"));
 
     [Theory]

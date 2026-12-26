@@ -1,2 +1,2 @@
 (defendpoints HelloEndpoints
-  (get "/hello" () string "hi"))
+  (get "/hello" [] string "hi"))

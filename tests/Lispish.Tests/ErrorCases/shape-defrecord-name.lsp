@@ -1,1 +1,1 @@
-(defrecord 5 (a))
+(defrecord 5 [a])

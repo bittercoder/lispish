@@ -1,8 +1,8 @@
 error: Format that cannot be streamed
-  ┌─ frames-sink-format.lsp:2:31
+  ┌─ frames-sink-format.lsp:2:30
   │
-2 │ (f/sink (f/columns :qty #(1)) "out.json")
-  │                               ^^^^^^^^^^ this is json
+2 │ (f/sink (f/columns :qty [1]) "out.json")
+  │                              ^^^^^^^^^^ this is json
 
 f/sink writes CSV and TSV a batch at a time, but was asked for json
 

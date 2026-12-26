@@ -12,7 +12,7 @@ like a closed set of records in F# or Rust.
   (rect width height)
   (dot))
 
-(define (area s)
+(defn area [s]
   (match s
     (circle r) (* 3 r r)
     (rect w h) (* w h)
@@ -56,11 +56,11 @@ reason there is none.
   (ok value)
   (failure reason))
 
-(define (parse-age text)
+(defn parse-age [text]
   (try (ok (int:Parse text))
     (catch System.FormatException e (failure (str text " is not a number")))))
 
-(define (describe r)
+(defn describe [r]
   (match r
     (ok age) (str "age " age)
     (failure why) why))

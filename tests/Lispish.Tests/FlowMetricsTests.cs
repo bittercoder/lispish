@@ -23,33 +23,33 @@ public class FlowMetricsTests : IDisposable
     private async Task<string> Run(string source) => (await _evaluator.EvalAllAsync(source).WaitAsync(Limit)).ToSyntax();
 
     private const string Helpers = """
-        (define-async (settle! pred) (while (not (pred)) (<! (timeout 2))))
-        (define (node-state fl id) (get (get (flow/%node-stats fl) id) :state))
-        (define gate (promise-chan))
-        (define src (chan 100))
-        (define out (chan 100))
-        (define (arrived n) (settle! (lambda () (= n (get (chan-info out) :in)))))
+        (defn-async settle! [pred] (while (not (pred)) (<! (timeout 2))))
+        (defn node-state [fl id] (get (get (flow/%node-stats fl) id) :state))
+        (def gate (promise-chan))
+        (def src (chan 100))
+        (def out (chan 100))
+        (defn arrived [n] (settle! (fn [] (= n (get (chan-info out) :in)))))
         """;
 
     // A source that is held open, a map, and a sink to out: nothing ends until the flow is stopped.
     private const string Linear = """
-        (define g (flow linear
-          (in (flow/source src))
-          (m (flow/map inc) :in in)
-          (snk (flow/sink out) :in m)))
-        (define fl (flow/start g :name "linear"))
+        (def g (flow linear
+        (in (flow/source src))
+        (m (flow/map inc) :in in)
+        (snk (flow/sink out) :in m)))
+        (def fl (flow/start g :name "linear"))
         """;
 
     // The same, with the sink waiting at a gate and one place of buffer on each edge, so that backpressure builds up.
     private const string Jammed = """
-        (define g (flow jammed
-          (defaults :buffer 1)
-          (in (flow/source src))
-          (m (flow/map inc) :in in)
-          (snk (flow/sink (async-lambda (x) (<! gate) nil)) :in m)))
-        (define fl (flow/start g :name "jammed"))
+        (def g (flow jammed
+        (defaults :buffer 1)
+        (in (flow/source src))
+        (m (flow/map inc) :in in)
+        (snk (flow/sink (fn-async [x] (<! gate) nil)) :in m)))
+        (def fl (flow/start g :name "jammed"))
         (await (onto-chan! src (range 8) :keep-open))
-        (await (settle! (lambda () (and (= :running (node-state fl 'snk)) (= :blocked-on-put (node-state fl 'm)) (= :blocked-on-put (node-state fl 'in))))))
+        (await (settle! (fn [] (and (= :running (node-state fl 'snk)) (= :blocked-on-put (node-state fl 'm)) (= :blocked-on-put (node-state fl 'in))))))
         """;
 
     [Fact]
@@ -70,13 +70,13 @@ public class FlowMetricsTests : IDisposable
     public async Task Errors_and_dropped_items_are_counted()
     {
         await Run(Helpers + """
-            (define (boom-on-two x) (if (= x 2) (raise-error "two") x))
-            (define g (flow skipping
-              (defaults :on-error :skip)
-              (in (flow/source src))
-              (m (flow/map boom-on-two) :in in)
-              (snk (flow/sink out) :in m)))
-            (define fl (flow/start g :name "skipping"))
+            (defn boom-on-two [x] (if (= x 2) (raise-error "two") x))
+            (def g (flow skipping
+            (defaults :on-error :skip)
+            (in (flow/source src))
+            (m (flow/map boom-on-two) :in in)
+            (snk (flow/sink out) :in m)))
+            (def fl (flow/start g :name "skipping"))
             (await (onto-chan! src (list 1 2 3) :keep-open))
             (await (arrived 2))
             """);
@@ -138,12 +138,12 @@ public class FlowMetricsTests : IDisposable
     public async Task The_duration_of_each_item_is_recorded()
     {
         await Run(Helpers + """
-            (define (slow x) (System.Threading.Thread:Sleep 20) x)
-            (define g (flow timed
-              (in (flow/source src))
-              (m (flow/map slow) :in in)
-              (snk (flow/sink out) :in m)))
-            (define fl (flow/start g :name "timed"))
+            (defn slow [x] (System.Threading.Thread:Sleep 20) x)
+            (def g (flow timed
+            (in (flow/source src))
+            (m (flow/map slow) :in in)
+            (snk (flow/sink out) :in m)))
+            (def fl (flow/start g :name "timed"))
             (await (onto-chan! src (range 3) :keep-open))
             (await (arrived 3))
             """);
@@ -176,9 +176,9 @@ public class FlowMetricsTests : IDisposable
     public async Task Two_flows_of_one_name_are_told_apart_by_their_id()
     {
         await Run(Helpers + """
-            (define g (flow twin (in (flow/source src)) (snk (flow/sink out) :in in)))
-            (define a (flow/start g))
-            (define b (flow/start g))
+            (def g (flow twin (in (flow/source src)) (snk (flow/sink out) :in in)))
+            (def a (flow/start g))
+            (def b (flow/start g))
             """);
         var ids = _collector.Observe().All.Where(r => r.Name == "lispish.flow.node.items.in")
             .Select(r => r.Tags["flow.id"]).Distinct().ToList();
@@ -200,7 +200,7 @@ public class FlowMetricsTests : IDisposable
     {
         _collector.Dispose();
         Assert.Equal("(:completed)", await Run(Helpers + """
-            (define g (flow quiet (in (flow/source (list 1 2 3))) (snk (flow/sink out :close-sink true) :in in)))
+            (def g (flow quiet (in (flow/source (list 1 2 3))) (snk (flow/sink out :close-sink true) :in in)))
             (list (await (flow/wait (flow/start g))))
             """));
     }

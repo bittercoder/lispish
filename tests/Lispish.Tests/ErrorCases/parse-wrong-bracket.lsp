@@ -1,1 +1,1 @@
-(define v #(1 2 3])
+(def v (list 1 2 3])

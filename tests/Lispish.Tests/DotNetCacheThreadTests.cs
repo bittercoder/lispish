@@ -9,14 +9,14 @@ namespace Lispish.Tests;
 public class DotNetCacheThreadTests
 {
     private const string Program = """
-        (define (sizes) (list (.Length (System.BitConverter:GetBytes 1))
-                              (.Length (System.BitConverter:GetBytes true))
-                              (.Length (System.BitConverter:GetBytes (cast System.Int16 1)))
-                              (.Length (System.BitConverter:GetBytes 2.5))
-                              (System.Numerics.BitOperations:LeadingZeroCount 8589934592)
-                              (System.Numerics.BitOperations:LeadingZeroCount 1)))
-        (define (dates) (.ToString (+ (System.DateTime:Parse "2020-01-01") (System.TimeSpan:FromDays 1)) "yyyy-MM-dd"))
-        (define (collections) (.Count (new System.Collections.Generic.List<int> (list 1 2 3))))
+        (defn sizes [] (list (.Length (System.BitConverter:GetBytes 1))
+                             (.Length (System.BitConverter:GetBytes true))
+                             (.Length (System.BitConverter:GetBytes (cast System.Int16 1)))
+                             (.Length (System.BitConverter:GetBytes 2.5))
+                             (System.Numerics.BitOperations:LeadingZeroCount 8589934592)
+                             (System.Numerics.BitOperations:LeadingZeroCount 1)))
+        (defn dates [] (.ToString (+ (System.DateTime:Parse "2020-01-01") (System.TimeSpan:FromDays 1)) "yyyy-MM-dd"))
+        (defn collections [] (.Count (new System.Collections.Generic.List<int> (list 1 2 3))))
         (list (sizes) (dates) (collections) System.String:Empty)
         """;
 
@@ -118,7 +118,7 @@ public class DotNetCacheThreadTests
         for (var i = 0; i < 20; i++)
         {
             var answer = Run($"""
-                (defclass T (method M (this (x int)) int (+ x {n})))
+                (defclass T (method M [this (x int)] int (+ x {n})))
                 (list (.M (new T) 1) (.M (new T) 2) (.Count (new System.Collections.Generic.List<int> (list 1 2))))
                 """);
             if (answer != $"({1 + n} {2 + n} 2)") wrong($"thread {n}: {answer}");

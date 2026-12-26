@@ -1,2 +1,2 @@
-(define (where) 42)
+(defn where [] 42)
 (require (where))

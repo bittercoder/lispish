@@ -4,8 +4,8 @@ The formatter re-indents Lispish code and tidies its spacing. In the examples on
 runs it with a width of 60.
 
 ```lisp
-(print (format-code "(define (double x)\n(* x 2)\n)"))
-;out> (define (double x)
+(print (format-code "(defn double [x]\n(* x 2)\n)"))
+;out> (defn double [x]
 ;out>   (* x 2))
 ```
 
@@ -66,20 +66,20 @@ file. Both use a width of 80 unless you give one, as in `(fmt 60)` or `(fmt "fil
 The arguments of a call line up under the first one. `if`, `and`, `or` and `cond` are laid out like calls.
 
 ```lisp
-(define total (+ 1
-                 2
-                 3))
+(def total (+ 1
+              2
+              3))
 total
 ;=> 6
 ```
 
-A form with a body, such as `define`, `let`, `when`, `lambda` or `defclass`, indents the body by two. A list of data,
+A form with a body, such as `defn`, `let`, `when`, `fn` or `defclass`, indents the body by two. A list of data,
 such as the bindings of a `let`, lines up under its first item.
 
 ```lisp
-(define (sum-to n)
-  (let (previous (- n 1)
-        rest (if (= n 0) 0 (sum-to previous)))
+(defn sum-to [n]
+  (let [previous (- n 1)
+        rest (if (= n 0) 0 (sum-to previous))]
     (+ n rest)))
 
 (sum-to 4)

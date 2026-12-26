@@ -6,14 +6,14 @@ built-in form, and the editor knows which parts are names, which are code and wh
 Write the shape in `declare`, first in the macro's body, after the doc string.
 
 ```lisp
-(defmacro for-range ((name from to) & body)
+(defmacro for-range [[name from to] & body]
   "Evaluates the body with the name counting from one number up to another."
   (declare (shape ((:name name) from to) & body
-                  (:example (for-range (i 0 3) (println i)))))
-  `(dotimes (,name (- ,to ,from))
-     (let (,name (+ ,name ,from)) ,@body)))
+                  (:example (for-range [i 0 3] (println i)))))
+  `(dotimes [~name (- ~to ~from)]
+     (let [~name (+ ~name ~from)] ~@body)))
 
-(for-range (i 2 4) (println i))
+(for-range [i 2 4] (println i))
 ;out> 2
 ;out> 3
 ```
@@ -22,11 +22,11 @@ A call that doesn't fit is an error before the macro runs. The error underlines 
 the example.
 
 ```lisp
-(defmacro for-range ((name from to) & body)
+(defmacro for-range [[name from to] & body]
   (declare (shape ((:name name) from to) & body))
-  `(dotimes (,name (- ,to ,from)) ,@body))
+  `(dotimes [~name (- ~to ~from)] ~@body))
 
-(for-range (i 2) (println i))
+(for-range [i 2] (println i))
 ;error> to is missing from (name from to)
 ```
 
@@ -40,13 +40,13 @@ A shape lists what comes after the macro's name, in order. A name on its own is 
 |---|---|
 | `test` | an expression |
 | `(:name x)` | a name that the macro binds, seen by the parts after it |
-| `(:names params)` | a name, or a list of names, that the macro binds |
+| `(:names params)` | a name, or a vector of names, that the macro binds |
 | `(:define x :function)` | a name that the macro defines. The kind can be `:value`, `:function`, `:macro`, `:record` or `:class` |
 | `(:outside x)` | an expression that doesn't see the names the call binds |
 | `(:data x)` | anything, which isn't read as code |
 | `(:type x)` | the name of a type |
 | `:in` or `'in` | that keyword or word, written as it is |
-| `(a b)` | a list made of these parts |
+| `(a b)` | a vector or list made of these parts |
 | `(:each name value)` | one list with these parts over and over, such as `(a 1 b 2)` |
 | `(:clause else & body)` | a list that starts with `else`, found by that word |
 
@@ -56,7 +56,7 @@ After `&key`, `step` is the option `:step` and the value written after it. The m
 comes last.
 
 ```lisp
-(defmacro repeat-by (times & body)
+(defmacro repeat-by [times & body]
   (declare (shape times & body &key label))
   nil)
 

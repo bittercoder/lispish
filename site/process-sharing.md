@@ -9,10 +9,10 @@ A message is copied where it could change. `mutable-dict` and `mutable-set` are 
 vector, map, set, record or [frame](data-frames.md).
 
 ```lisp
-(define scores (mutable-dict (:ann 1)))
+(def scores (mutable-dict (:ann 1)))
 
-(define reader
-  (spawn (async-lambda ()
+(def reader
+  (spawn (fn-async []
            (receive table (println "scores" (.Count table))))))
 
 (send reader scores)
@@ -30,7 +30,7 @@ A message nested more than 200 levels deep, or one that holds itself, throws an 
 ## What is shared
 
 What you start a process with isn't copied. The arguments to `spawn`, the variables its function captures and top-level
-`define`s are all shared. So two processes can hold the same `mutable-dict`.
+`def`s are all shared. So two processes can hold the same `mutable-dict`.
 
 Give a process only [immutable values](collections.md), atoms and channels. For state that changes, use an atom with
 `swap!`, or a [server](servers.md). Prefer a server once there's more than one value to keep consistent.
@@ -38,15 +38,15 @@ Give a process only [immutable values](collections.md), atoms and channels. For 
 A [channel](channels.md) is safe to share, because it only changes through its own operations:
 
 ```lisp
-(define lines (chan))
-(define done (chan 3))
+(def lines (chan))
+(def done (chan 3))
 
-(define worker
-  (spawn (async-lambda ()
-           (doseq-chan (line lines)
+(def worker
+  (spawn (fn-async []
+           (doseq-chan [line lines]
              (>! done (str line "!"))))))
 
-(await (go (doseq (x '("a" "b" "c")) (>! lines x))
+(await (go (doseq [x '("a" "b" "c")] (>! lines x))
            (close! lines)))
 (await (wait-exit worker))
 (list (poll! done) (poll! done) (poll! done))
@@ -64,7 +64,7 @@ default.
 ```lisp
 (sharing-check :strict)
 ;=> :strict
-(spawn (lambda (table) 1) (mutable-dict (:ann 1)))
+(spawn (fn [table] 1) (mutable-dict (:ann 1)))
 ;error> spawn: argument 1 is not immutable, so the new process shares it: #<System.Collections.Generic.Dictionary<System.Object,System.Int64>>
 ```
 

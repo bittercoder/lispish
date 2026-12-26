@@ -1,0 +1,7 @@
+error: Names differ
+  ┌─ match-or-vector-names.lsp:1:1
+  │
+1 │ (match 1 (or [a] [b c]) 2 :else 3)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the alternatives of (or [a] [b c]) bind different names
+
+The result can use a name only if every alternative binds it. Bind the same names in each, or write a clause for each.

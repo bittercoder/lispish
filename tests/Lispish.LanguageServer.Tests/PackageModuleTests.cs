@@ -9,16 +9,17 @@ public class PackageModuleTests
     private const string Strings = """
         (module acme.strings (export shout with-shout))
         (require acme.words :refer (bang))
-        (define (shout text)
+        (defn shout
           "Says it loudly."
+          [text]
           (str text (bang)))
-        (defmacro with-shout (name text & body)
+        (defmacro with-shout [name text & body]
           (declare (shape (:name name) text & body))
-          `(let (,name (shout ,text)) ,@body))
+          `(let [~name (shout ~text)] ~@body))
         """;
 
     private static readonly TestLibrary Words = new("Acme.Words",
-        new Dictionary<string, string> { ["acme/words.lsp"] = "(module acme.words (export bang)) (define (bang) \"!\")" });
+        new Dictionary<string, string> { ["acme/words.lsp"] = "(module acme.words (export bang)) (defn bang [] \"!\")" });
 
     private static readonly TestLibrary Package = new("Acme.Strings",
         new Dictionary<string, string> { ["acme/strings.lsp"] = Strings }) { Needs = ["Acme.Words"] };
@@ -87,7 +88,7 @@ public class PackageModuleTests
         using var workspace = Project(User);
         using var client = Start(workspace);
         var hover = client.Request("textDocument/hover", At(workspace, 1, 4))["result"]!.ToJsonString();
-        Assert.Contains("shout text", hover);
+        Assert.Contains("(defn shout [text]", hover);
         Assert.Contains("acme.strings", hover);
         var completions = client.Request("textDocument/completion", At(workspace, 1, 3))["result"]!.ToJsonString();
         Assert.Contains("s/shout", completions);
@@ -127,7 +128,7 @@ public class PackageModuleTests
     public void AFileElsewhereThatDeclaresTheModuleDoesNotTakeItFromThePackage()
     {
         using var workspace = Project("(require acme.strings :as s)\n(s/shout \"a\")\n");
-        workspace.Write("other/mine.lsp", "(module acme.strings (export shout))\n(define (shout s) s)\n");
+        workspace.Write("other/mine.lsp", "(module acme.strings (export shout))\n(defn shout [s] s)\n");
         using var client = Start(workspace);
         var found = client.Request("textDocument/definition", At(workspace, 1, 4))["result"]!;
         Assert.EndsWith("strings.lsp", (string)found["uri"]!);
@@ -172,7 +173,7 @@ public class PackageModuleTests
         Assert.Empty(Messages(client));
 
         // What it requires is what the package sees, and (bang) is in the package that it depends on.
-        var found = client.Request("textDocument/definition", In(uri, 4, 13))["result"]!;
+        var found = client.Request("textDocument/definition", In(uri, 5, 13))["result"]!;
         Assert.EndsWith(Path.Combine("Acme.Words", "1.0.0", "acme", "words.lsp"),
             new Uri((string)found["uri"]!).LocalPath);
 
@@ -191,7 +192,7 @@ public class PackageModuleTests
         TestLibrary Versioned(string version, string word) => new("Acme.Versioned",
             new Dictionary<string, string>
             {
-                ["acme/versioned.lsp"] = $"(module acme.versioned (export say))\n(define (say) \"{word}\")\n"
+                ["acme/versioned.lsp"] = $"(module acme.versioned (export say))\n(defn say [] \"{word}\")\n"
             }) { Version = version };
 
         const string app = "(require acme.versioned :as s)\n(s/say)\n";

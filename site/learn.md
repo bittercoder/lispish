@@ -4,7 +4,7 @@ This is a hands-on path through Lispish: get it running, then learn the basics b
 You need no Lisp experience.
 
 ```lisp
-(define (order-cost cups) (* cups 3))
+(defn order-cost [cups] (* cups 3))
 
 (order-cost 2)
 ;=> 6

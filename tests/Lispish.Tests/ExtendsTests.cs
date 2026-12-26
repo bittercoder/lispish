@@ -9,11 +9,11 @@ public class ExtendsTests
         Assert.Equal("(\"ab\" \"ab\")", Eval("""
             (defclass Letters
               (:extends System.IO.TextWriter
-                (property Encoding (get (this) System.Text.Encoding:UTF8))
-                (Write (this (value char)) (set! (.Text this) (System.String:Concat (.Text this) (.ToString value)))))
+                (property Encoding (get [this] System.Text.Encoding:UTF8))
+                (Write [this (value char)] (set! (.Text this) (System.String:Concat (.Text this) (.ToString value)))))
               (property Text string)
-              (method ToString (this) string (.Text this)))
-            (define w (new Letters))
+              (method ToString [this] string (.Text this)))
+            (def w (new Letters))
             (set! (.Text w) "")
             (.Write (cast System.IO.TextWriter w) "ab")
             (list (.Text w) (.ToString (cast System.Object w)))
@@ -23,7 +23,7 @@ public class ExtendsTests
     public void BaseMethodsCanBeCalled() =>
         Assert.Equal("\"> Plain\"", Eval("""
             (defclass Plain
-              (method ToString (this) string (System.String:Concat "> " (.Substring (base .ToString this) 15))))
+              (method ToString [this] string (System.String:Concat "> " (.Substring (base .ToString this) 15))))
             (.ToString (new Plain))
             """));
 
@@ -33,10 +33,10 @@ public class ExtendsTests
             (defclass Trouble
               (:extends System.Exception)
               (property Code int)
-              (constructor (this (what string) (code int))
+              (constructor [this (what string) (code int)]
                 (:base (System.String:Concat what "!"))
                 (set! (.Code this) code)))
-            (define t (new Trouble "no disk" 7))
+            (def t (new Trouble "no disk" 7))
             (list (.Message t) (.Code t))
             """));
 
@@ -52,8 +52,8 @@ public class ExtendsTests
         Assert.Equal("\"<boom>\"", Eval("""
             (defclass Wrapped
               (:extends System.Exception
-                (property Message (get (this) (System.String:Concat "<" (base .Message this) ">"))))
-              (constructor (this) (:base "boom")))
+                (property Message (get [this] (System.String:Concat "<" (base .Message this) ">"))))
+              (constructor [this] (:base "boom")))
             (.Message (cast System.Exception (new Wrapped)))
             """));
 
@@ -62,8 +62,8 @@ public class ExtendsTests
         Assert.Equal("2", Eval("""
             (defclass Items
               (:extends System.Collections.ObjectModel.Collection<int>
-                (InsertItem (this index item) (base .InsertItem this index (* item 2)))))
-            (define items (new Items))
+                (InsertItem [this index item] (base .InsertItem this index (* item 2)))))
+            (def items (new Items))
             (.Add items 1)
             (.Item items 0)
             """));
@@ -72,8 +72,8 @@ public class ExtendsTests
     public void AClassThatOverridesNothingHasNoBaseMethods() =>
         Assert.Equal("0", Eval("""
             (defclass Bare (property A int))
-            (define (count items) (if (empty? items) 0 (+ 1 (count (rest items)))))
-            (count (filter (lambda (m) (.StartsWith (.Name m) "__")) (map (lambda (m) m) (.GetMethods (.GetType (new Bare))))))
+            (defn count [items] (if (empty? items) 0 (+ 1 (count (rest items)))))
+            (count (filter (fn [m] (.StartsWith (.Name m) "__")) (map (fn [m] m) (.GetMethods (.GetType (new Bare))))))
             """));
 
     [Theory]
@@ -82,7 +82,7 @@ public class ExtendsTests
         "defclass: System.IDisposable is an interface, so it cannot be extended")]
     [InlineData("(defclass A (:extends System.Exception) (:extends System.Exception))",
         "defclass: a class extends one class")]
-    [InlineData("(defclass A (:extends System.Exception) (constructor (this) (:base 1 2 3 4 5)))",
+    [InlineData("(defclass A (:extends System.Exception) (constructor [this] (:base 1 2 3 4 5)))",
         "defclass: System.Exception has no constructor that takes these")]
     public void Mistakes(string source, string message) => Fails(message, source);
 }

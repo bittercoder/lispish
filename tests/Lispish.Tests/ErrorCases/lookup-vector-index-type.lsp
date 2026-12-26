@@ -1,2 +1,2 @@
-(define names #("Ada"))
+(def names ["Ada"])
 (names "Ada")

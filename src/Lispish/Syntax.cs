@@ -13,6 +13,8 @@ internal sealed class Node(NodeKind kind, int start, Node? parent)
     public Node? Parent { get; } = parent;
     public List<Node> Children { get; } = [];
 
+    public string TextIn(string source) => source[Start..End];
+
     /// <summary>A list or a vector, either of which may bind names.</summary>
     public bool IsSequence => Kind is NodeKind.List or NodeKind.Vector;
 

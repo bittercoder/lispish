@@ -91,18 +91,18 @@ public class AsyncThreadTests : IDisposable
     [Fact]
     public void ADelegateCanBeMade_AfterResumingOnAnotherThread() =>
         Assert.Equal(1L, ResumedElsewhere(
-            $"(define-async (f) (await (T:Gate \"{_gate}\")) (T:Call (lambda () 1))) (f)"));
+            $"(defn-async f [] (await (T:Gate \"{_gate}\")) (T:Call (fn [] 1))) (f)"));
 
     [Fact]
     public void ADelegateCanBeMade_AfterDisposingResumesOnAnotherThread() =>
         Assert.Equal(1L, ResumedElsewhere(
-            $"(define-async (f) (using (r (T:ClosesAt \"{_gate}\"))) (T:Call (lambda () 1))) (f)"));
+            $"(defn-async f [] (using [r (T:ClosesAt \"{_gate}\")]) (T:Call (fn [] 1))) (f)"));
 
     [Fact]
     public void TheThreadThatResumes_IsLeftAsItWas()
     {
         var current = typeof(Evaluator).GetField("Current", BindingFlags.NonPublic | BindingFlags.Static)!;
-        OnNewThread(() => Run(Setup + $"(define-async (f) (await (T:Gate \"{_gate}\")) 1) (define t (f))"));
+        OnNewThread(() => Run(Setup + $"(defn-async f [] (await (T:Gate \"{_gate}\")) 1) (def t (f))"));
         OnNewThread(() =>
         {
             Threads.Open(_gate);
@@ -111,7 +111,7 @@ public class AsyncThreadTests : IDisposable
     }
 
     // The path is passed to load by code that has no file, so it is found from the file being evaluated.
-    private void DefineCaller() => Run("(define (call f x) (f x))");
+    private void DefineCaller() => Run("(defn call [f x] (f x))");
 
     [Fact]
     public void ARelativePath_IsStillFoundFromTheFile_AfterResumingOnAnotherThread()
@@ -119,7 +119,7 @@ public class AsyncThreadTests : IDisposable
         DefineCaller();
         Write("sibling.lsp", "42");
         var main = Write("main.lsp",
-            $"{Setup}(define-async (f) (await (T:Gate \"{_gate}\")) (call load \"sibling.lsp\")) (define t (f))");
+            $"{Setup}(defn-async f [] (await (T:Gate \"{_gate}\")) (call load \"sibling.lsp\")) (def t (f))");
 
         OnNewThread(() => Run($"(load \"{main}\")"));
         OnNewThread(() => Threads.Open(_gate));
@@ -136,9 +136,9 @@ public class AsyncThreadTests : IDisposable
         Write("one/sibling.lsp", "1");
         Write("two/sibling.lsp", "2");
         var one = Write("one/main.lsp",
-            $"{Setup}(define-async (f) (await (T:Gate \"{_gate}\")) (call load \"sibling.lsp\")) (define t (f))");
+            $"{Setup}(defn-async f [] (await (T:Gate \"{_gate}\")) (call load \"sibling.lsp\")) (def t (f))");
         var two = Write("two/main.lsp",
-            $"{Setup}(define (g) (T:Open \"{_gate}\") (call load \"sibling.lsp\")) (g)");
+            $"{Setup}(defn g [] (T:Open \"{_gate}\") (call load \"sibling.lsp\")) (g)");
 
         OnNewThread(() => Run($"(load \"{one}\")"));
         SExprBase second = null!;
@@ -151,9 +151,9 @@ public class AsyncThreadTests : IDisposable
     [Fact]
     public void ResumingInsideAMacroExpansion_DoesNotPlaceTemplatesAtTheMacroCall()
     {
-        Run(Setup + $"(define-async (f) (await (T:Gate \"{_gate}\"))\n`(here)) (define t (f))");
+        Run(Setup + $"(defn-async f [] (await (T:Gate \"{_gate}\"))\n`(here)) (def t (f))");
 
-        OnNewThread(() => Run($"(defmacro open () (T:Open \"{_gate}\") nil)\n\n\n\n(open)"));
+        OnNewThread(() => Run($"(defmacro open [] (T:Open \"{_gate}\") nil)\n\n\n\n(open)"));
 
         var made = Assert.IsType<List>(Finished(TaskOf(Run("t"))));
         Assert.Equal(3, made.Position.Line);
@@ -163,7 +163,7 @@ public class AsyncThreadTests : IDisposable
     public void AnErrorAfterResumingOnAnotherThread_SaysWhereItWas()
     {
         var error = Assert.Throws<EvalException>(() => ResumedElsewhere(
-            $"(define-async (f) (await (T:Gate \"{_gate}\"))\n  (first 1)) (f)"));
+            $"(defn-async f [] (await (T:Gate \"{_gate}\"))\n  (first 1)) (f)"));
 
         Assert.Equal(3, error.Position.Line);
     }
@@ -178,9 +178,9 @@ public class AsyncThreadTests : IDisposable
 
         // Started and resumed with calls already on the stack, then as many calls as are allowed.
         OnNewThread(() => task = TaskOf(Evaluate(Setup +
-            "(define (down n) (if (= n 0) 0 (+ 0 (down (- n 1)))))" +
-            $"(define-async (f) (await (T:Gate \"{_gate}\")) (down 18))" +
-            "(define (deep n) (if (= n 0) (f) (let (t (deep (- n 1))) t))) (deep 10)")));
+            "(defn down [n] (if (= n 0) 0 (+ 0 (down (- n 1)))))" +
+            $"(defn-async f [] (await (T:Gate \"{_gate}\")) (down 18))" +
+            "(defn deep [n] (if (= n 0) (f) (let [t (deep (- n 1))] t))) (deep 10)")));
         OnNewThread(() =>
         {
             Threads.Open(_gate);

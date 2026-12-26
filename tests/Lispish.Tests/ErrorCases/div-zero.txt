@@ -1,8 +1,8 @@
 error: Division by zero
-  ┌─ div-zero.lsp:1:26
+  ┌─ div-zero.lsp:1:24
   │
-1 │ (define (ratio a b) (/ a b))
-  │                          ^ this is zero
+1 │ (defn ratio [a b] (/ a b))
+  │                        ^ this is zero
 
 Called from:
 

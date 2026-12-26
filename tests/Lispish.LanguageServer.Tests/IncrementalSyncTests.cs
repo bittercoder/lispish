@@ -44,44 +44,44 @@ public class IncrementalSyncTests
     [Fact]
     public void ARangeReplacesJustThatText()
     {
-        using var client = Open("(define alpha 1)\n(define beta 2)");
-        Change(client, Edit(1, 8, 1, 12, "gamma"));
+        using var client = Open("(def alpha 1)\n(def beta 2)");
+        Change(client, Edit(1, 5, 1, 9, "gamma"));
         Assert.Equal(["alpha", "gamma"], Names(client));
     }
 
     [Fact]
     public void ChangesInOneNotificationApplyInOrderEachToTheResultOfThePrevious()
     {
-        using var client = Open("(define alpha 1)");
+        using var client = Open("(def alpha 1)");
         // The second change's position is in the text after the first has been made.
-        Change(client, Edit(0, 8, 0, 13, "a-much-longer-name"), Edit(0, 27, 0, 28, "2"), Edit(1, 0, 1, 0, "\n(define z 1)"));
+        Change(client, Edit(0, 5, 0, 10, "a-much-longer-name"), Edit(0, 24, 0, 25, "2"), Edit(1, 0, 1, 0, "\n(def z 1)"));
         Assert.Equal(["a-much-longer-name", "z"], Names(client));
     }
 
     [Fact]
     public void ACharacterIsAUtf16CodeUnit()
     {
-        // The emoji is two code units, so "beta" begins at character 28 on its line.
-        using var client = Open("(define alpha \"\U0001F600\") (define beta 1)");
-        Change(client, Edit(0, 28, 0, 32, "gamma"));
+        // The emoji is two code units, so "beta" begins at character 22 on its line.
+        using var client = Open("(def alpha \"\U0001F600\") (def beta 1)");
+        Change(client, Edit(0, 22, 0, 26, "gamma"));
         Assert.Equal(["alpha", "gamma"], Names(client));
     }
 
     [Fact]
     public void InsertionAtTheEndAndDeletionAcrossLinesWork()
     {
-        using var client = Open("(define a 1)\n(define b 2)\n(define c 3)");
-        Change(client, Edit(0, 12, 2, 0, "\n"));
+        using var client = Open("(def a 1)\n(def b 2)\n(def c 3)");
+        Change(client, Edit(0, 9, 2, 0, "\n"));
         Assert.Equal(["a", "c"], Names(client));
-        Change(client, Edit(1, 12, 1, 12, "\n(define d 4)"));
+        Change(client, Edit(1, 9, 1, 9, "\n(def d 4)"));
         Assert.Equal(["a", "c", "d"], Names(client));
     }
 
     [Fact]
     public void ACarriageReturnBeforeANewlineIsNotACharacter()
     {
-        using var client = Open("(define a 1)\r\n(define b 2)");
-        Change(client, Edit(1, 8, 1, 9, "c"));
+        using var client = Open("(def a 1)\r\n(def b 2)");
+        Change(client, Edit(1, 5, 1, 6, "c"));
         Assert.Equal(["a", "c"], Names(client));
         // Past the end of a line is the end of the line, before the \r.
         Change(client, Edit(0, 99, 0, 99, " ; end"));
@@ -91,17 +91,17 @@ public class IncrementalSyncTests
     [Fact]
     public void ANotificationWithoutARangeStillReplacesTheWholeText()
     {
-        using var client = Open("(define old 1)");
-        Change(client, new JsonObject { ["text"] = "(define new 1)" });
+        using var client = Open("(def old 1)");
+        Change(client, new JsonObject { ["text"] = "(def new 1)" });
         Assert.Equal(["new"], Names(client));
     }
 
     [Fact]
     public void DiagnosticsFollowTheEditedText()
     {
-        using var client = Open("(define a 1)");
+        using var client = Open("(def a 1)");
         client.Notification("textDocument/publishDiagnostics");
-        Change(client, Edit(0, 12, 0, 12, ")"));
+        Change(client, Edit(0, 9, 0, 9, ")"));
         var published = client.Notification("textDocument/publishDiagnostics");
         Assert.NotEmpty(published["diagnostics"]!.AsArray());
     }

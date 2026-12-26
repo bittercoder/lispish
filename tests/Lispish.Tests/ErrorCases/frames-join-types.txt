@@ -1,8 +1,8 @@
 error: Type mismatch
-  ┌─ frames-join-types.lsp:3:41
+  ┌─ frames-join-types.lsp:3:40
   │
-3 │ (f/join t (f/columns :units #("1")) :on :units)
-  │                                         ^^^^^^ an int column and a string column
+3 │ (f/join t (f/columns :units ["1"]) :on :units)
+  │                                        ^^^^^^ an int column and a string column
 
 f/join cannot match :units, an int column, with :units, a string column
 

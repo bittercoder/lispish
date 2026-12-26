@@ -53,7 +53,7 @@ The Common Lisp `null`, which returns `true` for `nil` and `()`, is in the [`lis
 ```
 
 ```lisp
-(define (length-of items)
+(defn length-of [items]
   (if (empty? items)
     0
     (+ 1 (length-of (rest items)))))

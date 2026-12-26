@@ -43,7 +43,7 @@ public class SignatureHelpTests
     [Fact]
     public void ALocalFunctionShowsItsParameters()
     {
-        var help = Help("(define (add a b) (+ a b))\n(add |)")!;
+        var help = Help("(defn add [a b] (+ a b))\n(add |)")!;
         var signature = help["signatures"]![0]!;
         Assert.Equal("(add a b)", (string?)signature["label"]);
         var label = (string)signature["label"]!;
@@ -52,18 +52,18 @@ public class SignatureHelpTests
     }
 
     [Theory]
-    [InlineData("(define (add a b) 1)\n(add 1 |)", 1)]
-    [InlineData("(define (add a b) 1)\n(add 1|)", 0)]
-    [InlineData("(define (add a b) 1)\n(add (+ 1 2) |)", 1)]
-    [InlineData("(define (add a b) 1)\n(add \"a b\" |)", 1)]
-    [InlineData("(define (add a b) 1)\n(add 1 ; two words\n |)", 1)]
+    [InlineData("(defn add [a b] 1)\n(add 1 |)", 1)]
+    [InlineData("(defn add [a b] 1)\n(add 1|)", 0)]
+    [InlineData("(defn add [a b] 1)\n(add (+ 1 2) |)", 1)]
+    [InlineData("(defn add [a b] 1)\n(add \"a b\" |)", 1)]
+    [InlineData("(defn add [a b] 1)\n(add 1 ; two words\n |)", 1)]
     public void TheActiveParameterFollowsTheArgumentPosition(string text, int active) =>
         Assert.Equal(active, (int?)Help(text)!["activeParameter"]);
 
     [Fact]
     public void TheInnermostCallWins()
     {
-        var help = Help("(define (add a b) 1)\n(define (neg a) 1)\n(add (neg |) 2)")!;
+        var help = Help("(defn add [a b] 1)\n(defn neg [a] 1)\n(add (neg |) 2)")!;
         Assert.Equal("(neg a)", (string?)help["signatures"]![0]!["label"]);
     }
 
@@ -85,14 +85,14 @@ public class SignatureHelpTests
     [Fact]
     public void AMacroShowsItsParameters()
     {
-        var help = Help("(defmacro twice (form) form)\n(twice |)")!;
+        var help = Help("(defmacro twice [form] form)\n(twice |)")!;
         Assert.Equal("(twice form)", (string?)help["signatures"]![0]!["label"]);
     }
 
     [Fact]
     public void ALambdaDefinitionShowsItsParameters()
     {
-        var help = Help("(define f (lambda (x y) x))\n(f 1 |)")!;
+        var help = Help("(def f (fn [x y] x))\n(f 1 |)")!;
         Assert.Equal("(f x y)", (string?)help["signatures"]![0]!["label"]);
         Assert.Equal(1, (int?)help["activeParameter"]);
     }
@@ -100,7 +100,7 @@ public class SignatureHelpTests
     [Fact]
     public void AnImportedFunctionShowsItsParameters()
     {
-        using var ws = new TempWorkspace(("mod.lsp", "(module m (export shout))\n(define (shout s times) s)\n"));
+        using var ws = new TempWorkspace(("mod.lsp", "(module m (export shout))\n(defn shout [s times] s)\n"));
         using var client = new TestClient();
         client.Initialize(ws.RootUri);
         var help = Help("(require m :as x :refer (shout))\n(shout \"a\" |)", client, ws.UriOf("user.lsp"))!;
@@ -111,7 +111,7 @@ public class SignatureHelpTests
     [Fact]
     public void AQualifiedImportShowsItsParameters()
     {
-        using var ws = new TempWorkspace(("mod.lsp", "(module m (export shout))\n(define (shout s times) s)\n"));
+        using var ws = new TempWorkspace(("mod.lsp", "(module m (export shout))\n(defn shout [s times] s)\n"));
         using var client = new TestClient();
         client.Initialize(ws.RootUri);
         var help = Help("(require m :as x)\n(x/shout 1 |)", client, ws.UriOf("user.lsp"))!;
@@ -140,18 +140,18 @@ public class SignatureHelpTests
         Assert.Equal(1, (int?)Help("(- 1 2 3 4 |")!["activeParameter"]);
 
     [Theory]
-    [InlineData("(define x 1)\n|")]
+    [InlineData("(def x 1)\n|")]
     [InlineData("(unknown-thing 1 |)")]
-    [InlineData("(define (f a) 1)\n(f| 1)")] // on the name itself
-    [InlineData("(define (f a) 1)\n\"(f |)\"")] // in a string
-    [InlineData("(define (f a) 1)\n; (f |)")] // in a comment
-    [InlineData("(define x 1)\n(x |)")] // a variable is not a function
+    [InlineData("(defn f [a] 1)\n(f| 1)")] // on the name itself
+    [InlineData("(defn f [a] 1)\n\"(f |)\"")] // in a string
+    [InlineData("(defn f [a] 1)\n; (f |)")] // in a comment
+    [InlineData("(def x 1)\n(x |)")] // a variable is not a function
     public void NoHelpWhereThereIsNoCall(string text) => Assert.Null(Help(text));
 
     [Fact]
     public void ADotNetMethodOfAChainShowsEachOverloadAndTheOneThatFits()
     {
-        var help = Help("(let (s \"abc\") (s?.Substring 1 |")!;
+        var help = Help("(let [s \"abc\"] (s?.Substring 1 |")!;
         var signatures = help["signatures"]!.AsArray().Select(x => (string?)x!["label"]).ToList();
         Assert.Contains("(Substring startIndex:Int32)", signatures);
         Assert.Contains("(Substring startIndex:Int32 length:Int32)", signatures);
