@@ -12,6 +12,8 @@
   NuGet.org.
 - Programs allocate less. Async code allocates about 40% less, and code that uses `.Member` or `Type:Member` allocates
   up to 40% less.
+- Function calls and `let` allocate less: programs that make many of them allocate 25% to 55% less and run a little
+  faster.
 
 ## 0.5.0
 
