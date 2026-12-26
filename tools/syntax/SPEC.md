@@ -98,6 +98,19 @@ its position records it (`SourcePosition.KeepsOldForms`). There is no flag on th
 - `lispish check` reports names that the module's macros define or bind (`defun`, `let`, `loop`, `defstruct`) as not
   defined, as they declare no shapes. It did so before the switch.
 
+### For step 8
+
+- Converting `lib/core` moved lines, as `defn` puts the docstring before the parameters. A test that names a line there
+  needs the new one.
+- The tool leaves alone: groups in `(declare (shape ...))`, lists under an unquoted head such as `` `(~function (x)) ``,
+  result comments (`;=>`, `;out>`), and messages that quote code.
+- The tool rewrites what `define`, `lambda` and `async-lambda` say of themselves. They were put back by hand.
+- `site/` already has its `#(...)` and `#\a` literals converted, but not all of its prose.
+
+### Left old on purpose until step 9
+
+- The signatures and examples of `define`, `lambda` and `async-lambda`.
+
 ## Baseline
 
 At 67974c7e, 26 December 2026, no failures: 12,926 tests on .NET 11, 12,812 on .NET 10.

@@ -115,7 +115,7 @@ public class FrameTests
             (vector (f/column-names p) (f/cell p 0 :Minor))
             """);
         Assert.StartsWith("[[:Major :Minor", result.ToSyntax());
-        Assert.EndsWith(" 2)", result.ToSyntax());
+        Assert.EndsWith(" 2]", result.ToSyntax());
     }
 
     [Fact]
