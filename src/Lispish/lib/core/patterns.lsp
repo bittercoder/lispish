@@ -166,6 +166,12 @@
         (%match-record? pattern)
         (do (%match-case pattern)
           (%match-distinct (apply concat (map %match-names (rest pattern)))))
+        (and (%match-type? pattern) (keyword? (first pattern)))
+        (let (written (pr-str (cons 'list pattern)))
+          (%syntax-error pattern "Unknown pattern"
+                         (str "a list is matched with " written ", got " (pr-str pattern))
+                         "a list in a pattern starts with list"
+                         (str "To match a list that starts with " (pr-str (first pattern)) ", write " written ".")))
         (and (%match-type? pattern) (>= (count pattern) 2) (even? (count pattern)) (symbol? (first pattern))
              (every? keyword? (%match-property-names pattern)))
         (%match-distinct (apply concat (map %match-names (%match-type-parts pattern))))

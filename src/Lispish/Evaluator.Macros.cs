@@ -45,6 +45,9 @@ public sealed partial class Evaluator
     // Whether what is being expanded is for EvalAsync, which can wait for more than an await: a using or a load may too.
     [ThreadStatic] private static bool _expandForAsync, _expandingForAsync;
 
+    // Whether code is being expanded only to see what is in it, which is not the time to report what is wrong with it.
+    [ThreadStatic] private static bool _expandingToLook;
+
     internal bool TryExpandOnce(SExprBase code, Environment env, out SExprBase expansion)
     {
         if (code is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
@@ -67,6 +70,9 @@ public sealed partial class Evaluator
         return code;
     }
 
+    // How deep in the code a call that cannot be expanded may be, for the rest of the code still to be looked at.
+    private const int MaxDepthToKeep = 200;
+
     // What a form's descriptor says is not code is left as it is, such as quoted data and the names that it binds. A
     // name bound around a call hides a macro of the same name, so those are collected on the way in.
     internal SExprBase ExpandAll(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
@@ -74,9 +80,28 @@ public sealed partial class Evaluator
         if (depth > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("Macro expansion does not end", code.Position);
 
-        for (var count = 0; !IsHidden(code, bound) && TryExpandOnce(code, env, out var expansion); code = expansion)
+        for (var count = 0; !IsHidden(code, bound); )
+        {
+            // Read here, as a filter runs before the finally blocks inside the try have put the flag back.
+            var looking = _expandingToLook;
+            SExprBase expansion;
+            try
+            {
+                if (!TryExpandOnce(code, env, out expansion)) break;
+            }
+            // Only the call that cannot be expanded is left as it is: an await around it, or beside it, has still to be
+            // seen, or the code would be run as if it had none, and the await blamed instead of the mistake.
+            // Far down, what failed is a macro that expands without end, and what has been made of it is too deep to keep.
+            catch (EvalException) when (looking && depth < MaxDepthToKeep && RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            {
+                return code;
+            }
+
             if (++count > MaxExpansions)
                 throw new EvalException("Macro expansion does not end", code.Position);
+            code = expansion;
+        }
+
         if (IsLiteral(code)) return MapLiteral(code, item => ExpandAll(item, env, bound, depth + 1));
         if (code is not List { IsEmpty: false } list) return code;
 
@@ -204,10 +229,10 @@ public sealed partial class Evaluator
             throw WithNamesHint(error, macro, call, env);
         }
 
-        var outer = (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync);
+        var outer = (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync, _expandingToLook);
         // The macro's own code is not for EvalAsync, though what it asks awaits? about is.
-        (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) =
-            (call.Position, env, false, false, forAsync);
+        (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync, _expandingToLook) =
+            (call.Position, env, false, false, forAsync, false);
         SExprBase code;
         bool asked;
         try
@@ -224,7 +249,7 @@ public sealed partial class Evaluator
         finally
         {
             asked = _expansionAsked;
-            (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) = outer;
+            (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync, _expandingToLook) = outer;
         }
 
         PerEvaluator<List, Expansion>.Set(call, this, new Expansion(macro, code, asked ? generation : null, asked ? forAsync : null));

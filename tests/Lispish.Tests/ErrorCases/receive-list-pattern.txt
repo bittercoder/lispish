@@ -1,0 +1,8 @@
+Process #<pid N> crashed:
+error: Unknown pattern
+  ┌─ receive-list-pattern.lsp:3:21
+  │
+3 │            (receive (:greet name) (println name)))))
+  │                     ^^^^^^^^^^^^^ a list in a pattern starts with list
+
+To match a list that starts with :greet, write (list :greet name).

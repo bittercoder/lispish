@@ -1,0 +1,7 @@
+error: Unknown pattern
+  ┌─ match-keyword-head.lsp:2:3
+  │
+2 │   (:a x) x
+  │   ^^^^^^ a list in a pattern starts with list
+
+To match a list that starts with :a, write (list :a x).

@@ -1,0 +1,5 @@
+(define (run)
+  (spawn (async-lambda ()
+           (receive (:greet name) (println name)))))
+(send (run) (list :greet "Ada"))
+(<! (timeout 200))

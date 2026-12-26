@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- A mistake that stops a macro expanding, in code that awaits, is now reported as that mistake. Writing
+  `(receive (:a x) x)` said "Not in an async function".
+- A pattern such as `(:a x)` now says to write `(list :a x)`.
 - `reflect` and `import`, when a macro's template writes them, read a type alias where the macro is defined, as `new`,
   `cast` and `typeof` do.
 - `new`, `cast`, `as` and `typeof` in a macro's template now find a type alias or a class that the macro's expansion

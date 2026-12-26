@@ -719,12 +719,18 @@ public sealed partial class Evaluator
 
     private SExprBase Expanded(SExprBase code, Environment env, bool orUsing)
     {
+        var outer = _expandingToLook;
+        _expandingToLook = true;
         try
         {
             return ForAsync(orUsing, () => ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0));
         }
         catch (EvalException) // evaluating it will report this, if it gets that far
         {
+        }
+        finally
+        {
+            _expandingToLook = outer;
         }
 
         // Not in the catch, which runs on top of the stack that may have run out.
