@@ -198,6 +198,8 @@ public sealed class LibraryTests : IDisposable
     [Theory]
     [InlineData(typeof(ReservedFunctionExtension), "lispish.mine starts lispish., which is reserved for Lispish")]
     [InlineData(typeof(ReservedSourceExtension), "lispish.mine starts lispish., which is reserved for Lispish")]
+    [InlineData(typeof(ReservedNameExtension), "lispish.mine starts lispish., which is reserved for Lispish")]
+    [InlineData(typeof(ReservedModuleExtension), "module must be the first form of a file")]
     [InlineData(typeof(NotAnExtension), "names NotAnExtension as an extension, which is not a class")]
     [InlineData(typeof(FailingExtension), "the extension FailingExtension of")]
     public void An_extension_that_cannot_be_used_is_refused(Type extension, string said)

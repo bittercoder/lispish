@@ -26,6 +26,9 @@ public sealed partial class Evaluator : LispishHost
         FormFaults.Require(
             name is { Length: > 0 } && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_'),
             "an extension's name is letters, digits, '-', '.' and '_', not \"{0}\"", name);
+        // Else a package could hold the name of an extension that Lispish comes to have.
+        FormFaults.Require(package is null || !Libraries.IsReserved(name),
+            "{0} starts lispish., which is reserved for Lispish", name);
         lock (_extensions)
         {
             // Again, as disposal takes what is here under this lock, and would not come back for one added after.

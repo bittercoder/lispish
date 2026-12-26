@@ -25,6 +25,22 @@ public sealed class ReservedSourceExtension : ILispishExtension
     public void Register(LispishRegistrar lispish) => lispish.Source("taking.lsp", "(define lispish.mine 1)");
 }
 
+public sealed class ReservedNameExtension : ILispishExtension
+{
+    public string Name => "lispish.mine";
+
+    public void Register(LispishRegistrar lispish)
+    {
+    }
+}
+
+public sealed class ReservedModuleExtension : ILispishExtension
+{
+    public string Name => "acme.declaring";
+
+    public void Register(LispishRegistrar lispish) => lispish.Source("m.lsp", "(module lispish.mine (export))");
+}
+
 public sealed class FailingExtension : ILispishExtension
 {
     public string Name => "acme.failing";
