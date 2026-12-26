@@ -33,7 +33,7 @@ public class RenameTests
     }
 
     // Applies the edits of a successful rename to the text.
-    private static string Renamed(string marked, string newName)
+    internal static string Renamed(string marked, string newName)
     {
         var response = Rename(marked, newName);
         Assert.Null(response["error"]);

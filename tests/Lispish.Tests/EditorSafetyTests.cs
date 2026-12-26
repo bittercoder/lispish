@@ -49,3 +49,37 @@ public class EditorSafetyTests
         Assert.Equal("println (a", editor.ReadLine("> "));
     }
 }
+
+/// <summary>Editors take names and their ranges from these, so that renaming changes a name and nothing beside it.</summary>
+public class EditorStructureTests
+{
+    private static IEnumerable<string> Atoms(string text, List<Node> nodes) => nodes.SelectMany(n => n.Kind switch
+    {
+        NodeKind.Atom => [text[n.Start..n.End]],
+        NodeKind.List => Atoms(text, n.Children),
+        _ => []
+    });
+
+    [Theory]
+    [InlineData("(f [a b] c)", "f a b c")]
+    [InlineData("(f ~a ~@b @c)", "f a b c")]
+    [InlineData("(f \\\" \\( \\a b)", "f b")]
+    [InlineData("(f System.Byte[] Int32[,] [x[]])", "f System.Byte[] Int32[,] x[]")]
+    public void TheNamesAreOnlyTheNames(string text, string names) =>
+        Assert.Equal(names, string.Join(" ", Atoms(text, Syntax.Of(text).Top)));
+
+    [Fact]
+    public void AfterRequiringCommonLispAnAtSignIsPartOfAName() =>
+        Assert.Contains("@c", Atoms("(require lispish.common-lisp)\n@c", Syntax.Of("(require lispish.common-lisp)\n@c").Top));
+
+    [Theory]
+    [InlineData("(f [a] \\\" b)")]
+    [InlineData("]")]
+    [InlineData("[[")]
+    [InlineData("\\")]
+    public void HighlightingGetsThroughIt(string text) => Assert.Equal(text.Length, Highlighter.Classify(text).Length);
+
+    [Fact]
+    public void AQuoteCharacterDoesNotStartAString() =>
+        Assert.Equal(Style.Plain, Highlighter.Classify("(f \\\" b)", names: false)[6]);
+}

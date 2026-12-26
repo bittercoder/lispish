@@ -122,7 +122,7 @@ internal sealed partial class Server
         var children = form.Children.Where((c, i) => i < 3 || !MacroShape.IsShapeDeclaration(text, c)).ToList();
         if (children.Count != 4 || children[2] is not { Kind: NodeKind.List } parameters
             || children[3] is not { Kind: NodeKind.List } body || body.Start == 0 || text[body.Start - 1] != '`'
-            || body.Start >= 2 && text[body.Start - 2] is '\'' or '`' or ',' or '@')
+            || body.Start >= 2 && text[body.Start - 2] is '\'' or '`' or ',' or '~' or '@')
             return null;
 
         var names = new List<string>();
@@ -154,8 +154,8 @@ internal sealed partial class Server
     private static Unquote UnquoteOf(string text, Node node)
     {
         var before = node.Start > 0 ? text[node.Start - 1] : ' ';
-        if (node.Kind == NodeKind.Atom && text[node.Start] == '@' && before == ',') return Unquote.Splice;
-        return before == ',' ? Unquote.Value : Unquote.None;
+        if (node.Kind == NodeKind.Atom && text[node.Start] == '@' && before is ',' or '~') return Unquote.Splice;
+        return before is ',' or '~' ? Unquote.Value : Unquote.None;
     }
 
     private static bool Plain(string text, List<Node> nodes, List<string> names, string? rest)
@@ -188,7 +188,7 @@ internal sealed partial class Server
         var arguments = call.Children.Skip(1).ToList();
         if (arguments.Count < template.Parameters.Count || template.Rest is null && arguments.Count != template.Parameters.Count) return false;
         if (HasSplice(text, call)) return false;
-        return arguments.All(a => a.Start == 0 || text[a.Start - 1] is not ('\'' or '`' or ',' or '@' or '#'));
+        return arguments.All(a => a.Start == 0 || text[a.Start - 1] is not ('\'' or '`' or ',' or '~' or '@' or '#'));
     }
 
     // Writes the template with each unquoted parameter replaced by the text of its argument.

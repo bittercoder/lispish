@@ -18,6 +18,11 @@ public class DiagnosticsCoverageTests
 
     private static string Messages(List<JsonNode> found) => string.Join(", ", found.Select(f => (string?)f["message"]));
 
+    [Theory]
+    [InlineData("(define (square x) x)\n(println [square 1 2])")]
+    [InlineData("(println [first 1 2])")]
+    public void TheFirstItemOfAVectorIsNotCalled(string text) => Assert.Empty(Of(text, "wrong-arity"));
+
     // ---- case
 
     [Fact]

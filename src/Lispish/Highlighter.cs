@@ -68,6 +68,14 @@ public static class Highlighter
                 untilNames = 0;
                 i++;
             }
+            else if (c is '[' or ']')
+            {
+                if (c == '[') styles[i] = Bracket(depth++);
+                else styles[i] = depth == 0 ? Style.Unmatched : Bracket(--depth);
+                atHead = namesNext = false;
+                untilNames = 0;
+                i++;
+            }
             else if (c == '"')
             {
                 for (i++; i < text.Length && text[i] != '"'; i++)
@@ -76,15 +84,16 @@ public static class Highlighter
                 Array.Fill(styles, Style.Text, start, i - start);
                 atHead = namesNext = false;
             }
-            else if (c is '\'' or '`' or ',')
+            else if (c is '\'' or '`' or ',' or '~' or '@')
             {
                 atHead = namesNext = false;
                 i++;
             }
             else
             {
-                var character = c == '#' && Next(text, i) == '\\';
-                if (character) i = Math.Min(i + 3, text.Length); // the character itself may be a bracket or quote
+                var character = c == '\\' || c == '#' && Next(text, i) == '\\';
+                // The character itself may be a bracket or quote.
+                if (character) i = Math.Min(i + (c == '#' ? 3 : 2), text.Length);
                 while (i < text.Length && !EndsName(text, i)) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (text.AsSpan(start, i - start) is "nil" or "true" or "false")
@@ -168,9 +177,20 @@ public static class Highlighter
     /// parameters a generic .NET type has, are part of one.
     /// </summary>
     internal static bool EndsName(string text, int i) =>
-        IsDelimiter(text[i]) && !TypeNames.IsGenericComma(text, i);
+        IsDelimiter(text[i]) && !TypeNames.IsGenericComma(text, i) && !IsInArraySuffix(text, i);
 
-    private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
+    private static bool IsDelimiter(char c) =>
+        char.IsWhiteSpace(c) || c is '(' or ')' or '[' or ']' or '"' or ';' or '\'' or '`' or ',';
+
+    // The [ , or ] of a [] or [,] that follows a name, as in System.Byte[].
+    private static bool IsInArraySuffix(string text, int i)
+    {
+        var open = i;
+        if (text[open] == ']') open--;
+        while (open >= 0 && text[open] == ',') open--;
+        return open > 0 && text[open] == '[' && (!IsDelimiter(text[open - 1]) || text[open - 1] == ']')
+            && Parser.ArraySuffix(text.AsSpan(open)) > i - open;
+    }
 
     // Block comments nest. One that is not closed runs to the end.
     private static int EndOfBlockComment(string text, int i)

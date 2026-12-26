@@ -35,7 +35,10 @@ internal sealed class Syntax
         {
             var c = text[i];
             var start = i;
-            if (char.IsWhiteSpace(c) || c is '\'' or '`' or ',')
+            if (char.IsWhiteSpace(c) || c is '\'' or '`' or ','
+                // The @ of ,@ and ~@ stays on the name after it, which is how a splice is told from another unquote.
+                || (c == '~' || c == '@' && (i == 0 || text[i - 1] is not (',' or '~')))
+                && SourceReading.At(text, i) == Readers.Lispish)
             {
                 i++;
             }
@@ -61,14 +64,14 @@ internal sealed class Syntax
                 i = Math.Min(i, text.Length);
                 syntax.Comments.Add(new Comment(start, i, true));
             }
-            else if (c == '(')
+            else if (c is '(' or '[')
             {
                 var node = new Node(NodeKind.List, i, open) { Closed = false, End = text.Length };
                 Add(node);
                 open = node;
                 i++;
             }
-            else if (c == ')')
+            else if (c is ')' or ']')
             {
                 if (open is not null)
                 {
@@ -86,9 +89,15 @@ internal sealed class Syntax
                 i = Math.Min(i + 1, text.Length);
                 Add(new Node(NodeKind.String, start, open) { End = i });
             }
+            else if (c == '\\' || c == '#' && i + 1 < text.Length && text[i + 1] == '\\')
+            {
+                // A character, which may be of a bracket or a quote, and so is no more a name than a string is.
+                i = Math.Min(i + (c == '#' ? 3 : 2), text.Length);
+                while (i < text.Length && !Highlighter.EndsName(text, i)) i++;
+                Add(new Node(NodeKind.String, start, open) { End = i });
+            }
             else
             {
-                if (c == '#' && i + 1 < text.Length && text[i + 1] == '\\') i = Math.Min(i + 3, text.Length);
                 while (i < text.Length && !Highlighter.EndsName(text, i)) i++;
                 if (i == start) i++;
                 Add(new Node(NodeKind.Atom, start, open) { End = i });

@@ -182,7 +182,8 @@ internal sealed class SymbolResolver
                 return null;
             var start = index.Offset(symbol.Position);
             var end = start;
-            while (end < text.Length && !Highlighter.EndsName(text, end)) end++;
+            // The } that closes a map or set is not yet told from the name before it by EndsName.
+            while (end < text.Length && !Highlighter.EndsName(text, end) && text[end] is not ('{' or '}')) end++;
             return end - start == symbol.Name.Length && string.CompareOrdinal(text, start, symbol.Name, 0, end - start) == 0
                 ? new TextRange(start, end)
                 : null;
@@ -251,6 +252,9 @@ internal sealed class SymbolResolver
             {
                 case Symbol { Name: "&" }: break;
                 case Symbol: Declare(node, clause); break;
+                case VectorValue vector:
+                    foreach (var part in vector.Items) Pattern(part, scope, clause);
+                    break;
                 case List { IsEmpty: false, First: Symbol { Name: "quote" } }: break;
                 case List { IsEmpty: false, First: Symbol { Name: "?" or "==" } } list:
                     // The first item is evaluated, and only the rest are patterns.
@@ -281,9 +285,9 @@ internal sealed class SymbolResolver
             }
         }
 
-        private void NotACall(SExprBase list)
+        private void NotACall(SExprBase written)
         {
-            if (list.Position.IsKnown) notCalls.Add(index.Offset(list.Position));
+            if (written.Position.IsKnown) notCalls.Add(index.Offset(written.Position));
         }
 
         private void NoCallsIn(SExprBase data)
@@ -363,6 +367,12 @@ internal sealed class SymbolResolver
             switch (node)
             {
                 case Symbol: Reference(node, scope); return;
+                case VectorValue vector:
+                    NotACall(vector);
+                    WalkAll(vector.Items, scope);
+                    return;
+                case SetValue set: WalkAll(set.Items, scope); return;
+                case MapValue map: WalkAll(map.Items.SelectMany(p => new[] { p.Key, p.Value }), scope); return;
                 case List { IsEmpty: false } list:
                     var items = list.ToArray();
                     if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
