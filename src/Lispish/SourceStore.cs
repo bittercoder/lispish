@@ -8,7 +8,7 @@ namespace Lispish;
 public static class SourceStore
 {
     public const int MaxEntries = 500;
-    private const int MaxEntryChars = 4_000_000; // in all, though the latest is kept however long it is
+    internal const int MaxEntryChars = 4_000_000; // in all, though the latest is kept however long it is
 
     // What is kept, which a test process raises: its tests add text side by side, far more of it than any one program.
     internal static (int Entries, int Chars) Limits = (MaxEntries, MaxEntryChars);

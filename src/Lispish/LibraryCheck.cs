@@ -4,55 +4,78 @@ using System.Xml.Linq;
 namespace Lispish;
 
 /// <summary>
-/// What <c>lispish check</c> can tell of a library before it is packed, from a .csproj that embeds .lsp files as
-/// site/libraries.md has it: whether each module is named after the package. A .csproj that says it another way is left
-/// for loading the package to judge.
+/// What <c>lispish check</c> can tell of a library before it is packed: whether each module that a .csproj embeds as
+/// site/libraries.md has it is named after the package. MSBuild is not run, so where a project could say something else,
+/// with a condition, an Exclude, an import and the like, it is left alone rather than warned about wrongly. Loading and
+/// restoring a package judge what was built.
 /// </summary>
 internal static class LibraryCheck
 {
-    private const string Embedded = "lispish/";
-
     public static IEnumerable<(string File, Diagnostic Said)> Run(string folder) =>
-        Directory.Exists(folder)
-            ? Directory.GetFiles(folder, "*.csproj").Order(StringComparer.Ordinal).SelectMany(Judge)
-            : [];
+        Directory.GetFiles(folder, "*.csproj").Order(StringComparer.Ordinal).SelectMany(Judge);
 
     private static IEnumerable<(string File, Diagnostic Said)> Judge(string project)
     {
-        XDocument read;
-        try
-        {
-            read = XDocument.Load(project);
-        }
-        catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)
-        {
-            yield break;
-        }
+        var beside = Path.GetDirectoryName(project)!;
+        if (Load(project) is not { } read || !IsPlain(read) || ChangedFromAbove(beside)) yield break;
 
-        string? Property(string name) =>
-            read.Descendants().FirstOrDefault(x => x.Name.LocalName == name)?.Value.Trim() is { Length: > 0 } value
-                ? value
-                : null;
-        var id = Property("PackageId") ?? Property("AssemblyName") ?? Path.GetFileNameWithoutExtension(project);
+        var id = Named(read, "PackageId") ?? Named(read, "AssemblyName") ?? Path.GetFileNameWithoutExtension(project);
         // What MSBuild would work out is not worked out here.
         if (id.Contains("$(", StringComparison.Ordinal)) yield break;
 
-        var beside = Path.GetDirectoryName(project)!;
-        foreach (var (file, resource) in read.Descendants()
-                     .Where(x => x.Name.LocalName == "EmbeddedResource")
-                     .SelectMany(item => Resources(beside, item)))
+        foreach (var (file, resource) in Elements(read, "EmbeddedResource").SelectMany(item => Resources(beside, item)))
         {
             if (PackageLibrary.NameInPackage(id, resource) is not { } instead) continue;
-            var prefix = id.ToLowerInvariant();
             var text = File.ReadAllText(file);
             yield return (file, new Diagnostic("Module not named after the package")
             {
                 IsWarning = true,
-                Primary = new Label(NameIn(text), $"a module of {id} is named {prefix}, or {prefix}.something"),
+                Primary = new Label(NameIn(text), $"a module of {id} is named {PackageLibrary.NamingRule(id)}"),
                 Source = new SourceText(file, text),
                 Hint = $"In the package, {PackageLibrary.Rename(resource, instead)}."
             });
         }
+    }
+
+    private static XDocument? Load(string file)
+    {
+        try
+        {
+            return XDocument.Load(file);
+        }
+        catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static IEnumerable<XElement> Elements(XDocument project, string name) =>
+        project.Descendants().Where(x => x.Name.LocalName == name);
+
+    private static string? Named(XDocument project, string property) =>
+        Elements(project, property).LastOrDefault()?.Value.Trim() is { Length: > 0 } value ? value : null;
+
+    // Whether what the project says of its id and of what it embeds can be taken as written.
+    private static bool IsPlain(XDocument project) =>
+        !Elements(project, "Import").Any()
+        && !Elements(project, "Choose").Any()
+        && new[] { "EmbeddedResource", "PackageId", "AssemblyName" }.SelectMany(name => Elements(project, name))
+            .All(used => !used.AncestorsAndSelf().Any(x => x.Attribute("Condition") is not null
+                                                          || x.Name.LocalName == "Target")
+                         && used.Attribute("Remove") is null && used.Attribute("Exclude") is null
+                         && used.Attribute("Update") is null);
+
+    // Whether a file that MSBuild reads for every project here may change any of that.
+    private static bool ChangedFromAbove(string folder)
+    {
+        for (var at = folder; at is not null; at = Path.GetDirectoryName(at))
+            foreach (var name in new[] { "Directory.Build.props", "Directory.Build.targets" })
+                if (Path.Combine(at, name) is var file && File.Exists(file)
+                    && (Load(file) is not { } read
+                        || new[] { "Import", "PackageId", "AssemblyName", "EmbeddedResource" }
+                            .Any(element => Elements(read, element).Any())))
+                    return true;
+        return false;
     }
 
     // The files that an item embeds under lispish/, with the names they have there.
@@ -62,7 +85,9 @@ internal static class LibraryCheck
         var name = (string?)item.Attribute("LogicalName")
                    ?? item.Elements().FirstOrDefault(x => x.Name.LocalName == "LogicalName")?.Value;
         const string PerFile = "%(RecursiveDir)%(Filename).lsp";
-        if (include is null || name is null || !name.StartsWith(Embedded, StringComparison.Ordinal)
+        const string Embedded = PackageLibrary.ResourceFolder;
+        if (include is null || include.Contains(';') || name is null
+            || !name.StartsWith(Embedded, StringComparison.Ordinal)
             || !name.EndsWith(PerFile, StringComparison.Ordinal))
             return [];
 

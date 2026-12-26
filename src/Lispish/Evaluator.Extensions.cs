@@ -27,8 +27,7 @@ public sealed partial class Evaluator : LispishHost
             name is { Length: > 0 } && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_'),
             "an extension's name is letters, digits, '-', '.' and '_', not \"{0}\"", name);
         // Else a package could hold the name of an extension that Lispish comes to have.
-        FormFaults.Require(package is null || !Libraries.IsReserved(name),
-            "{0} starts lispish., which is reserved for Lispish", name);
+        FormFaults.Require(package is null || !Libraries.IsReserved(name), "{0}", Reserved(name));
         lock (_extensions)
         {
             // Again, as disposal takes what is here under this lock, and would not come back for one added after.
@@ -119,6 +118,8 @@ public sealed partial class Evaluator : LispishHost
         _ => meaning is string full && (_core.TryLookupAlias(name, out var had) ? had != full
             : DotNet.TryFindType(name, out var named) && !(DotNet.TryFindType(full, out var given) && given == named))
     };
+
+    private static string Reserved(string name) => $"{name} starts lispish., which is reserved for Lispish";
 
     // package is the one that the extension is from, or null for one that a host gave.
     private sealed class Registrar(Evaluator evaluator, string extension, PackageLibrary? package) : LispishRegistrar
@@ -272,8 +273,6 @@ public sealed partial class Evaluator : LispishHost
 
         private void RequireUnreserved(string name) =>
             FormFaults.Require(package is null || !Libraries.IsReserved(name), Prefix("{0}"), Reserved(name));
-
-        private static string Reserved(string name) => $"{name} starts lispish., which is reserved for Lispish";
 
         private string Prefix(string message) => $"the extension {extension}: {message}";
 

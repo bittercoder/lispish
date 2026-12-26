@@ -83,6 +83,10 @@ Loading a package that has any other module is an error that says what to rename
 before you pack, run `lispish check` in the folder of the `.csproj`. It warns about each file that the package would
 hold under another name, if the `.csproj` embeds the files as the one above does.
 
+`lispish check` doesn't run MSBuild. It says nothing about a project that has an import, an `Exclude` or a `Remove` on
+embedded files, or a condition on them or on the id. The same goes for a `Directory.Build` file that sets the id or
+embeds files.
+
 ## What a module sees
 
 A module of a package is apart from the program. It sees the language, its own package and the packages that its package

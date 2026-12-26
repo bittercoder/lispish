@@ -26,7 +26,8 @@ internal sealed record PackageLibrary(
     public static PackageLibrary? Find(string id, string version) =>
         Known.GetValueOrDefault((id.ToUpperInvariant(), version));
 
-    private const string ResourceFolder = "lispish/";
+    /// <summary>What the name of a resource that holds a file of a library starts with.</summary>
+    public const string ResourceFolder = "lispish/";
 
     // What a csproj names as metadata to say which Lispish a library needs.
     private const string RequiresKey = "Lispish";
@@ -84,10 +85,9 @@ internal sealed record PackageLibrary(
                 };
             if (NameInPackage(Id, file) is { } instead)
             {
-                var prefix = Id.ToLowerInvariant();
                 throw new PackageException(
-                    $"{Named} has the module {ModuleNames.OfFile(file)}, and its modules are named after it: {prefix}, "
-                    + $"or {prefix}.something")
+                    $"{Named} has the module {ModuleNames.OfFile(file)}, and its modules are named after it: "
+                    + NamingRule(Id))
                 {
                     Hint = $"Ask the author of {Id} to {Rename(file, instead)}."
                 };
@@ -124,6 +124,10 @@ internal sealed record PackageLibrary(
             .TakeWhile(p => p.First.Equals(p.Second, StringComparison.OrdinalIgnoreCase)).Count();
         return string.Join('/', parts.Skip(shared).Prepend(folder)) + ".lsp";
     }
+
+    /// <summary>What the modules of a package may be called.</summary>
+    public static string NamingRule(string id) =>
+        $"{id.ToLowerInvariant()}, or {id.ToLowerInvariant()}.something";
 
     /// <summary>What the author is to rename, for a file of a package that is not named after it.</summary>
     public static string Rename(string file, string instead) =>

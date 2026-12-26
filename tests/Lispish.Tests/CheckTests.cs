@@ -244,4 +244,29 @@ public sealed class CheckTests : IDisposable
 
         Assert.Equal((0, "Checked 1 file: no problems."), (Check().Code, Check().Output));
     }
+
+    private const string Embeds =
+        "<EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/acme/%(RecursiveDir)%(Filename).lsp\"";
+
+    // Each leaves acme/words.lsp out of the package, or names the package otherwise, in a way that check does not work out.
+    [Theory]
+    [InlineData($"<ItemGroup>{Embeds} Exclude=\"acme\\words.lsp\" /></ItemGroup>", "")]
+    [InlineData($"<ItemGroup>{Embeds} /><EmbeddedResource Remove=\"acme\\words.lsp\" /></ItemGroup>", "")]
+    [InlineData($"<ItemGroup>{Embeds} Condition=\"false\" /></ItemGroup>", "")]
+    [InlineData($"<ItemGroup Condition=\"false\">{Embeds} /></ItemGroup>", "")]
+    [InlineData($"<Target Name=\"Never\"><ItemGroup>{Embeds} /></ItemGroup></Target>", "")]
+    [InlineData($"<ItemGroup>{Embeds} /></ItemGroup><Import Project=\"more.props\" />", "")]
+    [InlineData($"<PropertyGroup Condition=\"false\"><PackageId>Other</PackageId></PropertyGroup><ItemGroup>{Embeds} /></ItemGroup>", "")]
+    [InlineData($"<ItemGroup>{Embeds} /></ItemGroup>", "<Project><PropertyGroup><PackageId>Acme</PackageId></PropertyGroup></Project>")]
+    public void A_library_that_check_cannot_be_sure_of_is_not_warned_about(string body, string above)
+    {
+        _folder.Write("lib/Acme.Strings.csproj", $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");
+        if (above.Length > 0) _folder.Write("Directory.Build.props", above);
+        _folder.Write("lib/more.props", "<Project />");
+        _folder.Write("lib/acme/words.lsp", "(module acme.words (export))");
+
+        var (code, output, problems) = Check("lib");
+
+        Assert.Equal((0, "Checked 1 file: no problems.", ""), (code, output, problems));
+    }
 }

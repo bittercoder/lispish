@@ -13,7 +13,7 @@ internal static class SourceStoreLimits
     /// <summary>The limits that a program has, for a test that runs alone to drop text by.</summary>
     public static IDisposable AsShipped()
     {
-        SourceStore.Limits = (SourceStore.MaxEntries, 4_000_000);
+        SourceStore.Limits = (SourceStore.MaxEntries, SourceStore.MaxEntryChars);
         return new Restore();
     }
 
