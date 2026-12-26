@@ -4,6 +4,8 @@
 
 ### Added
 
+- Keywords and immutable maps, sets and vectors are functions, as in Clojure: `(:name user)`, `(user :name)`,
+  `(map :title books)`. See [Looking things up](https://bittercoder.github.io/lispish/keywords.html#looking-things-up).
 - A .NET library can be written as an *extension*, `ILispishExtension`, and given to an evaluator with `Use`. It adds
   functions, async functions, native forms and Lispish of its own, keeps its state per evaluator and is disposed with
   it. `EvalException.BadArgument` and `BadValue` refuse an argument as a built-in does. lispish-web's forms are now an extension,

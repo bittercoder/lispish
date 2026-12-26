@@ -77,6 +77,8 @@ book
 ;=> true
 ```
 
+A map, set or vector can also be [called to look something up](keywords.md#looking-things-up).
+
 To read a list, vector or string by position, use `nth` or `.ToCharArray`. `get` only reads dictionaries, and `has?`
 only dictionaries and sets.
 
