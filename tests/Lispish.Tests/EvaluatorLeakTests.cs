@@ -56,14 +56,34 @@ public class EvaluatorLeakTests
         GC.KeepAlive(forms);
     }
 
+    [Fact]
+    public void CodeThatOutlivesAHostsFormDoesNotKeepItsEvaluator()
+    {
+        var forms = Parser.ParseAll("(define-async (f) (keep 1) (await (System.Threading.Tasks.Task:FromResult 1)))");
+        AssertFreed(() => Discard(forms, stop: false, setUp: DefineKeep));
+        GC.KeepAlive(forms);
+    }
+
+    // The form's body holds its evaluator, as an extension's form does that keeps state.
+    private static void DefineKeep(Evaluator evaluator) => evaluator.DefineForm(new NativeForm
+    {
+        Signature = "(keep text...)",
+        Doc = "Gives nil.",
+        Example = "(keep a)",
+        Parts = [FormPart.Data("text...")],
+        Run = (_, _) => Step.Value(evaluator.Eval(NilValue.Instance))
+    });
+
     private static WeakReference Discard(string code, bool stop = false, bool dispose = false) =>
         Discard(Parser.ParseAll(code), stop, dispose);
 
     // Not inlined, so that nothing in the caller's frame keeps the evaluator alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference Discard(IReadOnlyList<SExprBase> forms, bool stop, bool dispose = false)
+    private static WeakReference Discard(
+        IReadOnlyList<SExprBase> forms, bool stop, bool dispose = false, Action<Evaluator>? setUp = null)
     {
         var evaluator = new Evaluator();
+        setUp?.Invoke(evaluator);
         foreach (var form in forms) evaluator.Eval(form);
         if (stop) evaluator.StopProcesses();
         if (dispose) evaluator.Dispose();

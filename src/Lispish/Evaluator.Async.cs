@@ -283,8 +283,7 @@ public sealed partial class Evaluator
         {
             ImmutableHashSet<string>? bound = null;
             var refused = Expanded(form, env, orUsing: false) is List code
-                ? PartsAwait(code, 1, PartMatcher.ForForm(descriptor.PartsOf(code)), env, orUsing: false, exceptValues: true,
-                    ref bound)
+                ? PartsAwait(PartWalk.Of(code, descriptor), env, orUsing: false, exceptValues: true, ref bound)
                 : null;
             known = new Refusing(refused, generation);
             PerEvaluator<List, Refusing>.Set(form, this, known);
@@ -767,8 +766,7 @@ public sealed partial class Evaluator
             {
                 if (orUsing && form.MayWait) return list;
                 var inside = bound;
-                return PartsAwait(
-                    list, 1, PartMatcher.ForForm(form.PartsOf(list)), env, orUsing, exceptValues: false, ref inside);
+                return PartsAwait(PartWalk.Of(list, form), env, orUsing, exceptValues: false, ref inside);
             }
         }
 
@@ -803,34 +801,23 @@ public sealed partial class Evaluator
             ? Hiding(bound, definition[1] is List { IsEmpty: false } function ? function.First : definition[1])
             : bound;
 
-    // The same for the parts of a form from the given one on. What is a value may be left out of the question. What a
-    // part binds is bound for those after it, as when macros are expanded.
+    // The same for the parts of a form. What is a value may be left out of the question. What a part binds is bound for
+    // those after it, as when macros are expanded.
     private SExprBase? PartsAwait(
-        List code, int from, PartMatcher matcher, Environment env, bool orUsing, bool exceptValues,
-        ref ImmutableHashSet<string>? bound)
+        PartWalk parts, Environment env, bool orUsing, bool exceptValues, ref ImmutableHashSet<string>? bound)
     {
         var outer = bound; // what a value that is evaluated before the form is run sees
-        SExprBase? waiting = null; // a name whose value does not see it
-        var index = 0;
-        foreach (var item in code)
+        foreach (var node in parts)
         {
-            if (index++ < from) continue;
-            var part = matcher.Next(item);
-            if (part.BoundAfterNext)
-            {
-                waiting = item;
-                continue;
-            }
-
+            var (_, item, part, name) = node;
             // Only a function sees the name that it is being bound to.
-            if (waiting is not null && MakesFunction(item, env, bound)) bound = Hiding(bound, waiting);
+            if (name is not null && MakesFunction(item, env, bound)) bound = Hiding(bound, name);
             var seen = part is { Role: PartRole.Value, ByForm: false, Parts: null } ? outer : bound;
             SExprBase? found;
-            if (part.Parts is not null && item is List { IsEmpty: false } group)
+            if (node.TryGroup(out var members))
             {
-                var (members, first) = PartMatcher.ForGroup(part);
                 var inside = bound;
-                found = PartsAwait(group, first, members, env, orUsing, exceptValues, ref inside);
+                found = PartsAwait(members, env, orUsing, exceptValues, ref inside);
                 if (part.PassesOnBinds) bound = inside;
                 if (part.Role == PartRole.Binds) bound = Hiding(bound, item);
             }
@@ -853,9 +840,7 @@ public sealed partial class Evaluator
 
             if (found is not null) return found;
             bound = HidingAfter(item, bound);
-            if (waiting is null) continue;
-            bound = Hiding(bound, waiting);
-            waiting = null;
+            if (name is not null) bound = Hiding(bound, name);
         }
 
         return null;
