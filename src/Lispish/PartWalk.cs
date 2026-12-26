@@ -27,7 +27,8 @@ internal struct PartWalk
 
     public readonly PartWalk GetEnumerator() => this;
 
-    // A name that is bound only after the next item, as in the bindings of let, is not given by itself but with that item.
+    // A name that is bound only after the next item, as in the bindings of let, is not given by itself but with that
+    // item.
     public bool MoveNext()
     {
         SExprBase? name = null;
