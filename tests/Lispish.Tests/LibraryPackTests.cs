@@ -115,5 +115,29 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
         Assert.Equal(1, code);
         Assert.Contains($"its modules are named after it: {Prefix}.astray", errors);
         Assert.False(Directory.Exists(Path.Combine(feed.Path, "astray", ".lispish", "packages")));
+        // Else what was refused would stay pinned.
+        Assert.False(File.Exists(Path.Combine(feed.Path, "astray", "lispish.lock.json")));
+    }
+
+    [PackageFact]
+    public void A_refused_package_leaves_the_lock_file_as_it_was()
+    {
+        var id = $"{feed.Id}.Turned";
+        var module = $"{Prefix}.turned";
+        feed.PackLibrary(id, "1.0.0", [($"{Prefix}/turned.lsp", $"(module {module} (export))")]);
+        feed.PackLibrary(id, "2.0.0", [($"{Prefix}/elsewhere.lsp", $"(module {Prefix}.elsewhere (export))")]);
+        void Listing(string version) => feed.Write("turned/project.lsp", $"""
+            (project app (:lispish "{LispishVersion.Current}") (:packages ("{id}" "{version}")) (:main "app.lsp"))
+            """);
+        Listing("1.0.0");
+        feed.Write("turned/app.lsp", "(+ 1 2)");
+        Assert.Equal(0, feed.Lispish("turned", ["restore"]).Code);
+        var lockFile = Path.Combine(feed.Path, "turned", "lispish.lock.json");
+        var before = File.ReadAllText(lockFile);
+
+        Listing("2.0.0");
+        Assert.Equal(1, feed.Lispish("turned", ["restore"]).Code);
+
+        Assert.Equal(before, File.ReadAllText(lockFile));
     }
 }
