@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `(declare (shape ...))` in a macro says how a call of it is written. A call that doesn't fit is reported as one of a
+  built-in form is, and `lispish check`, completion, signature help, the outline, rename and the formatter read the
+  shape. `when`, `unless`, `while`, `dotimes`, `doseq`, `doseq-chan`, `if-let` and `when-let` declare theirs, so their
+  errors and their `doc` signatures are written that way now.
+
 ## 0.3.0
 
 Most special forms are now ordinary names, which a program can define for itself. See **Changed**.
@@ -12,10 +21,6 @@ project, then `lispish check` and `lispish test`. Change the image tags in your 
 
 ### Added
 
-- `(declare (shape ...))` in a macro says how a call of it is written. A call that doesn't fit is reported as one of a
-  built-in form is, and `lispish check`, completion, signature help, the outline, rename and the formatter read the
-  shape. `when`, `unless`, `while`, `dotimes`, `doseq`, `doseq-chan`, `if-let` and `when-let` declare theirs, so their
-  errors and their `doc` signatures are written that way now.
 - `<!!` and `>!!` take from and put on a channel, blocking the thread while they wait, so they work in any function.
 - The editor knows the names that a top-level `import` gives to types: completion, also of members after `Alias:` and
   `Alias.`, hover, go to definition, references, rename, the outline and colouring, in the file and in files that
