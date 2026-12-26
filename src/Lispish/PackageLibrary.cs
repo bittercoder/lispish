@@ -84,9 +84,10 @@ internal sealed record PackageLibrary(
                 };
             if (NameInPackage(Id, file) is { } instead)
             {
-                throw new PackageException(
-                    $"{Named} has the module {ModuleNames.OfFile(file)}, and its modules are named after it: "
-                    + NamingRule(Id))
+                throw new PackageException(IsDotted(file, instead)
+                    ? $"{Named} has the file {ResourceFolder}{file}, and {Dotted(file, instead)}"
+                    : $"{Named} has the module {ModuleNames.OfFile(file)}, and its modules are named after it: "
+                      + NamingRule(Id))
                 {
                     Hint = $"Ask the author of {Id} to {Rename(file, instead)}."
                 };
@@ -118,7 +119,7 @@ internal sealed record PackageLibrary(
         if (file == folder + ".lsp" || file.StartsWith(folder + "/", StringComparison.Ordinal)) return null;
 
         // What is left of the file's name, without what it shares with the id, goes under the package's folder.
-        var parts = file[..^".lsp".Length].Split('/');
+        var parts = file[..^".lsp".Length].Split('/', '.');
         var shared = parts.Zip(prefix.Split('.'))
             .TakeWhile(p => p.First.Equals(p.Second, StringComparison.OrdinalIgnoreCase)).Count();
         return string.Join('/', parts.Skip(shared).Prepend(folder)) + ".lsp";
@@ -135,9 +136,17 @@ internal sealed record PackageLibrary(
     public static string NamingRule(string id) =>
         $"{id.ToLowerInvariant()}, or {id.ToLowerInvariant()}.something";
 
+    /// <summary>Whether a file is in the wrong place only for having dots where its module has folders.</summary>
+    public static bool IsDotted(string file, string instead) =>
+        ModuleNames.OfFile(file) == ModuleNames.OfFile(instead);
+
+    public static string Dotted(string file, string instead) =>
+        $"a module's dots are folders: {ModuleNames.OfFile(file)} is read from {ResourceFolder}{instead}";
+
     /// <summary>What the author is to rename, for a file of a package that is not named after it.</summary>
     public static string Rename(string file, string instead) =>
-        $"rename {ResourceFolder}{file} to {ResourceFolder}{instead}, and its module to {ModuleNames.OfFile(instead)}";
+        $"rename {ResourceFolder}{file} to {ResourceFolder}{instead}"
+        + (IsDotted(file, instead) ? "" : $", and its module to {ModuleNames.OfFile(instead)}");
 
     private static void ReadAssembly(
         string path, SortedDictionary<string, string> files, List<PackageExtension> extensions, ref string? requires)

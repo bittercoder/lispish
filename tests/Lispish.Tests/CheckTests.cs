@@ -268,6 +268,25 @@ public sealed class CheckTests : IDisposable
         Assert.Contains(hint, problems);
     }
 
+    [Fact]
+    public void A_library_s_file_named_with_dots_is_said_to_belong_in_folders()
+    {
+        _folder.Write("Acme.Strings.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <EmbeddedResource Include="modules\**\*.lsp" LogicalName="lispish/%(RecursiveDir)%(Filename).lsp" />
+              </ItemGroup>
+            </Project>
+            """);
+        _folder.Write("modules/acme.strings.lsp", "(module acme.strings (export))");
+
+        var (code, _, problems) = Check();
+
+        Assert.Equal(1, code);
+        Assert.Contains("a module's dots are folders", problems);
+        Assert.Contains("In the package, rename lispish/acme.strings.lsp to lispish/acme/strings.lsp.", problems);
+    }
+
     private const string Embeds =
         "<EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/acme/%(RecursiveDir)%(Filename).lsp\"";
 

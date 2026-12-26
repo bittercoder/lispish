@@ -388,6 +388,19 @@ public sealed class LibraryTests : IDisposable
         Assert.Contains($"rename lispish/{prefix}/{file}.lsp to lispish/{prefix}/{instead}.lsp", run.Errors);
     }
 
+    // Such a file gives no module that can be required, as a name's dots are folders.
+    [Theory]
+    [InlineData("strings", "strings")]
+    [InlineData("strings.more", "strings/more")]
+    public void A_package_s_file_named_with_dots_is_to_be_put_in_folders(string file, string instead)
+    {
+        var prefix = _id.ToLowerInvariant();
+        var run = Run("(say 1)", [Library("Strings", ($"{prefix}.{file}.lsp", $"(module {prefix}.{file} (export))"))]);
+        Assert.Equal(1, run.Code);
+        Assert.Contains($"has the file lispish/{prefix}.{file}.lsp, and a module's dots are folders", run.Errors);
+        Assert.Contains($"to rename lispish/{prefix}.{file}.lsp to lispish/{prefix}/{instead}.lsp.", run.Errors);
+    }
+
     // A library whose macros require modules, and one that it depends on, which the program does not list.
     private IReadOnlyList<TestLibrary> Requiring() =>
     [

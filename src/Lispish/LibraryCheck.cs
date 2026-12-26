@@ -33,7 +33,9 @@ internal static class LibraryCheck
                         : $"In the package, {PackageLibrary.Rename(resource, instead)}.");
             else if (instead is not null)
                 yield return Warning(file, "Module not named after the package",
-                    $"a module of {id} is named {PackageLibrary.NamingRule(id)}",
+                    PackageLibrary.IsDotted(resource, instead)
+                        ? PackageLibrary.Dotted(resource, instead)
+                        : $"a module of {id} is named {PackageLibrary.NamingRule(id)}",
                     $"In the package, {PackageLibrary.Rename(resource, instead)}.");
         }
     }
