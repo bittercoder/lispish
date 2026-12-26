@@ -229,4 +229,35 @@ public class ExtensionTests
 
         Assert.Equal(AssemblyLoadContextKind.Default, evaluator.DefaultAssemblyLoadContext);
     }
+
+    [Fact]
+    public void AValueThatIsRefusedIsCutShortAndNotReadThrough()
+    {
+        using var evaluator = With(out _);
+        var many = "(greet '(" + string.Join(' ', Enumerable.Range(0, 100_000)) + "))";
+
+        var huge = Assert.Throws<EvalException>(() => evaluator.EvalAll(many));
+        var endless = Assert.Throws<EvalException>(() => evaluator.EvalAll("(greet (range))"));
+
+        Assert.StartsWith("greet: expected a String, got (0 1 2", huge.Message);
+        Assert.True(huge.Message.Length < 500);
+        Assert.StartsWith("greet: expected a String, got ", endless.Message);
+    }
+
+    [Fact]
+    public void AnArgumentOfTheRightTypeCanBeRefusedForWhatItIs()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.Use(new Adds("mine", l => l.Function("wait", args => throw EvalException.BadValue(
+            "wait", 0, args[0], "wait: the time has passed", "Too late", "this is in the past",
+            "Give a time to come."), "until", "Waits.")));
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(wait 1999)"));
+
+        Assert.StartsWith("wait: the time has passed", error.Message);
+        var shown = DiagnosticRenderer.Render(error);
+        Assert.Contains("Too late", shown);
+        Assert.Contains("^^^^ this is in the past", shown);
+        Assert.Contains("Give a time to come.", shown);
+    }
 }

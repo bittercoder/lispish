@@ -190,10 +190,10 @@ public static class LispishWeb
         foreach (var url in Parts(written.Value))
         {
             if (IsUrl(url)) continue;
-            throw EvalException.BadArgument("serve", argument, "URL", written,
-                "Write a scheme, a host and a port, as in (serve :urls \"http://localhost:5000\").",
-                message: $"serve: {written.ToSyntax()} is not a URL", title: "Not a URL",
-                label: $"{written.ToSyntax()} is not an address to listen on");
+            throw EvalException.BadValue("serve", argument, written,
+                $"serve: {written.ToSyntax()} is not a URL", "Not a URL",
+                $"{written.ToSyntax()} is not an address to listen on",
+                "Write a scheme, a host and a port, as in (serve :urls \"http://localhost:5000\").");
         }
 
         return written.Value;
@@ -225,19 +225,18 @@ public static class LispishWeb
         var options = flows ? new FlowEndpointOptions { Token = token, AllowControl = control, AllowRemote = remote } : null;
         // Checked here so that a refusal is a Lispish error, shown against the call, rather than a crash.
         if (token is not null && string.IsNullOrWhiteSpace(token))
-            throw EvalException.BadArgument("serve", tokenAt, "a secret", new StringValue(token),
-                "Give a secret, as in (serve :flows true :flows-token \"a-long-secret\"), or leave :flows-token out.",
-                message: "serve: the :flows-token is empty, which would leave the flow endpoints open",
-                title: "Empty token", label: "this token is empty");
+            throw EvalException.BadValue("serve", tokenAt, new StringValue(token),
+                "serve: the :flows-token is empty, which would leave the flow endpoints open", "Empty token",
+                "this token is empty",
+                "Give a secret, as in (serve :flows true :flows-token \"a-long-secret\"), or leave :flows-token out.");
         const string why = "The flow endpoints show the inside of the program, so they are only served on loopback.";
         const string elsewhere = "add :flows-remote true to serve them there, with :flows-token to ask for a secret";
         if (flows && !remote && Parts(urls ?? ConfiguredUrls()).FirstOrDefault(FlowEndpoints.IsOpen) is { } open)
         {
             if (urls is not null)
-                throw EvalException.BadArgument("serve", urlsAt, "a loopback URL", new StringValue(urls),
-                    $"{why} Write a loopback address, such as \"http://localhost:5000\", or {elsewhere}.",
-                    message: FlowsOpenOn(open), title: "Flows on an open address",
-                    label: $"other machines can reach {open}");
+                throw EvalException.BadValue("serve", urlsAt, new StringValue(urls), FlowsOpenOn(open),
+                    "Flows on an open address", $"other machines can reach {open}",
+                    $"{why} Write a loopback address, such as \"http://localhost:5000\", or {elsewhere}.");
             throw Refusal(FlowsOpenOn(open), "Flows on an open address", $"with no :urls, this listens on {open}, as configured",
                 $"Write (serve :urls \"http://localhost:5000\" :flows true), or {elsewhere}.", why);
         }

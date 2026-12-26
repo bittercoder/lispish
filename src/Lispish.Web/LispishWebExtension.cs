@@ -45,8 +45,7 @@ public sealed class LispishWebExtension : ILispishExtension
     {
         if (args[0] is not (ClosureValue or BuiltinFunction or GenericFunction))
             throw EvalException.BadArgument(name, 0, "a function", args[0],
-                $"Give the function to run, as in ({name} (lambda (x) ...)).",
-                message: $"{name}: expected a function, got {args[0].ToSyntax()}");
+                $"Give the function to run, as in ({name} (lambda (x) ...)).");
         hooks.Add(args[0]);
         return NilValue.Instance;
     }

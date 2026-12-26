@@ -6,7 +6,7 @@
 
 - A .NET library can be written as an *extension*, `ILispishExtension`, and given to an evaluator with `Use`. It adds
   functions, async functions, native forms and Lispish of its own, keeps its state per evaluator and is disposed with
-  it. `EvalException.BadArgument` refuses an argument as a built-in does. lispish-web's forms are now an extension,
+  it. `EvalException.BadArgument` and `BadValue` refuse an argument as a built-in does. lispish-web's forms are now an extension,
   `LispishWebExtension`. See [Writing an extension](https://bittercoder.github.io/lispish/extensions.html).
 - `(declare (shape ...))` in a macro says how a call of it is written. A call that doesn't fit is reported as one of a
   built-in form is, and `lispish check`, completion, signature help, the outline, rename and the formatter read the

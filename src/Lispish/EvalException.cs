@@ -162,21 +162,35 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <param name="message">
     /// What <c>catch</c> sees, where "name: expected ..., got ..." would not say what is wrong.
     /// </param>
-    /// <param name="title">For an argument that is wrong for another reason than its type: the error's title.</param>
-    /// <param name="label">With a title, what to say under the argument.</param>
     public static EvalException BadArgument(
-        string function, int argument, string expected, SExprBase actual, string hint,
-        string? message = null, string? title = null, string? label = null)
+        string function, int argument, string expected, SExprBase actual, string hint, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(function);
         ArgumentOutOfRangeException.ThrowIfNegative(argument);
         ArgumentNullException.ThrowIfNull(actual);
-        return Blaming(message ?? $"{function}: expected {expected}, got {actual.ToSyntax()}",
-            new Blame(argument, function, expected, actual)
-            {
-                Hint = hint, Unmapped = $"{function} is given {Blame.Describe(actual)} in this",
-                Fault = title is null ? null : (title, label ?? $"this is {Blame.Describe(actual)}")
-            });
+        return Blaming(message ?? $"{function}: expected {expected}, got {Blame.Shown(actual)}",
+            new Blame(argument, function, expected, actual) { Hint = hint, LabelsCall = true });
+    }
+
+    /// <summary>
+    /// As <see cref="BadArgument"/>, for an argument of the right type that is wrong for another reason, such as a
+    /// string that is not a URL: the error says what the reason is, in place of what type was expected.
+    /// </summary>
+    /// <param name="function">The name the function is called by.</param>
+    /// <param name="argument">Which argument is wrong, counting from 0.</param>
+    /// <param name="actual">The argument it was given.</param>
+    /// <param name="message">What <c>catch</c> sees.</param>
+    /// <param name="title">The error's title, such as <c>Not a URL</c>.</param>
+    /// <param name="label">What to say under the argument.</param>
+    /// <param name="hint">What to do about it.</param>
+    public static EvalException BadValue(
+        string function, int argument, SExprBase actual, string message, string title, string label, string hint)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        ArgumentOutOfRangeException.ThrowIfNegative(argument);
+        ArgumentNullException.ThrowIfNull(actual);
+        return Blaming(message,
+            new Blame(argument, function, title, actual) { Hint = hint, LabelsCall = true, Fault = (title, label) });
     }
 
     /// <summary>The same error, about another of the arguments.</summary>
