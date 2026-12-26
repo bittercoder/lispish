@@ -10,6 +10,7 @@ public static class Brackets
     /// </summary>
     public static string? Closers(string source, int cursor)
     {
+        if (!SourceReading.CapabilitiesOf(source).HasFlag(ReaderCapabilities.BracketCompletion)) return null;
         cursor = Math.Clamp(cursor, 0, source.Length);
         var (before, after) = (source[..cursor], source[cursor..]);
         if (Missing(before) is not { } needed) return null;

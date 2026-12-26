@@ -28,6 +28,7 @@ public static class Highlighter
     {
         FormsInText? seen = null;
         var styles = new Style[text.Length];
+        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Highlighting)) return styles;
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
         var namesNext = false; // whether a list coming next holds names being bound, rather than being a call

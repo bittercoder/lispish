@@ -9,6 +9,9 @@ namespace Lispish;
 /// </summary>
 public static class Formatter
 {
+    /// <remarks>
+    /// Text that uses syntax the formatter does not know, such as [ ] vectors, is given back as it is.
+    /// </remarks>
     /// <exception cref="ParseException">The text is not well formed.</exception>
     public static string Format(string text, int? width = null) => Format(text, width, Evaluator.CoreForms);
 
@@ -25,6 +28,9 @@ public static class Formatter
             e.Code = new SourceText(null, text);
             throw;
         }
+
+        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Formatting) || NewerSyntax.IsIn(text))
+            return text;
 
         var nodes = SyntaxNode.Read(text);
         var writer = new Writer(FormStyles.Of(nodes, forms, text), width ?? int.MaxValue);
