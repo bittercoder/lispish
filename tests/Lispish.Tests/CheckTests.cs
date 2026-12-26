@@ -206,4 +206,42 @@ public sealed class CheckTests : IDisposable
         Assert.Equal(1, code);
         Assert.Contains(message, problems);
     }
+
+    private void LibraryProject(string name, string properties = "") => _folder.Write($"{name}.csproj", $"""
+        <Project Sdk="Microsoft.NET.Sdk">
+          <PropertyGroup><TargetFramework>net10.0</TargetFramework>{properties}</PropertyGroup>
+          <ItemGroup>
+            <EmbeddedResource Include="acme\**\*.lsp" WithCulture="false"
+                              LogicalName="lispish/acme/%(RecursiveDir)%(Filename).lsp" />
+          </ItemGroup>
+        </Project>
+        """);
+
+    [Theory]
+    [InlineData("Acme.Strings", "")]
+    [InlineData("anything", "<PackageId>Acme.Strings</PackageId>")]
+    public void A_library_s_module_that_is_not_named_after_its_package_is_said(string name, string properties)
+    {
+        LibraryProject(name, properties);
+        _folder.Write("acme/strings.lsp", "(module acme.strings (export))");
+        _folder.Write("acme/strings/more.lsp", "(module acme.strings.more (export))");
+        _folder.Write("acme/words.lsp", "; Words.\n(module acme.words (export))");
+
+        var (code, output, problems) = Check();
+
+        Assert.Equal((1, "Checked 3 files: 1 warning."), (code, output));
+        Assert.Contains("acme/words.lsp:2:9", problems.Replace('\\', '/'));
+        Assert.Contains("rename lispish/acme/words.lsp to lispish/acme/strings/words.lsp", problems);
+    }
+
+    [Theory]
+    [InlineData("Acme", "")]
+    [InlineData("Other", "<PackageId>$(Company).Strings</PackageId>")]
+    public void A_library_whose_modules_cannot_be_judged_wrong_is_not(string name, string properties)
+    {
+        LibraryProject(name, properties);
+        _folder.Write("acme/words.lsp", "(module acme.words (export))");
+
+        Assert.Equal((0, "Checked 1 file: no problems."), (Check().Code, Check().Output));
+    }
 }

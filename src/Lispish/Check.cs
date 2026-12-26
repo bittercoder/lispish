@@ -81,6 +81,15 @@ internal static class Check
             }
         }
 
+        // A library's module names are judged where it is made, as far as its .csproj tells.
+        if (!alone)
+            foreach (var (file, diagnostic) in LibraryCheck.Run(folder))
+            {
+                doubtful++;
+                said.Add((Path.GetRelativePath(folder, file), diagnostic.Title));
+                errors.WriteLine(DiagnosticRenderer.Render(diagnostic, color));
+            }
+
         return new Found(files.Count, wrong, doubtful, deprecated, said);
     }
 

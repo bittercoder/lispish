@@ -82,7 +82,16 @@ internal sealed record PackageLibrary(
                 {
                     Hint = fix
                 };
-            if (!IsOwn(file)) throw NotOwn(file);
+            if (NameInPackage(Id, file) is { } instead)
+            {
+                var prefix = Id.ToLowerInvariant();
+                throw new PackageException(
+                    $"{Named} has the module {ModuleNames.OfFile(file)}, and its modules are named after it: {prefix}, "
+                    + $"or {prefix}.something")
+                {
+                    Hint = $"Ask the author of {Id} to {Rename(file, instead)}."
+                };
+            }
         }
 
         if (Requires is null) return;
@@ -98,30 +107,27 @@ internal sealed record PackageLibrary(
             };
     }
 
-    // What the files of a package are under: its id, which NuGet reads in either case, as module names are written.
-    private string Folder => Id.ToLowerInvariant().Replace('.', '/');
-
-    // Whether a file is of the module that the package is named for, or of one inside it. No two packages can then give
-    // one module, unless one's id begins the other's.
-    private bool IsOwn(string file) =>
-        file == Folder + ".lsp" || file.StartsWith(Folder + "/", StringComparison.Ordinal);
-
-    private PackageException NotOwn(string file)
+    /// <summary>
+    /// Null if a file of a package is of the module that the package is named for, or of one inside it, which leaves no
+    /// two packages able to give one module unless one's id begins the other's. Otherwise the file to rename it to.
+    /// </summary>
+    public static string? NameInPackage(string id, string file)
     {
-        var prefix = Id.ToLowerInvariant();
+        // NuGet reads an id in either case, and module names are written in lower case.
+        var prefix = id.ToLowerInvariant();
+        var folder = prefix.Replace('.', '/');
+        if (file == folder + ".lsp" || file.StartsWith(folder + "/", StringComparison.Ordinal)) return null;
+
         // What is left of the file's name, without what it shares with the id, goes under the package's folder.
         var parts = file[..^".lsp".Length].Split('/');
         var shared = parts.Zip(prefix.Split('.'))
             .TakeWhile(p => p.First.Equals(p.Second, StringComparison.OrdinalIgnoreCase)).Count();
-        var instead = string.Join('/', parts.Skip(shared).Prepend(Folder)) + ".lsp";
-        return new PackageException(
-            $"{Named} has the module {ModuleNames.OfFile(file)}, and its modules are named after it: {prefix}, "
-            + $"or {prefix}.something")
-        {
-            Hint = $"Ask the author of {Id} to rename {ResourceFolder}{file} to {ResourceFolder}{instead}, "
-                   + $"and its module to {ModuleNames.OfFile(instead)}."
-        };
+        return string.Join('/', parts.Skip(shared).Prepend(folder)) + ".lsp";
     }
+
+    /// <summary>What the author is to rename, for a file of a package that is not named after it.</summary>
+    public static string Rename(string file, string instead) =>
+        $"rename {ResourceFolder}{file} to {ResourceFolder}{instead}, and its module to {ModuleNames.OfFile(instead)}";
 
     private static void ReadAssembly(
         string path, SortedDictionary<string, string> files, List<PackageExtension> extensions, ref string? requires)

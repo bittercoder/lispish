@@ -1,0 +1,8 @@
+warning: Module not named after the package
+  ┌─ main.lsp:1:9
+  │
+1 │ (module words (export shout))
+  │         ^^^^^ a module of Acme.Strings is named acme.strings, or acme.strings.something
+
+In the package, rename lispish/main.lsp to lispish/acme/strings/main.lsp, and its module to acme.strings.main.
+Checked 1 file: 1 warning.
