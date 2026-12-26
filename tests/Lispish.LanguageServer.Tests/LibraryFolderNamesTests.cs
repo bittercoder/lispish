@@ -86,6 +86,15 @@ public class LibraryFolderNamesTests
     }
 
     [Fact]
+    public void BeforeItIsBuiltAModuleThatIsNotFoundSaysToBuild()
+    {
+        using var library = Library();
+
+        Assert.Equal(["require: there is no module file acme/words.lsp; dotnet build gets the modules of what the library refers to"],
+            Said(library, "(require acme.words)"));
+    }
+
+    [Fact]
     public void WithNoNamesListedNoNameIsUnknown()
     {
         using var library = Library();

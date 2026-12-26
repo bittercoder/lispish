@@ -12,6 +12,12 @@ internal sealed record ProjectLibraries(PackageScope Scope, bool NotRestored, bo
 
     public bool IsUnbuilt { get; private init; }
 
+    /// <summary>What a warning about a module that is not found adds, or nothing.</summary>
+    public string HowToGetModules =>
+        NotRestored ? "; lispish restore gets the modules of the project's packages"
+        : IsUnbuilt ? "; dotnet build gets the modules of what the library refers to"
+        : "";
+
     private static readonly ConcurrentDictionary<string, (DateTime Project, DateTime Restored, ProjectLibraries? Found)>
         Restored = new();
 
