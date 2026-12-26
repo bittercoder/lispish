@@ -399,7 +399,6 @@ src/Lispish/Parser.Interpolation.cs | throw new FormatException( $"expected }}, 
 src/Lispish/Parser.Interpolation.cs | throw new FormatException($"expected an expression in {Quoted()}")
 src/Lispish/Parser.Interpolation.cs | throw new FormatException($"in {Quoted()}: {e.Detail}", e)
 src/Lispish/Parser.cs | throw Error("Invalid \\u escape; expected \\uXXXX or \\u{X...} with a valid code point")
-src/Lispish/Parser.cs | throw Error("Unexpected '}'")
 src/Lispish/Parser.cs | throw Error($"Unknown escape sequence '\\{escaped}'")
 src/Lispish/Parser.cs | throw new ParseException( $"Invalid package-qualified symbol '{token}'; expected pkg:name or pkg::name", line, column)
 src/Lispish/Parser.cs | throw new ParseException("A complex number is written #C(real imaginary), with two real numbers", line, column)
