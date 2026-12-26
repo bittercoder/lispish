@@ -138,3 +138,23 @@ public class NewSyntaxParinferTests
     public void TheClosersOfEveryBracketAreOffered(string text, string closers) =>
         Assert.Equal(closers, Brackets.Closers(text, text.Length));
 }
+
+public sealed class BreakpointReaderTests : IDisposable
+{
+    private readonly string _file = Path.Combine(Path.GetTempPath(), $"lispish-{Guid.NewGuid():N}.lsp");
+
+    public void Dispose() => File.Delete(_file);
+
+    [Fact]
+    public void AConditionOfACommonLispFileIsReadByItsReader()
+    {
+        File.WriteAllText(_file, "(require lispish.common-lisp)\n(flow f)\n");
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(require lispish.common-lisp)\n(define ~ true)");
+        var breakpoint = FlowBreakpoint.AtLine(_file, 2, "~");
+
+        Assert.Null(breakpoint.Problem);
+        Assert.True(breakpoint.Stops(evaluator, new IntValue(1), $"{_file}:2", out var problem));
+        Assert.Null(problem);
+    }
+}

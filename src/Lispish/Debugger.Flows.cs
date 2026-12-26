@@ -10,7 +10,8 @@ namespace Lispish;
 /// </summary>
 public sealed class FlowBreakpoint
 {
-    private SExprBase? _condition;
+    // The condition as read for each place that an item has arrived at, as files may have different readers.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SExprBase> _conditions = new();
     private int _hits;
     private int _reported;
 
@@ -41,7 +42,7 @@ public sealed class FlowBreakpoint
             {
                 try
                 {
-                    Parser.Parse(Condition);
+                    Debugger.ReaderAt(Source, Line).ReadOne(Condition);
                 }
                 catch (ParseException e)
                 {
@@ -97,17 +98,24 @@ public sealed class FlowBreakpoint
 
     // Whether to stop for the item that has arrived. One whose condition or hit count cannot be tested stops the first
     // time, to say why, and not again.
-    internal bool Stops(Evaluator evaluator, SExprBase item, out string? problem)
+    internal bool Stops(Evaluator evaluator, SExprBase item, string? loc, out string? problem)
     {
         problem = null;
         if (Condition is not null)
         {
             try
             {
-                _condition ??= Parser.Parse(Condition);
+                var condition = _conditions.GetOrAdd(loc ?? "", place =>
+                {
+                    var colon = place.LastIndexOf(':');
+                    var reader = colon > 0 && int.TryParse(place.AsSpan(colon + 1), out var line)
+                        ? Debugger.ReaderAt(place[..colon], line)
+                        : Debugger.ReaderAt(Source, Line);
+                    return reader.ReadOne(Condition);
+                });
                 var scope = new Environment(evaluator.GlobalScope);
                 scope.Define("item", item);
-                if (!Evaluator.IsTruthy(Debugger.Quietly(() => evaluator.EvalInScope(_condition, scope)))) return false;
+                if (!Evaluator.IsTruthy(Debugger.Quietly(() => evaluator.EvalInScope(condition, scope)))) return false;
             }
             catch (Exception e) when (e is EvalException or ParseException)
             {
@@ -211,7 +219,7 @@ public sealed partial class Debugger
         FlowBreakpoint? stopAt = null;
         string? why = null;
         foreach (var breakpoint in all)
-            if (breakpoint.Matches(flow, node, loc) && breakpoint.Stops(_evaluator, item, out var problem))
+            if (breakpoint.Matches(flow, node, loc) && breakpoint.Stops(_evaluator, item, loc, out var problem))
             {
                 stopAt ??= breakpoint;
                 why ??= problem;
@@ -233,7 +241,7 @@ public sealed partial class Debugger
         if (t_quiet) return;
         var stop = _breakOnFlowError;
         foreach (var breakpoint in _flowAll)
-            if (breakpoint.MatchesError(flow, node) && breakpoint.Stops(_evaluator, item, out var problem))
+            if (breakpoint.MatchesError(flow, node) && breakpoint.Stops(_evaluator, item, loc, out var problem))
             {
                 stop = true;
                 if (problem is not null) message = $"{message}. {problem}";

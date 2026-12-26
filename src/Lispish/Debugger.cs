@@ -46,11 +46,19 @@ public sealed class DebugFrame
     {
         Name = name;
         Env = env;
+        _at = at;
         Source = Debugger.SourceOf(at);
         Line = at.HasLocation ? at.Line : 0;
         Column = at.HasLocation ? at.Column : 0;
         IsLibrary = isLibrary;
     }
+
+    private readonly SourcePosition _at;
+
+    // The reader that code typed while stopped here is read by.
+    internal ILispReader Reader => SourceStore.TextFrom(_at) is var (source, offset)
+        ? SourceReading.At(source, offset)
+        : Debugger.ReaderAt(Source, Line);
 
     /// <summary>The function's name, <c>&lt;lambda&gt;</c> if it has none, or <c>&lt;top-level&gt;</c>.</summary>
     public string Name { get; }
@@ -113,6 +121,23 @@ public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFra
 /// </summary>
 public sealed partial class Debugger : IDisposable
 {
+    // The reader in force at a line of a file, or the Lispish one where there is no such file.
+    internal static ILispReader ReaderAt(string? source, int line)
+    {
+        try
+        {
+            if (source is null || !File.Exists(source)) return Readers.Lispish;
+            var text = File.ReadAllText(source);
+            var offset = 0;
+            for (var i = 1; i < line && text.IndexOf('\n', offset) is var end and >= 0; i++) offset = end + 1;
+            return SourceReading.At(text, offset);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Readers.Lispish;
+        }
+    }
+
     private readonly Evaluator _evaluator;
     private volatile Dictionary<string, HashSet<int>> _breakpoints = [];
     private volatile bool _pause;
