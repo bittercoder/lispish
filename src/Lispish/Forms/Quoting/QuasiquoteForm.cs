@@ -33,7 +33,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             Symbol { Home: null } symbol when symbol.Name != "&" =>
                 symbol.WithHome(_home) with { Position = Placed(symbol.Position) },
             List { IsEmpty: false } list => FillList(list, depth),
-            VectorValue vector => new VectorValue([.. FillItems(vector.Items, depth)]) { Position = Placed(vector.Position) },
+            VectorValue vector => FillVector(vector, depth),
             SetValue set => FillSet(set, depth),
             MapValue map => FillMap(map, depth),
             // A literal in the template belongs to the call too, as errors are often reported where a value was written.
@@ -76,6 +76,14 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             if (depth != 1 || evaluator.ResolvePath(built, list.Position, literal, env) is var resolved && ReferenceEquals(resolved, built))
                 return built;
             return List.Cons(resolved.First, resolved.Rest, Placed(list.Position));
+        }
+
+        // An empty one has no position, as an empty list has none: the debugger takes a function whose parameters have
+        // none to be one that a macro made.
+        private VectorValue FillVector(VectorValue vector, int depth)
+        {
+            var items = FillItems(vector.Items, depth);
+            return items.Count == 0 ? new VectorValue([]) : new VectorValue([.. items]) { Position = Placed(vector.Position) };
         }
 
         // The items of a vector or set in a template, with any ,@ spliced in.
