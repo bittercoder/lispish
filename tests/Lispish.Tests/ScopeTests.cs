@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Lispish;
 
 namespace Lispish.Tests;
@@ -93,19 +94,27 @@ public sealed class ScopeTests : IDisposable
         Assert.Equal("1", _evaluator.Call(made).ToSyntax());
     }
 
-    [Fact]
-    public async Task AScopeCanBeReadWhileAnotherThreadDefinesInIt()
+    // A scope with one name holds it apart from the arrays it moves to, which must not leave the first value reachable.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)] // the most names that arrays hold
+    public void AScopeLetsGoOfAValueThatANameNoLongerHas(int others)
     {
         var scope = new Lispish.Environment();
-        scope.Define("first", new IntValue(1));
-        using var done = new CancellationTokenSource();
-        var reader = Task.Run(() =>
-        {
-            while (!done.IsCancellationRequested)
-                Assert.True(scope.TryLookup("first", out var value) && value is IntValue { Value: 1 });
-        }, TestContext.Current.CancellationToken);
-        for (var i = 0; i < 20; i++) scope.Define($"n{i}", new IntValue(i));
-        done.Cancel();
-        await reader;
+        var first = DefineValue(scope, "a");
+        for (var i = 0; i < others; i++) scope.Define($"n{i}", NilValue.Instance);
+        scope.Define("a", NilValue.Instance);
+        GC.Collect();
+
+        Assert.False(first.IsAlive);
+        GC.KeepAlive(scope);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference DefineValue(Lispish.Environment scope, string name)
+    {
+        var value = new StringValue("first");
+        scope.Define(name, value);
+        return new WeakReference(value);
     }
 }

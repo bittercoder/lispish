@@ -187,7 +187,7 @@ In order. "Estimated" means worked out from the profile.
    that naming a member again allocates nothing. `fib-async` allocates 37% less, `loop-async` 51%, `channels` 29%,
    `interop` 29% and web `/todos/50` 40%.
 2. **Resolve variables ahead, with a scope as one object of slots.** The scopes are done (see Smaller scopes):
-   25 to 55% less allocation in call- and loop-heavy code, but only 4 to 11% less time. Variables are not resolved ahead,
+   13 to 57% less allocation in the programs that changed, but only 4 to 11% less time in call- and loop-heavy code. Variables are not resolved ahead,
    so lookup, 9 to 38% of CPU in S1, is much as it was.
 3. **Cache at the call site.** Estimated. The .NET member or overload chosen, and whether a head is a form, a chain or a
    function. It addresses `DotNet.*` (half of `interop`, a fifth of `collections`) and the 5% of checks in `fib`.

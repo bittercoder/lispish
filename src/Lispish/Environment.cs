@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Lispish;
 
@@ -37,17 +38,20 @@ public sealed class Environment(Environment? parent = null)
     // Most scopes hold a few names. The first is in two fields, as a let makes a scope for each name, and more are in two
     // small arrays searched in order, which cost far less to make and search than a dictionary. A scope that grows past
     // this many, such as the global one, moves to a dictionary.
-    internal const int MaxLinear = 8;
+    private const int MaxLinear = 8;
 
     // The count is raised only after the name and value it takes in have been written, so it is read first.
     private string? _name;
-    private SExprBase? _value;
+    private SExprBase? _value; // cleared once the values are in an array, so as not to keep the first one alive
+
+    // May be shared, such as by every call of a function, so an element within the count is never written, and a shared
+    // array is full, so that adding a name copies it first.
     private string[]? _names;
     private SExprBase[]? _values;
     private volatile int _count;
     private volatile ConcurrentDictionary<string, Cell>? _bindings;
 
-    // What few scopes have is kept apart, as a scope is made at every call and let.
+    // Fields that most scopes leave unset, held in a second object so that a scope stays small.
     private sealed class Rare
     {
         // Record types have names of their own, as some built-in types (list, int) share theirs with functions.
@@ -210,6 +214,8 @@ public sealed class Environment(Environment? parent = null)
     {
         if (_bindings is not null) return;
         var count = _count;
+        // A reader part way through a lone binding can follow it to an array, but not to the dictionary.
+        if (count == 1 && _names is null) MoveToArrays();
         var all = new ConcurrentDictionary<string, Cell>();
         for (var i = 0; i < count; i++) DefineInDictionary(all, NameAt(i), ValueAt(i));
         _bindings = all;
@@ -440,35 +446,24 @@ public sealed class Environment(Environment? parent = null)
         var count = _count;
         if (count == MaxLinear)
         {
-            // The arrays are left as they are, for any reader that is part way through them.
-            var grown = new ConcurrentDictionary<string, Cell>();
-            for (var i = 0; i < count; i++) DefineInDictionary(grown, NameAt(i), ValueAt(i));
-            DefineInDictionary(grown, name, value);
-            _bindings = grown;
+            EnsureDictionary();
+            DefineInDictionary(_bindings!, name, value);
             return;
         }
 
-        if (_names is null && count == 0)
+        if (count == 0)
         {
             (_name, _value) = (name, value);
             _count = 1;
             return;
         }
 
-        if (_names is null)
-        {
-            // The values are published first, for a reader that finds the array of names.
-            var values = new SExprBase[4];
-            values[0] = _value!;
-            _values = values;
-            var names = new string[4];
-            names[0] = _name!;
-            _names = names;
-        }
+        if (_names is null) MoveToArrays();
         else if (count == _names.Length)
         {
-            Array.Resize(ref _names, MaxLinear);
-            Array.Resize(ref _values, MaxLinear);
+            var size = count < 4 ? 4 : MaxLinear;
+            Array.Resize(ref _names, size);
+            Array.Resize(ref _values, size);
         }
 
         _names[count] = name;
@@ -476,15 +471,29 @@ public sealed class Environment(Environment? parent = null)
         _count = count + 1;
     }
 
-    /// <summary>
-    /// Gives a new scope all its names at once. The scope owns the values. The names are only read, so every call of a
-    /// function can be given the same array: it is full, so binding another name copies it first.
-    /// </summary>
-    internal void Hold(string[] names, SExprBase[] values)
+    [MemberNotNull(nameof(_names), nameof(_values))]
+    private void MoveToArrays()
     {
+        var values = new SExprBase[4];
+        var names = new string[4];
+        (names[0], values[0]) = (_name!, _value!);
+        // The values are published first, for a reader that finds the array of names, or that finds the lone value gone.
+        _values = values;
+        _names = names;
+        Volatile.Write(ref _value, null);
+    }
+
+    /// <summary>
+    /// Gives a new scope all its names at once, if there are few enough to be held in arrays. The scope then owns
+    /// <paramref name="values"/> and writes to it. It never writes to <paramref name="names"/>, which can be shared.
+    /// </summary>
+    internal bool TryHold(string[] names, SExprBase[] values)
+    {
+        if (names.Length is 0 or > MaxLinear) return false;
         _names = names;
         _values = values;
         _count = names.Length;
+        return true;
     }
 
     private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)
@@ -624,7 +633,9 @@ public sealed class Environment(Environment? parent = null)
 
     private string NameAt(int index) => _names is { } names ? names[index] : _name!;
 
-    private SExprBase ValueAt(int index) => _values is { } values ? values[index] : _value!;
+    // A lone value that is gone by the time it is read has moved to the array.
+    private SExprBase ValueAt(int index) =>
+        _values is { } values ? values[index] : Volatile.Read(ref _value) ?? _values![index];
 
     private void SetValueAt(int index, SExprBase value)
     {
