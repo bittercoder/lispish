@@ -355,7 +355,7 @@ internal sealed partial class Server
     {
         foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
         {
-            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) == "import")
+            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Evaluator.Unprefixed(Word(text, head)) == "import")
             {
                 if (node.Children is [_, _, { Kind: NodeKind.Atom } key, { Kind: NodeKind.Atom } alias] && Word(text, key) == ":as")
                     yield return Word(text, alias);

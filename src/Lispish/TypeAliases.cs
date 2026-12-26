@@ -9,7 +9,7 @@ internal static class TypeAliases
     /// <summary>Each name that a parsed form gives, with the type it is written to stand for.</summary>
     public static IEnumerable<(Symbol Name, string Type)> In(List form)
     {
-        if (form is not { Count: >= 2, First: Symbol { Package: null, Name: "import" } }) yield break;
+        if (form is not { Count: >= 2 } || !Evaluator.Is(form.First, "import")) yield break;
         if (form is { Count: 4 } && form[1] is Symbol { Package: null } type && form[2] is KeywordValue { Name: "as" }
             && form[3] is Symbol { Package: null } alias)
             yield return (alias, type.Name);
