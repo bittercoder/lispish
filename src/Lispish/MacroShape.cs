@@ -29,8 +29,9 @@ internal static class MacroShape
     /// </summary>
     /// <param name="declareIsOwn">Whether the program has something of its own named declare.</param>
     public static Lazy<Evaluator.SpecialForm>? Take(
-        Symbol name, List parameters, ref List body, string? doc, bool declareIsOwn)
+        Symbol name, List parameters, ref List body, string? doc, bool declareIsOwn, out bool onlyCounts)
     {
+        onlyCounts = false;
         if (body.IsEmpty) return null;
         if (!IsDeclaration(body.First, declareIsOwn))
         {
@@ -52,6 +53,7 @@ internal static class MacroShape
                 throw Wrong((List)later, later, "Too many parts", "a macro has one declaration",
                     "this is the second declaration", "Put everything in one (declare (shape ...)).");
 
+        onlyCounts = declaration.Count == 2 && IsShape(declaration[1]) && OnlyCounts(declaration, parameters);
         // Every evaluator reads the library's own declarations, so each of those is read once, when it is first asked
         // for, and its example is left to a test. A program's is read now, so that what is wrong with it is told. It is
         // not kept, as a macro's template may give one list to macros of different names.
@@ -125,13 +127,9 @@ internal static class MacroShape
             Parts = parts,
             Example = example?[1].ToSyntax(),
             FromMacro = true,
-            DeclaredName = name,
-            OnlyCounts = OnlyCounts(parts, parameters)
+            DeclaredName = name
         };
         RequireAgreement(name, parameters, descriptor, declaration, shape);
-        var (required, variadic) = Evaluator.PatternArity(parameters);
-        if (descriptor.Fewest != required || descriptor.Most != (variadic ? int.MaxValue : required))
-            descriptor = descriptor with { OnlyCounts = false };
         if (checkExample && example is not null) CheckExample(name, descriptor, (List)example[1], declaration);
         return descriptor;
     }
@@ -295,13 +293,25 @@ internal static class MacroShape
         return group with { Name = written, Shown = written };
     }
 
-    // Whether a call can only be wrong by how many arguments it has, which its parameters tell too.
-    private static bool OnlyCounts(IReadOnlyList<FormPart> parts, List parameters) =>
-        parts.All(p => p is
+    /// <summary>
+    /// Whether a shape refuses no call that the macro's parameters take, as where it is written as they are, name for
+    /// name. It is told from the code, so that the shape need not be read to know it.
+    /// </summary>
+    public static bool OnlyCounts(List declaration, List parameters)
+    {
+        var written = parameters;
+        foreach (var item in ((List)declaration[1]).Rest)
         {
-            Placement: PartPlacement.Positional, Role: PartRole.Code, Special: PartSpecial.None, Parts: null
-        })
-        && parameters.All(p => p is Symbol);
+            if (item is List { IsEmpty: false, First: KeywordValue { Name: "example" } }) continue;
+            if (written.IsEmpty || item is not Symbol part || written.First is not Symbol parameter
+                || Evaluator.IsRestMarker(part) != Evaluator.IsRestMarker(parameter)
+                || !Evaluator.IsRestMarker(part) && part.Name.StartsWith('&'))
+                return false;
+            written = written.Rest;
+        }
+
+        return written.IsEmpty;
+    }
 
     // A shape says which calls are right, so the parameters have to take every one of them.
     private static void RequireAgreement(

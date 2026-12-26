@@ -75,6 +75,6 @@ internal static class MacroShapes
         if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters) return null;
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
-        return MacroShape.Take(name, parameters, ref body, doc, declareIsOwn)?.Value;
+        return MacroShape.Take(name, parameters, ref body, doc, declareIsOwn, out _)?.Value;
     }
 }

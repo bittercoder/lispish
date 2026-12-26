@@ -98,9 +98,6 @@ public sealed partial class Evaluator
         /// <summary>For a macro's shape, the name it is written with.</summary>
         internal string? DeclaredName { get; init; }
 
-        /// <summary>For a macro's shape, whether it refuses no call that the macro's parameters would take.</summary>
-        internal bool OnlyCounts { get; init; }
-
         /// <summary>
         /// Whether only its parts say anything of it, so that tools know nothing of it by its name, as for a host's form
         /// and a macro.

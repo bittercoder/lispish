@@ -23,6 +23,9 @@ public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SEx
     /// <summary>The same, which for the library's macros is read when it is first asked for.</summary>
     internal Lazy<Evaluator.SpecialForm>? Declared { get; init; }
 
+    /// <summary>Whether the shape refuses no call that the parameters take.</summary>
+    internal bool ShapeOnlyCounts { get; init; }
+
     /// <summary>Where its parameters were written.</summary>
     internal SourcePosition DefinedAt { get; init; }
 
@@ -225,8 +228,7 @@ public sealed partial class Evaluator
 
         // Once for each call that is expanded, so it costs nothing where the expansion is what is run. A shape that
         // only counts the arguments is asked only where the parameters do not take them, to say so in its words.
-        var shape = macro.Shape;
-        if (shape is { OnlyCounts: false }) MacroShape.Check(shape, call, env);
+        if (!macro.ShapeOnlyCounts && macro.Shape is { } shape) MacroShape.Check(shape, call, env);
 
         var scope = new Environment(macro.Environment) { Frame = Frame.Call, Expanding = (macro, call) };
         try
@@ -235,7 +237,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException error)
         {
-            if (shape is { OnlyCounts: true }) MacroShape.Check(shape, call, env);
+            if (macro.ShapeOnlyCounts) MacroShape.Check(macro.Shape!, call, env);
             throw WithNamesHint(error, macro, call, env);
         }
 
