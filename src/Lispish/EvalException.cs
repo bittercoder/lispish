@@ -150,6 +150,25 @@ public class EvalException(string message, SourcePosition position, Exception? c
     internal static EvalException Blaming(string message, Blame blame, Exception? cause = null) =>
         new(message, default, cause) { Blame = blame };
 
+    /// <summary>
+    /// For a function written in .NET to refuse one of its arguments: throw it from the function, and it is shown under
+    /// what was written for that argument, with what was expected and what was given.
+    /// </summary>
+    /// <param name="function">The name the function is called by.</param>
+    /// <param name="argument">Which argument is wrong, counting from 0.</param>
+    /// <param name="expected">What the function takes there, such as <c>a String</c> or <c>a positive number</c>.</param>
+    /// <param name="actual">The argument it was given.</param>
+    /// <param name="hint">What to do about it, such as how to write the call.</param>
+    public static EvalException BadArgument(
+        string function, int argument, string expected, SExprBase actual, string hint)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        ArgumentOutOfRangeException.ThrowIfNegative(argument);
+        ArgumentNullException.ThrowIfNull(actual);
+        return Blaming($"{function}: expected {expected}, got {actual.ToSyntax()}",
+            new Blame(argument, function, expected, actual) { Hint = hint });
+    }
+
     /// <summary>The same error, about another of the arguments.</summary>
     internal EvalException Reblame(int argument, int? other = null) =>
         new(Detail, default, InnerException)

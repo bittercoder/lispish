@@ -1,0 +1,51 @@
+namespace Lispish.Extension.Tests;
+
+/// <summary>
+/// An extension written with the public surface alone: functions, one that is awaited, a form, and Lispish of its own.
+/// It counts the greetings it has given, which is state that belongs to the one evaluator it was added to.
+/// </summary>
+public sealed class Greetings : ILispishExtension, IDisposable
+{
+    private ILispishHost? _host;
+
+    public string Name => "greetings";
+
+    public int Greeted { get; private set; }
+
+    public bool Disposed { get; private set; }
+
+    public void Register(ILispishRegistrar lispish)
+    {
+        _host = lispish.Host;
+        lispish.Function("greet", Greet, "name [greeting]", "Greets someone by name.");
+        lispish.Function("greeted", _ => new IntValue(Greeted), "", "How many greetings have been given.");
+        lispish.Function("greet-with", args => _host.Call(args[0], new StringValue(Said(args[1].ToSyntax()))),
+            "f x", "Calls f with a greeting of x.");
+        lispish.AsyncFunction("greet-later", async args =>
+        {
+            await Task.Delay(1);
+            return Greet(args);
+        }, "name [greeting]", "Greets someone, without blocking the thread.");
+        lispish.Form(OtherForms.DefTwice);
+        lispish.Source("greetings.lsp", """
+            (define (greet-all names) "Greets each of the names." (map greet names))
+            (defmacro greeting-of (name) `(greet ,name))
+            """);
+    }
+
+    private StringValue Greet(IReadOnlyList<SExprBase> args)
+    {
+        if (args[0] is not StringValue name)
+            throw EvalException.BadArgument("greet", 0, "a String", args[0], "Give the name in quotes, as in (greet \"Ada\").");
+        var greeting = args.Count > 1 ? ((StringValue)args[1]).Value : "Hello";
+        return new StringValue(Said($"{greeting}, {name.Value}"));
+    }
+
+    private string Said(string said)
+    {
+        Greeted++;
+        return said;
+    }
+
+    public void Dispose() => Disposed = true;
+}

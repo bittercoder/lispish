@@ -24,7 +24,15 @@ public sealed partial class Evaluator : IDisposable
         foreach (var (link, _) in _links) link.Cut();
         Unsubscribe();
         lock (_flowMetricsLock) _flowMetrics?.Dispose();
-        UnloadTypes();
+        try
+        {
+            // After the processes, which may be using what an extension holds.
+            DisposeExtensions();
+        }
+        finally
+        {
+            UnloadTypes();
+        }
     }
 
     // The entries of this evaluator's named classes, which the classes keep for as long as the process lasts.

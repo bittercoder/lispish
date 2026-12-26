@@ -1,0 +1,184 @@
+namespace Lispish;
+
+// What .NET code adds to an evaluator, and keeps as long as the evaluator does.
+public sealed partial class Evaluator : ILispishHost
+{
+    private readonly System.Collections.Generic.List<ILispishExtension> _extensions = [];
+
+    /// <summary>
+    /// Gives this evaluator an extension, which adds what it has and is then the evaluator's. Do it before evaluating
+    /// code that uses it.
+    /// </summary>
+    /// <returns>The extension.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// There is an extension of the name already, or something it adds cannot be added.
+    /// </exception>
+    public T Use<T>(T extension) where T : ILispishExtension
+    {
+        ArgumentNullException.ThrowIfNull(extension);
+        ThrowIfDisposed();
+        var name = extension.Name;
+        NativeForms.Require(
+            name is { Length: > 0 } && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_'),
+            "an extension's name is letters, digits, '-', '.' and '_', not \"{0}\"", name);
+        lock (_extensions)
+        {
+            NativeForms.Require(_extensions.All(e => e.Name != name), "there is an extension named {0} already", name);
+            // Kept before it registers, so that what it holds is disposed of though it throws part way.
+            _extensions.Add(extension);
+        }
+
+        var registrar = new Registrar(this, name);
+        try
+        {
+            extension.Register(registrar);
+        }
+        finally
+        {
+            registrar.Close();
+        }
+
+        return extension;
+    }
+
+    public T? Extension<T>() where T : class, ILispishExtension
+    {
+        lock (_extensions) return _extensions.OfType<T>().FirstOrDefault();
+    }
+
+    public SExprBase? LanguageValue(string name) => CoreValue(name);
+
+    public Task<SExprBase> CallAsync(SExprBase function, params SExprBase[] arguments) =>
+        CallAndAwait(function, arguments);
+
+    // The last added first, as it may rest on what was added before it. All of them are, whichever fail.
+    private void DisposeExtensions()
+    {
+        ILispishExtension[] extensions;
+        lock (_extensions)
+        {
+            extensions = [.. _extensions];
+            _extensions.Clear();
+        }
+
+        System.Collections.Generic.List<Exception>? failed = null;
+        for (var i = extensions.Length - 1; i >= 0; i--)
+            try
+            {
+                if (extensions[i] is IDisposable disposable) disposable.Dispose();
+                else if (extensions[i] is IAsyncDisposable later) later.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            catch (Exception e)
+            {
+                (failed ??= []).Add(new InvalidOperationException(
+                    $"the extension {extensions[i].Name} failed as it was disposed of: {e.Message}", e));
+            }
+
+        if (failed is [var only]) throw only;
+        if (failed is not null) throw new AggregateException(failed);
+    }
+
+    private sealed class Registrar(Evaluator evaluator, string extension) : ILispishRegistrar
+    {
+        private bool _closed;
+
+        public void Close() => _closed = true;
+
+        public ILispishHost Host => evaluator;
+
+        public AssemblyLoadContextKind DefaultAssemblyLoadContext
+        {
+            get => evaluator.DefaultAssemblyLoadContext;
+            set
+            {
+                Open();
+                evaluator.DefaultAssemblyLoadContext = value;
+            }
+        }
+
+        public void Form(Form form)
+        {
+            Open();
+            ArgumentNullException.ThrowIfNull(form);
+            var native = form as NativeForm;
+            NativeForms.Require(native is not null, Prefix("{0} is one of the language's forms already"), form.Name);
+            try
+            {
+                evaluator.DefineForm(native!);
+            }
+            catch (InvalidOperationException e)
+            {
+                throw new InvalidOperationException(Prefix(e.Message), e);
+            }
+        }
+
+        public void Function(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body, string signature, string doc)
+        {
+            Open();
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(body);
+            ArgumentNullException.ThrowIfNull(signature);
+            ArgumentException.ThrowIfNullOrWhiteSpace(doc);
+            NativeForms.Require(NativeForms.IsName(name),
+                Prefix("{0} cannot be the name of a function, as it is not read as a plain name"), name);
+            NativeForms.Require(!evaluator._forms.Contains(name),
+                Prefix("there is a form named {0} already, so give the function another name"), name);
+            NativeForms.Require(!evaluator._core.TryLookup(name, out _),
+                Prefix("{0} is defined already, so give the function another name"), name);
+
+            var shape = ShapeOf(signature);
+            var written = signature.Length == 0 ? $"({name})" : $"({name} {signature})";
+            var function = HostFunction(name, args => args.Count < shape.Min || args.Count > shape.Max
+                // Whatever called it says which call that was, and what it takes.
+                ? throw EvalException.Misused($"{name} expects {written}")
+                : body(args));
+            evaluator._core.Define(name, function with { Signature = signature, Doc = doc });
+        }
+
+        public void AsyncFunction(
+            string name, Func<IReadOnlyList<SExprBase>, Task<SExprBase>> body, string signature, string doc)
+        {
+            ArgumentNullException.ThrowIfNull(body);
+            Function(name, args => DotNet.ToLispish(body(args)), signature, doc);
+        }
+
+        public void Source(string fileName, string text)
+        {
+            Open();
+            ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+            ArgumentNullException.ThrowIfNull(text);
+            // Its positions are kept but not shown, as those of the core library are.
+            var file = SourcePosition.InternEmbedded($"{EmbeddedSources.Scheme}/ext/{extension}/{fileName}", text);
+            var failed = Prefix($"{fileName} could not be loaded");
+            System.Collections.Generic.List<SExprBase> forms;
+            try
+            {
+                forms = [.. Parser.ParseAll(text, file, 0)];
+            }
+            catch (ParseException e)
+            {
+                throw new InvalidOperationException($"{failed}, at line {e.Line}, column {e.Column}: {e.Detail}", e);
+            }
+
+            foreach (var name in Defining.Names(forms))
+                NativeForms.Require(!evaluator._core.TryLookup(name, out _) && !evaluator._forms.Contains(name),
+                    Prefix($"{{0}} is defined already, so {fileName} cannot define it"), name);
+            foreach (var form in forms)
+                try
+                {
+                    evaluator.EvalInCore(form);
+                }
+                catch (EvalException e)
+                {
+                    var written = form.ToSyntax();
+                    if (written.Length > 60) written = written[..57] + "...";
+                    throw new InvalidOperationException($"{failed}, in {written}: {e.Detail}", e);
+                }
+        }
+
+        private string Prefix(string message) => $"the extension {extension}: {message}";
+
+        private void Open() => NativeForms.Require(
+            !_closed, Prefix("it has registered already, and can add nothing more"));
+    }
+}
