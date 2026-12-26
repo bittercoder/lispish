@@ -342,6 +342,15 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public void The_hint_for_a_name_that_a_package_s_module_exports_requires_the_module_by_name()
+    {
+        var run = Run("(require acme.strings :as s) (say (shout \"a\"))",
+            [Library("Strings", ("acme/strings.lsp", Strings))]);
+        Assert.Contains("(require acme.strings", run.Errors);
+        Assert.DoesNotContain("\"package:", run.Errors);
+    }
+
+    [Fact]
     public void A_copy_of_a_package_is_made_again_whole_when_the_package_is_rebuilt()
     {
         TestLibrary Built(string said) => Library("Built", ("acme/a.lsp", "(module acme.a (export a))"),
