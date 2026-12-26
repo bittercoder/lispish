@@ -25,7 +25,7 @@ internal static partial class CSharpFile
                         [.. i.Contents.OfType<InterpolationSyntax>().Select(h => Hole(source, i, h))]),
                 _ => null
             };
-            if (literal is null) continue;
+            if (literal is null || IsRegularExpression(node)) continue;
             if (node is LiteralExpressionSyntax plain && plain.IsKind(SyntaxKind.StringLiteralExpression)
                 && literal.Code != plain.Token.ValueText)
             {
@@ -38,6 +38,13 @@ internal static partial class CSharpFile
 
         return FileRewrite.From(source, edits, notes);
     }
+
+    // Where #\d is a number sign and a digit, not a character.
+    private static bool IsRegularExpression(SyntaxNode literal) =>
+        literal.Parent is AttributeArgumentSyntax { Parent.Parent: AttributeSyntax attribute }
+        && attribute.Name.ToString().EndsWith("GeneratedRegex", StringComparison.Ordinal)
+        || literal.Parent is ArgumentSyntax { Parent.Parent: ObjectCreationExpressionSyntax creation }
+        && creation.Type.ToString().EndsWith("Regex", StringComparison.Ordinal);
 
     private static void Literal(
         Embedded literal, int at, Options options, bool commonLisp, List<Edit> edits, List<Note> notes)
