@@ -5,7 +5,7 @@ part of it. `dotimes`, `doseq` and `if-let` get their shape this way.
 
 ```lisp
 (defmacro for-each [[name coll] & body]
-  `(map (fn [,name] ,@body) ,coll))
+  `(map (fn [~name] ~@body) ~coll))
 
 (for-each [n (list 1 2 3)]
   (* n n))
@@ -18,7 +18,7 @@ A call of the wrong shape is an error. A [declared shape](macro-shapes.md) makes
 
 ```lisp
 (defmacro for-each [[name coll] & body]
-  `(map (fn [,name] ,@body) ,coll))
+  `(map (fn [~name] ~@body) ~coll))
 
 (for-each 5 nil)
 ;error> expects [name coll] here
@@ -26,7 +26,7 @@ A call of the wrong shape is an error. A [declared shape](macro-shapes.md) makes
 
 ```lisp
 (defmacro for-each [[name coll] & body]
-  `(map (fn [,name] ,@body) ,coll))
+  `(map (fn [~name] ~@body) ~coll))
 
 (for-each [n] n)
 ;error> takes 2 argument(s) for [name coll] but was given 1
@@ -36,7 +36,7 @@ A vector parameter can use `&` too, and can hold another vector. Here `result` c
 
 ```lisp
 (defmacro parts [[i n & result]]
-  `(list ',i ,n ',result))
+  `(list '~i ~n '~result))
 
 (parts [x 5])
 ;=> (x 5 ())

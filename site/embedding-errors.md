@@ -48,7 +48,7 @@ using Lispish;
 using var evaluator = new Evaluator();
 try
 {
-    foreach (var expression in SourceStore.Parse("(define x 1)\n(+ x y)", "rules"))
+    foreach (var expression in SourceStore.Parse("(def x 1)\n(+ x y)", "rules"))
         evaluator.Eval(expression);
 }
 catch (EvalException e)

@@ -3,6 +3,9 @@
 Lisp code is written as **s-expressions**. An s-expression is either a single value, such as `42`, `"tea"` or a name, or
 a list of s-expressions in parentheses, separated by spaces.
 
+Square brackets write a [vector](collections.md#vectors), a list-like value. Forms that name things, such as `defn` and
+`let`, take the names in one.
+
 Calls, operators, `if` and declarations are all written as lists, with the thing to do first:
 
 ```lisp
@@ -48,9 +51,9 @@ are each one name. [Naming conventions](naming-conventions.md) says what they me
 This is why spaces matter. `(- a b)` subtracts, while `a-b` is a name.
 
 ```lisp
-(define a 10)
-(define b 3)
-(define a-b 100)
+(def a 10)
+(def b 3)
+(def a-b 100)
 
 (- a b)
 ;=> 7

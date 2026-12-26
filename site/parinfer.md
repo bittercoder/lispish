@@ -4,13 +4,13 @@
 indent the code and it writes the closing brackets.
 
 ```lisp
-(print (parinfer-indent "(define (double x)\n  (* x 2"))
-;out> (define (double x)
+(print (parinfer-indent "(defn double [x]\n  (* x 2"))
+;out> (defn double [x]
 ;out>   (* x 2))
 ```
 
 Lispish runs a port of the [Parinfer library](https://github.com/parinfer/parinfer.js). It knows the brackets `(`,
-`[`, `{`, `#{` and `#(`, `;` comments, `#| |#` block comments, and characters such as `\(` or `#\(`. The page, the terminal and the
+`[`, `{` and `#{`, `;` comments, `#| |#` block comments, and characters such as `\(`. The page, the terminal and the
 functions below all use the same code.
 
 ## The modes
@@ -41,8 +41,8 @@ and **Alt+Enter** or **Ctrl+J** starts an indented line anywhere in it. The [REP
 lines before:
 
 ```lisp
-(print (parinfer-indent "(define (a)\n  (b)))\n(c)"))
-;out> (define (a)
+(print (parinfer-indent "(defn a []\n  (b)))\n(c)"))
+;out> (defn a []
 ;out>   (b))
 ;out> (c)
 ```
@@ -50,8 +50,8 @@ lines before:
 `parinfer-paren` applies Paren Mode. It moves the lines to agree with the brackets:
 
 ```lisp
-(print (parinfer-paren "(define (double x)\n(* x 2))"))
-;out> (define (double x)
+(print (parinfer-paren "(defn double [x]\n(* x 2))"))
+;out> (defn double [x]
 ;out>  (* x 2))
 ```
 
@@ -89,7 +89,7 @@ edit.
 an unfinished string or block comment.
 
 ```lisp
-(parinfer-next-indent "(define (f x)" 13)
+(parinfer-next-indent "(defn f [x]" 11)
 ;=> "  "
 (parinfer-next-indent "(a (b c" 7)
 ;=> "     "
@@ -98,7 +98,7 @@ an unfinished string or block comment.
 You can combine these with [`format-code`](formatter.md) to clean up code that another program wrote:
 
 ```lisp
-(print (format-code (parinfer-indent "(define (area r)\n  (* 3 (* r r")))
-;out> (define (area r)
+(print (format-code (parinfer-indent "(defn area [r]\n  (* 3 (* r r")))
+;out> (defn area [r]
 ;out>   (* 3 (* r r)))
 ```

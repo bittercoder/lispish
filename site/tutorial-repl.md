@@ -14,7 +14,7 @@ To run from the source instead, see [getting started](getting-started.md#install
 The operator comes first, inside the parentheses. Define a name and use it:
 
 ```repl
-lispish> (define price 3)
+lispish> (def price 3)
 price
 lispish> (* price 4)
 12

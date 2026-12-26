@@ -11,18 +11,18 @@ An output nobody reads is often caused by a misspelt input. While an input names
 unread outputs. `.Problems` still holds them.
 
 ```lisp
-(define (add graph id descriptor & refs)
+(defn add [graph id descriptor & refs]
   (flow/append-node graph id (flow/node descriptor refs {:id id})))
 
-(define g
+(def g
   (-> (flow/graph 'demo)
       (add 'numbers (flow/source (list 1 2 3)))
-      (add 'double (flow/map (lambda (x) (* x 2))) 'numbers)))
+      (add 'double (flow/map (fn [x] (* x 2))) 'numbers)))
 
-(map (lambda (p) (get p :code)) (flow/validate g))
+(map (fn [p] (get p :code)) (flow/validate g))
 ;=> (:unread-output)
 
-(define typo (add g 'save (flow/sink println) 'doubel))
+(def typo (add g 'save (flow/sink println) 'doubel))
 (get (second (flow/validate typo)) :message)
 ;=> "flow demo: node save: input \"doubel\" is not a node; did you mean \"double\"?"
 

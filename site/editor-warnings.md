@@ -5,7 +5,7 @@ parse errors. [`lispish check`](tools.md) reports the same errors and warnings i
 as unused names.
 
 ```lisp no-run
-(define (area width height) (* width height))
+(defn area [width height] (* width height))
 (area 2)   ; warning: The function area takes 2 arguments but is given 1
 ```
 
@@ -55,7 +55,7 @@ and neither is a name that starts with `_`.
 
 The server checks argument counts for your functions, macros, generic and protocol functions, records, and the
 constructors and static methods of your classes. It also checks many of the language's own functions, such as `first`
-and `count`. It doesn't check instance methods or calls that use `,@`.
+and `count`. It doesn't check instance methods or calls that use `~@`.
 
 For .NET, only types in the `System` namespaces are looked up, in the .NET that the server runs on. Other namespaces,
 short names such as `Math`, and generic types are left alone. Missing static members of your own classes are reported
@@ -71,13 +71,13 @@ Nothing written inside a vector, map or set is checked, such as the call in `{:t
 
 The server reports these because each one is an error when the code runs:
 
-- a built-in form that isn't written as it has to be, such as `(if)`, `(define 1 2)` or a repeated parameter
-- `await`, `<!` or `>!` inside a `lambda`, a `lazy-seq` or a plain function
+- a built-in form that isn't written as it has to be, such as `(if)`, `(def 1 2)` or a repeated parameter
+- `await`, `<!` or `>!` inside a `fn`, a `lazy-seq` or a plain function
 - a `require` or `load` of a file or module that doesn't exist
 - a name that a module doesn't export
 
 ```lisp no-run
-(let ((x 1)) x)   ; warning: this name and value are in a list of their own
+(let [(x 1)] x)   ; warning: this name and value are in a list of their own
 ```
 
 `lispish check` words the first two as running the program would. A form isn't checked where its name might be yours:
@@ -92,8 +92,8 @@ The server can see into your macro if its whole body is one quasiquoted template
 It can't have a docstring.
 
 ```lisp
-(defmacro my-let1 (name value & body)
-  `(let (,name ,value) ,@body))
+(defmacro my-let1 [name value & body]
+  `(let [~name ~value] ~@body))
 
 (my-let1 x 2 (* x x))
 ;=> 4
@@ -107,16 +107,16 @@ them is checked, including a mistyped name.
 
 ## Dropped tasks
 
-A function defined with `define-async` returns a task. The server warns when a statement in a `define-async` or
-`async-lambda` body calls one without `await`, because nothing waits for the task. This is like CS4014 in C#.
+A function defined with `defn-async` returns a task. The server warns when a statement in a `defn-async` or
+`fn-async` body calls one without `await`, because nothing waits for the task. This is like CS4014 in C#.
 
 ```lisp
-(define-async (handle name) name)
+(defn-async handle [name] name)
 
-(define-async (run)
+(defn-async run []
   (handle "a")            ; reported: nothing waits for this task
   (await (handle "b")))
 ```
 
-Wrap the call in `await`, or keep the task with `define`. The server only looks at statements of the body and only at
+Wrap the call in `await`, or keep the task with `def`. The server only looks at statements of the body and only at
 functions defined in the same file. Returning a task from a plain function or passing one to a call isn't reported.

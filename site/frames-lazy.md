@@ -28,7 +28,7 @@ Each `f/collect` reads the file again.
 
 ```lisp
 (require lispish.frames :as f)
-(define plan (f/lazy (f/columns :units [3 0 5])))
+(def plan (f/lazy (f/columns :units [3 0 5])))
 
 (f/column plan :units)
 ;error> f/column: expected a frame, but was given a lazy plan
@@ -43,7 +43,7 @@ Each `f/collect` reads the file again.
 (require lispish.frames :as f)
 (f/write (f/columns :product ["pear" "apple"] :units [0 3] :price [0.75 0.50]) "sales.csv")
 
-(define plan
+(def plan
   (-> (f/scan "sales.csv" :types {:units :int})
       (f/sort-by :product)
       (f/where (> :units 0))
@@ -88,10 +88,10 @@ A variable in an expression is read when you write the step. Changing it later d
 
 ```lisp
 (require lispish.frames :as f)
-(define least 4)
-(define plan (f/where (f/lazy (f/columns :units [3 8 5])) (> :units least)))
+(def least 4)
+(def plan (f/where (f/lazy (f/columns :units [3 8 5])) (> :units least)))
 
-(define least 100)
+(def least 100)
 (f/column (f/collect plan) :units)
 ;=> [8 5]
 ```

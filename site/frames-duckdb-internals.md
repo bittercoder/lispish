@@ -7,7 +7,7 @@ batches, and results come back through .NET's `System.Data` interfaces.
 (package "DuckDB.NET.Data.Full" "2.0.1")
 (require lispish.frames :as f)
 (require lispish.duck :as duck)
-(define sales (f/columns :region ["north" "south"] :units [3 5]))
+(def sales (f/columns :region ["north" "south"] :units [3 5]))
 
 (duck/sql "select sum(units) as units from sales" {"sales" sales})
 ```

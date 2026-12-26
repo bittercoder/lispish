@@ -10,7 +10,7 @@ value: there are no statements, only expressions.
 3. A list is a call. The first item is the function, and the rest are evaluated from left to right and passed to it.
 
 ```lisp
-(define price 5)
+(def price 5)
 
 "tea"
 ;=> "tea"
@@ -30,7 +30,7 @@ The first item is evaluated too, so it can be a form that returns a function.
 ## Special forms
 
 A **special form** is a list that doesn't follow the third rule, because not all of it is evaluated. `if` evaluates
-only one of its branches, and `define` doesn't evaluate the name it defines.
+only one of its branches, and `def` doesn't evaluate the name it defines.
 
 ```lisp
 (if (> 2 1)
@@ -39,7 +39,7 @@ only one of its branches, and `define` doesn't evaluate the name it defines.
 ;=> "yes"
 ```
 
-The ones you'll meet first are `define`, `let`, `if`, `cond`, `lambda`, `do` and `quote`. You can add forms of your own
+The ones you'll meet first are `def`, `defn`, `let`, `if`, `cond`, `fn`, `do` and `quote`. You can add forms of your own
 with [macros](macros.md). A program can also give most of their
 names [a meaning of its own](names.md#built-in-forms).
 
@@ -49,8 +49,8 @@ names [a meaning of its own](names.md#built-in-forms).
 last form.
 
 ```lisp
-(define total 250)
-(define size (if (> total 100) "large" "small"))
+(def total 250)
+(def size (if (> total 100) "large" "small"))
 size
 ;=> "large"
 ```

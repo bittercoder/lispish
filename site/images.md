@@ -3,7 +3,7 @@
 `show-image` shows the bytes of a PNG, JPEG, GIF or WebP file as a picture. It reads the type from the first bytes.
 
 ```lisp
-(define bytes (System.Convert:FromBase64String "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEV8bPBc0LgiB9HrAAAAGklEQVR42mNgYPj/H4IHB2NwuYaBYTR88DIA8wL/AcYaMQYAAAAASUVORK5CYII="))
+(def bytes (System.Convert:FromBase64String "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEV8bPBc0LgiB9HrAAAAGklEQVR42mNgYPj/H4IHB2NwuYaBYTR88DIA8wL/AcYaMQYAAAAASUVORK5CYII="))
 (image-type bytes)
 ;=> "image/png"
 (show-image bytes)
@@ -54,7 +54,7 @@ Picture objects from two libraries are displayable. Each is encoded as a PNG whe
 ```lisp no-run
 (package "SixLabors.ImageSharp" "3.1.12")
 (import (SixLabors.ImageSharp Image))
-(define img (Image:Load "photo.jpg"))
+(def img (Image:Load "photo.jpg"))
 img
 ```
 

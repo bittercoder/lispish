@@ -23,15 +23,13 @@ The items of a literal are evaluated, as in Clojure. Quote a literal to get the 
 
 ## Vectors
 
-A vector is a fixed run of values that you read by position. Write `[...]` or `#(...)`, or call `vector`.
+A vector is a fixed run of values that you read by position. Write `[...]`, or call `vector`.
 
 ```lisp
 [1 (+ 1 1) 3]
 ;=> [1 2 3]
-```
 
-```lisp
-(define v (vector 1 (+ 1 1) 3))
+(def v (vector 1 (+ 1 1) 3))
 
 v
 ;=> [1 2 3]
@@ -53,7 +51,7 @@ A map holds values by key, and a set holds each item once. `assoc` and `dissoc` 
 and `disj` do the same for a set. The original stays as it was.
 
 ```lisp
-(define book {:title "Emma"})
+(def book {:title "Emma"})
 
 (count (assoc book :year 1815))
 ;=> 2
@@ -70,7 +68,7 @@ book
 `get` reads a map's value by key, and you can give it a default. `has?` tests for a key in a map or an item in a set.
 
 ```lisp
-(define book {:title "Emma"})
+(def book {:title "Emma"})
 
 (get book :title)
 ;=> "Emma"
@@ -129,7 +127,7 @@ An atom holds one value that any process can read and change. Put an immutable v
 is short for it.
 
 ```lisp
-(define counter (atom 0))
+(def counter (atom 0))
 
 (swap! counter inc)
 ;=> 1
@@ -172,7 +170,7 @@ copy of a dictionary or set that you `send`. See [Copying and sharing](process-s
 `mutable-dict` makes a .NET `Dictionary`. Give each entry as `(key value)`. `put!` adds a key or replaces its value.
 
 ```lisp
-(define ages (mutable-dict ("Ada" 36) ("Alan" 41)))
+(def ages (mutable-dict ("Ada" 36) ("Alan" 41)))
 
 (get ages "Ada")
 ;=> 36
@@ -184,7 +182,7 @@ copy of a dictionary or set that you `send`. See [Copying and sharing](process-s
 ;=> 45
 (.Count ages)
 ;=> 3
-(map (=> pair (.Key pair)) ages)
+(map (fn [pair] (.Key pair)) ages)
 ;=> ("Ada" "Alan" "Grace")
 ```
 
@@ -192,7 +190,7 @@ The key type is the one all the keys share, or else `object`, and the same goes 
 first, which an empty dictionary usually needs. Writing a key twice is an error.
 
 ```lisp
-(define scores (mutable-dict (string int)))
+(def scores (mutable-dict (string int)))
 (put! scores "Ada" 10)
 
 scores
@@ -204,8 +202,8 @@ scores
 `mutable-set` makes a .NET `HashSet`. You can write the item type first, or leave it to the items.
 
 ```lisp
-(define tags (mutable-set "a" "b" "a"))
-(define sizes (mutable-set int 1 2 3))
+(def tags (mutable-set "a" "b" "a"))
+(def sizes (mutable-set int 1 2 3))
 
 (.Count tags)
 ;=> 2
@@ -226,7 +224,7 @@ Make any other collection with `new`, giving the item types in `<>`. You can cal
 functions read it without changing it.
 
 ```lisp
-(define queue (new System.Collections.Generic.Queue<string> (list "a" "b")))
+(def queue (new System.Collections.Generic.Queue<string> (list "a" "b")))
 
 (.Dequeue queue)
 ;=> "a"

@@ -29,7 +29,7 @@ The program is in `src/`, and `project.lsp` names the file that runs:
 ```lisp no-run
 (require "greeting.lsp")
 
-(define who (if (empty? *args*) "world" (first *args*)))
+(def who (if (empty? *args*) "world" (first *args*)))
 (System.Console:WriteLine (greeting who))
 ```
 
@@ -38,10 +38,10 @@ The program is in `src/`, and `project.lsp` names the file that runs:
 Put the pricing code in a new file, `src/till.lsp`:
 
 ```lisp no-run
-(define (price item)
+(defn price [item]
   (if (= item "tea") 3 4))
 
-(define (order-cost item cups)
+(defn order-cost [item cups]
   (* cups (price item)))
 ```
 

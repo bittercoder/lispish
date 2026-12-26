@@ -8,7 +8,7 @@ A closed class can only be extended where it's defined, so `match` can check tha
 (defclass Car (:extends Vehicle))
 (defclass Bike (:extends Vehicle))
 
-(define (wheels v)
+(defn wheels [v]
   (match v
     (Car c) 4
     (Bike b) 2))

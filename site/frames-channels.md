@@ -6,7 +6,7 @@ channel closes. It returns a task.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (chan))
+(def orders (chan))
 (onto-chan! orders (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}))
 
 (await (f/from-chan orders))
@@ -20,7 +20,7 @@ throws it, so a short table can't pass for a complete one.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (chan 1))
+(def orders (chan 1))
 (offer! orders {:fruit "apple" :units 3})
 (close! orders "the connection dropped")
 
@@ -35,7 +35,7 @@ frame, a channel of rows or a [plan that reads a large file](frames-streaming.md
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :fruit ["apple" "pear" "fig"] :units [3 1 5]))
+(def orders (f/columns :fruit ["apple" "pear" "fig"] :units [3 1 5]))
 
 (map f/shape (await (ch/into [] (f/batch 2 orders))))
 ;=> ([2 2] [1 2])
@@ -49,8 +49,8 @@ arrived. `:buffer k` keeps up to `k` frames ready.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (chan))
-(define batches (f/batch 100 :timeout 20 orders))
+(def orders (chan))
+(def batches (f/batch 100 :timeout 20 orders))
 
 (>! orders {:fruit "apple" :units 3})   ; one row, and no more for now
 (<! batches)
@@ -67,13 +67,13 @@ latest batch, however many orders there are.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
-                              {:fruit "apple" :units 2} {:fruit "fig" :units 5})))
-(define (totals frame) (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(def orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
+                           {:fruit "apple" :units 2} {:fruit "fig" :units 5})))
+(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
-(define seen (atom (f/columns)))
-(doseq-chan (batch (f/batch 2 orders))
-  (display! (update-display "totals" (swap! seen (=> so-far (totals (f/append so-far batch)))))))
+(def seen (atom (f/columns)))
+(doseq-chan [batch (f/batch 2 orders)]
+  (display! (update-display "totals" (swap! seen (fn [so-far] (totals (f/append so-far batch)))))))
 ```
 
 A script prints each table in turn. To show only the latest rows of a growing frame, show `(f/tail frame 10)`.
@@ -85,21 +85,21 @@ columns. [Processes](processes.md) run on several threads, so they can summarise
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :fruit ["apple" "pear" "apple" "fig"] :units [3 1 2 5]))
-(define (totals frame) (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(def orders (f/columns :fruit ["apple" "pear" "apple" "fig"] :units [3 1 2 5]))
+(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
 ; A channel that gets the totals of one part, or the error that stopped them
-(define (totals-elsewhere part)
-  (let (answer (chan 1))
-    (spawn (lambda ()
+(defn totals-elsewhere [part]
+  (let [answer (chan 1)]
+    (spawn (fn []
              (try (offer! answer (totals part))
                   (close! answer)
                (catch System.Exception e (close! answer e)))))
     answer))
 
-(define parts (await (ch/into [] (f/batch 2 orders))))
-(define answers (map totals-elsewhere parts))
-(define partial (await (f/from-chan (apply ch/merge answers))))
+(def parts (await (ch/into [] (f/batch 2 orders))))
+(def answers (map totals-elsewhere parts))
+(def partial (await (f/from-chan (apply ch/merge answers))))
 
 (f/sort-by (totals partial) :fruit)
 ```
@@ -114,14 +114,14 @@ a channel and collect it.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :fruit ["apple" "pear" "fig"] :units [3 1 5]))
+(def orders (f/columns :fruit ["apple" "pear" "fig"] :units [3 1 5]))
 
-(define out (chan))
-(define priced (f/from-chan out))
+(def out (chan))
+(def priced (f/from-chan out))
 
 (flow pricing
   (parts (flow/source (f/batch 2 orders)))
-  (price (flow/map (=> part (f/with part :cost (* :units 0.50M)))) :in parts)
+  (price (flow/map (fn [part] (f/with part :cost (* :units 0.50M)))) :in parts)
   (done  (flow/sink out :close-sink true) :in price))
 
 (await (flow/run pricing))

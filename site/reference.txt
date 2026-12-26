@@ -11,9 +11,9 @@ guide: forms.md names.md quoting.md macros.md templates.md macro-arguments.md ma
 see: macros.md defmacro macroexpand macroexpand-1 macroexpand-all gensym
 see: templates.md quasiquote unquote unquote-splicing
 see: quoting.md quote quasiquote unquote unquote-splicing
-see: names.md define set!
-see: functions.md lambda
-see: lambdas.md lambda
+see: names.md def set!
+see: functions.md defn fn
+see: lambdas.md fn
 see: classes.md defclass new base
 see: interfaces.md definterface reify
 see: class-members.md defclass
@@ -21,7 +21,7 @@ see: exceptions.md defexception try throw
 see: raising-errors.md raise-error check-on-error
 see: modules.md module require modules
 see: loading.md require
-see: async-dotnet.md await async-lambda
+see: async-dotnet.md await fn-async
 see: generics.md defgeneric defmethod
 see: protocols.md defprotocol extend
 see: records.md defrecord
@@ -29,7 +29,7 @@ see: union-types.md defunion-types typeof union-value instance?
 see: closed-classes.md defclass
 see: dotnet.md import using cast as typeof types namespaces reflect
 see: dotnet-types.md import typeof
-see: delegates.md lambda
+see: delegates.md fn
 see: lazy.md lazy-seq
 see: conditionals.md if cond and or
 see: s-expressions.md quote
@@ -39,9 +39,8 @@ see: resources.md using
 area: control binding async errors
 guide: conditionals.md pipelines.md recursion.md macros.md async.md errors.md raising-errors.md
 see: pipelines.md -> ->> doto
-see: lambdas.md =>
 see: recursion.md dotimes while doseq
-see: async.md define-async delay-async
+see: async.md defn-async delay-async
 see: raising-errors.md check-arg
 [Functions and logic]
 area: functions logic

@@ -11,8 +11,8 @@ A file is a module when its first form is `(module name (export ...))`:
 ; strings.lsp
 (module acme.strings (export shout))
 
-(define (excite s) (System.String:Concat s "!"))   ; private
-(define (shout s) (excite (.ToUpper s)))           ; exported
+(defn excite [s] (System.String:Concat s "!"))   ; private
+(defn shout [s] (excite (.ToUpper s)))           ; exported
 ```
 
 `require` evaluates the file and lets you use its exports:
@@ -34,8 +34,8 @@ a file system in memory. In a REPL on your own machine, they write the file into
 ```lisp
 (System.IO.File:WriteAllText "greetings.lsp" "
   (module demo.greetings (export greet))
-  (define mark #\\!)
-  (define (greet name) (System.String:Concat name mark))")
+  (def mark \\!)
+  (defn greet [name] (System.String:Concat name mark))")
 
 (require "greetings.lsp" :as g)
 (g/greet "Ada")
@@ -49,8 +49,8 @@ g/mark
 ```lisp
 (System.IO.File:WriteAllText "maths.lsp" "
   (module demo.maths (export square cube))
-  (define (square x) (* x x))
-  (define (cube x) (* x x x))")
+  (defn square [x] (* x x))
+  (defn cube [x] (* x x x))")
 
 (require "maths.lsp" :refer (square cube) :rename ((cube to-the-third)))
 (list (square 3) (to-the-third 3))
@@ -63,9 +63,9 @@ Referring a name that you've already defined is an error. A name that the langua
 ```lisp
 (System.IO.File:WriteAllText "shapes.lsp" "
   (module demo.shapes (export area))
-  (define (area side) (* side side))")
+  (defn area [side] (* side side))")
 
-(define (area r) (* 3 r r))
+(defn area [r] (* 3 r r))
 (require "shapes.lsp" :refer (area))
 ;error> require: area is already defined
 ```
@@ -79,13 +79,13 @@ exported macro can use the module's private helpers.
 ```lisp
 (System.IO.File:WriteAllText "shop.lsp" "
   (module demo.shop (export item item-name unless-free Basket))
-  (defrecord item (name price))
-  (define (free? i) (= (item-price i) 0))
-  (defmacro unless-free (i body) `(if (free? ,i) :free ,body))
+  (defrecord item [name price])
+  (defn free? [i] (= (item-price i) 0))
+  (defmacro unless-free [i body] `(if (free? ~i) :free ~body))
   (defclass Basket (property Count int))")
 
 (require "shop.lsp" :as shop)
-(define pen (shop/item "pen" 2))
+(def pen (shop/item "pen" 2))
 (shop/item-name pen)
 ;=> "pen"
 (shop/unless-free pen :pay)

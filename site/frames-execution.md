@@ -7,7 +7,7 @@ that it reads and keeps less. It never changes what the plan returns, or whether
 (require lispish.frames :as f)
 (f/write (f/columns :product ["apple" "pear"] :units [0 3] :price [0.50 0.75]) "sales.csv")
 
-(define plan
+(def plan
   (-> (f/scan "sales.csv" :types {:units :int})
       (f/sort-by :product)
       (f/where (> :units 0))

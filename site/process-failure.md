@@ -9,9 +9,9 @@ which of them hear about it.
 reason from an exit signal.
 
 ```lisp
-(define bad (spawn (async-lambda () (throw (new System.InvalidOperationException "oops")))))
+(def bad (spawn (fn-async [] (throw (new System.InvalidOperationException "oops")))))
 
-(define reason (await (wait-exit bad)))
+(def reason (await (wait-exit bad)))
 (list (first reason) (process-alive? bad))
 ;=> (:error false)
 ;error> Process #<pid 1> crashed
@@ -31,9 +31,9 @@ When a process ends for any reason but `:normal`, the processes linked to it end
 processes linked to those.
 
 ```lisp
-(define parent
-  (spawn (async-lambda ()
-           (spawn-link (async-lambda () (throw (new System.InvalidOperationException "oops"))))
+(def parent
+  (spawn (fn-async []
+           (spawn-link (fn-async [] (throw (new System.InvalidOperationException "oops"))))
            (receive :never nil))))
 
 (first (await (wait-exit parent)))
@@ -49,10 +49,10 @@ A linked process that ends sends an *exit signal*. After `(trap-exit true)`, a p
 `(:exit pid reason)`, including `:normal` ones. A [supervisor](supervisors.md) uses this to restart its children.
 
 ```lisp
-(define boss
-  (spawn (async-lambda ()
+(def boss
+  (spawn (fn-async []
            (trap-exit true)
-           (spawn-link (async-lambda () (exit :tired)))
+           (spawn-link (fn-async [] (exit :tired)))
            (receive (list :exit from reason)
                     (println "the child ended:" reason)))))
 
@@ -65,7 +65,7 @@ A linked process that ends sends an *exit signal*. After `(trap-exit true)`, a p
 is `:normal`. The reason `:kill` ends it even if it traps exits, and it ends as `:killed`.
 
 ```lisp
-(define sleeper (spawn (async-lambda () (receive :never nil))))
+(def sleeper (spawn (fn-async [] (receive :never nil))))
 
 (exit sleeper :shutdown)
 (await (wait-exit sleeper))
@@ -86,10 +86,10 @@ the monitor. The message is `(:down ref pid reason)`, with the reason `:noproc` 
 monitor, and `ref?` returns `true` for a ref.
 
 ```lisp
-(define watcher
-  (spawn (async-lambda ()
-           (let (started (spawn-monitor (async-lambda () (exit :done)))
-                 ref (second started))
+(def watcher
+  (spawn (fn-async []
+           (let [started (spawn-monitor (fn-async [] (exit :done)))
+                 ref (second started)]
              (println "a ref" (ref? ref))
              (receive (list :down r pid reason)
                       (println "down" (equals r ref) reason))))))

@@ -4,7 +4,7 @@ An [async function](async.md) returns a .NET task, so you can pass it to .NET co
 
 ```lisp
 (await (System.Threading.Tasks.Task:Run
-         (async-lambda ()
+         (fn-async []
            (await (System.Threading.Tasks.Task:Delay 10))
            42)))
 ;=> 42
@@ -24,9 +24,9 @@ type .NET expects. If it can't be converted, the task fails.
 
 ```lisp no-run
 (import (System.Net.Http HttpClient))
-(define client (new HttpClient))
+(def client (new HttpClient))
 
-(define-async (page-size url)
+(defn-async page-size [url]
   (.Length (await (.GetStringAsync client url))))
 
 (await (page-size "https://example.com"))

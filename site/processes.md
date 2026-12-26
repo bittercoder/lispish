@@ -4,8 +4,8 @@ A *process* is a function that runs on its own, with a mailbox that other proces
 [Actors](actors.md) explains why you'd use one.
 
 ```lisp
-(define pinger
-  (spawn (async-lambda ()
+(def pinger
+  (spawn (fn-async []
            (receive :ping (println "pong")))))
 
 (send pinger :ping)
@@ -18,7 +18,7 @@ A *process* is a function that runs on its own, with a mailbox that other proces
 message in its mailbox. `(wait-exit pid)` returns a task for the reason the process ended: `:normal` if its function
 returned.
 
-`receive` waits with [`await`](async.md), so a process that receives runs a `define-async` or `async-lambda` function.
+`receive` waits with [`await`](async.md), so a process that receives runs a `defn-async` or `fn-async` function.
 
 ## Receive
 
@@ -28,8 +28,8 @@ returns the value of that. A pattern can bind names, take a `:when` guard, or be
 ```lisp
 (defunion message (greet name) (add n))
 
-(define worker
-  (spawn (async-lambda ()
+(def worker
+  (spawn (fn-async []
            (receive (greet name) (println "hello" name)
                     (add n) :when (> n 100) (println "big" n)
                     (add n) (println "small" n)
@@ -45,8 +45,8 @@ A message that no pattern fits stays in the mailbox, in the order it arrived, fo
 for one message while others queue up:
 
 ```lisp
-(define picky
-  (spawn (async-lambda ()
+(def picky
+  (spawn (fn-async []
            (receive :second (println "second"))
            (receive :first (println "first")))))
 
@@ -58,7 +58,7 @@ for one message while others queue up:
 ;=> :normal
 ```
 
-A guard can't use `await`. You can't use `receive` in a `lambda` or a `lazy-seq`, and outside a process it throws
+A guard can't use `await`. You can't use `receive` in a `fn` or a `lazy-seq`, and outside a process it throws
 `receive: not in a process`.
 
 ## Timeouts
@@ -67,8 +67,8 @@ Put `(after milliseconds body...)` last to stop waiting. Its body runs if no mes
 With `(after 0 ...)`, `receive` takes a message that's already there and never waits.
 
 ```lisp
-(define patient
-  (spawn (async-lambda ()
+(def patient
+  (spawn (fn-async []
            (receive :never (println "never")
                     (after 20 (println "gave up"))))))
 
@@ -85,15 +85,15 @@ messages it handles.
 ```lisp
 (defunion message (add n) (report from) (total n) (stop))
 
-(define-async (counter n)
+(defn-async counter [n]
   (receive (add k) (await (counter (+ n k)))
            (report from) (do (send from (total n)) (await (counter n)))
            (stop) n))
 
-(define server (spawn counter 0))
+(def server (spawn counter 0))
 
-(define client
-  (spawn (async-lambda ()
+(def client
+  (spawn (fn-async []
            (send server (add 5))
            (send server (add 6))
            (send server (report (self)))
@@ -110,7 +110,7 @@ messages it handles.
 for a pid, whether or not its process is still running.
 
 ```lisp
-(define p (spawn (async-lambda () nil)))
+(def p (spawn (fn-async [] nil)))
 (await (wait-exit p))
 (list (pid? p) (pid? :logger))
 ;=> (true false)

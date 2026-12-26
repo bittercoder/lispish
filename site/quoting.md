@@ -19,7 +19,7 @@ A `'` in front of a list returns the list as it's written, without calling anyth
 The quoted form is a list of three items: the symbol `+`, and the numbers 1 and 2. You can take it apart like any list.
 
 ```lisp
-(define code '(+ 1 2))
+(def code '(+ 1 2))
 
 (first code)
 ;=> +
@@ -32,7 +32,7 @@ The quoted form is a list of three items: the symbol `+`, and the numbers 1 and 
 A quoted name is the **symbol** itself, not the value bound to it.
 
 ```lisp
-(define answer 42)
+(def answer 42)
 
 answer
 ;=> 42
@@ -65,12 +65,12 @@ The items of a vector, map or set are evaluated unless you quote it.
 
 ## Templates
 
-A backquote, `` ` ``, quotes like `'` but lets you fill in parts. `,x` puts in the value of `x`.
+A backquote, `` ` ``, quotes like `'` but lets you fill in parts. `~x` puts in the value of `x`.
 
 ```lisp
-(define name "Ada")
+(def name "Ada")
 
-`(hello ,name)
+`(hello ~name)
 ;=> (hello "Ada")
 ```
 

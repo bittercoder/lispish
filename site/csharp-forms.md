@@ -11,8 +11,8 @@ rules for how a form runs.
 var total = 250;
 var size = total > 100 ? "large" : "small";
 ---
-(define total 250)
-(define size (if (> total 100) "large" "small"))
+(def total 250)
+(def size (if (> total 100) "large" "small"))
 size
 ;=> "large"
 ```
@@ -27,7 +27,7 @@ int Double(int n)
     return n * 2;
 }
 ---
-(define (double n)
+(defn double [n]
   (* n 2))
 (double 4)
 ;=> 8
@@ -35,5 +35,5 @@ int Double(int n)
 
 ## Keywords and special forms
 
-*Special forms* such as `if` and `define` play the part of C#'s keywords. Unlike C#'s keywords, you can add forms of
+*Special forms* such as `if` and `def` play the part of C#'s keywords. Unlike C#'s keywords, you can add forms of
 your own with [macros](macros.md).

@@ -37,13 +37,13 @@ A frame is also a [sequence](sequences.md) of its rows. Each row is a map keyed 
 
 ```lisp
 (require lispish.frames :as f)
-(define people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
+(def people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
 
 (count people)
 ;=> 2
-(map (=> row (get row :name)) people)
+(map (fn [row] (get row :name)) people)
 ;=> ("Ada" "Grace")
-(count (filter (=> row (> (get row :born) 1900)) people))
+(count (filter (fn [row] (> (get row :born) 1900)) people))
 ;=> 1
 ```
 
@@ -57,7 +57,7 @@ from 0, and a row that isn't there is `nil`.
 
 ```lisp
 (require lispish.frames :as f)
-(define people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
+(def people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
 
 (f/column people :born)
 ;=> [1815 1906]
@@ -84,7 +84,7 @@ an error.
 
 ```lisp
 (require lispish.frames :as f)
-(define people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
+(def people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
 
 (f/column-names people)
 ;=> [:name :born]

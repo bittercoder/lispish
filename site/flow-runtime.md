@@ -9,14 +9,14 @@ running flow.
 ```lisp
 (flow halving
   (numbers (flow/source (list 2 4 5)))
-  (half    (flow/map (lambda (x) (if (odd? x) (raise-error "odd") (/ x 2)))) :in numbers)
-  (show    (flow/sink (lambda (x) x)) :in half))
+  (half    (flow/map (fn [x] (if (odd? x) (raise-error "odd") (/ x 2)))) :in numbers)
+  (show    (flow/sink (fn [x] x)) :in half))
 
-(define running (flow/start halving))
+(def running (flow/start halving))
 (await (flow/wait running))
 ;=> :failed
 
-(define error (flow/error running))
+(def error (flow/error running))
 (list (.Node error) (.Item error) (.Attempts error))
 ;=> (half 5 1)
 ```
@@ -80,14 +80,14 @@ An end also travels backward, when your code closes a sink channel. The node tha
 own input, and so on up to the source.
 
 ```lisp
-(define out (chan 1))
+(def out (chan 1))
 (close! out)
 
 (flow ignored
   (numbers (flow/source (range 0 1000)))
   (keep    (flow/sink out) :in numbers))
 
-(define running (flow/start ignored))
+(def running (flow/start ignored))
 (await (flow/wait running))
 ;=> :completed
 ```

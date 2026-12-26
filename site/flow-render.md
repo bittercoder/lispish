@@ -12,8 +12,8 @@ This page draws the Mermaid. A terminal that shows images [draws the SVG](displa
 the text.
 
 ```lisp
-(define (parse line) line)
-(define (save batch) batch)
+(defn parse [line] line)
+(defn save [batch] batch)
 
 (flow orders
   (queue  (flow/source (list "a" "b")))
@@ -28,7 +28,7 @@ orders
 A graph that branches is drawn as a block for each node, with a line for each edge out of it.
 
 ```lisp
-(define (urgent? ticket) (if (> ticket 1) :urgent :normal))
+(defn urgent? [ticket] (if (> ticket 1) :urgent :normal))
 
 (flow triage
   (tickets (flow/source (list 1 2 3)))
@@ -136,11 +136,11 @@ done (finished).
 ```lisp
 (flow pair
   (xs (flow/source (list 1 2)))
-  (zs (flow/sink (lambda (x) x)) :in xs))
+  (zs (flow/sink (fn [x] x)) :in xs))
 
-(define running (flow/start pair))
+(def running (flow/start pair))
 (await (flow/wait running))
-(define snapshot (flow/inspect running))
+(def snapshot (flow/inspect running))
 
 (println (flow/->ascii snapshot))
 ;out> xs (source) [done 0/1 in=2 out=2] --(0/16)--> zs (sink) [done 0/1 in=2 out=0]

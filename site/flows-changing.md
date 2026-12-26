@@ -4,14 +4,14 @@ A [flow](flows.md) graph is a value. To change one, you make a new graph from it
 stays as it was.
 
 ```lisp
-(define (shout s) (.ToUpper s))
+(defn shout [s] (.ToUpper s))
 
 (flow greet
   (names (flow/source (list "ann" "bob")))
   (loud  (flow/map shout) :in names)
   (show  (flow/sink println) :in loud))
 
-(define audited
+(def audited
   (flow/add-node greet 'audit (flow/sink println) :in 'loud))
 
 (flow/outline audited)
@@ -69,7 +69,7 @@ throws.
   (ys (flow/map inc) :in xs)
   (zs (flow/sink println) :in ys))
 
-(define wider (flow/add-node pair 'more (flow/sink println) :in 'ys))
+(def wider (flow/add-node pair 'more (flow/sink println) :in 'ys))
 
 (get (get (flow/diff pair wider) :nodes) :added)
 ;=> [more]
@@ -89,15 +89,15 @@ a source, a function or channel for a sink. The rest of the graph is the one you
 ```lisp
 (flow greet
   (names (flow/source (list "ann" "bob")))
-  (loud  (flow/map (lambda (s) (.ToUpper s))) :in names)
+  (loud  (flow/map (fn [s] (.ToUpper s))) :in names)
   (show  (flow/sink println) :in loud))
 
-(define saved (atom '()))
+(def saved (atom '()))
 
-(define under-test
+(def under-test
   (flow/with-fixture greet
     {'names (list "test")
-     'show  (lambda (s) (swap! saved (lambda (names) (cons s names))))}))
+     'show  (fn [s] (swap! saved (fn [names] (cons s names))))}))
 
 (await (flow/run under-test))
 (deref saved)

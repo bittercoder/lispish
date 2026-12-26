@@ -14,18 +14,18 @@ that type.
 | `(service Store (new Store))` | that instance, shared |
 | `(service Store :scoped)` | one for each request |
 | `(service Store :transient)` | a new one every time it's asked for |
-| `(service Store :scoped (lambda (provider) ...))` | made by the function, which is given the `IServiceProvider` |
+| `(service Store :scoped (fn [provider] ...))` | made by the function, which is given the `IServiceProvider` |
 
 The lifetime is `:singleton` (the default), `:scoped` or `:transient`. An instance works with `:singleton` only.
 
 ```lisp no-run
 (defclass Clock
-  (method Now (this) string "noon"))
+  (method Now [this] string "noon"))
 
-(service Clock :scoped (lambda (provider) (new Clock)))
+(service Clock :scoped (fn [provider] (new Clock)))
 
 (defendpoints TimeEndpoints
-  (get "/time" ((clock Clock)) string
+  (get "/time" [(clock Clock)] string
     (.Now clock)))
 
 (serve :urls "http://localhost:5050")
@@ -51,21 +51,21 @@ imported. Import other namespaces for theirs.
 (import Microsoft.AspNetCore.Builder)
 
 (defclass Greeter
-  (method Greet (this) string "hi"))
+  (method Greet [this] string "hi"))
 
-(configure-services (lambda (services) (.AddSingleton<Greeter> services)))
+(configure-services (fn [services] (.AddSingleton<Greeter> services)))
 
 ; Middleware that adds a header to every response.
-(configure-app (lambda (app)
+(configure-app (fn [app]
   (.Use app
     (cast System.Func<Microsoft.AspNetCore.Http.HttpContext,Microsoft.AspNetCore.Http.RequestDelegate,System.Threading.Tasks.Task>
-      (lambda (context next)
+      (fn [context next]
         (.Append (.Headers (.Response context)) "X-Served-By"
           (new Microsoft.Extensions.Primitives.StringValues "lispish"))
         (.Invoke next context))))))
 
 (defendpoints GreetEndpoints
-  (get "/greet" ((greeter Greeter)) string
+  (get "/greet" [(greeter Greeter)] string
     (.Greet greeter)))
 
 (serve :urls "http://localhost:5050")
@@ -123,7 +123,7 @@ using Lispish.Web;
 using var evaluator = LispishWeb.NewEvaluator();
 evaluator.EvalAll("""
     (defendpoints HelloEndpoints
-      (get "/hello" () string "hi"))
+      (get "/hello" [] string "hi"))
     """);
 
 await using var server = await LispishWeb.Start(evaluator, "http://localhost:5050");

@@ -19,11 +19,11 @@ then stop waiting on it.
 after it was added. An item taken while there are no taps is dropped.
 
 ```lisp
-(define source (chan))
-(define m (ch/mult source))
-(define a (ch/tap m :buffer 3))
-(define b (ch/tap m :buffer 3))
-(doseq (x '(1 2 3)) (>! source x))
+(def source (chan))
+(def m (ch/mult source))
+(def a (ch/tap m :buffer 3))
+(def b (ch/tap m :buffer 3))
+(doseq [x '(1 2 3)] (>! source x))
 (close! source)
 (list (<! a) (<! a) (<! b) (<! b))
 ;=> (1 2 1 2)
@@ -54,12 +54,12 @@ once, unless it has `:keep-open`.
 subscribers to one topic each get a copy.
 
 ```lisp
-(define source (chan))
-(define p (ch/pub (lambda (n) (if (odd? n) :odd :even)) source))
-(define odds (ch/sub p :odd :buffer 4))
-(define evens (ch/sub p :even :buffer 4))
-(define everything-else (ch/sub p :other :buffer 4))
-(doseq (x '(1 2 3 4)) (>! source x))
+(def source (chan))
+(def p (ch/pub (fn [n] (if (odd? n) :odd :even)) source))
+(def odds (ch/sub p :odd :buffer 4))
+(def evens (ch/sub p :even :buffer 4))
+(def everything-else (ch/sub p :other :buffer 4))
+(doseq [x '(1 2 3 4)] (>! source x))
 
 ; The last put can finish before the pub has routed the item, so take rather than poll
 (list (<! odds) (<! evens) (<! odds) (<! evens) (poll! everything-else))

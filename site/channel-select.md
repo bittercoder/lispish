@@ -4,8 +4,8 @@
 and returns the result.
 
 ```lisp
-(define results (chan))
-(define errors (chan))
+(def results (chan))
+(def errors (chan))
 
 (go (<! (timeout 10)) (>! results 42))
 
@@ -32,8 +32,8 @@ If several operations are ready, `select` chooses one at random. Pass `:priority
 clauses in order.
 
 ```lisp
-(define a (chan 1))
-(define b (chan 1))
+(def a (chan 1))
+(def b (chan 1))
 (offer! a :a)
 (offer! b :b)
 (select :priority
@@ -55,7 +55,7 @@ In a `select`, a timeout is an ordinary clause. A `(:default body...)` clause ru
 `select` can have only one.
 
 ```lisp
-(define quiet (chan))
+(def quiet (chan))
 
 (list (select ((<! quiet) v v)
               ((timeout 20) _ :timed-out))
@@ -70,12 +70,12 @@ A clause can put a value, so a producer can give up on a slow consumer. Both sid
 `select`.
 
 ```lisp
-(define pipe (chan))
-(define cancel (chan))
+(def pipe (chan))
+(def cancel (chan))
 
-(define producer (go (select ((>! pipe :hello) ok (if ok :sent :refused))
-                             ((<! cancel) _ :cancelled))))
-(define consumer (go (select ((<! pipe) (v ch) v))))
+(def producer (go (select ((>! pipe :hello) ok (if ok :sent :refused))
+                          ((<! cancel) _ :cancelled))))
+(def consumer (go (select ((<! pipe) [v ch] v))))
 (list (await producer) (await consumer))
 ;=> (:sent :hello)
 ```
@@ -84,13 +84,13 @@ A clause can put a value, so a producer can give up on a slow consumer. Both sid
 
 `select` is built on `alts`. Use `alts` when the list of operations is only known at run time.
 
-`(alts ops)` returns a task whose result is the vector `#(value channel)`. `ops` is a list or vector. Each item is a
-channel to take from, or a `#(channel value)` pair to put.
+`(alts ops)` returns a task whose result is the vector `[value channel]`. `ops` is a list or vector. Each item is a
+channel to take from, or a `[channel value]` pair to put.
 
-With `:priority true`, earlier items are preferred. With `:default v`, the result is `#(v :default)` if nothing is ready.
+With `:priority true`, earlier items are preferred. With `:default v`, the result is `[v :default]` if nothing is ready.
 
 ```lisp
-(define c (chan 1))
+(def c (chan 1))
 (offer! c 7)
 (await (alts (list c) :default :empty))
 ;=> [7 #<chan fixed 1>]

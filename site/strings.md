@@ -66,7 +66,7 @@ The value can be anything, and is turned into text as `str` does it. Text that's
 
 ## Values as they are written
 
-`pr-str` returns the text that would write one value in code. A string keeps its quotes and a character keeps its `#\`.
+`pr-str` returns the text that would write one value in code. A string keeps its quotes and a character keeps its `\`.
 
 ```lisp
 (str "Ada")
@@ -85,8 +85,8 @@ Use it in messages where `"42"` must not look like `42`. `pr-str` shows a .NET o
 `str` calls `to-str` on each value. Add a method to it to choose how your own type is shown.
 
 ```lisp
-(defrecord money (amount))
-(defmethod to-str ((m money)) (str "$" (money-amount m)))
+(defrecord money [amount])
+(defmethod to-str [(m money)] (str "$" (money-amount m)))
 
 (str "Due: " (money 12))
 ;=> "Due: $12"

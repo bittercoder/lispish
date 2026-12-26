@@ -6,7 +6,7 @@ as text.
 ```lisp
 (require lispish.frames :as f)
 
-(define orders (f/columns :item ["tea" "cake"] :qty [2 1]))
+(def orders (f/columns :item ["tea" "cake"] :qty [2 1]))
 
 (f/column orders :qty)
 ;=> [2 1]

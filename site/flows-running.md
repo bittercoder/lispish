@@ -4,14 +4,14 @@
 returns a *running flow*, which you pass to the other functions on this page.
 
 ```lisp
-(define (shout s) (.ToUpper s))
+(defn shout [s] (.ToUpper s))
 
 (flow greeting
   (names (flow/source (list "ann" "bob")))
   (loud  (flow/map shout) :in names)
   (show  (flow/sink println) :in loud))
 
-(define running (flow/start greeting))
+(def running (flow/start greeting))
 (await (flow/wait running))
 ;out> ANN
 ;out> BOB
@@ -41,14 +41,14 @@ you pass `:close-sink true`.
 channel and read it.
 
 ```lisp
-(define out (chan 10))
+(def out (chan 10))
 
-(define total
+(def total
   (flow/run
    (flow sums
      (defaults :buffer 4)
      (numbers (flow/source (range 1 6)))
-     (square  (flow/map (lambda (x) (* x x)) :parallel 2) :in numbers)
+     (square  (flow/map (fn [x] (* x x)) :parallel 2) :in numbers)
      (results (flow/sink out :close-sink true) :in square))))
 
 (await total)
@@ -77,14 +77,14 @@ The default, `:fail-flow`, ends the flow. Every node is cancelled and every chan
 error.
 
 ```lisp
-(define (halve x) (if (odd? x) (raise-error "odd") (/ x 2)))
+(defn halve [x] (if (odd? x) (raise-error "odd") (/ x 2)))
 
-(define failed
+(def failed
   (flow/start
    (flow halving
      (numbers (flow/source (list 2 4 5 6)))
      (half    (flow/map halve) :in numbers)
-     (show    (flow/sink (lambda (x) x)) :in half))))
+     (show    (flow/sink (fn [x] x)) :in half))))
 
 (await (flow/wait failed))
 ;=> :failed
@@ -101,8 +101,8 @@ a `FlowFailed`, with `Node`, `Item`, `Attempts` and `Cause`.
 `:dead-letter`, then carries on. That's a channel, or the id of a sink that then receives these too.
 
 ```lisp
-(define dead (chan 10))
-(define (halve x) (if (odd? x) (raise-error "odd") (/ x 2)))
+(def dead (chan 10))
+(defn halve [x] (if (odd? x) (raise-error "odd") (/ x 2)))
 
 (flow lenient
   (defaults :on-error :dead-letter :dead-letter dead)
@@ -133,9 +133,9 @@ stops reading it.
 `flow/stop` ends the flow now. Workers are cancelled at their next wait, and the items in the channels are discarded.
 
 ```lisp
-(define inbox (chan 10))
-(define seen (chan 10))
-(define live
+(def inbox (chan 10))
+(def seen (chan 10))
+(def live
   (flow/start
    (flow live
      (inbox-source (flow/source inbox))

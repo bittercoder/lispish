@@ -22,7 +22,7 @@ public class FrameExpressionBenchmarks
         _evaluator = new Evaluator();
         var frame = Data(Rows);
         _evaluator.Define("bench-data", _ => frame);
-        _evaluator.EvalAll("(require lispish.frames :as f) (define t (bench-data))");
+        _evaluator.EvalAll("(require lispish.frames :as f) (def t (bench-data))");
     }
 
     private static FrameValue Data(int rows)
@@ -122,8 +122,8 @@ public class FrameReadAndJoinBenchmarks
         var path = _file.Replace("\\", "\\\\");
         _evaluator.EvalAll($"""
             (require lispish.frames :as f)
-            (define t (f/read "{path}"))
-            (define keys (f/columns :key (apply vector (range 100)) :label (apply vector (map str (range 100)))))
+            (def t (f/read "{path}"))
+            (def keys (f/columns :key (apply vector (range 100)) :label (apply vector (map str (range 100)))))
             """);
         _read = Parser.Parse($"(f/read \"{path}\")");
         _join = Parser.Parse("(f/join t keys :on :key)");
@@ -176,8 +176,8 @@ public class FrameDuckBenchmarks
         _evaluator.EvalAll("""
             (require lispish.frames :as f)
             (require lispish.duck :as duck)
-            (define t (bench-data))
-            (define keys (f/columns :k (apply vector (range 100)) :label (apply vector (map str (range 100)))))
+            (def t (bench-data))
+            (def keys (f/columns :k (apply vector (range 100)) :label (apply vector (map str (range 100)))))
             """);
     }
 
@@ -230,7 +230,7 @@ public class FramePerRowBenchmarks
         var frame = new FrameValue([FrameColumn.Ints("i", i, null), FrameColumn.Strings("s", s, null)], Rows);
         _evaluator = new Evaluator();
         _evaluator.Define("bench-data", _ => frame);
-        _evaluator.EvalAll("(require lispish.frames :as f) (define t (bench-data)) (define (next n) (+ n 1))");
+        _evaluator.EvalAll("(require lispish.frames :as f) (def t (bench-data)) (defn next [n] (+ n 1))");
         _kernel = Parser.Parse("(f/with t :r (+ :i 1))");
         _core = Parser.Parse("(f/with t :r (str :i))");
         _own = Parser.Parse("(f/with t :r (next :i))");
@@ -279,7 +279,7 @@ public class FrameFunctionBenchmarks
             [FrameColumn.Ints("i", i, null), FrameColumn.Ints("j", j, null), FrameColumn.Doubles("x", x, null)], Rows);
         _evaluator = new Evaluator { NoFrameLoops = PerRow };
         _evaluator.Define("bench-data", _ => frame);
-        _evaluator.EvalAll("(require lispish.frames :as f) (define t (bench-data))");
+        _evaluator.EvalAll("(require lispish.frames :as f) (def t (bench-data))");
         _with = Parser.Parse($"(f/with t :r {Expression})");
     }
 

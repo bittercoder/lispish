@@ -5,7 +5,7 @@
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit ["apple" "pear" "fig"] :units [30 12 5]))
+(def stock (f/columns :fruit ["apple" "pear" "fig"] :units [30 12 5]))
 
 (f/bar stock :x :fruit :y :units :title "Fruit in stock")
 ```
@@ -23,11 +23,11 @@ numbers or dates. Names stay in the order of the rows.
 
 ```lisp
 (require lispish.frames :as f)
-(define days (map (=> d (new System.DateOnly 2026 3 d)) (range 1 8)))
-(define sales (f/columns :day (concat days days)
-                         :total [12 15 14 19 22 30 28   8 9 13 12 17 21 25]
-                         :shop ["north" "north" "north" "north" "north" "north" "north"
-                                "south" "south" "south" "south" "south" "south" "south"]))
+(def days (map (fn [d] (new System.DateOnly 2026 3 d)) (range 1 8)))
+(def sales (f/columns :day (concat days days)
+                      :total [12 15 14 19 22 30 28   8 9 13 12 17 21 25]
+                      :shop ["north" "north" "north" "north" "north" "north" "north"
+                             "south" "south" "south" "south" "south" "south" "south"]))
 
 (f/line sales :x :day :y :total :series :shop :height 280)
 ```
@@ -36,9 +36,9 @@ A scatter chart draws a point for each row. `:x` holds numbers or dates. Each se
 
 ```lisp
 (require lispish.frames :as f)
-(define pets (f/columns :weight [4.1 3.8 5.2 30.5 22.0 12.4 1.1 0.9]
-                        :height [25 23 28 61 55 40 15 14]
-                        :kind ["cat" "cat" "cat" "dog" "dog" "dog" "ferret" "ferret"]))
+(def pets (f/columns :weight [4.1 3.8 5.2 30.5 22.0 12.4 1.1 0.9]
+                     :height [25 23 28 61 55 40 15 14]
+                     :kind ["cat" "cat" "cat" "dog" "dog" "dog" "ferret" "ferret"]))
 
 (f/scatter pets :x :weight :y :height :series :kind)
 ```
@@ -50,7 +50,7 @@ called *bins*. Name the column after the frame.
 
 ```lisp
 (require lispish.frames :as f)
-(define prices (f/columns :price (map (=> n (+ (rem (* n 37) 101) (rem (* n 17) 53))) (range 0 200))))
+(def prices (f/columns :price (map (fn [n] (+ (rem (* n 37) 101) (rem (* n 17) 53))) (range 0 200))))
 
 (f/histogram prices :price)
 ```
@@ -66,13 +66,13 @@ you show replaces the last. This redraws the totals as [batches of rows](frames-
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
-                              {:fruit "apple" :units 2} {:fruit "fig" :units 5})))
-(define (totals frame) (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(def orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
+                           {:fruit "apple" :units 2} {:fruit "fig" :units 5})))
+(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
-(define seen (atom (f/columns)))
-(doseq-chan (batch (f/batch 2 orders))
-  (let (now (swap! seen (=> so-far (totals (f/append so-far batch)))))
+(def seen (atom (f/columns)))
+(doseq-chan [batch (f/batch 2 orders)]
+  (let [now (swap! seen (fn [so-far] (totals (f/append so-far batch))))]
     (display! (update-display "totals" (f/bar now :x :fruit :y :units :height 260)))))
 ```
 
@@ -93,7 +93,7 @@ To get the SVG text, for a file of your own, take it from the chart's bundle:
 
 ```lisp
 (require lispish.frames :as f)
-(define chart (f/bar (f/columns :fruit ["fig"] :units [5]) :x :fruit :y :units))
+(def chart (f/bar (f/columns :fruit ["fig"] :units [5]) :x :fruit :y :units))
 
 (.Substring (get (display-bundle chart) "image/svg+xml") 0 4)
 ;=> "<svg"

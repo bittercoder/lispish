@@ -180,7 +180,7 @@ as `:double`. Pass `:types` to keep them.
 
 ```lisp
 (require lispish.frames :as f)
-(define fruit (f/columns :fruit ["apple" "pear"] :price [0.50M 0.75M]))
+(def fruit (f/columns :fruit ["apple" "pear"] :price [0.50M 0.75M]))
 
 (f/write fruit "fruit.csv")
 (f/read "fruit.csv" :types {:price :decimal})
@@ -193,7 +193,7 @@ format, so `(f/read "log.txt" :format :csv :separator ";")` works.
 
 ```lisp
 (require lispish.frames :as f)
-(define fruit (f/columns :fruit ["apple" "pear"]))
+(def fruit (f/columns :fruit ["apple" "pear"]))
 
 (f/write fruit "fruit" :format "text/csv")
 (f/read "fruit" :format "text/csv; charset=utf-8")

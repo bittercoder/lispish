@@ -2,15 +2,13 @@
 
 A function is a value, like a delegate in C#. You can pass it to a function, return it and keep it.
 
-`lambda` makes a function without a name. `=>` is a shorter way to write it. Use `(=> x body)` for one parameter, and
-`(=> (a b) body)` for several or none.
+`(fn [parameter...] body...)` makes a function without a name. The parameters go in a vector, which is empty when there
+are none.
 
 ```lisp
-(map (lambda (x) (* x 10)) (list 1 2 3))
+(map (fn [x] (* x 10)) (list 1 2 3))
 ;=> (10 20 30)
-(map (=> x (* x 10)) (list 1 2 3))
-;=> (10 20 30)
-((=> (a b) (+ a b)) 1 2)
+((fn [a b] (+ a b)) 1 2)
 ;=> 3
 ```
 
@@ -30,11 +28,11 @@ before it are passed first.
 first.
 
 ```lisp
-(define add-ten (partial + 10))
+(def add-ten (partial + 10))
 (add-ten 5)
 ;=> 15
 
-(define double-then-add (comp add-ten (partial * 2)))
+(def double-then-add (comp add-ten (partial * 2)))
 (double-then-add 5)
 ;=> 20
 ```

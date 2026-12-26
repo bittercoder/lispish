@@ -1,7 +1,7 @@
 # Data, in Clojure's terms
 
-Vectors, maps and sets have literals, and as in Clojure they never change. Their items are evaluated. A vector is
-written with `#(` and a list with `(list 1 2 3)` or a quote.
+Vectors, maps and sets have literals, and as in Clojure they never change. Their items are evaluated. A list is written
+`(list 1 2 3)` or with a quote.
 
 ```compare clojure
 [1 2 3]
@@ -41,7 +41,7 @@ There's no `update`, `get-in`, `assoc-in`, `merge` or `into`. See [Collections](
 An atom works as it does in Clojure, with `atom`, `deref`, `reset!`, `swap!` and `compare-and-set!`.
 
 ```lisp
-(define counter (atom 0))
+(def counter (atom 0))
 (swap! counter + 5)
 ;=> 5
 (deref counter)

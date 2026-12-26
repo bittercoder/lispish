@@ -5,8 +5,8 @@ and a symbol is an ordinary variable. [Selecting and changing](frames-selecting.
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit ["apple" "pear"] "Unit Price" [0.50M 0.75M]))
-(define limit 0.60M)
+(def stock (f/columns :fruit ["apple" "pear"] "Unit Price" [0.50M 0.75M]))
+(def limit 0.60M)
 
 (f/column (f/where stock (< (col "Unit Price") limit)) :fruit)
 ;=> ["apple"]
@@ -16,7 +16,7 @@ and a symbol is an ordinary variable. [Selecting and changing](frames-selecting.
 
 ```lisp
 (require lispish.frames :as f)
-(define jobs (f/columns :id [1 2] :state [:open :done]))
+(def jobs (f/columns :id [1 2] :state [:open :done]))
 
 (f/column (f/where jobs (= :state (lit :open))) :id)
 ;=> [1]
@@ -30,12 +30,12 @@ function of the whole row works too: pass it instead of an expression, and it ge
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit ["apple" "fig"] :count [3 40]))
-(define (label n) (if (> n 10) "plenty" "low"))
+(def stock (f/columns :fruit ["apple" "fig"] :count [3 40]))
+(defn label [n] (if (> n 10) "plenty" "low"))
 
 (f/column (f/with stock :state (label :count)) :state)
 ;=> ["low" "plenty"]
-(f/column (f/where stock (=> row (= (get row :fruit) "fig"))) :count)
+(f/column (f/where stock (fn [row] (= (get row :fruit) "fig"))) :count)
 ;=> [40]
 ```
 
@@ -47,13 +47,13 @@ can guard what follows.
 
 ```lisp
 (require lispish.frames :as f)
-(define t (f/columns :sold [6 3] :days [2 0]))
+(def t (f/columns :sold [6 3] :days [2 0]))
 
 (f/column (f/with t :rate (if (> :days 0) (/ :sold :days) 0.0)) :rate)
 ;=> [3.0 0.0]
 ```
 
-Forms that define, assign or catch, such as `define`, `set!` and `try`, throw an error in an expression. Put them in a
+Forms that define, assign or catch, such as `def`, `set!` and `try`, throw an error in an expression. Put them in a
 function and call that.
 
 ## Missing values
@@ -63,7 +63,7 @@ missing values. `if`, `and` and `or` treat `nil` as false.
 
 ```lisp
 (require lispish.frames :as f)
-(define t (f/columns :n [1 nil]))
+(def t (f/columns :n [1 nil]))
 
 (f/column (f/with t :x (+ :n 1)) :x)
 ;=> [2 nil]
@@ -83,7 +83,7 @@ returns a double, because a column has no ratios. Use `quot` for a whole number.
 
 ```lisp
 (require lispish.frames :as f)
-(define t (f/columns :n [7 8]))
+(def t (f/columns :n [7 8]))
 
 (f/column (f/with t :x (/ :n 2)) :x)
 ;=> [3.5 4.0]
@@ -104,7 +104,7 @@ Lispish. To put text in order, use `f/sort-by`.
 
 ```lisp
 (require lispish.frames :as f)
-(define t (f/columns :name ["Ada"] :born (list (new System.DateOnly 1815 12 10))))
+(def t (f/columns :name ["Ada"] :born (list (new System.DateOnly 1815 12 10))))
 
 (f/column (f/with t :x (str (.ToUpper :name) " " (.Year :born))) :x)
 ;=> ["ADA 1815"]
