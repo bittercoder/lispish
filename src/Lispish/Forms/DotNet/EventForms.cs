@@ -9,8 +9,6 @@ internal abstract class ChangeEventForm(string name, bool add) : BuiltInForm(nam
 {
     public override Step Evaluate(EvalContext context, List list)
     {
-        Check(context, list);
-
         try
         {
             switch (context.ReadMemberPlace(list[1], list.Position))
@@ -53,7 +51,7 @@ internal sealed class AddHandlerForm() : ChangeEventForm("add!", add: true)
 {
     protected override Evaluator.SpecialForm Describe() => new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object).")
     {
-        CheckStatically = (context, form) => Check(context, form),
+        Check = Check,
         WrittenParts = ["event", "handler"],
         Parts = [P.Place("event"), P.Value("handler")]
     };
@@ -63,7 +61,7 @@ internal sealed class RemoveHandlerForm() : ChangeEventForm("remove!", add: fals
 {
     protected override Evaluator.SpecialForm Describe() => new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object).")
     {
-        CheckStatically = (context, form) => Check(context, form),
+        Check = Check,
         WrittenParts = ["event", "handler"],
         Parts = [P.Place("event"), P.Value("handler")]
     };

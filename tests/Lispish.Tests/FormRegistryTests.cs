@@ -186,8 +186,11 @@ public class FormRegistryTests
     [InlineData("lambda")]
     [InlineData("async-lambda")]
     [InlineData("define")]
-    public void TheFormsAnEditorChecksSayHow(string name) =>
-        Assert.NotNull(Evaluator.CoreForms.Find(name)?.CheckStatically);
+    public void TheFormsAnEditorChecksSayHow(string name)
+    {
+        var form = Evaluator.CoreForms.Find(name)!;
+        Assert.True(form.Check is not null || form.CheckStatically is not null);
+    }
 
     [Fact]
     public void AFormsCheckIsWhatAnEditorIsTold()

@@ -11,9 +11,8 @@ internal sealed class RequireForm() : WaitingForm("require")
 {
     protected override Evaluator.SpecialForm Describe() => new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.")
     {
-        CheckStatically = static (_, form) => Check(form),
-        CheckNames = static form => CheckNames(form),
-        Example = "(require \"shapes.lsp\" :as shapes)",
+        Check = static (_, form) => Check(form),
+                Example = "(require \"shapes.lsp\" :as shapes)",
         Parts = [P.NameOrValue("path"), P.Option(":as"), P.Option(":refer"), P.Option(":rename"), P.Value("[option...]")],
         Arity = new(1, int.MaxValue, "path"),
         MayWait = true
@@ -73,7 +72,6 @@ internal sealed class RequireForm() : WaitingForm("require")
 
     private static Require Read(Evaluator evaluator, List form, Environment env)
     {
-        Check(form);
         // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
         var requested = form[1] is Symbol { Package: null } named ? new StringValue(ModuleNames.ToFile(named.Name)) : evaluator.Eval(form[1], env);
         if (requested is not StringValue path) throw Evaluator.Misshapen(RequireUsage, form);

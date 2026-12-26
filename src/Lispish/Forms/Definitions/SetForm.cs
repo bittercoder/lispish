@@ -9,7 +9,7 @@ internal sealed class SetForm() : KernelForm("set!")
 {
     protected override Evaluator.SpecialForm Describe() => new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).")
     {
-        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
+        Check = static (context, form) => Check(context, form),
         WrittenParts = ["place", "value"],
         Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")]
     };
@@ -17,8 +17,6 @@ internal sealed class SetForm() : KernelForm("set!")
     public override Step Evaluate(EvalContext context, List list)
     {
         var (evaluator, env) = Reach(context);
-        Check(list, env);
-
         try
         {
             switch (Evaluator.WithColon(list[1], env))
@@ -68,13 +66,11 @@ internal sealed class SetForm() : KernelForm("set!")
         "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
 
     // There is a place and a value, and the place is written as one that can be set.
-    private static void Check(List list, Environment env)
+    private static void Check(EvalContext context, List list)
     {
-        if (list.Count != 3) throw Evaluator.BadForm(Usage, list, env);
-        var place = Evaluator.WithColon(list[1], env);
-        if (place is not (Symbol or List { IsEmpty: false, First: Symbol { Package: null } })
-            || place is List { First: Symbol head } && !DotNet.IsMemberName(head.Name))
-            throw NotAPlace(list);
+        if (list.Count != 3) throw context.BadForm(Usage, list);
+        // Any name can be set, and whatever else can be read as a member.
+        if (Evaluator.WithColon(list[1], context.WrittenIn) is not Symbol && !context.MayBeMemberPlace(list[1])) throw NotAPlace(list);
     }
 
     private static EvalException NotAPlace(List list) =>

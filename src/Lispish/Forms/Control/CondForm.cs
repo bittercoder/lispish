@@ -8,7 +8,7 @@ internal sealed class CondForm() : WaitingForm("cond")
 {
     protected override Evaluator.SpecialForm Describe() => new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.")
     {
-        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
+        Check = static (context, form) => Check(form, context.WrittenIn),
         Example = "(cond (> x 0) :more true :none)",
         Parts = [FormPart.Code("[test and result...]")],
         Arity = Evaluator.Arity.Unchecked,
@@ -17,8 +17,6 @@ internal sealed class CondForm() : WaitingForm("cond")
 
     public override Step Evaluate(EvalContext context, List form)
     {
-        var env = Reach(context).Item2;
-        Check(form, env);
         for (var clause = form.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
             if (Evaluator.IsTruthy(context.Eval(clause.First))) return context.Tail(clause.Rest.First);
         return context.Tail(NilValue.Instance);
@@ -26,7 +24,6 @@ internal sealed class CondForm() : WaitingForm("cond")
 
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
     {
-        Check(form, env);
         return Test(form.Rest, env, ref progress);
     }
 

@@ -9,7 +9,7 @@ internal sealed class ThrowForm() : KernelForm("throw")
 {
     protected override Evaluator.SpecialForm Describe() => new("(throw exception)", "Throws an exception.")
     {
-        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
+        Check = static (context, form) => Check(form, context.WrittenIn),
         Example = "(throw (new System.InvalidOperationException \"no stock\"))",
         WrittenParts = ["exception"],
         Parts = [P.Value("exception")]
@@ -18,8 +18,6 @@ internal sealed class ThrowForm() : KernelForm("throw")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        Check(form, env);
-
         var value = context.Eval(form[1]);
         var raised = value switch
         {

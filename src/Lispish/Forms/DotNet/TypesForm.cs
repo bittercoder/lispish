@@ -9,7 +9,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
 {
     protected override Evaluator.SpecialForm Describe() => new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.")
     {
-        CheckStatically = static (context, form) => Check(context, form),
+        Check = static (context, form) => Check(context, form),
         CheckNames = static form => Evaluator.CheckOptionNames(form.Rest.Rest, "types", "recursive"),
         Parts = [P.NameOrValue("namespace"), P.Value("[option...]")],
         Arity = new(1, int.MaxValue, "namespace")
@@ -17,8 +17,6 @@ internal sealed class TypesForm() : BuiltInForm("types")
 
     public override Step Evaluate(EvalContext context, List list)
     {
-        Check(context, list);
-
         var name = NamespaceNames.Argument(context, list[1], Usage);
         var options = context.ReadOptions(list.Rest.Rest, "types", "recursive");
         var recursive = options.Flags.Contains("recursive");
