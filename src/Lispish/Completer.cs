@@ -64,6 +64,7 @@ public sealed partial class Completer(Evaluator evaluator)
     /// <param name="all">Whether to offer every name when none has been started, as for a key that asks for them.</param>
     public Completions Complete(string text, int cursor, bool all = false)
     {
+        cursor = Math.Clamp(cursor, 0, text.Length);
         // Inside the braces of a template, what is written is code, so it is completed as code is.
         if (InTemplate(text, cursor) is { } code) return code.Length == 0 ? Completions.None : Complete(code, cursor, all);
 

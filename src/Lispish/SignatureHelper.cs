@@ -12,6 +12,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
 {
     public SignatureLine? At(string text, int cursor)
     {
+        cursor = Math.Clamp(cursor, 0, text.Length);
         // In the braces of a template, what is written is code.
         if (Completer.InTemplate(text, cursor) is { } code) return code.Length == 0 ? null : At(code, cursor);
 

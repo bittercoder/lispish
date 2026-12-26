@@ -145,6 +145,18 @@ public class ReplTests
         Assert.Equal("(frobnicate x) - Frobs x.", found.Detail(0));
     }
 
+    [Theory]
+    [InlineData(50)]
+    [InlineData(-1)]
+    public async Task Complete_TakesACursorOutsideTheTextAsItsNearestEnd(int cursor)
+    {
+        await Run("(defn frobnicate [x] x)");
+        var at = _session.Complete("(frob", Math.Clamp(cursor, 0, 5));
+        var found = _session.Complete("(frob", cursor);
+        Assert.Equal((at.Start, at.Items.Count), (found.Start, found.Items.Count));
+        Assert.Equal(_session.Signature("(frobnicate ", Math.Clamp(cursor, 0, 12))?.Label, _session.Signature("(frobnicate ", cursor)?.Label);
+    }
+
     [Fact]
     public async Task Complete_SaysWhatKindEachIs()
     {
