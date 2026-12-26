@@ -41,7 +41,7 @@ public class ReaderTests
     public void ReadsTrickyText(string text)
     {
         var lines = new LineMap(text);
-        Assert.Equal(Parser.ParseAll(text).Select(Shape), Reader.Read(text).Select(node => Shape(node, lines)));
+        Assert.Equal([Shape(Readers.CommonLisp.ReadOne(text))], Reader.Read(text).Select(node => Shape(node, lines)));
     }
 
     private static string Shape(SExprBase e)
