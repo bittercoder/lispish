@@ -21,8 +21,10 @@ internal static partial class DotNet
 
     private static bool IsFixed(Type type) => type.GetType() == RuntimeTypeType && !type.IsCollectible;
 
-    private static TypeProfile ProfileOf(Type type) => IsFixed(type)
-        ? TypeProfiles.GetOrAdd(type, static t => new TypeProfile(t))
+    // What is in the dictionary is fixed, and asking whether a type is costs more than finding it there.
+    private static TypeProfile ProfileOf(Type type) =>
+        TypeProfiles.TryGetValue(type, out var kept) ? kept
+        : IsFixed(type) ? TypeProfiles.GetOrAdd(type, static t => new TypeProfile(t))
         : new TypeProfile(type);
 
     /// <summary>The answers that are asked of a type again and again. A name's answer is found the first time.</summary>
@@ -125,6 +127,11 @@ internal static partial class DotNet
         // Shared, as reflection would otherwise copy them each time, so none of these may be changed.
         public ParameterInfo[] Parameters { get; } = method.GetParameters();
 
+        // The type that each parameter's argument is converted to, and whether it takes none.
+        public Type[] ValueTypes { get; } = method.GetParameters().Select(ValueType).ToArray();
+
+        public bool[] OutOnly { get; } = method.GetParameters().Select(IsOutOnly).ToArray();
+
         // The parameters that take an argument: all but the out-only ones.
         public ParameterInfo[] Inputs { get; } = method.GetParameters().Where(p => !IsOutOnly(p)).ToArray();
 
@@ -151,7 +158,8 @@ internal static partial class DotNet
     }
 
     private static MethodProfile ProfileOf(MethodBase method) =>
-        IsFixed(method.DeclaringType ?? typeof(object)) && !MayUnload(method)
+        MethodProfiles.TryGetValue(method, out var kept) ? kept
+        : IsFixed(method.DeclaringType ?? typeof(object)) && !MayUnload(method)
         ? MethodProfiles.GetOrAdd(method, static m => new MethodProfile(m))
         : new MethodProfile(method);
 

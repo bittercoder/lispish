@@ -7,6 +7,7 @@ namespace Lispish.Tests;
 
 // The same call site is run with one kind of argument and then another, so that nothing kept from the first call may
 // decide what a later one means.
+[Collection(RunsAloneCollection.Name)]
 public class DotNetRepeatedCallTests
 {
     private const string Calls = "Lispish.Tests.RepeatedCalls";

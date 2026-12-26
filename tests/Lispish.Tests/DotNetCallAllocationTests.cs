@@ -9,12 +9,12 @@ public class DotNetCallAllocationTests
 {
     [Theory]
     // The only method of its name.
-    [InlineData("(.Contains set n)", 1400)]
-    [InlineData("(System.Numerics.BigInteger:Divide n n)", 1456)]
+    [InlineData("(.Contains set n)", 616)]
+    [InlineData("(System.Numerics.BigInteger:Divide n n)", 672)]
     // Chosen among several.
-    [InlineData("(System.Math:Max n n)", 928)]
-    [InlineData("(.Append text s)", 752)]
-    [InlineData("(.ToString n)", 688)]
+    [InlineData("(System.Math:Max n n)", 816)]
+    [InlineData("(.Append text s)", 640)]
+    [InlineData("(.ToString n)", 576)]
     // A property.
     [InlineData("(.Length s)", 328)]
     public void CallingAMemberAgain(string code, int most)
