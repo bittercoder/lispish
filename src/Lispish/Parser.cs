@@ -198,7 +198,7 @@ public static partial class Parser
 
         public readonly TextPoint Point => new(_pos, _line, _column);
 
-        private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
+        private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry, dialect == Dialect.CommonLisp);
 
         public readonly ParseException Error(string message, ParseErrorKind kind = ParseErrorKind.Other) =>
             new(message, _line, _column) { Kind = kind };

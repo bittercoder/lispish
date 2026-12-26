@@ -468,6 +468,10 @@ public readonly record struct SourcePosition
     private const int PageShift = 29;
     private const int MaxLine = (1 << PageShift) - 1;
     private const int MaxFiles = 1 << (FileBits + 31 - PageShift);
+    private const int PageMask = (MaxFiles - 1) >> FileBits;
+
+    // The line's top bit, which neither a file's number nor an entry's reaches.
+    private const int CommonLispBit = int.MinValue;
 
     // Text in no file, such as a REPL entry, has this as the low bits, and its number above the line in place of those.
     private const int EntryFile = (1 << FileBits) - 1;
@@ -497,15 +501,21 @@ public readonly record struct SourcePosition
         _columnAndFile = Math.Min(column, (1 << ColumnBits) - 1) | low << ColumnBits;
     }
 
+    private SourcePosition(int line, int columnAndFile, bool commonLisp)
+    {
+        _line = commonLisp ? line | CommonLispBit : line & ~CommonLispBit;
+        _columnAndFile = columnAndFile;
+    }
+
     private int LowFile => _columnAndFile >>> ColumnBits;
-    private int FileId => LowFile == EntryFile ? EntryFile : LowFile | _line >>> PageShift << FileBits;
+    private int FileId => LowFile == EntryFile ? EntryFile : LowFile | (_line >>> PageShift & PageMask) << FileBits;
     private bool InAssembly => FileId is >= EmbeddedFrom and < EntryFile;
 
     public int Line => LowFile == EntryFile ? _line & ((1 << LineBits) - 1) : _line & MaxLine;
     public int Column => _columnAndFile & ((1 << ColumnBits) - 1);
 
     /// <summary>The number of the text in no file that this is in, or 0.</summary>
-    internal int Entry => FileId == EntryFile ? _line >>> LineBits : 0;
+    internal int Entry => FileId == EntryFile ? (_line >>> LineBits) & MaxEntry : 0;
 
     /// <summary>The file the code was read from, if it was read from one.</summary>
     public string? File => InAssembly ? null : FileSource?.Name;
@@ -534,10 +544,27 @@ public readonly record struct SourcePosition
     /// A position in a file that <see cref="Intern"/> numbered, or in an entry of the source store. A line too
     /// far down an entry to be recorded with its number is left without it.
     /// </summary>
-    internal static SourcePosition At(int line, int column, int file, int entry) =>
-        entry > 0 && line < 1 << LineBits
-            ? new(entry << LineBits | line, column, EntryFile)
-            : new(line, column, file);
+    internal static SourcePosition At(int line, int column, int file, int entry, bool commonLisp = false)
+    {
+        var at = entry > 0 && line < 1 << LineBits
+            ? new SourcePosition(entry << LineBits | line, column, EntryFile)
+            : new SourcePosition(line, column, file);
+        return commonLisp ? new(at._line, at._columnAndFile, commonLisp) : at;
+    }
+
+    /// <summary>Whether the Common Lisp reader read what is here.</summary>
+    internal bool IsCommonLisp => (_line & CommonLispBit) != 0;
+
+    /// <summary>This place, for code that was written where <paramref name="written"/> is.</summary>
+    internal SourcePosition ForCodeWrittenAt(SourcePosition written) =>
+        new(_line, _columnAndFile, written.IsCommonLisp);
+
+    /// <summary>Whether two positions are the same place, whichever reader read what is there.</summary>
+    public bool Equals(SourcePosition other) =>
+        (_line & ~CommonLispBit) == (other._line & ~CommonLispBit) && _columnAndFile == other._columnAndFile;
+
+    /// <summary>A hash of the place.</summary>
+    public override int GetHashCode() => HashCode.Combine(_line & ~CommonLispBit, _columnAndFile);
 
     /// <summary>Makes a file's text known to positions once, for every node in it to use.</summary>
     /// <returns>Its number, or 0 when there is no room for another file, so that its positions have no file.</returns>
@@ -604,10 +631,11 @@ public readonly record struct SourcePosition
 
     /// <summary>Another place in the same source.</summary>
     internal SourcePosition Moved(int line, int column) =>
-        new(FileId == EntryFile ? line | Entry << LineBits : line, column, FileId);
+        new SourcePosition(FileId == EntryFile ? line | Entry << LineBits : line, column, FileId)
+            .ForCodeWrittenAt(this);
 
     /// <summary>The same place, in a file that <see cref="Intern"/> gave a number.</summary>
-    internal SourcePosition In(int file) => new(Line, Column, file);
+    internal SourcePosition In(int file) => new SourcePosition(Line, Column, file).ForCodeWrittenAt(this);
 
     /// <summary>Whether this is a place in the program written, as errors show it. Code that ships in the assembly is not.</summary>
     public bool IsKnown => Line > 0 && !InAssembly;
