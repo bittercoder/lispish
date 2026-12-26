@@ -1,9 +1,5 @@
 namespace Lispish.Rewrite;
 
-/// <summary>
-/// Moves continuation lines that were aligned with something the edits move, and places the line breaks that the edits
-/// put in.
-/// </summary>
 internal sealed class Indentation
 {
     private readonly string _code;

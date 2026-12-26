@@ -7,7 +7,6 @@ internal sealed class ReadException(string message, int offset) : Exception(mess
     public int Offset => offset;
 }
 
-/// <summary>Reads the syntax before 0.4.0, keeping where each thing starts and ends.</summary>
 internal sealed class Reader
 {
     private readonly string _text;
@@ -21,7 +20,7 @@ internal sealed class Reader
 
     public static IReadOnlyList<Node> Read(string text) => Read(text, out _);
 
-    /// <param name="partial">Whether the text may stop part way through lists and a string.</param>
+    // partial: the text may stop part way through lists and a string.
     public static IReadOnlyList<Node> Read(string text, out IReadOnlyList<Span> comments, bool partial = false)
     {
         var reader = new Reader(text) { _partial = partial };

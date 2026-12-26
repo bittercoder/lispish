@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace Lispish.Rewrite;
 
-/// <summary>Rewrites the code blocks of a page, and reports the code spans that have the old syntax.</summary>
 internal static partial class MarkdownFile
 {
     private sealed record Line(int Start, int End, int Next);

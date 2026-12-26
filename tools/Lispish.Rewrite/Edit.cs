@@ -4,14 +4,13 @@ namespace Lispish.Rewrite;
 
 internal enum Category { Defs, Params, Bindings, Vectors, Unquote, Chars, Indent }
 
-/// <summary>Part of what an edit puts in: new text, text that is moved from elsewhere, or a line break.</summary>
 internal abstract record Piece;
 
 internal sealed record Insert(string Text) : Piece;
 
 internal sealed record Move(int Start, int End) : Piece;
 
-/// <summary>A line break, indented two past where the anchor ends up. <see cref="Indentation"/> places it.</summary>
+// A line break, indented two past where the anchor ends up. Indentation places it.
 internal sealed record NewLine(int Anchor) : Piece;
 
 internal sealed record Edit(int Start, int End, Category Category, IReadOnlyList<Piece> Pieces)

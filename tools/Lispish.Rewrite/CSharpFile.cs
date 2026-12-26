@@ -6,7 +6,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Lispish.Rewrite;
 
-/// <summary>Rewrites the string literals of a C# file that hold Lispish.</summary>
 internal static partial class CSharpFile
 {
     public static FileRewrite Rewrite(string source, Options? options = null, bool commonLisp = false)

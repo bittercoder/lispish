@@ -2,7 +2,6 @@ using System.Text;
 
 namespace Lispish.Rewrite;
 
-/// <summary>Lispish inside another file: its text, and where each character of it is written there.</summary>
 internal sealed class Embedded
 {
     private readonly StringBuilder _code = new();
@@ -22,7 +21,7 @@ internal sealed class Embedded
         _end = end;
     }
 
-    /// <summary>Text computed by the host, which stands as a name and is not to be edited.</summary>
+    // Stands as a name, which no edit may split.
     public void AddHole(int start, int end)
     {
         var name = $"__hole{_holes.Count}";
@@ -30,10 +29,6 @@ internal sealed class Embedded
         foreach (var c in name) Add(c, start, end);
     }
 
-    /// <summary>
-    /// Rewrites the code, adding the edits and notes to those of the host file. Returns false, adding no edits, if the
-    /// code cannot be read or an edit would fall inside a hole.
-    /// </summary>
     public bool Rewrite(Options options, bool commonLisp, List<Edit> edits, List<Note> notes,
         Func<Rewritten, bool>? accept = null, bool partial = false)
     {

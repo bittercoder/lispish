@@ -1,6 +1,5 @@
 namespace Lispish.Rewrite;
 
-/// <summary>What is written at a position of a form.</summary>
 internal enum Slot
 {
     Code,
@@ -8,43 +7,34 @@ internal enum Slot
     MacroParameters,
     Fields,
 
-    /// <summary>A list of names and values, such as that of let.</summary>
     Bindings,
 
-    /// <summary>A member of a class or interface.</summary>
     Member,
 
-    /// <summary>(name (parameter...) more...), as in defprotocol and extend.</summary>
     Method,
 
-    /// <summary>A case of a union, or its (:members member...).</summary>
     UnionPart,
 
     ServerClause,
     Endpoint,
     SelectClause,
 
-    /// <summary>Patterns and results in turn, each pattern with an optional :when guard.</summary>
+    // Patterns and results in turn, each pattern with an optional :when guard.
     MatchClauses,
 
-    /// <summary>Values that are not evaluated and results in turn.</summary>
+    // Values that are not evaluated and results in turn.
     CaseClauses,
 
     Shape,
 }
 
-/// <summary>
-/// A form that is rewritten. <see cref="Slot"/> is at the argument <see cref="At"/>, and at every one after it if
-/// <see cref="Repeats"/>. An <see cref="At"/> below zero counts from the end.
-/// </summary>
+// Slot is at the argument At, and at every one after it if Repeats. An At below zero counts from the end.
 internal sealed record FormRule(Slot Slot, int At, bool Repeats = false, string? NewName = null);
 
 internal static class Forms
 {
-    /// <summary>
-    /// Where each form binds names. define, define-async and => are rewritten on their own; forms that are not here are
-    /// code all through.
-    /// </summary>
+    // Where each form binds names. define, define-async and => are rewritten on their own; forms that are not here are
+    // code all through.
     public static readonly IReadOnlyDictionary<string, FormRule> Table = new Dictionary<string, FormRule>
     {
         ["lambda"] = new(Slot.Parameters, 1, NewName: "fn"),

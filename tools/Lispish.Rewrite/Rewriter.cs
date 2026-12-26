@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace Lispish.Rewrite;
 
-/// <summary>A place that the tool could not be sure of.</summary>
 internal sealed record Note(int Offset, string Message);
 
 internal sealed record Rewritten(string Text, IReadOnlyList<Edit> Edits, IReadOnlyList<Note> Notes);
