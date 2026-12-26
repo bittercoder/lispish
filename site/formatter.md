@@ -86,6 +86,25 @@ such as the bindings of a `let`, lines up under its first item.
 ;=> 10
 ```
 
+Vectors, maps and sets line up under their first item too. With a width, a map breaks between one entry and the next:
+
+```lisp
+(print (format-code "(def user {:name \"Ada\" :born 1815})" :width 24))
+;out> (def user
+;out>   {:name "Ada"
+;out>    :born 1815})
+```
+
+A docstring or parameters that you put on the line after a `defn`'s name are indented by two, like the body:
+
+```lisp
+(print (format-code "(defn area\n\"Of a circle.\"\n[r]\n(* 3 r r))"))
+;out> (defn area
+;out>   "Of a circle."
+;out>   [r]
+;out>   (* 3 r r))
+```
+
 A macro defined in the same file with a `& body` parameter is treated as having a body. So is any name that starts
 with `def` or `with-`. Other macros from other files are laid out as calls.
 

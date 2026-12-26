@@ -11,6 +11,14 @@
   `]` other than as an array type's `[]`, unless the file requires `lispish.common-lisp`.
 - A top-level `(require lispish.common-lisp ...)` changes how the rest of the file is read: `~` and `@` are ordinary
   characters. In the REPL and the playground, this lasts for later entries too.
+- The formatter, Parinfer, completion, signature help, highlighting, the language server and the VS Code grammar
+  understand the new syntax. The language server indents new lines and formats on a closing bracket in vectors and maps
+  too.
+
+### Changed
+
+- The formatter takes `{` and `}` for brackets, so `{ :a 1 }` is formatted as `{:a 1}`.
+- The debugger reads expressions and breakpoint conditions with the reader of the file it's stopped in.
 
 ### Fixed
 

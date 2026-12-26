@@ -10,7 +10,7 @@ indent the code and it writes the closing brackets.
 ```
 
 Lispish runs a port of the [Parinfer library](https://github.com/parinfer/parinfer.js). It knows the brackets `(`,
-`{`, `#{` and `#(`, `;` comments, `#| |#` block comments and `#\x` characters. The page, the terminal and the
+`[`, `{`, `#{` and `#(`, `;` comments, `#| |#` block comments, and characters such as `\(` or `#\(`. The page, the terminal and the
 functions below all use the same code.
 
 ## The modes
