@@ -51,7 +51,8 @@ public class DuckErrorCaseTests
     }
 
 #if NET11_0_OR_GREATER
-    [Fact]
+    [Fact(Skip = RaiseSites.NeedsExactLines,
+        SkipUnless = nameof(RaiseSites.LinesAreExact), SkipType = typeof(RaiseSites))]
     public void Every_raise_site_that_needs_DuckDB_is_reached_by_a_case()
     {
         var hits = ErrorCase.All().SelectMany(c => ErrorCaseRunner.Run(c).Hits).Distinct().ToList();
