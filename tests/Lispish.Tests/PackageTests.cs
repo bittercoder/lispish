@@ -86,6 +86,8 @@ public sealed class Feed : IDisposable
 
     private void Build(string project, string id, string version, string references, string properties)
     {
+        // One at a time: tests run side by side, and a restore reads what another may be writing into the feed.
+        using var packing = _packing.EnterScope();
         var file = _folder.Write($"{project}/{id}.csproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
