@@ -201,7 +201,10 @@ public sealed class CrashTests
     [Fact]
     public void Nested_code_on_a_thread_with_little_stack_is_an_error()
     {
-        var code = Parser.Parse(string.Concat(Enumerable.Repeat("(+ 1 ", 900)) + "1" + new string(')', 900));
+        // Built, not parsed: the parser stops at 1000 levels, which an optimized build can evaluate in this stack.
+        var add = (List)Parser.Parse("(+ 1 1)");
+        var code = add[1];
+        for (var i = 0; i < 100_000; i++) code = new List(add[0], add[1], code);
         Exception? thrown = null;
         var thread = new Thread(() =>
         {
