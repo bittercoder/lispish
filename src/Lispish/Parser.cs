@@ -35,7 +35,8 @@ public class ParseException(string message, int line, int column)
 /// <item>symbols <c>foo</c>, <c>+</c> (case-sensitive), package-qualified <c>pkg:name</c> and <c>pkg::name</c></item>
 /// <item>lists <c>(a b)</c> and vectors <c>[a b]</c> or <c>#(a b)</c></item>
 /// <item>quoting <c>'x</c>, <c>`x</c>, <c>,x</c>, <c>,@x</c>, which read as <c>(quote x)</c>, <c>(quasiquote x)</c>,
-/// <c>(unquote x)</c> and <c>(unquote-splicing x)</c></item>
+/// <c>(unquote x)</c> and <c>(unquote-splicing x)</c>; <c>~x</c> and <c>~@x</c> are the same, and <c>@x</c> reads
+/// as <c>(deref x)</c></item>
 /// <item><c>;</c> line comments and nestable <c>#| ... |#</c> block comments</item>
 /// <item>string escapes <c>\\ \" \n \r \t</c>, <c>\uXXXX</c> (a UTF-16 unit) and <c>\u{X...}</c> (a code point)</item>
 /// </list>
@@ -267,31 +268,28 @@ public static partial class Parser
             SkipTo(i);
         }
 
-        // 'x  `x  ,x  ,@x  become (quote x), (quasiquote x), (unquote x), (unquote-splicing x).
+        // 'x  `x  ,x  ,@x  ~x  ~@x  @x become (quote x), (quasiquote x), (unquote x), (unquote-splicing x) and (deref x).
         private SExprBase ReadQuoted()
         {
             var (line, column) = (_line, _column);
-            string head;
-            switch (_text[_pos])
+            var splicing = _text[_pos] is ',' or '~' && _pos + 1 < _text.Length && _text[_pos + 1] == '@';
+            var head = _text[_pos] switch
             {
-                case '\'':
-                    head = "quote";
-                    SkipTo(_pos + 1);
-                    break;
-                case '`':
-                    head = "quasiquote";
-                    SkipTo(_pos + 1);
-                    break;
-                default:
-                    var splicing = _pos + 1 < _text.Length && _text[_pos + 1] == '@';
-                    head = splicing ? "unquote-splicing" : "unquote";
-                    SkipTo(_pos + (splicing ? 2 : 1));
-                    break;
-            }
+                '\'' => "quote",
+                '`' => "quasiquote",
+                '@' => "deref",
+                _ => splicing ? "unquote-splicing" : "unquote"
+            };
+            var written = _text.Slice(_pos, splicing ? 2 : 1);
+            SkipTo(_pos + written.Length);
 
             SkipTrivia();
-            if (AtEnd || _text[_pos] == ')')
-                throw new ParseException($"Expected an expression after '{head}' prefix", line, column);
+            if (AtEnd || _text[_pos] is ')' or ']' or '}')
+            {
+                var what = written is "~" or "~@" or "@" ? written.ToString() : $"'{head}' prefix";
+                throw new ParseException($"Expected an expression after {what}", line, column);
+            }
+
             Enter();
             var inner = ReadExpr();
             _nesting--;
@@ -331,7 +329,7 @@ public static partial class Parser
                 case ']': throw Error("Unexpected ']'");
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
-                case '\'' or '`' or ',': return ReadQuoted();
+                case '\'' or '`' or ',' or '~' or '@': return ReadQuoted();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
