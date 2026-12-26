@@ -154,7 +154,7 @@ public sealed partial class Evaluator
                 return CompileLet(list, env, locals, summary);
             case "do" when list.Count == 2:
                 return Inner(list[1]);
-            case "lambda" or "async-lambda" or "quasiquote":
+            case "lambda" or "async-lambda" or "fn" or "fn-async" or "quasiquote":
                 return Opaque(list, env, locals);
             case "new" or "cast" or "as" when list.Count >= 3:
                 return ThroughFunction(list, 2, false, env, locals, summary);
@@ -212,9 +212,9 @@ public sealed partial class Evaluator
 
     private SExprBase CompileLet(List list, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
-        const string Shape = "Write it such as (let (total (* :units :price)) (> total 10)).";
-        if (list.Count < 3 || list[1] is not List bindings || bindings.Count % 2 != 0)
-            throw Wrong("let expects (let (name value...) body...)", list.Position, "Bad let", "not a let with names and a body",
+        const string Shape = "Write it such as (let [total (* :units :price)] (> total 10)).";
+        if (list.Count < 3 || BindingList.Of(list[1]) is not { } bindings || bindings.Count % 2 != 0)
+            throw Wrong("let expects (let [name value...] body...)", list.Position, "Bad let", "not a let with names and a body",
                 Shape);
         if (list.Count != 3)
             throw Wrong("A let in a column expression has one expression for its body", list[3].Position, "Bad let",
@@ -368,7 +368,7 @@ public sealed partial class Evaluator
         {
             case "quote":
                 return false;
-            case "lambda" or "async-lambda" or "quasiquote":
+            case "lambda" or "async-lambda" or "fn" or "fn-async" or "quasiquote":
                 return locals.Any(name => Mentions(list, name));
             case "col":
                 return true;

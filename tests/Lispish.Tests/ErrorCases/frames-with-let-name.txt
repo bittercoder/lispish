@@ -6,4 +6,4 @@ error: Bad let
 
 let: expected a name to bind, but was given 1
 
-Write it such as (let (total (* :units :price)) (> total 10)).
+Write it such as (let [total (* :units :price)] (> total 10)).

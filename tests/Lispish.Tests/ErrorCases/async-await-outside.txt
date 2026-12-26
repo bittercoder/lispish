@@ -4,9 +4,9 @@ error: Not in an async function
 1 │ (define (f) (await (delay-async 1)))
   │             ^^^^^^^^^^^^^^^^^^^^^^^ this waits, and the function around it cannot
 
-await, <!, >! and what uses them work in the body of define-async or async-lambda, and not in a function or lazy-seq written inside one.
+await, <!, >! and what uses them work in the body of defn-async or fn-async, and not in a function or lazy-seq written inside one.
 
-Define the function that waits with define-async, as in (define-async (f) ...), and await its result.
+Define the function that waits with defn-async, as in (defn-async f [] ...), and await its result.
 
 Called from:
 

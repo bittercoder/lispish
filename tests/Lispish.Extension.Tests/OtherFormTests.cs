@@ -40,6 +40,11 @@ public class OtherFormTests
     [InlineData("(def-twice width 21) (for-range [i 0 2 ] (then [i width]))", "#(2 42)")]
     public void ABindingListMayBeAVector(string source, string result) => Assert.Equal(result, Run(source));
 
+    [Fact]
+    public void AnAsyncFunctionMayAwaitInsideABindingVector() => Assert.Equal(
+        "1",
+        Run("(defn-async f [] (with-all [x (await (System.Threading.Tasks.Task:FromResult 1))] x)) (.Result (f))"));
+
     // What the docs say of editing help, through the public surface alone.
     [Fact]
     public void TheEvaluatorsOwnFormatterIndentsTheBody() => Assert.Equal(

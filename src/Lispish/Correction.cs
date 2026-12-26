@@ -105,9 +105,12 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
     private static bool IsDefinition(SExprBase form) =>
         form is List { IsEmpty: false, First: Symbol { Package: null } head } list && head.Name switch
         {
-            "defun" or "defmacro" or "define-macro" => true,
-            "define" or "define-async" => list.Count > 2 && (list[1] is List
-                || list[list.Count - 1] is List { IsEmpty: false, First: Symbol { Name: "lambda" or "async-lambda" or "=>" } }),
+            "defun" or "defn" or "defn-async" or "defmacro" or "define-macro" => true,
+            "define" or "define-async" or "def" => list.Count > 2 && (list[1] is List
+                || list[list.Count - 1] is List
+                {
+                    IsEmpty: false, First: Symbol { Name: "lambda" or "fn" or "async-lambda" or "fn-async" or "=>" }
+                }),
             _ => false
         };
 }

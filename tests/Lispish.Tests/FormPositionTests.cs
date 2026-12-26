@@ -74,10 +74,10 @@ public partial class FormPositionTests
         { "(unquote-splicing «2»)", "await is not supported inside unquote-splicing yet" },
         { "(defclass C (:attributes (System.Obsolete «\"x\"»)))", "await is not supported inside defclass yet" },
         { "(definterface I (:attributes (System.Obsolete «\"x\"»)))", "await is not supported inside definterface yet" },
-        { "(count (lazy-seq «(list 1)»))", "await can only be used in the body of define-async" },
-        { "((lambda () «1»))", "await can only be used in the body of define-async" },
-        { "((lambda (&optional (a «1»)) a))", "await can only be used in the body of define-async" },
-        { "(defgeneric g (v)) (defmethod g (v) «1») (g 1)", "await can only be used in the body of define-async" },
+        { "(count (lazy-seq «(list 1)»))", "await can only be used in the body of defn-async" },
+        { "((lambda () «1»))", "await can only be used in the body of defn-async" },
+        { "((lambda (&optional (a «1»)) a))", "await can only be used in the body of defn-async" },
+        { "(defgeneric g (v)) (defmethod g (v) «1») (g 1)", "await can only be used in the body of defn-async" },
     };
 
     // Positions that are code, but where no await is of interest, so only a macro call is tried.

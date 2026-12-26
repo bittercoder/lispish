@@ -11,7 +11,7 @@ public sealed class NewSyntaxCheckTests : IDisposable
     [Theory]
     [InlineData("(def total 1) (+ total 1)")]
     [InlineData("(defn f [a] (+ (g a) 1)) (defn g \"doc\" [a] a) (f 1)")]
-    [InlineData("(defn f [a &optional (b a) &key (c b)] (list a b c)) (f 1)")]
+    [InlineData("(defn f [a &optional (b a) &key (c b)] (list a b c)) (f 1 2 3)")]
     [InlineData("(defn f [] (def y 1) (defn g [] (+ y (h))) (defn h [] 1) (g)) (f)")]
     [InlineData("(defn-async f [ms] (await (delay-async ms))) (.Result (f 1))")]
     [InlineData("(map (fn [a] a) (list 1))")]

@@ -306,8 +306,8 @@ public sealed partial class Evaluator
                 Hint = descriptor.Native is not null
                     ? $"{name} decides when this runs, and how often, so it cannot wait here. If the result is the same "
                       + $"each time, await it before the {name} and use its name. If not, write the loop or the choice "
-                      + "as a define-async function of your own."
-                    : $"Await it before the {name}, and use the name of the result: (let (result (await ...)) ...)."
+                      + "as a defn-async function of your own."
+                    : $"Await it before the {name}, and use the name of the result: (let [result (await ...)] ...)."
             }
         };
 
@@ -315,7 +315,7 @@ public sealed partial class Evaluator
         {
             if (code.Position == at) return true;
             foreach (var item in code)
-                if (item is List list && IsWrittenIn(list, at))
+                if (BindingList.Of(item) is { } list && IsWrittenIn(list, at))
                     return true;
             return false;
         }
@@ -387,14 +387,17 @@ public sealed partial class Evaluator
 
     // What evaluates to itself is left, as a keyword that says what follows it must be.
     private static bool MayBeResolved(SExprBase item, FormPart part) =>
-        (item is Symbol or List || IsLiteral(item))
-        && (part.Parts is not null && item is List { IsEmpty: false }
+        (item is Symbol or List || item is VectorValue && part.IsBindingList || IsLiteral(item))
+        && (GroupOf(item, part) is { IsEmpty: false }
             || part.Special switch
             {
                 PartSpecial.NameOrValue => item is List,
                 PartSpecial.Place => IsMemberPlace(item),
                 _ => part.Role == PartRole.Value
             });
+
+    private static List? GroupOf(SExprBase item, FormPart part) =>
+        part.Parts is null ? null : part.IsBindingList ? BindingList.Of(item) : item as List;
 
     // (.Member object), where it is what is written to.
     private static bool IsMemberPlace(SExprBase item) =>
@@ -403,7 +406,7 @@ public sealed partial class Evaluator
     // The code to put in place of an item that MayBeResolved.
     private ValueTask<SExprBase> ResolveAsync(SExprBase item, FormPart part, SourcePosition at, Environment env)
     {
-        if (part.Parts is not null && item is List group)
+        if (GroupOf(item, part) is { } group)
         {
             var (matcher, from) = PartMatcher.ForGroup(part);
             return ResolveValuesAsync(group, matcher, from, env, at);
@@ -797,7 +800,8 @@ public sealed partial class Evaluator
     // What is bound for the code that follows an item of a body, which may have defined a name.
     private ImmutableHashSet<string>? HidingAfter(SExprBase item, ImmutableHashSet<string>? bound) =>
         item is List { Count: >= 2, First: Symbol head } definition
-        && (Is(head, "define") || Is(head, "define-async") || Is(head, "defmacro"))
+        && (Is(head, "define") || Is(head, "define-async") || Is(head, "def") || Is(head, "defn")
+            || Is(head, "defn-async") || Is(head, "defmacro"))
             ? Hiding(bound, definition[1] is List { IsEmpty: false } function ? function.First : definition[1])
             : bound;
 

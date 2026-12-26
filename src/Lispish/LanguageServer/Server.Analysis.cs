@@ -21,7 +21,7 @@ internal sealed partial class Server
     // A macro with a body belongs here, or nothing wrong in the body is reported. SymbolResolver says what it binds.
     private static readonly HashSet<string> UnderstoodMacros =
     [
-        "when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "if-let", "when-let", "doseq",
+        "when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "defn-async", "if-let", "when-let", "doseq",
         "while", "go", "<!", ">!", "delay-async", "doseq-chan", "select", "receive", "defserver", "match", "defpattern",
         "check-arg", "flow", "pipeline", "defstage",
         // The web host's, which are described as macros once it has been used.
@@ -207,7 +207,23 @@ internal sealed partial class Server
         return _crossFile.OriginOf(file, replacement)?.File.Uri == from.Uri ? replacement : null;
     }
 
-    // A statement of an async body that calls a function defined here with define-async gives a task. As the last it is
+    // The parameters of an async function written here, and what it runs.
+    private static (HashSet<string> Parameters, IEnumerable<Node> Body)? AsyncBody(string text, Node node)
+    {
+        if (node.Children is not [{ Kind: NodeKind.Atom } head, ..]) return null;
+        var (parameters, skip) = text[head.Start..head.End] switch
+        {
+            "async-lambda" or "fn-async" => (TextDefinition.FunctionParameters(text, node), 0),
+            "define-async" or "defn-async" => TextDefinition.Of(text, node) is { } found ? (found.Parameters, found.Skip) : default,
+            _ => default
+        };
+        if (parameters is null) return null;
+
+        return (parameters.Children.Skip(skip).Select(c => text[c.Start..c.End]).ToHashSet(),
+            node.Children.SkipWhile(child => child != parameters && !(skip == 0 && child.Start == parameters.Start)).Skip(1));
+    }
+
+    // A statement of an async body that calls a function defined here with defn-async gives a task. As the last it is
     // what the body returns, and as any other it is dropped; either way nothing waits for it, which is seldom meant.
     // Only calls of what the file defines are known, and only the statements themselves are looked at.
     private static void UnawaitedTasks(string text, Syntax syntax, List<TextRange> opaque, Report add)
@@ -217,8 +233,9 @@ internal sealed partial class Server
         {
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
-                if (node.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } name, ..] }, ..]
-                    && text[head.Start..head.End] == "define-async")
+                if (node.Children is [{ Kind: NodeKind.Atom } head, ..]
+                    && text[head.Start..head.End] is "define-async" or "defn-async"
+                    && TextDefinition.Of(text, node) is { Name: var name })
                     asyncNames.Add(text[name.Start..name.End]);
                 Collect(node.Children);
             }
@@ -229,12 +246,8 @@ internal sealed partial class Server
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
                 if (opaque.Any(o => o.Start == node.Start)) continue;
-                if (node.Children is [{ Kind: NodeKind.Atom } head, var parameters, .. var body]
-                    && text[head.Start..head.End] is var kind && (kind == "async-lambda" || kind == "define-async")
-                    && parameters.Kind == NodeKind.List)
+                if (AsyncBody(text, node) is var (names, body))
                 {
-                    // A define-async names the function first, so its own name is not a parameter.
-                    var names = parameters.Children.Skip(kind == "define-async" ? 1 : 0).Select(c => text[c.Start..c.End]).ToHashSet();
                     foreach (var statement in body)
                     {
                         if (statement is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } callee, ..] }
@@ -502,7 +515,7 @@ internal sealed partial class Server
             if (resolver.Resolve(use.Range.Start)?.Declaration is not { } declaration) return null;
             var inner = syntaxOf[file.Uri].ListAround(declaration.Range.Start + 1);
             var form = inner?.Children.FirstOrDefault()?.Start == declaration.Range.Start ? inner.Parent : inner;
-            if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] != "define"
+            if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] is not ("define" or "def" or "defn")
                 || form.Children[1].Start != (inner == form ? declaration.Range.Start : inner!.Start))
                 return null;
             parameters = ParametersOfForm(text, form, use.Name)?.Parameters;
@@ -516,7 +529,8 @@ internal sealed partial class Server
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
-            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "defgeneric" or "defrecord" or "defmacro") || d is { Form: "define", SymbolKind: not 12 })) return null;
+            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "def" or "defn" or "defn-async" or "defgeneric" or "defrecord" or "defmacro")
+                    || d is { Form: "define" or "def", SymbolKind: not 12 })) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
             var found = new List<List<string>>();
             foreach (var definition in named)
@@ -542,7 +556,7 @@ internal sealed partial class Server
     {
         if (file.ModuleName is null) return;
         bool Used(string name) => resolver.Globals(name).Any(o => !o.IsDeclaration);
-        foreach (var definition in file.Definitions.Where(d => d.Form is "define" or "defmacro" or "defrecord"
+        foreach (var definition in file.Definitions.Where(d => d.Form is "define" or "def" or "defn" or "defn-async" or "defmacro" or "defrecord"
                      && !d.Name.StartsWith('_') && d.Name != "main" && !file.ExportList.Contains(d.Name)))
         {
             if (file.Definitions.Count(d => d.Name == definition.Name) != 1 || Used(definition.Name)) continue;

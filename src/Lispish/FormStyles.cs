@@ -59,7 +59,7 @@ internal readonly record struct FormStyle(string? Head, int? Body, Context Conte
             switch (Head)
             {
                 case "if-let" or "when-let": return Context.Pairs;
-                case "define-async" or "doseq" or "dotimes" or "=>": return Context.Binding;
+                case "define-async" or "doseq" or "dotimes" or "=>" or "fn" or "fn-async": return Context.Binding;
             }
 
         // A list of names, or of names and values, is told by the part.
@@ -83,7 +83,7 @@ internal sealed class FormStyles
     // say it of themselves.
     private static readonly Dictionary<string, int> Bodies = new()
     {
-        ["define-async"] = 1, ["=>"] = 1, ["if-let"] = 1, ["when-let"] = 1, ["when"] = 1,
+        ["define-async"] = 1, ["=>"] = 1, ["fn"] = 1, ["fn-async"] = 1, ["defn"] = 2, ["defn-async"] = 2, ["if-let"] = 1, ["when-let"] = 1, ["when"] = 1,
         ["unless"] = 1, ["doseq"] = 1, ["dotimes"] = 1, ["case"] = 1, ["match"] = 1, ["defunion"] = 1,
         ["defserver"] = 1, ["flow"] = 1, ["pipeline"] = 1, ["method"] = 3, ["static"] = 3, ["constructor"] = 1,
         ["extend-type"] = 1, ["defendpoints"] = 1, ["receive"] = 0, ["after"] = 1, [":implements"] = 1,

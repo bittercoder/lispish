@@ -9,7 +9,7 @@ internal sealed partial class Server
     [
         "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
         "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
-        "quasiquote", "lambda", "async-lambda"
+        "quasiquote", "lambda", "async-lambda", "fn", "fn-async", "defn", "defn-async"
     ];
 
     // Forms whose insides are data, or are not run as they are written.
@@ -27,9 +27,15 @@ internal sealed partial class Server
         {
             if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
             {
-                if (word is "lambda" or "async-lambda")
+                if (word is "lambda" or "async-lambda" or "fn" or "fn-async")
                 {
                     if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
+                }
+                else if (word is "defn" or "defn-async")
+                {
+                    // Only the parameters are no call.
+                    if (TextDefinition.Of(text, node) is { Parameters: var parameters })
+                        yield return new TextRange(parameters.Start, parameters.End);
                 }
                 else
                 {
@@ -83,7 +89,7 @@ internal sealed partial class Server
             foreach (var item in items)
             {
                 var part = matcher.Next(item);
-                if (part.Parts is not null && item is List group)
+                if (part.Parts is not null && (part.IsBindingList ? BindingList.Of(item) : item as List) is { } group)
                 {
                     var (inner, from) = PartMatcher.ForGroup(part);
                     Parts(group.Skip(from), inner, cannotWait);
@@ -149,7 +155,7 @@ internal sealed partial class Server
                 if (NotRun.Contains(name) || IsUserMacro(file, written!)) return;
                 if (name == "await" && cannotWait)
                     add(RangeOf(list),
-                        "await can only be used in the body of define-async or async-lambda, not in a function written inside it",
+                        "await can only be used in the body of defn-async or fn-async, not in a function written inside it",
                         Warning, "bad-form");
 
                 if (!defined.Contains(written!) && Evaluator.ShapeError(list, defined) is { } error)
@@ -163,9 +169,9 @@ internal sealed partial class Server
             var own = written is not null && !Evaluator.IsReserved(written) && defined.Contains(written);
             var inside = (own ? null : name) switch
             {
-                "lambda" or "lazy-seq" => true,
+                "lambda" or "fn" or "defn" or "lazy-seq" => true,
                 "define" when list.Count >= 2 && list[1] is List => true,
-                "define-async" or "async-lambda" or "go" or "go-loop" => false,
+                "define-async" or "defn-async" or "async-lambda" or "fn-async" or "go" or "go-loop" => false,
                 _ => cannotWait
             };
             // The steps of a threading macro are written without what is threaded into them, so their shapes are not

@@ -180,7 +180,7 @@ public partial class AsyncTests
     }
 
     private const string Outside =
-        "await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it";
+        "await can only be used in the body of defn-async or fn-async, not in a function or lazy-seq written inside it";
 
     [Theory]
     [InlineData("(define (f) (await (A:Done))) (f)")]

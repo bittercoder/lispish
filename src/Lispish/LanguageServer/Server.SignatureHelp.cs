@@ -145,25 +145,12 @@ internal sealed partial class Server
         return form is null ? null : ParametersOfForm(text, form, definition.Name);
     }
 
-    // The parameters of a define, defmacro or similar form that is written as a list in the text.
+    // The parameters of a defn, define, defmacro or similar form that is written as a list in the text.
     private static (string Name, List<string> Parameters)? ParametersOfForm(string text, Node form, string name)
     {
-        if (form.Children.Count < 2) return null;
-        Node? list = null;
-        if (form.Children[1].Kind == NodeKind.List) list = form.Children[1]; // (define (name params) ...)
-        else if (form.Children.Count > 2 && form.Children[2] is { Kind: NodeKind.List } third)
-            list = third.Children.Count > 1 && third.Children[0].Kind == NodeKind.Atom && text[third.Children[0].Start..third.Children[0].End] == "lambda"
-                && third.Children[1].Kind == NodeKind.List
-                ? third.Children[1] // (define name (lambda (params) ...))
-                : form.Children[0] is var h && text[h.Start..h.End] == "define" ? null : third; // (defmacro name (params) ...)
-        if (list is null) return null;
-        var words = list.Children.Select(c => text[c.Start..c.End]).ToList();
-        if (form.Children[1].Kind == NodeKind.List)
-        {
-            if (words.Count == 0) return null;
-            return (words[0], Join(words.Skip(1)));
-        }
-
-        return (name, Join(words));
+        if (TextDefinition.Of(text, form) is not { } definition) return null;
+        var words = definition.Parameters.Children.Select(c => text[c.Start..c.End]).ToList();
+        // (define (name parameter...) ...) says its own name.
+        return definition.Skip == 0 ? (name, Join(words)) : (words[0], Join(words.Skip(1)));
     }
 }

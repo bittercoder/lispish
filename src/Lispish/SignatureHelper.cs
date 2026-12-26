@@ -141,24 +141,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
         string Word(Node node) => text[node.Start..node.End];
         foreach (var form in syntax.Top.Where(n => n.Kind == NodeKind.List))
         {
-            if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..] || Evaluator.Unprefixed(Word(head)) is not ("define" or "define-async" or "defmacro" or "defpattern")) continue;
-            Node? parameters = null;
-            string? defined = null;
-            if (second.Kind == NodeKind.List && second.Children is [{ Kind: NodeKind.Atom } first, ..])
-            {
-                (defined, parameters) = (Word(first), second);
-            }
-            else if (second.Kind == NodeKind.Atom && form.Children.Count > 2 && form.Children[2].Kind == NodeKind.List)
-            {
-                var third = form.Children[2];
-                if (Evaluator.Unprefixed(Word(head)) is "define" or "define-async")
-                    parameters = third.Children is [{ Kind: NodeKind.Atom } lambda, { Kind: NodeKind.List } written, ..] && Evaluator.Unprefixed(Word(lambda)) is "lambda" or "async-lambda" ? written : null;
-                else parameters = third;
-                defined = Word(second);
-            }
-
-            if (defined != name || parameters is null) continue;
-            var words = parameters.Children.Skip(second.Kind == NodeKind.List ? 1 : 0).Select(Word).ToList();
+            if (TextDefinition.Of(text, form) is not { } definition || Word(definition.Name) != name) continue;
+            var words = definition.Parameters.Children.Skip(definition.Skip).Select(Word).ToList();
             var joined = new List<string>();
             var rest = false;
             foreach (var word in words)

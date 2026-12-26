@@ -8,13 +8,14 @@ internal static class Defining
 {
     private static DefinitionKind? ByHead(string head, bool makesFunction) => head switch
     {
-        "define" or "define-async" => makesFunction ? DefinitionKind.Function : DefinitionKind.Value,
+        "defn" or "defn-async" => DefinitionKind.Function,
+        "define" or "define-async" or "def" => makesFunction ? DefinitionKind.Function : DefinitionKind.Value,
         "defpattern" => DefinitionKind.Generic,
         "defunion" => DefinitionKind.Interface,
         _ => null
     };
 
-    private static bool IsLambda(string head) => Evaluator.Unprefixed(head) is "lambda" or "fn" or "async-lambda";
+    private static bool IsLambda(string head) => Evaluator.Unprefixed(head) is "lambda" or "fn" or "async-lambda" or "fn-async";
 
     /// <summary>What a parsed form defines. A name may be something else, where the form is written wrongly.</summary>
     public static IReadOnlyList<(SExprBase Name, DefinitionKind Kind)> In(List form, FormsInText forms)

@@ -142,7 +142,7 @@ internal static class CompletionScope
             // The defines of a body can be used throughout it.
             foreach (var child in children.Skip(1))
                     if (child.Kind == NodeKind.List && child.Children is [{ Kind: NodeKind.Atom } definer, var named, ..]
-                        && Evaluator.Unprefixed(Word(definer)) is "define" or "define-async")
+                        && Evaluator.Unprefixed(Word(definer)) is "define" or "define-async" or "def" or "defn" or "defn-async")
                         Add(named.Kind == NodeKind.List ? named.Children.FirstOrDefault() ?? named : named, "defined in the form around", hoisted: true);
 
             // The members of a class, an interface or an object, and the methods that a protocol is extended with.
@@ -169,6 +169,9 @@ internal static class CompletionScope
 
             switch (head)
             {
+                case "defn" or "defn-async" when TextDefinition.Of(text, form) is { } definition:
+                    Parameters(definition.Parameters, "parameter");
+                    break;
                 case "=>":
                     Parameters(at(1), "parameter");
                     break;
