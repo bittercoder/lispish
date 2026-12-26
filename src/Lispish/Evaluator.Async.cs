@@ -155,8 +155,8 @@ public sealed partial class Evaluator
                                         value = await Carry(EvalArgumentAsync(wait.Expression, wait.Scope!));
                                         break;
                                     case Wait.Kind.Values:
-                                        value = await Carry(ResolveValuesAsync(list,
-                                            PartMatcher.ForForm(form.PartsOf(list)), 1, wait.Scope!, list.Position));
+                                        value = await Carry(ResolveValuesAsync(
+                                            list, FormNode.Of(list, form).Parts, wait.Scope!, list.Position));
                                         break;
                                     case Wait.Kind.Yield:
                                         await Carry(YieldTurn());
@@ -214,7 +214,7 @@ public sealed partial class Evaluator
                         default:
                             RefuseAwaits(list, form, env);
                             return Eval(await Carry(ResolveValuesAsync(
-                                list, PartMatcher.ForForm(form.PartsOf(list)), 1, env, list.Position)), env);
+                                list, FormNode.Of(list, form).Parts, env, list.Position)), env);
                     }
                 }
 
@@ -283,8 +283,7 @@ public sealed partial class Evaluator
         {
             ImmutableHashSet<string>? bound = null;
             var refused = Expanded(form, env, orUsing: false) is List code
-                ? PartsAwait(code, 1, PartMatcher.ForForm(descriptor.PartsOf(code)), env, orUsing: false, exceptValues: true,
-                    ref bound)
+                ? PartsAwait(FormNode.Of(code, descriptor).Parts, env, orUsing: false, exceptValues: true, ref bound)
                 : null;
             known = new Refusing(refused, generation);
             PerEvaluator<List, Refusing>.Set(form, this, known);
@@ -354,18 +353,18 @@ public sealed partial class Evaluator
     // The form with its values evaluated, once each and in the order written, so that Eval can do the rest. It is the
     // same form if nothing was put in place of what was written. What a value needs is chosen outside the loop, with one
     // await for all of them, as this method is felt the larger what it must keep across a wait.
-    private async ValueTask<SExprBase> ResolveValuesAsync(
-        List form, PartMatcher matcher, int from, Environment env, SourcePosition at)
+    private async ValueTask<SExprBase> ResolveValuesAsync(List form, PartNode[] parts, Environment env, SourcePosition at)
     {
         var items = form.ToArray();
         var changed = false;
-        for (var i = from; i < items.Length; i++)
+        for (var n = 0; n < parts.Length; n++)
         {
-            var part = matcher.Next(items[i]);
+            var i = parts[n].Index;
+            var part = parts[n].Part;
             if (!MayBeResolved(items[i], part)) continue;
             // A group and a place come back as code. A value is what it came to, so is quoted here.
             var isValue = part.Parts is null && part.Special != PartSpecial.Place;
-            var resolved = await Carry(ResolveAsync(items[i], part, at, env));
+            var resolved = await Carry(ResolveAsync(parts[n], at, env));
             if (isValue) resolved = Resolved(resolved, items[i]);
             changed |= !ReferenceEquals(resolved, items[i]);
             items[i] = resolved;
@@ -402,14 +401,10 @@ public sealed partial class Evaluator
         item is List { IsEmpty: false, First: Symbol { Package: null } member } && DotNet.IsMemberName(member.Name);
 
     // The code to put in place of an item that MayBeResolved.
-    private ValueTask<SExprBase> ResolveAsync(SExprBase item, FormPart part, SourcePosition at, Environment env)
+    private ValueTask<SExprBase> ResolveAsync(PartNode node, SourcePosition at, Environment env)
     {
-        if (part.Parts is not null && item is List group)
-        {
-            var (matcher, from) = PartMatcher.ForGroup(part);
-            return ResolveValuesAsync(group, matcher, from, env, at);
-        }
-
+        var (item, part) = (node.Code, node.Part);
+        if (node.Members is { } members) return ResolveValuesAsync((List)item, members, env, at);
         if (part.Special == PartSpecial.Place) return ResolvePlaceAsync((List)item, part, at, env);
         return part.GivenToMember ? EvalArgumentAsync(item, env) : EvalAsync(item, env, tail: false);
     }
@@ -767,8 +762,7 @@ public sealed partial class Evaluator
             {
                 if (orUsing && form.MayWait) return list;
                 var inside = bound;
-                return PartsAwait(
-                    list, 1, PartMatcher.ForForm(form.PartsOf(list)), env, orUsing, exceptValues: false, ref inside);
+                return PartsAwait(FormNode.Of(list, form).Parts, env, orUsing, exceptValues: false, ref inside);
             }
         }
 
@@ -803,34 +797,25 @@ public sealed partial class Evaluator
             ? Hiding(bound, definition[1] is List { IsEmpty: false } function ? function.First : definition[1])
             : bound;
 
-    // The same for the parts of a form from the given one on. What is a value may be left out of the question. What a
-    // part binds is bound for those after it, as when macros are expanded.
+    // The same for the parts of a form. What is a value may be left out of the question. What a part binds is bound for
+    // those after it, as when macros are expanded.
     private SExprBase? PartsAwait(
-        List code, int from, PartMatcher matcher, Environment env, bool orUsing, bool exceptValues,
-        ref ImmutableHashSet<string>? bound)
+        PartNode[] parts, Environment env, bool orUsing, bool exceptValues, ref ImmutableHashSet<string>? bound)
     {
         var outer = bound; // what a value that is evaluated before the form is run sees
-        SExprBase? waiting = null; // a name whose value does not see it
-        var index = 0;
-        foreach (var item in code)
+        foreach (var node in parts)
         {
-            if (index++ < from) continue;
-            var part = matcher.Next(item);
-            if (part.BoundAfterNext)
-            {
-                waiting = item;
-                continue;
-            }
+            var (item, part, name) = (node.Code, node.Part, node.NameBoundAfter);
+            if (part.BoundAfterNext) continue;
 
             // Only a function sees the name that it is being bound to.
-            if (waiting is not null && MakesFunction(item, env, bound)) bound = Hiding(bound, waiting);
+            if (name is not null && MakesFunction(item, env, bound)) bound = Hiding(bound, name.Code);
             var seen = part is { Role: PartRole.Value, ByForm: false, Parts: null } ? outer : bound;
             SExprBase? found;
-            if (part.Parts is not null && item is List { IsEmpty: false } group)
+            if (node.Members is { } members)
             {
-                var (members, first) = PartMatcher.ForGroup(part);
                 var inside = bound;
-                found = PartsAwait(group, first, members, env, orUsing, exceptValues, ref inside);
+                found = PartsAwait(members, env, orUsing, exceptValues, ref inside);
                 if (part.PassesOnBinds) bound = inside;
                 if (part.Role == PartRole.Binds) bound = Hiding(bound, item);
             }
@@ -853,9 +838,7 @@ public sealed partial class Evaluator
 
             if (found is not null) return found;
             bound = HidingAfter(item, bound);
-            if (waiting is null) continue;
-            bound = Hiding(bound, waiting);
-            waiting = null;
+            if (name is not null) bound = Hiding(bound, name.Code);
         }
 
         return null;

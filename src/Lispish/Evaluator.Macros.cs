@@ -118,7 +118,7 @@ public sealed partial class Evaluator
 
         var items = list.ToArray();
         if (Meaning(list.First, env, bound) is { } form)
-            ExpandParts(items, 1, PartMatcher.ForForm(form.PartsOf(list)), env, ref bound, bound, depth);
+            ExpandParts(items, FormNode.Of(list, form).Parts, env, ref bound, bound, depth);
         else
             for (var i = 0; i < items.Length; i++) items[i] = ExpandAll(items[i], env, bound, depth + 1);
         return Rewritten(list, items);
@@ -134,42 +134,36 @@ public sealed partial class Evaluator
         return original;
     }
 
-    // Expands the items from the given one on, each as the part it is. What a part binds is bound for those after it.
-    private void ExpandParts(SExprBase[] items, int from, PartMatcher matcher, Environment env,
+    // Expands each item as the part it is. What a part binds is bound for those after it. outer is what is bound where
+    // the form is written, which a value evaluated before the form is run sees.
+    private void ExpandParts(SExprBase[] items, PartNode[] parts, Environment env,
         ref ImmutableHashSet<string> bound, ImmutableHashSet<string> outer, int depth)
     {
-        // outer is what is bound where the form is written, which a value evaluated before the form is run sees.
-        SExprBase? waiting = null; // a name whose value does not see it
-        for (var i = from; i < items.Length; i++)
+        foreach (var node in parts)
         {
-            var part = matcher.Next(items[i]);
-            if (part.BoundAfterNext)
-            {
-                waiting = items[i];
-                continue;
-            }
+            var (i, part, name) = (node.Index, node.Part, node.NameBoundAfter);
+            if (part.BoundAfterNext) continue;
 
             // As when it runs, only a function sees the name it is being bound to, to call itself.
-            if (waiting is not null && MakesFunction(items[i], env, bound)) bound = bound.Union(NamesIn(waiting));
+            if (name is not null && MakesFunction(items[i], env, bound)) bound = bound.Union(NamesIn(name.Code));
             if (part is { Role: PartRole.Value, ByForm: false, Parts: null })
                 items[i] = ExpandAll(items[i], env, outer, depth + 1);
             else
-                items[i] = ExpandPart(items[i], part, env, ref bound, outer, depth);
-            if (waiting is null) continue;
-            bound = bound.Union(NamesIn(waiting));
-            waiting = null;
+                items[i] = ExpandPart(node, env, ref bound, outer, depth);
+            if (name is not null) bound = bound.Union(NamesIn(name.Code));
         }
     }
 
-    private SExprBase ExpandPart(SExprBase item, FormPart part, Environment env, ref ImmutableHashSet<string> bound,
+    private SExprBase ExpandPart(PartNode node, Environment env, ref ImmutableHashSet<string> bound,
         ImmutableHashSet<string> outer, int depth)
     {
-        if (part.Parts is not null && item is List { IsEmpty: false } group)
+        var (item, part) = (node.Code, node.Part);
+        if (node.Members is { } parts)
         {
+            var group = (List)item;
             var members = group.ToArray();
             var inside = bound;
-            var (matcher, from) = PartMatcher.ForGroup(part);
-            ExpandParts(members, from, matcher, env, ref inside, outer, depth + 1);
+            ExpandParts(members, parts, env, ref inside, outer, depth + 1);
             // What a group binds stays in it, as with a catch clause, unless it is for what follows.
             if (part.PassesOnBinds) bound = inside;
             if (part.Role == PartRole.Binds) bound = bound.Union(NamesIn(item));
