@@ -44,7 +44,7 @@ public static class ForRange
             // A scope for each time round, so that what is made in the body keeps the number it saw.
             var round = context.Child();
             round.Bind(name, new IntValue((long)i));
-            if (until is not null && Evaluator.IsTruthy(round.Eval(until))) break;
+            if (until is not null && round.Eval(until).IsTruthy) break;
             round.EvalBody(body);
         }
 

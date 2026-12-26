@@ -526,7 +526,7 @@ public sealed partial class Evaluator
     {
         // One that has not been worked out yet would be called to see.
         ConstantExpression constant => constant.Delayed && constant.Value is null
-                                       || constant.Value is { } value && IsFunction(value),
+                                       || constant.Value is { } value && IsCallable(value),
         CallExpression { Member: false } call when OperatorOf(call) is null
                                                    && !(call.Written is List { First: Symbol name }
                                                         && IsCore(name.Name, call.Function)) => true,

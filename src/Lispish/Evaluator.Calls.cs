@@ -191,7 +191,7 @@ public sealed partial class Evaluator
         _global.TryLookup(name, out var value) && value is MacroValue macro
         && (!macro.DefinedAt.IsKnown || macro.Environment.ModuleName?.StartsWith("lispish.", StringComparison.Ordinal) == true);
 
-    private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
+    private static bool IsCallable(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
     // Places an error that a call raised. One that blames an argument goes where that argument was written, if the call
     // is there to say, and it was written rather than made by a macro; otherwise it goes on the call.

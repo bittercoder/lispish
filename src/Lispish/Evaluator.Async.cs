@@ -460,7 +460,7 @@ public sealed partial class Evaluator
     private async ValueTask<(SExprBase Function, SExprBase[] Args, List? Written)> Arguments(
         SExprBase callee, List call, Environment env)
     {
-        if (!IsFunction(callee))
+        if (!IsCallable(callee))
             throw NotAFunction(call, callee);
 
         var args = new SExprBase[call.Count - 1];

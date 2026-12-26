@@ -52,6 +52,14 @@ public sealed partial class Evaluator : LispishHost
 
     public override SExprBase ToLispish(object? value) => DotNet.ToLispish(value);
 
+    public override object? ToDotNet(SExprBase value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return DotNet.Natural(value);
+    }
+
+    public override bool IsFunction(SExprBase value) => IsCallable(value);
+
     internal override SExprBase EvaluateIn(SExprBase code, object scope) => Eval(code, (Environment)scope);
 
     internal override object ChildScope(object scope) => new Environment((Environment)scope);

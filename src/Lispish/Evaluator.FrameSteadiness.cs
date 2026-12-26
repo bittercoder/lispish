@@ -51,7 +51,7 @@ public sealed partial class Evaluator
                 try
                 {
                     var value = ValueOf(constant);
-                    if (IsFunction(value)) return Forecast.Unknown;
+                    if (IsCallable(value)) return Forecast.Unknown;
                     return value is NilValue
                         ? Forecast.Nothing
                         : Forecast.OfColumn(FrameColumn.Of("", [value]));

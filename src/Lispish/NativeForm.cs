@@ -28,7 +28,7 @@ public sealed partial class Evaluator
     }
 
     // What a native form calls. It does not know where the form is written, which the form's own catch adds.
-    internal SExprBase CallForForm(SExprBase function, SExprBase[] arguments) => IsFunction(function)
+    internal SExprBase CallForForm(SExprBase function, SExprBase[] arguments) => IsCallable(function)
         ? CallFromDotNet(function, arguments)
         : throw new NotCallable(function);
 }

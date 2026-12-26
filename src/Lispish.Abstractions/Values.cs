@@ -587,6 +587,9 @@ public abstract record SExprBase
 
     public abstract string ToSyntax();
 
+    /// <summary>Whether a condition of this value is taken: only <c>false</c> and <c>nil</c> are not.</summary>
+    public bool IsTruthy => this is not (NilValue or BooleanValue { Value: false });
+
     // .NET methods format what they are given with this. It is sealed, as each record would otherwise make its own,
     // which shows what Lispish is made of.
     public sealed override string ToString() => ToSyntax();

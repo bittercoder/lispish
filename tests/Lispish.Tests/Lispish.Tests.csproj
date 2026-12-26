@@ -18,10 +18,10 @@
 
   <!-- The native forms of the tests of the public surface, for the error cases to go wrong in. -->
   <ItemGroup>
-    <Compile Include="..\Lispish.Extension.Tests\ForRange.cs" Link="ForRange.cs" />
-    <Compile Include="..\Lispish.Extension.Tests\FaultyForm.cs" Link="FaultyForm.cs" />
-    <Compile Include="..\Lispish.Extension.Tests\OtherForms.cs" Link="OtherForms.cs" />
-    <Compile Include="..\Lispish.Extension.Tests\Greetings.cs" Link="Greetings.cs" />
+    <Compile Include="..\Lispish.Extension.Example\ForRange.cs" Link="ForRange.cs" />
+    <Compile Include="..\Lispish.Extension.Example\FaultyForm.cs" Link="FaultyForm.cs" />
+    <Compile Include="..\Lispish.Extension.Example\OtherForms.cs" Link="OtherForms.cs" />
+    <Compile Include="..\Lispish.Extension.Example\Greetings.cs" Link="Greetings.cs" />
   </ItemGroup>
 
   <ItemGroup>

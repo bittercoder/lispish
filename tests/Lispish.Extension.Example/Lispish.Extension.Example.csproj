@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Extensions as a library's author would write them: they are compiled against Lispish.Abstractions alone, so
+       building this is a test, and the evaluator tests then load it. It is built for .NET 10 whatever the evaluator
+       is, as an extension that is already built may be. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lispish.Abstractions\Lispish.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

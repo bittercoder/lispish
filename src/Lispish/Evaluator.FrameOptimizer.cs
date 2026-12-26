@@ -190,7 +190,7 @@ public sealed partial class Evaluator
         return expression switch
         {
             ColumnExpression or LocalExpression => true,
-            ConstantExpression constant => constant.Value is { } value && !IsFunction(value),
+            ConstantExpression constant => constant.Value is { } value && !IsCallable(value),
             LetExpression let => Safe(let.Value)
                 && CannotFail(let.Body, schema, locals.SetItem(let.Name, TypeOf(let.Value, schema, locals))),
             IfExpression or LogicalExpression => expression.Parts.All(Safe),

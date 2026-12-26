@@ -12,10 +12,12 @@ public class ExtensionUnloadTests
     {
         var loaded = UseAndDispose();
 
-        for (var i = 0; loaded.IsAlive && i < 20; i++)
+        // Tests that run beside this one look through every loaded assembly, and so may hold this one for a moment.
+        for (var i = 0; loaded.IsAlive && i < 200; i++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
+            Thread.Sleep(20);
         }
 
         Assert.False(loaded.IsAlive);

@@ -426,7 +426,7 @@ public sealed partial class Evaluator
     /// <summary>The columns an expression reads, or null if it is a function of a row, which may read any.</summary>
     internal IReadOnlySet<string>? ColumnsRead(FrameExpression expression)
     {
-        if (expression is ConstantExpression constant && IsFunction(ValueOf(constant))) return null;
+        if (expression is ConstantExpression constant && IsCallable(ValueOf(constant))) return null;
         var names = new HashSet<string>(StringComparer.Ordinal);
         void Walk(FrameExpression part)
         {
@@ -447,7 +447,7 @@ public sealed partial class Evaluator
         var rows = new Rows(verb, frame, group ?? Grouping.Whole, perGroup);
 
         // An expression that reads nothing and gives a function is a function of the row.
-        if (expression is ConstantExpression constant && rows.Count > 0 && IsFunction(ValueOf(constant)))
+        if (expression is ConstantExpression constant && rows.Count > 0 && IsCallable(ValueOf(constant)))
         {
             if (perGroup)
                 throw Wrong($"{verb}: a function here needs the columns to be called with, as (my-function :units)",
@@ -724,7 +724,7 @@ public sealed partial class Evaluator
 
     private void RequireFunction(CallExpression call)
     {
-        if (!IsFunction(call.Function) && call.Written is List { IsEmpty: false } form)
+        if (!IsCallable(call.Function) && call.Written is List { IsEmpty: false } form)
             throw NotAFunction(form, call.Function);
     }
 

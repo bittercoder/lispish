@@ -17,9 +17,9 @@ public sealed class LispishWebExtension : ILispishExtension
         lispish.RequireDefaultLoadContext();
         var host = lispish.Host;
 
-        lispish.Function("configure-services", args => Hook(args, "configure-services", ServiceHooks), "f",
+        lispish.Function("configure-services", args => Hook(host, args, "configure-services", ServiceHooks), "f",
             "Has f called with the IServiceCollection before the server is built.");
-        lispish.Function("configure-app", args => Hook(args, "configure-app", AppHooks), "f",
+        lispish.Function("configure-app", args => Hook(host, args, "configure-app", AppHooks), "f",
             "Has f called with the WebApplication once the endpoints are mapped.");
         lispish.Function("endpoint-name", args => new Symbol(EndpointName(args)), "verb route",
             "The name of the method that defendpoints makes for a verb and a route, such as Get_todos_id.");
@@ -41,9 +41,9 @@ public sealed class LispishWebExtension : ILispishExtension
         lispish.Source("web.lsp", reader.ReadToEnd());
     }
 
-    private static SExprBase Hook(IReadOnlyList<SExprBase> args, string name, List<SExprBase> hooks)
+    private static SExprBase Hook(LispishHost host, IReadOnlyList<SExprBase> args, string name, List<SExprBase> hooks)
     {
-        if (args[0] is not (ClosureValue or BuiltinFunction or GenericFunction))
+        if (!host.IsFunction(args[0]))
             throw EvalException.BadArgument(name, 0, "a function", args[0],
                 $"Give the function to run, as in ({name} (lambda (x) ...)).");
         hooks.Add(args[0]);

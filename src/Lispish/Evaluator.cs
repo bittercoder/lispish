@@ -267,7 +267,7 @@ public sealed partial class Evaluator
                     continue;
                 }
 
-                if (!IsFunction(callee))
+                if (!IsCallable(callee))
                     throw NotAFunction(list, callee);
                 if (_depth == 0) CheckNesting(expanded, list.Position);
 
@@ -425,5 +425,5 @@ public sealed partial class Evaluator
     };
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
-    public static bool IsTruthy(SExprBase value) => value is not (NilValue or BooleanValue { Value: false });
+    public static bool IsTruthy(SExprBase value) => value.IsTruthy;
 }
