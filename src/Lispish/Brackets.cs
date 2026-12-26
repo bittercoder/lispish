@@ -35,10 +35,8 @@ public static class Brackets
             }
             catch (ParseException e)
             {
-                var message = e.Message;
-                var at = message.IndexOf(", missing '", StringComparison.Ordinal);
-                if (!message.StartsWith("Unterminated", StringComparison.Ordinal) || at < 0 || closers.Length > 1000) return null;
-                closers.Append(message[at + ", missing '".Length]);
+                if (e.Missing is not { } closer || closers.Length > 1000) return null;
+                closers.Append(closer);
             }
         }
     }

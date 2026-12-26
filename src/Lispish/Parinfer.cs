@@ -158,7 +158,7 @@ public static class Parinfer
         }
         catch (ParseException e)
         {
-            return e.Detail.StartsWith("Unexpected", StringComparison.Ordinal);
+            return e.Kind == ParseErrorKind.Unexpected;
         }
     }
 

@@ -37,7 +37,7 @@ internal interface ILispReader
     int? EndOfExpression(string text, int start);
 
     /// <summary>Whether the text stopped part way through a form, so that more of it may be to come.</summary>
-    bool IsIncomplete(ParseException error) => error.Detail.StartsWith("Unterminated", StringComparison.Ordinal);
+    bool IsIncomplete(ParseException error) => error.Kind == ParseErrorKind.Incomplete;
 
     /// <summary>What to show for text that did not read.</summary>
     Diagnostic Describe(ParseException error) => new("Parse error")

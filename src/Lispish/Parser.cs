@@ -7,6 +7,17 @@ using System.Text;
 
 namespace Lispish;
 
+internal enum ParseErrorKind
+{
+    Other,
+
+    /// <summary>The text stopped part way through a form.</summary>
+    Incomplete,
+
+    /// <summary>Something is there that closes nothing.</summary>
+    Unexpected
+}
+
 public class ParseException(string message, int line, int column)
     : Exception($"{message} (line {line}, column {column})")
 {
@@ -21,6 +32,11 @@ public class ParseException(string message, int line, int column)
 
     /// <summary>The reader that could not read it, if not the Lispish one.</summary>
     internal ILispReader? Reader { get; set; }
+
+    internal ParseErrorKind Kind { get; init; }
+
+    /// <summary>The closing bracket that would take the text further, where one is what it lacks.</summary>
+    internal char? Missing { get; init; }
 
     public Diagnostic Diagnostic => (Reader ?? Readers.Lispish).Describe(this);
 }
@@ -183,7 +199,8 @@ public static partial class Parser
 
         private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
 
-        public readonly ParseException Error(string message) => new(message, _line, _column);
+        public readonly ParseException Error(string message, ParseErrorKind kind = ParseErrorKind.Other) =>
+            new(message, _line, _column) { Kind = kind };
 
         // Advances to an absolute index, keeping line/column in step.
         private void SkipTo(int index)
@@ -219,7 +236,7 @@ public static partial class Parser
             var i = _pos + 2;
             while (depth > 0)
             {
-                if (i + 1 >= _text.Length) throw new ParseException("Unterminated block comment", line, column);
+                if (i + 1 >= _text.Length) throw new ParseException("Unterminated block comment", line, column) { Kind = ParseErrorKind.Incomplete };
                 if (_text[i] == '|' && _text[i + 1] == '#') { depth--; i += 2; }
                 else if (_text[i] == '#' && _text[i + 1] == '|') { depth++; i += 2; }
                 else i++;
@@ -281,11 +298,11 @@ public static partial class Parser
             switch (_text[_pos])
             {
                 case '(': return ReadList();
-                case ')': throw Error("Unexpected ')'");
-                case '}': throw Error("Unexpected '}'");
+                case ')': throw Error("Unexpected ')'", ParseErrorKind.Unexpected);
+                case '}': throw Error("Unexpected '}'", ParseErrorKind.Unexpected);
                 case '{': return ReadMap();
                 case '[': return ReadSquareVector();
-                case ']': throw Error("Unexpected ']'");
+                case ']': throw Error("Unexpected ']'", ParseErrorKind.Unexpected);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
@@ -359,7 +376,8 @@ public static partial class Parser
             while (true)
             {
                 SkipTrivia();
-                if (AtEnd) throw new ParseException($"Unterminated {what}, missing '{close}'", line, column);
+                if (AtEnd) throw new ParseException($"Unterminated {what}, missing '{close}'", line, column)
+                        { Kind = ParseErrorKind.Incomplete, Missing = close };
                 if (_text[_pos] == close)
                 {
                     SkipTo(_pos + 1);
@@ -394,7 +412,8 @@ public static partial class Parser
             while (true)
             {
                 SkipTrivia();
-                if (AtEnd) throw new ParseException("Unterminated list, missing ')'", line, column);
+                if (AtEnd) throw new ParseException("Unterminated list, missing ')'", line, column)
+                        { Kind = ParseErrorKind.Incomplete, Missing = ')' };
                 if (_text[_pos] == ')')
                 {
                     SkipTo(_pos + 1);
@@ -424,13 +443,13 @@ public static partial class Parser
             var hasEscape = false;
             while (true)
             {
-                if (i >= _text.Length) throw new ParseException("Unterminated string", line, column);
+                if (i >= _text.Length) throw new ParseException("Unterminated string", line, column) { Kind = ParseErrorKind.Incomplete };
                 var c = _text[i];
                 if (c == '"') break;
                 if (c == '\\')
                 {
                     hasEscape = true;
-                    if (i + 1 >= _text.Length) throw new ParseException("Unterminated string", line, column);
+                    if (i + 1 >= _text.Length) throw new ParseException("Unterminated string", line, column) { Kind = ParseErrorKind.Incomplete };
                     var escaped = _text[i + 1];
                     if (escaped == 'u')
                     {
