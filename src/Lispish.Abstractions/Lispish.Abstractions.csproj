@@ -15,10 +15,9 @@
     <!-- IntelliSense for extension authors. CS1591 and CS1573 are off until every member is documented. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
-    <!-- Once the package is on NuGet.org, set the baseline to the last version published: pack then fails on a change
-         that would break an extension built against it. -->
+    <!-- Pack fails on a change that would break an extension built against the baseline. Move it up with each release. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.4.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup>
