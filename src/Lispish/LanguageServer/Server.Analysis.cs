@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer;
@@ -271,6 +272,7 @@ internal sealed partial class Server
         ProgramNames names)
     {
         var found = new Spans();
+        var opaque = Remembered(name => IsOpaque(file, name)); // asked of every list, and reads the definitions
         Find(syntax.Top);
         return found;
 
@@ -281,7 +283,7 @@ internal sealed partial class Server
                 if (node.Children is [{ Kind: NodeKind.Atom } head, ..])
                 {
                     var word = Word(text, head);
-                    if (IsOpaque(file, word))
+                    if (opaque(word))
                     {
                         found.Add(new TextRange(node.Start, node.End));
                         continue;
@@ -297,6 +299,12 @@ internal sealed partial class Server
                 Find(node.Children);
             }
         }
+    }
+
+    private static Func<string, bool> Remembered(Func<string, bool> ask)
+    {
+        var said = new Dictionary<string, bool>(StringComparer.Ordinal);
+        return name => said.TryGetValue(name, out var found) ? found : said[name] = ask(name);
     }
 
     // Where not every name can be told, one that is nothing else may be a macro of what cannot be read.
@@ -366,7 +374,7 @@ internal sealed partial class Server
         else complete = false;
 
         known.UnionWith(ImportedNames(text, syntax.Top));
-        known.UnionWith(ProtocolFunctions(text, syntax.Top).Keys);
+        known.UnionWith(ProtocolFunctions(text, syntax).Keys);
         // The words that the expressions of a data frame's verbs are written with.
         if (file.Requires.Any(r => r.ByName && r.Target == "lispish/frames.lsp")) known.UnionWith(["col", "desc", "lit", "sum", "mean", "median", "n-distinct"]);
         return new ProgramNames(known, complete, unread);
@@ -397,8 +405,14 @@ internal sealed partial class Server
         }
     }
 
+    // Read once from each tree, as every call of a name that is not defined otherwise asks.
+    private static readonly ConditionalWeakTable<Syntax, Dictionary<string, List<string>>> Protocols = new();
+
     // The functions that (defprotocol name (function (parameter...))...) defines, with the names of their parameters.
-    private static Dictionary<string, List<string>> ProtocolFunctions(string text, List<Node> nodes)
+    private static Dictionary<string, List<string>> ProtocolFunctions(string text, Syntax syntax) =>
+        Protocols.GetValue(syntax, read => ReadProtocolFunctions(text, read.Top));
+
+    private static Dictionary<string, List<string>> ReadProtocolFunctions(string text, List<Node> nodes)
     {
         var found = new Dictionary<string, List<string>>();
         void Visit(List<Node> level)
@@ -445,6 +459,7 @@ internal sealed partial class Server
     private IEnumerable<(Node Call, SymbolResolver.Use Use)> CallSites(FileInfo file, string text, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque)
     {
+        var userMacro = Remembered(name => IsUserMacro(file, name));
         IEnumerable<(Node, SymbolResolver.Use)> Visit(List<Node> nodes, string? parentHead)
         {
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
@@ -454,7 +469,7 @@ internal sealed partial class Server
                 {
                     if (span.Start == node.Start && head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
                         && byStart.TryGetValue(head.Start, out var macro) && !macro.IsLocal && !macro.IsDeclaration
-                        && IsUserMacro(file, macro.Name) && !HasSplice(text, node))
+                        && userMacro(macro.Name) && !HasSplice(text, node))
                         yield return (node, macro);
                     continue;
                 }
@@ -637,7 +652,7 @@ internal sealed partial class Server
         else if (_crossFile.OriginOf(file, use.Name) is null && RecordMember(file, use.Name) is not null)
             return new Callee([["(record)"]], null, use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is null && file.Definitions.All(d => d.Name != use.Name)
-                 && ProtocolFunctions(text, syntaxOf[file.Uri].Top).TryGetValue(use.Name, out var protocol))
+                 && ProtocolFunctions(text, syntaxOf[file.Uri]).TryGetValue(use.Name, out var protocol))
             return new Callee([protocol], "defprotocol", use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
