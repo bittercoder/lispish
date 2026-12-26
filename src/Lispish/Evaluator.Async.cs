@@ -47,7 +47,7 @@ public sealed partial class Evaluator
     private DotNetObject StartAsync(
         ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, List? call, bool awaitsResult)
     {
-        var scope = Bind(closure, [..args], at, call);
+        var scope = Bind(closure, [..args], at, call, givesArguments: true);
         var outer = (Current, _evaluatingFile, _loader);
         // Each call is an evaluation of its own, so that two that require a file are not taken for a circle.
         (Current, _loader) = (this, Loading.CalledBy(_loader));
@@ -505,7 +505,7 @@ public sealed partial class Evaluator
     private async ValueTask<(SExprBase Last, Environment Scope)> EnterAsync(
         ClosureValue closure, SExprBase[] args, SourcePosition at, List? call)
     {
-        var scope = Bind(closure, args, at, call);
+        var scope = Bind(closure, args, at, call, givesArguments: true);
         Debugger?.Replace(closure);
         return (await Carry(EvalAllButLastAsync(closure.Body, scope)), scope);
     }

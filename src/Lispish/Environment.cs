@@ -37,7 +37,7 @@ public sealed class Environment(Environment? parent = null)
     // A function's scope holds a few parameters, so bindings start in two small arrays that are searched in order,
     // which costs far less to create and search than a dictionary. A scope that grows past this, such as the global
     // one, moves to a dictionary.
-    private const int MaxLinear = 8;
+    internal const int MaxLinear = 8;
 
     // The count is raised only after the name and value it takes in have been written, so it is read first.
     private string[]? _names;
@@ -445,6 +445,17 @@ public sealed class Environment(Environment? parent = null)
         _names[count] = name;
         _values![count] = value;
         _count = count + 1;
+    }
+
+    /// <summary>
+    /// Gives a new scope all its names at once. The scope owns the values. The names are only read, so every call of a
+    /// function can be given the same array: it is full, so binding another name copies it first.
+    /// </summary>
+    internal void Hold(string[] names, SExprBase[] values)
+    {
+        _names = names;
+        _values = values;
+        _count = names.Length;
     }
 
     private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)
