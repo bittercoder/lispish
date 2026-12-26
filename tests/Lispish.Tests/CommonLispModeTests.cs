@@ -69,4 +69,34 @@ public class CommonLispModeTests
 
         Assert.False(expansion.Position.IsCommonLisp);
     }
+
+    // Code in the module that does not take the new forms would stop working when they are all there is. Its templates
+    // are looked at too, as they are what its macros expand to.
+    [Fact]
+    public void TheModuleIsWrittenInTheNewForms()
+    {
+        var module = Parser.ParseAll(Libraries.Read(Libraries.PathOf("lispish.common-lisp")!));
+
+        Assert.Empty(module.SelectMany(OldForms));
+    }
+
+    // Each define and lambda in some code, and each list where the new forms take a vector.
+    private static IEnumerable<string> OldForms(SExprBase code)
+    {
+        if (code is VectorValue vector) return vector.Items.SelectMany(OldForms);
+        if (code is not List { IsEmpty: false } list) return [];
+
+        var inner = list.SelectMany(OldForms);
+        if (list.First is not Symbol head) return inner;
+        var name = Evaluator.Unprefixed(head.Name);
+        var binds = name switch
+        {
+            "fn" or "let" or "doseq" => 1,
+            "defn" or "defmacro" or "defrecord" or "defmethod" => 2,
+            _ => 0
+        };
+        var old = name is "define" or "define-async" or "lambda" or "async-lambda" or "=>"
+                  || binds > 0 && list.Count > binds && list[binds] is List;
+        return old ? inner.Prepend(list.ToSyntax()) : inner;
+    }
 }

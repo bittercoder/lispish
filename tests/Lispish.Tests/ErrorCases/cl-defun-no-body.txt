@@ -1,0 +1,7 @@
+error: Missing body
+  ┌─ cl-defun-no-body.lsp:2:8
+  │
+2 │ (defun total ())
+  │        ^^^^^ this function has no body
+
+Write what it gives after the parameters, as in (defun add (a b) (+ a b)).
