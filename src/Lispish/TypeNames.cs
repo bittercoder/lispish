@@ -63,7 +63,7 @@ internal static class TypeNames
         return true;
     }
 
-    private static bool IsNamePart(char c) => char.IsLetterOrDigit(c) || c is '.' or '_' or '+' or ',' or '<' or '>';
+    private static bool IsNamePart(char c) => char.IsLetterOrDigit(c) || c is '.' or '_' or '+' or ',' or '<' or '>' or '[' or ']';
 
     // The type that a symbol names, or null if it is an ordinary expression: one that names no type, or that the program
     // has bound. The functions that convert numbers, such as int, leave their names meaning the types.

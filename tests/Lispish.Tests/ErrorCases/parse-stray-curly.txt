@@ -1,0 +1,10 @@
+error: Parse error
+  ┌─ parse-stray-curly.lsp:1:12
+  │
+1 │ (println 1)}
+  │ ----------- this form is already complete
+  │            ^ Unexpected '}'
+
+Remove the extra }
+
+    (println 1)

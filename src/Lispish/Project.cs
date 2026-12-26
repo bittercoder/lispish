@@ -245,10 +245,9 @@ internal sealed record Project(
     }
 
     private static string AsWritten(SExprBase expression) =>
-        SourceStore.Find(expression.Position) is { Text: var text }
-        && Fix.OffsetOf(text, expression.Position) is { } from
-        && Parser.EndOfExpression(text, from) is { } to
-            ? text[from..to]
+        SourceStore.TextFrom(expression.Position) is var (source, from)
+        && Parser.EndOfExpression(source, from) is { } to
+            ? source.Text[from..to]
             : expression.ToSyntax();
 
     private static void RequireRuntime(VersionRequirement requires, StringValue written)

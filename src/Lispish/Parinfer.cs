@@ -68,10 +68,10 @@ public static class Parinfer
 
                 unfinished |= depth > 0;
             }
-            else if (c == '#' && i + 2 < n && text[i + 1] == '\\' && text[i + 2] != '\n')
+            else if (c == '\\' && i + 1 < n && text[i + 1] != '\n')
             {
-                kinds[i + 2] = Kind.Literal;
-                i += 3;
+                kinds[i + 1] = Kind.Literal;
+                i += 2;
             }
             else i++;
         }
@@ -127,6 +127,8 @@ public static class Parinfer
     public static Result Apply(Mode mode, string? previous, string text, int cursor, int? previousCursor = null)
     {
         cursor = Math.Clamp(cursor, 0, text.Length);
+        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Parinfer))
+            return new Result(text, cursor, false);
         var (line, x) = Locate(text, cursor);
         var options = new ParinferOptions { CursorLine = line, CursorX = x };
         if (mode == Mode.Smart && previous is not null)
@@ -140,10 +142,14 @@ public static class Parinfer
         }
 
         var result = Run(mode, text, options);
-        return result.Success
+        return result.Success && !PutsABracketOutOfPlace(text, result.Text)
             ? new Result(result.Text, Offset(result.Text, result.CursorLine ?? line, result.CursorX ?? x), true)
             : new Result(text, cursor, false, result.Error?.Name);
     }
+
+    // Parinfer counts only () and {}, so it can close a list inside a vector that the list is around.
+    private static bool PutsABracketOutOfPlace(string before, string after) =>
+        before != after && before.Contains('[') && ParseDiagnostics.HasUnmatchedClose(after);
 
     /// <summary>A mode of the library itself, with its options, and everything that it gives.</summary>
     public static ParinferResult Run(Mode mode, string text, ParinferOptions options) => mode switch

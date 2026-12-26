@@ -1,0 +1,10 @@
+error: Mismatched bracket
+  ┌─ parse-list-closed-by-square.lsp:1:19
+  │
+1 │ (println (list 1 2])
+  │          - this ( needs a )
+  │                   ^ this ] does not close the (
+
+Close the ( with ) before anything else is closed.
+
+    (println (list 1 2))

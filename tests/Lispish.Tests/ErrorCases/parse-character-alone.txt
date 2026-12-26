@@ -1,0 +1,9 @@
+error: Parse error
+  ┌─ parse-character-alone.lsp:1:19
+  │
+1 │ (println (str "a" \ "b"))
+  │                   ^ no character follows this \
+
+Write the character right after the \, as in \a. A space is \space.
+
+    (println (str "a" \space "b"))

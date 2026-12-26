@@ -1,0 +1,9 @@
+error: Parse error
+  ┌─ parse-deref-nothing.lsp:2:13
+  │
+2 │ (println [a @])
+  │             ^ Expected an expression after @
+
+Write what the @ applies to right after it, or take the @ out.
+
+    (println [a ])

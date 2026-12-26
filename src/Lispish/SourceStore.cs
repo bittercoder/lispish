@@ -14,12 +14,15 @@ public static class SourceStore
     private static int _latest, _oldest = 1, _chars;
 
     /// <summary>Keeps text that is in no file, giving the number to read it with, or 0 when numbers have run out.</summary>
-    public static int Add(string text, string? name)
+    public static int Add(string text, string? name) => Add(new SourceText(name, text));
+
+    private static int Add(SourceText source)
     {
+        var text = source.Text;
         lock (Entries)
         {
             if (_latest >= SourcePosition.MaxEntry) return 0;
-            Entries.Add(++_latest, new SourceText(name, text));
+            Entries.Add(++_latest, source);
             _chars += text.Length;
             while (_oldest < _latest && (Entries.Count > MaxEntries || _chars > MaxEntryChars))
                 if (Entries.Remove(_oldest++, out var dropped)) _chars -= dropped.Text.Length;
@@ -27,12 +30,17 @@ public static class SourceStore
         }
     }
 
-    // The source of the expression that starts at a position, or null if the source is not available.
+    // The source of the expression that starts at a position, for a fix to replace. Null if the source is not available,
+    // or takes no fixes.
     internal static string? ExpressionAt(SourcePosition at) =>
-        Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } start
-        && Parser.EndOfExpression(source.Text, start) is { } end
+        TextFrom(at) is var (source, start) && SourceReading.TakesFixes(source, start)
+        && Parser.EndOfExpression(source, start) is { } end
             ? source.Text[start..end]
             : null;
+
+    /// <summary>The source a position is in, and the offset of the position in it, if the text is still kept.</summary>
+    internal static (SourceText Source, int Offset)? TextFrom(SourcePosition at) =>
+        Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset ? (source, offset) : null;
 
     /// <summary>The text a position is in, if it is still kept.</summary>
     public static SourceText? Find(SourcePosition at)
@@ -49,16 +57,27 @@ public static class SourceStore
     /// </summary>
     public static IReadOnlyList<SExprBase> Parse(string text, string? name = null)
     {
+        ILispReader reader = Readers.Lispish;
+        return Parse(text, name, ref reader);
+    }
+
+    // The reader is that to begin with, and is left as the one in force at the end, for a REPL to carry on with.
+    internal static IReadOnlyList<SExprBase> Parse(string text, string? name, ref ILispReader reader)
+    {
         // The number is wanted while parsing, so the text is kept first and dropped again if it does not parse.
-        var entry = Add(text, name);
+        var source = new SourceText(name, text);
+        SourceReaders.Begin(source, reader);
+        var entry = Add(source);
         try
         {
-            return Parser.ParseAll(text, 0, entry);
+            var (forms, end) = SourceReading.ReadAll(text, 0, entry, reader);
+            reader = end;
+            return forms;
         }
         catch (ParseException e)
         {
             Remove(entry);
-            e.Code = new SourceText(name, text);
+            e.Code = source;
             throw;
         }
     }

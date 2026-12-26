@@ -29,13 +29,17 @@ internal sealed class Syntax
     {
         var syntax = new Syntax();
         Node? open = null;
+        var readers = SourceReaders.Of(text);
         var i = 0;
         void Add(Node node) => (open?.Children ?? syntax.Top).Add(node);
         while (i < text.Length)
         {
             var c = text[i];
             var start = i;
-            if (char.IsWhiteSpace(c) || c is '\'' or '`' or ',')
+            if (char.IsWhiteSpace(c) || c is '\'' or '`' or ','
+                // The @ of ,@ and ~@ stays on the name after it, which is how a splice is told from another unquote.
+                || (c == '~' || c == '@' && (i == 0 || text[i - 1] is not (',' or '~')))
+                && readers.At(i) == Readers.Lispish)
             {
                 i++;
             }
@@ -46,29 +50,17 @@ internal sealed class Syntax
             }
             else if (c == '#' && i + 1 < text.Length && text[i + 1] == '|')
             {
-                var depth = 0;
-                while (i < text.Length)
-                {
-                    if (text[i] == '#' && i + 1 < text.Length && text[i + 1] == '|') (depth, i) = (depth + 1, i + 2);
-                    else if (text[i] == '|' && i + 1 < text.Length && text[i + 1] == '#')
-                    {
-                        (depth, i) = (depth - 1, i + 2);
-                        if (depth == 0) break;
-                    }
-                    else i++;
-                }
-
-                i = Math.Min(i, text.Length);
+                i = Scanning.EndOfBlockComment(text, i);
                 syntax.Comments.Add(new Comment(start, i, true));
             }
-            else if (c == '(')
+            else if (c is '(' or '[')
             {
                 var node = new Node(NodeKind.List, i, open) { Closed = false, End = text.Length };
                 Add(node);
                 open = node;
                 i++;
             }
-            else if (c == ')')
+            else if (c is ')' or ']')
             {
                 if (open is not null)
                 {
@@ -86,9 +78,15 @@ internal sealed class Syntax
                 i = Math.Min(i + 1, text.Length);
                 Add(new Node(NodeKind.String, start, open) { End = i });
             }
+            else if (Scanning.CharacterPrefix(text.AsSpan(i)) is var prefix and > 0)
+            {
+                // A character, which may be of a bracket or a quote, and so is no more a name than a string is.
+                i = Math.Min(i + prefix + 1, text.Length);
+                while (i < text.Length && !Highlighter.EndsName(text, i)) i++;
+                Add(new Node(NodeKind.String, start, open) { End = i });
+            }
             else
             {
-                if (c == '#' && i + 1 < text.Length && text[i + 1] == '\\') i = Math.Min(i + 3, text.Length);
                 while (i < text.Length && !Highlighter.EndsName(text, i)) i++;
                 if (i == start) i++;
                 Add(new Node(NodeKind.Atom, start, open) { End = i });

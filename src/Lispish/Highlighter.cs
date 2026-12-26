@@ -28,6 +28,7 @@ public static class Highlighter
     {
         FormsInText? seen = null;
         var styles = new Style[text.Length];
+        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Highlighting)) return styles;
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
         var namesNext = false; // whether a list coming next holds names being bound, rather than being a call
@@ -48,7 +49,7 @@ public static class Highlighter
             }
             else if (c == '#' && Next(text, i) == '|')
             {
-                i = EndOfBlockComment(text, i);
+                i = Scanning.EndOfBlockComment(text, i);
                 Array.Fill(styles, Style.Comment, start, i - start);
             }
             else if (c == '(')
@@ -67,6 +68,14 @@ public static class Highlighter
                 untilNames = 0;
                 i++;
             }
+            else if (c is '[' or ']')
+            {
+                if (c == '[') styles[i] = Bracket(depth++);
+                else styles[i] = depth == 0 ? Style.Unmatched : Bracket(--depth);
+                atHead = namesNext = false;
+                untilNames = 0;
+                i++;
+            }
             else if (c == '"')
             {
                 for (i++; i < text.Length && text[i] != '"'; i++)
@@ -75,15 +84,17 @@ public static class Highlighter
                 Array.Fill(styles, Style.Text, start, i - start);
                 atHead = namesNext = false;
             }
-            else if (c is '\'' or '`' or ',')
+            else if (c is '\'' or '`' or ',' or '~' or '@')
             {
                 atHead = namesNext = false;
                 i++;
             }
             else
             {
-                var character = c == '#' && Next(text, i) == '\\';
-                if (character) i = Math.Min(i + 3, text.Length); // the character itself may be a bracket or quote
+                var prefix = Scanning.CharacterPrefix(text.AsSpan(i));
+                var character = prefix > 0;
+                // The character itself may be a bracket or quote.
+                if (character) i = Math.Min(i + prefix + 1, text.Length);
                 while (i < text.Length && !EndsName(text, i)) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (text.AsSpan(start, i - start) is "nil" or "true" or "false")
@@ -167,25 +178,18 @@ public static class Highlighter
     /// parameters a generic .NET type has, are part of one.
     /// </summary>
     internal static bool EndsName(string text, int i) =>
-        IsDelimiter(text[i]) && !TypeNames.IsGenericComma(text, i);
+        IsDelimiter(text[i]) && !TypeNames.IsGenericComma(text, i) && !IsInArraySuffix(text, i);
 
-    private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
+    private static bool IsDelimiter(char c) =>
+        char.IsWhiteSpace(c) || c is '(' or ')' or '[' or ']' or '"' or ';' or '\'' or '`' or ',';
 
-    // Block comments nest. One that is not closed runs to the end.
-    private static int EndOfBlockComment(string text, int i)
+    // The [ , or ] of a [] or [,] that follows a name, as in System.Byte[].
+    private static bool IsInArraySuffix(string text, int i)
     {
-        var depth = 0;
-        while (i < text.Length)
-        {
-            if (text[i] == '#' && Next(text, i) == '|') (depth, i) = (depth + 1, i + 2);
-            else if (text[i] == '|' && Next(text, i) == '#')
-            {
-                (depth, i) = (depth - 1, i + 2);
-                if (depth == 0) return i;
-            }
-            else i++;
-        }
-
-        return text.Length;
+        var open = i;
+        if (text[open] == ']') open--;
+        while (open >= 0 && text[open] == ',') open--;
+        return open > 0 && text[open] == '[' && (!IsDelimiter(text[open - 1]) || text[open - 1] == ']')
+            && Parser.ArraySuffix(text.AsSpan(open)) > i - open;
     }
 }

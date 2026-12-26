@@ -335,7 +335,7 @@ public sealed partial class Evaluator
 
         try
         {
-            foreach (var expression in Parser.ParseAll(source.Text))
+            foreach (var expression in SourceReading.ReadAll(source.Text, start: SourceReading.StartOf(source)).Forms)
                 if (Holds(expression)) break;
         }
         catch (ParseException)

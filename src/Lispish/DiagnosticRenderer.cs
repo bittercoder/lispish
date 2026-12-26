@@ -239,7 +239,7 @@ public static class DiagnosticRenderer
         var first = labels[0].Label.At;
         var name = source?.Name is { } path ? Short(path) : first.File is { } file ? Short(file) : null;
         var lines = source?.Text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray() ?? [];
-        var spans = labels.Select(l => Locate(source?.Text, lines, l.Label, l.Primary)).OfType<Span>()
+        var spans = labels.Select(l => Locate(source, lines, l.Label, l.Primary)).OfType<Span>()
             .OrderBy(s => s.Line).ThenBy(s => s.Start).ToList();
 
         var width = spans.Count == 0 ? 1 : spans.Max(s => s.EndLine).ToString(CultureInfo.InvariantCulture).Length;
@@ -322,10 +322,11 @@ public static class DiagnosticRenderer
         span.Text is null ? [] : [new(" "), new(span.Text, span.Primary ? "primary-note" : "secondary-note")];
 
     // The end of an expression is not recorded, so the one at the position is read again to find it.
-    private static Span? Locate(string? text, string[] lines, Label label, bool primary)
+    private static Span? Locate(SourceText? source, string[] lines, Label label, bool primary)
     {
+        var text = source?.Text;
         var (number, column) = (label.At.Line, label.At.Column);
-        if (text is null || number > lines.Length || column > lines[number - 1].Length + 1) return null;
+        if (source is null || text is null || number > lines.Length || column > lines[number - 1].Length + 1) return null;
 
         // A mark of a given length is on the one line, even where it is just past the end of it.
         if (label.Length > 0)
@@ -338,7 +339,7 @@ public static class DiagnosticRenderer
             offset = newline + 1 + column - 1;
         }
 
-        var end = Parser.EndOfExpression(text, offset);
+        var end = Parser.EndOfExpression(source, offset);
         var (endLine, lineStart) = (number, offset - (column - 1));
         for (var i = offset; i < end; i++)
         {

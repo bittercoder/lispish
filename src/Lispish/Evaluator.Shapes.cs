@@ -114,9 +114,9 @@ public sealed partial class Evaluator
         var mark = at;
         string text;
         string? advice = null;
-        if (wrong is Symbol { Name: ['[', ..] })
+        // #(a b) reads as the same vector, and is not what someone coming from Clojure wrote.
+        if (wrong is VectorValue && SourceReading.SpellingAt(wrong.Position) == "[")
         {
-            // As Clojure writes it, which is read here as a name that starts with a bracket.
             mark = wrong.Position;
             text = "[ ] does not make a list";
             advice = "Write ( ) where other Lisps have [ ].";

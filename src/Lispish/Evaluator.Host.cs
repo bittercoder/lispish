@@ -43,7 +43,11 @@ public sealed partial class Evaluator
     /// <summary>Calls a Lispish function, from any thread.</summary>
     public override SExprBase Call(SExprBase function, params SExprBase[] arguments) => CallFromDotNet(function, arguments);
 
-    /// <summary>Evaluates every expression in the text, in the global scope, and gives the last result.</summary>
+    /// <summary>
+    /// Evaluates every expression in the text, in the global scope, and gives the last result. Each call reads its text
+    /// as a file is read: a require of a module that brings a reader, such as lispish.common-lisp, changes how the rest
+    /// of that text is read, and not the text of later calls.
+    /// </summary>
     public SExprBase EvalAll(string source)
     {
         SExprBase result = NilValue.Instance;

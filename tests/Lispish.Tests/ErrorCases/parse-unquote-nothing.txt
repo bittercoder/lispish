@@ -1,0 +1,9 @@
+error: Parse error
+  ┌─ parse-unquote-nothing.lsp:1:18
+  │
+1 │ (println (list 1 ~))
+  │                  ^ Expected an expression after ~
+
+Write what the ~ applies to right after it, or take the ~ out.
+
+    (println (list 1 ))

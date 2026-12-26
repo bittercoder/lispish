@@ -8,6 +8,8 @@ internal static class CodeActions
     public static JsonArray For(
         string uri, string text, int start, int end, IReadOnlyList<Finding> findings, FormRegistry forms)
     {
+        // What is offered here is written as s-expressions.
+        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.SourceFixes)) return [];
         var index = new TextIndex(text);
         var actions = new JsonArray();
         void Add(string title, string kind, params (int From, int To, string NewText)[] edits) => actions.Add(new JsonObject

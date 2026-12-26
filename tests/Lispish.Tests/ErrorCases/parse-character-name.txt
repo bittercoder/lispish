@@ -1,0 +1,9 @@
+error: Parse error
+  ┌─ parse-character-name.lsp:1:10
+  │
+1 │ (println \spcae)
+  │          ^^^^^^ Unknown character name '\spcae'
+
+Did you mean \space?
+
+    (println \space)

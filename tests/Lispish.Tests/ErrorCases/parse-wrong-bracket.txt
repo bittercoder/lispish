@@ -1,10 +1,10 @@
-error: Parse error
-  ┌─ parse-wrong-bracket.lsp:1:1
+error: Mismatched bracket
+  ┌─ parse-wrong-bracket.lsp:1:18
   │
 1 │ (define v #(1 2 3])
-  │ ^ Unterminated list, missing ')'
-  │                    - a ) is probably missing here
+  │            - this ( needs a )
+  │                  ^ this ] does not close the (
 
-Replace ] with )
+Close the ( with ) before anything else is closed.
 
     (define v #(1 2 3))

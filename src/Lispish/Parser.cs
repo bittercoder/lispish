@@ -2,10 +2,22 @@ using System.Collections.Immutable;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Numerics;
 using System.Text;
 
 namespace Lispish;
+
+internal enum ParseErrorKind
+{
+    Other,
+
+    /// <summary>The text stopped part way through a form.</summary>
+    Incomplete,
+
+    /// <summary>Something is there that closes nothing.</summary>
+    Unexpected
+}
 
 public class ParseException(string message, int line, int column)
     : Exception($"{message} (line {line}, column {column})")
@@ -19,7 +31,15 @@ public class ParseException(string message, int line, int column)
     /// <summary>The text that did not parse, when what threw this kept it.</summary>
     internal SourceText? Code { get; set; }
 
-    public Diagnostic Diagnostic => ParseDiagnostics.Describe(this);
+    /// <summary>The reader that could not read it, if not the Lispish one.</summary>
+    internal ILispReader? Reader { get; set; }
+
+    internal ParseErrorKind Kind { get; init; }
+
+    /// <summary>The closing bracket that would take the text further, where one is what it lacks.</summary>
+    internal char? Missing { get; init; }
+
+    public Diagnostic Diagnostic => (Reader ?? Readers.Lispish).Describe(this);
 }
 
 /// <summary>
@@ -30,12 +50,13 @@ public class ParseException(string message, int line, int column)
 /// <item>big integers <c>42N</c>; ratios <c>1/2</c> (reduced; <c>4/2</c> reads as <c>2</c>)</item>
 /// <item>doubles <c>1.5</c>, <c>3.</c>, <c>1e3</c>, <c>1.5e-3</c>, <c>##NaN</c>, <c>##Inf</c>, <c>##-Inf</c></item>
 /// <item>decimals <c>1.5M</c>, <c>42M</c>; floats <c>1.5f</c>; bytes <c>255b</c></item>
-/// <item>characters <c>#\a</c>, <c>#\😀</c>, <c>#\space</c>, <c>#\x41</c>; strings <c>"a\n"</c></item>
+/// <item>characters <c>\a</c> or <c>#\a</c>, <c>#\😀</c>, <c>#\space</c>, <c>#\x41</c>; strings <c>"a\n"</c></item>
 /// <item><c>nil</c>, <c>true</c>, <c>false</c>; keywords <c>:a</c></item>
 /// <item>symbols <c>foo</c>, <c>+</c> (case-sensitive), package-qualified <c>pkg:name</c> and <c>pkg::name</c></item>
-/// <item>lists <c>(a b)</c></item>
+/// <item>lists <c>(a b)</c> and vectors <c>[a b]</c> or <c>#(a b)</c></item>
 /// <item>quoting <c>'x</c>, <c>`x</c>, <c>,x</c>, <c>,@x</c>, which read as <c>(quote x)</c>, <c>(quasiquote x)</c>,
-/// <c>(unquote x)</c> and <c>(unquote-splicing x)</c></item>
+/// <c>(unquote x)</c> and <c>(unquote-splicing x)</c>; <c>~x</c> and <c>~@x</c> are the same, and <c>@x</c> reads
+/// as <c>(deref x)</c></item>
 /// <item><c>;</c> line comments and nestable <c>#| ... |#</c> block comments</item>
 /// <item>string escapes <c>\\ \" \n \r \t</c>, <c>\uXXXX</c> (a UTF-16 unit) and <c>\u{X...}</c> (a code point)</item>
 /// </list>
@@ -48,72 +69,26 @@ public class ParseException(string message, int line, int column)
 public static partial class Parser
 {
     /// <summary>Parses exactly one expression; anything other than trailing whitespace/comments is an error.</summary>
-    public static SExprBase Parse(string text)
-    {
-        var stack = RentStack();
-        try
-        {
-            var reader = new Reader(text, stack);
-            reader.SkipTrivia();
-            if (reader.AtEnd) throw reader.Error("Expected an expression but found end of input");
-            var result = reader.ReadExpr();
-            reader.SkipTrivia();
-            if (!reader.AtEnd) throw reader.Error("Unexpected input after expression");
-            return result;
-        }
-        finally
-        {
-            ReturnStack(stack);
-        }
-    }
+    public static SExprBase Parse(string text) => Readers.Lispish.ReadOne(text);
 
-    /// <summary>Parses zero or more top-level expressions.</summary>
+    /// <summary>
+    /// Parses zero or more top-level expressions. A top-level require of a module that brings its own reader, such as
+    /// lispish.common-lisp, changes how what follows it is read.
+    /// </summary>
     public static IReadOnlyList<SExprBase> ParseAll(string text) => ParseAll(text, 0, 0);
 
     // The positions say which file or entry the text is, as SourceStore numbers them.
-    internal static IReadOnlyList<SExprBase> ParseAll(string text, int file, int entry)
-    {
-        var stack = RentStack();
-        try
-        {
-            var reader = new Reader(text, stack) { File = file, Entry = entry };
-            var results = new List<SExprBase>();
-            reader.SkipTrivia();
-            while (!reader.AtEnd)
-            {
-                results.Add(reader.ReadExpr());
-                reader.SkipTrivia();
-            }
-            return results;
-        }
-        finally
-        {
-            ReturnStack(stack);
-        }
-    }
+    internal static IReadOnlyList<SExprBase> ParseAll(string text, int file, int entry) =>
+        SourceReading.ReadAll(text, file, entry).Forms;
 
     /// <summary>
     /// Where the expression starting at an index ends, or null if there is none to read there. The parser records only
     /// where each starts.
     /// </summary>
-    internal static int? EndOfExpression(string text, int start)
-    {
-        if (start >= text.Length || char.IsWhiteSpace(text[start])) return null;
-        var stack = RentStack();
-        try
-        {
-            var reader = new Reader(text, stack);
-            return reader.EndOfExpression(start);
-        }
-        catch (ParseException)
-        {
-            return null;
-        }
-        finally
-        {
-            ReturnStack(stack);
-        }
-    }
+    internal static int? EndOfExpression(string text, int start) => SourceReading.At(text, start).EndOfExpression(text, start);
+
+    internal static int? EndOfExpression(SourceText source, int start) =>
+        SourceReading.At(source, start).EndOfExpression(source.Text, start);
 
     // A per-thread scratch stack of in-progress list children, so building a list needs no temporary collection.
     [ThreadStatic] private static List<SExprBase>? t_stack;
@@ -167,6 +142,15 @@ public static partial class Parser
         };
     }
 
+    // The length of the [] or [,] that the text starts with, which is part of the name of an array type, or 0.
+    internal static int ArraySuffix(ReadOnlySpan<char> text)
+    {
+        if (text is not ['[', ..]) return 0;
+        var close = 1;
+        while (close < text.Length && text[close] == ',') close++;
+        return close < text.Length && text[close] == ']' ? close + 1 : 0;
+    }
+
     // Reads one hex-escape: \uXXXX (exactly four digits, any UTF-16 unit) or \u{X...} (1-6 digits, a code point).
     // `index` is the position of the backslash. Returns false if the escape is malformed.
     private static bool TryReadUnicodeEscape(ReadOnlySpan<char> text, int index, out int codePoint, out int consumed)
@@ -193,13 +177,13 @@ public static partial class Parser
         return true;
     }
 
-    private ref struct Reader(string text, List<SExprBase> stack)
+    private ref struct Cursor(string text, List<SExprBase> stack, Dialect dialect, TextPoint start)
     {
         private readonly ReadOnlySpan<char> _text = text;
         private readonly List<SExprBase> _stack = stack;
-        private int _pos;
-        private int _line = 1;
-        private int _column = 1;
+        private int _pos = start.Offset;
+        private int _line = start.Line;
+        private int _column = start.Column;
         private int _nesting;
 
         // Far past what anyone writes, and little enough to be read and evaluated on a host's own threads.
@@ -212,9 +196,12 @@ public static partial class Parser
 
         public readonly int Offset => _pos;
 
+        public readonly TextPoint Point => new(_pos, _line, _column);
+
         private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
 
-        public readonly ParseException Error(string message) => new(message, _line, _column);
+        public readonly ParseException Error(string message, ParseErrorKind kind = ParseErrorKind.Other) =>
+            new(message, _line, _column) { Kind = kind };
 
         // Advances to an absolute index, keeping line/column in step.
         private void SkipTo(int index)
@@ -250,7 +237,7 @@ public static partial class Parser
             var i = _pos + 2;
             while (depth > 0)
             {
-                if (i + 1 >= _text.Length) throw new ParseException("Unterminated block comment", line, column);
+                if (i + 1 >= _text.Length) throw new ParseException("Unterminated block comment", line, column) { Kind = ParseErrorKind.Incomplete };
                 if (_text[i] == '|' && _text[i + 1] == '#') { depth--; i += 2; }
                 else if (_text[i] == '#' && _text[i + 1] == '|') { depth++; i += 2; }
                 else i++;
@@ -258,31 +245,28 @@ public static partial class Parser
             SkipTo(i);
         }
 
-        // 'x  `x  ,x  ,@x  become (quote x), (quasiquote x), (unquote x), (unquote-splicing x).
+        // 'x  `x  ,x  ,@x  ~x  ~@x  @x become (quote x), (quasiquote x), (unquote x), (unquote-splicing x) and (deref x).
         private SExprBase ReadQuoted()
         {
             var (line, column) = (_line, _column);
-            string head;
-            switch (_text[_pos])
+            var splicing = _text[_pos] is ',' or '~' && _pos + 1 < _text.Length && _text[_pos + 1] == '@';
+            var head = _text[_pos] switch
             {
-                case '\'':
-                    head = "quote";
-                    SkipTo(_pos + 1);
-                    break;
-                case '`':
-                    head = "quasiquote";
-                    SkipTo(_pos + 1);
-                    break;
-                default:
-                    var splicing = _pos + 1 < _text.Length && _text[_pos + 1] == '@';
-                    head = splicing ? "unquote-splicing" : "unquote";
-                    SkipTo(_pos + (splicing ? 2 : 1));
-                    break;
-            }
+                '\'' => "quote",
+                '`' => "quasiquote",
+                '@' => "deref",
+                _ => splicing ? "unquote-splicing" : "unquote"
+            };
+            var written = _text.Slice(_pos, splicing ? 2 : 1);
+            SkipTo(_pos + written.Length);
 
             SkipTrivia();
-            if (AtEnd || _text[_pos] == ')')
-                throw new ParseException($"Expected an expression after '{head}' prefix", line, column);
+            if (AtEnd || _text[_pos] is ')' or ']' or '}')
+            {
+                var what = written is "~" or "~@" or "@" ? written.ToString() : $"'{head}' prefix";
+                throw new ParseException($"Expected an expression after {what}", line, column);
+            }
+
             Enter();
             var inner = ReadExpr();
             _nesting--;
@@ -315,13 +299,17 @@ public static partial class Parser
             switch (_text[_pos])
             {
                 case '(': return ReadList();
-                case ')': throw Error("Unexpected ')'");
-                case '}': throw Error("Unexpected '}'");
+                case ')': throw Error("Unexpected ')'", ParseErrorKind.Unexpected);
+                case '}': throw Error("Unexpected '}'", ParseErrorKind.Unexpected);
                 case '{': return ReadMap();
+                case '[': return ReadSquareVector();
+                case ']': throw Error("Unexpected ']'", ParseErrorKind.Unexpected);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
-                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
+                case '~' or '@' when dialect == Dialect.Lispish: return ReadQuoted();
+                case '\\': return ReadCharacter(prefix: 1);
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter(prefix: 2);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
                     return ReadComplex();
@@ -341,21 +329,32 @@ public static partial class Parser
             return VectorValue.Of(((List)ReadList()).ToArray()) with { Position = Pos(line, column) };
         }
 
+        private SExprBase ReadSquareVector()
+        {
+            var (line, column) = (_line, _column);
+            var start = ReadItems(']', "vector");
+            var vector = new VectorValue([.. CollectionsMarshal.AsSpan(_stack)[start..]]);
+            _stack.RemoveRange(start, _stack.Count - start);
+            return vector with { Position = Pos(line, column) };
+        }
+
         // {:a 1 :b 2} is a literal map: its keys and values are not evaluated.
         private SExprBase ReadMap()
         {
             var (line, column) = (_line, _column);
-            var items = ReadItems('}', "map");
-            if (items.Count % 2 != 0)
+            var start = ReadItems('}', "map");
+            if ((_stack.Count - start) % 2 != 0)
                 throw new ParseException("A map is written with a value for each key", line, column);
             var map = MapValue.Empty.Items.ToBuilder();
-            for (var i = 0; i < items.Count; i += 2)
+            for (var i = start; i < _stack.Count; i += 2)
             {
-                if (map.ContainsKey(items[i]))
-                    throw new ParseException($"The key {items[i].ToSyntax()} is in the map twice", items[i].Position.Line, items[i].Position.Column);
-                map[items[i]] = items[i + 1];
+                var key = _stack[i];
+                if (map.ContainsKey(key))
+                    throw new ParseException($"The key {key.ToSyntax()} is in the map twice", key.Position.Line, key.Position.Column);
+                map[key] = _stack[i + 1];
             }
 
+            _stack.RemoveRange(start, _stack.Count - start);
             return new MapValue(map.ToImmutable()) { Position = Pos(line, column) };
         }
 
@@ -364,33 +363,40 @@ public static partial class Parser
         {
             var (line, column) = (_line, _column);
             SkipTo(_pos + 1);
-            var items = ReadItems('}', "set");
+            var start = ReadItems('}', "set");
             var set = ImmutableHashSet.CreateBuilder<SExprBase>();
-            foreach (var item in items)
+            for (var i = start; i < _stack.Count; i++)
+            {
+                var item = _stack[i];
                 if (!set.Add(item))
                     throw new ParseException($"The item {item.ToSyntax()} is in the set twice", item.Position.Line, item.Position.Column);
+            }
+
+            _stack.RemoveRange(start, _stack.Count - start);
             return new SetValue(set.ToImmutable()) { Position = Pos(line, column) };
         }
 
-        // The expressions up to the closing character, which is read, after the opening one that is at the position.
-        private System.Collections.Generic.List<SExprBase> ReadItems(char close, string what)
+        // Reads the expressions up to the closing character, after the opening one that is at the position, on to the
+        // stack. Returns where they start there.
+        private int ReadItems(char close, string what)
         {
             var (line, column) = (_line, _column);
             Enter();
             SkipTo(_pos + 1);
-            var items = new System.Collections.Generic.List<SExprBase>();
+            var start = _stack.Count;
             while (true)
             {
                 SkipTrivia();
-                if (AtEnd) throw new ParseException($"Unterminated {what}, missing '{close}'", line, column);
+                if (AtEnd) throw new ParseException($"Unterminated {what}, missing '{close}'", line, column)
+                        { Kind = ParseErrorKind.Incomplete, Missing = close };
                 if (_text[_pos] == close)
                 {
                     SkipTo(_pos + 1);
                     _nesting--;
-                    return items;
+                    return start;
                 }
 
-                items.Add(ReadExpr());
+                _stack.Add(ReadExpr());
             }
         }
 
@@ -417,7 +423,8 @@ public static partial class Parser
             while (true)
             {
                 SkipTrivia();
-                if (AtEnd) throw new ParseException("Unterminated list, missing ')'", line, column);
+                if (AtEnd) throw new ParseException("Unterminated list, missing ')'", line, column)
+                        { Kind = ParseErrorKind.Incomplete, Missing = ')' };
                 if (_text[_pos] == ')')
                 {
                     SkipTo(_pos + 1);
@@ -447,13 +454,13 @@ public static partial class Parser
             var hasEscape = false;
             while (true)
             {
-                if (i >= _text.Length) throw new ParseException("Unterminated string", line, column);
+                if (i >= _text.Length) throw new ParseException("Unterminated string", line, column) { Kind = ParseErrorKind.Incomplete };
                 var c = _text[i];
                 if (c == '"') break;
                 if (c == '\\')
                 {
                     hasEscape = true;
-                    if (i + 1 >= _text.Length) throw new ParseException("Unterminated string", line, column);
+                    if (i + 1 >= _text.Length) throw new ParseException("Unterminated string", line, column) { Kind = ParseErrorKind.Incomplete };
                     var escaped = _text[i + 1];
                     if (escaped == 'u')
                     {
@@ -506,12 +513,14 @@ public static partial class Parser
             return new StringValue(value) { Position = Pos(line, column) };
         }
 
-        // #\a  #\(  #\😀  #\space  #\newline  #\tab  #\return  #\nul  #\x41 (1-6 hex digits, a code point)  #\u03BB (4 hex digits)
-        private SExprBase ReadCharacter()
+        // \a  \(  \😀  \space  \newline  \tab  \return  \nul  \x41 (1-6 hex digits, a code point)  \u03BB (4 hex digits),
+        // each of which may have a # before it, as in Common Lisp. Only that way is whitespace itself a character.
+        private SExprBase ReadCharacter(int prefix)
         {
             var (line, column) = (_line, _column);
-            var start = _pos + 2;
-            if (start >= _text.Length) throw new ParseException("Incomplete character literal", line, column);
+            var start = _pos + prefix;
+            var written = _text[_pos..start];
+            if (start >= _text.Length || prefix == 1 && char.IsWhiteSpace(_text[start])) throw new ParseException("Incomplete character literal", line, column);
 
             if (Rune.DecodeFromUtf16(_text[start..], out var first, out var firstLength) != OperationStatus.Done)
                 throw new ParseException("Invalid UTF-16 in character literal", line, column);
@@ -523,9 +532,9 @@ public static partial class Parser
 
             var name = _text[start..end];
 
-            // #\u{1F600}, as in a string, would otherwise be read as #\u and then a map holding a float.
+            // \u{1F600}, as in a string, would otherwise be read as \u and then a map holding a float.
             if (name is "u" && BracedHex(_text[end..]) is var braced and > 0)
-                throw new ParseException($"Unknown character name '#\\u{_text[end..(end + braced)]}'", line, column);
+                throw new ParseException($"Unknown character name '{written}u{_text[end..(end + braced)]}'", line, column);
 
             Rune value;
             if (name.Length == firstLength) value = first;
@@ -542,7 +551,7 @@ public static partial class Parser
                      int.TryParse(name[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var unit) &&
                      Rune.TryCreate(unit, out var unicode))
                 value = unicode;
-            else throw new ParseException($"Unknown character name '#\\{name}'", line, column);
+            else throw new ParseException($"Unknown character name '{written}{name}'", line, column);
 
             SkipTo(end);
             return new CharacterValue(value) { Position = Pos(line, column) };
@@ -564,13 +573,7 @@ public static partial class Parser
         {
             var (line, column) = (_line, _column);
             var position = Pos(line, column);
-            var end = _pos;
-            while (end < _text.Length)
-            {
-                if (!IsDelimiter(_text[end])) end++;
-                else if (TypeNames.IsGenericComma(_text, end)) end++;
-                else break;
-            }
+            var end = Scanning.EndOfName(_text, _pos, _pos, Delimiters);
 
             var token = _text[_pos..end];
             SkipTo(end);
@@ -727,7 +730,9 @@ public static partial class Parser
             _ => -1
         };
 
-        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '{' or '}' or '"' or ';' or '\'' or '`' or ',';
+        private static readonly SearchValues<char> Delimiters = SearchValues.Create("()[]{}\";'`,");
+
+        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || Delimiters.Contains(c);
 
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;

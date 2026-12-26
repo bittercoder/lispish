@@ -399,12 +399,10 @@ src/Lispish/Parser.Interpolation.cs | throw new FormatException( $"expected }}, 
 src/Lispish/Parser.Interpolation.cs | throw new FormatException($"expected an expression in {Quoted()}")
 src/Lispish/Parser.Interpolation.cs | throw new FormatException($"in {Quoted()}: {e.Detail}", e)
 src/Lispish/Parser.cs | throw Error("Invalid \\u escape; expected \\uXXXX or \\u{X...} with a valid code point")
-src/Lispish/Parser.cs | throw Error("Unexpected '}'")
 src/Lispish/Parser.cs | throw Error($"Unknown escape sequence '\\{escaped}'")
 src/Lispish/Parser.cs | throw new ParseException( $"Invalid package-qualified symbol '{token}'; expected pkg:name or pkg::name", line, column)
 src/Lispish/Parser.cs | throw new ParseException("A complex number is written #C(real imaginary), with two real numbers", line, column)
 src/Lispish/Parser.cs | throw new ParseException("A keyword needs a name after ':'", line, column)
-src/Lispish/Parser.cs | throw new ParseException("Incomplete character literal", line, column)
 src/Lispish/Parser.cs | throw new ParseException("Invalid UTF-16 in character literal", line, column)
 src/Lispish/Parser.cs | throw new ParseException("Unterminated block comment", line, column)
 src/Lispish/Parser.cs | throw new ParseException("Unterminated string", line, column) #2
@@ -413,7 +411,6 @@ src/Lispish/Parser.cs | throw new ParseException($"Decimal '{token}' is out of r
 src/Lispish/Parser.cs | throw new ParseException($"Division by zero in ratio '{token}'", line, column)
 src/Lispish/Parser.cs | throw new ParseException($"Double '{token}' is out of range", line, column)
 src/Lispish/Parser.cs | throw new ParseException($"Double '{token}' is out of range", line, column) #2
-src/Lispish/Parser.cs | throw new ParseException($"Expected an expression after '{head}' prefix", line, column)
 src/Lispish/Parser.cs | throw new ParseException($"Float '{token}' is out of range", line, column)
 src/Lispish/Parser.cs | throw new ParseException($"Float '{token}' is out of range", line, column) #2
 src/Lispish/Parser.cs | throw new ParseException($"Invalid digit '{c}' for radix {radix} in '{token}'", line, column)
@@ -422,12 +419,7 @@ src/Lispish/Parser.cs | throw new ParseException($"Invalid number '{token}'", li
 src/Lispish/Parser.cs | throw new ParseException($"Invalid number '{token}'", line, column) #2
 src/Lispish/Parser.cs | throw new ParseException($"Radix {radix} is out of range (2-36) in '{token}'", line, column)
 src/Lispish/Parser.cs | throw new ParseException($"The item {item.ToSyntax()} is in the set twice", item.Position.Line, item.Position.Column)
-src/Lispish/Parser.cs | throw new ParseException($"Unknown character name '#\\u{_text[end..(end + braced)]}'", line, column)
-src/Lispish/Parser.cs | throw new ParseException($"Unknown character name '#\\{name}'", line, column)
 src/Lispish/Parser.cs | throw new ParseException($"Unknown symbolic value '{token}'", line, column)
-src/Lispish/Parser.cs | throw new ParseException($"Unterminated {what}, missing '{close}'", line, column)
-src/Lispish/Parser.cs | throw reader.Error("Expected an expression but found end of input")
-src/Lispish/Parser.cs | throw reader.Error("Unexpected input after expression")
 src/Lispish/Processes.cs | throw new EvalException("send: the message is nested too deeply, or holds itself", default)
 src/Lispish/Processes.cs | throw new EvalException("send: the message is nested too deeply, or holds itself", default) #2
 src/Lispish/Processes.cs | throw new EvalException($"group-join: {process.Pid.ToSyntax()} is not alive", default)
@@ -435,6 +427,8 @@ src/Lispish/Processes.cs | throw new EvalException($"register: :{name} is alread
 src/Lispish/Processes.cs | throw new EvalException($"register: {process.Pid.ToSyntax()} already has a name, :{process.Name}", default)
 src/Lispish/Processes.cs | throw new EvalException($"register: {process.Pid.ToSyntax()} is not alive", default)
 src/Lispish/Processes.cs | throw new ProcessExit(reason)
+src/Lispish/Reading/SExpressionReader.cs | throw cursor.Error("Expected an expression but found end of input")
+src/Lispish/Reading/SExpressionReader.cs | throw cursor.Error("Unexpected input after expression")
 src/Lispish/Records.cs | throw new EvalException("A record is nested too deeply to print", Position)
 src/Lispish/Records.cs | throw new EvalException("Records are nested too deeply to compare", default)
 src/Lispish/Repl.cs | throw new IOException("Expected (fmt), (fmt width), (fmt \"file\") or (fmt \"file\" width)")

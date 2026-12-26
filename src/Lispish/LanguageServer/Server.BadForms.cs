@@ -94,6 +94,20 @@ internal sealed partial class Server
 
         void Walk(SExprBase code, bool cannotWait, bool step = false)
         {
+            // A literal's items are evaluated as arguments are.
+            var items = code switch
+            {
+                VectorValue vector => vector.Items,
+                SetValue set => [.. set.Items],
+                MapValue map => [.. map.Items.SelectMany(entry => new[] { entry.Key, entry.Value })],
+                _ => (IEnumerable<SExprBase>?)null
+            };
+            if (items is not null)
+            {
+                foreach (var item in items) Walk(item, cannotWait);
+                return;
+            }
+
             if (code is not List { IsEmpty: false } list || !list.Position.IsKnown
                 || resolver.HasData && resolver.IsData(index.Offset(list.Position)))
                 return;

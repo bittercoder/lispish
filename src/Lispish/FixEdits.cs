@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Lispish;
 
 /// <summary>
@@ -7,6 +9,8 @@ namespace Lispish;
 /// </summary>
 internal static class FixEdits
 {
+    private static readonly SearchValues<char> AfterName = SearchValues.Create("()[]\";");
+
     /// <summary>
     /// A fix for each name that was probably meant by one that is written at a position, on its own or as part of a
     /// word such as s.Lenght. A list at the position is looked at by what it starts with.
@@ -22,12 +26,12 @@ internal static class FixEdits
     /// <summary>A fix that changes one name, or keyword, at a position. Null if it is not written there.</summary>
     public static Fix? Rename(SourcePosition at, string written, string meant, Confidence confidence)
     {
-        if (SourceStore.Find(at) is not { } source || Fix.OffsetOf(source.Text, at) is not { } offset) return null;
+        if (SourceStore.TextFrom(at) is not var (source, offset) || !SourceReading.TakesFixes(source, offset))
+            return null;
         var text = source.Text;
-        while (offset < text.Length && (text[offset] == '(' || char.IsWhiteSpace(text[offset]))) offset++;
+        while (offset < text.Length && (text[offset] is '(' or '[' || char.IsWhiteSpace(text[offset]))) offset++;
 
-        var end = offset;
-        while (end < text.Length && !char.IsWhiteSpace(text[end]) && text[end] is not ('(' or ')' or '"' or ';')) end++;
+        var end = Scanning.EndOfName(text, offset, offset, AfterName);
         var index = text[offset..end].LastIndexOf(written, StringComparison.Ordinal);
         if (index < 0) return null;
 
@@ -38,8 +42,10 @@ internal static class FixEdits
     }
 
     /// <summary>A fix that adds a line, such as a require, at a position that starts a line.</summary>
-    public static Fix Insert(SourcePosition at, string text, string title, Confidence confidence) =>
-        new(title, [new Edit(at, 0, text)], confidence);
+    public static Fix? Insert(SourcePosition at, string text, string title, Confidence confidence) =>
+        SourceStore.TextFrom(at) is var (source, offset) && !SourceReading.TakesFixes(source, offset)
+            ? null
+            : new(title, [new Edit(at, 0, text)], confidence);
 
     /// <summary>
     /// A fix that makes the form written at a position into another, changing as little of the text as will do it, so
@@ -48,16 +54,17 @@ internal static class FixEdits
     public static Fix? Rewrite(
         SourcePosition at, SExprBase written, SExprBase corrected, string title, Confidence confidence)
     {
-        if (SourceStore.Find(at) is not { } source || Fix.OffsetOf(source.Text, at) is not { } start
-            || Parser.EndOfExpression(source.Text, start) is not { } end)
+        if (SourceStore.TextFrom(at) is not var (source, start) || !SourceReading.TakesFixes(source, start)
+            || Parser.EndOfExpression(source, start) is not { } end)
             return null;
 
         var form = source.Text[start..end];
-        if (Read(form) is not { } read || read.ToSyntax() != written.ToSyntax()) return null;
+        var reader = SourceReading.At(source, start);
+        if (Read(form, reader) is not { } read || read.ToSyntax() != written.ToSyntax()) return null;
 
         var wanted = corrected.ToSyntax();
         var changes = new System.Collections.Generic.List<(int At, int Length, string Text)>();
-        if (!Changes(form, read, corrected, changes) || Read(Made(form, changes))?.ToSyntax() != wanted)
+        if (!Changes(reader, form, read, corrected, changes) || Read(Made(form, changes), reader)?.ToSyntax() != wanted)
         {
             // Writing it all again loses the layout, so it is only done to what is on one line.
             if (form.Contains('\n')) return null;
@@ -88,11 +95,11 @@ internal static class FixEdits
             Confidence.Suggestion);
     }
 
-    private static SExprBase? Read(string text)
+    private static SExprBase? Read(string text, ILispReader reader)
     {
         try
         {
-            return Parser.ParseAll(text) is [var only] ? only : null;
+            return SourceReading.ReadAll(text, start: reader).Forms is [var only] ? only : null;
         }
         catch (ParseException)
         {
@@ -114,20 +121,20 @@ internal static class FixEdits
     }
 
     // Where an expression that was read from the text starts and ends.
-    private static (int Start, int End)? Where(string text, SExprBase expression)
+    private static (int Start, int End)? Where(ILispReader reader, string text, SExprBase expression)
     {
         if (!expression.Position.IsKnown || Fix.OffsetOf(text, expression.Position) is not { } start
-            || Parser.EndOfExpression(text, start) is not { } end)
+            || reader.EndOfExpression(text, start) is not { } end)
             return null;
         return (start, end);
     }
 
     // What to change in the text for an expression in it to read as another. False if that cannot be told.
     private static bool Changes(
-        string text, SExprBase from, SExprBase to, System.Collections.Generic.List<(int, int, string)> changes)
+        ILispReader reader, string text, SExprBase from, SExprBase to, System.Collections.Generic.List<(int, int, string)> changes)
     {
         if (from.ToSyntax() == to.ToSyntax()) return true;
-        if (Where(text, from) is not var (start, end)) return false;
+        if (Where(reader, text, from) is not var (start, end)) return false;
 
         if (from is List { Count: 1 } only && only.First.ToSyntax() == to.ToSyntax())
             return Unwrap(text, start, end, changes);
@@ -139,7 +146,7 @@ internal static class FixEdits
         }
 
         var (old, made) = (list.ToArray(), wanted.ToArray());
-        var spans = old.Select(o => Where(text, o)).ToArray();
+        var spans = old.Select(o => Where(reader, text, o)).ToArray();
         if (spans.Any(s => s is null)) return false;
 
         // The cheapest way to make the old items into the new: cost[i, j] is for those from i and from j.
@@ -174,7 +181,7 @@ internal static class FixEdits
             var (taken, given) = step[i, j];
             if (taken == 1 && given == 1)
             {
-                if (!Changes(text, old[i], made[j], changes)) return false;
+                if (!Changes(reader, text, old[i], made[j], changes)) return false;
             }
             else if (taken == 1 && given > 1)
             {

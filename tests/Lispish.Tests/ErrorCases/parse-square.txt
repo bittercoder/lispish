@@ -2,7 +2,7 @@ error: Wrong part
   ┌─ parse-square.lsp:1:6
   │
 1 │ (let [x 1] x)
-  │      ^^ [ ] does not make a list
+  │      ^^^^^ [ ] does not make a list
 
 let is written:
 

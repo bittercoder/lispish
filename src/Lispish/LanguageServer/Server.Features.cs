@@ -231,7 +231,7 @@ internal sealed partial class Server
     // A name of a built-in module, whose text the reader cannot see, so it is told as the language's own names are.
     private static (string Detail, string Markdown)? DescribeBuiltIn(FileInfo module, Definition definition, string name)
     {
-        if (Parser.ParseAll(module.Text[definition.Start..definition.End]) is not [List { Count: > 2 } form]) return null;
+        if (SourceReading.ReadSlice(new SourceText(null, module.Text), definition.Start, definition.End) is not [List { Count: > 2 } form]) return null;
         var macro = definition.Form == "defmacro";
         // (define (name parameter...) doc body...) or (defmacro name (parameter...) doc body...)
         var parameters = (macro ? form.ElementAt(2) as List : (form.ElementAt(1) as List)?.Rest) ?? List.Empty;

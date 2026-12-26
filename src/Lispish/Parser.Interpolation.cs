@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 
 namespace Lispish;
@@ -69,19 +70,19 @@ public static partial class Parser
             try
             {
                 // The reader takes } and : to be parts of names, so names and characters are cut out of the template here.
-                if (template[at] is '\'' or '`')
+                if (template[at] is '\'' or '`' or '@')
                 {
-                    var head = new Symbol(template[at] == '`' ? "quasiquote" : "quote");
+                    var head = new Symbol(template[at] switch { '`' => "quasiquote", '@' => "deref", _ => "quote" });
                     at = SkipSpace(at + 1);
                     if (at == template.Length) throw Unmatched();
                     return List.Cons(head, List.Cons(ReadExpression(ref at), List.Empty), default);
                 }
-                if (template[at] is '(' or '"') return ReadAt(template, ref at);
+                if (template[at] is '(' or '[' or '"') return ReadAt(template, ref at);
 
-                // The character after #\ is taken whatever it is, and a letter may start a name such as space.
-                var character = template.AsSpan(at).StartsWith("#\\");
-                var end = character ? Math.Min(at + 3, template.Length) : at;
-                if (!character || (end > at + 2 && char.IsLetter(template[end - 1])))
+                // The character after \ or #\ is taken whatever it is, and a letter may start a name such as space.
+                var prefix = Scanning.CharacterPrefix(template.AsSpan(at));
+                var end = prefix > 0 ? Math.Min(at + prefix + 1, template.Length) : at;
+                if (prefix == 0 || (end > at + prefix && char.IsLetter(template[end - 1])))
                     while (end < template.Length && !EndsToken(end, end == at)) end++;
                 if (end == at) throw new FormatException($"expected an expression in {Quoted()}");
                 var token = template[at..end];
@@ -110,7 +111,7 @@ public static partial class Parser
         var stack = RentStack();
         try
         {
-            var reader = new Reader(text[at..], stack);
+            var reader = new Cursor(text[at..], stack, Dialect.Lispish, TextPoint.Start);
             var result = reader.ReadExpr();
             at += reader.Offset;
             return WithoutPositions(result);
@@ -122,8 +123,13 @@ public static partial class Parser
     }
 
     // Positions within a template would point at the wrong lines, so an error is reported at the form that has it.
-    private static SExprBase WithoutPositions(SExprBase expression) =>
-        expression is List { IsEmpty: false } list
-            ? List.Cons(WithoutPositions(list.First), (List)WithoutPositions(list.Rest), default)
-            : expression with { Position = default };
+    private static SExprBase WithoutPositions(SExprBase expression) => expression switch
+    {
+        List { IsEmpty: false } list => List.Cons(WithoutPositions(list.First), (List)WithoutPositions(list.Rest), default),
+        VectorValue vector => new VectorValue([.. vector.Items.Select(WithoutPositions)]),
+        MapValue map => new MapValue(map.Items.ToImmutableDictionary(
+            entry => WithoutPositions(entry.Key), entry => WithoutPositions(entry.Value))),
+        SetValue set => new SetValue([.. set.Items.Select(WithoutPositions)]),
+        _ => expression with { Position = default }
+    };
 }

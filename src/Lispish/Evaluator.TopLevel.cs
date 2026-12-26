@@ -18,7 +18,7 @@ public sealed partial class Evaluator
     public Task<SExprBase> EvalAsync(SExprBase expr) =>
         Started(mustNotWait: true, () => EvalTopAsync(expr, _replScope ?? _global));
 
-    /// <summary>EvalAll, without ever waiting for a task.</summary>
+    /// <summary><see cref="EvalAll"/>, without ever waiting for a task.</summary>
     public Task<SExprBase> EvalAllAsync(string source) => Started(mustNotWait: true, async () =>
     {
         SExprBase result = NilValue.Instance;

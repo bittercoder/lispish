@@ -84,18 +84,18 @@ where Clojure returns `nil`.
 
 ## Reader syntax
 
-A backquote template uses `,x` and `,@xs` where Clojure uses `~x` and `~@xs`.
+A backquote template takes Clojure's `~x` and `~@xs`, and `,x` and `,@xs` mean the same.
 
 ```compare clojure
 `(+ 1 ~n ~@more)
 ---
-`(+ 1 ,n ,@more)
+`(+ 1 ~n ~@more)
 ```
 
 `x#` makes a fresh name, as in Clojure. A template doesn't qualify symbols with a namespace, but a plain name in it
 still means what it meant where the macro was written. See [Templates](templates.md#names-in-templates).
 
-A character is written `#\a`. There's no `@a`: write `(deref a)`.
+`[1 2]`, `\a` and `@a` read as they do in Clojure. `#\a` also writes a character, and it's how Lispish prints one.
 
 `nil` and `false` are the only false values, and `nil` isn't the empty list, as in Clojure. `nil` is .NET's `null`. See
 [True, false, nil and equality](truth.md).

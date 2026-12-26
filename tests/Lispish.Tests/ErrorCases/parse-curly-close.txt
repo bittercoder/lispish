@@ -1,9 +1,10 @@
-error: Parse error
+error: Mismatched bracket
   ┌─ parse-curly-close.lsp:1:16
   │
 1 │ (define m {:a 1))
-  │                ^ Unexpected ')'
+  │           - this { needs a }
+  │                ^ this ) does not close the {
 
-Replace ) with }
+Close the { with } before anything else is closed.
 
     (define m {:a 1})

@@ -96,21 +96,19 @@ public sealed partial class Evaluator
         };
     }
 
-    // Takes the parameters off the front: a list, or Clojure's [a b], whose brackets are part of the names to Lispish.
+    // Takes the parameters off the front: a list, or Clojure's [a b].
     private static System.Collections.Generic.List<SExprBase>? TakeParameters(System.Collections.Generic.List<SExprBase> rest)
     {
-        if (rest[0] is List list)
+        IEnumerable<SExprBase>? parameters = rest[0] switch
         {
-            rest.RemoveAt(0);
-            return list.ToList();
-        }
+            List list => list,
+            VectorValue vector => vector.Items,
+            _ => null
+        };
+        if (parameters is null) return null;
 
-        var end = rest.FindIndex(item => item is Symbol { Name: [.., ']'] });
-        if (rest[0] is not Symbol { Name: ['[', ..] } || end < 0) return null;
-        var names = rest.Take(end + 1).OfType<Symbol>().Select(n => n.Name.Trim('[', ']')).Where(n => n.Length > 0)
-            .Select(SExprBase (n) => new Symbol(n)).ToList();
-        rest.RemoveRange(0, end + 1);
-        return names;
+        rest.RemoveAt(0);
+        return [.. parameters];
     }
 
     // (catch e e) or (catch ex ...), where the type has been left out.
@@ -170,7 +168,7 @@ public sealed partial class Evaluator
 
         if (FieldHint(name, env, at) is { } field) return field;
         if (RequireHint(name, at) is { } required) return required;
-        if (name == "string" && SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset
+        if (name == "string" && SourceStore.TextFrom(at) is var (source, offset)
             && source.Text[..offset].TrimEnd().EndsWith("(concatenate", StringComparison.Ordinal))
             return ("The type is given by its name, so quote it: (concatenate 'string ...).",
                 Fix.Replace(at, "'string", "Did you mean 'string?") is { } quoted ? [quoted] : []);
@@ -249,20 +247,20 @@ public sealed partial class Evaluator
         var require = $"(require {Written(module, at)} {how})";
         var fix = FixEdits.Insert(
             RequirePlace(at), require + "\n", $"Add {require}", Confidence.Likely);
-        return ($"The module {module.Name} exports {member}: {require}", [fix]);
+        return ($"The module {module.Name} exports {member}: {require}", fix is null ? [] : [fix]);
     }
 
     // The start of the file, or of the line after the module form that has to come first.
     private static SourcePosition RequirePlace(SourcePosition at)
     {
         var first = at.Moved(1, 1);
-        if (SourceStore.Find(at)?.Text is not { } text) return first;
+        if (SourceStore.Find(at) is not { Text: var text } source) return first;
         try
         {
-            var forms = Parser.ParseAll(text);
+            var forms = SourceReading.ReadAll(text, start: SourceReading.StartOf(source)).Forms;
             if (forms is not [List { IsEmpty: false, First: Symbol { Name: "module" }, Position: var module }, ..])
                 return first;
-            var end = Parser.EndOfExpression(text, Fix.OffsetOf(text, module)!.Value)!.Value;
+            var end = Parser.EndOfExpression(source, Fix.OffsetOf(text, module)!.Value)!.Value;
             return at.Moved(text.AsSpan(0, end).Count('\n') + 2, 1);
         }
         catch (ParseException)
