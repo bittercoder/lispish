@@ -35,8 +35,14 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: node scripts/release-tags.mjs "$TAG" >> "$GITHUB_OUTPUT"
 
+  # Release as well as Debug, as optimized code can fail where unoptimized code does not. Debug has the checks that
+  # need an unoptimized build.
   test:
     needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,6 +51,7 @@ jobs:
       - uses: ./.github/actions/test
         with:
           version: ${{ needs.version.outputs.version }}
+          configuration: ${{ matrix.configuration }}
 
   pack:
     needs: version

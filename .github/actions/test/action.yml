@@ -6,6 +6,9 @@ inputs:
   version:
     description: The version to build with, in place of the one in Directory.Build.props.
     default: ''
+  configuration:
+    description: Debug runs everything. Release runs only the .NET tests, with optimized builds.
+    default: Debug
 
 runs:
   using: composite
@@ -16,6 +19,7 @@ runs:
           10.0.x
           11.0.x
     - uses: actions/setup-node@v7
+      if: inputs.configuration == 'Debug'
       with:
         node-version: 24
         package-manager-cache: false
@@ -23,10 +27,14 @@ runs:
     - shell: bash
       env:
         VERSION: ${{ inputs.version }}
-      run: dotnet test ${VERSION:+"-p:LispishVersion=$VERSION"}
+        CONFIGURATION: ${{ inputs.configuration }}
+      run: dotnet test -c "$CONFIGURATION" ${VERSION:+"-p:LispishVersion=$VERSION"}
     - shell: bash
+      if: inputs.configuration == 'Debug'
       run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs" "tests/Versioning/*.test.mjs"
     - shell: bash
+      if: inputs.configuration == 'Debug'
       run: dotnet publish src/Lispish.Wasm -c Release
     - shell: bash
+      if: inputs.configuration == 'Debug'
       run: node tests/Lispish.Wasm.Smoke/smoke.mjs
