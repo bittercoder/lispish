@@ -44,7 +44,7 @@ public static class Script
         try
         {
             // A project's version is checked and its packages loaded before any of the program is read.
-            var file = project is null ? Path.GetFullPath(path) : Project.Open(project).Main;
+            var file = project is null ? Path.GetFullPath(path) : Project.Open(project, evaluator).Main;
             evaluator.EvalFile(file);
             evaluator.ReportUnseenFailures();
             // A file that was asked for by name is called that. The main file of a project has to be named, as test

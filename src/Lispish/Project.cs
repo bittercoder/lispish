@@ -98,13 +98,32 @@ internal sealed record Project(
     /// <summary>
     /// Reads a project, checks that this Lispish can run it and loads its packages, ready for its main file to be run.
     /// </summary>
-    public static Project Open(string file)
+    /// <param name="evaluator">What is to run it, which is given what the packages give Lispish.</param>
+    public static Project Open(string file, Evaluator? evaluator = null)
     {
         var project = Read(file);
         project.RequireRuntime();
         project.LoadPackages();
+        if (evaluator is not null) project.GivePackagesTo(evaluator);
         return project;
     }
+
+    /// <summary>Gives an evaluator what the loaded packages give Lispish.</summary>
+    public void GivePackagesTo(Evaluator evaluator)
+    {
+        if (Packages.Count == 0) return;
+        try
+        {
+            evaluator.ReferencePackages([.. Listed.Select(p => p.Id)]);
+        }
+        catch (PackageException e)
+        {
+            throw Refused(e, e.Reason, e.Hint);
+        }
+    }
+
+    private EvalException Refused(PackageException cause, string reason, string? hint) =>
+        Refuse(PackagesClause!, $"package: {reason}", "Packages could not be loaded", reason, hint, cause: cause);
 
     /// <summary>
     /// Reads and checks a project file, loading and running nothing. A project for another version of Lispish is read
@@ -361,7 +380,7 @@ internal sealed record Project(
                 + $"{Lispish.Restore.LockName} and .lispish.")
             : (failed.Reason, failed.Hint);
         // Thrown outside the catch, so that this is where it is seen to be raised from.
-        throw Refuse(PackagesClause!, $"package: {reason}", "Packages could not be loaded", reason, hint, cause: failed);
+        throw Refused(failed, reason, hint);
     }
 
     /// <summary>

@@ -95,7 +95,8 @@ internal sealed class RequireForm() : WaitingForm("require")
         }
 
         var builtIn = form[1] is Symbol { Package: null } symbol && Libraries.IsReserved(symbol.Name) ? symbol.Name : null;
-        var full = builtIn is null ? FileToRequire(path.Value, byName, form.Position) : BuiltInToRequire(builtIn, form.Position);
+        var full = builtIn is not null ? BuiltInToRequire(builtIn, form.Position)
+            : FileToRequire(evaluator, path.Value, byName, form.Position);
         if (reload) evaluator.Forget(full);
         return new Require(full, builtIn ?? path.Value, alias, refer, rename, reload);
     }
@@ -105,15 +106,51 @@ internal sealed class RequireForm() : WaitingForm("require")
         Libraries.PathOf(name) ?? throw new EvalException(
             $"require: there is no built-in module {name}; the built-in modules are {string.Join(", ", Libraries.Names)}", at);
 
-    private static string FileToRequire(string path, bool byName, SourcePosition at)
+    private static string FileToRequire(Evaluator evaluator, string path, bool byName, SourcePosition at)
     {
-        if (Evaluator.FindFile(path, byName, Evaluator.FolderOf(at)) is { } found) return found;
+        var folder = Evaluator.FolderOf(at);
+        var module = byName ? path[..^".lsp".Length].Replace('/', '.') : null;
+        if (PackagePath.Is(folder)) return InPackage(evaluator, path, module, folder, at);
+        if (Evaluator.FindFile(path, byName, folder) is { } found) return found;
+        if (module is not null)
+        {
+            if (evaluator.PackageModule(module, null) is { } packaged) return packaged;
+            if (evaluator.UnlistedPackageOf(module) is { } unlisted)
+                throw new EvalException(
+                    $"require: {module} is in the package {unlisted.Id}, which the project does not list", at)
+                {
+                    Explain = where => new Diagnostic("Package not listed")
+                    {
+                        Primary = new Label(where, $"{unlisted.Id} is here only for a package that depends on it"),
+                        Hint = $"List it too: (\"{unlisted.Id}\" \"{unlisted.Version}\") in :packages of {Project.FileName}."
+                    }
+                };
+        }
 
         var full = Path.GetFullPath(path, Evaluator.FolderOf(at));
         var missing = byName ? $"no module file {path} (looked in {Path.GetDirectoryName(full)})" : $"file not found: {full}";
         if (Libraries.MeantBy(path) is { } meant)
             throw new EvalException($"require: {missing}; for the built-in module, write (require {meant})", at);
         return byName ? throw new EvalException($"require: {missing}", at) : full;
+    }
+
+    // What a file of a package requires is in that package or in what it depends on, and never on disk.
+    private static string InPackage(Evaluator evaluator, string path, string? module, string folder, SourcePosition at)
+    {
+        if (module is not null)
+        {
+            if (evaluator.PackageModule(module, folder) is { } packaged) return packaged;
+        }
+        else if (PackagePath.Combine(folder, path) is { } file && PackagePath.Read(file) is not null)
+        {
+            return file;
+        }
+
+        var package = PackagePath.Split(folder).Id;
+        throw new EvalException(
+            module is null
+                ? $"require: the package {package} has no file {path}"
+                : $"require: neither the package {package} nor one it depends on has the module {module}", at);
     }
 
     // Gives the names that were asked for, from the module that was required.

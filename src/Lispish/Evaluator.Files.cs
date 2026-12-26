@@ -168,12 +168,22 @@ public sealed partial class Evaluator
 
     private static string FileArgument(string name, IReadOnlyList<SExprBase> args, SourcePosition at) =>
         args is [StringValue path]
-            ? Path.GetFullPath(path.Value, FolderOf(at))
+            ? FullPath(path.Value, FolderOf(at))
             : args is [var other] ? throw NotA(0, name, "a path, as a string", other)
             : throw EvalException.Misused($"{name} expects ({name} \"path\")");
 
     internal static string FolderOf(SourcePosition at) =>
-        (at.File ?? _evaluatingFile) is { } file ? Path.GetDirectoryName(file)! : Directory.GetCurrentDirectory();
+        (at.File ?? _evaluatingFile) is { } file ? DirectoryOf(file) : Directory.GetCurrentDirectory();
+
+    // Path would rewrite a package's path as Windows writes one.
+    private static string DirectoryOf(string file) =>
+        PackagePath.Is(file) ? file[..file.LastIndexOf('/')] : Path.GetDirectoryName(file)!;
+
+    // A path written in a file, from the file's folder.
+    private static string FullPath(string path, string folder) =>
+        !PackagePath.Is(folder) ? Path.GetFullPath(path, folder)
+        // One that leads out of the package is left as it is, and is not found.
+        : PackagePath.Combine(folder, path) ?? path;
 
     // A template's code is placed where its macro is called, so a path written in a template is made whole while the
     // file it was written in is still known.
@@ -184,7 +194,7 @@ public sealed partial class Evaluator
         && (Is(head, "require")
             || Is(head, "load") && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction { Name: "load" })
         && form[1] is StringValue path
-            ? new List(head, new StringValue(Path.GetFullPath(path.Value, Path.GetDirectoryName(file)!))
+            ? new List(head, new StringValue(FullPath(path.Value, DirectoryOf(file)))
                 { Position = form[1].Position })
             : form;
 
@@ -205,12 +215,38 @@ public sealed partial class Evaluator
                         Fault = ("Not a version", $"{version.ToSyntax()} is not a version"),
                         Hint = Packages.VersionHint
                     });
+            if (PackagePath.Is(FolderOf(at)))
+                throw new EvalException("package: a file of a package cannot load packages", at)
+                {
+                    Explain = where => new Diagnostic("Package form in a package")
+                    {
+                        Primary = new Label(where, "a library says what it needs in its own package"),
+                        Hint = "Make it a PackageReference of the library's .csproj, and remove this form."
+                    }
+                };
             Packages.Add(id.Value, version.Value, FolderOf(at));
+            ReferencePackages([id.Value]);
             return NilValue.Instance;
         }) { Signature = "\"id\" \"version\"", Doc = "Loads a NuGet package, as <PackageReference> does in a .csproj." });
 
+    // load puts what a file defines among the program's own names, which a library may not.
+    private static void RefuseLoadInPackage(string path, string name, SourcePosition at)
+    {
+        if (name != "load" || !PackagePath.Is(path)) return;
+        var file = PackagePath.Split(path).File;
+        throw new EvalException($"load: {file} is in a package, whose files can only be required", at)
+        {
+            Explain = where => new Diagnostic("Load in a package")
+            {
+                Primary = new Label(where, "what this defines would be the program's own"),
+                Hint = "Make the file a module, with (module name (export ...)) first, and require it."
+            }
+        };
+    }
+
     private (SExprBase Result, Module? Module) Load(string path, string name, SourcePosition at)
     {
+        RefuseLoadInPackage(path, name, at);
         var text = ReadSource(path, name, at);
         // Counted as a call, so that a file that loads itself is an error rather than a stack overflow.
         EnterCall(at);
@@ -229,6 +265,7 @@ public sealed partial class Evaluator
 
     private ValueTask<(SExprBase Result, Module? Module)> LoadAsync(string path, string name, SourcePosition at)
     {
+        RefuseLoadInPackage(path, name, at);
         var text = ReadSource(path, name, at);
         // As in StartAsync, the depth is that of the thread's stack, so it only counts until the first wait.
         EnterCall(at);
@@ -248,6 +285,10 @@ public sealed partial class Evaluator
     private static string ReadSource(string path, string name, SourcePosition at)
     {
         if (Libraries.IsLibrary(path)) return Libraries.Read(path);
+        if (PackagePath.Is(path))
+            return PackagePath.Read(path)
+                ?? throw new EvalException($"{name}: there is no {PackagePath.Split(path).File} in the package "
+                    + PackagePath.Split(path).Id, at);
         if (!File.Exists(path)) throw new EvalException($"{name}: file not found: {path}", at);
         try
         {
@@ -268,8 +309,9 @@ public sealed partial class Evaluator
     internal SExprBase EvalFile(string path) => EvalSource(path, File.ReadAllText(path), _global, true).Result;
 
     // A module that ships with Lispish is part of the language, so what a program defines is not seen from inside it.
+    // A module of a package is apart from the program in the same way.
     private Environment ModuleScope(string path, ModuleHeader header) =>
-        new(Libraries.IsLibrary(path) ? _core : _global) { ModuleName = header.Name };
+        new(Libraries.IsLibrary(path) || PackagePath.Is(path) ? _core : _global) { ModuleName = header.Name };
 
     // Each expression is evaluated in env: the global scope, or the scope of the module the file is.
     private (SExprBase Result, Module? Module) EvalSource(string path, string text, Environment env, bool allowModule)

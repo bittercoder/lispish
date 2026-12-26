@@ -1,0 +1,143 @@
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Text;
+
+namespace Lispish;
+
+/// <summary>
+/// What a package gives Lispish: the .lsp files that its assemblies hold as resources named <c>lispish/...</c>, and the
+/// extensions that they name with <see cref="LispishExtensionAttribute"/>. It is read from the assemblies' metadata, so
+/// that reading it runs none of their code.
+/// </summary>
+/// <param name="Files">The text of each file, by its path under <c>lispish/</c>.</param>
+/// <param name="Extensions">The assembly-qualified name of each extension's class.</param>
+/// <param name="Requires">The earliest version of Lispish that it says it runs on, or null.</param>
+internal sealed record PackageLibrary(
+    string Id, string Version, IReadOnlyList<string> DependsOn, IReadOnlyDictionary<string, string> Files,
+    IReadOnlyList<string> Extensions, string? Requires)
+{
+    private const string ResourceFolder = "lispish/";
+
+    // What a csproj names as metadata to say which Lispish a library needs.
+    private const string RequiresKey = "Lispish";
+
+    /// <summary>What a message calls it.</summary>
+    public string Named => $"{Id} {Version}";
+
+    public string PathOf(string file) => PackagePath.Of(Id, Version, file);
+
+    /// <summary>The path of the file that a module's name stands for, if the package has it.</summary>
+    public string? ModuleFile(string module) =>
+        module.Replace('.', '/') + ".lsp" is var file && Files.ContainsKey(file) ? PathOf(file) : null;
+
+    /// <summary>The modules that a require can name.</summary>
+    public IEnumerable<string> Modules => Files.Keys
+        .Where(file => !Path.GetFileNameWithoutExtension(file).Contains('.'))
+        .Select(file => file[..^".lsp".Length].Replace('/', '.'));
+
+    /// <summary>Reads what the assemblies of a package give, and keeps the text of its files for errors to show.</summary>
+    /// <exception cref="PackageException">What it gives is something that a package may not give.</exception>
+    public static PackageLibrary Read(
+        string id, string version, IReadOnlyList<string> dependsOn, IEnumerable<string> assemblies)
+    {
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var extensions = new List<string>();
+        string? requires = null;
+        foreach (var assembly in assemblies.Where(File.Exists))
+            ReadAssembly(assembly, files, extensions, ref requires);
+
+        var library = new PackageLibrary(id, version, dependsOn, files, extensions, requires);
+        library.Check();
+        foreach (var (file, text) in files) PackagePath.Keep(library.PathOf(file), text);
+        return library;
+    }
+
+    private void Check()
+    {
+        var fix = $"Ask for another version of {Id}, or ask its author to put this right.";
+        foreach (var file in Files.Keys)
+        {
+            var parts = file.Split('/');
+            if (parts.Any(p => p is "" or "." or ".."))
+                throw new PackageException($"{Named} has a file named {ResourceFolder}{file}, which is not a path")
+                {
+                    Hint = fix
+                };
+            if (parts.Length > 1 && Libraries.IsReserved(parts[0] + ".")
+                || parts.Length == 1 && Libraries.IsReserved(file[..^".lsp".Length]))
+                throw new PackageException(
+                    $"{Named} has the module {file[..^".lsp".Length].Replace('/', '.')}, and names that start lispish. "
+                    + "are reserved for the modules that ship with Lispish")
+                {
+                    Hint = fix
+                };
+        }
+
+        if (Requires is null) return;
+        if (VersionRequirement.Parse(Requires) is not { } needed)
+            throw new PackageException($"{Named} says that it needs Lispish \"{Requires}\", which is not a version")
+            {
+                Hint = fix
+            };
+        if (needed.IsAfter(LispishVersion.Current))
+            throw new PackageException($"{Named} needs Lispish {Requires}, and this is Lispish {LispishVersion.Current}")
+            {
+                Hint = $"Run it with Lispish {Requires} or later, or ask for an older version of {Id}."
+            };
+    }
+
+    private static void ReadAssembly(
+        string path, SortedDictionary<string, string> files, List<string> extensions, ref string? requires)
+    {
+        // Read whole, so that the file is not held.
+        using var image = new PEReader(new MemoryStream(File.ReadAllBytes(path)));
+        if (!image.HasMetadata) return;
+        var metadata = image.GetMetadataReader();
+        if (!metadata.IsAssembly) return;
+
+        foreach (var handle in metadata.ManifestResources)
+        {
+            var resource = metadata.GetManifestResource(handle);
+            if (!resource.Implementation.IsNil) continue;
+            // MSBuild's %(RecursiveDir) ends each folder as this machine does.
+            var name = metadata.GetString(resource.Name).Replace('\\', '/');
+            if (!name.StartsWith(ResourceFolder, StringComparison.Ordinal)
+                || !name.EndsWith(".lsp", StringComparison.Ordinal))
+                continue;
+            var data = image.GetSectionData(
+                image.PEHeaders.CorHeader!.ResourcesDirectory.RelativeVirtualAddress + (int)resource.Offset).GetReader();
+            var bytes = data.ReadBytes(data.ReadInt32());
+            using var text = new StreamReader(new MemoryStream(bytes), Encoding.UTF8);
+            files[name[ResourceFolder.Length..]] = text.ReadToEnd();
+        }
+
+        var own = metadata.GetString(metadata.GetAssemblyDefinition().Name);
+        foreach (var handle in metadata.GetAssemblyDefinition().GetCustomAttributes())
+        {
+            var attribute = metadata.GetCustomAttribute(handle);
+            var (type, value) = (TypeOf(metadata, attribute), metadata.GetBlobReader(attribute.Value));
+            if (type != typeof(LispishExtensionAttribute).FullName && type != typeof(AssemblyMetadataAttribute).FullName)
+                continue;
+            value.ReadUInt16(); // the start of every attribute's value
+            if (type == typeof(LispishExtensionAttribute).FullName)
+            {
+                if (value.ReadSerializedString() is { } named)
+                    // A type of the assembly itself is written without its name.
+                    extensions.Add(TypeName.Parse(named).AssemblyName is null ? $"{named}, {own}" : named);
+            }
+            else if (value.ReadSerializedString() == RequiresKey)
+                requires = value.ReadSerializedString();
+        }
+    }
+
+    // The full name of an attribute that another assembly declares, or null.
+    private static string? TypeOf(MetadataReader metadata, CustomAttribute attribute)
+    {
+        if (attribute.Constructor.Kind != HandleKind.MemberReference) return null;
+        var parent = metadata.GetMemberReference((MemberReferenceHandle)attribute.Constructor).Parent;
+        if (parent.Kind != HandleKind.TypeReference) return null;
+        var type = metadata.GetTypeReference((TypeReferenceHandle)parent);
+        return $"{metadata.GetString(type.Namespace)}.{metadata.GetString(type.Name)}";
+    }
+}

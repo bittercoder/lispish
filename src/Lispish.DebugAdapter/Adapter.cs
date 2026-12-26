@@ -203,7 +203,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
         {
             _evaluator!.DefineArguments(_arguments);
             // A project's version is checked and its packages loaded before any of the program is read.
-            var main = _project is null ? null : Project.Open(_project).Main;
+            var main = _project is null ? null : Project.Open(_project, _evaluator).Main;
             // A main file that was launched by name is run by that name, which is what the editor's breakpoints have.
             _evaluator.EvalFile(main is null || _launchedMain ? _program : main);
             _evaluator.ReportUnseenFailures();
