@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-require-computed-path.lsp:2:1
+  │
+2 │ (require (where))
+  │ ^^^^^^^^^^^^^^^^^ this is not how require is written
+
+require is written:
+
+    (require "path" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])
+
+For example: (require "shapes.lsp" :as shapes)

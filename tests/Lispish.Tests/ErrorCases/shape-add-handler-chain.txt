@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-add-handler-chain.lsp:1:7
+  │
+1 │ (add! missing.Changed (lambda () nil))
+  │       ^^^^^^^^^^^^^^^ this is not an event
+
+add! is written:
+
+    (add! event handler)
+
+add! subscribes to a .NET event, as in (add! button.Click handler). To add to a set or a map, use conj.

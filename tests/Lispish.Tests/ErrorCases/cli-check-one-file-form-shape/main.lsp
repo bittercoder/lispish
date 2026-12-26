@@ -1,0 +1,5 @@
+(define 1 2)
+(if true)
+(let (x) x)
+(define (f)
+  (try (f)))

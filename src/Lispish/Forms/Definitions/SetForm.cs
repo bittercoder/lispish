@@ -43,9 +43,10 @@ internal sealed class SetForm() : KernelForm("set!")
                     DotNet.WriteStatic(Evaluator.ExpandMember(member, env), value);
                     return Step.Value(value);
                 }
-                case List { IsEmpty: false, First: Symbol { Package: null } head } place
-                    when DotNet.IsMemberName(head.Name):
+                default: // Check lets no other place through than a member of an object.
                 {
+                    var place = (List)Evaluator.WithColon(list[1], env);
+                    var head = (Symbol)place.First;
                     var args = new SExprBase[place.Count - 1];
                     for (var i = 0; i < args.Length; i++) args[i] = context.EvalArgument(place[i + 1]);
                     // Reading a struct from a member gives a copy, so changing it would change nothing else.
@@ -55,8 +56,6 @@ internal sealed class SetForm() : KernelForm("set!")
                     DotNet.WriteMember(head.Name, args, value);
                     return Step.Value(value);
                 }
-                default:
-                    throw NotAPlace(list);
             }
         }
         catch (EvalException e) when (!e.Position.IsKnown)

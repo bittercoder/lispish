@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-set-arity.lsp:1:1
+  │
+1 │ (set! x)
+  │ ^^^^^^^^ set! needs a value too
+
+set! is written:
+
+    (set! place value)

@@ -1,0 +1,15 @@
+warning: 'itmes' is not defined
+  ┌─ main.lsp:2:15
+  │
+2 │   (reduce + 0 itmes))
+  │               ^^^^^
+
+Did you mean items?
+warning: 'totl' is not defined
+  ┌─ main.lsp:3:2
+  │
+3 │ (totl (list 1 2))
+  │  ^^^^
+
+Did you mean total?
+Checked 1 file: 2 warnings.

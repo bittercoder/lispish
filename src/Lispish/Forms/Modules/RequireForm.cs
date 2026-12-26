@@ -73,10 +73,10 @@ internal sealed class RequireForm() : WaitingForm("require")
 
     private static Require Read(Evaluator evaluator, List form, Environment env)
     {
+        Check(form);
         // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
-        var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(ModuleNames.ToFile(named.Name)) : evaluator.Eval(form[1], env);
-        if (requested is not StringValue path || form.Count % 2 != 0)
-            throw Evaluator.Misshapen(RequireUsage, form);
+        var requested = form[1] is Symbol { Package: null } named ? new StringValue(ModuleNames.ToFile(named.Name)) : evaluator.Eval(form[1], env);
+        if (requested is not StringValue path) throw Evaluator.Misshapen(RequireUsage, form);
         var byName = form[1] is Symbol;
         var reload = false;
 

@@ -1,0 +1,19 @@
+warning: Not in an async function
+  ┌─ main.lsp:2:3
+  │
+2 │   (await (Task:Delay 10)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^ this waits, and the function around it cannot
+
+await, <!, >! and what uses them work in the body of define-async or async-lambda, and not in a function or lazy-seq written inside one.
+
+Define the function that waits with define-async, as in (define-async (f) ...), and await its result.
+warning: Not in an async function
+  ┌─ main.lsp:5:3
+  │
+5 │   (<! ch))
+  │   ^^^^^^^ this waits, and the function around it cannot
+
+await, <!, >! and what uses them work in the body of define-async or async-lambda, and not in a function or lazy-seq written inside one.
+
+Define the function that waits with define-async, as in (define-async (f) ...), and await its result.
+Checked 1 file: 2 warnings.
