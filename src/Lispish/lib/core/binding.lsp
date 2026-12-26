@@ -3,6 +3,8 @@
 ; (if-let (name value) then else) binds name for then, if value is true.
 (defmacro if-let ((name value) then & else)
   "Binds name to the value, and evaluates then with it if the value is true, and otherwise else."
+  (declare (shape ((:name name) (:outside value)) then &optional (:outside else)
+                  (:example (if-let (x (first items)) x :none))))
   `(let (value# ,value)
      (if value#
          (let (,name value#) ,then)
@@ -10,6 +12,8 @@
 
 (defmacro when-let ((name value) & body)
   "Binds name to the value, and evaluates the body with it if the value is true, and otherwise gives nil."
+  (declare (shape ((:name name) (:outside value)) & body
+                  (:example (when-let (x (first items)) (println x)))))
   `(if-let (,name ,value) (do ,@body)))
 
 ; (case x value result... default) compares x with each value, which is not evaluated. A list of values matches any
@@ -37,6 +41,8 @@
 ; (doseq (x coll) body...) evaluates the body for each item of coll in turn.
 (defmacro doseq ((x coll) & body)
   "Evaluates the body for each item of coll in turn, with x bound to it."
+  (declare (shape ((:name x) (:outside coll)) & body
+                  (:example (doseq (x items) (println x)))))
   (if (awaits? `(let (,x nil) ,@body))
       `(let (loop# (async-lambda (items#)
                      (unless (empty? items#)

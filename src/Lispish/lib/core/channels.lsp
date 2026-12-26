@@ -54,6 +54,8 @@
 ; (doseq-chan (x ch) body...) evaluates the body for each value taken from ch, until it is closed. It awaits.
 (defmacro doseq-chan ((x ch) & body)
   "Evaluates the body for each value taken from the channel, with x bound to it, until the channel is closed. It awaits."
+  (declare (shape ((:name x) (:outside ch)) & body
+                  (:example (doseq-chan (x in) (println x)))))
   `(let (source# ,ch
          loop# (async-lambda ()
                  (let (,x (<! source#))

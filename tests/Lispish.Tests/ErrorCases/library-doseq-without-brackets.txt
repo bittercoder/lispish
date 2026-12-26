@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ library-doseq-without-brackets.lsp:2:8
+  │
+2 │ (doseq x items (println x))
+  │        ^ this is not a list, as (x coll) is
+
+doseq is written:
+
+    (doseq (x coll) [body...])
+
+For example: (doseq (x items) (println x))

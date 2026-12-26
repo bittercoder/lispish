@@ -1,9 +1,11 @@
-error: Wrong number of arguments
+error: Missing part
   ┌─ when-empty.lsp:1:1
   │
 1 │ (when)
-  │ ^^^^^^ 0 arguments given
+  │ ^^^^^^ test is missing from when
 
-The macro when takes at least 1 argument:
+when is written:
 
-    (when test & body)
+    (when test [body...])
+
+For example: (when (> n 0) (println n))

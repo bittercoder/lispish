@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ library-dotimes-without-name.lsp:1:11
+  │
+1 │ (dotimes (3) (println "hi"))
+  │           ^ this is not a name
+
+dotimes is written:
+
+    (dotimes (i n [result...]) [body...])
+
+For example: (dotimes (i 10) (println i))

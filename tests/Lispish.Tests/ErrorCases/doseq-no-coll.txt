@@ -1,7 +1,11 @@
-error: Wrong number of arguments
+error: Missing part
   ┌─ doseq-no-coll.lsp:1:8
   │
 1 │ (doseq (x) (println x))
-  │        ^^^ doseq needs a name and what it is over
+  │        ^^^ coll is missing from (x coll)
 
-Write it as (doseq (x items) (println x)).
+doseq is written:
+
+    (doseq (x coll) [body...])
+
+For example: (doseq (x items) (println x))

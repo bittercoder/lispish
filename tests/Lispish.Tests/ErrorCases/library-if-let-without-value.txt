@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ library-if-let-without-value.lsp:1:9
+  │
+1 │ (if-let (x) x 0)
+  │         ^^^ value is missing from (name value)
+
+if-let is written:
+
+    (if-let (name value) then [else])
+
+For example: (if-let (x (first items)) x :none)

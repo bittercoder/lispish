@@ -1,7 +1,11 @@
-error: Wrong number of arguments
+error: Missing part
   ┌─ dotimes-no-count.lsp:1:10
   │
 1 │ (dotimes (i) (println i))
-  │          ^^^ dotimes needs a name and what it is over
+  │          ^^^ n is missing from (i n [result...])
 
-Write it as (dotimes (i 10) (println i)).
+dotimes is written:
+
+    (dotimes (i n [result...]) [body...])
+
+For example: (dotimes (i 10) (println i))

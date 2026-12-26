@@ -5,10 +5,14 @@
 ; cannot be.
 (defmacro when (test & body)
   "Evaluates the body if test is true, and gives nil if not."
+  (declare (shape test & body
+                  (:example (when (> n 0) (println n)))))
   `(if ,test (do ,@body)))
 
 (defmacro unless (test & body)
   "Evaluates the body if test is false, and gives nil if not."
+  (declare (shape test & body
+                  (:example (unless (> n 0) (println "none")))))
   `(if ,test nil (do ,@body)))
 
 ; For a function that takes one optional argument by way of & more, which would otherwise ignore the rest.
@@ -57,6 +61,8 @@
 ; gives the result form, as Common Lisp does.
 (defmacro dotimes ((i n & result) & body)
   "Evaluates the body with i counting up from 0 to n - 1. With a result form, gives that at the end."
+  (declare (shape ((:name i) (:outside n) & result) & body
+                  (:example (dotimes (i 10) (println i)))))
   (let (async? (awaits? `(let (,i nil) ,@body))
         limit# (gensym "limit")
         finish (if (empty? result) nil `((let (,i ,limit#) ,@result))))
@@ -78,6 +84,8 @@
 ; is a call in tail position, so it can run any number of times. Change what the test reads with set!.
 (defmacro while (test & body)
   "Evaluates the body again and again for as long as the test is true, and gives nil. Change what the test reads with set!."
+  (declare (shape test & body
+                  (:example (while (< i 3) (set! i (+ i 1))))))
   (if (awaits? `(do ,test ,@body))
       `(let (loop# (async-lambda ()
                      (when ,test

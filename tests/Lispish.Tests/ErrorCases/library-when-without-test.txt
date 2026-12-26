@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ library-when-without-test.lsp:1:1
+  │
+1 │ (when)
+  │ ^^^^^^ test is missing from when
+
+when is written:
+
+    (when test [body...])
+
+For example: (when (> n 0) (println n))
