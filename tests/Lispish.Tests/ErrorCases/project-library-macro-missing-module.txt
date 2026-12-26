@@ -1,0 +1,7 @@
+error: Module not in the package
+  ┌─ app.lsp:2:1
+  │
+2 │ (reach)
+  │ ^^^^^^^ neither the package Acme.Lacks nor one it depends on has acme.lacks.other
+
+Ask the author of Acme.Lacks to embed it, or to depend on the package that has it.

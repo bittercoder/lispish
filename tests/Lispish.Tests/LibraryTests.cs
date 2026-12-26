@@ -385,6 +385,57 @@ public sealed class LibraryTests : IDisposable
         Assert.Contains($"rename lispish/{prefix}/{file}.lsp to lispish/{prefix}/{instead}.lsp", run.Errors);
     }
 
+    // A library whose macros require modules, and one that it depends on, which the program does not list.
+    private IReadOnlyList<TestLibrary> Requiring() =>
+    [
+        Library("Front", ("acme/front.lsp", """
+            (module acme.front (export from-behind from-self from-nowhere given))
+            (defmacro from-behind () `(require acme.behind :refer (h)))
+            (defmacro from-self () `(require acme.front.self :as self))
+            (defmacro from-nowhere () `(require acme.nowhere))
+            (defmacro given (name) `(require ,name :refer (h)))
+            """), ("acme/front/self.lsp", "(module acme.front.self (export s)) (define (s) \"self\")")) with
+        {
+            Needs = [$"{_id}.Behind"]
+        },
+        Library("Behind", ("acme/behind.lsp", "(module acme.behind (export h)) (define (h) \"behind\")"))
+    ];
+
+    [Theory]
+    [InlineData("(from-behind) (say (h))", "behind")]
+    [InlineData("(from-self) (say (self/s))", "self")]
+    public void A_module_that_a_package_s_macro_names_is_found_from_the_package(string called, string said)
+    {
+        // A file of the program that has the name is not what the package means.
+        _folder.Write(Own("app/acme/behind.lsp"), Own("(module acme.behind (export h)) (define (h) \"mine\")"));
+        var libraries = Requiring();
+        var run = Run("(require acme.front :refer (from-behind from-self)) " + called,
+            libraries, listed: [libraries[0]]);
+        Assert.Equal((0, said, ""), run);
+    }
+
+    [Theory]
+    [InlineData("acme.mine")]
+    [InlineData("\"mine.lsp\"")]
+    public void What_a_caller_gives_a_package_s_macro_to_require_is_found_from_the_caller(string given)
+    {
+        _folder.Write(Own("app/acme/mine.lsp"), Own("(module acme.mine (export h)) (define (h) \"mine\")"));
+        _folder.Write("app/mine.lsp", "(module mine (export h)) (define (h) \"mine\")");
+        var libraries = Requiring();
+        var run = Run($"(require acme.front :refer (given)) (given {given}) (say (h))", libraries, listed: [libraries[0]]);
+        Assert.Equal((0, "mine", ""), run);
+    }
+
+    [Fact]
+    public void A_module_that_a_package_s_macro_names_and_the_package_has_not_is_refused()
+    {
+        _folder.Write(Own("app/acme/nowhere.lsp"), Own("(module acme.nowhere (export))"));
+        var libraries = Requiring();
+        var run = Run("(require acme.front :refer (from-nowhere)) (from-nowhere)", libraries, listed: [libraries[0]]);
+        Assert.Equal(1, run.Code);
+        Assert.Contains("Module not in the package", run.Errors);
+    }
+
     [Fact]
     public void A_copy_of_a_package_is_made_again_whole_when_the_package_is_rebuilt()
     {

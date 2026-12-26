@@ -71,7 +71,9 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             }
 
             var built = Build(items, At(list));
-            if (depth != 1 || Evaluator.ResolvePath(built, list.Position, env) is var resolved && ReferenceEquals(resolved, built))
+            // Whether what follows the head is the template's own, and not what it unquotes.
+            var literal = list.Count > 1 && (list[1] is not List { IsEmpty: false } part || Marker(part) is null);
+            if (depth != 1 || evaluator.ResolvePath(built, list.Position, literal, env) is var resolved && ReferenceEquals(resolved, built))
                 return built;
             return List.Cons(resolved.First, resolved.Rest, At(list));
         }

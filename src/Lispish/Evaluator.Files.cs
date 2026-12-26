@@ -204,17 +204,35 @@ public sealed partial class Evaluator
     // A template's code is placed where its macro is called, so a path written in a template is made whole while the
     // file it was written in is still known.
     // Only where load and require are still the functions that read files: a form is data where they are named otherwise.
-    internal static List ResolvePath(List form, SourcePosition written, Environment env) =>
-        written.File is { } file
-        && form is { Count: >= 2, First: Symbol { Package: null } head }
+    internal List ResolvePath(List form, SourcePosition written, bool literal, Environment env)
+    {
+        if (written.File is not { } file || form is not { Count: >= 2, First: Symbol { Package: null } head })
+            return form;
+        var packaged = PackagePath.Is(file);
+        var require = Is(head, "require");
         // With options, only in a package, whose files the code that a macro is called in cannot name.
-        && (form.Count == 2 || PackagePath.Is(file) && Is(head, "require"))
-        && (Is(head, "require")
-            || Is(head, "load") && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction { Name: "load" })
-        && form[1] is StringValue path
-            && FullPath(path.Value, DirectoryOf(file), form[1].Position) is var whole && whole != path.Value
-            ? new List([head, new StringValue(whole) { Position = form[1].Position }, .. form.ToArray()[2..]])
-            : form;
+        if (!(require && (packaged || form.Count == 2))
+            && !(form.Count == 2 && Is(head, "load")
+                 && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction { Name: "load" }))
+            return form;
+        // What a caller gives a package's macro to require is the caller's, and is found from where it wrote it.
+        if (packaged && !literal && form[1].Position.File is { } from && !PackagePath.Is(from)) return form;
+
+        var whole = form[1] switch
+        {
+            StringValue path => FullPath(path.Value, DirectoryOf(file), form[1].Position) is var full && full != path.Value
+                ? full
+                : null,
+            // A module's name in a package's macro means what it means in the package.
+            Symbol { Package: null } name when packaged && require && !Libraries.IsReserved(name.Name) =>
+                PackageModule(name.Name, file)
+                ?? throw RequireForm.NotInPackage(file, ModuleNames.ToFile(name.Name), name.Name, form[1].Position),
+            _ => null
+        };
+        return whole is null
+            ? form
+            : new List([head, new StringValue(whole) { Position = form[1].Position }, .. form.ToArray()[2..]]);
+    }
 
     // (package "id" "version") loads a NuGet package, as <PackageReference> does in a .csproj.
     private void DefinePackages() =>
