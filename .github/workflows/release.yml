@@ -60,8 +60,9 @@ jobs:
           dotnet-version: 11.0.x
       - run: |
           dotnet pack src/Lispish.Abstractions -c Release -o artifacts/packages -p:LispishVersion="$VERSION"
-          dotnet pack src/Lispish -c Release -o artifacts/packages -p:LispishVersion="$VERSION"
-          dotnet pack src/Lispish.Web -c Release -o artifacts/packages -p:LispishVersion="$VERSION"
+          # A package of each tool for each platform, compiled ahead of time, and one for any other.
+          dotnet pack src/Lispish -c Release -o artifacts/packages -p:LispishVersion="$VERSION" -p:LispishReadyToRun=true
+          dotnet pack src/Lispish.Web -c Release -o artifacts/packages -p:LispishVersion="$VERSION" -p:LispishReadyToRun=true
       - name: Install the packed tools and run them
         run: |
           for tool in lispish lispish-web; do
@@ -176,5 +177,10 @@ jobs:
       - env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
-          dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" \
-            --source https://api.nuget.org/v3/index.json --skip-duplicate
+          # Each tool's own package only names those for the platforms, so it goes after them.
+          mkdir last
+          mv packages/lispish.[0-9]*.nupkg packages/lispish-web.[0-9]*.nupkg last/
+          for folder in packages last; do
+            dotnet nuget push "$folder/*.nupkg" --api-key "$NUGET_API_KEY" \
+              --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done

@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- What a release passes -p:LispishReadyToRun=true for: a tool package compiled ahead of time for each platform,
+       which starts in about half the time, and one with no compiled code that any other platform installs. Left off
+       otherwise, so that a build restores nothing for platforms it is not on. -->
+  <PropertyGroup Condition="'$(LispishReadyToRun)' == 'true'">
+    <ToolPackageRuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;osx-x64;osx-arm64;any</ToolPackageRuntimeIdentifiers>
+    <RuntimeIdentifiers>$(ToolPackageRuntimeIdentifiers)</RuntimeIdentifiers>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+</Project>
