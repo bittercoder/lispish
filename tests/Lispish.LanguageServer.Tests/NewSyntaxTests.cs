@@ -101,3 +101,23 @@ public class NewSyntaxTests
     public void AWrongCountIsAWarning(string source, string message) =>
         Assert.Equal(message, (string)Assert.Single(Diagnostics(source))["message"]!);
 }
+
+public class MacroTemplateBracketTests
+{
+    private const string Uri = "file:///a.lsp";
+
+    private static List<JsonNode> Diagnostics(string source)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, source);
+        return [.. client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray().Select(d => d!)];
+    }
+
+    [Theory]
+    [InlineData("(defmacro m [x] `(println [inc ~x 2 3])) (m 1)")]
+    [InlineData("(defmacro m [x] `(let [y ~x] y)) (m 1)")]
+    [InlineData("(defmacro m [x] `(println {inc ~x} #{inc ~x 2 3})) (m 1)")]
+    [InlineData("(defmacro m [x] `(println @(atom ~x))) (m 1)")]
+    public void AVectorOrDerefInATemplateStaysOne(string text) => Assert.Empty(Diagnostics(text).Select(d => (string)d["message"]!));
+}

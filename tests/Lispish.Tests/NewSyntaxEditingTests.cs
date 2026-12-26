@@ -158,3 +158,10 @@ public sealed class BreakpointReaderTests : IDisposable
         Assert.Null(problem);
     }
 }
+
+public class LaterEntryHighlightingTests
+{
+    [Fact]
+    public void ALineTypedAfterRequiringCommonLispIsColouredByItsReader() =>
+        Assert.Contains("\u001b[94m~abc", Highlighter.Render("(~abc)", 0, Evaluator.CoreForms, Readers.CommonLisp));
+}

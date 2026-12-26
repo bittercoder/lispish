@@ -221,20 +221,20 @@ internal sealed partial class Server
                     return;
             }
 
-            if (n.Kind != NodeKind.List)
+            if (!n.IsContainer)
             {
                 Template(Word(template.Text, n));
                 return;
             }
 
-            Template("(");
+            Template(template.Text[n.Start].ToString());
             for (var i = 0; i < n.Children.Count; i++)
             {
                 if (i > 0) Template(" ");
                 Visit(n.Children[i]);
             }
 
-            Template(")");
+            Template(n.Kind switch { NodeKind.List => ")", NodeKind.Vector => "]", _ => "}" });
         }
 
         Visit(node);

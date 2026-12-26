@@ -24,12 +24,12 @@ public static class Highlighter
     public static Style[] Classify(string text, bool names = false) => Classify(text, names, Evaluator.CoreForms);
 
     /// <summary>The same, for code that may use forms that a host has added.</summary>
-    internal static Style[] Classify(string text, bool names, FormRegistry forms)
+    internal static Style[] Classify(string text, bool names, FormRegistry forms, ILispReader? entry = null)
     {
         FormsInText? seen = null;
         var styles = new Style[text.Length];
-        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Highlighting)) return styles;
-        var readers = SourceReaders.Of(text);
+        if (!(entry?.Capabilities ?? SourceReading.CapabilitiesOf(text)).HasFlag(ReaderCapabilities.Highlighting)) return styles;
+        var readers = entry is null || entry == Readers.Lispish ? SourceReaders.Of(text) : new SourceReaders(text, entry);
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
         var namesNext = false; // whether a list coming next holds names being bound, rather than being a call
@@ -133,9 +133,9 @@ public static class Highlighter
     /// <summary>The text with colour codes, starting at <paramref name="from"/> but coloured as part of the whole.</summary>
     public static string Render(string text, int from = 0) => Render(text, from, Evaluator.CoreForms);
 
-    internal static string Render(string text, int from, FormRegistry forms)
+    internal static string Render(string text, int from, FormRegistry forms, ILispReader? entry = null)
     {
-        var styles = Classify(text, names: false, forms);
+        var styles = Classify(text, names: false, forms, entry);
         var result = new StringBuilder();
         var current = Style.Plain;
         for (var i = from; i < text.Length; i++)
