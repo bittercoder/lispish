@@ -22,7 +22,7 @@ public class DotNetCallAllocationTests
         using var evaluator = new Evaluator();
         evaluator.EvalAll("""
             (define set (new System.Collections.Generic.HashSet<long>))
-            (define text (new System.Text.StringBuilder 100000000))
+            (define text (new System.Text.StringBuilder))
             (define n 3000)
             (define s "")
             """);

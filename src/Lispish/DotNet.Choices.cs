@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
@@ -19,6 +20,8 @@ internal static partial class DotNet
     // which ranges it fits.
     private readonly record struct Shape(Type? Type, int Fits);
 
+    // The number of methods and the first of them are expected to tell one group from another, so only they are hashed.
+    // Equality compares them all. A key needs at least one method, and one alone has a key only for type arguments.
     private readonly struct ChoiceKey : IEquatable<ChoiceKey>
     {
         private readonly MethodBase[] _methods;
@@ -29,7 +32,6 @@ internal static partial class DotNet
         private ChoiceKey(MethodBase[] methods, Type[]? typeArguments, Shape[] shapes)
         {
             (_methods, _typeArguments, _shapes) = (methods, typeArguments, shapes);
-            // Only the first method is hashed, as hashing every overload costs more than the rest of the lookup.
             var hash = new HashCode();
             hash.Add(methods.Length);
             hash.Add(methods[0]);
@@ -106,13 +108,15 @@ internal static partial class DotNet
     }
 
     /// <summary>
-    /// Chooses which of the methods the arguments mean, remembering it for arguments of the same shape. False if none
-    /// of them can take the arguments.
+    /// Chooses which of the methods the arguments mean. A choice among several, or one with type arguments, is kept for
+    /// arguments of the same shape. False if no method can take the arguments.
     /// </summary>
     private static bool TryResolve(
-        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments, string name, out Candidate chosen)
+        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments, string name,
+        [NotNullWhen(true)] out Candidate? chosen)
     {
-        if (methods.Length < 2) return TryOnly(methods, args, typeArguments, out chosen);
+        if (methods.Length == 0 || methods.Length == 1 && typeArguments is null)
+            return TryOnly(methods, args, typeArguments, out chosen);
 
         var key = ChoiceKey.For(methods, args, typeArguments);
         if (key is { } wanted && Choices.TryGetValue(wanted, out var known) && Match(known, args) is { } cached)
@@ -122,22 +126,21 @@ internal static partial class DotNet
         }
 
         var applicable = Applicable(methods, args, typeArguments);
-        chosen = null!;
+        chosen = null;
         if (applicable.Count == 0) return false;
 
         chosen = Choose(applicable, args, name, methods);
-        if (key is { } found && !MayUnload(methods, args, typeArguments) && Volatile.Read(ref _choiceCount) < MaxChoices
+        if (key is { } found && Volatile.Read(ref _choiceCount) < MaxChoices && !MayUnload(methods, args, typeArguments)
             && Choices.TryAdd(found, chosen.Method))
             Interlocked.Increment(ref _choiceCount);
         return true;
     }
 
     private static bool TryOnly(
-        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments, out Candidate chosen)
+        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments,
+        [NotNullWhen(true)] out Candidate? chosen)
     {
-        chosen = methods is [var only] && Close(only, typeArguments, args, false) is { } closed
-            ? Match(closed, args)!
-            : null!;
+        chosen = methods is [var only] ? Apply(only, args, typeArguments) : null;
         return chosen is not null;
     }
 }

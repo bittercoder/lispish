@@ -84,6 +84,25 @@ public class DotNetRepeatedCallTests
         Assert.Equal("(\"Int64\" \"String\" \"Double\" \"Int64\")",
             Each($"({Calls}:Kind x)", "1 \"a\" 2.5 2"));
 
+    [Theory]
+    [InlineData("Lispish.Tests.RepeatedCalls:Kind<System.Object>", "(\"Object\" \"Object\" \"Object\")")]
+    [InlineData("Lispish.Tests.RepeatedCalls:Kind<System.String>",
+        "(\"No Lispish.Tests.RepeatedCalls:Kind<System.String> method takes (1)\" \"String\" "
+        + "\"No Lispish.Tests.RepeatedCalls:Kind<System.String> method takes (1)\")")]
+    public void TheOnlyGenericMethodWithTypeArgumentsIsMatchedAtEachCall(string method, string expected) =>
+        Assert.Equal(expected, Eval($"""
+            (define (f x) (try ({method} x) (catch System.Exception e (.Detail e))))
+            (list (f 1) (f "a") (f 1))
+            """));
+
+    [Fact]
+    public void TypeArgumentsForAMethodThatIsNotThereAreAnErrorEachTime() => Assert.Equal(
+        "(\"System.String has no public instance member named Nothing\" "
+        + "\"System.String has no public instance member named Nothing\")", Eval("""
+            (define (f) (try (.Nothing<System.Int32> "a") (catch System.Exception e (.Detail e))))
+            (list (f) (f))
+            """));
+
     [Fact]
     public void AnInstanceMethodThatIsTheOnlyOneRejectsEachBadArgument() =>
         Assert.Equal("(1 \"No .Add method takes (\\\"a\\\")\" 2 \"No .Add method takes (nil)\" 3)", Eval("""
