@@ -28,7 +28,7 @@ namespace Lispish.Tests
             + "(.Select (=> x (* x 10)))))", "(20 40 50)")]
         [InlineData("(cached-seq (.Where (take 3 '(1 2 3 4)) (=> x (> x 1))))", "(2 3)")] // a lazy sequence
         [InlineData("(cached-seq (.Where (cons 1 (take 2 '(2 3))) (=> x (> x 1))))", "(2 3)")]
-        [InlineData("(cached-seq (.Where \"abc\" (=> c (not (equals c #\\b)))))", "(#\\a #\\c)")]
+        [InlineData("(cached-seq (.Where \"abc\" (=> c (not (equals c \\b)))))", "(\\a \\c)")]
         [InlineData("(cached-seq (.Take (list 1 2 3) 2))", "(1 2)")]
         [InlineData("(.Count (list 1 2 3))", "3")]
         [InlineData("(.Count (list 1 2 3) (=> x (> x 1)))", "2")]
@@ -43,7 +43,7 @@ namespace Lispish.Tests
         [InlineData("(.Contains " + Numbers + " 2)", "true")] // the instance method
         [InlineData("(let (xs " + Numbers + ") (.Reverse xs) (cached-seq xs))", "(2 1 3)")] // in place
         [InlineData("(cached-seq (.Reverse (list 1 2 3)))", "(3 2 1)")]
-        [InlineData("(.Contains \"abc\" #\\b)", "true")]
+        [InlineData("(.Contains \"abc\" \\b)", "true")]
         [InlineData("(cached-seq (.Select<System.Int64,System.Int64> (list 1 2) (=> x (+ x 1))))", "(2 3)")]
         [InlineData("(define select .Select) (cached-seq (select<System.Int64,System.Int64> (list 1) (=> x x)))",
             "(1)")]

@@ -8,7 +8,7 @@ public class FrameChannelTests : IDisposable
 {
     private const string Setup = """
         (require lispish.frames :as f)
-        (define df (f/columns :n #(1 2 3 4 5) :word #("a" "b" nil "d" "e")))
+        (define df (f/columns :n [1 2 3 4 5] :word ["a" "b" nil "d" "e"]))
 
         """;
 
@@ -27,8 +27,8 @@ public class FrameChannelTests : IDisposable
 
     [Fact]
     public async Task A_frame_is_cut_into_frames_that_keep_its_columns() =>
-        Assert.Equal("(#(#(2 2) #(2 2) #(1 2)) #(:n :word) #(:string))", await Run("""
-            (define parts (await (ch/into #() (f/batch 2 df))))
+        Assert.Equal("([[2 2] [2 2] [1 2]] [:n :word] [:string])", await Run("""
+            (define parts (await (ch/into [] (f/batch 2 df))))
             (list (apply vector (map f/shape parts))
                   (f/column-names (nth 2 parts))
                   (apply vector (rest (f/column (f/schema (nth 1 parts)) :type))))
@@ -36,14 +36,14 @@ public class FrameChannelTests : IDisposable
 
     [Fact]
     public async Task Rows_from_a_channel_are_made_into_frames() =>
-        Assert.Equal("#(#(1 2) #(3 4) #(5))", await Run("""
+        Assert.Equal("[[1 2] [3 4] [5]]", await Run("""
             (apply vector (map (lambda (part) (f/column part :n))
-                               (await (ch/into #() (f/batch 2 (to-chan df))))))
+                               (await (ch/into [] (f/batch 2 (to-chan df))))))
             """));
 
     [Fact]
     public async Task A_batch_that_is_not_full_is_given_after_the_timeout() =>
-        Assert.Equal("#(1 1)", await Run("""
+        Assert.Equal("[1 1]", await Run("""
             (define rows (chan))
             (define batches (f/batch 100 :timeout 5 rows))
             (>! rows {:n 1})
@@ -56,9 +56,9 @@ public class FrameChannelTests : IDisposable
 
     [Fact]
     public async Task No_batch_comes_of_an_empty_source() =>
-        Assert.Equal("(#() #())", await Run("""
-            (list (await (ch/into #() (f/batch 2 (f/head df 0))))
-                  (await (ch/into #() (f/batch 2 (to-chan '())))))
+        Assert.Equal("([] [])", await Run("""
+            (list (await (ch/into [] (f/batch 2 (f/head df 0))))
+                  (await (ch/into [] (f/batch 2 (to-chan '())))))
             """));
 
     [Fact]
@@ -87,7 +87,7 @@ public class FrameChannelTests : IDisposable
 
     [Fact]
     public async Task The_error_of_a_source_reaches_the_taker_after_the_rows_before_it() =>
-        Assert.Equal("(#(1) \"disk gone\")", await Run("""
+        Assert.Equal("([1] \"disk gone\")", await Run("""
             (define rows (chan 4))
             (>! rows {:n 1})
             (close! rows "disk gone")
@@ -100,24 +100,24 @@ public class FrameChannelTests : IDisposable
 
     [Fact]
     public async Task The_rows_of_a_channel_are_collected_into_a_frame() =>
-        Assert.Equal("#(1 2 3 4 5)", await Run("(f/column (await (f/from-chan (to-chan df))) :n)"));
+        Assert.Equal("[1 2 3 4 5]", await Run("(f/column (await (f/from-chan (to-chan df))) :n)"));
 
     [Fact]
     public async Task The_frames_of_a_channel_are_appended_and_keep_their_column_order() =>
-        Assert.Equal("(#(:n :word) true)", await Run("""
+        Assert.Equal("([:n :word] true)", await Run("""
             (define all (await (f/from-chan (f/batch 2 df))))
             (list (f/column-names all) (= all df))
             """));
 
     [Fact]
     public async Task Rows_and_frames_can_be_mixed() =>
-        Assert.Equal("#(0 1 2 3 4 5 6)", await Run("""
+        Assert.Equal("[0 1 2 3 4 5 6]", await Run("""
             (f/column (await (f/from-chan (to-chan (list {:n 0} df {:n 6})))) :n)
             """));
 
     [Fact]
     public async Task An_empty_channel_gives_an_empty_frame() =>
-        Assert.Equal("#(0 0)", await Run("(f/shape (await (f/from-chan (to-chan '()))))"));
+        Assert.Equal("[0 0]", await Run("(f/shape (await (f/from-chan (to-chan '()))))"));
 
     [Fact]
     public async Task The_error_of_a_channel_is_thrown_by_the_task() =>
@@ -138,7 +138,7 @@ public class FrameChannelTests : IDisposable
 
     [Fact]
     public async Task A_long_channel_of_rows_is_collected_without_running_out_of_stack() =>
-        Assert.Equal("#(100000 1)", await Run("(f/shape (await (f/from-chan (to-chan (map (=> n {:n n}) (range 100000))))))"));
+        Assert.Equal("[100000 1]", await Run("(f/shape (await (f/from-chan (to-chan (map (=> n {:n n}) (range 100000))))))"));
 
     [Fact]
     public async Task A_sequence_that_throws_on_its_way_to_a_channel_does_not_give_a_short_frame() =>
@@ -183,7 +183,7 @@ public class FrameChannelTests : IDisposable
 
     [Fact]
     public async Task Frames_go_through_a_flow_that_ends_in_a_frame() =>
-        Assert.Equal("#(1 4 9 16 25)", await Run("""
+        Assert.Equal("[1 4 9 16 25]", await Run("""
             (define out (chan))
             (define result (f/from-chan out))
             (flow squares

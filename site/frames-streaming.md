@@ -5,7 +5,7 @@ rows, 20,000 unless you set `:batch`. Use it for a file that's too big to read i
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :product #("apple" "pear" "fig") :units #(3 0 5)) "sales.csv")
+(f/write (f/columns :product ["apple" "pear" "fig"] :units [3 0 5]) "sales.csv")
 
 (-> (f/scan "sales.csv")
     (f/where (> :units 0))
@@ -24,7 +24,7 @@ Most steps work on one batch and then drop it. `f/explain` marks the steps that 
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :region #("north" "south") :units #(3 5)) "sales.csv")
+(f/write (f/columns :region ["north" "south"] :units [3 5]) "sales.csv")
 
 (-> (f/scan "sales.csv")
     (f/where (> :units 0))
@@ -63,7 +63,7 @@ is `double`. `f/sink` still writes what `f/collect` would:
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :units #(3 0 5)) "sales.csv")
+(f/write (f/columns :units [3 0 5]) "sales.csv")
 
 (-> (f/scan "sales.csv")
     (f/with :price (if (> :units 4) 0.5 1))
@@ -95,7 +95,7 @@ rows and text in others.
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :units #(3 5)) "sales.csv")
+(f/write (f/columns :units [3 5]) "sales.csv")
 (define (label units) (if (> units 4) "many" 0.5))
 
 (f/sink (f/with (f/scan "sales.csv") :label (label :units)) "labels.csv" :batch 1)
@@ -119,11 +119,11 @@ them.
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :units #(3 0 5 2)) "sales.csv")
+(f/write (f/columns :units [3 0 5 2]) "sales.csv")
 
 (define batches (f/batch 2 (f/where (f/scan "sales.csv") (> :units 0))))
-(map f/shape (await (ch/into #() batches)))
-;=> (#(2 1) #(1 1))
+(map f/shape (await (ch/into [] batches)))
+;=> ([2 1] [1 1])
 ```
 
 `f/collect` also reads in batches when a plan filters a CSV or TSV file before doing anything else to it. It keeps only

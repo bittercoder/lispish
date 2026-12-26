@@ -6,7 +6,7 @@ calculation over a column can run as a tight loop, without creating a Lispish va
 ```lisp
 (require lispish.frames :as f)
 
-(f/schema (f/columns :name #("Ada" nil) :born #(1815 1906) :tag #(1 "one")))
+(f/schema (f/columns :name ["Ada" nil] :born [1815 1906] :tag [1 "one"]))
 ```
 
 ## Typed columns
@@ -53,7 +53,7 @@ or join. If `f/where` keeps every row, it returns the same frame.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit #("apple" "fig") :units #(3 8) :note #("ripe" "dry")))
+(define sales (f/columns :fruit ["apple" "fig"] :units [3 8] :note ["ripe" "dry"]))
 
 (-> sales
     (f/select :fruit :units)   ; shares both arrays

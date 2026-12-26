@@ -52,7 +52,7 @@ a double or a decimal to a whole number, or a decimal to a double.
 (cast int 3.7)
 ;=> 3
 (cast char 65)
-;=> #\A
+;=> \A
 (cast int "three")
 ;error> cannot cast "three" to System.Int32
 ```

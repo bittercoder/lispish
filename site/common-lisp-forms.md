@@ -87,9 +87,9 @@ A hash table is a dictionary. `gethash` returns its default for a missing key.
 (vector-push-extend 4 items)
 ;=> 3
 (list (elt items 3) (elt "Apple" 0) (elt #(7 8 9) 1))
-;=> (4 #\A 8)
+;=> (4 \A 8)
 (concatenate 'vector #(1 2 3) '(4 5))
-;=> #(1 2 3 4 5)
+;=> [1 2 3 4 5]
 ```
 
 `setf` can change an element of an array, but not of a list, string or vector. `aref` and `elt` walk to an item of a

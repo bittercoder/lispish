@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary>The immutable vector: #(1 2 3) and (vector ...).</summary>
+/// <summary>The immutable vector: [1 2 3] and (vector ...).</summary>
 public class VectorTests
 {
     private static string Eval(string source)
@@ -14,15 +14,15 @@ public class VectorTests
     }
 
     [Theory]
-    [InlineData("#(1 2 3)", "#(1 2 3)")]
-    [InlineData("#()", "#()")]
-    [InlineData("(vector 1 (+ 1 1) 3)", "#(1 2 3)")]
-    [InlineData("(vector)", "#()")]
-    [InlineData("#(1 #(2 3) \"a\")", "#(1 #(2 3) \"a\")")]
-    [InlineData("'#(1 2)", "#(1 2)")]
-    [InlineData("#(1 (+ 1 1))", "#(1 2)")] // its items are evaluated, as a map's are; quote it for the data
-    [InlineData("'#(1 (+ 1 1))", "#(1 (+ 1 1))")]
-    public void AVectorIsWrittenAsAHashAndItems(string source, string expected) => Assert.Equal(expected, Eval(source));
+    [InlineData("#(1 2 3)", "[1 2 3]")]
+    [InlineData("#()", "[]")]
+    [InlineData("(vector 1 (+ 1 1) 3)", "[1 2 3]")]
+    [InlineData("(vector)", "[]")]
+    [InlineData("#(1 #(2 3) \"a\")", "[1 [2 3] \"a\"]")]
+    [InlineData("'#(1 2)", "[1 2]")]
+    [InlineData("#(1 (+ 1 1))", "[1 2]")] // its items are evaluated, as a map's are; quote it for the data
+    [InlineData("'#(1 (+ 1 1))", "[1 (+ 1 1)]")]
+    public void AVectorIsWrittenInSquareBrackets(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
     [InlineData("(count #(1 2 3))", "3")]

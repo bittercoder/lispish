@@ -1,60 +1,75 @@
-(define (second coll)
+(defn second
   "The second item of coll."
+  [coll]
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (first (rest coll)))
 
-(define (caar x)
+(defn caar
   "The traditional name for (first (first x))."
+  [x]
   (first (first x)))
 
-(define (cadr x)
+(defn cadr
   "The traditional name for (first (rest x))."
+  [x]
   (first (rest x)))
 
-(define (cdar x)
+(defn cdar
   "The traditional name for (rest (first x))."
+  [x]
   (rest (first x)))
 
-(define (cddr x)
+(defn cddr
   "The traditional name for (rest (rest x))."
+  [x]
   (rest (rest x)))
 
-(define (caaar x)
+(defn caaar
   "The traditional name for (first (first (first x)))."
+  [x]
   (first (caar x)))
 
-(define (caadr x)
+(defn caadr
   "The traditional name for (first (first (rest x)))."
+  [x]
   (first (cadr x)))
 
-(define (cadar x)
+(defn cadar
   "The traditional name for (first (rest (first x)))."
+  [x]
   (first (cdar x)))
 
-(define (caddr x)
+(defn caddr
   "The traditional name for (first (rest (rest x)))."
+  [x]
   (first (cddr x)))
 
-(define (cdaar x)
+(defn cdaar
   "The traditional name for (rest (first (first x)))."
+  [x]
   (rest (caar x)))
 
-(define (cdadr x)
+(defn cdadr
   "The traditional name for (rest (first (rest x)))."
+  [x]
   (rest (cadr x)))
 
-(define (cddar x)
+(defn cddar
   "The traditional name for (rest (rest (first x)))."
+  [x]
   (rest (cdar x)))
 
-(define (cdddr x)
+(defn cdddr
   "The traditional name for (rest (rest (rest x)))."
+  [x]
   (rest (cddr x)))
 
-(define (cadddr x)
+(defn cadddr
   "The traditional name for (first (rest (rest (rest x))))."
+  [x]
   (first (cdddr x)))
 
-(define (cddddr x)
+(defn cddddr
   "The traditional name for (rest (rest (rest (rest x))))."
+  [x]
   (rest (cdddr x)))

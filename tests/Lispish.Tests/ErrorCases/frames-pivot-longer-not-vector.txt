@@ -4,8 +4,8 @@ error: Type mismatch
 3 │ (f/pivot-longer t :units)
   │                   ^^^^^^ this is a Keyword
 
-f/pivot-longer: expected a vector of column names, as #(:q1 :q2), but was given :units
+f/pivot-longer: expected a vector of column names, as [:q1 :q2], but was given :units
 
 Put the names in a vector:
 
-    (f/pivot-longer t #(:units))
+    (f/pivot-longer t [:units])

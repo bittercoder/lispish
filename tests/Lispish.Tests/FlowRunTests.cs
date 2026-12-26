@@ -22,7 +22,7 @@ public class FlowRunTests : IDisposable
 
     // Drains a closed channel into a vector, and waits for a flow, as the tests need them.
     private const string Helpers = """
-        (define-async (items ch) (await (ch/into #() ch)))
+        (define-async (items ch) (await (ch/into [] ch)))
         (define (sorted xs) (apply vector (sort < xs)))
         (define (kinds-of fl) (map (lambda (e) (get e :from)) (flow/%edge-stats fl)))
         (define-async (settle! pred) (while (not (pred)) (<! (timeout 2))))
@@ -35,7 +35,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task A_linear_pipeline_runs_to_completion()
     {
-        Assert.Equal("(:completed #(2 4 6 8 10))", await Go("""
+        Assert.Equal("(:completed [2 4 6 8 10])", await Go("""
             (define out (chan 10))
             (define g (flow lin
               (src (flow/source (list 1 2 3 4 5)))
@@ -50,11 +50,11 @@ public class FlowRunTests : IDisposable
 
     // A vector or set can be called, but as a source it is still the items to feed.
     [Theory]
-    [InlineData("#(1 2 3)")]
+    [InlineData("[1 2 3]")]
     [InlineData("(set 1 2 3)")]
     public async Task A_source_of_a_vector_or_set_feeds_its_items(string items)
     {
-        Assert.Equal("#(1 2 3)", await Go($$"""
+        Assert.Equal("[1 2 3]", await Go($$"""
             (define out (chan 10))
             (define g (flow lin
               (src (flow/source {{items}}))
@@ -94,13 +94,13 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task A_split_and_a_merge_route_every_item_once()
     {
-        Assert.Equal("#(1 2 3 4 5 6)", await Go("""
+        Assert.Equal("[1 2 3 4 5 6]", await Go("""
             (define out (chan 10))
             (define g (flow sm
               (src (flow/source (list 1 2 3 4 5 6)))
-              (route (flow/split (lambda (x) (if (even? x) :even :odd)) :ports #(:even :odd)) :in src)
-              (twice (flow/map (lambda (x) x)) :in #(route :even))
-              (all (flow/merge) :in twice #(route :odd))
+              (route (flow/split (lambda (x) (if (even? x) :even :odd)) :ports [:even :odd]) :in src)
+              (twice (flow/map (lambda (x) x)) :in [route :even])
+              (all (flow/merge) :in twice [route :odd])
               (snk (flow/sink out) :in all)))
             (await (flow/run g))
             (close! out)
@@ -117,9 +117,9 @@ public class FlowRunTests : IDisposable
             (define odds (atom 0))
             (define g (flow sc
               (src (flow/source (apply list (range 50))))
-              (route (flow/split (lambda (x) (if (even? x) :even :odd)) :ports #(:even :odd)) :in src)
-              (se (flow/sink evens) :in #(route :even))
-              (so (flow/sink (lambda (x) (swap! odds inc))) :in #(route :odd))))
+              (route (flow/split (lambda (x) (if (even? x) :even :odd)) :ports [:even :odd]) :in src)
+              (se (flow/sink evens) :in [route :even])
+              (so (flow/sink (lambda (x) (swap! odds inc))) :in [route :odd])))
             (define fl (flow/start g))
             (define status (await (flow/wait fl)))
             (define route (get (flow/%node-stats fl) 'route))
@@ -131,7 +131,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task A_mult_gives_every_item_to_every_consumer()
     {
-        Assert.Equal("(#(1 2 3) #(10 20 30))", await Go("""
+        Assert.Equal("([1 2 3] [10 20 30])", await Go("""
             (define a (chan 10))
             (define b (chan 10))
             (define g (flow mu
@@ -149,16 +149,16 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task A_pub_sends_each_item_to_its_topic_and_the_rest_to_other()
     {
-        Assert.Equal("(#(2 4) #(1 3) #(5))", await Go("""
+        Assert.Equal("([2 4] [1 3] [5])", await Go("""
             (define evens (chan 10))
             (define odds (chan 10))
             (define rest-of (chan 10))
             (define g (flow pb
               (src (flow/source (list 1 2 3 4 5)))
               (p (flow/pub (lambda (x) (cond (> x 4) :big (even? x) :even :else :odd))) :in src)
-              (se (flow/sink evens) :in #(p :even))
-              (so (flow/sink odds) :in #(p :odd))
-              (sr (flow/sink rest-of) :in #(p :other))))
+              (se (flow/sink evens) :in [p :even])
+              (so (flow/sink odds) :in [p :odd])
+              (sr (flow/sink rest-of) :in [p :other])))
             (await (flow/run g))
             (close! evens) (close! odds) (close! rest-of)
             (list (await (items evens)) (await (items odds)) (await (items rest-of)))
@@ -168,7 +168,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task A_subflow_runs_inside_the_flow_that_holds_it()
     {
-        Assert.Equal("#(3 5 7)", await Go("""
+        Assert.Equal("[3 5 7]", await Go("""
             (define out (chan 10))
             (define inner (flow inner
               (:inputs {:in a})
@@ -245,7 +245,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task A_source_can_be_a_channel_a_sequence_or_a_function()
     {
-        Assert.Equal("(#(1 2 3) #(4 5) #(0 1 2))", await Go(GraphOf + """
+        Assert.Equal("([1 2 3] [4 5] [0 1 2])", await Go(GraphOf + """
             (define n (atom -1))
             (define (next) (let (v (swap! n inc)) (if (< v 3) v nil)))
             (define a (chan 10)) (define b (chan 10)) (define c (chan 10))
@@ -267,7 +267,7 @@ public class FlowRunTests : IDisposable
                   'few (flow/node (flow/map identity) '(src)))
                   'snk (flow/node (flow/sink out) '(few))))
             (define fl (flow/start g))
-            (define got (atom #()))
+            (define got (atom []))
             (define-async (take-3) (let (xs (atom '())) (dotimes (i 3) (let (v (<! out)) (swap! xs (lambda (l) (append l (list v)))))) (deref xs)))
             (define three (await (take-3)))
             (define pulled (get (get (flow/%node-stats fl) 'src) :in))
@@ -296,7 +296,7 @@ public class FlowRunTests : IDisposable
         channel.Writer.Complete();
         _evaluator.Define("a-reader", _ => new DotNetObject(channel.Reader));
         _evaluator.Define("a-seq", _ => new DotNetObject(Numbers(3)));
-        Assert.Equal("(#(1 2 3) #(1 2 3))", await Go(GraphOf + """
+        Assert.Equal("([1 2 3] [1 2 3])", await Go(GraphOf + """
             (define a (chan 10)) (define b (chan 10))
             (await (flow/run (graph-of (a-reader) a)))
             (await (flow/run (graph-of (a-seq) b)))
@@ -359,7 +359,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task The_skip_policy_drops_the_item_and_counts_the_error()
     {
-        Assert.Equal("(:completed #(1 3) 1 1)", await Go(Boom + """
+        Assert.Equal("(:completed [1 3] 1 1)", await Go(Boom + """
             (define out (chan 10))
             (define g (flow sk
               (defaults :on-error :skip)
@@ -376,7 +376,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task Retry_runs_a_failing_call_again_until_it_works()
     {
-        Assert.Equal("(:completed #(10 20) 2 3)", await Go("""
+        Assert.Equal("(:completed [10 20] 2 3)", await Go("""
             (define calls (atom 0))
             (define (flaky x)
               (if (and (= x 1) (< (swap! calls inc) 3)) (raise-error "not yet") (* x 10)))
@@ -409,7 +409,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task Dead_letter_sends_the_item_and_the_error_to_a_channel()
     {
-        Assert.Equal("(:completed #(1 3) (m 2 true))", await Go(Boom + """
+        Assert.Equal("(:completed [1 3] (m 2 true))", await Go(Boom + """
             (define out (chan 10))
             (define dead (chan 10))
             (define g (flow dl
@@ -445,7 +445,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task A_policy_of_the_graph_applies_to_the_nodes_it_matches()
     {
-        Assert.Equal("(:completed #(1 3))", await Go(Boom + """
+        Assert.Equal("(:completed [1 3])", await Go(Boom + """
             (define out (chan 10))
             (define g (flow/add-policy
                         (flow pol
@@ -489,9 +489,9 @@ public class FlowRunTests : IDisposable
         Assert.Equal("(:failed route)", await Go("""
             (define g (flow sp
               (src (flow/source (list 1)))
-              (route (flow/split (lambda (x) :nowhere) :ports #(:a :b)) :in src)
-              (sa (flow/sink identity) :in #(route :a))
-              (sb (flow/sink identity) :in #(route :b))))
+              (route (flow/split (lambda (x) :nowhere) :ports [:a :b]) :in src)
+              (sa (flow/sink identity) :in [route :a])
+              (sb (flow/sink identity) :in [route :b])))
             (define fl (flow/start g))
             (list (await (flow/wait fl)) (.Node (flow/error fl)))
             """));
@@ -516,7 +516,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task Drop_if_skips_items_before_the_operation()
     {
-        Assert.Equal("(:completed #(2 4))", await Go("""
+        Assert.Equal("(:completed [2 4])", await Go("""
             (define out (chan 10))
             (define g (flow di
               (src (flow/source (list 1 2 3 4)))
@@ -529,7 +529,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task A_parallel_stage_that_is_not_ordered_still_gives_every_item()
     {
-        Assert.Equal("#(0 1 2 3 4 5 6 7 8 9)", await Go("""
+        Assert.Equal("[0 1 2 3 4 5 6 7 8 9]", await Go("""
             (define out (chan 20))
             (define g (flow up
               (src (flow/source (range 10)))
@@ -714,7 +714,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task Drain_closes_the_sources_and_lets_what_is_in_flight_out()
     {
-        Assert.Equal("(:completed #(2 3 4) false)", await Go("""
+        Assert.Equal("(:completed [2 3 4] false)", await Go("""
             (define in (chan 10))
             (define out (chan 10))
             (define g (flow dr
@@ -732,7 +732,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task Pause_holds_back_new_work_until_resume()
     {
-        Assert.Equal("(:paused nil :running #(1 2 3) :completed)", await Go("""
+        Assert.Equal("(:paused nil :running [1 2 3] :completed)", await Go("""
             (define in (chan 10))
             (define out (chan 10))
             (define g (flow pa
@@ -754,7 +754,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task Drain_resumes_a_paused_flow()
     {
-        Assert.Equal("(:paused :completed #(1))", await Go("""
+        Assert.Equal("(:paused :completed [1])", await Go("""
             (define in (chan 10))
             (define out (chan 10))
             (define g (flow pd
@@ -833,7 +833,7 @@ public class FlowRunTests : IDisposable
 
     [Theory]
     [InlineData("(flow/mult)", "fan")]
-    [InlineData("(flow/pub (lambda (x) :a))", "#(fan :a)")]
+    [InlineData("(flow/pub (lambda (x) :a))", "[fan :a]")]
     public async Task A_flow_that_ends_stops_its_source_when_every_tap_or_subscriber_has_ended(string fan, string input)
     {
         Assert.Equal("(:completed true)", await Go($$"""

@@ -79,14 +79,14 @@ internal static class Sequences
     public static bool IsSequence(SExprBase value) =>
         value is ISequence && value.MayBeSequence;
 
-    public static string ToSyntax(ISequence sequence)
+    public static string ToSyntax(ISequence sequence, char open = '(', char close = ')')
     {
         if (t_nesting >= MaxPrintedNesting) return "...";
 
         t_nesting++;
         try
         {
-            var text = new StringBuilder("(");
+            var text = new StringBuilder().Append(open);
             for (var count = 0; sequence.TryUncons(out var item, out sequence); count++)
             {
                 if (count > 0) text.Append(' ');
@@ -99,7 +99,7 @@ internal static class Sequences
                 text.Append(item.ToSyntax());
             }
 
-            return text.Append(')').ToString();
+            return text.Append(close).ToString();
         }
         finally
         {

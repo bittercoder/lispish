@@ -3,15 +3,15 @@
 ; Runs the server: takes a message, has the handler answer it, and goes on with the state that gives. The terminate
 ; function is nil unless the server has one, and then it runs as the server ends, however it does.
 ; What a clause gave, which is an error unless it is (reply value state), (noreply state) or one of stop-server.
-(define (%server-check result)
+(defn %server-check [result]
   (if (and (list? result)
-           (some (lambda (tag) (equals (first result) tag)) (list :reply :noreply :stop :stop-reply)))
+           (some (fn [tag] (equals (first result) tag)) (list :reply :noreply :stop :stop-reply)))
       result
       (%union-fail "defserver"
                    (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
                         (pr-str result)))))
 
-(define-async (%server-handle handler terminate kind message state)
+(defn-async %server-handle [handler terminate kind message state]
   (if (nil? terminate)
       (%server-check (await (handler kind message state)))
       (try (%server-check (await (handler kind message state)))
@@ -19,11 +19,11 @@
           (await (terminate (list :error (.Message e)) state))
           (throw e)))))
 
-(define-async (%server-end terminate reason state)
+(defn-async %server-end [terminate reason state]
   (unless (nil? terminate) (await (terminate reason state)))
   (exit reason))
 
-(define-async (%server-loop handler terminate state)
+(defn-async %server-loop [handler terminate state]
   (receive
     (list :call from ref request)
     (await (%server-answer handler terminate (await (%server-handle handler terminate :call request state)) from ref))
@@ -35,8 +35,8 @@
     message
     (await (%server-answer handler terminate (await (%server-handle handler terminate :info message state)) nil nil))))
 
-(define-async (%server-answer handler terminate result from ref)
-  (let (tag (if (list? result) (first result) nil))
+(defn-async %server-answer [handler terminate result from ref]
+  (let [tag (if (list? result) (first result) nil)]
     (cond (equals tag :reply) (do (send from (list :reply ref (second result)))
                                 (await (%server-loop handler terminate (nth 2 result))))
           (equals tag :noreply) (await (%server-loop handler terminate (second result)))
@@ -54,90 +54,90 @@
 ; does not stop. Such a server takes exit signals as messages, and those of processes other than its parent are info.
 ; A call, tell or info clause is (kind pattern state body...), or (kind pattern state :when test body...). Both the test
 ; and the body see the names of the pattern and, over them, the state.
-(define (%server-guarded? clause)
+(defn %server-guarded? [clause]
   (and (> (count clause) 3) (equals (nth 3 clause) :when)))
 
-(define (%server-arm clause state)
-  (let (named (lambda (code) `(let (,(nth 2 clause) ,state) ,@code))
+(defn %server-arm [clause state]
+  (let [named (fn [code] `(let [~(nth 2 clause) ~state] ~@code))
         guarded (%server-guarded? clause)
-        body (drop (if guarded 5 3) clause))
+        body (drop (if guarded 5 3) clause)]
     (append (list (second clause))
             (append (if guarded (list :when (named (list (nth 4 clause)))) '())
                     (list (named body))))))
 
-(define %server-kinds '("init" "call" "tell" "info" "terminate"))
+(def %server-kinds '("init" "call" "tell" "info" "terminate"))
 
-(define (%server-fail part title message hint)
+(defn %server-fail [part title message hint]
   (%syntax-error part title (str "defserver: " message) message hint))
 
-(define (%server-article kind)
-  (if (some (lambda (k) (equals k kind)) '("init" "info")) "an" "a"))
+(defn %server-article [kind]
+  (if (some (fn [k] (equals k kind)) '("init" "info")) "an" "a"))
 
 ; The shape of each kind of clause, to show one that doesn't have it.
-(define (%server-shape kind)
+(defn %server-shape [kind]
   (cond (equals kind "init") "(init [parameter...] body...)"
         (equals kind "terminate") "(terminate reason state body...)"
         :else (str "(" kind " pattern state body...)")))
 
-(define (%server-misshapen clause kind)
+(defn %server-misshapen [clause kind]
   (%server-fail clause "Bad clause"
                 (str (%server-article kind) " " kind " clause is " (%server-shape kind))
                 (str "Write it as " (%server-shape kind) ".")))
 
 ; Whether code is a reply, which only a call clause can give.
-(define (%server-replies? code)
+(defn %server-replies? [code]
   (and (list? code) (not (empty? code))
        (or (equals (str (first code)) "reply")
            (and (equals (str (first code)) "stop-server") (= (count code) 4)))))
 
 ; What a handler does with a message that no call or tell clause fits: it says what the clauses do take, and the nearest
 ; of them. It is put into the handler, not called by it, so that no helper is shown among the calls.
-(define (%server-unfit name kind message clauses)
-  (let (patterns (apply list (map (lambda (clause) (pr-str (second clause))) clauses))
-        taken (join " " patterns))
-    `(%unknown-pattern (quote ,name) "No clause fits"
-                       (str ,(str "defserver: no " kind " clause fits ") (pr-str ,message))
-                       ,(str name " has no " kind " clause for this")
-                       (pr-str ,message) (quote ,patterns)
-                       ,(if (empty? patterns)
+(defn %server-unfit [name kind message clauses]
+  (let [patterns (apply list (map (fn [clause] (pr-str (second clause))) clauses))
+        taken (join " " patterns)]
+    `(%unknown-pattern (quote ~name) "No clause fits"
+                       (str ~(str "defserver: no " kind " clause fits ") (pr-str ~message))
+                       ~(str name " has no " kind " clause for this")
+                       (pr-str ~message) (quote ~patterns)
+                       ~(if (empty? patterns)
                             (str "It has no " kind " clauses.")
                             (str "The " kind " clauses take " taken ".")))))
 
 ; A tell, or any other message, has nobody waiting for an answer.
-(define (%server-unanswered name kind code)
-  `(let (result# ,code)
-     (if (and (list? result#) (some (lambda (tag#) (equals (first result#) tag#)) (list :reply :stop-reply)))
-         (%syntax-error (quote ,name) "Reply with no caller"
-                        (str ,(str "defserver: a " kind " clause has no caller to reply to, but it gave ") (pr-str result#))
-                        ,(str "a " kind " clause of " name " replied")
+(defn %server-unanswered [name kind code]
+  `(let [result# ~code]
+     (if (and (list? result#) (some (fn [tag#] (equals (first result#) tag#)) (list :reply :stop-reply)))
+         (%syntax-error (quote ~name) "Reply with no caller"
+                        (str ~(str "defserver: a " kind " clause has no caller to reply to, but it gave ") (pr-str result#))
+                        ~(str "a " kind " clause of " name " replied")
                         "Give (noreply state), or (stop-server reason state).")
          result#)))
 
 ; Only a call, tell or info clause takes a guard, after the state.
-(define (%server-check-clause clause)
+(defn %server-check-clause [clause]
   (unless (and (list? clause) (not (empty? clause)) (symbol? (first clause)))
     (%server-fail clause "Bad clause"
                   (str "a clause is a list that starts with init, call, tell, info or terminate, not " (pr-str clause))
                   "Write (init [parameter...] body...), or (call pattern state body...)."))
-  (let (kind (str (first clause))
-        fail (lambda (message hint) (%server-fail clause "Bad clause" message hint))
-        state-name (lambda ()
+  (let [kind (str (first clause))
+        fail (fn [message hint] (%server-fail clause "Bad clause" message hint))
+        state-name (fn []
                      (unless (symbol? (nth 2 clause))
                        (fail (str (%server-article kind) " " kind " clause takes a name for the state, not "
                                   (pr-str (nth 2 clause)))
-                             (str "Write it as " (%server-shape kind) ".")))))
-    (unless (some (lambda (k) (equals k kind)) %server-kinds)
+                             (str "Write it as " (%server-shape kind) "."))))]
+    (unless (some (fn [k] (equals k kind)) %server-kinds)
       (%unknown-word (first clause) "Unknown clause" (str "defserver: unknown clause " kind)
                      (str "defserver has no " kind " clause") %server-kinds "clauses"))
     (cond (equals kind "init")
           (unless (and (> (count clause) 1) (list? (%binding-list (second clause)))) (%server-misshapen clause kind))
           (equals kind "terminate")
-          (do (when (some (lambda (form) (equals form :when)) (take 2 (drop 2 clause)))
+          (do (when (some (fn [form] (equals form :when)) (take 2 (drop 2 clause)))
                 (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"
                       "Take out :when and its test."))
             (when (< (count clause) 3) (%server-misshapen clause kind))
             (state-name))
-          (some (lambda (form) (equals form :when)) (take 1 (drop 2 clause)))
+          (some (fn [form] (equals form :when)) (take 1 (drop 2 clause)))
           (fail (str "write :when after the state name: (" kind " pattern state :when test body...)")
                 "Move :when and its test so that they follow the name of the state.")
           (and (not (equals kind "call")) (%server-replies? (first (reverse clause))))
@@ -155,18 +155,18 @@
           :else (state-name))))
 
 ; There is one init and at most one terminate, as only the first would be used.
-(define (%server-check-once clauses kind)
-  (let (found (apply list (filter (lambda (clause) (equals (str (first clause)) kind)) clauses)))
+(defn %server-check-once [clauses kind]
+  (let [found (apply list (filter (fn [clause] (equals (str (first clause)) kind)) clauses))]
     (when (> (count found) 1)
       (%syntax-error (second found) "Clause written twice" (str "defserver: there is more than one " kind " clause")
                      (str "a second " kind " clause") (str "Keep one " kind " clause.")
                      (first found) "the first one"))))
 
-(defmacro defserver (name & clauses)
+(defmacro defserver [name & clauses]
   "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match. A call, tell or info clause may have :when test after its state name."
-  (let (_ (doseq (clause clauses) (%server-check-clause clause))
-        _ (doseq (kind '("init" "terminate")) (%server-check-once clauses kind))
-        clauses-of (lambda (kind) (filter (lambda (clause) (equals (str (first clause)) kind)) clauses))
+  (let [_ (doseq [clause clauses] (%server-check-clause clause))
+        _ (doseq [kind '("init" "terminate")] (%server-check-once clauses kind))
+        clauses-of (fn [kind] (filter (fn [clause] (equals (str (first clause)) kind)) clauses))
         init (first (clauses-of "init"))
         terminate (first (clauses-of "terminate"))
         handler (gensym "handler")
@@ -174,23 +174,23 @@
         message (gensym "message")
         state (gensym "state")
         args (gensym "args")
-        arms (lambda (of)
-               (apply concat (map (lambda (clause) (%server-arm clause state)) (clauses-of of))))
-        otherwise (lambda (of)
+        arms (fn [of]
+               (apply concat (map (fn [clause] (%server-arm clause state)) (clauses-of of))))
+        otherwise (fn [of]
                     (if (equals of "info")
-                        `(:else (noreply ,state))
-                        `(:else ,(%server-unfit name of message (clauses-of of))))))
+                        `(:else (noreply ~state))
+                        `(:else ~(%server-unfit name of message (clauses-of of)))))]
     (when (nil? init) (%union-fail "defserver" "needs an (init [params] body...) clause"))
-    `(define-async (,name & ,args)
-       (let (,handler (async-lambda (,kind ,message ,state)
-                        (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))
-                              (equals ,kind :tell)
-                              ,(%server-unanswered name "tell" `(match ,message ,@(arms "tell") ,@(otherwise "tell")))
-                              :else ,(%server-unanswered name "info" `(match ,message ,@(arms "info") ,@(otherwise "info")))))
-             ,state (await (apply (async-lambda ,(second init) ,@(rest (rest init))) ,args)))
-         ,@(if (nil? terminate) '() '((trap-exit true)))
-         (await (%server-loop ,handler
-                              ,(if (nil? terminate)
+    `(defn-async ~name [& ~args]
+       (let [~handler (fn-async [~kind ~message ~state]
+                        (cond (equals ~kind :call) (match ~message ~@(arms "call") ~@(otherwise "call"))
+                              (equals ~kind :tell)
+                              ~(%server-unanswered name "tell" `(match ~message ~@(arms "tell") ~@(otherwise "tell")))
+                              :else ~(%server-unanswered name "info" `(match ~message ~@(arms "info") ~@(otherwise "info")))))
+             ~state (await (apply (fn-async ~(second init) ~@(rest (rest init))) ~args))]
+         ~@(if (nil? terminate) '() '((trap-exit true)))
+         (await (%server-loop ~handler
+                              ~(if (nil? terminate)
                                    nil
-                                   `(async-lambda (,(second terminate) ,(nth 2 terminate)) ,@(rest (rest (rest terminate)))))
-                              ,state))))))
+                                   `(fn-async [~(second terminate) ~(nth 2 terminate)] ~@(rest (rest (rest terminate)))))
+                              ~state))))))

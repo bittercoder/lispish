@@ -54,7 +54,7 @@ covers the types it recognises.
 `show-json` shows data as JSON, which a page draws as a tree you can open and close.
 
 ```lisp
-(show-json {"name" "Ada" "langs" #("lisp" "ml")})
+(show-json {"name" "Ada" "langs" ["lisp" "ml"]})
 ;as application/json> {"langs":["lisp","ml"],"name":"Ada"}
 ```
 

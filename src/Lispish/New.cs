@@ -104,7 +104,7 @@ internal static partial class New
                 """),
             ("src/app.lsp", web ? WebApp : ConsoleApp),
             ("src/greeting.lsp", """
-                (define (greeting who)
+                (defn greeting [who]
                   (str "Hello, " who "!"))
 
                 """),
@@ -131,7 +131,7 @@ internal static partial class New
     private const string ConsoleApp = """
         (require "greeting.lsp")
 
-        (define who (if (empty? *args*) "world" (first *args*)))
+        (def who (if (empty? *args*) "world" (first *args*)))
         (System.Console:WriteLine (greeting who))
 
         """;
@@ -140,7 +140,7 @@ internal static partial class New
         (require "greeting.lsp")
 
         (defendpoints HelloEndpoints
-          (get "/hello/{name}" ((name string)) string
+          (get "/hello/{name}" [(name string)] string
             (greeting name)))
 
         (serve)

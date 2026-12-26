@@ -6,4 +6,4 @@ error: Missing columns
 
 f/pivot-longer needs at least one column to turn into rows
 
-Name the columns to turn into rows, such as #(:q1 :q2).
+Name the columns to turn into rows, such as [:q1 :q2].

@@ -37,7 +37,7 @@ public class ImmutableMapAndSetTests
     [InlineData("(get {:a 1} :b)", "nil")]
     [InlineData("(get {:a 1} :b 0)", "0")]
     [InlineData("(get {\"a\" 1} \"a\")", "1")]
-    [InlineData("(get {#(1 2) :v} #(1 2))", ":v")]
+    [InlineData("(get {[1 2] :v} [1 2])", ":v")]
     [InlineData("(has? {:a nil} :a)", "true")]
     [InlineData("(has? {:a 1} :b)", "false")]
     [InlineData("(has? #{1 2} 2)", "true")]
@@ -57,7 +57,7 @@ public class ImmutableMapAndSetTests
     [InlineData("(conj #{1} 2)", "#{1 2}", "#{2 1}")]
     [InlineData("(conj #{1} 1)", "#{1}", "#{1}")]
     [InlineData("(disj #{1 2} 1)", "#{2}", "#{2}")]
-    [InlineData("(conj {:a 1} #(:b 2))", "{:a 1 :b 2}", "{:b 2 :a 1}")]
+    [InlineData("(conj {:a 1} [:b 2])", "{:a 1 :b 2}", "{:b 2 :a 1}")]
     public void ChangingGivesAnotherCollection(string source, string expected, string orExpected) =>
         Assert.Contains(Eval(source), new[] { expected, orExpected });
 
@@ -86,7 +86,7 @@ public class ImmutableMapAndSetTests
         Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("(first {:a 1})", "#(:a 1)")]
+    [InlineData("(first {:a 1})", "[:a 1]")]
     [InlineData("(map first {:a 1})", "(:a)")]
     [InlineData("(map inc #{1})", "(2)")]
     [InlineData("(count (map identity {:a 1 :b 2}))", "2")]

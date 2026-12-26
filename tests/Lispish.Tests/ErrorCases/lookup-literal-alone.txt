@@ -2,10 +2,10 @@ error: Wrong number of arguments
   ┌─ lookup-literal-alone.lsp:1:1
   │
 1 │ (#(1 2))
-  │ ^^^^^^^^ #(...) needs an index
+  │ ^^^^^^^^ [...] needs an index
 
-#(...) is written:
+[...] is written:
 
-    (#(...) index)
+    ([...] index)
 
-Parentheses always mean a call, so (#(1 2)) calls #(1 2). To give the value itself, write it without them: #(1 2). To make a list of it, use (list #(1 2)) or '(#(1 2)).
+Parentheses always mean a call, so ([1 2]) calls [1 2]. To give the value itself, write it without them: [1 2]. To make a list of it, use (list [1 2]) or '([1 2]).

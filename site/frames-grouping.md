@@ -5,9 +5,9 @@ group.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :region #("north" "south" "north" "south")
-                         :fruit #("apple" "apple" "pear" "apple")
-                         :units #(3 1 nil 8)))
+(define sales (f/columns :region ["north" "south" "north" "south"]
+                         :fruit ["apple" "apple" "pear" "apple"]
+                         :units [3 1 nil 8]))
 
 (-> sales
     (f/group-by :region)
@@ -25,11 +25,11 @@ by each combination of them. Rows with a `nil` key make a group of their own.
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit #("apple" "fig" "plum" "pear") :count #(3 40 2 25)))
+(define stock (f/columns :fruit ["apple" "fig" "plum" "pear"] :count [3 40 2 25]))
 
 (define sizes (f/group-by stock (:plenty (> :count 10))))
 (f/column (f/agg sizes :fruit (join " " :fruit)) :fruit)
-;=> #("apple plum" "fig pear")
+;=> ["apple plum" "fig pear"]
 ```
 
 A grouped frame is a value like the frame it came from. It never changes, and you can summarise it more than once.
@@ -37,7 +37,7 @@ Returning one draws its rows, with the number of groups under them. `f/grouped?`
 
 ```lisp
 (require lispish.frames :as f)
-(f/grouped? (f/group-by (f/columns :units #(3 1)) :units))
+(f/grouped? (f/group-by (f/columns :units [3 1]) :units))
 ;=> true
 ```
 
@@ -59,7 +59,7 @@ What you summarise can be an expression, and you can calculate with the results.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :units #(3 1 8) :price #(2.0M 4.0M 1.0M)))
+(define orders (f/columns :units [3 1 8] :price [2.0M 4.0M 1.0M]))
 
 (f/agg orders :revenue (sum (* :units :price))
               :spread (- (max :units) (min :units))
@@ -71,7 +71,7 @@ has a value for every row.
 
 ```lisp
 (require lispish.frames :as f)
-(f/agg (f/columns :units #(3 1)) :x (+ :units 1))
+(f/agg (f/columns :units [3 1]) :x (+ :units 1))
 ;error> f/agg: :units has a value in every row, but a summary needs one value for each group. Summarise it, as (sum :units)
 ```
 
@@ -84,10 +84,10 @@ A function that's given a column in `f/agg` gets a vector of the group's values.
 (define (range-of xs)
   (let (present (filter (=> x (not (nil? x))) xs))
     (- (apply max present) (apply min present))))
-(define t (f/columns :team #("a" "a" "b" "b") :score #(3 nil 5 9)))
+(define t (f/columns :team ["a" "a" "b" "b"] :score [3 nil 5 9]))
 
 (f/column (f/agg (f/group-by t :team) :range (range-of :score)) :range)
-;=> #(0 4)
+;=> [0 4]
 ```
 
 The vector includes the `nil`s. That keeps two columns in step when a function takes both. Arithmetic, comparisons and
@@ -99,12 +99,12 @@ In `f/with`, `f/where` and `f/sort-by`, a summary is of the whole frame and has 
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit #("apple" "pear" "fig") :units #(6 3 1)))
+(define sales (f/columns :fruit ["apple" "pear" "fig"] :units [6 3 1]))
 
 (f/column (f/with sales :share (/ :units (sum :units))) :share)
-;=> #(0.6 0.3 0.1)
+;=> [0.6 0.3 0.1]
 (f/column (f/where sales (> :units (mean :units))) :fruit)
-;=> #("apple")
+;=> ["apple"]
 ```
 
 In those verbs, `first`, `last` and `(count :x)` aren't summaries. Like your own functions, they're given the value in each
@@ -118,5 +118,5 @@ range over.
 ```lisp
 (require lispish.frames :as f)
 
-(f/describe (f/columns :fruit #("apple" "fig" nil) :count #(3 40 12)))
+(f/describe (f/columns :fruit ["apple" "fig" nil] :count [3 40 12]))
 ```

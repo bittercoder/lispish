@@ -22,7 +22,7 @@ after `:in` say which nodes it reads. A source reads nothing, so it has no `:in`
   (show    (flow/sink println) :in checked))
 
 (get orders :order)
-;=> #(lines parse checked show)
+;=> [lines parse checked show]
 (get (get (get orders :nodes) 'parse) :opts)
 ;=> {:parallel 4}
 (get (get (get orders :nodes) 'parse) :form)
@@ -65,9 +65,9 @@ to the edge, as in `(id :buffer 10 :slide)`.
 (flow triage
   (defaults :buffer 64 :on-error :skip)
   (numbers (flow/source (list 1 200 3)))
-  (route   (flow/split classify :ports #(:urgent :normal)) :in numbers)
-  (slow    (flow/map inc :parallel 2) :in #(route :normal))
-  (all     (flow/merge) :in #(route :urgent) (slow :buffer 10 :slide))
+  (route   (flow/split classify :ports [:urgent :normal]) :in numbers)
+  (slow    (flow/map inc :parallel 2) :in [route :normal])
+  (all     (flow/merge) :in [route :urgent] (slow :buffer 10 :slide))
   (done    (flow/sink println) :in all)
   (on-error slow :retry 3 :backoff 200 :then :skip))
 
@@ -124,7 +124,7 @@ as in a `->>` chain of [`ch/` stages](channel-stages.md), without the channel. T
   (ch/each println))
 
 (get crawl :order)
-;=> #(pages fetch-links keep? batch println)
+;=> [pages fetch-links keep? batch println]
 ```
 
 The steps can be `map`, `filter`, `mapcat`, `batch`, `distinct`, `each` and `sink`. `ch/take`, `ch/reduce` and `ch/into`
@@ -146,7 +146,7 @@ A repeated name gets `-2`, `-3` and so on. An `:id` in a step overrides the name
   (ch/sink println))
 
 (get numbers-out :order)
-;=> #(source map bump map-2 println)
+;=> [source map bump map-2 println]
 ```
 
 ### Pipelines inside a flow
@@ -158,12 +158,12 @@ A `(pipeline source step...)` clause adds a line of nodes to a flow. `(pipeline 
 
 (flow mixed
   (numbers (flow/source (list 1 2 3)))
-  (route   (flow/split kind-of :ports #(:big :small)) :in numbers)
-  (pipeline :in #(route :big) (ch/map inc) (ch/each println))
-  (little  (flow/sink println) :in #(route :small)))
+  (route   (flow/split kind-of :ports [:big :small]) :in numbers)
+  (pipeline :in [route :big] (ch/map inc) (ch/each println))
+  (little  (flow/sink println) :in [route :small]))
 
 (get mixed :order)
-;=> #(numbers route inc println little)
+;=> [numbers route inc println little]
 ```
 
 ## Mistakes

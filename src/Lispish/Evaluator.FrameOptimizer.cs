@@ -484,7 +484,7 @@ public sealed partial class Evaluator
             IfExpression branch => Form("if", branch.Parts),
             LogicalExpression logical => Form(logical.Or ? "or" : "and", logical.Arguments),
             DescendingExpression descending => Form("desc", [descending.Key]),
-            LetExpression let => $"(let ({let.Name} {Source(let.Value)}) {Source(let.Body)})",
+            LetExpression let => $"(let [{let.Name} {Source(let.Value)}] {Source(let.Body)})",
             LocalExpression local => local.Name,
             _ => expression.ToSyntax()
         };

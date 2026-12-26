@@ -8,4 +8,4 @@ f/from: each item is a record, a map or a .NET object, but item 0 is 1
 
 For one column of these values, write:
 
-    (f/columns :value #(1 2))
+    (f/columns :value [1 2])

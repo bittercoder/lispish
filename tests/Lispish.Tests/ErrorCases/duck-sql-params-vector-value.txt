@@ -4,6 +4,6 @@ error: Unsupported parameter
 4 │ (duck/sql "select $ids" :params {:ids #(1 2)})
   │                                 ^^^^^^^^^^^^^ parameter ids is a Vector
 
-duck/sql: parameter ids is a number, string, bool, date or nil, but was given #(1 2)
+duck/sql: parameter ids is a number, string, bool, date or nil, but was given [1 2]
 
 Give one value for each parameter, such as $low and $high for two.

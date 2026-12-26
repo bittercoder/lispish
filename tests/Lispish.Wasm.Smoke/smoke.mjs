@@ -197,7 +197,7 @@ const tests = {
                 (f/sort-by :fruit)
                 (f/column :label))`);
         assert.deepEqual(output.filter(([kind]) => kind === 'error'), []);
-        assert.equal(output.at(-1)[1], '#("APPLE 6.00" "PEAR 2.25")');
+        assert.equal(output.at(-1)[1], '["APPLE 6.00" "PEAR 2.25"]');
     },
     async 'data frames are grouped, joined and reshaped'() {
         const output = await once(`

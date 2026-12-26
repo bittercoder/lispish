@@ -21,44 +21,44 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Map_applies_the_function_and_closes_the_output() =>
-        Assert.Equal("#(2 3 4)", await Run("(await (ch/into #() (ch/map inc (to-chan '(1 2 3)))))"));
+        Assert.Equal("[2 3 4]", await Run("(await (ch/into [] (ch/map inc (to-chan '(1 2 3)))))"));
 
     [Fact]
     public async Task Map_gives_nothing_for_a_nil_result() =>
-        Assert.Equal("#(1 3)", await Run("""
-            (await (ch/into #() (ch/map (lambda (x) (if (odd? x) x nil)) (to-chan '(1 2 3 4)))))
+        Assert.Equal("[1 3]", await Run("""
+            (await (ch/into [] (ch/map (lambda (x) (if (odd? x) x nil)) (to-chan '(1 2 3 4)))))
             """));
 
     [Fact]
     public async Task Map_awaits_a_function_that_gives_a_task() =>
-        Assert.Equal("#(2 4 6)", await Run("""
-            (await (ch/into #() (ch/map (async-lambda (x) (<! (timeout 1)) (* x 2)) (to-chan '(1 2 3)))))
+        Assert.Equal("[2 4 6]", await Run("""
+            (await (ch/into [] (ch/map (async-lambda (x) (<! (timeout 1)) (* x 2)) (to-chan '(1 2 3)))))
             """));
 
     [Fact]
     public async Task Filter_passes_the_items_the_predicate_accepts() =>
-        Assert.Equal("#(2 4)", await Run("(await (ch/into #() (ch/filter even? (to-chan '(1 2 3 4 5)))))"));
+        Assert.Equal("[2 4]", await Run("(await (ch/into [] (ch/filter even? (to-chan '(1 2 3 4 5)))))"));
 
     [Fact]
     public async Task Mapcat_emits_the_items_of_each_result_in_order() =>
-        Assert.Equal("#(1 2 2 3 3 3)", await Run("""
-            (await (ch/into #() (ch/mapcat (lambda (x) (map (lambda (i) x) (range x))) (to-chan '(1 2 3)))))
+        Assert.Equal("[1 2 2 3 3 3]", await Run("""
+            (await (ch/into [] (ch/mapcat (lambda (x) (map (lambda (i) x) (range x))) (to-chan '(1 2 3)))))
             """));
 
     [Fact]
     public async Task Distinct_passes_an_item_once_and_by_a_key() =>
-        Assert.Equal("(#(1 2 3) #(1 2))", await Run("""
-            (list (await (ch/into #() (ch/distinct (to-chan '(1 2 1 3 2)))))
-                  (await (ch/into #() (ch/distinct :by even? (to-chan '(1 2 3 4))))))
+        Assert.Equal("([1 2 3] [1 2])", await Run("""
+            (list (await (ch/into [] (ch/distinct (to-chan '(1 2 1 3 2)))))
+                  (await (ch/into [] (ch/distinct :by even? (to-chan '(1 2 3 4))))))
             """));
 
     // ---- ordering and parallelism
 
     [Fact]
     public async Task Ordered_keeps_the_input_order_though_a_later_item_finishes_first() =>
-        Assert.Equal("#(1 2 3 4)", await Run("""
-            (await (ch/into #() (ch/map (async-lambda (x) (when (= x 1) (<! (timeout 60))) x)
-                                        :parallel 4 (to-chan '(1 2 3 4)))))
+        Assert.Equal("[1 2 3 4]", await Run("""
+            (await (ch/into [] (ch/map (async-lambda (x) (when (= x 1) (<! (timeout 60))) x)
+                                       :parallel 4 (to-chan '(1 2 3 4)))))
             """));
 
     [Fact]
@@ -125,28 +125,28 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Skip_on_error_drops_the_item() =>
-        Assert.Equal("#(1 3)", await Run("""
-            (await (ch/into #() (ch/map (lambda (x) (if (= x 2) (throw (new System.InvalidOperationException "x")) x))
-                                        :on-error :skip (to-chan '(1 2 3)))))
+        Assert.Equal("[1 3]", await Run("""
+            (await (ch/into [] (ch/map (lambda (x) (if (= x 2) (throw (new System.InvalidOperationException "x")) x))
+                                       :on-error :skip (to-chan '(1 2 3)))))
             """));
 
     [Fact]
     public async Task Retry_calls_again_after_a_failure() =>
-        Assert.Equal("(#(1 2) 4)", await Run("""
+        Assert.Equal("([1 2] 4)", await Run("""
             (define calls (atom 0))
             (define result
-              (await (ch/into #() (ch/map (lambda (x)
-                                            (if (and (= x 2) (< (swap! calls inc) 3))
-                                                (throw (new System.InvalidOperationException "again"))
-                                                x))
-                                          :retry 3 :backoff 1 (to-chan '(1 2))))))
+              (await (ch/into [] (ch/map (lambda (x)
+                                           (if (and (= x 2) (< (swap! calls inc) 3))
+                                               (throw (new System.InvalidOperationException "again"))
+                                               x))
+                                         :retry 3 :backoff 1 (to-chan '(1 2))))))
             (list result (+ (deref calls) 1))
             """));
 
     [Fact]
     public async Task Drop_if_skips_the_item_before_the_function() =>
-        Assert.Equal("#(2 6)", await Run("""
-            (await (ch/into #() (ch/map (lambda (x) (* x 2)) :drop-if even? (to-chan '(1 2 3)))))
+        Assert.Equal("[2 6]", await Run("""
+            (await (ch/into [] (ch/map (lambda (x) (* x 2)) :drop-if even? (to-chan '(1 2 3)))))
             """));
 
     [Fact]
@@ -159,10 +159,10 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Take_closes_the_output_and_the_input_after_n() =>
-        Assert.Equal("(#(1 2 3) true)", await Run("""
+        Assert.Equal("([1 2 3] true)", await Run("""
             (define src (chan 1))
             (define producer (go (let (i (atom 0)) (while (>! src (swap! i inc)) nil) :stopped)))
-            (define taken (await (ch/into #() (ch/take 3 src))))
+            (define taken (await (ch/into [] (ch/take 3 src))))
             (list taken (equals :stopped (await producer)))
             """));
 
@@ -180,13 +180,13 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Batch_groups_by_size_and_emits_the_rest() =>
-        Assert.Equal("#(#(1 2 3) #(4 5 6) #(7))", await Run("""
-            (await (ch/into #() (ch/batch 3 (to-chan (range 1 8)))))
+        Assert.Equal("[[1 2 3] [4 5 6] [7]]", await Run("""
+            (await (ch/into [] (ch/batch 3 (to-chan (range 1 8)))))
             """));
 
     [Fact]
     public async Task Batch_emits_a_partial_batch_after_the_timeout() =>
-        Assert.Equal("(#(1 2) nil)", await Run("""
+        Assert.Equal("([1 2] nil)", await Run("""
             (define in (chan 4))
             (define out (ch/batch 10 :timeout 30 in))
             (offer! in 1) (offer! in 2)
@@ -230,10 +230,10 @@ public class ChStageTests : IDisposable
     public async Task Ten_thousand_items_go_through_a_chain_in_order() =>
         Assert.Equal("(10000 1 10000 true)", await Run("""
             (define result
-              (await (ch/into #() (->> (to-chan (range 1 10001))
-                                       (ch/map inc :parallel 4)
-                                       (ch/filter pos? :parallel 2 :buffer 8)
-                                       (ch/map dec :parallel 3)))))
+              (await (ch/into [] (->> (to-chan (range 1 10001))
+                                      (ch/map inc :parallel 4)
+                                      (ch/filter pos? :parallel 2 :buffer 8)
+                                      (ch/map dec :parallel 3)))))
             (list (count result) (first result) (last result) (equals result (apply vector (range 1 10001))))
             """));
 
@@ -259,19 +259,19 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Split_sends_each_item_to_the_port_that_classify_names() =>
-        Assert.Equal("(#(2 4) #(1 3))", await Run("""
-            (define ports (ch/split (lambda (x) (if (even? x) :even :odd)) :ports #(:even :odd) :buffer 4 (to-chan '(1 2 3 4))))
-            (list (await (ch/into #() (get ports :even))) (await (ch/into #() (get ports :odd))))
+        Assert.Equal("([2 4] [1 3])", await Run("""
+            (define ports (ch/split (lambda (x) (if (even? x) :even :odd)) :ports [:even :odd] :buffer 4 (to-chan '(1 2 3 4))))
+            (list (await (ch/into [] (get ports :even))) (await (ch/into [] (get ports :odd))))
             """));
 
     [Fact]
     public async Task Split_keeps_feeding_the_open_ports_when_one_is_closed_and_counts_what_it_drops() =>
-        Assert.Equal("(#(1 3 5) 3 3)", await Run("""
+        Assert.Equal("([1 3 5] 3 3)", await Run("""
             (define in (chan))
-            (define ports (ch/split (lambda (x) (if (even? x) :even :odd)) :ports #(:even :odd) :buffer 8 in))
+            (define ports (ch/split (lambda (x) (if (even? x) :even :odd)) :ports [:even :odd] :buffer 8 in))
             (close! (get ports :even))
             (onto-chan! in '(1 2 3 4 5 6))
-            (define odds (await (ch/into #() (get ports :odd))))
+            (define odds (await (ch/into [] (get ports :odd))))
             (list odds (get (chan-info (get ports :even)) :dropped) (get (chan-info (get ports :even)) :in))
             """));
 
@@ -279,7 +279,7 @@ public class ChStageTests : IDisposable
     public async Task Split_closes_its_input_once_every_port_is_closed() =>
         Assert.Equal("(true false)", await Run("""
             (define in (chan))
-            (define ports (ch/split (lambda (x) (if (even? x) :even :odd)) :ports #(:even :odd) in))
+            (define ports (ch/split (lambda (x) (if (even? x) :even :odd)) :ports [:even :odd] in))
             (close! (get ports :even))
             (close! (get ports :odd))
             (define-async (feed) (list (>! in 1) (>! in 2)))
@@ -288,10 +288,10 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Pipe_copies_to_the_given_channel_and_closes_it() =>
-        Assert.Equal("(#(1 2) true)", await Run("""
+        Assert.Equal("([1 2] true)", await Run("""
             (define to (chan 4))
             (define result (ch/pipe to (to-chan '(1 2))))
-            (list (await (ch/into #() to)) (equals result to))
+            (list (await (ch/into [] to)) (equals result to))
             """));
 
     [Fact]
@@ -304,12 +304,12 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Sink_puts_to_a_channel_or_calls_a_function() =>
-        Assert.Equal("(#(1 2) 3)", await Run("""
+        Assert.Equal("([1 2] 3)", await Run("""
             (define to (chan 4))
             (await (ch/sink to (to-chan '(1 2))))
             (define n (atom 0))
             (await (ch/sink (lambda (x) (swap! n + x)) (to-chan '(1 2))))
-            (list (do (close! to) (await (ch/into #() to))) (deref n))
+            (list (do (close! to) (await (ch/into [] to))) (deref n))
             """));
 
     [Fact]
@@ -321,7 +321,7 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task A_parallel_ordered_failure_comes_after_the_results_before_it() =>
-        Assert.Equal("(#(1 2) \"boom\")", await Run("""
+        Assert.Equal("([1 2] \"boom\")", await Run("""
             (define out (ch/map (async-lambda (x)
                                   (if (= x 3) (throw (new System.InvalidOperationException "boom")) x))
                                 :parallel 3 :buffer 8 (to-chan '(1 2 3 4 5))))
@@ -344,15 +344,15 @@ public class ChStageTests : IDisposable
     [Fact]
     public async Task Split_fails_for_an_item_whose_class_is_not_a_port() =>
         Assert.Contains("not one of the ports", await Run("""
-            (define ports (ch/split (lambda (x) :other) :ports #(:a) (to-chan '(1))))
-            (try (await (ch/into #() (get ports :a))) (catch System.Exception e (.Message e)))
+            (define ports (ch/split (lambda (x) :other) :ports [:a] (to-chan '(1))))
+            (try (await (ch/into [] (get ports :a))) (catch System.Exception e (.Message e)))
             """));
 
     [Fact]
     public async Task Split_skips_an_item_that_is_dropped() =>
-        Assert.Equal("(#(2) #())", await Run("""
-            (define ports (ch/split (lambda (x) :a) :ports #(:a :b) :drop-if odd? (to-chan '(1 2 3))))
-            (list (await (ch/into #() (get ports :a))) (await (ch/into #() (get ports :b))))
+        Assert.Equal("([2] [])", await Run("""
+            (define ports (ch/split (lambda (x) :a) :ports [:a :b] :drop-if odd? (to-chan '(1 2 3))))
+            (list (await (ch/into [] (get ports :a))) (await (ch/into [] (get ports :b))))
             """));
 
     [Fact]
@@ -363,7 +363,7 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Batch_gives_the_partial_batch_before_an_input_error() =>
-        Assert.Equal("(#(1 2) \"up\")", await Run("""
+        Assert.Equal("([1 2] \"up\")", await Run("""
             (define in (chan 4))
             (offer! in 1) (offer! in 2)
             (close! in (new System.InvalidOperationException "up"))
@@ -375,16 +375,16 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task A_drop_if_that_throws_is_skipped_under_on_error_skip() =>
-        Assert.Equal("#(2)", await Run("""
-            (await (ch/into #() (ch/map identity :on-error :skip
-                                        :drop-if (lambda (x) (if (= x 1) (throw (new System.InvalidOperationException "p")) false))
-                                        (to-chan '(1 2)))))
+        Assert.Equal("[2]", await Run("""
+            (await (ch/into [] (ch/map identity :on-error :skip
+                                       :drop-if (lambda (x) (if (= x 1) (throw (new System.InvalidOperationException "p")) false))
+                                       (to-chan '(1 2)))))
             """));
 
     [Fact]
     public async Task Into_refuses_a_non_channel_at_the_call() =>
         Assert.Contains("expected a channel", await Run("""
-            (try (ch/into #() 5) (catch System.Exception e (.Message e)))
+            (try (ch/into [] 5) (catch System.Exception e (.Message e)))
             """));
 
     // ---- the stage table

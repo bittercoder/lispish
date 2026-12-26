@@ -36,7 +36,7 @@ public class BindingVectorTests
     [InlineData("(defmacro twice [x] `(let [y# ~x] (+ y# y#))) (twice 2)", "4")]
     [InlineData("(defmacro bind [name value & body] `(let [~name ~value] ~@body)) (bind a 1 a)", "1")]
     [InlineData("(defmacro m [] 1) (let [m (fn [] 2)] (m))", "2")]
-    [InlineData("(defmacro m [] 1) (macroexpand-all '(let [a (m)] a))", "(let #(a 1) a)")]
+    [InlineData("(defmacro m [] 1) (macroexpand-all '(let [a (m)] a))", "(let [a 1] a)")]
     [InlineData("(defmacro m [] 1) (define (f) (let [a (m)] a)) (f)", "1")]
     public void VectorsWorkWithMacros(string code, string result) => Assert.Equal(result, Eval(code));
 

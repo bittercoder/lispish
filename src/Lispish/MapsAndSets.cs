@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 
 namespace Lispish;
 
@@ -105,7 +106,7 @@ public sealed partial class Evaluator
                     changed |= !ReferenceEquals(items[i], vector.Items[i]);
                 }
 
-                return changed ? new VectorValue([.. items]) { Position = vector.Position } : vector;
+                return changed ? new VectorValue(ImmutableCollectionsMarshal.AsImmutableArray(items)) { Position = vector.Position } : vector;
             case SetValue set:
                 var members = ImmutableHashSet.CreateBuilder<SExprBase>();
                 changed = false;
@@ -141,7 +142,7 @@ public sealed partial class Evaluator
             case VectorValue vector:
                 var items = new SExprBase[vector.Count];
                 for (var i = 0; i < items.Length; i++) items[i] = await Carry(EvalAsync(vector.Items[i], env, tail: false));
-                return new VectorValue([.. items]) { Position = vector.Position };
+                return new VectorValue(ImmutableCollectionsMarshal.AsImmutableArray(items)) { Position = vector.Position };
             case SetValue set:
                 var members = ImmutableHashSet.CreateBuilder<SExprBase>();
                 foreach (var item in set.Items)

@@ -37,7 +37,7 @@ public class OtherFormTests
     [InlineData("(with-all [x 1 y 2] (+ x y))", "3")]
     [InlineData("(with-all [] 1)", "1")]
     [InlineData("(def a (atom 0)) (for-range [i 0 3] (swap! a + i)) @a", "3")]
-    [InlineData("(def-twice width 21) (for-range [i 0 2 ] (then [i width]))", "#(2 42)")]
+    [InlineData("(def-twice width 21) (for-range [i 0 2 ] (then [i width]))", "[2 42]")]
     public void ABindingListMayBeAVector(string source, string result) => Assert.Equal(result, Run(source));
 
     [Fact]

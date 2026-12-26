@@ -93,5 +93,5 @@ With `:priority true`, earlier items are preferred. With `:default v`, the resul
 (define c (chan 1))
 (offer! c 7)
 (await (alts (list c) :default :empty))
-;=> #(7 #<chan fixed 1>)
+;=> [7 #<chan fixed 1>]
 ```

@@ -30,19 +30,19 @@ makes the channels between them. These nodes are new:
   (orders      (flow/source (list {:id 1 :qty 2 :region :eu}
                                   {:id 2 :qty 3 :region :us}
                                   {:id 3 :qty 0 :region :eu})))
-  (check       (flow/split valid? :ports #(:ok :rejected)) :in orders)
-  (price       (flow/map price :parallel 4) :in #(check :ok))
+  (check       (flow/split valid? :ports [:ok :rejected]) :in orders)
+  (price       (flow/map price :parallel 4) :in [check :ok])
   (announce    (flow/mult) :in price)
   (book        (flow/sink ledger :close-sink true) :in announce)
   (by-region   (flow/pub region) :in announce)
-  (pack-eu     (flow/map pack) :in #(by-region :eu))
-  (pack-us     (flow/map pack) :in #(by-region :us))
+  (pack-eu     (flow/map pack) :in [by-region :eu])
+  (pack-us     (flow/map pack) :in [by-region :us])
   (shipping    (flow/merge) :in pack-eu pack-us)
   (out         (flow/sink shipped :close-sink true) :in shipping)
-  (turned-away (flow/sink rejects :close-sink true) :in #(check :rejected)))
+  (turned-away (flow/sink rejects :close-sink true) :in [check :rejected]))
 
 (get fulfilment :order)
-;=> #(orders check price announce book by-region pack-eu pack-us shipping out turned-away)
+;=> [orders check price announce book by-region pack-eu pack-us shipping out turned-away]
 ```
 
 Nothing has run yet. `(defaults :buffer 4)` sets the buffer of every edge, which is how far a producer can get ahead.
@@ -71,20 +71,20 @@ Real price services fail now and then. Here the price of order 2 fails on its fi
   (orders      (flow/source (list {:id 1 :qty 2 :region :eu}
                                   {:id 2 :qty 3 :region :us}
                                   {:id 3 :qty 0 :region :eu})))
-  (check       (flow/split valid? :ports #(:ok :rejected)) :in orders)
-  (price       (flow/map price :parallel 4) :in #(check :ok))
+  (check       (flow/split valid? :ports [:ok :rejected]) :in orders)
+  (price       (flow/map price :parallel 4) :in [check :ok])
   (announce    (flow/mult) :in price)
   (book        (flow/sink ledger :close-sink true) :in announce)
   (by-region   (flow/pub region) :in announce)
-  (pack-eu     (flow/map pack) :in #(by-region :eu))
-  (pack-us     (flow/map pack) :in #(by-region :us))
+  (pack-eu     (flow/map pack) :in [by-region :eu])
+  (pack-us     (flow/map pack) :in [by-region :us])
   (shipping    (flow/merge) :in pack-eu pack-us)
   (out         (flow/sink shipped :close-sink true) :in shipping)
-  (turned-away (flow/sink rejects :close-sink true) :in #(check :rejected))
+  (turned-away (flow/sink rejects :close-sink true) :in [check :rejected])
   (on-error price :retry 2 :backoff 1 :then :fail-flow))
 
 (define-async (ids orders)
-  (sort (map (lambda (o) (get o :id)) (await (ch/into #() orders)))))
+  (sort (map (lambda (o) (get o :id)) (await (ch/into [] orders)))))
 
 (define running (flow/start fulfilment))
 (await (flow/wait running))
@@ -110,16 +110,16 @@ You can draw a flow without running it. `flow/->mermaid` returns the diagram as 
 
 (flow fulfilment
   (orders      (flow/source (list)))
-  (check       (flow/split valid? :ports #(:ok :rejected)) :in orders)
-  (price       (flow/map price :parallel 4) :in #(check :ok))
+  (check       (flow/split valid? :ports [:ok :rejected]) :in orders)
+  (price       (flow/map price :parallel 4) :in [check :ok])
   (announce    (flow/mult) :in price)
   (book        (flow/sink (lambda (o) o)) :in announce)
   (by-region   (flow/pub region) :in announce)
-  (pack-eu     (flow/map pack) :in #(by-region :eu))
-  (pack-us     (flow/map pack) :in #(by-region :us))
+  (pack-eu     (flow/map pack) :in [by-region :eu])
+  (pack-us     (flow/map pack) :in [by-region :us])
   (shipping    (flow/merge) :in pack-eu pack-us)
   (out         (flow/sink (lambda (o) o)) :in shipping)
-  (turned-away (flow/sink (lambda (o) o)) :in #(check :rejected)))
+  (turned-away (flow/sink (lambda (o) o)) :in [check :rejected]))
 
 (show-mermaid (flow/->mermaid fulfilment))
 ```
@@ -140,16 +140,16 @@ swaps the source and sinks. The rest of the pipeline is the real one.
 
 (flow fulfilment
   (orders      (flow/source (list)))
-  (check       (flow/split valid? :ports #(:ok :rejected)) :in orders)
-  (price       (flow/map price :parallel 4) :in #(check :ok))
+  (check       (flow/split valid? :ports [:ok :rejected]) :in orders)
+  (price       (flow/map price :parallel 4) :in [check :ok])
   (announce    (flow/mult) :in price)
   (book        (flow/sink (lambda (o) o)) :in announce)
   (by-region   (flow/pub region) :in announce)
-  (pack-eu     (flow/map pack) :in #(by-region :eu))
-  (pack-us     (flow/map pack) :in #(by-region :us))
+  (pack-eu     (flow/map pack) :in [by-region :eu])
+  (pack-us     (flow/map pack) :in [by-region :us])
   (shipping    (flow/merge) :in pack-eu pack-us)
   (out         (flow/sink (lambda (o) o)) :in shipping)
-  (turned-away (flow/sink (lambda (o) o)) :in #(check :rejected)))
+  (turned-away (flow/sink (lambda (o) o)) :in [check :rejected]))
 
 (define booked (chan 10))
 (define turned (chan 10))

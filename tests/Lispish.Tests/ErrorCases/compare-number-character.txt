@@ -5,6 +5,6 @@ error: Values that cannot be compared
   │    - this is an Integer
   │      ^^^ this is a Character
 
-< compares two values of one kind, and was given 1, an Integer, and #\a, a Character.
+< compares two values of one kind, and was given 1, an Integer, and \a, a Character.
 
 To compare a character by its code, convert it first with (int c).

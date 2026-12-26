@@ -81,6 +81,16 @@ public class DiagnosticColourTests
         Assert.Empty(Of(shown, "variable"));
     }
 
+    [Theory]
+    [InlineData("[1 2]", "number", "1")]
+    [InlineData(@"\a", "string", @"\a")]
+    public void AValueThatIsShownIsHighlightedAsCode(string value, string style, string part)
+    {
+        var shown = DiagnosticRenderer.Style(new Diagnostic("Bad argument") { ExpectedIntro = "Expected:", Expected = value });
+
+        Assert.Contains(part, Of(shown, style));
+    }
+
     [Fact]
     public void ColourAddsOnlyTerminalCodes()
     {

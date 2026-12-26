@@ -17,7 +17,7 @@ internal static class Unavailable
 
     private static string Macro(string name, string parameters) =>
         $"""
-        (defmacro {name} ({parameters})
+        (defmacro {name} [{parameters}]
           (raise-error "{Message(name, "lispish-web")}"
                        :label "the browser cannot do this"))
 

@@ -4,4 +4,4 @@ error: Unbound symbol
 1 │ (println (str/split "a,b" ","))
   │           ^^^^^^^^^ nothing is named str/split
 
-(.Split s #\,) splits a string at a character.
+(.Split s \,) splits a string at a character.

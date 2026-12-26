@@ -6,4 +6,4 @@ error: Expected rows
 
 f/rows: the rows are a sequence, but were given 5
 
-Write a vector of rows, each a vector of values, such as #(#("apple" 1) #("pear" 2)).
+Write a vector of rows, each a vector of values, such as [["apple" 1] ["pear" 2]].

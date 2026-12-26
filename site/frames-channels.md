@@ -35,10 +35,10 @@ frame, a channel of rows or a [plan that reads a large file](frames-streaming.md
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :fruit #("apple" "pear" "fig") :units #(3 1 5)))
+(define orders (f/columns :fruit ["apple" "pear" "fig"] :units [3 1 5]))
 
-(map f/shape (await (ch/into #() (f/batch 2 orders))))
-;=> (#(2 2) #(1 2))
+(map f/shape (await (ch/into [] (f/batch 2 orders))))
+;=> ([2 2] [1 2])
 ```
 
 `f/batch` is a [channel stage](channel-stages.md), so its source goes last. It reads only a little ahead of what you
@@ -85,7 +85,7 @@ columns. [Processes](processes.md) run on several threads, so they can summarise
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :fruit #("apple" "pear" "apple" "fig") :units #(3 1 2 5)))
+(define orders (f/columns :fruit ["apple" "pear" "apple" "fig"] :units [3 1 2 5]))
 (define (totals frame) (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
 ; A channel that gets the totals of one part, or the error that stopped them
@@ -97,7 +97,7 @@ columns. [Processes](processes.md) run on several threads, so they can summarise
                (catch System.Exception e (close! answer e)))))
     answer))
 
-(define parts (await (ch/into #() (f/batch 2 orders))))
+(define parts (await (ch/into [] (f/batch 2 orders))))
 (define answers (map totals-elsewhere parts))
 (define partial (await (f/from-chan (apply ch/merge answers))))
 
@@ -114,7 +114,7 @@ a channel and collect it.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :fruit #("apple" "pear" "fig") :units #(3 1 5)))
+(define orders (f/columns :fruit ["apple" "pear" "fig"] :units [3 1 5]))
 
 (define out (chan))
 (define priced (f/from-chan out))

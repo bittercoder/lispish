@@ -78,6 +78,7 @@ its position records it (`SourcePosition.KeepsOldForms`). There is no flag on th
 
 ### For step 9
 
+- Fold `FormPart.Bracketed` into `IsBindingList` (`src/Lispish.Abstractions/FormPart.cs`).
 - Refuse `define`, `define-async`, `lambda`, `async-lambda` and `=>` only where the head symbol has a location and does
   not keep the old forms.
 - Refuse a list of bindings at `BindingList.Of` only where the list has a location and does not keep them. A list with no
@@ -97,6 +98,19 @@ its position records it (`SourcePosition.KeepsOldForms`). There is no flag on th
   evaluator, so it must be converted before step 9.
 - `lispish check` reports names that the module's macros define or bind (`defun`, `let`, `loop`, `defstruct`) as not
   defined, as they declare no shapes. It did so before the switch.
+
+### For step 8
+
+- Converting `lib/core` moved lines, as `defn` puts the docstring before the parameters. A test that names a line there
+  needs the new one.
+- The tool leaves alone: groups in `(declare (shape ...))`, lists under an unquoted head such as `` `(~function (x)) ``,
+  result comments (`;=>`, `;out>`), and messages that quote code.
+- The tool rewrites what `define`, `lambda` and `async-lambda` say of themselves. They were put back by hand.
+- `site/` already has its `#(...)` and `#\a` literals converted, but not all of its prose.
+
+### Left old on purpose until step 9
+
+- The signatures and examples of `define`, `lambda` and `async-lambda`.
 
 ## Baseline
 

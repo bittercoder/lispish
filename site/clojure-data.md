@@ -6,7 +6,7 @@ written with `#(` and a list with `(list 1 2 3)` or a quote.
 ```compare clojure
 [1 2 3]
 ---
-#(1 2 3)
+[1 2 3]
 ===
 {:a 1}
 ---
@@ -28,7 +28,7 @@ written with `#(` and a list with `(list 1 2 3)` or a quote.
 `nth` takes the index first, and `get` doesn't work on a vector.
 
 ```lisp
-(nth 1 #("a" "b" "c"))
+(nth 1 ["a" "b" "c"])
 ;=> "b"
 (count (assoc {:a 1} :b 2))
 ;=> 2

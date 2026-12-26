@@ -13,24 +13,24 @@
 (import Microsoft.Extensions.DependencyInjection)
 (import Microsoft.AspNetCore.Http.Results :as Results)
 
-(define (append-two a b) (if (empty? a) b (cons (first a) (append-two (rest a) b))))
-(define (append-all lists) (if (empty? lists) () (append-two (first lists) (append-all (rest lists)))))
+(defn append-two [a b] (if (empty? a) b (cons (first a) (append-two (rest a) b))))
+(defn append-all [lists] (if (empty? lists) () (append-two (first lists) (append-all (rest lists)))))
 
 ;---- checks of what was written, each shown at the part that is wrong
 
-(define %endpoint-verbs '("get" "post" "put" "delete" "patch" "head" "options"))
-(define %endpoint-options '(":prefix" ":attributes" ":assembly-load-context"))
-(define %lifetimes '(":singleton" ":scoped" ":transient"))
+(def %endpoint-verbs '("get" "post" "put" "delete" "patch" "head" "options"))
+(def %endpoint-options '(":prefix" ":attributes" ":assembly-load-context"))
+(def %lifetimes '(":singleton" ":scoped" ":transient"))
 
-(define %endpoint-shape
-  "An endpoint is (verb route (parameter...) body...), as in (get \"/todos\" () string \"x\").")
+(def %endpoint-shape
+  "An endpoint is (verb route [parameter...] body...), as in (get \"/todos\" [] string \"x\").")
 
-(define (%endpoint-fail part message label hint)
+(defn %endpoint-fail [part message label hint]
   (%syntax-error part "Bad endpoint" (System.String:Concat "defendpoints: " message) label hint))
 
-(define (%endpoint-one-of? x xs) (some (lambda (y) (equals x y)) xs))
+(defn %endpoint-one-of? [x xs] (some (fn [y] (equals x y)) xs))
 
-(define (endpoint-verb-attribute verb)
+(defn endpoint-verb-attribute [verb]
   (case verb
     get 'WolverineGet
     post 'WolverinePost
@@ -41,13 +41,13 @@
     options 'WolverineOptions))
 
 ; "GET /a", as an endpoint is called in errors.
-(define (%endpoint-title verb route)
+(defn %endpoint-title [verb route]
   (System.String:Concat (.ToUpperInvariant (pr-str verb)) " " route))
 
-(define (%check-endpoint clause)
+(defn %check-endpoint [clause]
   (unless (and (list? clause) (not (empty? clause)))
-    (%endpoint-fail clause "expected (verb route (parameter...) body...)" "this is not an endpoint" %endpoint-shape))
-  (let (verb (first clause))
+    (%endpoint-fail clause "expected (verb route [parameter...] body...)" "this is not an endpoint" %endpoint-shape))
+  (let [verb (first clause)]
     (cond
      (keyword? verb)
      (unless (%endpoint-one-of? (pr-str verb) %endpoint-options)
@@ -63,8 +63,8 @@
      :else
      (%check-endpoint-rest clause (%endpoint-title verb (second clause))))))
 
-(define (%check-endpoint-rest clause title)
-  (let (given (rest (rest clause)))
+(defn %check-endpoint-rest [clause title]
+  (let [given (rest (rest clause))]
     (cond
      (empty? given)
      (%endpoint-fail clause (System.String:Concat title " has no parameter list or body") "this has no parameter list"
@@ -75,9 +75,9 @@
      :else
      (%check-endpoint-body clause (rest given) title))))
 
-(define (%check-endpoint-body clause after title)
-  (let (typed (and (not (empty? after)) (symbol? (first after)) (type-name? (first after)))
-        body (if typed (rest after) after))
+(defn %check-endpoint-body [clause after title]
+  (let [typed (and (not (empty? after)) (symbol? (first after)) (type-name? (first after)))
+        body (if typed (rest after) after)]
     ; A symbol that is no type, with more after it, can only be a type that was mistyped.
     (when (and (not typed) (not (empty? body)) (symbol? (first body)) (not (empty? (rest body))))
       (%endpoint-fail (first body) (System.String:Concat (pr-str (first body)) " is not a type")
@@ -89,11 +89,11 @@
     (%check-endpoint-await clause (if typed (first after) nil) body title)))
 
 ; Two endpoints of one verb and route would be one method twice. The second is shown, and the first marked.
-(define (%check-routes clauses)
+(defn %check-routes [clauses]
   (unless (empty? clauses)
-    (let (first-one (first clauses)
+    (let [first-one (first clauses)
           title (%endpoint-title (first first-one) (second first-one))
-          again (filter (lambda (c) (equals (%endpoint-title (first c) (second c)) title)) (rest clauses)))
+          again (filter (fn [c] (equals (%endpoint-title (first c) (second c)) title)) (rest clauses))]
       (unless (empty? again)
         (%syntax-error (second (first again)) "Route written twice"
                        (System.String:Concat "defendpoints: " title " is written twice")
@@ -103,18 +103,18 @@
       (%check-routes (rest clauses)))))
 
 ; Only a method that returns a Task can wait. The expression that awaits is shown.
-(define (%check-endpoint-await clause returns body title)
+(defn %check-endpoint-await [clause returns body title]
   (unless (and returns (.StartsWith (pr-str returns) "System.Threading.Tasks."))
-    (let (waiting (filter (lambda (e) (awaits? e)) body))
+    (let [waiting (filter (fn [e] (awaits? e)) body)]
       (unless (empty? waiting)
-        (let (written (if returns (pr-str returns) "Microsoft.AspNetCore.Http.IResult"))
+        (let [written (if returns (pr-str returns) "Microsoft.AspNetCore.Http.IResult")]
           (%syntax-error (first waiting) "Await needs a Task"
                          (System.String:Concat "defendpoints: " title " uses await, so it has to return a Task")
                          (System.String:Concat title " returns " written ", so it cannot await")
                          (System.String:Concat "Write the type it returns as System.Threading.Tasks.Task<" written ">.")))))))
 
 ; Nil is no result, which ASP.NET would only report as a null reference.
-(define (%endpoint-result value endpoint route)
+(defn %endpoint-result [value endpoint route]
   (if (nil? value)
       (%syntax-error route "No result"
                      (System.String:Concat "defendpoints: " endpoint " gave nil where it needs an IResult")
@@ -122,9 +122,9 @@
                      "End it with a result helper: (ok x) for what you found, or return (not-found) for a missing item")
       value))
 
-; (verb route (parameter...) [ReturnType] [(:attributes ...)] body...) as a static method of the endpoint class.
-(define (endpoint-member clause)
-  (let (verb (first clause)
+; (verb route [parameter...] [ReturnType] [(:attributes ...)] body...) as a static method of the endpoint class.
+(defn endpoint-member [clause]
+  (let [verb (first clause)
         route (second clause)
         parameters (second (rest clause))
         after (rest (rest (rest clause)))
@@ -137,13 +137,13 @@
         body (if written (rest body) body)
         named (pr-str returns)
         body (if (or (.EndsWith named "IResult") (.EndsWith named "IResult>"))
-                 (list `(%endpoint-result (do ,@body) ,(%endpoint-title verb route) (quote ,route)))
-                 body))
-    `(static ,(endpoint-name verb route) ,parameters ,returns
-       (:attributes (,(endpoint-verb-attribute verb) ,route) ,@extra)
-       ,@body)))
+                 (list `(%endpoint-result (do ~@body) ~(%endpoint-title verb route) (quote ~route)))
+                 body)]
+    `(static ~(endpoint-name verb route) ~parameters ~returns
+       (:attributes (~(endpoint-verb-attribute verb) ~route) ~@extra)
+       ~@body)))
 
-; (defendpoints Name option... (verb route (parameter...) [ReturnType] body...)...) defines a class of endpoints.
+; (defendpoints Name option... (verb route [parameter...] [ReturnType] body...)...) defines a class of endpoints.
 ;   option: (:prefix "/api") puts that in front of every route
 ;           (:attributes ...) puts attributes on the class
 ;           (:assembly-load-context :default) keeps the class for as long as the process, which endpoints need and a
@@ -153,25 +153,25 @@
 ;   parameter: (name Type [(:attributes (FromHeader :Name "X-Agent"))]); one that is not in the route is read from the
 ;           query string, or from the JSON body if it is of a class, or from a service if it has [FromServices]
 ;   body:   starts with (:attributes ...) to put attributes, such as (Authorize), on the method
-(defmacro defendpoints (name & clauses)
+(defmacro defendpoints [name & clauses]
   (unless (symbol? name)
     (%syntax-error name "Bad name" (System.String:Concat "defendpoints: expected a name, got " (pr-str name))
-                   "this is not a name" "Name the endpoints, as in (defendpoints Todos (get \"/todos\" () string \"x\"))."))
-  (doseq (clause clauses) (%check-endpoint clause))
-  (let (is-option (lambda (clause) (equals (first clause) :prefix))
-        is-attributes (lambda (clause) (equals (first clause) :attributes))
-        prefixes (map (lambda (clause) `(RoutePrefix ,(second clause))) (filter is-option clauses))
+                   "this is not a name" "Name the endpoints, as in (defendpoints Todos (get \"/todos\" [] string \"x\"))."))
+  (doseq [clause clauses] (%check-endpoint clause))
+  (let [is-option (fn [clause] (equals (first clause) :prefix))
+        is-attributes (fn [clause] (equals (first clause) :attributes))
+        prefixes (map (fn [clause] `(RoutePrefix ~(second clause))) (filter is-option clauses))
         written (append-all (map rest (filter is-attributes clauses)))
-        is-context (lambda (clause) (equals (first clause) :assembly-load-context))
+        is-context (fn [clause] (equals (first clause) :assembly-load-context))
         contexts (filter is-context clauses)
-        endpoints (filter (lambda (clause) (not (or (is-option clause) (is-attributes clause) (is-context clause)))) clauses))
+        endpoints (filter (fn [clause] (not (or (is-option clause) (is-attributes clause) (is-context clause)))) clauses)]
     (%check-routes endpoints)
-    (when (not (empty? (filter (lambda (clause) (equals (second clause) :collectible)) contexts)))
+    (when (not (empty? (filter (fn [clause] (equals (second clause) :collectible)) contexts)))
       (raise-error "defendpoints: endpoints need the default assembly load context"))
-    `(defclass ,name
-       ,@contexts
-       (:attributes ,@prefixes ,@written)
-       ,@(map endpoint-member endpoints))))
+    `(defclass ~name
+       ~@contexts
+       (:attributes ~@prefixes ~@written)
+       ~@(map endpoint-member endpoints))))
 
 ; ---- services
 
@@ -179,13 +179,13 @@
 ;   (service Counter)                       one Counter, built by the container, shared by everything
 ;   (service Counter (new Counter 0))       that instance, shared by everything
 ;   (service Counter :scoped)               a lifetime, :singleton (the default), :scoped or :transient
-;   (service Counter :scoped (lambda (provider) ...))   a function that is given the IServiceProvider and makes one
+;   (service Counter :scoped (fn [provider] ...))   a function that is given the IServiceProvider and makes one
 ; An instance goes with the singleton lifetime only. configure-services is still there for anything else.
-(defmacro service (type & options)
+(defmacro service [type & options]
   (unless (symbol? type)
     (%syntax-error type "Bad service" (System.String:Concat "service: expected a type, got " (pr-str type))
                    "this is not a type" "Give the type to register, as in (service Counter)."))
-  (let (named (and (not (empty? options)) (.StartsWith (pr-str (first options)) ":"))
+  (let [named (and (not (empty? options)) (.StartsWith (pr-str (first options)) ":"))
         lifetime (if named (first options) :singleton)
         value (if named (rest options) options)
         method (case lifetime
@@ -195,15 +195,15 @@
                  (%unknown-word lifetime "Unknown lifetime"
                                 (System.String:Concat "service: unknown lifetime " (pr-str lifetime) ", expected :singleton, :scoped or :transient")
                                 "this is not a lifetime" %lifetimes "lifetimes"))
-        add (new Lispish.Symbol (System.String:Concat "." method "<" (pr-str type) ">")))
-    `(configure-services (lambda (services#) (,add services# ,@value)))))
+        add (new Lispish.Symbol (System.String:Concat "." method "<" (pr-str type) ">"))]
+    `(configure-services (fn [services#] (~add services# ~@value)))))
 
 ; ---- results, for endpoints that return IResult
 
-(define (ok & body) (if (empty? body) (Results:Ok) (Results:Ok (first body))))
-(define (created url body) (Results:Created url body))
-(define (no-content) (Results:NoContent))
-(define (not-found & body) (if (empty? body) (Results:NotFound) (Results:NotFound (first body))))
-(define (bad-request & body) (if (empty? body) (Results:BadRequest) (Results:BadRequest (first body))))
-(define (status code) (Results:StatusCode code))
-(define (text value) (Results:Text value))
+(defn ok [& body] (if (empty? body) (Results:Ok) (Results:Ok (first body))))
+(defn created [url body] (Results:Created url body))
+(defn no-content [] (Results:NoContent))
+(defn not-found [& body] (if (empty? body) (Results:NotFound) (Results:NotFound (first body))))
+(defn bad-request [& body] (if (empty? body) (Results:BadRequest) (Results:BadRequest (first body))))
+(defn status [code] (Results:StatusCode code))
+(defn text [value] (Results:Text value))

@@ -8,7 +8,7 @@
 (require lispish.frames :as f)
 (require lispish.duck :as duck)
 
-(define sales (f/columns :region #("north" "south" "north") :units #(3 5 7)))
+(define sales (f/columns :region ["north" "south" "north"] :units [3 5 7]))
 (duck/sql "select region, sum(units) as units from sales group by region order by region"
           {"sales" sales})
 (f/to-csv (duck/sql "select count(*) as n from sales" {"sales" sales}))
@@ -30,15 +30,15 @@ don't build a query by joining strings.
 (package "DuckDB.NET.Data.Full" "2.0.1")
 (require lispish.frames :as f)
 (require lispish.duck :as duck)
-(define people (f/columns :name #("ann" "bob") :age #(41 17)))
+(define people (f/columns :name ["ann" "bob"] :age [41 17]))
 
 (define (older-than age)
   (duck/sql "select name from people where age > $age" {"people" people} :params {:age age}))
 
 (f/column (older-than 18) :name)
-;=> #("ann")
-(f/column (duck/sql "select ? as name" :params #("x'; drop table people; --")) :name)
-;=> #("x'; drop table people; --")
+;=> ["ann"]
+(f/column (duck/sql "select ? as name" :params ["x'; drop table people; --"]) :name)
+;=> ["x'; drop table people; --"]
 ```
 
 Each call starts with an empty database in memory, so a table that one query creates is gone for the next. A query can
@@ -59,7 +59,7 @@ a plan, and return the number of rows.
 (package "DuckDB.NET.Data.Full" "2.0.1")
 (require lispish.frames :as f)
 (require lispish.duck :as duck)
-(define sales (f/columns :product #("apple" "pear" "fig") :units #(3 0 5)))
+(define sales (f/columns :product ["apple" "pear" "fig"] :units [3 0 5]))
 
 (duck/write-parquet sales "sales.parquet")
 ;=> 3
@@ -86,7 +86,7 @@ A date with a time is written to the microsecond, so .NET's last digit is lost.
 (package "DuckDB.NET.Data.Full" "2.0.1")
 (require lispish.frames :as f)
 (require lispish.duck :as duck)
-(duck/write-parquet (f/columns :product #("apple" "pear" "fig") :units #(3 0 5) :price #(2 3 4))
+(duck/write-parquet (f/columns :product ["apple" "pear" "fig"] :units [3 0 5] :price [2 3 4])
                     "sales.parquet")
 
 (-> (duck/scan-parquet "sales.parquet")

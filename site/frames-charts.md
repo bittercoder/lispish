@@ -5,7 +5,7 @@
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit #("apple" "pear" "fig") :units #(30 12 5)))
+(define stock (f/columns :fruit ["apple" "pear" "fig"] :units [30 12 5]))
 
 (f/bar stock :x :fruit :y :units :title "Fruit in stock")
 ```
@@ -25,9 +25,9 @@ numbers or dates. Names stay in the order of the rows.
 (require lispish.frames :as f)
 (define days (map (=> d (new System.DateOnly 2026 3 d)) (range 1 8)))
 (define sales (f/columns :day (concat days days)
-                         :total #(12 15 14 19 22 30 28   8 9 13 12 17 21 25)
-                         :shop #("north" "north" "north" "north" "north" "north" "north"
-                                 "south" "south" "south" "south" "south" "south" "south")))
+                         :total [12 15 14 19 22 30 28   8 9 13 12 17 21 25]
+                         :shop ["north" "north" "north" "north" "north" "north" "north"
+                                "south" "south" "south" "south" "south" "south" "south"]))
 
 (f/line sales :x :day :y :total :series :shop :height 280)
 ```
@@ -36,9 +36,9 @@ A scatter chart draws a point for each row. `:x` holds numbers or dates. Each se
 
 ```lisp
 (require lispish.frames :as f)
-(define pets (f/columns :weight #(4.1 3.8 5.2 30.5 22.0 12.4 1.1 0.9)
-                        :height #(25 23 28 61 55 40 15 14)
-                        :kind #("cat" "cat" "cat" "dog" "dog" "dog" "ferret" "ferret")))
+(define pets (f/columns :weight [4.1 3.8 5.2 30.5 22.0 12.4 1.1 0.9]
+                        :height [25 23 28 61 55 40 15 14]
+                        :kind ["cat" "cat" "cat" "dog" "dog" "dog" "ferret" "ferret"]))
 
 (f/scatter pets :x :weight :y :height :series :kind)
 ```
@@ -93,7 +93,7 @@ To get the SVG text, for a file of your own, take it from the chart's bundle:
 
 ```lisp
 (require lispish.frames :as f)
-(define chart (f/bar (f/columns :fruit #("fig") :units #(5)) :x :fruit :y :units))
+(define chart (f/bar (f/columns :fruit ["fig"] :units [5]) :x :fruit :y :units))
 
 (.Substring (get (display-bundle chart) "image/svg+xml") 0 4)
 ;=> "<svg"

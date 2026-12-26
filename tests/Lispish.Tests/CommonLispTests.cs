@@ -251,7 +251,7 @@ public class CommonLispTests
     [Theory]
     [InlineData("(loop for x in '(1 2 3) collect (* x x))", "(1 4 9)")]
     [InlineData("(loop :for x :in '(1 2 3) :collect x)", "(1 2 3)")]
-    [InlineData("(loop :for x :across \"abc\" :collect x)", "(#\\a #\\b #\\c)")]
+    [InlineData("(loop :for x :across \"abc\" :collect x)", "(\\a \\b \\c)")]
     [InlineData("(loop for i from 1 to 5 sum i)", "15")]
     [InlineData("(loop for i from 0 below 3 collect i)", "(0 1 2)")]
     [InlineData("(loop for i from 0 to 10 by 5 collect i)", "(0 5 10)")]
@@ -290,7 +290,7 @@ public class CommonLispTests
 
     [Theory]
     [InlineData("(elt '(a b c) 1)", "b")]
-    [InlineData("(elt \"Apple\" 0)", "#\\A")]
+    [InlineData("(elt \"Apple\" 0)", "\\A")]
     [InlineData("(elt #(1 2 3) 2)", "3")]
     [InlineData("(elt (make-array 3 :initial-contents '(7 8 9)) 1)", "8")]
     [InlineData("(aref #(1 2 3) 0)", "1")]
@@ -321,9 +321,9 @@ public class CommonLispTests
     public void AnAdjustableArrayIsAList(string source, string expected) => Assert.Equal(expected, Cl(source, ArrayNames));
 
     [Theory]
-    [InlineData("(concatenate 'vector #(1 2 3) #(4 5 6))", "#(1 2 3 4 5 6)")]
-    [InlineData("(concatenate 'vector '(1 2) #(3))", "#(1 2 3)")]
-    [InlineData("(concatenate 'vector)", "#()")]
+    [InlineData("(concatenate 'vector #(1 2 3) #(4 5 6))", "[1 2 3 4 5 6]")]
+    [InlineData("(concatenate 'vector '(1 2) #(3))", "[1 2 3]")]
+    [InlineData("(concatenate 'vector)", "[]")]
     [InlineData("(typep #(1) 'vector)", "true")]
     [InlineData("(typep #(1) 'sequence)", "true")]
     public void ConcatenateMakesAVector(string source, string expected) => Assert.Equal(expected, Cl(source, ArrayNames));

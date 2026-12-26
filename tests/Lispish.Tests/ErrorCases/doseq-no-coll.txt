@@ -2,10 +2,10 @@ error: Missing part
   ┌─ doseq-no-coll.lsp:1:8
   │
 1 │ (doseq (x) (println x))
-  │        ^^^ coll is missing from (x coll)
+  │        ^^^ coll is missing from [x coll]
 
 doseq is written:
 
-    (doseq (x coll) [body...])
+    (doseq [x coll] [body...])
 
-For example: (doseq (x items) (println x))
+For example: (doseq [x items] (println x))

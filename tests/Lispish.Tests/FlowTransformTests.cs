@@ -32,11 +32,11 @@ public class FlowTransformTests
         (define (add-customer x) x)
         (flow triage
           (tickets (flow/source (list 1 2 3)))
-          (route   (flow/split classify :ports #(:urgent :normal :spam)) :in tickets)
-          (enrich  (flow/map add-customer :parallel 4) :in #(route :normal))
-          (all     (flow/merge) :in #(route :urgent) (enrich :buffer 10 :slide))
+          (route   (flow/split classify :ports [:urgent :normal :spam]) :in tickets)
+          (enrich  (flow/map add-customer :parallel 4) :in [route :normal])
+          (all     (flow/merge) :in [route :urgent] (enrich :buffer 10 :slide))
           (store   (flow/sink (lambda (x) x)) :in all)
-          (drop-spam (flow/each (lambda (x) x)) :in #(route :spam)))
+          (drop-spam (flow/each (lambda (x) x)) :in [route :spam]))
         """;
 
     private const string Nested = """
@@ -67,7 +67,7 @@ public class FlowTransformTests
 
     [Fact]
     public void AddNodeAppendsLastReadingTheGivenInputs() =>
-        Assert.Equal("#(src dbl out more)",
+        Assert.Equal("[src dbl out more]",
             OnLinear("(get (flow/add-node lin 'more (flow/sink println) :in 'dbl) :order)"));
 
     [Fact]
@@ -89,7 +89,7 @@ public class FlowTransformTests
 
     [Fact]
     public void AddNodeLeavesTheOriginalAlone() =>
-        Assert.Equal("#(src dbl out)",
+        Assert.Equal("[src dbl out]",
             OnLinear("(do (flow/add-node lin 'more (flow/sink println) :in 'dbl) (get lin :order))"));
 
     [Fact]
@@ -109,7 +109,7 @@ public class FlowTransformTests
 
     [Fact]
     public void ReplaceNodeWithADescriptorKeepsPositionInputAndConsumers() =>
-        Assert.Equal("(#(src dbl out) true true)",
+        Assert.Equal("([src dbl out] true true)",
             OnLinear("""
                 (let (g (flow/replace-node lin 'dbl (flow/filter (lambda (x) true))))
                   (list (get g :order)
@@ -163,7 +163,7 @@ public class FlowTransformTests
 
     [Fact]
     public void RemoveNodeDropsALeaf() =>
-        Assert.Equal("(#(src dbl out) false)",
+        Assert.Equal("([src dbl out] false)",
             OnLinear("""
                 (let (g (flow/remove-node (flow/add-node lin 'extra (flow/sink println) :in 'dbl) 'extra))
                   (list (get g :order) (has? (get g :nodes) 'extra)))
@@ -175,7 +175,7 @@ public class FlowTransformTests
 
     [Fact]
     public void SpliceRewiresConsumersToTheProducerKeepingTheirEdgeOptions() =>
-        Assert.Equal("(#(tickets route all store drop-spam) (route :buffer 10 :slide))",
+        Assert.Equal("([tickets route all store drop-spam] (route :buffer 10 :slide))",
             OnTriage("""
                 (let (g (flow/remove-node triage 'enrich :splice true)
                       e (second (get (get (get g :nodes) 'all) :in)))
@@ -193,7 +193,7 @@ public class FlowTransformTests
 
     [Fact]
     public void SpliceOnALinearFlowJoinsTheNeighbours() =>
-        Assert.Equal("(#(src out) src)",
+        Assert.Equal("([src out] src)",
             OnLinear("""
                 (let (g (flow/remove-node lin 'dbl :splice true))
                   (list (get g :order) (get (first (get (get (get g :nodes) 'out) :in)) :from)))
@@ -213,7 +213,7 @@ public class FlowTransformTests
 
     [Fact]
     public void RemoveNodeLeavesTheOriginalAlone() =>
-        Assert.Equal("#(src dbl out)",
+        Assert.Equal("[src dbl out]",
             OnLinear("(do (flow/remove-node (flow/add-node lin 'extra (flow/sink println) :in 'dbl) 'extra) (get lin :order))"));
 
     // ---- connect, disconnect, reconnect
@@ -236,7 +236,7 @@ public class FlowTransformTests
     public void ConnectTakesAPortReferenceWithOptions() =>
         Assert.Equal("(route :normal 5)",
             OnTriage("""
-                (let (g (flow/connect triage '(#(route :normal) :buffer 5) 'all)
+                (let (g (flow/connect triage '([route :normal] :buffer 5) 'all)
                       e (nth 2 (get (get (get g :nodes) 'all) :in)))
                   (list (get e :from) (get e :port) (get e :buffer)))
                 """));
@@ -312,7 +312,7 @@ public class FlowTransformTests
 
     [Fact]
     public void DiffNamesAddedNodesAndEdges() =>
-        Assert.Equal("(#(more) #(#(dbl nil more)))",
+        Assert.Equal("([more] [[dbl nil more]])",
             OnLinear("""
                 (let (d (flow/diff lin (flow/add-node lin 'more (flow/sink println) :in 'dbl)))
                   (list (get (get d :nodes) :added) (get (get d :edges) :added)))
@@ -320,7 +320,7 @@ public class FlowTransformTests
 
     [Fact]
     public void DiffNamesRemovedNodesAndEdges() =>
-        Assert.Equal("(#(extra) #(#(dbl nil extra)))",
+        Assert.Equal("([extra] [[dbl nil extra]])",
             OnLinear("""
                 (let (more (flow/add-node lin 'extra (flow/sink println) :in 'dbl)
                       d (flow/diff more lin))
@@ -329,7 +329,7 @@ public class FlowTransformTests
 
     [Fact]
     public void DiffNamesChangedKeysAsOldNewPairs() =>
-        Assert.Equal("(#(:map :filter) true)",
+        Assert.Equal("([:map :filter] true)",
             OnTriage("""
                 (let (g (flow/replace-node triage 'enrich (flow/filter add-customer))
                       d (flow/diff triage g)
@@ -388,19 +388,19 @@ public class FlowTransformTests
 
     [Fact]
     public void OutlineSummarisesEachNodeInOrder() =>
-        Assert.Equal("#(#(src :source #()) #(dbl :map #(src)) #(out :sink #(dbl)))",
+        Assert.Equal("[[src :source []] [dbl :map [src]] [out :sink [dbl]]]",
             OnLinear("(flow/outline lin)"));
 
     [Fact]
     public void OutlineShowsPortsOnTheEdges() =>
-        Assert.Equal("#(enrich :map #(#(route :normal)))",
+        Assert.Equal("[enrich :map [[route :normal]]]",
             OnTriage("(nth 2 (flow/outline triage))"));
 
     // ---- inline
 
     [Fact]
     public void InlineFlattensASubflowIntoPrefixedIds() =>
-        Assert.Equal("#(#(src :source #()) #(enrich/lookup :map #(src)) #(enrich/norm :map #(enrich/lookup)) #(out :sink #(enrich/norm)))",
+        Assert.Equal("[[src :source []] [enrich/lookup :map [src]] [enrich/norm :map [enrich/lookup]] [out :sink [enrich/norm]]]",
             OnNested("""
                 (flow/outline (flow/inline
                   (flow outer1
@@ -411,12 +411,12 @@ public class FlowTransformTests
 
     [Fact]
     public void InlineOneIdLeavesInnerSubflowsAlone() =>
-        Assert.Equal("#(#(src :source #()) #(enrich/pre :map #(src)) #(enrich/e :subflow #(enrich/pre)) #(enrich/post :map #(enrich/e)) #(out :sink #(enrich/post)))",
+        Assert.Equal("[[src :source []] [enrich/pre :map [src]] [enrich/e :subflow [enrich/pre]] [enrich/post :map [enrich/e]] [out :sink [enrich/post]]]",
             OnNested("(flow/outline (flow/inline outer 'enrich))"));
 
     [Fact]
     public void InlineWithoutIdFlattensNestedSubflows() =>
-        Assert.Equal("#(#(src :source #()) #(enrich/pre :map #(src)) #(enrich/e/lookup :map #(enrich/pre)) #(enrich/e/norm :map #(enrich/e/lookup)) #(enrich/post :map #(enrich/e/norm)) #(out :sink #(enrich/post)))",
+        Assert.Equal("[[src :source []] [enrich/pre :map [src]] [enrich/e/lookup :map [enrich/pre]] [enrich/e/norm :map [enrich/e/lookup]] [enrich/post :map [enrich/e/norm]] [out :sink [enrich/post]]]",
             OnNested("(flow/outline (flow/inline outer))"));
 
     [Fact]
@@ -442,7 +442,7 @@ public class FlowTransformTests
 
     [Fact]
     public void InlineRoutesNamedPorts() =>
-        Assert.Equal("#(#(a :source #()) #(b :source #()) #(sub/p :map #(a)) #(sub/q :map #(b)) #(sub/j :merge #(sub/p sub/q)) #(out :sink #(sub/j)))",
+        Assert.Equal("[[a :source []] [b :source []] [sub/p :map [a]] [sub/q :map [b]] [sub/j :merge [sub/p sub/q]] [out :sink [sub/j]]]",
             Eval("""
                 (define two
                   (flow two
@@ -465,7 +465,7 @@ public class FlowTransformTests
 
     [Fact]
     public void InlineLeavesTheOriginalAlone() =>
-        Assert.Equal("#(src enrich out)",
+        Assert.Equal("[src enrich out]",
             OnNested("(do (flow/inline outer) (get outer :order))"));
 
     [Fact]
@@ -555,7 +555,7 @@ public class FlowTransformTests
 
     [Fact]
     public void AddPolicyLeavesTheOriginalAlone() =>
-        Assert.Equal("#()", OnLinear("(do (flow/add-policy lin :all :retry 1) (get lin :policies))"));
+        Assert.Equal("[]", OnLinear("(do (flow/add-policy lin :all :retry 1) (get lin :policies))"));
 
     // ---- fixtures
 

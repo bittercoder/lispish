@@ -27,8 +27,8 @@ You can also write them as `~x` and `~@xs`, as in Clojure.
 ```lisp
 (define n 2)
 
-`#(1 ,n ,@(list 3 4))
-;=> #(1 2 3 4)
+`[1 ,n ,@(list 3 4)]
+;=> [1 2 3 4]
 `{:count ,n}
 ;=> {:count 2}
 ```

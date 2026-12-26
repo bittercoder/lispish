@@ -125,7 +125,7 @@ internal static class MacroShape
         var descriptor = new Evaluator.SpecialForm(signature, doc ?? "")
         {
             Parts = parts,
-            Example = example is null ? null : SuggestedCode.Of(example[1]),
+            Example = example is null ? null : example[1].ToSyntax(),
             FromMacro = true,
             DeclaredName = name
         };
@@ -169,7 +169,7 @@ internal static class MacroShape
                 && (parts.Count > before || parts.Any(p => p is { Placement: PartPlacement.Positional, Repeats: true })))
                 throw Wrong(declaration, item, "Too many parts", "one part follows &, and it repeats",
                     "this is a second part after &",
-                    "For a list written over and over, give one part after &, such as (name value).");
+                    "For a list written over and over, give one part after &, such as [name value].");
             if (part.Placement != PartPlacement.Option)
                 part = part with { Optional = section != Section.Required, Repeats = section == Section.Rest };
             if (parts.Any(p => p.Name == part.Name))

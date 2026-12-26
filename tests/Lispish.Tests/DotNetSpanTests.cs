@@ -19,7 +19,7 @@ public class DotNetSpanTests
         Assert.True(error.Position.IsKnown);
     }
 
-    private const string Array = "(define a (.Split \"c,a,b\" #\\,)) ";
+    private const string Array = "(define a (.Split \"c,a,b\" \\,)) ";
 
     [Theory]
     [InlineData("(Lispish.Tests.SpanFixture:Length \"abc\")", "3")] // a string is a span of characters
@@ -28,15 +28,15 @@ public class DotNetSpanTests
     [InlineData(Array + "(Lispish.Tests.SpanFixture:Join a)", "\"c+a+b\"")]
     [InlineData(Array + "(Lispish.Tests.SpanFixture:Reverse a) (.GetValue a 0)", "\"b\"")] // writes reach the array
     [InlineData("(Lispish.Tests.SpanFixture:Middle \"abcd\")", "\"bc\"")] // a span of characters comes back as a string
-    [InlineData("(.Length (Lispish.Tests.SpanFixture:Tail (.Split \"a,b\" #\\,)))", "1")] // others as arrays
+    [InlineData("(.Length (Lispish.Tests.SpanFixture:Tail (.Split \"a,b\" \\,)))", "1")] // others as arrays
     [InlineData("(Lispish.Tests.SpanFixture:Parse \"12\")", "(true 12)")] // with out
     [InlineData("(Lispish.Tests.SpanFixture:Optional \"a\")", "3")]
     [InlineData("(Lispish.Tests.SpanFixture:Which \"a\")", "\"string\"")] // a closer overload wins
     [InlineData("(Lispish.Tests.SpanFixture:Which nil)", "\"string\"")]
-    [InlineData("(Lispish.Tests.SpanFixture:First \"xy\")", "#\\x")] // T is inferred
+    [InlineData("(Lispish.Tests.SpanFixture:First \"xy\")", "\\x")] // T is inferred
     [InlineData("(.Count (new Lispish.Tests.SpanFixture \"abc\"))", "3")] // constructors
     [InlineData("(.Add (new Lispish.Tests.SpanFixture \"abc\") \"de\")", "5")] // instance methods
-    [InlineData("(System.MemoryExtensions:IndexOf \"abc\" #\\b)", "1")]
+    [InlineData("(System.MemoryExtensions:IndexOf \"abc\" \\b)", "1")]
     public void Calls(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]

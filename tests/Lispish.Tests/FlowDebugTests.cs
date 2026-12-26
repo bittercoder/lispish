@@ -29,14 +29,14 @@ public class FlowDebugTests : IDisposable
         (define fl (flow/start g :name "chain"))
         (define status (await (flow/wait fl)))
         (close! out)
-        (list status (await (ch/into #() out)))
+        (list status (await (ch/into [] out)))
         """;
 
     [Fact]
     public async Task Without_a_debugger_nothing_is_wanted_and_the_flow_runs()
     {
         Assert.Equal("false", await Run("(flow/%debugging?)"));
-        Assert.Equal("(:completed #(3 5 7))", await Run(Chain));
+        Assert.Equal("(:completed [3 5 7])", await Run(Chain));
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class FlowDebugTests : IDisposable
         var stops = 0;
         debugger.Stopped += _ => { stops++; return Resume.Continue; };
         Assert.Equal("false", await Run("(flow/%debugging?)"));
-        Assert.Equal("(:completed #(3 5 7))", await Run(Chain));
+        Assert.Equal("(:completed [3 5 7])", await Run(Chain));
         Assert.Equal(0, stops);
     }
 
@@ -62,7 +62,7 @@ public class FlowDebugTests : IDisposable
             seen.Add($"{stop.Reason} {top.Name} {string.Join(",", top.Locals().Where(l => l.Name is "item" or "attempt").Select(l => $"{l.Name}={l.Value}"))}");
             return Resume.Continue;
         };
-        Assert.Equal("(:completed #(3 5 7))", await Run(Chain));
+        Assert.Equal("(:completed [3 5 7])", await Run(Chain));
         Assert.Equal(
             ["FunctionBreakpoint flow chain/dbl item=1,attempt=1", "FunctionBreakpoint flow chain/dbl item=2,attempt=1", "FunctionBreakpoint flow chain/dbl item=3,attempt=1"],
             seen);

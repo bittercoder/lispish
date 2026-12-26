@@ -1,0 +1,12 @@
+error: Columns of different lengths
+  ┌─ frames-columns-empty.lsp:2:24
+  │
+2 │ (f/columns :a [1 2] :b [])
+  │               ----- 2 values, one per row
+  │                        ^^ 0 values for :b
+
+f/columns: column :b needs 2 values, one per row like :a, but it has 0
+
+Add the values to :b, or nil where there is none:
+
+    (f/columns :a [1 2] :b [nil nil])

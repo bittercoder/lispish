@@ -628,7 +628,7 @@
         `(cl-run-block (fn [] (lisp/let [~again (fn [] ~@tokens (~again))] (~again)))))
     (cl-extended-loop tokens)))
 
-; Arrays. A vector (#(1 2 3)) is immutable, and a list is read by position as well. make-array gives a System.Array of
+; Arrays. A vector ([1 2 3]) is immutable, and a list is read by position as well. make-array gives a System.Array of
 ; any rank, with every element 0 unless :initial-element or :initial-contents (nested lists) say otherwise; with
 ; :adjustable or :fill-pointer it is a List<object> instead, which vector-push-extend grows. A fill pointer is always the
 ; whole length, or the number it is given, taken from the front of the contents.

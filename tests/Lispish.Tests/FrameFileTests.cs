@@ -32,7 +32,7 @@ public sealed class FrameFileTests : IDisposable
     [InlineData("a.json", """[{"n":1,"s":"a b"}]""")]
     public void TheNameSaysTheFormat(string file, string written)
     {
-        Assert.Equal("nil", Run($"(f/write (f/columns :n #(1) :s #(\"a b\")) {At(file)})").ToSyntax());
+        Assert.Equal("nil", Run($"(f/write (f/columns :n [1] :s [\"a b\"]) {At(file)})").ToSyntax());
         Assert.Equal(written, File.ReadAllText(Path.Combine(_folder, file)));
         Assert.Equal("({:n 1 :s \"a b\"})",
             Run($"(map (=> r {{:n (get r :n) :s (get r :s)}}) (f/read {At(file)}))").ToSyntax()
@@ -43,7 +43,7 @@ public sealed class FrameFileTests : IDisposable
     public void TheFormatCanBeGivenWithItsOptions()
     {
         var read = Run($$"""
-            (f/write (f/columns :a #("007") :b #(2)) {{At("x.txt")}} :format :csv :separator "|")
+            (f/write (f/columns :a ["007"] :b [2]) {{At("x.txt")}} :format :csv :separator "|")
             (f/read {{At("x.txt")}} :format :csv :separator "|" :types {:b :double})
             """);
         Assert.Equal("#<frame 1 row :a :b>", read.ToSyntax());
@@ -56,7 +56,7 @@ public sealed class FrameFileTests : IDisposable
         var name = $"frame-{Guid.NewGuid():N}.csv";
         try
         {
-            Run($"(f/write (f/columns :a #(1)) \"{name}\")");
+            Run($"(f/write (f/columns :a [1]) \"{name}\")");
             Assert.True(File.Exists(Path.Combine(Directory.GetCurrentDirectory(), name)));
         }
         finally
@@ -101,14 +101,14 @@ public sealed class FrameFileTests : IDisposable
             var clock = Stopwatch.StartNew();
             var shape = evaluator.EvalAll($"(define big (f/read {At($"{rows}.csv")})) (f/shape big)").ToSyntax();
             var read = clock.ElapsedMilliseconds;
-            Assert.Equal($"#({rows} 7)", shape);
+            Assert.Equal($"[{rows} 7]", shape);
             foreach (var format in (string[])["csv", "md", "html", "json"])
             {
                 clock.Restart();
                 evaluator.EvalAll($"(f/write big {At($"out.{format}")})");
                 var wrote = clock.ElapsedMilliseconds;
                 clock.Restart();
-                Assert.Equal($"#({rows} 7)", evaluator.EvalAll($"(f/shape (f/read {At($"out.{format}")}))").ToSyntax());
+                Assert.Equal($"[{rows} 7]", evaluator.EvalAll($"(f/shape (f/read {At($"out.{format}")}))").ToSyntax());
                 TestContext.Current.TestOutputHelper!.WriteLine(
                     $"{rows} {format}: write {wrote} ms, read {clock.ElapsedMilliseconds} ms");
             }

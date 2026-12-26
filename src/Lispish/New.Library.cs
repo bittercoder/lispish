@@ -90,8 +90,9 @@ internal static partial class New
     private static string PlainModule(string module) => $"""
         (module {module} (export greeting))
 
-        (define (greeting who)
+        (defn greeting
           "Returns a greeting for who."
+          [who]
           (str "Hello, " who "!"))
 
         """;
@@ -100,8 +101,9 @@ internal static partial class New
         (module {module} (export greeting))
 
         ; shout is written in C#, in Shouting.cs.
-        (define (greeting who)
+        (defn greeting
           "Returns a greeting for who, in capitals."
+          [who]
           (str "Hello, " (shout who) "!"))
 
         """;

@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace Lispish;
 
 /// <summary>
-/// A fixed run of values read by index: <c>#(1 2 3)</c> or <c>(vector 1 2 3)</c>. It never changes, and is a
+/// A fixed run of values read by index: <c>[1 2 3]</c> or <c>(vector 1 2 3)</c>. It never changes, and is a
 /// sequence, so <c>map</c>, <c>count</c>, <c>first</c>, <c>nth</c> and <c>concat</c> take it. Its items are
 /// <see cref="SExprBase"/> values, as a record's are.
 /// </summary>
@@ -37,7 +37,7 @@ public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, I
     public bool Equals(VectorValue? other) => other is not null && Sequences.AreEqual(this, other);
     public override int GetHashCode() => Sequences.HashCodeOfAny;
 
-    public override string ToSyntax() => "#" + Sequences.ToSyntax(this);
+    public override string ToSyntax() => Sequences.ToSyntax(this, '[', ']');
 }
 
 /// <summary>What is left of a vector after some of its first items: a sequence that shares the vector's storage.</summary>

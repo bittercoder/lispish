@@ -5,8 +5,8 @@ a new frame.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :who #("ann" "bob" "cat") :qty #(5 6 7)))
-(define people (f/columns :who #("bob" "ann") :city #("Oslo" "Rome")))
+(define orders (f/columns :who ["ann" "bob" "cat"] :qty [5 6 7]))
+(define people (f/columns :who ["bob" "ann"] :city ["Oslo" "Rome"]))
 
 (f/join orders people :on :who :how :left)
 ```
@@ -30,13 +30,13 @@ gets the ending `-right`, or the one you give as `:suffix`. A row with several m
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :who #("ann" "bob" nil) :qty #(5 6 7)))
-(define people (f/columns :name #("ann" "dee" nil) :qty #(1 2 3)))
+(define orders (f/columns :who ["ann" "bob" nil] :qty [5 6 7]))
+(define people (f/columns :name ["ann" "dee" nil] :qty [1 2 3]))
 
 (f/column-names (f/join orders people :on {:who :name}))
-;=> #(:who :qty :qty-right)
+;=> [:who :qty :qty-right]
 (f/column (f/join orders people :on {:who :name} :how :anti) :qty)
-;=> #(6 7)
+;=> [6 7]
 ```
 
 A `nil` key never matches, not even another `nil`. Neither does `NaN`. Numbers match by value across int, double and
@@ -50,8 +50,8 @@ column gets `nil` in its rows.
 ```lisp
 (require lispish.frames :as f)
 
-(f/append (f/columns :fruit #("apple") :count #(3))
-          (f/columns :fruit #("fig") :price #(0.20M)))
+(f/append (f/columns :fruit ["apple"] :count [3])
+          (f/columns :fruit ["fig"] :price [0.20M]))
 ```
 
 A column of ints becomes double or decimal to take the other frame's numbers. Other types that differ make a column of
@@ -64,9 +64,9 @@ type `:any`, which keeps each value as it was.
 
 ```lisp
 (require lispish.frames :as f)
-(define wide (f/columns :fruit #("fig" "plum") :q1 #(1 4) :q2 #(2 3)))
+(define wide (f/columns :fruit ["fig" "plum"] :q1 [1 4] :q2 [2 3]))
 
-(f/pivot-longer wide #(:q1 :q2) :names-to :quarter :values-to :sold)
+(f/pivot-longer wide [:q1 :q2] :names-to :quarter :values-to :sold)
 ```
 
 ## Rows into columns
@@ -76,7 +76,7 @@ type `:any`, which keeps each value as it was.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit #("fig" "fig" "plum") :quarter #("q1" "q2" "q2") :sold #(1 2 3)))
+(define sales (f/columns :fruit ["fig" "fig" "plum"] :quarter ["q1" "q2" "q2"] :sold [1 2 3]))
 
 (f/pivot-wider sales :names-from :quarter :values-from :sold)
 ```
@@ -86,8 +86,8 @@ A cell with no value is `nil`. Two values for one cell are an error unless `:com
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit #("fig" "fig") :quarter #("q1" "q1") :sold #(1 2)))
+(define sales (f/columns :fruit ["fig" "fig"] :quarter ["q1" "q1"] :sold [1 2]))
 
 (f/column (f/pivot-wider sales :names-from :quarter :values-from :sold :combine :sum) :q1)
-;=> #(3)
+;=> [3]
 ```

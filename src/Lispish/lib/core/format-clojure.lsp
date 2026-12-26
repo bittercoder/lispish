@@ -1,36 +1,36 @@
 (needs binding strings)
 
-(define (%format-fail & parts) (throw (new System.FormatException (apply str parts))))
+(defn %format-fail [& parts] (throw (new System.FormatException (apply str parts))))
 
 ; x shown with a .NET format string, the same way wherever the program runs
-(defgeneric net-format (spec x)
+(defgeneric net-format [spec x]
   "Shows x with a .NET format string such as N2, the same way wherever the program runs. Add a method for a type of your own.")
 
-(defmethod net-format (spec x)
+(defmethod net-format [spec x]
   (System.String:Format System.Globalization.CultureInfo:InvariantCulture (str "{0:" spec "}") x))
 
-(defmethod net-format (spec (x ratio)) (net-format spec (double x)))
+(defmethod net-format [spec (x ratio)] (net-format spec (double x)))
 
-(define (%needs-integer name x)
+(defn %needs-integer [name x]
   (if (integer? x) x (%format-fail "cj-format: " name " needs an integer, got " (pr-str x))))
 
-(define (%needs-number name x)
+(defn %needs-number [name x]
   (if (number? x) x (%format-fail "cj-format: " name " needs a number, got " (pr-str x))))
 
 ; The digits of a number that is not negative, in a radix up to 16, in front of those already found. Written here
 ; because .NET has no octal or binary for a BigInteger, and writes a large one in hex with a 0 in front.
-(define (%radix-digits n radix digits)
-  (let (found (str (.Substring "0123456789abcdef" (rem n radix) 1) digits))
+(defn %radix-digits [n radix digits]
+  (let [found (str (.Substring "0123456789abcdef" (rem n radix) 1) digits)]
     (if (< n radix) found (%radix-digits (quot n radix) radix found))))
 
 ; x in the radix, with a - in front of a negative one.
-(define (%signed-radix x radix)
+(defn %signed-radix [x radix]
   (if (< x 0)
       (str "-" (%radix-digits (- 0 x) radix ""))
       (%radix-digits x radix "")))
 
 ; %x and %o, as Java writes them: a negative number that fits a long shows as its two's complement.
-(define (%java-radix x radix)
+(defn %java-radix [x radix]
   (if (and (< x 0) (>= x System.Int64:MinValue))
       (if (equals radix 16)
           (net-format "x" (cast System.Int64 x))
@@ -38,9 +38,9 @@
       (%signed-radix x radix)))
 
 ; What a directive makes of its argument, before it is padded.
-(define (%format-value conversion commas precision x)
+(defn %format-value [conversion commas precision x]
   (case conversion
-    "s" (let (text (if (equals x nil) "nil" (str x)))
+    "s" (let [text (if (equals x nil) "nil" (str x))]
           (if precision (.Substring text 0 (System.Math:Min (.Length text) precision)) text))
     "S" (.ToUpperInvariant (%format-value "s" commas precision x))
     "c" (str x)
@@ -50,42 +50,43 @@
     "o" (%java-radix (%needs-integer "%o" x) 8)
     "b" (if x "true" "false")
     "f" (net-format (str (if commas "N" "F") (or precision 6)) (%needs-number "%f" x))
-    "e" (net-format (str "0." (.PadLeft "" (or precision 6) #\0) "e+00") (%needs-number "%e" x))
+    "e" (net-format (str "0." (.PadLeft "" (or precision 6) \0) "e+00") (%needs-number "%e" x))
     (%format-fail "cj-format: unknown directive %" conversion)))
 
 ; One directive, such as "%-8.2f". Returns what it writes and the arguments it has left.
-(define (%format-directive directive args control)
-  (let (match (System.Text.RegularExpressions.Regex:Match directive "^%([-+0,]*)(\\d*)(?:\\.(\\d+))?([A-Za-z%])$")
-        group (lambda (n) (.Value (first (drop n (.Groups match))))))
+(defn %format-directive [directive args control]
+  (let [match (System.Text.RegularExpressions.Regex:Match directive "^%([-+0,]*)(\\d*)(?:\\.(\\d+))?([A-Za-z%])$")
+        group (fn [n] (.Value (first (drop n (.Groups match)))))]
     (cond (not (.Success match)) (%format-fail "cj-format: incomplete directive in " (pr-str control))
           (equals (group 4) "%") (list "%" args)
           (equals (group 4) "n") (list "\n" args)
           (empty? args) (%format-fail "cj-format: not enough arguments for " (pr-str control))
           :else
-          (let (flag? (lambda (flag) (.Contains (group 1) flag))
+          (let [flag? (fn [flag] (.Contains (group 1) flag))
                 width (if (equals (group 2) "") 0 (System.Int32:Parse (group 2)))
                 precision (if (equals (group 3) "") nil (System.Int32:Parse (group 3)))
                 value (%format-value (group 4) (flag? ",") precision (first args))
-                signed (if (and (flag? "+") (not (.StartsWith value "-"))) (str "+" value) value))
+                signed (if (and (flag? "+") (not (.StartsWith value "-"))) (str "+" value) value)]
             (list (cond (flag? "-") (pad-right width signed)
                         (flag? "0") (zero-pad width signed)
                         :else (pad-left width signed))
                   (rest args))))))
 
 ; Splitting on the directives leaves them at the odd places, between the text to keep.
-(define (%format-pieces pieces args out control)
-  (let (text (first pieces))
+(defn %format-pieces [pieces args out control]
+  (let [text (first pieces)]
     (when (.Contains text "%") (%format-fail "cj-format: incomplete directive in " (pr-str control)))
     (.Append out text)
     (if (empty? (rest pieces))
         (.ToString out)
-        (let (done (%format-directive (second pieces) args control))
+        (let [done (%format-directive (second pieces) args control)]
           (.Append out (first done))
           (%format-pieces (rest (rest pieces)) (second done) out control)))))
 
 ; (cj-format "%s is %d" name age)
-(define (cj-format control & args)
+(defn cj-format
   "Formats the arguments with Clojure-style % directives, such as (cj-format \"%s is %d\" name age)."
+  [control & args]
   (%format-pieces (drop 0 (System.Text.RegularExpressions.Regex:Split control "(%[-+0,]*\\d*(?:\\.\\d+)?[A-Za-z%])"))
                   args
                   (new System.Text.StringBuilder)

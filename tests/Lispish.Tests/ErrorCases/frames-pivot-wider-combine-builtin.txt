@@ -4,7 +4,7 @@ error: Bad argument
 3 │ (f/pivot-wider s :names-from :fruit :values-from :units :combine abs)
   │                                                                  ^^^ this :combine function failed
 
-f/pivot-wider: the :combine function failed: abs: expected a number, got #(1 2)
+f/pivot-wider: the :combine function failed: abs: expected a number, got [1 2]
 
 The abs function expects this argument to be:
 
@@ -12,6 +12,6 @@ The abs function expects this argument to be:
 
 But it was given this value:
 
-    #(1 2)
+    [1 2]
 
 f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (fn [values] (first values)).

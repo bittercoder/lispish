@@ -10,7 +10,7 @@ The + function expects arguments of this type:
 
 But this argument has this value:
 
-    #(1 2)
+    [1 2]
 
 Called from:
 

@@ -32,9 +32,9 @@ A graph that branches is drawn as a block for each node, with a line for each ed
 
 (flow triage
   (tickets (flow/source (list 1 2 3)))
-  (route   (flow/split urgent? :ports #(:urgent :normal)) :in tickets)
-  (enrich  (flow/map inc :parallel 4) :in #(route :normal))
-  (all     (flow/merge) :in #(route :urgent) (enrich :buffer 10 :slide))
+  (route   (flow/split urgent? :ports [:urgent :normal]) :in tickets)
+  (enrich  (flow/map inc :parallel 4) :in [route :normal])
+  (all     (flow/merge) :in [route :urgent] (enrich :buffer 10 :slide))
   (store   (flow/sink println) :in all))
 
 (println (flow/->ascii triage))

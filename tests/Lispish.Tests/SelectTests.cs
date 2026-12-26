@@ -32,7 +32,7 @@ public class SelectTests : IDisposable
     public async Task Alts_puts_to_the_channel_that_has_room() =>
         Assert.Equal("(true true 5)", await Run("""
             (define a (chan)) (define b (chan 1))
-            (let (r (await (alts (list #(a 4) #(b 5)))))
+            (let (r (await (alts (list [a 4] [b 5]))))
               (list (nth 0 r) (equals (nth 1 r) b) (poll! b)))
             """));
 
@@ -68,9 +68,9 @@ public class SelectTests : IDisposable
 
     [Fact]
     public async Task Default_is_given_when_nothing_is_ready() =>
-        Assert.Equal("#(:none :default)", await Run("""
+        Assert.Equal("[:none :default]", await Run("""
             (define a (chan))
-            (await (alts (list a #(a 1)) :default :none))
+            (await (alts (list a [a 1]) :default :none))
             """));
 
     [Fact]
@@ -87,7 +87,7 @@ public class SelectTests : IDisposable
             (define a (chan)) (define b (chan))
             (close! a) (close! b)
             (list (nth 0 (await (alts (list a) :default :none)))
-                  (nth 0 (await (alts (list #(b 1)) :default :none))))
+                  (nth 0 (await (alts (list [b 1]) :default :none))))
             """));
 
     [Fact]
@@ -101,7 +101,7 @@ public class SelectTests : IDisposable
     [Fact]
     public async Task A_nil_put_or_a_bad_operation_is_an_error()
     {
-        await Assert.ThrowsAsync<EvalException>(() => Run("(alts (list #((chan) nil)))"));
+        await Assert.ThrowsAsync<EvalException>(() => Run("(alts (list [(chan) nil]))"));
         await Assert.ThrowsAsync<EvalException>(() => Run("(alts (list 5))"));
         await Assert.ThrowsAsync<EvalException>(() => Run("(alts 5)"));
         await Assert.ThrowsAsync<EvalException>(() => Run("(alts (list (chan)) :bogus 1)"));
@@ -112,7 +112,7 @@ public class SelectTests : IDisposable
         Assert.Equal("(:hello true)", await Run("""
             (define c (chan)) (define other (chan))
             (define taker (go (nth 0 (await (alts (list other c))))))
-            (define putter (go (nth 0 (await (alts (list #(c :hello) other))))))
+            (define putter (go (nth 0 (await (alts (list [c :hello] other))))))
             (list (await taker) (await putter))
             """));
 
@@ -122,7 +122,7 @@ public class SelectTests : IDisposable
             (define a (chan)) (define b (chan)) (define c (chan 1000))
             (doseq (i (range 1000))
               (offer! c i)
-              (await (alts (list a b #(a 1) #(b 1) c))))
+              (await (alts (list a b [a 1] [b 1] c))))
             (list (get (chan-info a) :pending-takes) (get (chan-info a) :pending-puts)
                   (get (chan-info b) :pending-takes) (get (chan-info b) :pending-puts)
                   (get (chan-info c) :out))
@@ -142,7 +142,7 @@ public class SelectTests : IDisposable
                    (range 40))))
             (define feeder
               (go (doseq (i (range 200))
-                    (await (alts (list #(a i) #(b (+ i 1000))))))))
+                    (await (alts (list [a i] [b (+ i 1000)]))))))
             (await feeder)
             (doseq (w workers) (await w))
             (define got (atom '()))

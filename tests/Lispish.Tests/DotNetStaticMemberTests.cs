@@ -26,7 +26,7 @@ public class DotNetStaticMemberTests
     [InlineData("System.Byte:MaxValue", "255b")]
     [InlineData("System.Single:MaxValue", "3.4028235E+38f")]
     [InlineData("System.Decimal:One", "1M")]
-    [InlineData("System.Char:MaxValue", "#\\￿")]
+    [InlineData("System.Char:MaxValue", "\\￿")]
     [InlineData("System.String:Empty", "\"\"")] // a readonly field
     [InlineData("System.BitConverter:IsLittleEndian", "true")]
     [InlineData("(+ 1 System.Int32:MaxValue)", "2147483648")]

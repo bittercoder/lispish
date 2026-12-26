@@ -5,9 +5,9 @@ new frame, so you can chain them with [`->`](pipelines.md).
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit #("apple" "pear" "fig" "plum")
-                         :units #(12 3 0 8)
-                         :price #(0.50M 0.75M 0.20M 0.40M)))
+(define sales (f/columns :fruit ["apple" "pear" "fig" "plum"]
+                         :units [12 3 0 8]
+                         :price [0.50M 0.75M 0.20M 0.40M]))
 
 (-> sales
     (f/where (> :units 0))
@@ -26,15 +26,15 @@ say how many.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit #("apple" "pear" "fig") :units #(12 3 0)))
+(define sales (f/columns :fruit ["apple" "pear" "fig"] :units [12 3 0]))
 (define enough 5)
 
 (f/column (f/where sales (> :units enough)) :fruit)
-;=> #("apple")
+;=> ["apple"]
 (f/column (f/head sales 2) :fruit)
-;=> #("apple" "pear")
+;=> ["apple" "pear"]
 (f/column (f/tail sales 1) :fruit)
-;=> #("fig")
+;=> ["fig"]
 ```
 
 `f/distinct` drops rows that repeat an earlier one. It compares the columns you name, or every column, and keeps all of
@@ -42,10 +42,10 @@ them.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :who #("ann" "bob" "ann") :qty #(1 2 3)))
+(define orders (f/columns :who ["ann" "bob" "ann"] :qty [1 2 3]))
 
 (f/column (f/distinct orders :who) :qty)
-;=> #(1 2)
+;=> [1 2]
 ```
 
 ## Choosing and changing columns
@@ -55,14 +55,14 @@ pairs.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit #("apple") :units #(12) :price #(0.50M)))
+(define sales (f/columns :fruit ["apple"] :units [12] :price [0.50M]))
 
 (f/column-names (f/select sales :units :fruit))
-;=> #(:units :fruit)
+;=> [:units :fruit]
 (f/column-names (f/drop sales :price))
-;=> #(:fruit :units)
+;=> [:fruit :units]
 (f/column-names (f/rename sales :units :sold))
-;=> #(:fruit :sold :price)
+;=> [:fruit :sold :price]
 ```
 
 `f/with` takes names and expressions in pairs. A name that's already there is replaced. Each expression can use the
@@ -71,7 +71,7 @@ columns named before it.
 ```lisp
 (require lispish.frames :as f)
 
-(-> (f/columns :units #(12 3) :price #(0.50M 0.75M))
+(-> (f/columns :units [12 3] :price [0.50M 0.75M])
     (f/with :total (* :units :price)
             :size (if (> :total 3) "big" "small")))
 ```
@@ -83,14 +83,14 @@ rows that tie on the earlier ones.
 
 ```lisp
 (require lispish.frames :as f)
-(define people (f/columns :name #("cat" "ann" "bob" "dan")
-                          :team #("b" "a" "b" "a")
-                          :age #(30 nil 25 41)))
+(define people (f/columns :name ["cat" "ann" "bob" "dan"]
+                          :team ["b" "a" "b" "a"]
+                          :age [30 nil 25 41]))
 
 (f/column (f/sort-by people :team (desc :age)) :name)
-;=> #("dan" "ann" "cat" "bob")
+;=> ["dan" "ann" "cat" "bob"]
 (f/column (f/sort-by people (desc :age)) :name)
-;=> #("dan" "cat" "bob" "ann")
+;=> ["dan" "cat" "bob" "ann"]
 ```
 
 Rows that tie on every key stay in their original order. A missing value goes last in both directions, with `NaN` just
@@ -103,10 +103,10 @@ names and the values to put in their place.
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit #("apple" "pear" nil) :count #(3 nil 5)))
+(define stock (f/columns :fruit ["apple" "pear" nil] :count [3 nil 5]))
 
 (f/column (f/drop-missing stock :count) :fruit)
-;=> #("apple" nil)
+;=> ["apple" nil]
 (f/column (f/fill-missing stock :count 0) :count)
-;=> #(3 0 5)
+;=> [3 0 5]
 ```

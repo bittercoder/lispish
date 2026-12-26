@@ -14,6 +14,11 @@ public class CSharpTests
     [InlineData("""x = Run("(define x 1)", "(f \"(lambda\")");""", """x = Run("(def x 1)", "(f \"(lambda\")");""")]
     public void RewritesLiterals(string before, string after) => Assert.Equal(after, CSharpFile.Rewrite(before).Text);
 
+    [Theory]
+    [InlineData("""[GeneratedRegex(@"#\d+")] class C;""")]
+    [InlineData("""x = new Regex("#\\s*");""")]
+    public void LeavesRegularExpressions(string code) => Assert.Equal(code, CSharpFile.Rewrite(code).Text);
+
     [Fact]
     public void RewritesRawLiterals()
     {

@@ -119,7 +119,7 @@ A `ch/` stage differs in one way: its output buffer is 0 by default.
   (show    (flow/sink println) :in enrich))
 
 (get (flow/inline with-enrichment) :order)
-;=> #(numbers enrich/lookup enrich/clean show)
+;=> [numbers enrich/lookup enrich/clean show]
 ```
 
 A node named in `:inputs` has one input fewer than its kind takes, so it can't be a source. A graph with open ends can't

@@ -145,7 +145,7 @@ error](#closing). Takers get the values before it, and then the error. With `:ke
 ```lisp
 (define (check n) (if (= n 3) (+ n "three") n))
 
-(await (ch/into #() (to-chan (map check (range 6)))))
+(await (ch/into [] (to-chan (map check (range 6)))))
 ;error> +:
 ```
 

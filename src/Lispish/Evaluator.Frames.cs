@@ -252,20 +252,20 @@ public sealed partial class Evaluator
             if (i + 1 == args.Count)
                 throw About($"{function} takes a name and its values in pairs, but :{name} has no values",
                     Spot.Arg(i), "Name without values", $"no values follow :{name}",
-                    $"Put its values after it, such as :{name} #(1 2).");
+                    $"Put its values after it, such as :{name} [1 2].");
             RequireNewName(function, names, name, Spot.Arg(i), "Give each column its own name.");
 
             var values = args[i + 1];
             if (!IsItems(values))
             {
-                var vector = $"#({Blame.Shown(values)})";
+                var vector = $"[{Blame.Shown(values)}]";
                 throw EvalException.About(
                     $"{function}: the values of column :{name} are a sequence, but were given {Blame.Shown(values)}",
                     new CallFault(Spot.Arg(i + 1), "Expected a sequence of values", $"this is {Blame.Describe(values)}")
                     {
                         Hint = $"Put the values in a vector, such as {vector}.",
                         Corrected = call => CallFault.Rewrite("For a column of one value, write:", call, i + 1,
-                            $"#({Blame.Shown(call[i + 2])})")
+                            $"[{Blame.Shown(call[i + 2])}]")
                     });
             }
 
@@ -294,9 +294,9 @@ public sealed partial class Evaluator
                     : $"Take {Suggest.Plural(-missing, "value")} out of :{name}, or give :{first} {-missing} more.",
                 Corrected = call => nils is not null && call[argument + 1] is VectorValue vector
                     ? CallFault.Rewrite($"Add the {(missing == 1 ? "value" : "values")} to :{name}, or nil where there is none:",
-                        call, argument, Blame.Shown(vector) is var shown && vector.Count == 0
-                            ? $"#({nils[1..]})"
-                            : shown[..^1] + nils + ")")
+                        call, argument, Blame.Shown(vector) is var shown
+                            ? $"[{(shown[1..^1] + nils).TrimStart()}{shown[^1]}"
+                            : null)
                     : null
             });
     }
@@ -307,7 +307,7 @@ public sealed partial class Evaluator
         var seen = new Dictionary<string, Spot>(StringComparer.Ordinal);
         if (!IsItems(header))
             throw About($"{function}: the column names are a sequence, but were given {Blame.Shown(header)}", Spot.Arg(0),
-                "Expected column names", $"this is {Blame.Describe(header)}", "Write the names in a vector, such as #(:fruit :units).");
+                "Expected column names", $"this is {Blame.Describe(header)}", "Write the names in a vector, such as [:fruit :units].");
         var names = ItemsOf(header).Select((n, i) => ColumnName(function, n, Spot.Arg(0, i))).ToList();
         for (var i = 0; i < names.Count; i++)
             RequireNewName(function, seen, names[i], Spot.Arg(0, i), "Give each column its own name.");
@@ -315,7 +315,7 @@ public sealed partial class Evaluator
         if (!IsItems(rows))
             throw About($"{function}: the rows are a sequence, but were given {Blame.Shown(rows)}", Spot.Arg(1),
                 "Expected rows", $"this is {Blame.Describe(rows)}",
-                "Write a vector of rows, each a vector of values, such as #(#(\"apple\" 1) #(\"pear\" 2)).");
+                "Write a vector of rows, each a vector of values, such as [[\"apple\" 1] [\"pear\" 2]].");
         var items = ItemsOf(rows);
         var cells = names.Select(_ => new SExprBase[items.Count]).ToArray();
         for (var row = 0; row < items.Count; row++)
@@ -324,7 +324,7 @@ public sealed partial class Evaluator
             if (!IsItems(written))
                 throw About($"{function}: row {row} is a sequence of values, but was given {Blame.Shown(written)}",
                     Spot.Arg(1, row), "Expected a row", $"this is {Blame.Describe(written)}",
-                    $"Put each row in a vector, such as #({Blame.Shown(written)}) for this one.");
+                    $"Put each row in a vector, such as [{Blame.Shown(written)}] for this one.");
             var values = ItemsOf(written);
             if (values.Count != names.Count)
                 throw RowOfWrongLength(function, row, values.Count, names.Count);
@@ -358,7 +358,7 @@ public sealed partial class Evaluator
             throw EvalException.About($"{function}: expected a sequence of rows, but was given a map {Blame.Shown(source)}",
                 new CallFault(Spot.Arg(0), "Expected a sequence", "this is a map")
                 {
-                    Hint = "For a column for each key, use f/columns, such as (f/columns :a #(1 2)).",
+                    Hint = "For a column for each key, use f/columns, such as (f/columns :a [1 2]).",
                     Corrected = call => call[1] is MapValue map
                         ? "For a column for each key, write:\n\n    (f/columns "
                             + string.Join(' ', map.Items.SelectMany(e => new[] { e.Key, e.Value }).Select(Blame.Shown)) + ")"
@@ -370,7 +370,7 @@ public sealed partial class Evaluator
                 source is LazyFrameValue ? "Run a lazy plan with (f/collect plan)."
                 : source is ChanValue
                     ? "For a frame of what the channel gives, use (await (f/from-chan ch))."
-                    : "Give a vector of maps, such as #({:fruit \"apple\"} {:fruit \"pear\"}).");
+                    : "Give a vector of maps, such as [{:fruit \"apple\"} {:fruit \"pear\"}].");
         var items = ItemsOf(source);
 
         var names = new System.Collections.Generic.List<string>();

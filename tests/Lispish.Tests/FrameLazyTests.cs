@@ -99,8 +99,8 @@ public class FrameLazyTests
         "(f/group-by (:year (.Year :day))) (f/agg :n (count)) (f/sort-by :n)",
         "(f/group-by :product :region) (f/agg :top (max :units)) (f/where (= :product \"apple\"))",
         "(f/describe)",
-        "(f/pivot-longer #(:units :price)) (f/select :value)",
-        "(f/pivot-longer #(:units :price) :names-to :what) (f/where (= :what \"units\"))",
+        "(f/pivot-longer [:units :price]) (f/select :value)",
+        "(f/pivot-longer [:units :price] :names-to :what) (f/where (= :what \"units\"))",
         "(f/pivot-wider :names-from :product :values-from :units :combine :sum) (f/select :region :apple)",
         "(f/join (f/scan PEOPLE) :on :region) (f/select :product :manager)",
         "(f/join (f/scan PEOPLE) :on :region) (f/select :units-right)",
@@ -145,12 +145,12 @@ public class FrameLazyTests
         using var data = new Data();
         var random = new Random(seed);
         const string frame = """
-            (f/columns :k #("a" "b" "a" "c" nil "b" "a")
-                       :n #(1 2 3 nil 5 6 7)
-                       :x #(1.5 nil -2.0 0.0 3.5 System.Double:NaN 2.0)
-                       :m #(1.00M 2.50M nil 4M 5M 6M 7M)
-                       :y #(1 "two" 3 4.5 nil true 7)
-                       :b #(true false true nil false true false))
+            (f/columns :k ["a" "b" "a" "c" nil "b" "a"]
+                       :n [1 2 3 nil 5 6 7]
+                       :x [1.5 nil -2.0 0.0 3.5 System.Double:NaN 2.0]
+                       :m [1.00M 2.50M nil 4M 5M 6M 7M]
+                       :y [1 "two" 3 4.5 nil true 7]
+                       :b [true false true nil false true false])
             """;
         for (var round = 0; round < 40; round++)
         {
@@ -202,10 +202,10 @@ public class FrameLazyTests
             11 => Of("(f/distinct)", $"(f/distinct {column})", "(f/drop-missing)", $"(f/drop-missing {column})"),
             12 => $"(f/fill-missing {Of(":n 0", ":x 1.0", ":n \"none\"", ":k \"?\"")})",
             13 => $"(f/group-by {Of(":k", ":k :b", ":y")}) (f/agg :n (sum :n) :c (count) :x (max :x))",
-            14 or 15 => $"(f/join (f/lazy (f/columns :k #(\"a\" \"b\" \"d\") :w #(1 2 3) :n #(9 8 7))) :on :k :how {Of(":inner", ":left", ":right", ":full", ":semi", ":anti", ":inner")})",
-            16 => $"(f/join (f/columns :n #(1 2 5) :z #(9.0 8.0 7.0)) :on :n :how {Of(":inner", ":left", ":full")})",
-            _ => Of("(f/append (f/columns :n #(100) :k #(\"z\")))", "(f/agg :c (count) :t (sum :n))",
-                "(f/pivot-longer #(:n :x))", "(f/describe)")
+            14 or 15 => $"(f/join (f/lazy (f/columns :k [\"a\" \"b\" \"d\"] :w [1 2 3] :n [9 8 7])) :on :k :how {Of(":inner", ":left", ":right", ":full", ":semi", ":anti", ":inner")})",
+            16 => $"(f/join (f/columns :n [1 2 5] :z [9.0 8.0 7.0]) :on :n :how {Of(":inner", ":left", ":full")})",
+            _ => Of("(f/append (f/columns :n [100] :k [\"z\"]))", "(f/agg :c (count) :t (sum :n))",
+                "(f/pivot-longer [:n :x])", "(f/describe)")
         };
     }
 
@@ -216,9 +216,9 @@ public class FrameLazyTests
         Assert.Equal("#<plan scan where>", Eval(data, "(f/where (f/scan SALES) (> :units 1))"));
         // A file that is wrong further down is found when it is read.
         Assert.Equal("true", Eval(data, $"""
-            (f/write (f/columns :a #(1)) "{data.Path("later.csv")}")
+            (f/write (f/columns :a [1]) "{data.Path("later.csv")}")
             (define plan (f/scan "{data.Path("later.csv")}"))
-            (f/write (f/columns :a #(1 2 3)) "{data.Path("later.csv")}")
+            (f/write (f/columns :a [1 2 3]) "{data.Path("later.csv")}")
             (= 3 (count (f/collect plan)))
             """));
     }
@@ -227,7 +227,7 @@ public class FrameLazyTests
     public void A_plan_over_JSON_collects_and_says_what_is_wrong_where_it_was_written()
     {
         using var data = new Data();
-        Assert.Equal("#(4)", Eval(data, "(f/column (f/collect (f/where (f/scan JSON) (> :units 3))) :units)"));
+        Assert.Equal("[4]", Eval(data, "(f/column (f/collect (f/where (f/scan JSON) (> :units 3))) :units)"));
         var (message, underlined, _) = FrameErrors.Of(data.Program("""
             (define plan (f/where (f/scan JSON) (> :unit 3)))
             (f/collect plan)
@@ -248,7 +248,7 @@ public class FrameLazyTests
     [InlineData("(f/agg (f/group-by plan :region) :t :units)", ":units", "f/agg: :units has a value in every row")]
     [InlineData("(f/join plan (f/scan PEOPLE) :on :product)", ":product", "f/join: the right frame has no column")]
     [InlineData("(f/where (f/group-by plan :region) (> :units 1))", "(f/group-by plan :region)", "f/where: expected a frame, but was given a grouped frame")]
-    [InlineData("(f/pivot-longer plan #(:units :cost))", ":cost", "f/pivot-longer: there is no column :cost")]
+    [InlineData("(f/pivot-longer plan [:units :cost])", ":cost", "f/pivot-longer: there is no column :cost")]
     [InlineData("(f/append plan 5)", "5", "f/append: expected a frame")]
     [InlineData("(f/where (f/select plan :product) (> :units 1))", ":units", "f/where: there is no column :units")]
     [InlineData("(f/column plan :units)", "plan", "f/column: expected a frame, but was given a lazy plan")]
@@ -286,7 +286,7 @@ public class FrameLazyTests
     public void A_function_of_the_program_runs_for_the_rows_it_would_have_run_for()
     {
         using var data = new Data();
-        Assert.Equal("#(6 6)", Eval(data, """
+        Assert.Equal("[6 6]", Eval(data, """
             (define seen (atom 0))
             (define (note x) (swap! seen inc) x)
             (define eager (-> (f/read SALES) (f/with :u (note :units)) (f/where (= :region "north"))))
@@ -304,7 +304,7 @@ public class FrameLazyTests
             (define plan (f/where (f/scan SALES) (> :units 1)))
             (and (= (f/collect plan) (f/collect plan)) (= (f/collect (f/read SALES)) (f/read SALES)))
             """));
-        Assert.Equal("#(true false)", Eval(data, """
+        Assert.Equal("[true false]", Eval(data, """
             (vector (f/grouped? (f/collect (f/group-by (f/scan SALES) :region))) (f/frame? (f/scan SALES)))
             """));
     }
@@ -313,7 +313,7 @@ public class FrameLazyTests
     public void Expressions_read_the_variables_as_they_were_at_the_step()
     {
         using var data = new Data();
-        Assert.Equal("#(8)", Eval(data, """
+        Assert.Equal("[8]", Eval(data, """
             (define plan (f/where (f/scan SALES) (> :units (+ least 4))))
             (define least 100)
             (f/column (f/collect plan) :units)
@@ -324,10 +324,10 @@ public class FrameLazyTests
     public void A_plan_of_things_that_never_change_is_immutable()
     {
         using var data = new Data();
-        Assert.Equal("#(true true false)", Eval(data, """
+        Assert.Equal("[true true false]", Eval(data, """
             (define d (mutable-dict))
             (vector (immutable? (f/where (f/scan SALES) (> :units (+ least 1))))
-                    (immutable? (f/sort-by (f/lazy (f/columns :a #(1))) (desc :a)))
+                    (immutable? (f/sort-by (f/lazy (f/columns :a [1])) (desc :a)))
                     (immutable? (f/lazy (f/columns :a (list d)))))
             """));
     }

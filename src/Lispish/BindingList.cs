@@ -46,6 +46,12 @@ internal static class BindingList
         return changed ? Build(items, written.Position) : written;
     }
 
+    // A macro's parameters, or a group within them, as code to suggest. Every list there takes an argument apart, so it
+    // is written as a vector.
+    public static string SuggestedPattern(SExprBase pattern) => pattern is List list
+        ? $"[{string.Join(' ', list.Select(SuggestedPattern))}]"
+        : pattern.ToSyntax();
+
     public static List Build(ReadOnlySpan<SExprBase> items, SourcePosition position)
     {
         var list = List.Empty;

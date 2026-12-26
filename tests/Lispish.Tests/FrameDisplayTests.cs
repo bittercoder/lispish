@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public class FrameDisplayTests
 {
     private const string Require = "(require lispish.frames :as f)\n";
-    private const string People = "(define people (f/columns :name #(\"ann\" \"bob\") :age #(41 nil)))\n";
+    private const string People = "(define people (f/columns :name [\"ann\" \"bob\"] :age [41 nil]))\n";
 
     private static Display Show(string source)
     {
@@ -47,19 +47,19 @@ public class FrameDisplayTests
     public void CellsAreWrittenByType()
     {
         const string frame = """
-            (f/columns :d #(1.5 2.0) :m #(1.50M nil) :b #(true false)
+            (f/columns :d [1.5 2.0] :m [1.50M nil] :b [true false]
                        :day (list (new System.DateOnly 2026 12 24) (new System.DateOnly 2026 1 2))
                        :at (list (new System.DateTime 2026 12 24 13 5 0) (new System.DateTime 2026 12 24))
-                       :big #(9007199254740993 1) :any (list :x #(1 "a")))
+                       :big [9007199254740993 1] :any (list :x [1 "a"]))
             """;
         Assert.Contains("""[1.5,"1.50",true,"2026-12-24","2026-12-24 13:05:00","9007199254740993",":x"]""", Table(frame));
-        Assert.Contains("""["2.0",null,false,"2026-01-02","2026-12-24",1,"#(1 \"a\")"]""", Table(frame));
+        Assert.Contains("""["2.0",null,false,"2026-01-02","2026-12-24",1,"[1 \"a\"]"]""", Table(frame));
     }
 
     [Fact]
     public void NumbersAreOnTheRightAndControlCharactersAreEscapedAndLongCellsCut()
     {
-        var text = Show("""(f/columns :text (list "a\nb" (new System.String #\x 60)) :n #(1 100))""").PlainText;
+        var text = Show("""(f/columns :text (list "a\nb" (new System.String \x 60)) :n [1 100])""").PlainText;
         Assert.Contains("│ a\\nb", text);
         Assert.Contains(new string('x', 39) + "… │ 100 │", text);
         Assert.Contains("│   1 │", text);
@@ -67,7 +67,7 @@ public class FrameDisplayTests
 
     [Fact]
     public void WideCharactersKeepTheRulesStraight() =>
-        Assert.Contains("│ 日本   │", Show("""(f/columns :name #("日本" "abcdef"))""").PlainText);
+        Assert.Contains("│ 日本   │", Show("""(f/columns :name ["日本" "abcdef"])""").PlainText);
 
     [Fact]
     public void OnlyTheFirstFiftyRowsAreShown()
@@ -103,6 +103,6 @@ public class FrameDisplayTests
     public void ShowTableIsGone()
     {
         using var evaluator = new Evaluator();
-        Assert.Throws<EvalException>(() => evaluator.EvalAll("(show-table #(\"a\") #())"));
+        Assert.Throws<EvalException>(() => evaluator.EvalAll("(show-table [\"a\"] [])"));
     }
 }

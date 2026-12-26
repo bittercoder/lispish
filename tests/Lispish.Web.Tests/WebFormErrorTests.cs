@@ -5,9 +5,9 @@ public sealed class WebFormErrorTests
 {
     [Theory]
     [InlineData("(defendpoints E (gett \"/a\" () string \"x\"))", "gett", "Did you mean get?")]
-    [InlineData("(defendpoints E (get))", "(get)", "(get \"/todos\" () string \"x\")")]
+    [InlineData("(defendpoints E (get))", "(get)", "(get \"/todos\" [] string \"x\")")]
     [InlineData("(defendpoints E (get 5 () string \"x\"))", "5", "a string")]
-    [InlineData("(defendpoints E 5)", "5", "(verb route (parameter...) body...)")]
+    [InlineData("(defendpoints E 5)", "5", "(verb route [parameter...] body...)")]
     [InlineData("(defendpoints E (get \"/a\"))", "(get \"/a\")", "parameter")]
     [InlineData("(defendpoints E (get \"/a\" x string \"s\"))", "x", "parameter")]
     [InlineData("(defendpoints E (get \"/a\" () string))", "(get \"/a\" () string)", "body")]

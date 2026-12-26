@@ -169,14 +169,14 @@ public sealed partial class Evaluator
             default:
                 throw About($"{function}: :params is a map or a vector of values, but was given {Blame.Shown(written)}",
                     Spot.Named("params"), "Type mismatch", $"this is {Blame.Describe(written)}",
-                    "Write :params {:min 3} for $min, or :params #(3) for a ? mark.");
+                    "Write :params {:min 3} for $min, or :params [3] for a ? mark.");
         }
     }
 
     private static EvalException NoValues(IReadOnlyList<string>? names, int marks, Spot at)
     {
         var (what, example) = names is null
-            ? ($"the query has {Suggest.Plural(marks, "mark")} for values", $"#({string.Join(' ', Enumerable.Range(1, marks))})")
+            ? ($"the query has {Suggest.Plural(marks, "mark")} for values", $"[{string.Join(' ', Enumerable.Range(1, marks))}]")
             : ($"the query's {string.Join(", ", names.Select(n => "$" + n))} {(names.Count == 1 ? "has" : "have")} no value",
                 "{" + string.Join(' ', names.Select(n => $":{n} 3")) + "}");
         return About($"duck/sql: {what}{(names is null ? ", but no :params" : "")}", at, "Missing query parameter",

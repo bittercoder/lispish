@@ -10,4 +10,4 @@ The + function expects arguments of this type:
 
 But it was given this value:
 
-    #(:a 1)
+    [:a 1]

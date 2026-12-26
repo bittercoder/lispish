@@ -116,21 +116,31 @@ public static partial class RaiseSites
 
         void Walk(SExprBase expression)
         {
-            if (expression is not List { IsEmpty: false } list) return;
-            // check-arg, and %check-each which is made of it, raise where they are used.
-            if (list.First is Symbol { Name: "defmacro" } && list.Count > 1
-                && list[1] is Symbol { Name: "check-arg" or "%check-each" })
-                return;
-            if (list.First is Symbol { Name: var head } && Raisers.Contains(head) && list.Position.IsKnown)
+            if (expression is List { IsEmpty: false } list)
             {
-                var from = Offset(text, list.Position.Line, list.Position.Column);
-                var to = Parser.EndOfExpression(text, from) ?? from + 1;
-                var last = text.LastIndexOf('\n', to - 1);
-                found.Add(new RaiseSite($"{file} | {Collapsed(text[from..to])}", file,
-                    list.Position.Line, list.Position.Column, LineOf(text, to - 1), to - last));
+                // check-arg, and %check-each which is made of it, raise where they are used.
+                if (list.First is Symbol { Name: "defmacro" } && list.Count > 1
+                    && list[1] is Symbol { Name: "check-arg" or "%check-each" })
+                    return;
+                if (list.First is Symbol { Name: var head } && Raisers.Contains(head) && list.Position.IsKnown)
+                {
+                    var from = Offset(text, list.Position.Line, list.Position.Column);
+                    var to = Parser.EndOfExpression(text, from) ?? from + 1;
+                    var last = text.LastIndexOf('\n', to - 1);
+                    found.Add(new RaiseSite($"{file} | {Collapsed(text[from..to])}", file,
+                        list.Position.Line, list.Position.Column, LineOf(text, to - 1), to - last));
+                }
             }
 
-            foreach (var item in list) Walk(item);
+            IEnumerable<SExprBase> children = expression switch
+            {
+                List items => items,
+                VectorValue vector => vector.Items,
+                SetValue set => set.Items,
+                MapValue map => map.Items.SelectMany(entry => new[] { entry.Key, entry.Value }),
+                _ => []
+            };
+            foreach (var child in children) Walk(child);
         }
     }
 

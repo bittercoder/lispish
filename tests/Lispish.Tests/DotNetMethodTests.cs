@@ -26,7 +26,7 @@ public class DotNetStaticMethodTests
     [InlineData("(System.Math:Sqrt 16)", "4.0")] // an int is accepted where only a double will do
     [InlineData("(System.Math:Max 3 7b)", "7")]
     [InlineData("(System.Int32:Parse \"42\")", "42")]
-    [InlineData("(System.Char:IsDigit #\\5)", "true")]
+    [InlineData("(System.Char:IsDigit \\5)", "true")]
     [InlineData("(System.String:IsNullOrEmpty nil)", "true")]
     [InlineData("(System.String:Join \", \" \"a\" \"b\")", "\"a, b\"")] // params
     [InlineData("(System.String:Format \"{0}-{1}\" 1 :k)", "\"1-:k\"")] // anything is an object
@@ -83,8 +83,8 @@ public class DotNetInstanceMemberTests
     [InlineData("(.Length \"abc\")", "3")] // a property
     [InlineData("(.CompareTo 5 3)", "1")]
     [InlineData("(.Year (System.DateTime:Parse \"2026-12-11\"))", "2026")]
-    [InlineData("(.Chars \"abc\" 1)", "#\\b")] // an indexer
-    [InlineData("(.Length (.Split \"a,b\" #\\,))", "2")]
+    [InlineData("(.Chars \"abc\" 1)", "\\b")] // an indexer
+    [InlineData("(.Length (.Split \"a,b\" \\,))", "2")]
     [InlineData("(map .Length '(\"a\" \"bb\"))", "(1 2)")] // a member is a function
     [InlineData("(map .ToUpper '(\"a\" \"b\"))", "(\"A\" \"B\")")]
     [InlineData(".Length", "#<builtin .Length>")]
@@ -124,7 +124,7 @@ public class DotNetConstructionTests
     [InlineData("(new System.Text.StringBuilder)", "#<System.Text.StringBuilder>")]
     [InlineData("(.ToString (new System.Text.StringBuilder \"abc\"))", "\"abc\"")]
     [InlineData("(define b (new System.Text.StringBuilder)) (.Append b \"a\") (.Append b 1) (.ToString b)", "\"a1\"")]
-    [InlineData("(new System.String #\\a 3)", "\"aaa\"")] // a string is a Lispish value
+    [InlineData("(new System.String \\a 3)", "\"aaa\"")] // a string is a Lispish value
     [InlineData("(new System.Int32)", "0")] // a struct has no need of a constructor
     [InlineData("(.Year (new System.DateTime 2026 12 11))", "2026")]
     public void Constructs(string source, string expected) => Assert.Equal(expected, Eval(source));
@@ -162,7 +162,7 @@ public class DotNetSetTests
     [InlineData("(set! Lispish.Tests.SetFixture:Field \"a\") Lispish.Tests.SetFixture:Field", "\"a\"")]
     [InlineData("(set! Lispish.Tests.SetFixture:Cleared nil)", "nil")] // the value set is the result
     [InlineData("(define b (new System.Text.StringBuilder \"abc\")) (set! (.Length b) 1) (.ToString b)", "\"a\"")]
-    [InlineData("(define b (new System.Text.StringBuilder \"abc\")) (set! (.Chars b 0) #\\x) (.ToString b)", "\"xbc\"")]
+    [InlineData("(define b (new System.Text.StringBuilder \"abc\")) (set! (.Chars b 0) \\x) (.ToString b)", "\"xbc\"")]
     [InlineData("(define f (new Lispish.Tests.SetFixture)) (set! (.Count f) 3) (.Count f)", "3")] // a field
     [InlineData("(define f (new Lispish.Tests.SetFixture)) (set! (.Item f \"k\") 2) (.Item f \"k\")", "2")]
     public void Sets(string source, string expected) => Assert.Equal(expected, Eval(source));

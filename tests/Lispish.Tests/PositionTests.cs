@@ -140,7 +140,7 @@ public class PositionTests
         const string program = """
             (define (fib n) ; comment
               (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
-            (define greeting "hello world" 'q `(a ,b ,@c) () nil true :k #\x 1/2 3N 4b 5f 6M 7.0)
+            (define greeting "hello world" 'q `(a ,b ,@c) () nil true :k \x 1/2 3N 4b 5f 6M 7.0)
             """;
 
         foreach (var node in Parser.ParseAll(program).SelectMany(Walk))
@@ -184,7 +184,7 @@ public class PositionTests
 
     [Fact]
     public void ToSyntax_IsUnaffectedByPositions() =>
-        Assert.Equal("(a 'b \"s\" 1.5 #\\a)", Parser.Parse("\n  (a   'b\n \"s\"  1.5 #\\a)").ToSyntax());
+        Assert.Equal("(a 'b \"s\" 1.5 \\a)", Parser.Parse("\n  (a   'b\n \"s\"  1.5 \\a)").ToSyntax());
 
     [Fact]
     public void ParseErrors_StillReportLineAndColumn()

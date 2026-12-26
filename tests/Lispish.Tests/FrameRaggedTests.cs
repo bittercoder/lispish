@@ -34,10 +34,10 @@ public sealed class FrameRaggedTests : IDisposable
     private const string Long = "\"a,b\\n1,2\\n3,4,5\\n6,7\"";
 
     [Theory]
-    [InlineData(Short, ":short-rows :fill", "#(1 3 4)", "#(2 nil 5)")]
-    [InlineData(Short, ":short-rows :skip", "#(1 4)", "#(2 5)")]
-    [InlineData(Long, ":long-rows :truncate", "#(1 3 6)", "#(2 4 7)")]
-    [InlineData(Long, ":long-rows :skip", "#(1 6)", "#(2 7)")]
+    [InlineData(Short, ":short-rows :fill", "[1 3 4]", "[2 nil 5]")]
+    [InlineData(Short, ":short-rows :skip", "[1 4]", "[2 5]")]
+    [InlineData(Long, ":long-rows :truncate", "[1 3 6]", "[2 4 7]")]
+    [InlineData(Long, ":long-rows :skip", "[1 6]", "[2 7]")]
     public void RaggedRowsAreReadAsAsked(string csv, string option, string a, string b)
     {
         Assert.Equal(a, Eval($"(f/column (f/parse-csv {csv} {option}) :a)"));
@@ -55,13 +55,13 @@ public sealed class FrameRaggedTests : IDisposable
         var separator = extension == "tsv" ? "\t" : ",";
         var file = File_("r." + extension, "a,b\n1,2\n3\n4,5,6\n".Replace(",", separator));
         var options = ":short-rows :fill :long-rows :truncate";
-        Assert.Equal("#(2 nil 5)", Eval($"(f/column (f/read {file} {options}) :b)"));
-        Assert.Equal("#(2 nil 5)", Eval($"(f/column (f/collect (f/scan {file} {options})) :b)"));
+        Assert.Equal("[2 nil 5]", Eval($"(f/column (f/read {file} {options}) :b)"));
+        Assert.Equal("[2 nil 5]", Eval($"(f/column (f/collect (f/scan {file} {options})) :b)"));
         // The columns that are not wanted are passed over, and the rows are counted the same.
-        Assert.Equal("#(2 nil 5)", Eval($"(f/column (f/collect (f/select (f/scan {file} {options}) :b)) :b)"));
+        Assert.Equal("[2 nil 5]", Eval($"(f/column (f/collect (f/select (f/scan {file} {options}) :b)) :b)"));
         var out_ = File_("out.csv", "");
         Assert.Equal("3", Eval($"(f/sink (f/scan {file} {options}) {out_} :batch 1)"));
-        Assert.Equal("#(2 nil 5)", Eval($"(f/column (f/read {out_}) :b)"));
+        Assert.Equal("[2 nil 5]", Eval($"(f/column (f/read {out_}) :b)"));
         Assert.Equal("1", Eval($"(f/sink (f/scan {file} :short-rows :skip :long-rows :skip) {out_} :batch 1)"));
     }
 
@@ -127,7 +127,7 @@ public sealed class FrameRaggedTests : IDisposable
 
     [Theory]
     [InlineData("(f/parse-markdown \"|a|\\n|-|\\n|1|\" :short-rows :fill)", "there is no option :short-rows")]
-    [InlineData("(f/sink (f/columns :a #(1)) \"x.csv\" :long-rows :skip)", "f/sink: :long-rows is for reading a file")]
+    [InlineData("(f/sink (f/columns :a [1]) \"x.csv\" :long-rows :skip)", "f/sink: :long-rows is for reading a file")]
     public void OnlyWhatReadsSeparatedValuesTakesThem(string source, string message) =>
         Assert.Contains(message, Error(source).Message);
 }

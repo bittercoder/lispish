@@ -191,9 +191,9 @@ public partial class FrameStreamTests
 
     // Columns put into one, of which the first batches have no values of one.
     [Theory]
-    [InlineData("(f/pivot-longer #(:n :d)) (f/with :t ((lambda (v) (if (nil? v) \"-\" (str (.GetTypeCode v)))) :value))")]
-    [InlineData("(f/pivot-longer #(:n :d) :values-to :v) (f/with :t ((lambda (v) (if (nil? v) \"-\" (str (.GetTypeCode v)))) :v))")]
-    [InlineData("(f/pivot-longer #(:n :d))")]
+    [InlineData("(f/pivot-longer [:n :d]) (f/with :t ((lambda (v) (if (nil? v) \"-\" (str (.GetTypeCode v)))) :value))")]
+    [InlineData("(f/pivot-longer [:n :d] :values-to :v) (f/with :t ((lambda (v) (if (nil? v) \"-\" (str (.GetTypeCode v)))) :v))")]
+    [InlineData("(f/pivot-longer [:n :d])")]
     public void Columns_of_two_types_put_into_one_are_as_they_are_eagerly(string steps) =>
         SinksAsEager("n,d\n1,\n2,\n3,1.5\n", steps);
 
@@ -218,7 +218,7 @@ public partial class FrameStreamTests
     {
         using var data = new Data();
         var types = Eval(data, $"""
-            (define batches (await (ch/into #() (f/batch 1 (-> (f/scan SALES) {steps})))))
+            (define batches (await (ch/into [] (f/batch 1 (-> (f/scan SALES) {steps})))))
             (apply str (map (lambda (b) (str (get (last (f/schema b)) :type))) batches))
             """);
         Assert.Contains("double", types);
@@ -333,7 +333,7 @@ public partial class FrameStreamTests
     public void A_sink_takes_a_frame_too_and_writes_tsv()
     {
         using var data = new Data();
-        Eval(data, $"(f/sink (f/columns :a #(1 2) :b #(\"x\" nil)) \"{data.Path("out.tsv")}\")");
+        Eval(data, $"(f/sink (f/columns :a [1 2] :b [\"x\" nil]) \"{data.Path("out.tsv")}\")");
         Assert.Equal("a\tb\n1\tx\n2\t\n", File.ReadAllText(data.Path("out.tsv")));
     }
 
@@ -357,20 +357,20 @@ public partial class FrameStreamTests
         File.WriteAllText(data.Path("open.csv"), "a,b\n1,\"" + new string('x', 3_000_000));
         var (message, _, _) = FrameErrors.Of(data.Program($"(f/read \"{data.Path("open.csv")}\")"));
         Assert.StartsWith("f/read: line 2: a quoted field is not closed within the 1000000 characters", message);
-        Assert.Equal("#(#(1 2))", Eval(data, "(vector (f/shape (f/parse-csv \"a,b\\n1,2\\n\" :max-record 3)))"));
+        Assert.Equal("[[1 2]]", Eval(data, "(vector (f/shape (f/parse-csv \"a,b\\n1,2\\n\" :max-record 3)))"));
         (message, _, _) = FrameErrors.Of(data.Program("(f/parse-csv \"a,b\\n1,22\\n\" :max-record 3)"));
         Assert.StartsWith("f/parse-csv: line 2: a record is longer than 3 characters", message);
     }
 
     [Theory]
-    [InlineData(2, "#(#(2 4) #(2 4) #(1 4))")]
-    [InlineData(100, "#(#(5 4))")]
+    [InlineData(2, "[[2 4] [2 4] [1 4]]")]
+    [InlineData(100, "[[5 4]]")]
     public void Batches_of_a_plan_have_the_number_of_rows_asked_for(int size, string shapes)
     {
         using var data = new Data();
         Assert.Equal(shapes, Eval(data, $"""
             (define plan (-> (f/scan SALES) (f/where (/= :product "fig")) (f/select :region :product :units :price)))
-            (define batches (await (ch/into #() (f/batch {size} plan))))
+            (define batches (await (ch/into [] (f/batch {size} plan))))
             (apply vector (map f/shape batches))
             """));
     }

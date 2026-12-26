@@ -8,4 +8,4 @@ f/join needs :on, the columns to match, such as :on :id
 
 Both frames have :units. To match on it, write:
 
-    (f/join t (f/columns :units #(1) :x #(2)) :on :units)
+    (f/join t (f/columns :units [1] :x [2]) :on :units)

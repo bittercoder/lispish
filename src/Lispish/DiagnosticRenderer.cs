@@ -218,7 +218,7 @@ public static class DiagnosticRenderer
     private static void Block(Page page, string value, string? style = null, bool? code = null)
     {
         value = value.ReplaceLineEndings("\n");
-        code ??= style is null && value.Length > 0 && (value[0] is '(' or '#' or '"' or ':' or '-' || char.IsAsciiDigit(value[0]));
+        code ??= style is null && value.Length > 0 && (value[0] is '(' or '[' or '\\' or '#' or '"' or ':' or '-' || char.IsAsciiDigit(value[0]));
         var styles = code.Value ? Highlighter.Classify(value, names: true) : null;
         var start = 0;
         foreach (var line in value.Split('\n'))

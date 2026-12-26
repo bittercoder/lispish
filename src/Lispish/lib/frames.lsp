@@ -9,232 +9,277 @@
           where with select drop rename sort-by head tail distinct drop-missing fill-missing
           bar line scatter histogram))
 
-(define (frame? x)
+(defn frame?
   "True if x is a data frame."
+  [x]
   (%frame? x))
 
-(define (columns & names-and-values)
-  "A frame from column names, each followed by its values: (f/columns :name #(\"ann\" \"bob\") :n #(1 22)). A name is a keyword or a string, and the values are any sequence, all of one length. nil is a missing value."
+(defn columns
+  "A frame from column names, each followed by its values: (f/columns :name [\"ann\" \"bob\"] :n [1 22]). A name is a keyword or a string, and the values are any sequence, all of one length. nil is a missing value."
+  [& names-and-values]
   (%frame-columns names-and-values))
 
-(define (rows names data)
-  "A frame from column names and rows, each a sequence of values in the order of the names: (f/rows #(:name :n) #(#(\"ann\" 1) #(\"bob\" 22)))."
+(defn rows
+  "A frame from column names and rows, each a sequence of values in the order of the names: (f/rows [:name :n] [[\"ann\" 1] [\"bob\" 22]])."
+  [names data]
   (%frame-rows names data))
 
-(define (from items)
+(defn from
   "A frame with a row for each item of a sequence of records, maps or .NET objects, or the frame itself if given one. The columns are the fields or properties in their order, but the keys of maps sorted."
+  [items]
   (%frame-from items))
 
-(define (column frame name)
+(defn column
   "The values of the column of that name, as a vector. The name is a keyword or a string."
+  [frame name]
   (%frame-column frame name))
 
-(define (row frame index)
+(defn row
   "The row at the index, counting from 0, as a map keyed by keyword, or nil if there is none."
+  [frame index]
   (%frame-row frame index))
 
-(define (cell frame index name)
+(defn cell
   "The value in the row at the index and the column of that name, or nil if there is no such row."
+  [frame index name]
   (%frame-cell frame index name))
 
-(define (column-names frame)
+(defn column-names
   "The names of the columns, as a vector of keywords, in order."
+  [frame]
   (%frame-column-names frame))
 
-(define (shape frame)
+(defn shape
   "A vector of the number of rows and the number of columns."
+  [frame]
   (%frame-shape frame))
 
-(define (schema frame)
+(defn schema
   "A frame with a row for each column of the frame: its name under :column, and under :type one of :int, :double, :decimal, :string, :bool, :date and :any."
+  [frame]
   (%frame-schema frame))
 
-(define (parse-csv text & options)
+(defn parse-csv
   "A frame from text of separated values, whose first line names the columns. :separator is the character between fields, a comma unless given, such as \"\\t\" for TSV. Each column's type is inferred: :types {:name :string} overrides it for some, and :infer false keeps every other column as text. A record may be at most :max-record characters, 1,000,000 unless given. A row with fewer values than the header is an error unless :short-rows is :fill, which reads them as nil, or :skip, which leaves the row out. One with more is an error unless :long-rows is :truncate, which drops them, or :skip."
+  [text & options]
   (%frame-parse-csv text options))
 
-(define (to-csv frame & options)
+(defn to-csv
   "The frame as CSV text, with a line of column names. :separator is the character between fields, a comma unless given."
+  [frame & options]
   (%frame-to-csv frame options))
 
-(define (parse-markdown text & options)
+(defn parse-markdown
   "A frame from a pipe table in Markdown text: the first one, or the one that :table numbers, counting from 0. :types and :infer are as for parse-csv."
+  [text & options]
   (%frame-parse-markdown text options))
 
-(define (to-markdown frame)
+(defn to-markdown
   "The frame as a Markdown pipe table, with its numbers aligned to the right."
+  [frame]
   (%frame-to-markdown frame))
 
-(define (parse-html text & options)
+(defn parse-html
   "A frame from a table element in HTML: the first one, or the one that :table picks by its number, counting from 0, or by its id or caption. The header is the rows of thead, or of th at the top, or else the first row. A cell that spans rows or columns is repeated in each. Rows of tfoot are left out. :types and :infer are as for parse-csv."
+  [text & options]
   (%frame-parse-html text options))
 
-(define (to-html frame)
+(defn to-html
   "The frame as an HTML table element, with its text escaped."
+  [frame]
   (%frame-to-html frame))
 
-(define (parse-json source & options)
+(defn parse-json
   "A frame from JSON text, or from maps and vectors of the same shapes: an array of objects, an array of arrays whose first is the column names, an object with \"columns\" and \"rows\", or an object of each column's values by its name. Types are those of the JSON, so a string stays a string unless :types {:day :date} says otherwise."
+  [source & options]
   (%frame-parse-json source options))
 
-(define (to-json frame & options)
+(defn to-json
   "The frame as JSON text: an array of an object for each row, or what :shape asks for, which is :records (that array), :rows (arrays, the first of names), :split (an object of \"columns\" and \"rows\") or :columns (an object of each column's values). NaN and the infinities are written as null."
+  [frame & options]
   (%frame-to-json frame options))
 
-(define (read path & options)
+(defn read
   "A frame from a file, whose format is told by the end of its name: .csv, .tsv or .tab, .md or .markdown, .html or .htm, and .json. :format gives it for another, as :csv, :tsv, :markdown, :html or :json, or as a media type: \"text/csv\", \"text/tab-separated-values\", \"text/markdown\", \"text/html\", \"application/json\" or one ending +json. The other options are those of the parser for the format. A relative path is from the current folder."
+  [path & options]
   (%frame-read path options))
 
-(define (write frame path & options)
+(defn write
   "Writes the frame to a file, in the format that the end of its name says, as for read, and returns nil. :separator is for CSV and TSV, and :shape for JSON. A file that is there is replaced."
+  [frame path & options]
   (%frame-write frame path options))
 
 ; The verbs that take expressions are macros: a keyword in an expression is a column, and the rest is the program's own
 ; code. %frame-expression reads what was written, when the call is expanded.
 
-(defmacro where (frame test)
+(defmacro where [frame test]
   "The rows of the frame where the test is true, as a frame. In the test a keyword is a column, such as (> :age 30), and a symbol is an ordinary variable; (col \"Unit Price\") names any column and (lit :x) is the keyword itself. A function of a row can be given instead."
-  `(%frame-where ,frame ,(%frame-expression test)))
+  `(%frame-where ~frame ~(%frame-expression test)))
 
-(defmacro with (frame & names-and-expressions)
+(defmacro with [frame & names-and-expressions]
   "The frame with a column for each name and expression, in pairs, as (f/with df :total (* :units :price)). A name that is there is replaced, and each expression can use the columns named before it. Expressions are as for where."
-  `(%frame-with ,frame ,@(%frame-named-expressions names-and-expressions)))
+  `(%frame-with ~frame ~@(%frame-named-expressions names-and-expressions)))
 
-(defmacro sort-by (frame & keys)
+(defmacro sort-by [frame & keys]
   "The frame with its rows in order, smallest first, by each key in turn: a column, an expression as for where, or (desc key) for largest first. Rows that tie stay as they were, and missing values go last either way."
-  `(%frame-sort ,frame ,@(%frame-sort-keys keys)))
+  `(%frame-sort ~frame ~@(%frame-sort-keys keys)))
 
-(define (grouped? x)
+(defn grouped?
   "True if x is a grouped frame, which f/group-by gives."
+  [x]
   (%grouped-frame? x))
 
-(defmacro group-by (frame & keys)
+(defmacro group-by [frame & keys]
   "The rows of the frame in groups that have the same values in the keys, for f/agg to summarise. A key is a column, or a name and an expression as (:year (.Year :day)), where the expression is as for where. Groups come in the order they first appear, and missing values make a group of their own."
-  `(%frame-group ,frame ,@(%frame-group-keys keys)))
+  `(%frame-group ~frame ~@(%frame-group-keys keys)))
 
-(defmacro agg (frame & names-and-summaries)
+(defmacro agg [frame & names-and-summaries]
   "A frame with a row for each group of a grouped frame, with its keys and then a column for each name and summary, in pairs, as (f/agg g :n (count) :total (sum :units)). A frame that is not grouped is one group. The summaries are (count), (count x), sum, mean, min, max, median, n-distinct, first and last, which skip missing values; any other function given a column gets a vector of the group's values."
-  `(%frame-agg ,frame ,@(%frame-summaries names-and-summaries)))
+  `(%frame-agg ~frame ~@(%frame-summaries names-and-summaries)))
 
-(define (select frame & names)
+(defn select
   "A frame of the named columns, in the order given."
+  [frame & names]
   (%frame-select frame names))
 
-(define (drop frame & names)
+(defn drop
   "The frame without the named columns."
+  [frame & names]
   (%frame-drop frame names))
 
-(define (rename frame & names)
+(defn rename
   "The frame with columns renamed, given as old and new names in pairs: (f/rename df :qty :units)."
+  [frame & names]
   (%frame-rename frame names))
 
-(define (head frame & count)
+(defn head
   "The first rows of the frame: as many as the count, or 10."
+  [frame & count]
   (%frame-head frame count))
 
-(define (tail frame & count)
+(defn tail
   "The last rows of the frame: as many as the count, or 10."
+  [frame & count]
   (%frame-tail frame count))
 
-(define (distinct frame & names)
+(defn distinct
   "The frame without the rows that repeat an earlier one in the named columns, or in every column if none is named."
+  [frame & names]
   (%frame-distinct frame names))
 
-(define (drop-missing frame & names)
+(defn drop-missing
   "The frame without the rows that have a missing value in the named columns, or in any column if none is named."
+  [frame & names]
   (%frame-drop-missing frame names))
 
-(define (fill-missing frame & names-and-values)
+(defn fill-missing
   "The frame with the missing values of columns filled in, given as names and values in pairs: (f/fill-missing df :units 0)."
+  [frame & names-and-values]
   (%frame-fill-missing frame names-and-values))
 
-(define (describe frame)
+(defn describe
   "A frame with a row for each column of the frame: :column, :type, :count of the values that are there, :missing, :distinct, and then :mean and :median of numbers, and :min and :max of numbers, strings and dates."
+  [frame]
   (%frame-describe frame))
 
-(define (append frame & frames)
+(defn append
   "The rows of each frame after those of the one before, as a frame. The columns are those of any of them, by name, and a frame without one has nil in its rows. Ints widen to doubles or decimals, and other types that differ make a column of :any."
+  [frame & frames]
   (%frame-append (cons frame frames)))
 
-(define (join left right & options)
+(defn join
   "The rows of two frames matched where their keys are equal, as (f/join orders people :on :who :how :left). :on is a column name, a vector of names, or a map from the left frame's names to the right's. :how is :inner unless given, or :left, :right, :full, or :semi and :anti, which keep only the left frame's rows that have a match or that have none. A missing key matches nothing. A column of the right that has a name of the left gets the ending -right, or :suffix."
+  [left right & options]
   (%frame-join left right options))
 
-(define (pivot-longer frame columns & options)
+(defn pivot-longer
   "The frame with the named columns turned into rows: a row for each of them in each row, with its name under :names-to (:name unless given) and its value under :values-to (:value). The other columns are repeated."
+  [frame columns & options]
   (%frame-pivot-longer frame columns options))
 
-(define (pivot-wider frame & options)
+(defn pivot-wider
   "The frame with a column for each different value of the :names-from column, holding the values of the :values-from column, and a row for each different combination of the other columns. Where more than one value belongs in a cell, :combine says what to do: :sum, :mean, :min, :max, :median, :count, :first, :last, or a function of a vector of them."
+  [frame & options]
   (%frame-pivot-wider frame options))
 
 ; Charts. Each gives a picture, as SVG, with the data as its plain text.
 
-(define (bar frame & options)
+(defn bar
   "A bar chart of a frame or lazy plan: (f/bar sales :x :fruit :y :units). :x names the column of names along the axis, one row for each, and :y a column of numbers. :series names a column whose values get a bar each, side by side. :title, :width and :height in pixels, and :theme :light or :dark are optional."
+  [frame & options]
   (displayed (%frame-bar frame options) nil))
 
-(define (line frame & options)
+(defn line
   "A line chart of a frame or lazy plan: (f/line daily :x :day :y :total :series :region). :x is a column of dates or numbers, drawn in order, or of names, drawn in the order of the rows, and :y a column of numbers. :series names a column whose values get a line each. A missing y breaks the line. The other options are those of f/bar."
+  [frame & options]
   (displayed (%frame-line frame options) nil))
 
-(define (scatter frame & options)
+(defn scatter
   "A chart with a point for each row of a frame or lazy plan: (f/scatter cars :x :weight :y :mpg). :x is a column of numbers or dates and :y of numbers. :series names a column whose values get a colour and a shape each. The other options are those of f/bar."
+  [frame & options]
   (displayed (%frame-scatter frame options) nil))
 
-(define (histogram frame column & options)
+(defn histogram
   "A histogram of a column of numbers of a frame or lazy plan, which shows how many values fall in each of a row of ranges: (f/histogram sales :price). :bins says how many ranges there are, and :title, :width, :height and :theme are as for f/bar."
+  [frame column & options]
   (displayed (%frame-histogram frame column options) nil))
 
 ; Lazy plans. A verb given a plan adds a step to it and does none of the work, which f/collect does.
 
-(define (sink plan path & options)
+(defn sink
   "Writes what a lazy plan gives to a CSV or TSV file, and returns the number of rows. It works a batch of rows at a time, so a file need not fit in memory, except at the steps that f/explain says hold rows. The file is replaced only once every row has been written. :batch is the number of rows in a batch, :separator the character between fields, and :format :csv or :tsv, or their media type, where the name does not say."
+  [plan path & options]
   (%frame-sink plan path options))
 
-(define (scan path & options)
+(defn scan
   "A lazy plan that reads the file at a path when it is collected. The format and the options are those of read. The verbs that work on a frame work on a plan, and each gives a plan."
+  [path & options]
   (%frame-scan path options))
 
-(define (lazy frame)
+(defn lazy
   "A lazy plan that starts from a frame."
+  [frame]
   (%frame-lazy frame))
 
-(define (collect plan)
+(defn collect
   "Runs a lazy plan and gives the frame it makes. It reads only the columns that the plan uses, and runs a filter sooner than it was written where that cannot change the result. A frame is given back as it is."
+  [plan]
   (%frame-collect plan))
 
-(define (explain plan)
+(defn explain
   "Prints what collecting a lazy plan would do, a step to a line in the order they run, and gives back the plan."
+  [plan]
   (println (%frame-plan-text plan))
   plan)
 
 ; Frames and channels. to-chan puts a frame's rows on a channel, as it does any sequence's, and these make frames of what
 ; a channel gives. f/batch takes its options before the source, as the ch/ stages do, so that it reads in a ->> chain.
 
-(define (batch size & arguments)
+(defn batch
   "(f/batch n option... source) gives a channel of frames of n rows, and of the rows left over when the source ends. The source is a frame, a lazy plan, which is run as the frames are taken, or a channel of rows such as maps or records. :timeout ms also gives a smaller frame that long after its first row came from a channel, and :buffer k holds k frames ready."
-  (let (given (%frame-batch-arguments size arguments)
+  [size & arguments]
+  (let [given (%frame-batch-arguments size arguments)
         source (nth 0 given)
         ms (nth 1 given)
-        buffer (nth 2 given))
+        buffer (nth 2 given)]
     (if (or (%frame? source) (%frame-plan? source))
-        (let (out (chan buffer))
+        (let [out (chan buffer)]
           (onto-chan! out (if (%frame? source)
                               (%frame-slices size source)
                               (%frame-plan-batches size source)))
           out)
-        (ch/map (lambda (rows) (%frame-of-batch rows))
+        (ch/map (fn [rows] (%frame-of-batch rows))
                 :buffer buffer
                 (if ms (ch/batch size :timeout ms source) (ch/batch size source))))))
 
 ; Takes with chan-take rather than through ch/into, so that an error of the channel is shown at the caller's await.
-(define-async (%gather channel taken)
-  (let (value (await (chan-take channel)))
+(defn-async %gather [channel taken]
+  (let [value (await (chan-take channel))]
     (if (nil? value)
         (%frame-gather (reverse taken))
         (await (%gather channel (cons (%frame-taken channel value) taken))))))
 
-(define (from-chan channel)
+(defn from-chan
   "Gives a task for one frame of everything the channel gives until it closes, which is rows such as maps or records, or frames such as f/batch gives. A channel closed with an error throws it."
+  [channel]
   (%gather (%frame-need-channel channel) '()))

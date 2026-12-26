@@ -20,8 +20,8 @@ public class DotNetCastTests
     [InlineData("(cast System.Int32 3.7)", "3")]
     [InlineData("(cast System.Int32 -7/2)", "-3")]
     [InlineData("(cast System.Double 1/4)", "0.25")]
-    [InlineData("(cast System.Char 65)", "#\\A")]
-    [InlineData("(cast System.Int32 #\\A)", "65")]
+    [InlineData("(cast System.Char 65)", "\\A")]
+    [InlineData("(cast System.Int32 \\A)", "65")]
     [InlineData("(cast System.DayOfWeek 1)", "#<System.DayOfWeek>")]
     [InlineData("(cast System.Int32 (cast System.DayOfWeek 2))", "2")]
     [InlineData("(cast System.String nil)", "nil")]
@@ -39,7 +39,7 @@ public class DotNetCastTests
     [InlineData("(as System.Int32 5)", "5")]
     [InlineData("(as System.Byte 300)", "nil")]
     [InlineData("(as System.Int32 3.7)", "nil")] // as never changes a value, where cast would truncate
-    [InlineData("(as System.Int32 #\\A)", "nil")]
+    [InlineData("(as System.Int32 \\A)", "nil")]
     [InlineData("(as System.DayOfWeek 1)", "nil")]
     [InlineData("(as System.IDisposable (new System.Version 1 0))", "nil")]
     public void As(string source, string expected) => Assert.Equal(expected, Eval(source));
