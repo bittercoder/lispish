@@ -9,19 +9,16 @@ namespace Lispish;
 /// </summary>
 public static class Formatter
 {
-    /// <remarks>
-    /// Text that uses syntax the formatter does not know, such as [ ] vectors, is given back as it is.
-    /// </remarks>
     /// <exception cref="ParseException">The text is not well formed.</exception>
     public static string Format(string text, int? width = null) => Format(text, width, Evaluator.CoreForms);
 
     /// <summary>The same, for code that may use forms that a host has added.</summary>
-    internal static string Format(string text, int? width, FormRegistry forms)
+    internal static string Format(string text, int? width, FormRegistry forms, ILispReader? start = null)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive");
         try
         {
-            Parser.ParseAll(text); // so that what follows can take the text to be well formed
+            SourceReading.ReadAll(text, start: start); // so that what follows can take the text to be well formed
         }
         catch (ParseException e)
         {
@@ -29,18 +26,20 @@ public static class Formatter
             throw;
         }
 
-        if (!CanFormat(text)) return text;
+        if (!CanFormat(text, start)) return text;
 
-        var nodes = SyntaxNode.Read(text);
+        var readers = start is null || start == Readers.Lispish ? SourceReaders.Of(text) : new SourceReaders(text, start);
+        var nodes = SyntaxNode.Read(text, readers);
         var writer = new Writer(FormStyles.Of(nodes, forms, text), width ?? int.MaxValue);
         writer.WriteAll(nodes);
         var result = writer.ToString();
         return text.Contains("\r\n") ? result.Replace("\r\n", "\n").Replace("\n", "\r\n") : result;
     }
 
-    /// <summary>Whether all of a text is syntax that the formatter knows.</summary>
-    internal static bool CanFormat(string text) =>
-        SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Formatting) && !NewerSyntax.IsIn(text);
+    /// <summary>Whether all of a text is read by readers that the formatter can lay out.</summary>
+    internal static bool CanFormat(string text, ILispReader? start = null) =>
+        (start is null ? SourceReading.CapabilitiesOf(text) : new SourceReaders(text, start).Capabilities)
+        .HasFlag(ReaderCapabilities.Formatting);
 
     private sealed class Writer(FormStyles styles, int width)
     {
@@ -94,7 +93,7 @@ public static class Formatter
             }
 
             var isList = node.Type == SyntaxNode.Kind.List;
-            var total = isList ? 1 : node.Text.Length;
+            var total = node.Text.Length;
             for (var i = 0; i < node.Children.Count; i++)
             {
                 var child = node.Children[i];
@@ -174,7 +173,7 @@ public static class Formatter
         private void WriteList(SyntaxNode list, Context context, int trailing, FormPart? part)
         {
             var open = _column;
-            Append("(");
+            Append(list.Text);
             var style = styles.For(list, context, part);
             var parts = styles.PartsOf(list, style, part);
             var items = list.Children;
@@ -190,7 +189,7 @@ public static class Formatter
                 var isComment = item.Type is SyntaxNode.Kind.LineComment or SyntaxNode.Kind.BlockComment;
                 indent = style.Body is { } kept
                     ? open + (index > 0 && index <= kept ? 4 : 2)
-                    : style.IsData ? open + 1 : firstArgument ?? open + 1;
+                    : style.IsData ? open + list.Text.Length : firstArgument ?? open + 1;
 
                 var fromSource = i > 0 && (item.Breaks > 0 || items[i - 1].Type == SyntaxNode.Kind.LineComment);
                 if (fromSource) tooLong = Overflows(items, i, indent, trailing);
@@ -210,7 +209,7 @@ public static class Formatter
             }
 
             if (items.Count > 0 && items[^1].Type == SyntaxNode.Kind.LineComment) NewLine(1, indent);
-            Append(")");
+            Append(list.Closer);
         }
     }
 }

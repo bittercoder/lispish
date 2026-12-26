@@ -1,9 +1,6 @@
-namespace Lispish;
+namespace Lispish.Rewrite.Tests;
 
-/// <summary>
-/// Finds the syntax that the formatter does not know yet: [ ] vectors, the ~ ~@ and @ prefixes, and \a characters. It
-/// would take the bracket of \( to be a real one, or part a prefix from what it applies to.
-/// </summary>
+// Finds [ ] vectors, the ~ ~@ and @ prefixes and \a characters, which the rewrite tool's reader does not know.
 internal static class NewerSyntax
 {
     public static bool IsIn(string text)

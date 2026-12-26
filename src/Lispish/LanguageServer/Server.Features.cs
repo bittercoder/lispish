@@ -38,7 +38,7 @@ internal sealed partial class Server
             {
                 "\n" => Formatting.IndentEdits(text, offset, forms),
                 // Closing the outermost bracket of a top-level form formats that form.
-                ")" => Formatting.ClosingEdits(text, offset, forms),
+                ")" or "]" or "}" => Formatting.ClosingEdits(text, offset, forms),
                 _ => []
             };
         };

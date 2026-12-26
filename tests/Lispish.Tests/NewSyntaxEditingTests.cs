@@ -77,3 +77,39 @@ public class NewSyntaxEditingTests
         Assert.Equal(commonLisp, Styles(CommonLisp + text)[CommonLisp.Length..]);
     }
 }
+
+public class NewSyntaxFormattingTests
+{
+    [Theory]
+    [InlineData("(let [x 1\ny 2]\n(f x))", "(let [x 1\n      y 2]\n  (f x))")]
+    [InlineData("[1\n2]", "[1\n 2]")]
+    [InlineData("(def xs\n[(f 1)\n2])", "(def xs\n  [(f 1)\n   2])")]
+    [InlineData("(defn f [a   b]\n(+ a b))", "(defn f [a b]\n  (+ a b))")]
+    [InlineData("(defn f\n\"Doc.\"\n[a]\na)", "(defn f\n  \"Doc.\"\n  [a]\n  a)")]
+    [InlineData("(defn-async f\n\"Doc.\"\n[a]\na)", "(defn-async f\n  \"Doc.\"\n  [a]\n  a)")]
+    [InlineData("(map (fn [x]\nx) xs)", "(map (fn [x]\n       x) xs)")]
+    [InlineData("`(let [y ~x]\n~@body)", "`(let [y ~x]\n   ~@body)")]
+    [InlineData("(f @state   ~ x \\a \\( \\) \\[ \\space)", "(f @state ~x \\a \\( \\) \\[ \\space)")]
+    [InlineData("{:a 1\n:b [2\n3]}", "{:a 1\n :b [2\n     3]}")]
+    [InlineData("#{1\n2}", "#{1\n  2}")]
+    [InlineData("(f System.Byte[]   Int32[,] String[][] x)", "(f System.Byte[] Int32[,] String[][] x)")]
+    [InlineData("( f [ a ] { :b 1 } )", "(f [a] {:b 1})")]
+    [InlineData("#(1   2 (f   3))", "#(1 2 (f 3))")]
+    public void NewSyntaxIsLaidOut(string source, string expected)
+    {
+        Assert.Equal(expected + "\n", Formatter.Format(source));
+        Assert.Equal(expected + "\n", Formatter.Format(expected + "\n"));
+    }
+
+    [Theory]
+    [InlineData("[aaaa bbbb cccc]", "[aaaa\n bbbb\n cccc]")]
+    [InlineData("(let [a 1 b 2] a)", "(let [a 1\n      b 2]\n  a)")]
+    [InlineData("{:aaa 1 :bbb 2}", "{:aaa 1\n :bbb 2}")]
+    public void ALineThatIsTooLongIsBroken(string source, string expected) =>
+        Assert.Equal(expected + "\n", Formatter.Format(source, 10));
+
+    [Fact]
+    public void TildeAndAtArePartOfANameInCommonLisp() =>
+        Assert.Equal("(require lispish.common-lisp)\n(f ~ a @b ,@c [1] \\d)\n",
+            Formatter.Format("(require lispish.common-lisp)\n(f ~  a   @b ,@c [1]   \\d)"));
+}
