@@ -11,7 +11,7 @@ public readonly struct EvalContext
     // Two references and no more: a third has every form given a copy of its context in memory, which is felt.
     internal readonly LispishHost Owner;
 
-    // The evaluator's own, which this does not look into.
+    // An Environment, which Abstractions has no type for.
     internal readonly object Scope;
 
     internal EvalContext(LispishHost owner, object scope) => (Owner, Scope) = (owner, scope);

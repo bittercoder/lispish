@@ -12,7 +12,7 @@ public class ExtensionUnloadTests
     {
         var loaded = UseAndDispose();
 
-        // Tests that run beside this one look through every loaded assembly, and so may hold this one for a moment.
+        // Tests running in parallel enumerate loaded assemblies, which can keep this one alive for a moment.
         for (var i = 0; loaded.IsAlive && i < 200; i++)
         {
             GC.Collect();

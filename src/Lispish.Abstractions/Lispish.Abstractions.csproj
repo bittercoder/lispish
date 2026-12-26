@@ -1,10 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- What an extension is built against: the values, the errors, the forms and the extension API, and nothing of how
-       the evaluator works. A change here is a change to what every extension relies on: see Versioning below. -->
+  <!-- What extensions compile against: values, errors, forms and the extension API, without the evaluator.
+       PublicApiTests records the public surface, so that a change that would break a built extension fails a test. -->
   <PropertyGroup>
-    <!-- Not $(LispishFramework): an extension built for .NET 10, the long-term support release, can use this, and so
-         can one built for a later one. -->
+    <!-- Fixed rather than $(LispishFramework), so that extensions targeting .NET 10 or later can reference it. -->
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -13,13 +12,13 @@
     <Description>What a .NET library references to extend Lispish: the values, errors, native forms and extension API.</Description>
     <PackageTags>lisp;extension</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <!-- For an extension author's editor. Not everything public has a comment yet. -->
+    <!-- IntelliSense for extension authors. CS1591 and CS1573 are off until every member is documented. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The evaluator is the rest of these types. It is built with this, and released with it at the same version. -->
+    <!-- Lispish uses internal members of these types, so the two are always released with the same version. -->
     <InternalsVisibleTo Include="Lispish" />
     <InternalsVisibleTo Include="Lispish.Tests" />
     <InternalsVisibleTo Include="Lispish.ErrorCases.Tests" />

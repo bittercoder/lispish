@@ -49,7 +49,6 @@ internal sealed record NativeWriting(NativeMatch Match, List<NativeNode> Values,
 // Makes the descriptor that the evaluator runs a native form by.
 internal static class NativeForms
 {
-    // Refused as whatever else whoever writes a form can get wrong is.
     public static void Require([DoesNotReturnIf(false)] bool right, string otherwise, object? of = null) =>
         FormFaults.Require(right, otherwise, of);
 

@@ -132,9 +132,8 @@ public record CharacterValue(Rune Value) : AtomBase
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record Symbol(string Name, string? Package = null, bool IsInternal = false) : AtomBase
 {
-    // What the evaluator keeps with a symbol: the binding it was last found to name, or the template it was written in.
-    // They share a field so that the symbols a parser makes are no bigger for the latter. It is not part of the
-    // symbol's value, so is left out of equality.
+    // The evaluator's cached global binding, or the template the symbol was written in. One field for both keeps parsed
+    // symbols small. Not part of equality.
     internal object? Link;
 
     // What the evaluator knows this name by, once it has headed a list. It fits beside IsInternal, and is not part of
@@ -563,7 +562,7 @@ public readonly record struct SourcePosition
     public override string ToString() => IsKnown ? $"{Line}:{Column}" : "unknown";
 }
 
-// What a copy of a symbol keeps of its link, which is nothing unless the link says.
+// Implemented by a symbol link that a copy of the symbol keeps.
 internal interface ICopiedLink
 {
     object Copy();
@@ -571,10 +570,10 @@ internal interface ICopiedLink
 
 public abstract record SExprBase
 {
-    // False for a value that implements ISequence and is not one, as most records are.
+    // False for a record that is not a sequence, although every record implements ISequence.
     internal virtual bool MayBeSequence => true;
 
-    // For a value of the evaluator's own that JSON writes as data. False leaves it to what any value is written as.
+    // Overridden by evaluator types that serialize as data. False means LispJson writes the value.
     internal virtual bool TryWriteJson(System.Text.Json.Utf8JsonWriter writer, System.Text.Json.JsonSerializerOptions options) =>
         false;
 
@@ -587,7 +586,7 @@ public abstract record SExprBase
 
     public abstract string ToSyntax();
 
-    /// <summary>Whether a condition of this value is taken: only <c>false</c> and <c>nil</c> are not.</summary>
+    /// <summary>False for <c>false</c> and <c>nil</c>, and true for every other value.</summary>
     public bool IsTruthy => this is not (NilValue or BooleanValue { Value: false });
 
     // .NET methods format what they are given with this. It is sealed, as each record would otherwise make its own,

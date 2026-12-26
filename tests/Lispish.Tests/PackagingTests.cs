@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace Lispish.Tests;
 
-/// <summary>What the projects that are released say about themselves as packages, and that a release has them all.</summary>
 public class PackagingTests
 {
     // Installing and running the packed tools, as a release does, checks their names. It does not notice these missing.
@@ -24,8 +23,7 @@ public class PackagingTests
             File.ReadAllText(Path.Combine(folder, properties["PackageReadmeFile"])));
     }
 
-    // The push to NuGet.org is allowed for packages whose names start with lispish, and pushes every one that was
-    // packed.
+    // NuGet.org only accepts our pushes for ids that start with lispish.
     [Fact]
     public void ARelease_PacksEveryPackageThatThereIs()
     {
@@ -60,7 +58,7 @@ public class PackagingTests
         var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         Assert.Equal(0, process.ExitCode);
-        // One property alone is written as it is, and several as JSON.
+        // msbuild prints a single property as plain text, and several as JSON.
         if (names is [var only]) return new() { [only] = output.Trim() };
         using var json = JsonDocument.Parse(output);
         return json.RootElement.GetProperty("Properties").EnumerateObject()

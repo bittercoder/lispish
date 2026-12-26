@@ -1,16 +1,16 @@
 namespace Lispish;
 
-// What needs the evaluator to be said well. Lispish sets these as soon as it is used. Until then, as in a test of an
-// extension that runs no evaluator, each says what it can from here.
+// Error text that depends on the evaluator. Lispish sets these in a module initializer. The defaults apply when no
+// evaluator is loaded, as in a unit test of an extension.
 internal static class Hooks
 {
-    /// <summary>A value as an error shows it, cut short if it is very long, and without running anything.</summary>
+    // Truncates long values and does not realise lazy sequences.
     public static Func<SExprBase, string> Shown { get; set; } = value => value.ToSyntax();
 
-    /// <summary>What a refused argument's error says. It is mapped if the argument itself can be underlined.</summary>
+    // The flag is true if the argument's own expression can be underlined.
     public static Func<Blame, bool, Diagnostic> Explain { get; set; } =
         (blame, _) => new Diagnostic(blame.Fault?.Title ?? "Type mismatch") { Hint = blame.Hint };
 
-    /// <summary>The source of the expression that is at a position, if the source is to be had.</summary>
+    // The source text of the expression at a position, or null if the source is not available.
     public static Func<SourcePosition, string?> ExpressionAt { get; set; } = _ => null;
 }

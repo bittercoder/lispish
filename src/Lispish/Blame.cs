@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Lispish;
 
-// How a Blame is put in words. The record is in Lispish.Abstractions, where an extension's refusal is made.
+// Formats a Blame. The record itself is in Lispish.Abstractions.
 internal static class Blamed
 {
     private const int MaxValue = 400; // characters of a value that are shown

@@ -1,8 +1,7 @@
 using System.Runtime.CompilerServices;
 using Lispish;
 
-// These types were in this assembly, and are now in Lispish.Abstractions. Code that was compiled against them here
-// finds them there.
+// Types moved to Lispish.Abstractions. Forwarding keeps code compiled against Lispish working.
 [assembly: TypeForwardedTo(typeof(AtomBase))]
 [assembly: TypeForwardedTo(typeof(BigIntValue))]
 [assembly: TypeForwardedTo(typeof(BooleanValue))]

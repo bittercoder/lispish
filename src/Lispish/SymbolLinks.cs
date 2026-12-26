@@ -1,6 +1,6 @@
 namespace Lispish;
 
-// What the evaluator keeps with a symbol, in the field that Symbol has for it.
+// The evaluator's use of Symbol.Link.
 internal static class SymbolLinks
 {
     private sealed class TemplateLink(Environment home) : ICopiedLink

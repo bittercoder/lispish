@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Extensions as a library's author would write them: they are compiled against Lispish.Abstractions alone, so
-       building this is a test, and the evaluator tests then load it. It is built for .NET 10 whatever the evaluator
-       is, as an extension that is already built may be. -->
+  <!-- Example extensions that reference Lispish.Abstractions alone and target .NET 10, as a published extension
+       might. Lispish.Extension.Tests loads them. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

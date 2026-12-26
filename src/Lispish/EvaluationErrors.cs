@@ -1,7 +1,6 @@
 namespace Lispish;
 
-// What the evaluator does with an EvalException. The type is in Lispish.Abstractions, for extensions to raise, and this
-// is what they have no part in: how it is placed, passed on and raised again.
+// EvalException members that only the evaluator uses: placing, copying and re-raising errors.
 internal static class EvaluationErrors
 {
     extension(EvalException)

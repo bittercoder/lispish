@@ -14,13 +14,12 @@ internal delegate void FormCheck(EvalContext context, List form);
 /// </summary>
 internal delegate void FormStaticCheck(List form, Environment scope);
 
-// What the language's own forms may do with a context beyond what any form may. The struct is in
-// Lispish.Abstractions, which knows nothing of the evaluator or its scopes, and only this assembly makes one.
+// EvalContext members for built-in forms. Extensions only get the public ones, in Lispish.Abstractions.
 internal static partial class CoreEvalContext
 {
     extension(EvalContext context)
     {
-        // Not checked, as this assembly is all that makes a context, and a form's every step comes through here.
+        // Unsafe.As because only this assembly creates an EvalContext, and every step of a form reads it.
         private Evaluator Evaluator => Unsafe.As<Evaluator>(context.Owner);
 
         /// <summary>The scope the form is written in.</summary>

@@ -1,9 +1,5 @@
 namespace Lispish.Extension.Tests;
 
-/// <summary>
-/// What an extension's author references is Lispish.Abstractions, and the extensions of Lispish.Extension.Example are
-/// built against that alone.
-/// </summary>
 public class AbstractionsTests
 {
     [Fact]
@@ -19,7 +15,7 @@ public class AbstractionsTests
     public void AbstractionsRefersToNothingOfTheEvaluator() =>
         Assert.DoesNotContain(typeof(SExprBase).Assembly.GetReferencedAssemblies(), a => a.Name is "Lispish");
 
-    // A host, or an extension, that was compiled when the types were in Lispish looks for them there.
+    // Code compiled before the types moved looks for them in Lispish.
     [Fact]
     public void EveryPublicTypeOfAbstractionsIsForwardedByLispish()
     {

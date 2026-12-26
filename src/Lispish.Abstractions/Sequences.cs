@@ -108,7 +108,7 @@ internal static class Sequences
     }
 }
 
-// Two sequences that can tell whether they are equal without either being read, as two frames can.
+// Implemented by frames, which compare without reading their rows.
 internal interface IComparesRows
 {
     bool SameRows(IComparesRows other);

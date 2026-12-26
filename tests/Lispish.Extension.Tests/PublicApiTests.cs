@@ -3,11 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Lispish.Extension.Tests;
 
-/// <summary>
-/// An extension that was built against one release of Lispish.Abstractions runs on a later one without being rebuilt,
-/// which holds only while nothing that it could have used is taken away or changed. What it could use is recorded in
-/// Abstractions.PublicApi.txt, a line for each type and member, and compared with what the assembly has.
-/// </summary>
+// Binary compatibility of Lispish.Abstractions: Abstractions.PublicApi.txt has a line for each visible type and member.
 public class PublicApiTests
 {
     [Fact]
@@ -40,7 +36,7 @@ public class PublicApiTests
         Assert.Contains("Lispish.LispishHost: method public abstract IsFunction(Lispish.SExprBase value) : System.Boolean", surface);
         Assert.Contains("Lispish.PartRole: field public const Value = 1", surface);
         Assert.Contains("Lispish.SExprBase: property public Position : Lispish.SourcePosition { get; init; }", surface);
-        // What only Lispish can see is no part of it.
+        // Internal members are left out.
         Assert.DoesNotContain(surface, line => line.Contains("MayBeSequence"));
     }
 
@@ -52,7 +48,7 @@ public class PublicApiTests
         return directory!.FullName;
     }
 
-    // The types and members that code outside the assembly can name, in an order that does not depend on the compiler's.
+    // Sorted, so that the file does not depend on the order reflection returns members.
     private static class Surface
     {
         private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance
@@ -83,7 +79,7 @@ public class PublicApiTests
 
             foreach (var method in type.GetConstructors(All).Cast<MethodBase>().Concat(type.GetMethods(All)).Where(Seen))
             {
-                // A property's and an event's are said with it.
+                // Accessors are listed with their property or event.
                 if (method.IsSpecialName && method.Name is ['g' or 's', 'e', 't', '_', ..] or ['a', 'd', 'd', '_', ..]
                     or ['r', 'e', 'm', 'o', 'v', 'e', '_', ..])
                     continue;

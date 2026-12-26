@@ -5,8 +5,8 @@ namespace Lispish;
 internal static partial class CoreEvalContext
 {
     /// <summary>
-    /// A form that is never anyone's but the language's, which may reach past what a context gives, to the evaluator.
-    /// It is nested here so that nothing else can: the way from a context to the evaluator is private to this class.
+    /// Base class for built-in forms that need the evaluator itself. Nested in <see cref="CoreEvalContext"/> so that it
+    /// can read the private members.
     /// </summary>
     internal abstract class KernelForm(string name) : BuiltInForm(name)
     {

@@ -135,7 +135,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
 
     /// <summary>
     /// For an error that a built-in module's function gives about a call of it. It is placed once it is out of the module
-    /// (see Located).
+    /// (see <c>Located</c>).
     /// </summary>
     internal PendingFault? Fault { get; init; }
 }

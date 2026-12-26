@@ -83,7 +83,7 @@ public abstract class LispishHost
     {
     }
 
-    // What an EvalContext asks of the evaluator. A scope is the evaluator's own.
+    // Implemented by Evaluator for EvalContext. A scope is an Environment.
     internal abstract SExprBase EvaluateIn(SExprBase code, object scope);
     internal abstract object ChildScope(object scope);
     internal abstract void BindIn(Symbol name, SExprBase value, object scope);
@@ -94,12 +94,13 @@ public abstract class LispishHost
     public abstract SExprBase ToLispish(object? value);
 
     /// <summary>
-    /// The .NET value that a Lispish value is most like, such as a <see cref="long"/> for an Integer, or the object of a
-    /// .NET object that a program made. One with no equivalent, such as a list or a function, is given back as it is.
+    /// Converts a Lispish value to the nearest .NET value: an Integer to a <see cref="long"/>, and a .NET object that a
+    /// program made to the object itself. A value with no .NET equivalent, such as a list or a function, is returned
+    /// unchanged.
     /// </summary>
     public abstract object? ToDotNet(SExprBase value);
 
-    /// <summary>Whether the value is a function, which <see cref="Call"/> can call.</summary>
+    /// <summary>Whether <see cref="Call"/> can call the value.</summary>
     public abstract bool IsFunction(SExprBase value);
 
     /// <summary>Calls a Lispish function, from any thread.</summary>
