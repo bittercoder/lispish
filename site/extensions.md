@@ -100,6 +100,9 @@ But this argument has this value:
 Give a whole number, as in (restock "apple" 3).
 ```
 
+If the argument's type is right and its value isn't, use `EvalException.BadValue`. You give it the message, the title
+and the text to show under the argument.
+
 In an async function, check the arguments before the first `await`. A refusal made after it can only point at the
 `await`.
 
@@ -115,7 +118,7 @@ If the class is `IDisposable` or `IAsyncDisposable`, it's disposed with the eval
 first.
 
 `lispish.Host` calls back into the evaluator. `Call` calls a Lispish function that a program passed to you, and
-`CallAsync` calls an async one. `Extension<T>()` returns the extension of that type.
+`CallAsync` calls an async one. `ToLispish` converts a .NET value, and `Extension<T>()` returns the extension of that type.
 
 ## Limits
 

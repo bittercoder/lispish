@@ -16,7 +16,7 @@
 ### Changed
 
 - For .NET hosts: `NativeForm` is now a class rather than a record, so it can't be copied with `with`. It has a base
-  class, `Form`, which the built-in forms share. `LispishWeb.Start` and `FlowEndpoints` take an `LispishHost`, which
+  class, `Form`, which the built-in forms share. `LispishWeb.Start` and `FlowEndpoints` take a `LispishHost`, which
   `Evaluator` is.
 
 ## 0.3.0
