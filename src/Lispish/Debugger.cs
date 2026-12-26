@@ -294,7 +294,7 @@ public sealed partial class Debugger : IDisposable
     private static Activation Called(ClosureValue function, Activation caller) =>
         new(function) { Last = IsLibrary(function.DefinedAt) || IsGensym(function.Name) ? caller.Last : default };
 
-    private static bool IsLibrary(SourcePosition at) => !at.IsKnown;
+    private static bool IsLibrary(SourcePosition at) => !at.IsKnown || EmbeddedSources.IsEmbedded(at.SourceId);
 
     // A name that gensym made, as a macro gives a function it defines, such as message__1.
     private static bool IsGensym(string? name) =>

@@ -108,21 +108,21 @@
 (defn %match-clause-code [clause v after async?]
   (let [flat? (and (not (%match-guarded? clause)) (not (%match-or? (first clause))) (%match-shallow? (first clause)))
         fail (gensym "fail")
-        function (if async? `async-lambda 'lambda)
+        function (if async? 'fn-async 'fn)
         call (fn [code] (if async? `(await ~code) code))
         code (fn [fail-code]
                (%match-test (first clause) v '()
                             (fn [bound]
-                              (let [result (call `((~function (~@(map first bound)) ~(second clause)) ~@(map second bound)))]
+                              (let [result (call `((~function [~@(map first bound)] ~(second clause)) ~@(map second bound)))]
                                 (if (%match-guarded? clause)
-                                    `(if ~(call `((~function (~@(map first bound)) ~(first (nth 2 clause))) ~@(map second bound)))
+                                    `(if ~(call `((~function [~@(map first bound)] ~(first (nth 2 clause))) ~@(map second bound)))
                                          ~result
                                          ~fail-code)
                                     result)))
                             fail-code))]
     (if flat?
         (code after)
-        `(let [~fail (~function () ~after)] ~(code (call `(~fail)))))))
+        `(let [~fail (~function [] ~after)] ~(code (call `(~fail)))))))
 
 (defn %match-nothing [value]
   (let [message (str "match: no clause matches " (pr-str value))]
