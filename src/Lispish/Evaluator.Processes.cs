@@ -60,6 +60,8 @@ public sealed partial class Evaluator
         for (var i = 1; i < args.Count; i++)
             if (!IsImmutable(args[i]))
                 problems.Add($"{start}: argument {i} is not immutable, so the new process shares it: {args[i].ToSyntax()}");
+        if (IsLookup(function) && !IsImmutable(function))
+            problems.Add($"{start}: the function is not immutable, so the new process shares it: {function.ToSyntax()}");
         if (function is ClosureValue closure)
         {
             var used = new HashSet<string>(StringComparer.Ordinal);

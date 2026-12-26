@@ -207,8 +207,12 @@ public sealed partial class Evaluator
         if (function is GenericFunction generic)
             return InvokeMethod(generic, generic.Dispatch(args, at, call), args, at, call);
         if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at, call);
+        if (function is not ClosureValue closure)
+        {
+            if (IsLookup(function)) return CallLookup(function, args, at, call);
+            closure = (ClosureValue)function; // a built-in that didn't check is reported by the last-resort guard
+        }
 
-        var closure = (ClosureValue)function; // a built-in that didn't check is reported by the last-resort guard
         var scope = Bind(closure, args, at, call);
         SExprBase result = NilValue.Instance;
         try
@@ -230,7 +234,7 @@ public sealed partial class Evaluator
         return IsUserRestMethod(generic, method) ? CheckRest(result, method.Position) : result;
     }
 
-    private static SExprBase Function(SExprBase value, string name) => DotNet.IsFunction(value)
+    private static SExprBase Function(SExprBase value, string name) => IsCallable(value)
         ? value
         : throw EvalException.Blaming($"{name}: expected a function, got {value.ToSyntax()}",
             new Blame(0, name, "Function", value));

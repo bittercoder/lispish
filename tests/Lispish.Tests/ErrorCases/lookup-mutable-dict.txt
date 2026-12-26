@@ -1,0 +1,9 @@
+error: Not a function
+  ┌─ lookup-mutable-dict.lsp:2:2
+  │
+2 │ (ages "Ada")
+  │  ^^^^ this is a mutable dictionary
+
+A keyword and an immutable map, set or vector can be called, but a mutable one cannot.
+
+To look an entry up, use (get ages "Ada").

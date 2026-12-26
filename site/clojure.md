@@ -63,27 +63,23 @@ position.
 ;=> :done
 ```
 
-## Keywords and maps aren't functions
+## Looking things up
 
-You can't call a keyword, a map, a set or a vector. Use `get` to look up a key and `has?` to test for one.
+Keywords, maps, sets and vectors are [functions](keywords.md#looking-things-up), as in Clojure. Use `has?` where you'd
+use `contains?`.
 
 ```compare clojure
-(:name user)
-(user :name)
 (contains? #{1 2} 1)
 ---
-(get user :name)
-(get user :name)
 (has? #{1 2} 1)
 ```
 
-```lisp
-(define user {:name "Ada"})
+A keyword looks itself up only in a map, a .NET dictionary or `nil`. Calling it with anything else throws an error,
+where Clojure returns `nil`.
 
-(get user :name)
-;=> "Ada"
-(:name user)
-;error> Not a function
+```lisp
+(:name #{:name})
+;error> :name: expected a map
 ```
 
 ## Reader syntax

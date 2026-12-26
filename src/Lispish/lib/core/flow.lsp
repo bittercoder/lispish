@@ -67,8 +67,8 @@
 
 ; count of an empty vector fails, so this is used instead
 (define (%flow-count xs) (if (empty? xs) 0 (count xs)))
-; A closure, a built-in or a generic function.
-(define (%flow-fn? x) (%function? x))
+; A function, where data is also accepted: a vector, set or other lookup is taken as data.
+(define (%flow-code? x) (and (%function? x) (not (%lookup? x))))
 (define (%flow-nat? x) (and (integer? x) (not (neg? x))))
 (define (%flow-pos? x) (and (integer? x) (pos? x)))
 (define (%flow-bool? x) (or (equals x true) (equals x false)))
@@ -332,7 +332,7 @@
             :ordered (list %flow-bool? "true or false")
             :buffer (list %flow-nat? "a whole number of 0 or more")
             :overflow (list (lambda (x) (has? %flow-overflows x)) ":block, :slide or :drop")
-            :drop-if (list %flow-fn? "a function")
+            :drop-if (list %function? "a function")
             :retry (list %flow-nat? "a whole number of 0 or more")
             :backoff (list %flow-backoff? "milliseconds, or a map of :initial, :factor and :max")
             :on-error (list (lambda (x) (has? #{:fail-flow :skip :dead-letter} x)) ":fail-flow, :skip or :dead-letter")
@@ -341,7 +341,7 @@
             :label (list string? "a string")
             :size (list %flow-pos? "a whole number of 1 or more")
             :timeout (list %flow-pos? "a whole number of milliseconds, 1 or more")
-            :by (list %flow-fn? "a function")
+            :by (list %function? "a function")
             :ports (list %flow-ports? "a vector of distinct keywords")
             :close-source (list %flow-bool? "true or false")
             :close-sink (list %flow-bool? "true or false")))

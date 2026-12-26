@@ -52,14 +52,16 @@ public sealed partial class Evaluator
     }
 
     // An error about the number of arguments of a built-in, whose signature says how many it takes.
-    private static Diagnostic ExplainShape(List? call, SourcePosition at, BuiltinFunction builtin)
+    private static Diagnostic ExplainShape(List? call, SourcePosition at, BuiltinFunction builtin) =>
+        ExplainShape(call, at, builtin.Name, builtin.Signature ?? "& args");
+
+    private static Diagnostic ExplainShape(List? call, SourcePosition at, string function, string signature)
     {
-        var name = call?.First is Symbol head ? head.Name : builtin.Name;
-        var signature = builtin.Signature ?? "& args";
+        var name = call?.First is Symbol head ? head.Name : function;
         var written = Written(name, signature);
         const string count = "Wrong number of arguments";
         // apply's signature does not say that the last of its arguments, the list, has to be there.
-        var shape = builtin.Name == "apply" ? new Shape(["function", "list"], 2, Any) : ShapeOf(signature);
+        var shape = function == "apply" ? new Shape(["function", "list"], 2, Any) : ShapeOf(signature);
         // Keys and values come in pairs, so with one over it is the last key that lacks its value.
         var unpaired = call is not null && signature.EndsWith("keys-and-values", StringComparison.Ordinal)
             && call.Count - 1 > shape.Min && (call.Count - 1 - shape.Min) % 2 == 1;
@@ -200,7 +202,7 @@ public sealed partial class Evaluator
     private static void RequireFunction(string name, IReadOnlyList<SExprBase> args)
     {
         if (args.Count == 0) throw EvalException.Misused($"{name} expects ({name} function argument...)");
-        if (!DotNet.IsFunction(args[0]))
+        if (!IsCallable(args[0]))
             throw NotA(0, name, "a function", args[0],
                 $"{name} calls the function itself, with the arguments after it: ({name} worker 5), not ({name} (worker 5)).");
     }

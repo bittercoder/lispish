@@ -1,13 +1,15 @@
-error: Not a function
-  ┌─ keyword-call.lsp:1:2
+error: Type mismatch
+  ┌─ keyword-call.lsp:1:5
   │
 1 │ (:a 5)
-  │  ^^ this is a Keyword
+  │     ^ this is an Integer
 
-Only a function can be called, and the first item of a list is what is called.
+The :a function expects this argument to be of this type:
 
-But this has the value:
+    hash-map
 
-    :a
+But this argument has this value:
 
-A keyword is not a function. To look an entry up, use (get collection :a).
+    5
+
+:a looks itself up in a map, as in (:a {:a 1}).

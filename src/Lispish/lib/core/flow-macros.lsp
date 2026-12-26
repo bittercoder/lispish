@@ -268,7 +268,7 @@
 
 (define (%flow-make-node name id desc refs info)
   (unless (and (hash-map? desc) (get desc :kind))
-    (let (function? (%flow-fn? desc))
+    (let (function? (%flow-code? desc))
       (%flowm-fail-node name (get info :form) id
                         (str "needs a descriptor from a flow/ function such as (flow/map f), got " (pr-str desc))
                         (if function? "Did you mean:" "Make the node with a flow/ function, as in (flow/map f).")

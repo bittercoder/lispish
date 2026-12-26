@@ -1,0 +1,9 @@
+error: Not a function
+  ┌─ lookup-mutable-set.lsp:2:2
+  │
+2 │ (tags "a")
+  │  ^^^^ this is a mutable set
+
+A keyword and an immutable map, set or vector can be called, but a mutable one cannot.
+
+To look an item up, use (has? tags "a").

@@ -60,7 +60,8 @@ public class AbstractionsTests
     [InlineData("(lambda (x) x)", true)]
     [InlineData("first", true)]
     [InlineData("shout", true)]
-    [InlineData(":a", false)]
+    [InlineData(":a", true)]
+    [InlineData("{:a 1}", true)]
     [InlineData("\"f\"", false)]
     public void AHostSaysWhetherAValueCanBeCalled(string code, bool expected)
     {

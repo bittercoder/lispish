@@ -25,10 +25,21 @@
         :else (check-on-error coll (as System.Collections.IEnumerable coll) "a dictionary or set"
                               (.Contains coll x))))
 
+; Whether a .NET object is read by key.
+(define (%dictionary? x)
+  (or (as System.Collections.IDictionary x)
+      (as System.Collections.Generic.IDictionary<string,object> x)
+      (.GetMethod (.GetType x) "ContainsKey")))
+
+; Which kind of mutable collection a .NET object is, or nil, for the error when one is called.
+(define (%mutable-kind x)
+  (cond (%dictionary? x) "dictionary"
+        (.GetMethod (.GetType x) "IsSubsetOf") "set"))
+
 ; A .NET set or list has Contains, as some dictionaries do, so get turns them away. OrderedDictionary<K,V> is a list too.
 (define (%set-or-list? x)
   (and (as System.Collections.IEnumerable x)
-       (not (.GetMethod (.GetType x) "ContainsKey"))
+       (not (%dictionary? x))
        (or (as System.Collections.IList x) (.GetMethod (.GetType x) "IsSubsetOf"))))
 
 ; The value for a key, or else the default, which is nil if none is given.

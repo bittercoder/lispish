@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ lookup-apply-arity.lsp:3:1
+  │
+3 │ (apply :a (list))
+  │ ^^^^^^^^^^^^^^^^^ :a was not given what it takes
+
+:a is written:
+
+    (:a map &optional default)

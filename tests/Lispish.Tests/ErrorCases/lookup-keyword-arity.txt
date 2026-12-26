@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ lookup-keyword-arity.lsp:1:1
+  │
+1 │ (:a)
+  │ ^^^^ :a needs a map
+
+:a is written:
+
+    (:a map &optional default)

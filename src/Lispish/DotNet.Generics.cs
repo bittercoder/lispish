@@ -44,6 +44,7 @@ internal static partial class DotNet
             var natural = Natural(args[i]);
             var typed = (args[i] as TypedValue)?.Type;
             if (IsFunction(args[i]) || typed is null && natural is null) continue;
+            if (Evaluator.IsLookup(args[i]) && i < inputs.Length && Signature(ValueType(inputs[i])) is not null) continue;
             Type wanted;
             if (expands && i >= inputs.Length - 1 && !(args.Count == inputs.Length && natural is Array))
                 wanted = inputs[^1].ParameterType.GetElementType()!;
@@ -70,7 +71,7 @@ internal static partial class DotNet
         // A type that only a function's delegate mentions, such as what Select gives, is taken to be object.
         for (var i = 0; i < args.Count && i < inputs.Length; i++)
         {
-            if (!IsFunction(args[i]) || Signature(ValueType(inputs[i])) is not { } signature) continue;
+            if (!Evaluator.IsCallable(args[i]) || Signature(ValueType(inputs[i])) is not { } signature) continue;
             foreach (var type in signature.GetParameters().Select(p => p.ParameterType).Append(signature.ReturnType))
                 FillWithObject(type, found);
         }

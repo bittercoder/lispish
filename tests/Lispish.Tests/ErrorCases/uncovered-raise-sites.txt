@@ -57,7 +57,6 @@ src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set t
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set", default) #2
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} failed: {Worded(e)}", default, e)
-src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} is ambiguous for {given}{hint}", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} is an event; use add! or remove!", default)
 src/Lispish/DotNet.Casts.cs | throw new OverflowException()
 src/Lispish/DotNet.ClassMaker.cs | throw new EvalException( $"{NameOf(baseType)} cannot be extended, as {hidden.Name} is not visible outside its assembly", default)

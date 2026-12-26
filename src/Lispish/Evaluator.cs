@@ -267,7 +267,7 @@ public sealed partial class Evaluator
                     continue;
                 }
 
-                if (!DotNet.IsFunction(callee))
+                if (!IsCallable(callee))
                     throw NotAFunction(list, callee);
                 if (_depth == 0) CheckNesting(expanded, list.Position);
 
@@ -324,7 +324,7 @@ public sealed partial class Evaluator
                     return Result(CallBuiltin(builtin, args, list.Position, call));
                 }
 
-                var closure = (ClosureValue)callee;
+                if (callee is not ClosureValue closure) return Result(CallLookup(callee, args, list.Position, call));
                 expansions = 0;
                 env = Bind(closure, args, list.Position, call);
                 if (list.Position.IsKnown) enteredFrom = list.Position;

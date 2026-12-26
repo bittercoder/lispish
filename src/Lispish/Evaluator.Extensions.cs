@@ -58,7 +58,7 @@ public sealed partial class Evaluator : LispishHost
         return DotNet.Natural(value);
     }
 
-    public override bool IsFunction(SExprBase value) => DotNet.IsFunction(value);
+    public override bool IsFunction(SExprBase value) => IsCallable(value);
 
     internal override SExprBase EvaluateIn(SExprBase code, object scope) => Eval(code, (Environment)scope);
 
@@ -72,7 +72,7 @@ public sealed partial class Evaluator : LispishHost
     }
 
     // It does not know where the form is written, which the form's own catch adds.
-    internal override SExprBase CallInForm(SExprBase function, SExprBase[] arguments) => IsFunction(function)
+    internal override SExprBase CallInForm(SExprBase function, SExprBase[] arguments) => IsCallable(function)
         ? CallFromDotNet(function, arguments)
         : throw new NotCallable(function);
 
