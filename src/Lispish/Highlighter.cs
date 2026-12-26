@@ -29,6 +29,7 @@ public static class Highlighter
         FormsInText? seen = null;
         var styles = new Style[text.Length];
         if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Highlighting)) return styles;
+        var readers = SourceReaders.Of(text);
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
         var namesNext = false; // whether a list coming next holds names being bound, rather than being a call
@@ -68,9 +69,9 @@ public static class Highlighter
                 untilNames = 0;
                 i++;
             }
-            else if (c is '[' or ']')
+            else if (c is '[' or ']' or '{' or '}')
             {
-                if (c == '[') styles[i] = Bracket(depth++);
+                if (c is '[' or '{') styles[i] = Bracket(depth++);
                 else styles[i] = depth == 0 ? Style.Unmatched : Bracket(--depth);
                 atHead = namesNext = false;
                 untilNames = 0;
@@ -84,7 +85,7 @@ public static class Highlighter
                 Array.Fill(styles, Style.Text, start, i - start);
                 atHead = namesNext = false;
             }
-            else if (c is '\'' or '`' or ',' or '~' or '@')
+            else if (readers.At(i).IsPrefix(c))
             {
                 atHead = namesNext = false;
                 i++;
@@ -181,7 +182,7 @@ public static class Highlighter
         IsDelimiter(text[i]) && !TypeNames.IsGenericComma(text, i) && !IsInArraySuffix(text, i);
 
     private static bool IsDelimiter(char c) =>
-        char.IsWhiteSpace(c) || c is '(' or ')' or '[' or ']' or '"' or ';' or '\'' or '`' or ',';
+        char.IsWhiteSpace(c) || c is '(' or ')' or '[' or ']' or '{' or '}' or '"' or ';' or '\'' or '`' or ',';
 
     // The [ , or ] of a [] or [,] that follows a name, as in System.Byte[].
     private static bool IsInArraySuffix(string text, int i)

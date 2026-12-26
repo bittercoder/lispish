@@ -97,9 +97,9 @@ internal sealed partial class Server
     // Every list whose first item is an atom, by where that atom starts.
     private static void CollectCalls(List<Node> nodes, Dictionary<int, Node> found, bool topOnly = false)
     {
-        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+        foreach (var node in nodes.Where(n => n.IsContainer))
         {
-            if (node.Children is [{ Kind: NodeKind.Atom } head, ..]) found[head.Start] = node;
+            if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }) found[head.Start] = node;
             if (!topOnly) CollectCalls(node.Children, found);
         }
     }
@@ -120,7 +120,7 @@ internal sealed partial class Server
     {
         // What it declares of its shape is not part of what it makes.
         var children = form.Children.Where((c, i) => i < 3 || !MacroShape.IsShapeDeclaration(text, c)).ToList();
-        if (children.Count != 4 || children[2] is not { Kind: NodeKind.List } parameters
+        if (children.Count != 4 || children[2] is not { IsSequence: true } parameters
             || children[3] is not { Kind: NodeKind.List } body || body.Start == 0 || text[body.Start - 1] != '`'
             || body.Start >= 2 && text[body.Start - 2] is '\'' or '`' or ',' or '~' or '@')
             return null;
@@ -176,7 +176,7 @@ internal sealed partial class Server
 
             if (node.Kind == NodeKind.Atom && Word(text, node) is var atom && (atom.StartsWith('@') || atom.StartsWith('#') && !atom.StartsWith("#\\")))
                 return false;
-            if (node.Kind == NodeKind.List && !Plain(text, node.Children, names, rest)) return false;
+            if (node.IsContainer && !Plain(text, node.Children, names, rest)) return false;
         }
 
         return true;

@@ -50,6 +50,7 @@ internal sealed class TextIndex
         var (start, end) = (offset, offset);
         while (start > 0 && !Highlighter.EndsName(_text, start - 1)) start--;
         while (end < _text.Length && !Highlighter.EndsName(_text, end)) end++;
+        start = SourceReaders.Of(_text).SkipPrefixes(start, end);
         if (start == end) return null;
         var style = Highlighter.Classify(_text)[start];
         return style is Style.Comment or Style.Text ? null : (start, end);
@@ -60,6 +61,7 @@ internal sealed class TextIndex
     {
         var start = offset;
         while (start > 0 && !Highlighter.EndsName(_text, start - 1)) start--;
+        start = SourceReaders.Of(_text).SkipPrefixes(start, offset);
         if (start == offset || _text[start] is ':' or '#' || char.IsAsciiDigit(_text[start])) return null;
         return Highlighter.Classify(_text[..offset])[offset - 1] is Style.Comment or Style.Text ? null : start;
     }

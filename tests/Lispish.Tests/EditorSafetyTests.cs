@@ -56,8 +56,7 @@ public class EditorStructureTests
     private static IEnumerable<string> Atoms(string text, List<Node> nodes) => nodes.SelectMany(n => n.Kind switch
     {
         NodeKind.Atom => [text[n.Start..n.End]],
-        NodeKind.List => Atoms(text, n.Children),
-        _ => []
+        _ => Atoms(text, n.Children)
     });
 
     [Theory]

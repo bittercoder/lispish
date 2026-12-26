@@ -79,7 +79,7 @@ internal static class Defining
             {
                 if (item.Kind == NodeKind.Atom) found.Add((item, defined));
             }
-            else if (part.Parts is not null && item.Kind == NodeKind.List)
+            else if (part.Parts is not null && item.IsSequence)
             {
                 var (inner, from) = PartMatcher.ForGroup(part);
                 Gather(text, item.Children.Skip(from), inner, found);

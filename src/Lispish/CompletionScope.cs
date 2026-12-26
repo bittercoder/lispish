@@ -11,7 +11,7 @@ internal static class CompletionScope
     {
         var chain = new List<Node>();
         var level = syntax.Top;
-        while (level.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start < cursor && (cursor < n.End || !n.Closed && cursor <= n.End)) is { } list)
+        while (level.FirstOrDefault(n => n.IsContainer && n.Start < cursor && (cursor < n.End || !n.Closed && cursor <= n.End)) is { } list)
         {
             chain.Add(list);
             level = list.Children;
@@ -39,15 +39,15 @@ internal static class CompletionScope
         // A name, or the names of a pattern that takes something apart.
         void AddAll(Node pattern, string detail)
         {
-            if (pattern.Kind == NodeKind.List) foreach (var inner in pattern.Children) AddAll(inner, detail);
+            if (pattern.IsSequence) foreach (var inner in pattern.Children) AddAll(inner, detail);
             else Add(pattern, detail);
         }
 
         void Parameters(Node? parameters, string detail, int skip = 0)
         {
-            if (parameters is not { Kind: NodeKind.List } || cursor < parameters.End && parameters.Closed || cursor <= parameters.End && !parameters.Closed) return;
+            if (parameters is not { IsSequence: true } || cursor < parameters.End && parameters.Closed || cursor <= parameters.End && !parameters.Closed) return;
             foreach (var parameter in parameters.Children.Skip(skip))
-                if (parameter.Kind == NodeKind.List) { if (parameter.Children.Count > 0) Add(parameter.Children[0], detail); }
+                if (parameter.IsSequence) { if (parameter.Children.Count > 0) Add(parameter.Children[0], detail); }
                 else Add(parameter, detail);
         }
 
@@ -70,7 +70,7 @@ internal static class CompletionScope
             foreach (var item in list.Children.Skip(from))
             {
                 if (item.Start >= cursor) break;
-                var atCursor = item.Kind == NodeKind.List
+                var atCursor = item.IsContainer
                     ? cursor < item.End || !item.Closed && cursor <= item.End
                     : item.Start == typing && cursor <= item.End;
                 var part = matcher.NextOf(text, item);
@@ -98,7 +98,7 @@ internal static class CompletionScope
         {
             // Nothing is seen while the names themselves are being written.
             if (part.Special == PartSpecial.NameList) return;
-            if (part.Parts is not null && item is { Kind: NodeKind.List })
+            if (part.Parts is not null && item is { IsSequence: true })
             {
                 var (inner, from) = PartMatcher.ForGroup(part);
                 if (Items(item, from, ref inner, bound)) Within(null, inner.Next(null, null), inner, bound);
@@ -112,16 +112,16 @@ internal static class CompletionScope
         {
             if (part.Special == PartSpecial.NameList)
             {
-                if (item.Kind != NodeKind.List) AddBound(bound, item, "parameter");
+                if (!item.IsSequence) AddBound(bound, item, "parameter");
                 else
                     foreach (var each in item.Children)
-                        AddBound(bound, each.Kind == NodeKind.List && each.Children.Count > 0 ? each.Children[0] : each, "parameter");
+                        AddBound(bound, each.IsSequence && each.Children.Count > 0 ? each.Children[0] : each, "parameter");
             }
             else if (part.Role == PartRole.Binds)
             {
                 if (part.Defined is null) AddBound(bound, item, part.BoundAs ?? "bound name");
             }
-            else if (part.PassesOnBinds && item.Kind == NodeKind.List)
+            else if (part.PassesOnBinds && item.IsSequence)
             {
                 var (matcher, from) = PartMatcher.ForGroup(part);
                 Items(item, from, ref matcher, bound);
@@ -134,7 +134,7 @@ internal static class CompletionScope
         {
             var form = chain[depth];
             var children = form.Children;
-            if (children.Count == 0 || children[0].Kind != NodeKind.Atom) continue;
+            if (form.Kind != NodeKind.List || children.Count == 0 || children[0].Kind != NodeKind.Atom) continue;
             var written = Word(children[0]);
             var head = Evaluator.Unprefixed(written);
             var at = (int index) => index < children.Count ? children[index] : null;
@@ -147,7 +147,7 @@ internal static class CompletionScope
 
             // The members of a class, an interface or an object, and the methods that a protocol is extended with.
             var parent = depth > 0 ? chain[depth - 1] : null;
-            var parentHead = parent?.Children is [{ Kind: NodeKind.Atom } ph, ..] ? Word(ph) : null;
+            var parentHead = parent is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } ph, ..] } ? Word(ph) : null;
             if (FormHelp.MemberForm(text, form)?.Head is { } member)
             {
                 if (member is "method" or "static") Parameters(at(2), "parameter");

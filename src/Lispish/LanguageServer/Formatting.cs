@@ -36,7 +36,7 @@ internal static class Formatting
     {
         var result = new JsonArray();
         var index = new TextIndex(text);
-        var touched = Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List && n.Closed
+        var touched = Syntax.Of(text).Top.Where(n => n.IsContainer && n.Closed
             && n.Start <= Math.Max(end, start) && n.End >= start && (n.End > start || start == end)).ToList();
         if (touched.Count == 0) return result;
         var (from, to) = (touched[0].Start, touched[^1].End);
@@ -81,7 +81,7 @@ internal static class Formatting
         if (blank != offset) return []; // the cursor is not at the start of a line's text
         if (syntax.Comments.Any(c => c.Start < offset && offset < c.End) || StringContains(syntax.Top, offset)) return [];
 
-        var form = syntax.Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start < offset && (offset < n.End || !n.Closed));
+        var form = syntax.Top.FirstOrDefault(n => n.IsContainer && n.Start < offset && (offset < n.End || !n.Closed));
         var indent = "";
         if (form is not null)
         {
@@ -119,19 +119,19 @@ internal static class Formatting
 
     /// <summary>The edit that formats a top-level form whose closing bracket was just typed at the offset, else none.</summary>
     public static JsonArray ClosingEdits(string text, int offset, FormRegistry forms) =>
-        offset > 0 && text[offset - 1] == ')' && Syntax.Of(text).Top.Any(n => n.Kind == NodeKind.List && n.Closed && n.End == offset)
+        offset > 0 && text[offset - 1] == ')' && Syntax.Of(text).Top.Any(n => n.IsContainer && n.Closed && n.End == offset)
             ? RangeEdits(text, offset - 1, offset - 1, forms)
             : [];
 
     private static bool StringContains(List<Node> nodes, int offset) =>
         nodes.Any(n => n.Kind == NodeKind.String ? n.Start < offset && offset < n.End
-            : n.Kind == NodeKind.List && n.Start < offset && offset <= n.End && StringContains(n.Children, offset));
+            : n.IsContainer && n.Start < offset && offset <= n.End && StringContains(n.Children, offset));
 
     // How many lists are still open at the end of the text.
     private static int OpenLists(Syntax syntax)
     {
         var count = 0;
-        for (var level = syntax.Top; level.LastOrDefault(n => n.Kind == NodeKind.List) is { Closed: false } open; level = open.Children)
+        for (var level = syntax.Top; level.LastOrDefault(n => n.IsContainer) is { Closed: false } open; level = open.Children)
             count++;
         return count;
     }

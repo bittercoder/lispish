@@ -44,6 +44,13 @@ internal sealed class SourceReaders(string text, ILispReader start)
         return reader;
     }
 
+    /// <summary>Where the name of a token starts, after any prefixes, given where the token does.</summary>
+    public int SkipPrefixes(int start, int end)
+    {
+        while (start < end && At(start).IsPrefix(text[start])) start++;
+        return start;
+    }
+
     /// <summary>What the editing tools can do with all of the text, whichever readers it uses.</summary>
     public ReaderCapabilities Capabilities
     {

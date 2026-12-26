@@ -14,10 +14,10 @@ internal sealed partial class Server
     {
         IEnumerable<MemberCall> Visit(List<Node> nodes, string? parentHead)
         {
-            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            foreach (var node in nodes.Where(n => n.IsContainer))
             {
                 if (opaque.Holds(new TextRange(node.Start, node.End)) || IsQuoted(text, node)) continue;
-                var head = node.Children is [{ Kind: NodeKind.Atom } h, ..] ? h : null;
+                var head = node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } h, ..] } ? h : null;
                 var name = head is null ? null : text[head.Start..head.End];
                 if (name is not null && (parentHead is null || !ClauseHeads.Contains(parentHead)) && !HasSplice(text, node)
                     && MemberCallOf(file, text, node, name, syntaxOf) is { } call)
@@ -77,7 +77,7 @@ internal sealed partial class Server
     // (when the base class is plain). Null if the base class could add more.
     private static List<List<string>>? Constructors(string text, Node form)
     {
-        var written = ClassMembers(text, form, "constructor").Where(c => c.Children.Count > 1 && c.Children[1].Kind == NodeKind.List)
+        var written = ClassMembers(text, form, "constructor").Where(c => c.Children.Count > 1 && c.Children[1].IsSequence)
             .Select(c => ParameterNames(text, c.Children[1], 1)).ToList();
         if (written.Count > 0) return written;
         if (Extends(text, form)) return null;
@@ -93,7 +93,7 @@ internal sealed partial class Server
     {
         if (Extends(text, form)) return null;
         var found = ClassMembers(text, form, "static")
-            .Where(s => s.Children.Count > 2 && Word(text, s.Children[1]) == member && s.Children[2].Kind == NodeKind.List)
+            .Where(s => s.Children.Count > 2 && Word(text, s.Children[1]) == member && s.Children[2].IsSequence)
             .Select(s => ParameterNames(text, s.Children[2], 0)).ToList();
         return found.Count == 0 ? null : found;
     }

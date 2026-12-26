@@ -56,7 +56,7 @@ internal static class Flows
     internal static IReadOnlyDictionary<string, (string Kind, int Args, int FnArg)> StageTable =>
         Stages.ToDictionary(p => p.Key, p => (p.Value.Kind, p.Value.Args, p.Value.FnArg));
 
-    // A node of the syntax tree or the vector literal #( ... ), which the syntax reads as a # and a list.
+    // A node of the syntax tree. A vector is [ ... ], or #( ... ), which the syntax reads as a # and a list.
     private readonly record struct Item(Node Node, int Start, int End, bool Vector);
 
     private static List<Item> Items(IReadOnlyList<Node> nodes)
@@ -73,7 +73,7 @@ internal static class Flows
             }
             else
             {
-                items.Add(new Item(node, node.Start, node.End, false));
+                items.Add(new Item(node, node.Start, node.End, node.Kind == NodeKind.Vector));
             }
         }
 

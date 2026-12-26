@@ -140,7 +140,7 @@ internal sealed partial class Server
     {
         foreach (var node in nodes)
         {
-            if (node.Kind == NodeKind.List) AddMemberTokens(text, node.Children, tokens, covered);
+            if (node.IsContainer) AddMemberTokens(text, node.Children, tokens, covered);
             if (node.Kind != NodeKind.Atom) continue;
             var colon = text.IndexOf(':', node.Start, node.End - node.Start);
             if (colon <= node.Start || colon >= node.End - 1 || !char.IsLetter(text[node.Start]) || covered.Contains(colon + 1)) continue;

@@ -39,6 +39,9 @@ internal interface ILispReader
     /// <summary>Where the expression that starts at an index ends, or null if there is none to read there.</summary>
     int? EndOfExpression(string text, int start);
 
+    /// <summary>Whether a character at the start of a token is a prefix of the form that follows it.</summary>
+    bool IsPrefix(char c) => c is '\'' or '`' or ',';
+
     /// <summary>
     /// The prefix or bracket that the form at an offset was written with, where that may be one of several ways to
     /// write it, such as [ or ~. Otherwise null.

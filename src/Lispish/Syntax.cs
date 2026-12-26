@@ -1,8 +1,9 @@
 namespace Lispish;
 
-internal enum NodeKind { Atom, String, List }
+/// <summary><see cref="Vector"/> is written with [ ], and <see cref="Braces"/> is a map or a set.</summary>
+internal enum NodeKind { Atom, String, List, Vector, Braces }
 
-/// <summary>A list, atom or string of a document, by where it is written. A list not yet closed runs to the end of the text.</summary>
+/// <summary>A list, atom or other form of a document, by where it is written. One not yet closed runs to the end of the text.</summary>
 internal sealed class Node(NodeKind kind, int start, Node? parent)
 {
     public NodeKind Kind { get; } = kind;
@@ -11,6 +12,11 @@ internal sealed class Node(NodeKind kind, int start, Node? parent)
     public bool Closed { get; set; } = true;
     public Node? Parent { get; } = parent;
     public List<Node> Children { get; } = [];
+
+    /// <summary>A list or a vector, either of which may bind names.</summary>
+    public bool IsSequence => Kind is NodeKind.List or NodeKind.Vector;
+
+    public bool IsContainer => Kind is NodeKind.List or NodeKind.Vector or NodeKind.Braces;
 }
 
 /// <summary>A comment, as a line comment (<c>;</c>) or a block comment.</summary>
@@ -38,8 +44,7 @@ internal sealed class Syntax
             var start = i;
             if (char.IsWhiteSpace(c) || c is '\'' or '`' or ','
                 // The @ of ,@ and ~@ stays on the name after it, which is how a splice is told from another unquote.
-                || (c == '~' || c == '@' && (i == 0 || text[i - 1] is not (',' or '~')))
-                && readers.At(i) == Readers.Lispish)
+                || c is '~' or '@' && readers.At(i).IsPrefix(c) && !(c == '@' && i > 0 && text[i - 1] is ',' or '~'))
             {
                 i++;
             }
@@ -53,14 +58,15 @@ internal sealed class Syntax
                 i = Scanning.EndOfBlockComment(text, i);
                 syntax.Comments.Add(new Comment(start, i, true));
             }
-            else if (c is '(' or '[')
+            else if (c is '(' or '[' or '{')
             {
-                var node = new Node(NodeKind.List, i, open) { Closed = false, End = text.Length };
+                var kind = c switch { '(' => NodeKind.List, '[' => NodeKind.Vector, _ => NodeKind.Braces };
+                var node = new Node(kind, i, open) { Closed = false, End = text.Length };
                 Add(node);
                 open = node;
                 i++;
             }
-            else if (c is ')' or ']')
+            else if (c is ')' or ']' or '}')
             {
                 if (open is not null)
                 {
@@ -96,12 +102,12 @@ internal sealed class Syntax
         return syntax;
     }
 
-    /// <summary>The innermost list that has the offset between its brackets, or null at the top level.</summary>
-    public Node? ListAround(int offset)
+    /// <summary>The innermost list, vector, map or set that has the offset between its brackets, or null at the top level.</summary>
+    public Node? Around(int offset)
     {
         Node? found = null;
         var level = Top;
-        while (level.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start < offset && (offset < n.End || !n.Closed && offset <= n.End)) is { } list)
+        while (level.FirstOrDefault(n => n.IsContainer && n.Start < offset && (offset < n.End || !n.Closed && offset <= n.End)) is { } list)
         {
             found = list;
             level = list.Children;
@@ -119,7 +125,7 @@ internal sealed class Syntax
         foreach (var node in nodes)
         {
             if (node.Kind == NodeKind.String && node.Start < offset && offset < node.End) return true;
-            if (node.Kind == NodeKind.List && node.Start < offset && offset <= node.End && StringAround(node.Children, offset)) return true;
+            if (node.IsContainer && node.Start < offset && offset <= node.End && StringAround(node.Children, offset)) return true;
         }
 
         return false;

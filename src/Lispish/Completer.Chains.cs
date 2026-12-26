@@ -119,7 +119,7 @@ public sealed partial class Completer
 
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {
-            if (form.Children is not [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.List } bindings, ..]
+            if (form.Children is not [{ Kind: NodeKind.Atom } head, { IsSequence: true } bindings, ..]
                 || Evaluator.Unprefixed(Word(head)) is not ("let" or "if-let" or "when-let"))
                 continue;
 

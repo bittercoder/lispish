@@ -69,6 +69,7 @@ public sealed partial class Completer(Evaluator evaluator)
 
         var start = cursor;
         while (start > 0 && !Highlighter.EndsName(text, start - 1)) start--;
+        start = SourceReaders.Of(text).SkipPrefixes(start, cursor);
         // A ? before a name gives nil if it is nil, so it is not part of what is being completed.
         if (start < cursor && text[start] == '?') start++;
 
@@ -148,7 +149,7 @@ public sealed partial class Completer(Evaluator evaluator)
         var offered = new Dictionary<string, string?>();
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {
-            if (form.Children is not [{ Kind: NodeKind.Atom } head, ..]) continue;
+            if (form is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }) continue;
             var word = text[head.Start..head.End];
             // What a form is written with follows from its signature, which a special form cannot be without.
             var signature = FormsInText.Of(text, Forms, Read(text)).Find(word) is { FromMacro: true } macro ? macro.Signature : evaluator.FormOf(word)?.Signature ?? (evaluator.Describe(word) is (_, { } written) ? written : null);
@@ -162,7 +163,7 @@ public sealed partial class Completer(Evaluator evaluator)
         {
             foreach (var node in nodes)
             {
-                if (node.Kind == NodeKind.List) Gather(node.Children);
+                if (node.IsContainer) Gather(node.Children);
                 else if (node.Kind == NodeKind.Atom && node.Start != start && node.End - node.Start > 1 && text[node.Start] == ':')
                     offered.TryAdd(text[node.Start..node.End], null);
             }
@@ -178,7 +179,7 @@ public sealed partial class Completer(Evaluator evaluator)
         var chain = CompletionScope.Around(syntax, cursor);
         if (chain.Count < 2) return null;
         var form = chain[^1];
-        if (form.Children.Count > 0 ? form.Children[0].Start != start : form.Start != cursor - 1 || start != cursor) return null;
+        if (form.Kind != NodeKind.List || (form.Children.Count > 0 ? form.Children[0].Start != start : form.Start != cursor - 1 || start != cursor)) return null;
         return FormHelp.MembersOf(text, chain[^2]);
     }
 
@@ -224,6 +225,7 @@ public sealed partial class Completer(Evaluator evaluator)
             && DotNet.KeywordNames.Contains(word))
             return FormHelp.TypeKind.Any;
 
+        if (form.Kind != NodeKind.List) return null;
         var member = FormHelp.MemberForm(text, form)
             ?? (form.Parent is { } around ? FormHelp.MembersOf(text, around).FirstOrDefault(m => m.Head == word) : null);
         var special = member is null ? evaluator.FormOf(word) : null;
@@ -270,7 +272,7 @@ public sealed partial class Completer(Evaluator evaluator)
     private static IReadOnlyList<FormHelp.Member>? BodyAround(string text, Syntax syntax, int cursor)
     {
         var chain = CompletionScope.Around(syntax, cursor);
-        if (chain.Count == 0 || chain[^1] is not { Children: [{ Kind: NodeKind.Atom } head, ..] } body) return null;
+        if (chain.Count == 0 || chain[^1] is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] } body) return null;
         var members = FormHelp.MembersOf(text, body);
         var named = text[head.Start..head.End] is "defclass" or "definterface";
         return members.Count > 0 && body.Children.Count(c => c.End <= cursor) >= (named ? 2 : 1) ? members : null;

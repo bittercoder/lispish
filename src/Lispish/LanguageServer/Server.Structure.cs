@@ -66,7 +66,7 @@ internal sealed partial class Server
                 while (level.FirstOrDefault(n => n.Start <= offset && offset <= n.End) is { } node)
                 {
                     chain.Add((node.Start, node.End));
-                    if (node.Kind == NodeKind.List && node.Children.Count > 0 && node.Children.Any(c => c.Start <= offset && offset <= c.End))
+                    if (node.IsContainer && node.Children.Count > 0 && node.Children.Any(c => c.Start <= offset && offset <= c.End))
                     {
                         var inner = (node.Children[0].Start, node.Children[^1].End);
                         if (inner.Start > node.Start && (inner.End < node.End || !node.Closed)) chain.Add(inner);

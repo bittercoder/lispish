@@ -48,9 +48,9 @@ internal sealed partial class Server
     // calls, so only the parameter list is given for it.
     private static IEnumerable<TextRange> Forms(string text, List<Node> nodes, Func<string, bool> wanted)
     {
-        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+        foreach (var node in nodes.Where(n => n.IsContainer))
         {
-            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
+            if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] } && Word(text, head) is var word && wanted(word))
             {
                 if (DefinitionHeads.IsLambda(word))
                 {
@@ -256,7 +256,7 @@ internal sealed partial class Server
     // The parameters of an async function written here, and what it runs.
     private static (HashSet<string> Parameters, IEnumerable<Node> Body)? AsyncBody(string text, Node node)
     {
-        if (node.Children is not [{ Kind: NodeKind.Atom } head, ..]) return null;
+        if (node is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }) return null;
         var word = text[head.Start..head.End];
         if (!DefinitionHeads.IsAsync(word)) return null;
         var (parameters, skip) = DefinitionHeads.IsLambda(word) ? (TextDefinition.FunctionParameters(text, node), 0)
@@ -275,9 +275,9 @@ internal sealed partial class Server
         var asyncNames = new HashSet<string>();
         void Collect(List<Node> nodes)
         {
-            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            foreach (var node in nodes.Where(n => n.IsContainer))
             {
-                if (node.Children is [{ Kind: NodeKind.Atom } head, ..]
+                if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }
                     && text[head.Start..head.End] is var word && DefinitionHeads.IsAsync(word) && !DefinitionHeads.IsLambda(word)
                     && TextDefinition.Of(text, node) is { Name: var name })
                     asyncNames.Add(text[name.Start..name.End]);
@@ -287,7 +287,7 @@ internal sealed partial class Server
 
         void Check(List<Node> nodes)
         {
-            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            foreach (var node in nodes.Where(n => n.IsContainer))
             {
                 if (opaque.Holds(new TextRange(node.Start, node.End))) continue;
                 if (AsyncBody(text, node) is var (names, body))
@@ -324,9 +324,9 @@ internal sealed partial class Server
 
         void Find(List<Node> nodes)
         {
-            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            foreach (var node in nodes.Where(n => n.IsContainer))
             {
-                if (node.Children is [{ Kind: NodeKind.Atom } head, ..])
+                if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] })
                 {
                     var word = Word(text, head);
                     if (opaque(word))
@@ -466,11 +466,11 @@ internal sealed partial class Server
         var found = new Dictionary<string, List<string>>();
         void Visit(List<Node> level)
         {
-            foreach (var node in level.Where(n => n.Kind == NodeKind.List))
+            foreach (var node in level.Where(n => n.IsContainer))
             {
                 if (node.Children is [{ Kind: NodeKind.Atom } head, _, ..] && Word(text, head) == "defprotocol")
                     foreach (var signature in node.Children.Skip(2))
-                        if (signature.Children is [{ Kind: NodeKind.Atom } name, { Kind: NodeKind.List } parameters] && signature.Kind == NodeKind.List)
+                        if (signature.Children is [{ Kind: NodeKind.Atom } name, { IsSequence: true } parameters] && signature.Kind == NodeKind.List)
                             found[Word(text, name)] = ParameterNames(text, parameters, 0);
                 Visit(node.Children);
             }
@@ -484,7 +484,7 @@ internal sealed partial class Server
     // (import Namespace) brings in no name, only extension methods.
     private static IEnumerable<string> ImportedNames(string text, List<Node> nodes)
     {
-        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+        foreach (var node in nodes.Where(n => n.IsContainer))
         {
             if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Evaluator.Unprefixed(Word(text, head)) == "import")
             {
@@ -511,9 +511,9 @@ internal sealed partial class Server
         var userMacro = Remembered(name => IsUserMacro(file, name));
         IEnumerable<(Node, SymbolResolver.Use)> Visit(List<Node> nodes, string? parentHead)
         {
-            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            foreach (var node in nodes.Where(n => n.IsContainer))
             {
-                var head = node.Children is [{ Kind: NodeKind.Atom } h, ..] ? h : null;
+                var head = node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } h, ..] } ? h : null;
                 if (opaque.Around(new TextRange(node.Start, node.End)) is { } span)
                 {
                     if (span.Start == node.Start && opaque.IsForm(span) && head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
@@ -698,7 +698,7 @@ internal sealed partial class Server
         if (use.IsLocal)
         {
             if (resolver.Resolve(use.Range.Start)?.Declaration is not { } declaration) return null;
-            var inner = syntaxOf[file.Uri].ListAround(declaration.Range.Start + 1);
+            var inner = syntaxOf[file.Uri].Around(declaration.Range.Start + 1);
             var form = inner?.Children.FirstOrDefault()?.Start == declaration.Range.Start ? inner.Parent : inner;
             if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] is var word && (!DefinitionHeads.IsDefinition(word) || word == "define-async")
                 || form.Children[1].Start != (inner == form ? declaration.Range.Start : inner!.Start))

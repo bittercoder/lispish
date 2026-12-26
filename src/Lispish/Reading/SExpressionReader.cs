@@ -70,6 +70,8 @@ public static partial class Parser
             }
         }
 
+        public bool IsPrefix(char c) => c is '\'' or '`' or ',' || c is '~' or '@' && dialect == Dialect.Lispish;
+
         public string? Spelling(string text, int offset)
         {
             var rest = text.AsSpan(offset);
