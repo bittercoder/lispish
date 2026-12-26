@@ -415,7 +415,7 @@ public static class Numbers
 public readonly record struct SourcePosition
 {
     // The column and the file share an int, so that a position stays the size of two.
-    private const int ColumnBits = 21;
+    private const int ColumnBits = 19;
 
     // Text in no file, such as a REPL entry, has this as its file, and its number above the line.
     private const int EntryFile = (1 << (32 - ColumnBits)) - 1;
@@ -498,7 +498,7 @@ public readonly record struct SourcePosition
                 known = i;
             }
 
-            if (Files.Count < EntryFile)
+            if (Files.Count < EmbeddedFrom)
             {
                 Files.Add(new SourceText(file, text));
                 return Files.Count - 1;
