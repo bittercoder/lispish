@@ -5,48 +5,30 @@ a list of s-expressions in parentheses, separated by spaces.
 
 Calls, operators, `if` and declarations are all written as lists, with the thing to do first:
 
-```compare csharp
-Math.Max(3, 7)
----
-(System.Math:Max 3 7)
-;=> 7
-===
-1 + 2 + 3
----
+```lisp
 (+ 1 2 3)
 ;=> 6
-===
-"ada".ToUpper()
----
-(.ToUpper "ada")
-;=> "ADA"
+(str "tea" " and " "cake")
+;=> "tea and cake"
 ```
 
-`System.Math:Max` is a static member and `.ToUpper` is an instance member. [Calling .NET](dotnet.md#members) explains
-both.
+## Reading a list
 
-## Reading a call
-
-Read `(f a b)` as `f(a, b)`. The opening parenthesis moves in front of the function name, and the commas go.
+The first item of a list says what to do, and the rest are what to do it with. Read `(max 3 7)` as "the max of 3 and 7".
 
 Operators are functions, so `+` comes first too and takes as many arguments as you give it. There's no operator
 precedence to remember, because the parentheses say what happens first.
 
-```compare csharp
-(2 + 3) * 4
----
+```lisp
 (* (+ 2 3) 4)
 ;=> 20
-===
-2 + 3 * 4
----
 (+ 2 (* 3 4))
 ;=> 14
 ```
 
 ## Nesting
 
-An argument can be another list. Read from the inside out, as you would in C#.
+An argument can be another list. Read from the inside out.
 
 When a line gets long, break it and indent so that the arguments line up. The indentation shows the shape, and your
 editor can match the parentheses for you.
@@ -60,7 +42,7 @@ editor can match the parentheses for you.
 
 ## Names
 
-A name can use characters that are operators in C#, such as `-`, `?`, `!`, `*` and `>`. `add-tax`, `empty?` and `->`
+A name can use characters such as `-`, `?`, `!`, `*` and `>`. `add-tax`, `empty?` and `->`
 are each one name. [Naming conventions](naming-conventions.md) says what they mean.
 
 This is why spaces matter. `(- a b)` subtracts, while `a-b` is a name.

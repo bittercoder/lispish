@@ -29,9 +29,9 @@ public static class ReferenceBuilder
         var placed = Place(chapters, entries);
         var links = new GuideLinks(guide ?? [], chapters);
 
-        var pages = new List<Page> { Page.Parse("reference/index.md", Index(chapters, placed), run) with { Chapter = "Reference" } };
+        var pages = new List<Page> { Page.Parse("reference/index.md", Index(chapters, placed), run) };
         pages.AddRange(chapters.Select(chapter =>
-            Page.Parse(chapter.Path, ChapterPage(chapter, placed[chapter], links), run) with { Chapter = "Reference" }));
+            Page.Parse(chapter.Path, ChapterPage(chapter, placed[chapter], links), run)));
         return pages;
     }
 

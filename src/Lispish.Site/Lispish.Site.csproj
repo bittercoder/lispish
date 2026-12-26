@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="site.css;theme.js;docs.js;search.js" LogicalName="%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\brand\palette.css;..\..\brand\favicon.svg;..\..\brand\logo.svg;..\..\brand\logo-dark.svg"
+    <EmbeddedResource Include="..\..\brand\palette.css;..\..\brand\favicon.svg;..\..\brand\logo.svg"
                       LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 

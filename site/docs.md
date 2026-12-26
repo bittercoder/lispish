@@ -1,6 +1,6 @@
 # Documentation
 
-New to Lisp? Start with [getting started](getting-started.md), then read [S-expressions](s-expressions.md).
+New to Lisp? Follow the [tutorial](learn.md). It gets Lispish running and teaches the basics by example.
 
 <div class="tasks">
 
@@ -19,23 +19,24 @@ I want to…
 <div class="card card-learn">
 <i data-icon="learn"></i><i data-count="learn"></i>
 
-## [Learn](getting-started.md)
+## [Learn](learn.md)
 
-Values, functions, control flow, collections and strings.
+A tutorial: get Lispish running and learn the basics by example.
 
 [Getting started](getting-started.md)
-[Lisp for C# developers](s-expressions.md)
-[Pattern matching](pattern-matching.md)
+[Your first REPL](tutorial-repl.md)
+[Writing a program](tutorial-program.md)
 
 </div>
 
 <div class="card card-lang">
 <i data-icon="lang"></i><i data-count="lang"></i>
 
-## [Language](macros.md)
+## [Language](language.md)
 
-Macros, records, unions, errors and modules.
+Syntax, values, functions, macros, types, errors and modules.
 
+[S-expressions](s-expressions.md)
 [Macros](macros.md)
 [Records](records.md)
 [Unions](unions.md)
@@ -46,7 +47,7 @@ Macros, records, unions, errors and modules.
 <div class="card card-net">
 <i data-icon="net"></i><i data-count="net"></i>
 
-## [.NET](dotnet.md)
+## [.NET](dotnet-overview.md)
 
 Call .NET, define classes, host Lispish in a C# program and serve HTTP.
 
@@ -60,7 +61,7 @@ Call .NET, define classes, host Lispish in a C# program and serve HTTP.
 <div class="card card-conc">
 <i data-icon="conc"></i><i data-count="conc"></i>
 
-## [Concurrency](async.md)
+## [Concurrency](concurrency.md)
 
 Async code, processes and actors, channels and flows.
 
@@ -74,7 +75,7 @@ Async code, processes and actors, channels and flows.
 <div class="card card-data">
 <i data-icon="data"></i><i data-count="data"></i>
 
-## [Data](data-frames.md)
+## [Data](data.md)
 
 Data frames, charts, images and other rich output.
 
@@ -87,7 +88,7 @@ Data frames, charts, images and other rich output.
 <div class="card card-tools">
 <i data-icon="tools"></i><i data-count="tools"></i>
 
-## [Tools](projects.md)
+## [Tools](tools.md)
 
 Projects and tests, the formatter, editor support and the debugger.
 
@@ -101,11 +102,11 @@ Projects and tests, the formatter, editor support and the debugger.
 <div class="card card-from">
 <i data-icon="from"></i><i data-count="from"></i>
 
-## [Coming from…](clojure.md)
+## [Coming from…](coming-from.md)
 
 What carries over from the language you know, and what differs.
 
-[C#](s-expressions.md)
+[C#](csharp-s-expressions.md)
 [Clojure](clojure.md)
 [Common Lisp](common-lisp.md)
 

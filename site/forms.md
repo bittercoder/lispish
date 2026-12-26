@@ -30,12 +30,12 @@ The first item is evaluated too, so it can be a form that returns a function.
 ## Special forms
 
 A **special form** is a list that doesn't follow the third rule, because not all of it is evaluated. `if` evaluates
-only one of its branches, and `define` doesn't evaluate the name it defines. They play the part of C#'s keywords.
+only one of its branches, and `define` doesn't evaluate the name it defines.
 
 ```lisp
 (if (> 2 1)
     "yes"
-    (System.Console:WriteLine "never runs"))
+    (println "never runs"))
 ;=> "yes"
 ```
 
@@ -44,13 +44,10 @@ with [macros](macros.md).
 
 ## Everything is an expression
 
-`if` returns a value, so it does the job of both C#'s `if` statement and its `?:` operator. There's no `return`: a
-function returns the value of its last form.
+`if` returns a value, so you can use it anywhere a value goes. There's no `return`: a function returns the value of its
+last form.
 
-```compare csharp
-var total = 250;
-var size = total > 100 ? "large" : "small";
----
+```lisp
 (define total 250)
 (define size (if (> total 100) "large" "small"))
 size
@@ -61,7 +58,7 @@ size
 
 ```lisp
 (do
-  (System.Console:WriteLine "working")
+  (println "working")
   (+ 1 2))
 ;out> working
 ;=> 3

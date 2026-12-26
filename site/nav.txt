@@ -6,10 +6,20 @@ index.md {intro: Intro}
 docs.md {docs: Docs}
 
 {learn: Learn}
-[Start here]
+learn.md {learn: Overview}
+[Set up]
 getting-started.md
 installing.md
-[Lisp for C# developers]
+tutorial-repl.md
+[Tutorial]
+tutorial-values.md
+tutorial-functions.md
+tutorial-lists.md
+tutorial-program.md
+
+{lang: Language}
+language.md {lang: Overview}
+[Syntax and evaluation]
 s-expressions.md
 forms.md
 names.md
@@ -41,8 +51,6 @@ strings.md
 interpolation.md
 format.md
 fstr.md
-
-{lang: Language}
 [Macros]
 macros.md
 templates.md
@@ -67,6 +75,7 @@ loading.md
 deprecating.md
 
 {net: .NET}
+dotnet-overview.md {net: Overview}
 [Working with .NET]
 dotnet.md
 dotnet-types.md
@@ -85,6 +94,7 @@ web-services.md
 web-flows.md
 
 {conc: Concurrency}
+concurrency.md {conc: Overview}
 [Async]
 async.md
 async-dotnet.md
@@ -122,6 +132,7 @@ flow-formats.md
 flows-tutorial.md
 
 {data: Data}
+data.md {data: Overview}
 [Data frames]
 data-frames.md
 frames-creating.md
@@ -154,6 +165,7 @@ displayables-terminal.md
 displayables-tutorial.md
 
 {tools: Tools}
+tools.md {tools: Overview}
 [Projects]
 projects.md
 testing.md
@@ -176,6 +188,14 @@ live-flows.md
 browser.md
 
 {from: Coming from…}
+coming-from.md {from: Overview}
+[Lisp for C# developers]
+csharp-s-expressions.md {from: S-expressions}
+csharp-forms.md {from: Forms and evaluation}
+csharp-names.md {from: Defining names}
+csharp-naming-conventions.md {from: Naming conventions}
+csharp-functions.md {from: Functions}
+csharp-quoting.md {from: Quoting}
 [Lispish for Clojure developers]
 clojure.md
 clojure-data.md

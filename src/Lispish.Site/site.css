@@ -133,18 +133,6 @@ svg {
     line-height: 0;
 }
 
-.logo img {
-    height: 30px;
-}
-
-.logo-light {
-    display: var(--logo-light);
-}
-
-.logo-dark {
-    display: var(--logo-dark);
-}
-
 #theme .sun {
     display: none;
 }
@@ -317,11 +305,7 @@ svg {
     flex: none;
     width: 18px;
     height: 18px;
-    fill: none;
-    stroke: currentColor;
     stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
 }
 
 /* Sections, and the chapters in them, fold. */
@@ -1065,6 +1049,76 @@ pre.repl .o {
     margin: 0;
 }
 
+/* A card that is pointed at has its title put in brackets, which close in around it, and its icon does a turn of its
+   own, which is named by --move. */
+.card h2 a::before,
+.card h2 a::after {
+    display: inline-block;
+    color: var(--tint);
+    font-family: var(--mono);
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+/* The empty text after the slash keeps a bracket out of the link's name for a screen reader. */
+.card h2 a::before {
+    content: "(";
+    content: "(" / "";
+    width: 0.8em;
+    margin-left: -0.8em;
+    translate: -10px 0;
+}
+
+.card h2 a::after {
+    content: ")";
+    content: ")" / "";
+    width: 0.8em;
+    margin-right: -0.8em;
+    text-align: right;
+    translate: 10px 0;
+}
+
+.card-learn { --move: icon-flip; }
+.card-lang { --move: icon-spin; }
+.card-conc { --move: icon-shake; }
+.card-data { --move: icon-grow; }
+.card-tools { --move: icon-twist; }
+.card-from { --move: icon-arrive; }
+
+.card:is(:hover, :has(h2 a:focus-visible)) {
+    border-color: var(--tint);
+
+    h2 a {
+        color: var(--tint);
+        text-decoration: none;
+
+        &::before,
+        &::after {
+            opacity: 1;
+            translate: 0 0;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .card h2 a::before,
+    .card h2 a::after {
+        transition: opacity 0.15s, translate 0.35s cubic-bezier(0.3, 2.2, 0.5, 1);
+    }
+
+    .card:is(:hover, :has(h2 a:focus-visible)) > .navicon {
+        animation: var(--move, icon-hop) 0.6s ease;
+    }
+}
+
+@keyframes icon-hop { 40% { translate: 0 -8px; } 70% { translate: 0 1px; } }
+@keyframes icon-flip { from { transform: perspective(200px) rotateY(0); } to { transform: perspective(200px) rotateY(360deg); } }
+@keyframes icon-spin { to { rotate: 360deg; } }
+@keyframes icon-shake { 20%, 60% { translate: -4px 0; } 40%, 80% { translate: 4px 0; } }
+@keyframes icon-grow { 30% { scale: 1.1 0.75; } 60% { scale: 0.92 1.2; } }
+@keyframes icon-twist { 30% { rotate: -35deg; } 65% { rotate: 25deg; } }
+@keyframes icon-arrive { 35% { translate: 10px 0; } 36% { translate: -10px 0; opacity: 0; } }
+
 .tasks p {
     display: flex;
     flex-wrap: wrap;
@@ -1083,3 +1137,78 @@ pre.repl .o {
     border-color: var(--accent);
     text-decoration: none;
 }
+
+/* The logo, which is drawn as the home page loads, and moves when it is pointed at. */
+.lispish-logo {
+    display: block;
+    overflow: visible;
+}
+
+.lispish-logo .paren {
+    stroke: var(--iris);
+    stroke-width: 11;
+}
+
+.lispish-logo .tilde {
+    stroke: var(--logo-coral);
+    stroke-width: 11;
+}
+
+.lispish-logo .word {
+    stroke: var(--ink);
+    stroke-width: 9;
+}
+
+.lispish-logo .dot {
+    fill: var(--logo-coral);
+    stroke: none;
+}
+
+.logo-hero {
+    width: min(440px, 80%);
+    height: auto;
+    margin: 0 auto 28px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* The parts that grow or turn do so about their own middles. */
+    .lispish-logo .wave,
+    .lispish-logo .dot {
+        transform-box: fill-box;
+        transform-origin: center;
+    }
+
+    :is(.logo, .logo-hero):is(:hover, :focus-visible) {
+        .open { animation: logo-open 0.6s ease; }
+        .close { animation: logo-close 0.6s ease; }
+        .wave { animation: logo-wave 0.7s ease; }
+        .first, .second { animation: icon-hop 0.5s ease; }
+        .second { animation-delay: 0.12s; }
+    }
+
+    /* As the page loads: the brackets come together, the lines are drawn, and the dots drop on to their letters. */
+    .logo-hero .open .paren { animation: logo-from-left 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+    .logo-hero .close .paren { animation: logo-from-right 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+
+    .logo-hero :is(.tilde, .word) {
+        stroke-dasharray: 1 2;
+        animation: logo-draw 0.5s ease 0.5s backwards;
+    }
+
+    .logo-hero .word {
+        animation-duration: 1.4s;
+        animation-delay: 0.7s;
+    }
+
+    .logo-hero .dot { animation: logo-drop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) 1.9s backwards; }
+    .logo-hero .second .dot { animation-delay: 2.05s; }
+}
+
+@keyframes logo-open { 40% { translate: -9px 0; } }
+@keyframes logo-close { 40% { translate: 9px 0; } }
+@keyframes logo-wave { 25% { rotate: -14deg; scale: 1.1; } 55% { rotate: 12deg; } 80% { rotate: -5deg; } }
+@keyframes logo-from-left { from { translate: -70px 0; opacity: 0; } }
+@keyframes logo-from-right { from { translate: 70px 0; opacity: 0; } }
+/* Hidden until its turn, or a round end of the line would show as a dot. */
+@keyframes logo-draw { from { stroke-dashoffset: 1; opacity: 0; } 5% { opacity: 1; } }
+@keyframes logo-drop { from { translate: 0 -40px; opacity: 0; } }

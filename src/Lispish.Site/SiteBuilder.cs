@@ -15,7 +15,7 @@ public static partial class SiteBuilder
     private const string Marker = ".lispish-site";
 
     // Embedded files that are written as they are.
-    private static readonly string[] Assets = ["theme.js", "search.js", "favicon.svg", "logo.svg", "logo-dark.svg",
+    private static readonly string[] Assets = ["theme.js", "search.js", "favicon.svg",
         "vendor/mermaid/mermaid.min.js", "vendor/mermaid/LICENSE", "vendor/mermaid/README.txt"];
 
     public static IReadOnlyList<Page> Load(
@@ -111,8 +111,9 @@ public static partial class SiteBuilder
     [GeneratedRegex(@"^(?<path>[^{}]*)\{(?<icon>\w+):(?<title>[^{}]+)\}$")]
     private static partial Regex Braces();
 
-    // A page asks for a section's icon with <i data-icon="name"></i>, and for how many pages it has with data-count.
-    [GeneratedRegex("<i data-(?<what>icon|count)=\"(?<name>[^\"]*)\"></i>")]
+    // A page asks for a section's icon with <i data-icon="name"></i>, for how many pages it has with data-count, and for
+    // the large logo with data-logo="hero".
+    [GeneratedRegex("<i data-(?<what>icon|count|logo)=\"(?<name>[^\"]*)\"></i>")]
     private static partial Regex Placeholder();
 
     private static SiteException UnknownIcon(string where, string name) => new(
@@ -126,6 +127,10 @@ public static partial class SiteBuilder
             Body = Placeholder().Replace(page.Body, match =>
             {
                 var name = match.Groups["name"].Value;
+                if (match.Groups["what"].Value == "logo")
+                    return name == "hero"
+                        ? Logo.Svg(hero: true)
+                        : throw new SiteException($"{page.Path}: there is no logo named '{name}'. Write data-logo=\"hero\"");
                 if (!NavIcons.Has(name)) throw UnknownIcon(page.Path, name);
                 if (match.Groups["what"].Value == "icon") return NavIcons.Svg(name);
                 var count = pages.Count(other => other.Area.Length > 0 && other.Icon == name);
@@ -261,21 +266,19 @@ public static partial class SiteBuilder
         var at = sequence.IndexOf(page);
         if (at >= 0)
         {
-            var home_ = sequence.LastOrDefault(other => other.Area.Length == 0);
+            bool Leaves(Page to) => page.Area.Length > 0 && to.Area != page.Area;
             var before = at == 0 ? null : sequence[at - 1];
-            if (before is not null && page.Area.Length > 0 && before.Area != page.Area) before = home_;
+            if (before is not null && Leaves(before)) before = sequence.FirstOrDefault(other => other.HasCards);
             var after = at + 1 == sequence.Count ? null : sequence[at + 1];
-            if (after is not null && page.Area.Length > 0 && after.Area != page.Area) after = null;
+            if (after is not null && Leaves(after)) after = null;
 
             var back = before is null ? "" : Step("back", "prev", before, "← Previous");
             var next = after is null ? "" : Step("next", "next", after, "Next →");
             footer = $"<footer class=\"pager\">\n{back}{next}</footer>\n";
         }
 
-        string Current(string path) => path == page.Path ? " aria-current=\"page\"" : "";
-
         string Step(string name, string rel, Page to, string label) =>
-            $"<a class=\"{name}\" rel=\"{rel}\" href=\"{root}{to.HtmlPath}\"><small>{label}</small>{Encode(to.Label ?? to.Title)}</a>\n";
+            $"<a class=\"{name}\" rel=\"{rel}\" href=\"{root}{to.HtmlPath}\"><small>{label}</small>{Encode(to.Area.Length == 0 ? to.Label ?? to.Title : to.Title)}</a>\n";
 
         var styles = new StringBuilder();
         var script = new StringBuilder();
@@ -288,11 +291,11 @@ public static partial class SiteBuilder
 
         var home = pages[0].HtmlPath;
         var topLinks = string.Concat(pages.Where(other => other.InTopBar).Select(other =>
-            $"<a class=\"toplink\" href=\"{root}{other.HtmlPath}\"{Current(other.Path)}>{Encode(other.Title)}</a>\n"));
+            $"<a class=\"toplink\" href=\"{root}{other.HtmlPath}\"{Current(other, page)}>{Encode(other.Title)}</a>\n"));
 
         var toc = "";
         // The cards of the documentation's home page are its contents, so it has no list of them beside it.
-        if (page.Sections.Count > 0 && !page.Body.Contains("<div class=\"cards\""))
+        if (page.Sections.Count > 0 && !page.HasCards)
         {
             var links = string.Concat(page.Sections.Select(
                 section => $"<a href=\"#{section.Id}\">{Encode(section.Title)}</a>\n"));
@@ -318,7 +321,7 @@ public static partial class SiteBuilder
             <body>
             <header class="top">
             <button type="button" class="iconbtn needs-script" id="navtoggle" aria-label="Show or hide the navigation" aria-controls="side" aria-expanded="true">{Icons.Menu}</button>
-            <a class="logo" href="{root}{home}"><img class="logo-light" src="{root}logo.svg" width="95" height="30" alt="Lispish"><img class="logo-dark" src="{root}logo-dark.svg" width="95" height="30" alt="Lispish"></a>
+            <a class="logo" href="{root}{home}">{Logo.Svg()}</a>
             <span class="grow"></span>
             <div class="searchbox needs-script" role="search">{Icons.Search}<input id="search" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"><kbd>/</kbd><div id="results" role="listbox" aria-label="Search results" hidden></div></div>
             <span class="grow"></span>
@@ -341,6 +344,8 @@ public static partial class SiteBuilder
             """;
     }
 
+    private static string Current(Page link, Page page) => link.Path == page.Path ? " aria-current=\"page\"" : "";
+
     // The pages that are in no section, then each section, which is folded unless the page being read is in it. So is each
     // chapter of a section.
     private static string Navigation(Page page, IReadOnlyList<Page> sequence, string root)
@@ -352,10 +357,9 @@ public static partial class SiteBuilder
             navigation.Append("<ul>\n");
             foreach (var other in pages)
             {
-                var current = other.Path == page.Path ? " aria-current=\"page\"" : "";
                 var icon = other.Area.Length == 0 && other.Icon.Length > 0 ? NavIcons.Svg(other.Icon) : "";
                 navigation.Append(
-                    $"<li><a href=\"{root}{other.HtmlPath}\"{current}>{icon}{Encode(other.Label ?? other.Title)}</a></li>\n");
+                    $"<li><a href=\"{root}{other.HtmlPath}\"{Current(other, page)}>{icon}{Encode(other.Label ?? other.Title)}</a></li>\n");
             }
 
             navigation.Append("</ul>\n");
@@ -377,8 +381,7 @@ public static partial class SiteBuilder
 
             foreach (var chapter in area.GroupBy(other => other.Chapter))
             {
-                // A chapter named as its section is, such as the reference, is listed in the section itself.
-                var folded = chapter.Key.Length > 0 && chapter.Key != area.Key;
+                var folded = chapter.Key.Length > 0;
                 if (folded) Fold("chapter", $"{area.Key}/{chapter.Key}", $"<span>{Encode(chapter.Key)}</span>", chapter);
                 Links(chapter);
                 if (folded) navigation.Append("</details>\n");

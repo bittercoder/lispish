@@ -233,17 +233,18 @@ public sealed class SiteTests : IDisposable
     }
 
     [Fact]
-    public void EveryPage_HasTheLogoForEachTheme_AndTheIcon()
+    public void EveryPage_HasTheLogo_AndTheIcon()
     {
         TwoPages();
         SiteBuilder.Build(Source, Output);
 
         var page = Read("guide/a.html");
-        Assert.Contains("src=\"../logo.svg\"", page);
-        Assert.Contains("src=\"../logo-dark.svg\"", page);
+        Assert.Contains("<svg class=\"lispish-logo\"", page);
         Assert.Contains("<link rel=\"icon\" href=\"../favicon.svg\"", page);
-        foreach (var file in new[] { "logo.svg", "logo-dark.svg", "favicon.svg" })
+        foreach (var file in new[] { "favicon.svg" })
             Assert.True(File.Exists(Path.Combine(Output, file)), file);
+        // The shapes are those of brand/logo.svg.
+        Assert.Contains("<path class=\"word\" pathLength=\"1\"", page);
         Assert.Contains("--iris:", Read("site.css"));
     }
 
@@ -328,6 +329,16 @@ public sealed class SiteTests : IDisposable
         Assert.DoesNotContain("class=\"toc\"", page);
     }
 
+    [Fact]
+    public void APage_CanAskForTheLargeLogo()
+    {
+        TwoPages();
+        Put("pages/index.md", "# Home\n\n<div>\n<i data-logo=\"hero\"></i>\n</div>\n");
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains("<svg class=\"lispish-logo logo-hero\"", Read("index.html"));
+    }
+
     [Theory]
     [InlineData("index.md\n{nope: Learn}\nguide/a.md\n", "no icon named 'nope'")]
     [InlineData("index.md\n{learn}\nguide/a.md\n", "needs the form {icon: Title}")]
@@ -341,6 +352,7 @@ public sealed class SiteTests : IDisposable
     [Theory]
     [InlineData("<i data-icon=\"nope\"></i>", "no icon named 'nope'")]
     [InlineData("<i data-count=\"data\"></i>", "no section of nav.txt has the icon 'data'")]
+    [InlineData("<i data-logo=\"small\"></i>", "no logo named 'small'")]
     public void APlaceholderForWhatThereIsNot_IsRefused(string placeholder, string said)
     {
         TwoPages();
@@ -442,8 +454,7 @@ public sealed class SiteTests : IDisposable
         var page = Read("guide/a.html");
         var header = page[page.IndexOf("<header", StringComparison.Ordinal)..page.IndexOf("</header>", StringComparison.Ordinal)];
         Assert.DoesNotContain(" hidden>", header.Replace("aria-label=\"Search results\" hidden>", ""));
-        Assert.Contains("src=\"../logo.svg\" width=\"95\" height=\"30\"", header);
-        Assert.Contains("src=\"../logo-dark.svg\" width=\"95\" height=\"30\"", header);
+        Assert.Contains("viewBox=\"0 0 380 120\" width=\"95\" height=\"30\"", header);
         var after = page[(page.IndexOf("</header>", StringComparison.Ordinal) + "</header>".Length)..].TrimStart();
         Assert.StartsWith("<script>", after);
         Assert.Contains("dataset.mode", after[..after.IndexOf("</script>", StringComparison.Ordinal)]);

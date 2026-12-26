@@ -27,9 +27,6 @@ The quoted form is a list of three items: the symbol `+`, and the numbers 1 and 
 ;=> (1 2)
 ```
 
-The nearest thing in C# is an expression tree, `Expression<Func<...>>`, which holds code as objects. In Lisp the code is
-already a list, so you don't need separate types.
-
 ## Quoting names
 
 A quoted name is the **symbol** itself, not the value bound to it.

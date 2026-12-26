@@ -1,6 +1,7 @@
 # Lispish
 
 <div class="hero">
+<i data-logo="hero"></i>
 <p class="headline">Be sensible at work.<br>Be <em>Lispish</em> at home.</p>
 <p class="lede">An indulgent, Lisp-derived language on the .NET runtime, for the project that is yours alone. Macros, actors, error messages that teach, and every .NET library a call away.</p>
 <p class="cta"><a class="button" href="docs.html">Get started</a> <a class="button outline" href="repl.html">Try it in your browser</a></p>
@@ -37,17 +38,12 @@ these pages run in your browser, so change the code and watch the result change.
 
 ## Where to start
 
-If you're new to Lisp, read these in order. They assume you know C#.
+If you're new to Lisp, follow the [tutorial](learn.md). It gets Lispish running and teaches the basics by example.
 
-1. [S-expressions](s-expressions.md): how code is written.
-2. [Forms and evaluation](forms.md): how code runs.
-3. [Defining names](names.md) and [naming conventions](naming-conventions.md).
-4. [Functions](functions.md) and [quoting](quoting.md).
+If you know C#, start with [S-expressions for C# developers](csharp-s-expressions.md). There are also pages for
+[Clojure](clojure.md) and [Common Lisp](common-lisp.md) developers.
 
-[Getting started](getting-started.md) shows you how to run the examples and install Lispish.
-
-The [documentation home](docs.md) lists everything else by topic. If you know Clojure, start with
-[Lispish for Clojure developers](clojure.md). There is also a page [for Common Lisp developers](common-lisp.md).
+The [documentation home](docs.md) lists everything by topic.
 
 ## Coming from C#
 
