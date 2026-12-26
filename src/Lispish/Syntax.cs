@@ -29,6 +29,7 @@ internal sealed class Syntax
     {
         var syntax = new Syntax();
         Node? open = null;
+        var readers = SourceReaders.Of(text);
         var i = 0;
         void Add(Node node) => (open?.Children ?? syntax.Top).Add(node);
         while (i < text.Length)
@@ -38,7 +39,7 @@ internal sealed class Syntax
             if (char.IsWhiteSpace(c) || c is '\'' or '`' or ','
                 // The @ of ,@ and ~@ stays on the name after it, which is how a splice is told from another unquote.
                 || (c == '~' || c == '@' && (i == 0 || text[i - 1] is not (',' or '~')))
-                && SourceReading.At(text, i) == Readers.Lispish)
+                && readers.At(i) == Readers.Lispish)
             {
                 i++;
             }
