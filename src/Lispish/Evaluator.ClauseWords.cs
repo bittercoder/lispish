@@ -189,8 +189,10 @@ public sealed partial class Evaluator
                 var at = symbol.Position.Moved(written.Position.Line, written.Position.Column);
                 var kept = new List([.. written.Where(p => p is not Symbol { Name: "parameter" })]);
                 var isVector = SourceStore.TextFrom(at) is var (source, start) && source.Text[start] == '[';
-                return Corrected(diagnostic, at, isVector ? VectorValue.Of(written) : written,
-                    isVector ? VectorValue.Of(kept) : kept, Confidence.Likely, "Take out parameter");
+                return Corrected(diagnostic, at, AsWritten(written), AsWritten(kept), Confidence.Likely,
+                    "Take out parameter");
+
+                SExprBase AsWritten(List list) => isVector ? VectorValue.Of(list) : list;
             }
         };
 }

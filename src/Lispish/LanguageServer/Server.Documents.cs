@@ -122,10 +122,9 @@ internal sealed partial class Server
         if (d.Form.Contains("macro")) return written;
         var form = Syntax.Of(written).Top.FirstOrDefault();
         if (form is not { Children.Count: > 1 }) return d.Signature(text);
-        string Part(Node node) => written[node.Start..node.End];
         return TextDefinition.Of(written, form) is { } found
-            ? $"{Part(found.Name)} {Part(found.Parameters)}"
-            : Part(form.Children[1]);
+            ? $"{found.Name.TextIn(written)} {found.Parameters.TextIn(written)}"
+            : form.Children[1].TextIn(written);
     }
 
     private void PublishDiagnostics(string uri, JsonArray diagnostics) => Notify("textDocument/publishDiagnostics",

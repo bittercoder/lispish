@@ -23,10 +23,9 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
         if (Syntax.Of(form).Top.FirstOrDefault() is not { } node
             || TextDefinition.Of(form, node) is not { } found || found.Parameters.End <= newline)
             return null;
-        string Part(Node part) => form[part.Start..part.End];
-        var head = Part(node.Children[0]);
+        var head = node.Children[0].TextIn(form);
         return DefinitionHeads.IsDefn(Evaluator.Unprefixed(head))
-            ? $"({head} {Part(found.Name)} [{string.Join(' ', found.Parameters.Children.Select(Part))}]"
+            ? $"({head} {found.Name.TextIn(form)} [{string.Join(' ', found.Parameters.Children.Select(p => p.TextIn(form)))}]"
             : null;
     }
 }

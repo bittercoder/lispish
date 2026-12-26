@@ -154,15 +154,16 @@
 
 ;  A pattern that has been expanded, with its vector patterns written as vectors again, for an error to show.
 (defn %match-written [pattern]
-  (cond (some (fn [h] (equals h (%match-head pattern))) (list "%cons" "%empty")) (apply vector (%match-written-items pattern))
-        (and (list? pattern) (not (empty? pattern))) (apply list (map %match-written pattern))
-        :else pattern))
+  (let [head (%match-head pattern)]
+    (cond (or (equals head "%cons") (equals head "%empty")) (apply vector (%match-written-items pattern))
+          (and (list? pattern) (not (empty? pattern))) (apply list (map %match-written pattern))
+          :else pattern)))
 
 (defn %match-written-items [pattern]
-  (cond (equals (%match-head pattern) "%empty") '()
-        (equals (%match-head pattern) "%cons")
-        (cons (%match-written (second pattern)) (%match-written-items (nth 2 pattern)))
-        :else (list (symbol "&") (%match-written pattern))))
+  (let [head (%match-head pattern)]
+    (cond (equals head "%empty") '()
+          (equals head "%cons") (cons (%match-written (second pattern)) (%match-written-items (nth 2 pattern)))
+          :else (list (symbol "&") (%match-written pattern)))))
 
 ; The names that a pattern binds, as strings. It checks the pattern as far as can be before the types are looked for.
 (defn %match-names [pattern]
