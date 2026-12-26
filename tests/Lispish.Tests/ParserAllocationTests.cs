@@ -18,9 +18,17 @@ public class ParserAllocationTests
         // Warm up: JIT, static initialization and name interning must not count.
         for (var i = 0; i < 20; i++) parse(text);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < Iterations; i++) parse(text);
-        return GC.GetAllocatedBytesForCurrentThread() - before;
+        // The least of several measurements: in a busy process one can count more than the parser allocated, and what
+        // the parser does allocate is in every one.
+        var least = long.MaxValue;
+        for (var round = 0; round < 5; round++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < Iterations; i++) parse(text);
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        return least;
     }
 
     private static long PerParse(string text) => Measure(text, static t => Parser.Parse(t)) / Iterations;
