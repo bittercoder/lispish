@@ -320,6 +320,27 @@ public sealed class LibraryTests : IDisposable
         Assert.Contains("File of another package", run.Errors);
     }
 
+    [Theory]
+    [InlineData("(load {0})", "")]
+    [InlineData("(define-async (go) (await (System.Threading.Tasks.Task:Delay 1)) (load {0})) (await (go))", "")]
+    [InlineData("(defmacro m () `(load {0})) (m)", "")]
+    [InlineData("(defmacro m () `(load {0}))", "(m)")]
+    [InlineData("(defmacro m () `(require {0}))", "(m)")]
+    public void A_file_of_a_package_cannot_reach_a_file_on_disk(string form, string called)
+    {
+        var secret = Path.Combine(_folder.Path, "secret.lsp").Replace('\\', '/');
+        _folder.Write("secret.lsp", "(say \"read\")");
+        foreach (var path in new[] { secret, "../../../../.." + secret })
+        {
+            var written = string.Format(form, new StringValue(path).ToSyntax());
+            var run = Run(called == "" ? "(require acme.a)" : $"(require acme.a :refer (m)) {called}",
+                [Library("Reach" + path.Length, ("acme/a.lsp",
+                    $"(module acme.a (export {(called == "" ? "" : "m")})) {written}"))]);
+            Assert.Equal((1, ""), (run.Code, run.Output));
+            Assert.Contains("Path out of the package", run.Errors);
+        }
+    }
+
     [Fact]
     public void A_copy_of_a_package_is_made_again_whole_when_the_package_is_rebuilt()
     {

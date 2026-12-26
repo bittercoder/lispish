@@ -168,7 +168,7 @@ public sealed partial class Evaluator
 
     private static string FileArgument(string name, IReadOnlyList<SExprBase> args, SourcePosition at) =>
         args is [StringValue path]
-            ? FullPath(path.Value, FolderOf(at))
+            ? FullPath(path.Value, FolderOf(at), at)
             : args is [var other] ? throw NotA(0, name, "a path, as a string", other)
             : throw EvalException.Misused($"{name} expects ({name} \"path\")");
 
@@ -181,11 +181,25 @@ public sealed partial class Evaluator
 
     // A path written in a file, from the file's folder. A package's path is whole already, as one that a macro of a
     // package wrote is.
-    private static string FullPath(string path, string folder) =>
+    private static string FullPath(string path, string folder, SourcePosition at) =>
         PackagePath.Is(path) ? path
         : !PackagePath.Is(folder) ? Path.GetFullPath(path, folder)
-        // One that leads out of the package is left as it is, and is not found.
-        : PackagePath.Combine(folder, path) ?? path;
+        : PackagePath.Combine(folder, path) ?? throw OutOfPackage(path, folder, at);
+
+    // A library reads what is in its package, and nothing of the machine that it happens to run on.
+    private static EvalException OutOfPackage(string path, string folder, SourcePosition at)
+    {
+        var package = PackagePath.Split(folder).Id;
+        var reason = $"{path} leads out of the package {package}";
+        return new EvalException(reason, at)
+        {
+            Explain = where => new Diagnostic("Path out of the package")
+            {
+                Primary = new Label(where, reason),
+                Hint = $"Ask the author of {package} to embed the file, and to give its path inside the package."
+            }
+        };
+    }
 
     // A template's code is placed where its macro is called, so a path written in a template is made whole while the
     // file it was written in is still known.
@@ -198,7 +212,7 @@ public sealed partial class Evaluator
         && (Is(head, "require")
             || Is(head, "load") && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction { Name: "load" })
         && form[1] is StringValue path
-            && FullPath(path.Value, DirectoryOf(file)) is var whole && whole != path.Value
+            && FullPath(path.Value, DirectoryOf(file), form[1].Position) is var whole && whole != path.Value
             ? new List([head, new StringValue(whole) { Position = form[1].Position }, .. form.ToArray()[2..]])
             : form;
 
