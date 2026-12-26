@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
+
+Calls to .NET are faster. Programs behave as they did on 0.5.1, and there is nothing to change in your projects.
 
 ### Changed
 
