@@ -189,6 +189,7 @@ internal sealed class NativeShape(
     {
         Symbol symbol => symbol.Name == name ? 1 : 0,
         List list => list.Sum(item => Times(item, name)),
+        VectorValue vector => vector.Items.Sum(item => Times(item, name)),
         _ => 0
     };
 

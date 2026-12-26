@@ -40,7 +40,7 @@ internal static class Defining
         {
             var part = matcher.Next(item);
             if (part.Defined is { } defined) found.Add((item, defined));
-            else if (part.Parts is not null && item is List list)
+            else if (BindingList.Group(part, item) is { } list)
             {
                 var (inner, from) = PartMatcher.ForGroup(part);
                 Gather(list.Skip(from), inner, found);

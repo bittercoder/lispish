@@ -229,19 +229,21 @@ internal sealed partial class Server
     }
 
     // A name of a built-in module, whose text the reader cannot see, so it is told as the language's own names are.
-    private static (string Detail, string Markdown)? DescribeBuiltIn(FileInfo module, Definition definition, string name)
+    internal static (string Detail, string Markdown)? DescribeBuiltIn(FileInfo module, Definition definition, string name)
     {
         if (SourceReading.ReadSlice(new SourceText(null, module.Text), definition.Start, definition.End) is not [List { Count: > 2 } form]) return null;
         var macro = definition.Form == "defmacro";
         // (define (name parameter...) doc body...), (defn name doc [parameter...] body...) or
         // (defmacro name [parameter...] doc body...)
         var defn = DefinitionHeads.IsDefn(definition.Form);
-        var docAt = macro ? 3 : 2;
-        var doc = form.ElementAtOrDefault(docAt) is StringValue text ? text.Value : null;
+        var doc = defn ? DefnLayout.Doc(form)
+            : form.ElementAtOrDefault(macro ? 3 : 2) is StringValue text ? text.Value : null;
         var parameters = (macro ? BindingList.Items(form[2])
             : defn ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
             : (form[1] as List)?.Rest) ?? List.Empty;
-        var signature = $"({string.Join(' ', parameters.Select(SuggestedCode.Pattern).Prepend(name))})";
+        // A list among a macro's parameters takes an argument apart, and among a function's is a name with its default.
+        var written = parameters.Select(p => macro ? SuggestedCode.Pattern(p) : BindingList.Deep(p).ToSyntax());
+        var signature = $"({string.Join(' ', written.Prepend(name))})";
         return (signature, $"```lispish\n{signature}\n```\n{(macro ? "macro" : "function")} from {module.ModuleName}"
             + (doc is null ? "" : $"\n\n{doc}"));
     }

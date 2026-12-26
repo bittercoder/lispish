@@ -22,7 +22,7 @@ public sealed partial class Evaluator
     private static Func<SExprBase[], int, Clause?> ParametersAt(int at) => (_, i) => i == at ? ParameterList : null;
 
     private static Func<SExprBase[], bool> ListAt(int at, int least) =>
-        f => f.Length >= least && f[at] is List;
+        f => f.Length >= least && BindingList.Items(f[at]) is not null;
 
     private static readonly Clause Property =
         new(["name", "Name", "type", "Type"], f => f.Length >= 3 && f[1] is Symbol) { Declares = true };
@@ -57,7 +57,7 @@ public sealed partial class Evaluator
             { Item = MemberAt(2) },
         ["definterface"] = new(["name", "Name", "member"], f => f.Length >= 2 && f[1] is Symbol) { Item = MemberAt(2) },
         ["reify"] = new(["clause", "member"], _ => true) { Item = MemberAt(1) },
-        ["defgeneric"] = new(["name", "parameters", "doc"], f => f.Length is 3 or 4 && f[1] is Symbol && f[2] is List)
+        ["defgeneric"] = new(["name", "parameters", "doc"], f => f.Length is 3 or 4 && f[1] is Symbol && BindingList.Items(f[2]) is not null)
             { Item = ParametersAt(2) },
         ["defmethod"] = new(["name", "parameters", "body"], ListAt(2, 4)) { Item = ParametersAt(2) },
         ["defprotocol"] = new(["name"], f => f.Length >= 2 && f[1] is Symbol)
@@ -109,9 +109,15 @@ public sealed partial class Evaluator
             else result = items;
 
             return new List([.. result.Select((item, i) =>
-                item is List inner && clause.Item(result, i) is { } of ? Correct(inner, of) : item)]);
+                BindingList.Items(item) is { } inner && clause.Item(result, i) is { } of
+                    ? WrittenAs(item, Correct(inner, of))
+                    : item)]);
         }
     }
+
+    // A corrected list, in the brackets that it was written in.
+    private static SExprBase WrittenAs(SExprBase original, List corrected) =>
+        original is VectorValue ? VectorValue.Of(corrected) : corrected;
 
     // Whether a word is there to say what follows it, rather than being a name that was meant.
     private static bool IsLabel(string word, SExprBase[] items, int at, Clause clause, Environment env)

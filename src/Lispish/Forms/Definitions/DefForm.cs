@@ -64,6 +64,13 @@ internal sealed class DefForm() : WaitingForm("def")
                 {
                     Primary = new Label(default, "def names a value, and this is not a name")
                 };
+                // Without a body the function would be no better written with defn.
+                if (form.Count < 3)
+                {
+                    var shape = $"(defn {signature.First.ToSyntax()} [{string.Join(' ', signature.Rest.Select(SuggestedCode.Of))}] body...)";
+                    return diagnostic with { Hint = $"defn defines a function, as in {shape}." };
+                }
+
                 return Evaluator.Corrected(diagnostic, form.Position, form, written, Confidence.Certain,
                     "Write it with defn", "defn defines a function. Did you mean:");
             }

@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ shape-def-signature-without-body.lsp:1:6
+  │
+1 │ (def (f a))
+  │      ^^^^^ def names a value, and this is not a name
+
+defn defines a function, as in (defn f [a] body...).

@@ -31,7 +31,9 @@ public sealed partial class Evaluator
         var followed = new System.Collections.Generic.List<string>(); // the symbols that words were taken from before
         var bindings = Unprefixed(head.Name) is "let" or "using";
         var kept = Without(form, from: 1).Select((item, i) =>
-            bindings && i == 1 && item is List list ? new List([.. Without(list, from: 0)]) : item).ToArray();
+            bindings && i == 1 && BindingList.Items(item) is { } list
+                ? WrittenAs(item, new List([.. Without(list, from: 0)]))
+                : item).ToArray();
         // The form has to be left with parts it takes, and of the kinds it takes.
         if (named.Count == 0 || !(descriptor.Fits?.Invoke(kept) ?? descriptor.Takes(kept.Length - 1))) return null;
         // In a binding list, what follows a part's name is taken for a value, so it too may be what is unbound.
