@@ -1,11 +1,11 @@
 # Libraries in packages
 
 A *library* is a NuGet package that holds `.lsp` files. A [project](projects.md) lists the package and requires its
-modules. Releases after 0.4.0 can use libraries. To write one, see [Making a library](making-libraries.md).
+modules. Releases from 0.5.0 can use libraries. To write one, see [Making a library](making-libraries.md).
 
 ```lisp no-run
 (project greeter
-  (:lispish "0.4")
+  (:lispish "0.5")
   (:packages ("Acme.Strings" "1.0.0"))
   (:main "app.lsp"))
 ```

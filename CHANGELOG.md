@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+Lispish libraries can be NuGet packages: `lispish new library` makes one and `lispish pack` packs it. `lispish check`
+and the editor report more mistakes before a program runs.
+
+### Upgrading from 0.4
+
+A project that says `(:lispish "0.4")` doesn't run on 0.5. Install the 0.5.0 tools, run `lispish upgrade` in the
+project, then `lispish check` and `lispish test`. Change the image tags in your Dockerfiles from `:0.4` to `:0.5`;
+`lispish upgrade` lists them. See [Upgrading](https://bittercoder.github.io/lispish/upgrading.html).
+
+`lispish check` may report mistakes in a program that it passed before.
 
 ### Added
 

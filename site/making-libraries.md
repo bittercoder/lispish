@@ -1,7 +1,7 @@
 # Making a library
 
 A [library](libraries.md) is a NuGet package that holds Lispish modules. `lispish new` makes one that you can test and
-pack straight away. This needs the .NET SDK. Releases after 0.4.0 have these commands.
+pack straight away. This needs the .NET SDK. Releases from 0.5.0 have these commands.
 
 ```sh
 lispish new library acme.strings
@@ -82,7 +82,7 @@ Loading a package that has any other module is an error that says what to rename
 <ItemGroup>
   <EmbeddedResource Include="acme\**\*.lsp" WithCulture="false"
                     LogicalName="lispish/acme/%(RecursiveDir)%(Filename).lsp" />
-  <AssemblyMetadata Include="Lispish" Value="0.4" />
+  <AssemblyMetadata Include="Lispish" Value="0.5" />
 </ItemGroup>
 ```
 

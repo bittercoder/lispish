@@ -44,7 +44,7 @@ public class CheckAndEditorTests
         using var client = new TestClient();
         client.Initialize();
         client.Open("file:///project.lsp",
-            "(project todo\n  (:lispish \"0.4\")\n  (:packages (\"Humanizer.Core\" \"2.14.1\"))\n  (:main \"app.lsp\"))");
+            "(project todo\n  (:lispish \"0.5\")\n  (:packages (\"Humanizer.Core\" \"2.14.1\"))\n  (:main \"app.lsp\"))");
         var published = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray();
         Assert.Empty(published.Where(d => (int?)d!["severity"] <= 2).Select(d => (string?)d!["message"]));
     }
