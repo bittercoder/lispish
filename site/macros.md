@@ -56,6 +56,7 @@ expands the calls inside it.
 ## Rules for macros
 
 - Define a macro before the code that calls it runs.
+- A macro can [declare its shape](macro-shapes.md), so that wrong calls are reported and editors understand them.
 - You can't pass a macro to `map` or `apply`.
 - A local name hides a macro of the same name.
 

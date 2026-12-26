@@ -14,7 +14,7 @@ it. `dotimes`, `doseq` and `if-let` get their shape this way.
 
 Here `(name coll)` matches `(n (list 1 2 3))`. The [template](templates.md) puts both parts into a call to `map`.
 
-A call of the wrong shape is an error.
+A call of the wrong shape is an error. A [declared shape](macro-shapes.md) makes the error say which part is wrong.
 
 ```lisp
 (defmacro for-each ((name coll) & body)

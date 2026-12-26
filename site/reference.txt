@@ -7,7 +7,7 @@
 # A name that is on no chapter is an error, and so is one listed that does not exist or is on two chapters.
 [Special forms]
 kind: special-form
-guide: forms.md names.md quoting.md macros.md templates.md macro-arguments.md classes.md interfaces.md class-members.md exceptions.md modules.md async-dotnet.md
+guide: forms.md names.md quoting.md macros.md templates.md macro-arguments.md macro-shapes.md classes.md interfaces.md class-members.md exceptions.md modules.md async-dotnet.md
 see: macros.md defmacro macroexpand macroexpand-1 macroexpand-all gensym
 see: templates.md quasiquote unquote unquote-splicing
 see: quoting.md quote quasiquote unquote unquote-splicing

@@ -1,0 +1,90 @@
+# Declaring a macro's shape
+
+A *shape* says how a call of a [macro](macros.md) is written. With one, a mistake in a call is reported as it is for a
+built-in form, and the editor knows which parts are names, which are code and where the body starts.
+
+Write the shape in `declare`, first in the macro's body, after the doc string.
+
+```lisp
+(defmacro for-range ((name from to) & body)
+  "Evaluates the body with the name counting from one number up to another."
+  (declare (shape ((:name name) from to) & body
+                  (:example (for-range (i 0 3) (println i)))))
+  `(dotimes (,name (- ,to ,from))
+     (let (,name (+ ,name ,from)) ,@body)))
+
+(for-range (i 2 4) (println i))
+;out> 2
+;out> 3
+```
+
+A call that doesn't fit is an error before the macro runs. The error underlines the wrong part, and shows the shape and
+the example.
+
+```lisp
+(defmacro for-range ((name from to) & body)
+  (declare (shape ((:name name) from to) & body))
+  `(dotimes (,name (- ,to ,from)) ,@body))
+
+(for-range (i 2) (println i))
+;error> to is missing from (name from to)
+```
+
+A macro without a `declare` works as before.
+
+## Writing the parts
+
+A shape lists what comes after the macro's name, in order. A name on its own is an expression.
+
+| Part | What is written in the call |
+|---|---|
+| `test` | an expression |
+| `(:name x)` | a name that the macro binds, seen by the parts after it |
+| `(:names params)` | a name, or a list of names, that the macro binds |
+| `(:define x :function)` | a name that the macro defines. The kind can be `:value`, `:function`, `:macro`, `:record` or `:class` |
+| `(:outside x)` | an expression that doesn't see the names the call binds |
+| `(:data x)` | anything, which isn't read as code |
+| `(:type x)` | the name of a type |
+| `:in` or `'in` | that keyword or word, written as it is |
+| `(a b)` | a list made of these parts |
+| `(:each name value)` | one list with these parts over and over, such as `(a 1 b 2)` |
+| `(:clause else & body)` | a list that starts with `else`, written anywhere in the call |
+
+The markers work as they do among parameters. Parts after `&optional` may be left out. The part after `&` may be
+written any number of times. A repeating part named `body` is indented as a body. After `&key`, `step` is the option
+`:step` and the value written after it.
+
+```lisp
+(defmacro repeat-by (times & body &key label)
+  (declare (shape times &key label & body))
+  nil)
+
+(repeat-by 3 :lable "x" 1)
+;error> unknown option :lable
+```
+
+A shape only checks and describes a call. The macro's parameters still receive the arguments, so take options out of a
+`&` parameter yourself. The shape has to take a number of arguments that the parameters accept.
+
+## What uses the shape
+
+- Running the program checks each call when it's expanded, once.
+- `lispish check` and the editor check calls without running your program, including calls of macros that you
+  `require` with `:as` or `:refer`.
+- Completion offers the names that the call binds, and the words of its clauses.
+- Signature help and `doc` show the shape.
+- The editor's outline, go to definition and rename follow `(:name x)` and `(:define x)`.
+- The formatter indents the body.
+
+`when`, `unless`, `while`, `dotimes`, `doseq`, `doseq-chan`, `if-let` and `when-let` declare their shapes this way.
+
+## Limits
+
+- `lispish format` and the REPL's colouring read only the macros of the file or entry. The editor also reads the ones
+  you require.
+- A name that `(:define x)` makes in one file isn't listed for a third file that requires it.
+- A declaration is read from the code, so a macro that another macro writes has no shape in the editor.
+- Editor checks apply to names that the shape declares. A name that the macro binds without declaring it, such as `it`,
+  is reported as not defined.
+
+A form written in C# describes itself in the same way. See [native forms](native-forms.md).
