@@ -56,8 +56,8 @@ public sealed class DebugFrame
     private readonly SourcePosition _at;
 
     // The reader that code typed while stopped here is read by.
-    internal ILispReader Reader => SourceStore.TextFrom(_at) is var (source, offset)
-        ? SourceReading.At(source, offset)
+    internal ILispReader Reader => SourceStore.Find(_at) is { } text
+        ? Debugger.ReaderAt(text, _at)
         : Debugger.ReaderAt(Source, Line);
 
     /// <summary>The function's name, <c>&lt;lambda&gt;</c> if it has none, or <c>&lt;top-level&gt;</c>.</summary>
@@ -121,16 +121,20 @@ public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFra
 /// </summary>
 public sealed partial class Debugger : IDisposable
 {
-    // The reader in force at a line of a file, or the Lispish one where there is no such file.
+    // The reader in force at a position of a source, or the Lispish one where the source has no such position.
+    internal static ILispReader ReaderAt(SourceText text, SourcePosition at) =>
+        Fix.OffsetOf(text.Text, at) is { } offset ? SourceReading.At(text, offset) : Readers.Lispish;
+
+    // The same for a line of a file, as the program loaded it. A breakpoint may be set before the program has, when the
+    // file is all there is to go by.
     internal static ILispReader ReaderAt(string? source, int line)
     {
+        if (source is null) return Readers.Lispish;
         try
         {
-            if (source is null || !File.Exists(source)) return Readers.Lispish;
-            var text = File.ReadAllText(source);
-            var offset = 0;
-            for (var i = 1; i < line && text.IndexOf('\n', offset) is var end and >= 0; i++) offset = end + 1;
-            return SourceReading.At(text, offset);
+            var text = SourcePosition.Loaded(source)
+                ?? (File.Exists(source) ? new SourceText(source, File.ReadAllText(source)) : null);
+            return text is null ? Readers.Lispish : ReaderAt(text, new SourcePosition(line, 1));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -88,7 +88,8 @@ internal static class Formatting
         {
             const string marker = "lispish-cursor-marker";
             // A map needs a value for the key that the placeholder is where a key goes.
-            var formatted = WithPlaceholder(marker) ?? WithPlaceholder(marker + " nil");
+            var formatted = WithPlaceholder(marker)
+                ?? (syntax.Around(offset)?.Kind == NodeKind.Braces ? WithPlaceholder(marker + " nil") : null);
             if (formatted is null) return [];
 
             // The form up to the cursor, a placeholder, the rest of the form, and brackets for what is left open.
@@ -96,7 +97,7 @@ internal static class Formatting
             {
                 var after = text[offset..form.End];
                 var snippet = text[form.Start..offset] + placeholder
-                    + (after.Length > 0 && !char.IsWhiteSpace(after[0]) && after[0] is not (')' or ']' or '}') ? " " : "") + after;
+                    + (after.Length > 0 && !char.IsWhiteSpace(after[0]) && !BracketPairs.IsCloser(after[0]) ? " " : "") + after;
                 if (!form.Closed) snippet += Closers(Syntax.Of(snippet));
                 try
                 {
@@ -127,7 +128,7 @@ internal static class Formatting
 
     /// <summary>The edit that formats a top-level form whose closing bracket was just typed at the offset, else none.</summary>
     public static JsonArray ClosingEdits(string text, int offset, FormRegistry forms) =>
-        offset > 0 && text[offset - 1] is ')' or ']' or '}' && Syntax.Of(text).Top.Any(n => n.IsContainer && n.Closed && n.End == offset)
+        offset > 0 && BracketPairs.IsCloser(text[offset - 1]) && Syntax.Of(text).Top.Any(n => n.IsContainer && n.Closed && n.End == offset)
             ? RangeEdits(text, offset - 1, offset - 1, forms)
             : [];
 
@@ -140,7 +141,7 @@ internal static class Formatting
     {
         var closers = "";
         for (var level = syntax.Top; level.LastOrDefault(n => n.IsContainer) is { Closed: false } open; level = open.Children)
-            closers = (open.Kind switch { NodeKind.List => ")", NodeKind.Vector => "]", _ => "}" }) + closers;
+            closers = BracketPairs.CloserOf(open.Kind) + closers;
         return closers;
     }
 

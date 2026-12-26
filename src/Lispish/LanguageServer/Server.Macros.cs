@@ -99,7 +99,7 @@ internal sealed partial class Server
     {
         foreach (var node in nodes.Where(n => n.IsContainer))
         {
-            if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }) found[head.Start] = node;
+            if (node is { Head: { } head }) found[head.Start] = node;
             if (!topOnly) CollectCalls(node.Children, found);
         }
     }
@@ -121,9 +121,10 @@ internal sealed partial class Server
         // What it declares of its shape is not part of what it makes.
         var children = form.Children.Where((c, i) => i < 3 || !MacroShape.IsShapeDeclaration(text, c)).ToList();
         if (children.Count != 4 || children[2] is not { IsSequence: true } parameters
-            || children[3] is not { Kind: NodeKind.List } body || body.Start == 0 || text[body.Start - 1] != '`'
-            || body.Start >= 2 && text[body.Start - 2] is '\'' or '`' or ',' or '~' or '@')
+            || children[3] is not { Kind: NodeKind.List } body)
             return null;
+        var readers = SourceReaders.Of(text);
+        if (readers.PrefixBefore(body.Start) is not "`" || !readers.PrefixBefore(body.Start - 1).IsEmpty) return null;
 
         var names = new List<string>();
         string? rest = null;
@@ -153,17 +154,17 @@ internal sealed partial class Server
 
     private static Unquote UnquoteOf(string text, Node node)
     {
-        var before = node.Start > 0 ? text[node.Start - 1] : ' ';
-        if (node.Kind == NodeKind.Atom && text[node.Start] == '@' && before is ',' or '~') return Unquote.Splice;
-        return before is ',' or '~' ? Unquote.Value : Unquote.None;
+        var readers = SourceReaders.Of(text);
+        if (node.Kind == NodeKind.Atom && text[node.Start] == '@' && readers.PrefixBefore(node.Start + 1) is ",@" or "~@")
+            return Unquote.Splice;
+        return readers.PrefixBefore(node.Start) is "," or "~" ? Unquote.Value : Unquote.None;
     }
 
     private static bool Plain(string text, List<Node> nodes, List<string> names, string? rest)
     {
         foreach (var node in nodes)
         {
-            var before = node.Start > 0 ? text[node.Start - 1] : ' ';
-            if (before is '\'' or '`') return false;
+            if (SourceReaders.Of(text).PrefixBefore(node.Start) is "'" or "`") return false;
             switch (UnquoteOf(text, node))
             {
                 case Unquote.Value:
@@ -188,7 +189,8 @@ internal sealed partial class Server
         var arguments = call.Children.Skip(1).ToList();
         if (arguments.Count < template.Parameters.Count || template.Rest is null && arguments.Count != template.Parameters.Count) return false;
         if (HasSplice(text, call)) return false;
-        return arguments.All(a => a.Start == 0 || text[a.Start - 1] is not ('\'' or '`' or ',' or '~' or '@' or '#'));
+        var readers = SourceReaders.Of(text);
+        return arguments.All(a => readers.PrefixBefore(a.Start).IsEmpty && (a.Start == 0 || text[a.Start - 1] != '#'));
     }
 
     // Writes the template with each unquoted parameter replaced by the text of its argument.
@@ -234,7 +236,7 @@ internal sealed partial class Server
                 Visit(n.Children[i]);
             }
 
-            Template(n.Kind switch { NodeKind.List => ")", NodeKind.Vector => "]", _ => "}" });
+            Template(BracketPairs.CloserOf(n.Kind).ToString());
         }
 
         Visit(node);

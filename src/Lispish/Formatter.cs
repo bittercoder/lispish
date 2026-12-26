@@ -26,9 +26,9 @@ public static class Formatter
             throw;
         }
 
-        if (!CanFormat(text, start)) return text;
+        var readers = SourceReaders.Of(text, start);
+        if (!readers.Capabilities.HasFlag(ReaderCapabilities.Formatting)) return text;
 
-        var readers = start is null || start == Readers.Lispish ? SourceReaders.Of(text) : new SourceReaders(text, start);
         var nodes = SyntaxNode.Read(text, readers);
         var writer = new Writer(FormStyles.Of(nodes, forms, text), width ?? int.MaxValue);
         writer.WriteAll(nodes);
@@ -38,8 +38,7 @@ public static class Formatter
 
     /// <summary>Whether all of a text is read by readers that the formatter can lay out.</summary>
     internal static bool CanFormat(string text, ILispReader? start = null) =>
-        (start is null ? SourceReading.CapabilitiesOf(text) : new SourceReaders(text, start).Capabilities)
-        .HasFlag(ReaderCapabilities.Formatting);
+        SourceReaders.Of(text, start).Capabilities.HasFlag(ReaderCapabilities.Formatting);
 
     private sealed class Writer(FormStyles styles, int width)
     {

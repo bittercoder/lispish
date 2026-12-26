@@ -573,7 +573,7 @@ public static partial class Parser
         {
             var (line, column) = (_line, _column);
             var position = Pos(line, column);
-            var end = Scanning.EndOfName(_text, _pos, _pos, Delimiters);
+            var end = Scanning.EndOfName(_text, _pos, _pos, Scanning.Delimiters);
 
             var token = _text[_pos..end];
             SkipTo(end);
@@ -730,9 +730,7 @@ public static partial class Parser
             _ => -1
         };
 
-        private static readonly SearchValues<char> Delimiters = SearchValues.Create("()[]{}\";'`,");
-
-        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || Delimiters.Contains(c);
+        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || Scanning.Delimiters.Contains(c);
 
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;

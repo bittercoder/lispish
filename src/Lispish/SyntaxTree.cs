@@ -1,5 +1,3 @@
-using System.Buffers;
-
 namespace Lispish;
 
 /// <summary>
@@ -27,9 +25,7 @@ internal sealed class SyntaxNode
     /// <summary>A list written with ( ), which may be a call, rather than a vector, map or set.</summary>
     public bool IsParenthesised => Type == Kind.List && Text == "(";
 
-    public string Closer => Text switch { "(" => ")", "[" => "]", _ => "}" };
-
-    private static readonly SearchValues<char> Delimiters = SearchValues.Create("()[]{}\";'`,");
+    public string Closer => BracketPairs.CloserText(Text[^1]);
 
     public static List<SyntaxNode> Read(string text, SourceReaders readers)
     {
@@ -51,25 +47,25 @@ internal sealed class SyntaxNode
         start = position;
         var opener = text.AsSpan(position) switch
         {
-            ['(' or '[' or '{', ..] => 1,
-            ['#', '{', ..] => 2,
-            _ => 0
+            ['#', '{', ..] => "#{",
+            [var bracket, ..] when BracketPairs.IsOpener(bracket) => BracketPairs.OpenerText(bracket),
+            _ => null
         };
-        if (opener > 0)
+        if (opener is not null)
         {
-            position += opener;
-            var list = new SyntaxNode { Type = Kind.List, Text = text[start..position], Breaks = breaks, Gap = gap };
+            position += opener.Length;
+            var list = new SyntaxNode { Type = Kind.List, Text = opener, Breaks = breaks, Gap = gap };
             while (ReadNode(text, readers, ref position) is { } item) list.Children.Add(item);
             return list;
         }
 
-        if (text[position] is ')' or ']' or '}')
+        if (BracketPairs.IsCloser(text[position]))
         {
             position++;
             return null;
         }
 
-        if (PrefixLength(text.AsSpan(position), readers.At(position)) is var length and > 0)
+        if (PrefixLength(text, position, readers.At(position)) is var length and > 0)
         {
             position += length;
             var prefix = new SyntaxNode { Type = Kind.Prefix, Text = text[start..position], Breaks = breaks, Gap = gap };
@@ -102,7 +98,7 @@ internal sealed class SyntaxNode
             default:
                 // A character may be of a delimiter, as \( is, so step over that first.
                 if (Scanning.CharacterPrefix(text.AsSpan(position)) is var character and > 0) position += character + 1;
-                position = Scanning.EndOfName(text, start, position, Delimiters);
+                position = Scanning.EndOfName(text, start, position, Scanning.Delimiters);
                 break;
         }
 
@@ -110,14 +106,11 @@ internal sealed class SyntaxNode
     }
 
     // #'f reads as f, #(1 2) is a vector and #C(1 2) a complex number.
-    private static int PrefixLength(ReadOnlySpan<char> text, ILispReader reader) => text switch
+    private static int PrefixLength(string text, int position, ILispReader reader) => text.AsSpan(position) switch
     {
         ['#', '\'', ..] => 2,
         ['#', '(', ..] => 1,
         ['#', 'C' or 'c', '(', ..] => 2,
-        [',', '@', ..] => 2,
-        ['~', '@', ..] when reader.IsPrefix('~') => 2,
-        [var c, ..] when reader.IsPrefix(c) => 1,
-        _ => 0
+        _ => reader.PrefixLength(text, position)
     };
 }

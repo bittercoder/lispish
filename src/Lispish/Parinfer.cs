@@ -79,14 +79,12 @@ public static class Parinfer
         return (kinds, unfinished);
     }
 
-    private static char CloserOf(char opener) => opener switch { '(' => ')', '[' => ']', _ => '}' };
-
     // Where an opening bracket's form starts (a # before it belongs to it), and how far in the lines of its body go.
     private static Bracket Opening(string text, Kind[] kinds, int i, int lineStart, int col)
     {
         var hash = i > lineStart && text[i - 1] == '#' && kinds[i - 1] == Kind.Code;
         var form = col - (hash ? 1 : 0);
-        return new Bracket(CloserOf(text[i]), form, text[i] == '[' || text[i] == '{' && !hash ? 1 : 2);
+        return new Bracket(BracketPairs.CloserOf(text[i]), form, text[i] == '[' || text[i] == '{' && !hash ? 1 : 2);
     }
 
     /// <summary>The brackets that are open at the cursor, outermost first.</summary>
@@ -101,8 +99,8 @@ public static class Parinfer
             var c = text[i];
             if (c == '\n') lineStart = i + 1;
             else if (kinds[i] != Kind.Code) continue;
-            else if (c is '(' or '[' or '{') stack.Add(Opening(text, kinds, i, lineStart, i - lineStart));
-            else if (c is ')' or ']' or '}' && stack.Count > 0 && stack[^1].Close == c) stack.RemoveAt(stack.Count - 1);
+            else if (BracketPairs.IsOpener(c)) stack.Add(Opening(text, kinds, i, lineStart, i - lineStart));
+            else if (BracketPairs.IsCloser(c) && stack.Count > 0 && stack[^1].Close == c) stack.RemoveAt(stack.Count - 1);
         }
 
         return stack;

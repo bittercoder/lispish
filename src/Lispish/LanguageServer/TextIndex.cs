@@ -47,10 +47,9 @@ internal sealed class TextIndex
     /// <summary>The name or other token around an offset, or null if it is in a comment or a string or on no token.</summary>
     public (int Start, int End)? TokenAt(int offset)
     {
-        var (start, end) = (offset, offset);
-        while (start > 0 && !Highlighter.EndsName(_text, start - 1)) start--;
+        var end = offset;
         while (end < _text.Length && !Highlighter.EndsName(_text, end)) end++;
-        start = SourceReaders.Of(_text).SkipPrefixes(start, end);
+        var start = SourceReaders.Of(_text).NameStart(offset, end);
         if (start == end) return null;
         var style = Highlighter.Classify(_text)[start];
         return style is Style.Comment or Style.Text ? null : (start, end);
@@ -59,9 +58,7 @@ internal sealed class TextIndex
     /// <summary>Where the name being typed at an offset begins, or null if it is in a comment or string, or is not a name.</summary>
     public int? NameStart(int offset)
     {
-        var start = offset;
-        while (start > 0 && !Highlighter.EndsName(_text, start - 1)) start--;
-        start = SourceReaders.Of(_text).SkipPrefixes(start, offset);
+        var start = SourceReaders.Of(_text).NameStart(offset);
         if (start == offset || _text[start] is ':' or '#' || char.IsAsciiDigit(_text[start])) return null;
         return Highlighter.Classify(_text[..offset])[offset - 1] is Style.Comment or Style.Text ? null : start;
     }

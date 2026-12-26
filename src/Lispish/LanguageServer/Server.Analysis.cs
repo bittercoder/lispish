@@ -50,7 +50,7 @@ internal sealed partial class Server
     {
         foreach (var node in nodes.Where(n => n.IsContainer))
         {
-            if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] } && Word(text, head) is var word && wanted(word))
+            if (node is { Head: { } head } && Word(text, head) is var word && wanted(word))
             {
                 if (DefinitionHeads.IsLambda(word))
                 {
@@ -256,7 +256,7 @@ internal sealed partial class Server
     // The parameters of an async function written here, and what it runs.
     private static (HashSet<string> Parameters, IEnumerable<Node> Body)? AsyncBody(string text, Node node)
     {
-        if (node is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }) return null;
+        if (node is not { Head: { } head }) return null;
         var word = text[head.Start..head.End];
         if (!DefinitionHeads.IsAsync(word)) return null;
         var (parameters, skip) = DefinitionHeads.IsLambda(word) ? (TextDefinition.FunctionParameters(text, node), 0)
@@ -277,7 +277,7 @@ internal sealed partial class Server
         {
             foreach (var node in nodes.Where(n => n.IsContainer))
             {
-                if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }
+                if (node is { Head: { } head }
                     && text[head.Start..head.End] is var word && DefinitionHeads.IsAsync(word) && !DefinitionHeads.IsLambda(word)
                     && TextDefinition.Of(text, node) is { Name: var name })
                     asyncNames.Add(text[name.Start..name.End]);
@@ -294,7 +294,7 @@ internal sealed partial class Server
                 {
                     foreach (var statement in body)
                     {
-                        if (statement is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } callee, ..] }
+                        if (statement is { Head: { } callee }
                             && text[callee.Start..callee.End] is var called && asyncNames.Contains(called) && !names.Contains(called))
                             add(new TextRange(statement.Start, statement.End),
                                 $"'{called}' gives a task that is not awaited: use await, or keep the task", Warning, "unawaited-task");
@@ -326,7 +326,7 @@ internal sealed partial class Server
         {
             foreach (var node in nodes.Where(n => n.IsContainer))
             {
-                if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] })
+                if (node is { Head: { } head })
                 {
                     var word = Word(text, head);
                     if (opaque(word))
@@ -513,7 +513,7 @@ internal sealed partial class Server
         {
             foreach (var node in nodes.Where(n => n.IsContainer))
             {
-                var head = node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } h, ..] } ? h : null;
+                var head = node is { Head: { } h } ? h : null;
                 if (opaque.Around(new TextRange(node.Start, node.End)) is { } span)
                 {
                     if (span.Start == node.Start && opaque.IsForm(span) && head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))

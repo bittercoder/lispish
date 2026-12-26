@@ -17,9 +17,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
         var syntax = Syntax.Of(text);
         if (syntax.InsideCommentOrString(cursor)) return null;
-        var typing = cursor;
-        while (typing > 0 && !Highlighter.EndsName(text, typing - 1)) typing--;
-        typing = SourceReaders.Of(text).SkipPrefixes(typing, cursor);
+        var typing = SourceReaders.Of(text).NameStart(cursor);
         var forms = evaluator.EditingForms;
         var locals = CompletionScope.Locals(text, syntax, cursor, typing, forms).Select(l => l.Name).ToHashSet();
 

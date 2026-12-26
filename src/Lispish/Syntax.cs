@@ -17,6 +17,9 @@ internal sealed class Node(NodeKind kind, int start, Node? parent)
     public bool IsSequence => Kind is NodeKind.List or NodeKind.Vector;
 
     public bool IsContainer => Kind is NodeKind.List or NodeKind.Vector or NodeKind.Braces;
+
+    /// <summary>The atom that a list written with ( ) starts with, which is usually what it calls, else null.</summary>
+    public Node? Head => Kind == NodeKind.List && Children is [{ Kind: NodeKind.Atom } head, ..] ? head : null;
 }
 
 /// <summary>A comment, as a line comment (<c>;</c>) or a block comment.</summary>
@@ -42,11 +45,20 @@ internal sealed class Syntax
         {
             var c = text[i];
             var start = i;
-            if (char.IsWhiteSpace(c) || c is '\'' or '`' or ','
-                // The @ of ,@ and ~@ stays on the name after it, which is how a splice is told from another unquote.
-                || c is '~' or '@' && readers.At(i).IsPrefix(c) && !(c == '@' && i > 0 && text[i - 1] is ',' or '~'))
+            if (char.IsWhiteSpace(c))
             {
                 i++;
+            }
+            else if (readers.At(i).PrefixLength(text, i) is var written and > 0)
+            {
+                i++;
+                // The @ of ,@ and ~@ stays on the name after it, which is how a splice is told from another unquote.
+                if (written == 2)
+                {
+                    var name = i;
+                    while (i < text.Length && !Highlighter.EndsName(text, i)) i++;
+                    Add(new Node(NodeKind.Atom, name, open) { End = i });
+                }
             }
             else if (c == ';')
             {
@@ -58,15 +70,14 @@ internal sealed class Syntax
                 i = Scanning.EndOfBlockComment(text, i);
                 syntax.Comments.Add(new Comment(start, i, true));
             }
-            else if (c is '(' or '[' or '{')
+            else if (BracketPairs.IsOpener(c))
             {
-                var kind = c switch { '(' => NodeKind.List, '[' => NodeKind.Vector, _ => NodeKind.Braces };
-                var node = new Node(kind, i, open) { Closed = false, End = text.Length };
+                var node = new Node(BracketPairs.KindOf(c), i, open) { Closed = false, End = text.Length };
                 Add(node);
                 open = node;
                 i++;
             }
-            else if (c is ')' or ']' or '}')
+            else if (BracketPairs.IsCloser(c))
             {
                 if (open is not null)
                 {

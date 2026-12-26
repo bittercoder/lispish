@@ -51,12 +51,12 @@ internal static class Defining
     /// <summary>The same, for a form of text that may not parse. Each name is an atom.</summary>
     public static IReadOnlyList<(Node Name, DefinitionKind Kind)> In(string text, Node form, FormsInText forms)
     {
-        if (form is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, var second, ..] }) return [];
+        if (form is not { Head: { } head, Children: [_, var second, ..] }) return [];
         string Word(Node node) => text[node.Start..node.End];
         if (Evaluator.Unprefixed(Word(head)) == "import")
             return [.. TypeAliases.In(text, form).Select(a => (a.Name, DefinitionKind.TypeAlias))];
         var makesFunction = second.Kind == NodeKind.List
-            || form.Children is [_, _, { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } lambda, ..] }, ..]
+            || form.Children is [_, _, { Head: { } lambda }, ..]
             && IsLambda(Word(lambda));
         if (ByHead(Evaluator.Unprefixed(Word(head)), makesFunction) is { } kind)
         {

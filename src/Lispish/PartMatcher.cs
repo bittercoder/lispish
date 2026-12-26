@@ -59,7 +59,7 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
     /// <summary>The same, for an item of text that may not parse.</summary>
     public FormPart NextOf(string text, Node item) => Next(
         item.Kind == NodeKind.Atom && text[item.Start] == ':' ? text[item.Start..item.End] : null,
-        item is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } first, ..] } ? text[first.Start..first.End] : null,
+        item is { Head: { } first } ? text[first.Start..first.End] : null,
         item.Kind == NodeKind.String);
 
     /// <summary>

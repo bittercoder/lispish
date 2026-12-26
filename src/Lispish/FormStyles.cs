@@ -166,7 +166,7 @@ internal sealed class FormStyles
     {
         // A map breaks between one entry and the next; a set or a vector anywhere.
         if (list.Text == "{" && context != Context.Quoted) return new FormStyle(null, null, Context.Pairs);
-        var first = list.Text is "(" ? list.Children.FirstOrDefault(IsCode) : null;
+        var first = list.IsParenthesised ? list.Children.FirstOrDefault(IsCode) : null;
         var head = first is { Type: SyntaxNode.Kind.Atom } && IsName(first.Text) ? first.Text : null;
         // A list in which the same parts are written over and over breaks between one time round and the next.
         if (context != Context.Quoted && part is { StartsAgain: true, Repeats: false, Parts: { Count: > 1 } each }

@@ -17,7 +17,7 @@ internal sealed partial class Server
             foreach (var node in nodes.Where(n => n.IsContainer))
             {
                 if (opaque.Holds(new TextRange(node.Start, node.End)) || IsQuoted(text, node)) continue;
-                var head = node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } h, ..] } ? h : null;
+                var head = node is { Head: { } h } ? h : null;
                 var name = head is null ? null : text[head.Start..head.End];
                 if (name is not null && (parentHead is null || !ClauseHeads.Contains(parentHead)) && !HasSplice(text, node)
                     && MemberCallOf(file, text, node, name, syntaxOf) is { } call)

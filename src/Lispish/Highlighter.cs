@@ -29,7 +29,7 @@ public static class Highlighter
         FormsInText? seen = null;
         var styles = new Style[text.Length];
         if (!(entry?.Capabilities ?? SourceReading.CapabilitiesOf(text)).HasFlag(ReaderCapabilities.Highlighting)) return styles;
-        var readers = entry is null || entry == Readers.Lispish ? SourceReaders.Of(text) : new SourceReaders(text, entry);
+        var readers = SourceReaders.Of(text, entry);
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
         var namesNext = false; // whether a list coming next holds names being bound, rather than being a call
@@ -85,10 +85,10 @@ public static class Highlighter
                 Array.Fill(styles, Style.Text, start, i - start);
                 atHead = namesNext = false;
             }
-            else if (readers.At(i).IsPrefix(c))
+            else if (readers.At(i).PrefixLength(text, i) is var written and > 0)
             {
                 atHead = namesNext = false;
-                i++;
+                i += written;
             }
             else
             {
@@ -133,9 +133,12 @@ public static class Highlighter
     /// <summary>The text with colour codes, starting at <paramref name="from"/> but coloured as part of the whole.</summary>
     public static string Render(string text, int from = 0) => Render(text, from, Evaluator.CoreForms);
 
-    internal static string Render(string text, int from, FormRegistry forms, ILispReader? entry = null)
+    internal static string Render(string text, int from, FormRegistry forms, ILispReader? entry = null) =>
+        Render(text, from, Classify(text, names: false, forms, entry));
+
+    /// <summary>The same, with the styles of the text already worked out, for one that renders it in pieces.</summary>
+    internal static string Render(string text, int from, Style[] styles)
     {
-        var styles = Classify(text, names: false, forms, entry);
         var result = new StringBuilder();
         var current = Style.Plain;
         for (var i = from; i < text.Length; i++)
@@ -182,7 +185,7 @@ public static class Highlighter
         IsDelimiter(text[i]) && !TypeNames.IsGenericComma(text, i) && !IsInArraySuffix(text, i);
 
     private static bool IsDelimiter(char c) =>
-        char.IsWhiteSpace(c) || c is '(' or ')' or '[' or ']' or '{' or '}' or '"' or ';' or '\'' or '`' or ',';
+        char.IsWhiteSpace(c) || Scanning.Delimiters.Contains(c);
 
     // The [ , or ] of a [] or [,] that follows a name, as in System.Byte[].
     private static bool IsInArraySuffix(string text, int i)

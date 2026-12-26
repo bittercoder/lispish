@@ -59,7 +59,7 @@ internal static class FormHelp
     /// <summary>The member form that a list is, if it is written in a class body.</summary>
     public static Member? MemberForm(string text, Node form)
     {
-        if (form.Parent is not { } body || form is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }) return null;
+        if (form.Parent is not { } body || form is not { Head: { } head }) return null;
         var word = text[head.Start..head.End];
         return MembersOf(text, body).FirstOrDefault(m => m.Head == word);
     }

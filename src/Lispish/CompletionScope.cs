@@ -10,13 +10,8 @@ internal static class CompletionScope
     public static List<Node> Around(Syntax syntax, int cursor)
     {
         var chain = new List<Node>();
-        var level = syntax.Top;
-        while (level.FirstOrDefault(n => n.IsContainer && n.Start < cursor && (cursor < n.End || !n.Closed && cursor <= n.End)) is { } list)
-        {
-            chain.Add(list);
-            level = list.Children;
-        }
-
+        for (var list = syntax.Around(cursor); list is not null; list = list.Parent) chain.Add(list);
+        chain.Reverse();
         return chain;
     }
 
@@ -147,7 +142,7 @@ internal static class CompletionScope
 
             // The members of a class, an interface or an object, and the methods that a protocol is extended with.
             var parent = depth > 0 ? chain[depth - 1] : null;
-            var parentHead = parent is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } ph, ..] } ? Word(ph) : null;
+            var parentHead = parent is { Head: { } ph } ? Word(ph) : null;
             if (FormHelp.MemberForm(text, form)?.Head is { } member)
             {
                 if (member is "method" or "static") Parameters(at(2), "parameter");

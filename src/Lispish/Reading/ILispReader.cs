@@ -43,8 +43,11 @@ internal interface ILispReader
     /// <summary>Where the expression that starts at an index ends, or null if there is none to read there.</summary>
     int? EndOfExpression(string text, int start);
 
-    /// <summary>Whether a character at the start of a token is a prefix of the form that follows it.</summary>
-    bool IsPrefix(char c) => c is '\'' or '`' or ',';
+    /// <summary>
+    /// How long the prefix of a form is that starts at an offset, where a token may start, as 1 for ' and 2 for ,@. It is
+    /// 0 where none is written.
+    /// </summary>
+    int PrefixLength(string text, int offset) => Scanning.PrefixLength(text.AsSpan(offset), tildeAndAt: false);
 
     /// <summary>
     /// The prefix or bracket that the form at an offset was written with, where that may be one of several ways to

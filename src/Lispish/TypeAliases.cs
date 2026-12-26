@@ -22,12 +22,12 @@ internal static class TypeAliases
     public static IEnumerable<(Node Name, string Type)> In(string text, Node form)
     {
         string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
-        if (form is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] } || Word(head) != "import")
+        if (form is not { Head: { } head } || Word(head) != "import")
             yield break;
         if (form.Children is [_, { Kind: NodeKind.Atom } type, { Kind: NodeKind.Atom } key, { Kind: NodeKind.Atom } alias]
             && Word(key) == ":as")
             yield return (alias, Word(type));
-        else if (form.Children is [_, { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } space, ..] } group])
+        else if (form.Children is [_, { Head: { } space } group])
             foreach (var name in group.Children.Skip(1).Where(c => c.Kind == NodeKind.Atom))
                 yield return (name, $"{Word(space)}.{Word(name)}");
     }
