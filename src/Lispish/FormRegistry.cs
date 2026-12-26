@@ -31,9 +31,10 @@ internal sealed class FormRegistry
         for (var i = 0; i < ids.Length; i++) _byId[ids[i]] = written[i].Value;
     }
 
-    private FormRegistry(FormRegistry forms, Func<string, Evaluator.SpecialForm?> macros)
+    private FormRegistry(
+        FormRegistry forms, Func<string, Evaluator.SpecialForm?> macros, Func<string, bool> taken)
     {
-        (_byId, Names, Macros) = (forms._byId, forms.Names, macros);
+        (_byId, Names, Macros, Taken) = (forms._byId, forms.Names, macros, taken);
     }
 
     /// <summary>
@@ -42,8 +43,15 @@ internal sealed class FormRegistry
     /// </summary>
     public Func<string, Evaluator.SpecialForm?>? Macros { get; }
 
+    /// <summary>
+    /// Whether a name means a definition from outside the text, such as a required one, so that it is not the library's
+    /// macro of that name, whether or not it declares a shape.
+    /// </summary>
+    public Func<string, bool>? Taken { get; }
+
     /// <summary>These forms, with what editing help knows of the macros there are.</summary>
-    public FormRegistry WithMacros(Func<string, Evaluator.SpecialForm?> macros) => new(this, macros);
+    public FormRegistry WithMacros(Func<string, Evaluator.SpecialForm?> macros, Func<string, bool> taken) =>
+        new(this, macros, taken);
 
     /// <summary>The number of a name that some registry has a form for, or 0.</summary>
     public static int IdOf(string name) => Ids.GetValueOrDefault(name);

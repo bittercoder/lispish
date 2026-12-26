@@ -26,13 +26,18 @@ internal sealed partial class Server
             var head = list.Children[0];
             if (offset <= head.End) continue; // on the name itself: the call is the one around it
             var name = text[head.Start..head.End];
+            // A name that a local has taken is the local's, whatever is known by it elsewhere.
+            var local = CompletionScope.Locals(text, syntax, offset, head.Start, FormsFor(uri)).Any(l => l.Name == name);
             // A macro that declares its shape is written as that says, whatever its parameters are.
-            var shaped = FormsInText.Of(text, FormsFor(uri), syntax).Find(name) is { FromMacro: true } found0 ? found0 : null;
+            var shaped = !local && FormsInText.Of(text, FormsFor(uri), syntax).Find(name) is { FromMacro: true } macro
+                ? macro
+                : null;
             var written = shaped is not null
                 ? [.. FormHelp.Alternatives(MacroShape.Named(shaped, name).Signature).Select(FormHelp.Parse)]
                 : ParametersOf(uri, text, head, name) is { } found
                 ? [(found.Name, found.Parameters)]
-                : FormSignatures(text, list, name);
+                : local ? [] : FormSignatures(text, list, name);
+            if (local && written.Count == 0) return null;
             // Not a call that is known: the call around it is the one that is being written, if there is one.
             if (written.Count == 0)
             {

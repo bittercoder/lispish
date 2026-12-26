@@ -148,4 +148,19 @@ public class MacroShapeTests
 
         Assert.Equal(8, checked_);
     }
+
+    [Theory]
+    [InlineData("((a b c))", "((:name a) b)", false)]
+    [InlineData("((a b) c)", "((:name a) b d) c", false)]
+    [InlineData("((a (b c)))", "((:name a) (b c d))", false)]
+    [InlineData("((a & more))", "((:name a) &optional b)", true)]
+    [InlineData("((a b))", "((:name a) &optional b)", false)]
+    [InlineData("((a (b c)) d)", "((:name a) ((:name b) c)) d", true)]
+    [InlineData("(x)", "((:name a) b)", true)]
+    public void A_group_takes_what_the_pattern_in_its_place_takes(string parameters, string shape, bool agrees)
+    {
+        var declaration = $"(defmacro m {parameters} (declare (shape {shape})) nil) 1";
+        if (agrees) Assert.Equal("1", Run(declaration));
+        else Assert.StartsWith("declare: the shape lets", Fails(declaration).Detail);
+    }
 }

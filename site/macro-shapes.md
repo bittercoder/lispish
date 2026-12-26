@@ -81,8 +81,8 @@ A shape only checks and describes a call. The macro's parameters still receive t
 
 ## Limits
 
-- `lispish fmt` and the REPL's colouring read only the macros of the file or entry. The editor also reads the ones
-  you require.
+- `lispish fmt` reads only the macros of the file that it formats. The REPL also reads the macros defined earlier in
+  the session, and the editor the ones you require.
 - A name that `(:define x)` makes in one file isn't listed for a third file that requires it.
 - A declaration is read from the code, so a macro that another macro writes has no shape in the editor.
 - Editor checks apply to names that the shape declares. A name that the macro binds without declaring it, such as `it`,

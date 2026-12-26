@@ -35,10 +35,10 @@ internal sealed partial class Server
         ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":", " "), ["resolveProvider"] = true }
     };
 
-    // The text of the document that a request is about.
     // The document that a request is about.
     private static string UriOf([System.Diagnostics.CodeAnalysis.NotNull] JsonNode? parameters) => (string)parameters!["textDocument"]!["uri"]!;
 
+    // The text of the document that a request is about.
     private string TextOf(JsonNode? parameters) =>
         parameters?["textDocument"]?["uri"] is { } uri && _documents.TryGetValue((string)uri!, out var text)
             ? text

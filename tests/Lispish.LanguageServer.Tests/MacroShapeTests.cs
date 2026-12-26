@@ -34,7 +34,7 @@ public sealed class MacroShapeTests : IDisposable
         return (client, at, uri);
     }
 
-    private JsonNode Ask(string method, string marked)
+    private JsonNode? Ask(string method, string marked)
     {
         var (client, at, uri) = Open(marked);
         using (client)
@@ -43,7 +43,7 @@ public sealed class MacroShapeTests : IDisposable
                 ["textDocument"] = TestClient.Uri(uri),
                 ["position"] = TestClient.Position(at.Line, at.Character),
                 ["options"] = new JsonObject { ["tabSize"] = 2, ["insertSpaces"] = true }
-            })["result"]!;
+            })["result"];
     }
 
     private JsonArray Problems(string source)
@@ -74,14 +74,14 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void ACompletionOffersWhatTheMacroBinds()
     {
-        var items = Ask("textDocument/completion", Require + "(l/for-range (index 0 3) ind^)")["items"]!.AsArray();
+        var items = Ask("textDocument/completion", Require + "(l/for-range (index 0 3) ind^)")!["items"]!.AsArray();
         Assert.Contains("index", items.Select(i => (string)i!["label"]!));
     }
 
     [Fact]
     public void SignatureHelpShowsTheShape()
     {
-        var help = Ask("textDocument/signatureHelp", Require + "(l/for-range (i 0 3) ^)");
+        var help = Ask("textDocument/signatureHelp", Require + "(l/for-range (i 0 3) ^)")!;
         Assert.Equal("(l/for-range (name from to) [body...])", (string)help["signatures"]![0]!["label"]!);
         Assert.Equal(1, (int)help["activeParameter"]!);
     }
@@ -89,16 +89,16 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void ADefinitionThatTheMacroMakesIsInTheOutline()
     {
-        var symbols = Ask("textDocument/documentSymbol", Require + "(l/deftable users id)\n^").AsArray();
+        var symbols = Ask("textDocument/documentSymbol", Require + "(l/deftable users id)\n^")!.AsArray();
         Assert.Contains("users", symbols.Select(s => (string)s!["name"]!));
     }
 
     [Fact]
     public void GoToDefinitionFindsWhatTheMacroBindsAndDefines()
     {
-        var bound = Ask("textDocument/definition", Require + "(l/for-range (i 0 3) (print ^i))");
+        var bound = Ask("textDocument/definition", Require + "(l/for-range (i 0 3) (print ^i))")!;
         Assert.Equal(14, (int)bound["range"]!["start"]!["character"]!);
-        var defined = Ask("textDocument/definition", Require + "(l/deftable users id)\n(print us^ers)");
+        var defined = Ask("textDocument/definition", Require + "(l/deftable users id)\n(print us^ers)")!;
         Assert.Equal(1, (int)defined["range"]!["start"]!["line"]!);
     }
 
@@ -128,23 +128,67 @@ public sealed class MacroShapeTests : IDisposable
     }
 
     [Fact]
-    public void AnAwaitInAShapedMacrosArgumentIsReportedWhereNothingCanWait()
+    public void AnAwaitThatAShapedMacroMayMoveIntoAsyncCodeIsNotReported() => Assert.Empty(Problems(
+        """
+        (defmacro bg (& body) (declare (shape & body)) `(go ,@body))
+        (defmacro later (x) (declare (shape x)) `(async-lambda () ,x))
+        (define (f) (bg (await (timeout 1))))
+        (define (g) (later (await (timeout 1))))
+
+        """));
+
+    [Fact]
+    public void AnAwaitInALambdaWrittenInAShapedMacrosArgumentIsReported()
     {
-        var problems = Problems(Require + "(define (f) (l/for-range (i 0 3) (await (timeout i))))\n");
+        var problems = Problems(Require + "(define-async (f) (l/for-range (i 0 3) (lambda () (await (timeout i)))))\n");
         Assert.Contains("await can only be used", (string)Assert.Single(problems)!["message"]!);
+    }
+
+    [Theory]
+    [InlineData("(-> 5 (clamp 0 10))")]
+    [InlineData("(->> 10 (clamp 5 0))")]
+    [InlineData("(doto 5 (clamp 0 10) (when))")]
+    [InlineData("(-> 5 (clamp 0 10) (-> (clamp 1 2)))")]
+    [InlineData("(-> true (when))")]
+    public void AStepThatIsThreadedIntoIsNotCheckedWithoutWhatIsThreaded(string code) => Assert.Empty(Problems(
+        "(defmacro clamp (x low high) (declare (shape x low high)) `(max ,low (min ,x ,high)))\n" + code + "\n"));
+
+    [Theory]
+    [InlineData("(require \"own.lsp\" :refer (when unless))")]
+    [InlineData("(require \"own.lsp\" :rename ((w when) (u unless)))")]
+    [InlineData("(require \"plain.lsp\")")]
+    public void WhatARequireBringsUnderALibraryMacrosNameIsNotTheLibrarys(string require)
+    {
+        _files.Write("own.lsp", "(module own (export when unless w u))\n"
+            + "(define (when) 1)\n(defmacro unless (a) a)\n(define (w) 1)\n(defmacro u (a) a)\n");
+        _files.Write("plain.lsp", "(define (when) 1)\n(defmacro unless (a) a)\n");
+        Assert.Empty(Problems(require + "\n(when)\n(unless 1)\n"));
+        var hover = Ask("textDocument/hover", require + "\n(wh^en)");
+        Assert.DoesNotContain("test", (string?)hover?["contents"]?["value"] ?? "");
+        var help = Ask("textDocument/signatureHelp", require + "\n(when ^)");
+        Assert.DoesNotContain("test", help?.ToJsonString() ?? "");
+    }
+
+    [Theory]
+    [InlineData("(define (f when) (when ^))")]
+    [InlineData("(define (f) (let (unless (lambda (a) a)) (unless ^)))")]
+    public void SignatureHelpIsNotTheMacrosWhereALocalHasTakenTheName(string code)
+    {
+        var help = Ask("textDocument/signatureHelp", code);
+        Assert.DoesNotContain("test", help?.ToJsonString() ?? "");
     }
 
     [Fact]
     public void HoverShowsTheShape()
     {
-        var hover = Ask("textDocument/hover", Require + "(l/for-r^ange (i 0 3) i)");
+        var hover = Ask("textDocument/hover", Require + "(l/for-r^ange (i 0 3) i)")!;
         Assert.Contains("(l/for-range (name from to) [body...])", (string)hover["contents"]!["value"]!);
     }
 
     [Fact]
     public void FormattingIndentsTheBodyUnderTheMacro()
     {
-        var edits = Ask("textDocument/formatting", Require + "(l/for-range (i 0 3)\n(print i))\n^").AsArray();
+        var edits = Ask("textDocument/formatting", Require + "(l/for-range (i 0 3)\n(print i))\n^")!.AsArray();
         Assert.Contains("\n  (print i)", (string)Assert.Single(edits)!["newText"]!);
     }
 }

@@ -92,7 +92,7 @@ internal sealed partial class Server
             }
         }
 
-        void Walk(SExprBase code, bool cannotWait)
+        void Walk(SExprBase code, bool cannotWait, bool step = false)
         {
             if (code is not List { IsEmpty: false } list || !list.Position.IsKnown
                 || resolver.HasData && resolver.IsData(index.Offset(list.Position)))
@@ -114,7 +114,7 @@ internal sealed partial class Server
                 }
 
                 // Unless a local has taken the name.
-                if (seen.Find(written!) is { FromMacro: true } macro
+                if (!step && seen.Find(written!) is { FromMacro: true } macro
                     && !(resolver.Resolve(index.Offset(((Symbol)list.First).Position)) is { IsLocal: true }))
                 {
                     if (Evaluator.ShapeError(macro, list, scope ??= Evaluator.DefinedBy(defined)) is { } wrong)
@@ -126,7 +126,8 @@ internal sealed partial class Server
                     // One of the program's own may quote its data, so only what its shape says is code is looked at.
                     if (IsUserMacro(file, written!))
                     {
-                        Parts(list.Rest, PartMatcher.ForForm(macro.Parts), cannotWait);
+                        // The macro may put an argument into code that can wait, as go does, so that is not said here.
+                        Parts(list.Rest, PartMatcher.ForForm(macro.Parts), cannotWait: false);
                         return;
                     }
                 }
@@ -153,7 +154,11 @@ internal sealed partial class Server
                 "define-async" or "async-lambda" or "go" or "go-loop" => false,
                 _ => cannotWait
             };
-            foreach (var item in list) Walk(item, inside);
+            // The steps of a threading macro are written without what is threaded into them, so their shapes are not
+            // checked. In one that is itself a step, what is written first is a step too.
+            var steps = own || name is not ("->" or "->>" or "doto") ? int.MaxValue : step ? 1 : 2;
+            var at = 0;
+            foreach (var item in list) Walk(item, inside, at++ >= steps);
         }
 
         // (defn name [a b] body) or (defun name (a b) body), which is one mistake, so nothing inside it is reported.

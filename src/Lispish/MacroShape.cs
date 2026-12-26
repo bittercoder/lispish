@@ -129,7 +129,7 @@ internal static class MacroShape
             FromMacro = true,
             DeclaredName = name
         };
-        RequireAgreement(name, parameters, descriptor, declaration, shape);
+        RequireAgreement(name, parameters, parts, declaration, shape);
         if (checkExample && example is not null) CheckExample(name, descriptor, (List)example[1], declaration);
         return descriptor;
     }
@@ -313,24 +313,34 @@ internal static class MacroShape
         return written.IsEmpty;
     }
 
-    // A shape says which calls are right, so the parameters have to take every one of them.
+    // A shape says which calls are right, so the parameters have to take every one of them, and so does a pattern that
+    // stands where the shape has a list.
     private static void RequireAgreement(
-        string name, List parameters, Evaluator.SpecialForm shape, List declaration, List written)
+        string name, List parameters, IReadOnlyList<FormPart> parts, List declaration, List written,
+        FormPart? group = null)
     {
         var (required, variadic) = Evaluator.PatternArity(parameters);
-        var most = variadic ? int.MaxValue : required;
         // A clause that has to be written is one of the arguments, as a part with a place of its own is.
-        var fewest = shape.Parts!.Count(p => !p.Optional);
-        if (fewest >= required && shape.Most <= most) return;
+        var fewest = parts.Count(p => !p.Optional);
+        var most = parts.Any(p => p.Repeats || !p.Positional) ? int.MaxValue : parts.Count;
+        if (fewest < required || most > (variadic ? int.MaxValue : required))
+        {
+            var takes = (variadic ? "at least " : "") + Suggest.Plural(required, "argument");
+            var allows = fewest < required
+                ? Suggest.Plural(fewest, "argument")
+                : most == int.MaxValue ? "any number of arguments" : Suggest.Plural(most, "argument");
+            throw Wrong(declaration, written, "Shape does not fit",
+                $"the shape lets {group?.Name ?? "a call"} have {allows}, but {parameters.ToSyntax()} takes {takes}",
+                $"{(group is null ? "this" : group.Name)} allows {allows}, but {(group is null ? name : parameters.ToSyntax())} takes {takes}",
+                group is null
+                    ? "Make the shape and the parameters take the same number of arguments."
+                    : "Make the list in the shape and the pattern in the parameters take the same number of items.");
+        }
 
-        var takes = (variadic ? "at least " : "") + Suggest.Plural(required, "argument");
-        var allows = fewest < required
-            ? Suggest.Plural(fewest, "argument")
-            : shape.Most == int.MaxValue ? "any number of arguments" : Suggest.Plural(shape.Most, "argument");
-        throw Wrong(declaration, written, "Shape does not fit",
-            $"the shape lets a call have {allows}, but {parameters.ToSyntax()} takes {takes}",
-            $"this allows {allows}, but {name} takes {takes}",
-            "Make the shape and the parameters take the same number of arguments.");
+        var parameter = parameters;
+        for (var i = 0; i < required && parts[i] is { Positional: true, Repeats: false } part; i++, parameter = parameter.Rest)
+            if (part is { Parts: { } inside, StartsAgain: false } && parameter.First is List pattern)
+                RequireAgreement(name, pattern, inside, declaration, written, part);
     }
 
     private static void CheckExample(string name, Evaluator.SpecialForm shape, List example, List declaration)

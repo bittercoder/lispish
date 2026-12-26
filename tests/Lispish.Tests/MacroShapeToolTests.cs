@@ -120,4 +120,34 @@ public sealed class MacroShapeToolTests : IDisposable
         var (_, problems) = Check("(defmacro m (x) (declare (shape x y)) x)\n");
         Assert.Contains("this allows 2 arguments, but m takes 1 argument", problems);
     }
+
+    [Fact]
+    public void What_the_session_defines_by_a_library_macros_name_is_not_the_librarys()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(define (when a) a) (defmacro unless (b) b)");
+        Assert.Equal("(when a)", new SignatureHelper(evaluator).At("(when ", 6)!.Label);
+        // A macro of the session that declares no shape has no signature to show, and not the library's.
+        Assert.Null(new SignatureHelper(evaluator).At("(unless ", 8));
+    }
+
+    [Fact]
+    public void A_shape_without_a_body_leaves_the_body_that_the_parameters_give() => Assert.Equal(
+        """
+        (defmacro around (x & body) (declare (shape x & forms)) `(do ,x ,@body))
+        (around 1
+          (println 2))
+
+        """,
+        Formatter.Format("(defmacro around (x & body) (declare (shape x & forms)) `(do ,x ,@body))\n(around 1\n(println 2))\n"));
+
+    [Theory]
+    [InlineData("when")]
+    [InlineData("unless")]
+    [InlineData("when-let")]
+    [InlineData("doseq")]
+    [InlineData("dotimes")]
+    public void A_programs_own_of_a_library_name_is_indented_as_it_was(string name) => Assert.Equal(
+        $"(define ({name} a b) a)\n({name} 1\n  2)\n",
+        Formatter.Format($"(define ({name} a b) a)\n({name} 1\n2)\n"));
 }

@@ -1,0 +1,7 @@
+error: Shape does not fit
+  ┌─ declare-group-mismatch.lsp:1:32
+  │
+1 │ (defmacro m ((a b c)) (declare (shape ((:name a) b))) a)
+  │                                ^^^^^^^^^^^^^^^^^^^^^ (a b) allows 2 arguments, but (a b c) takes 3 arguments
+
+Make the list in the shape and the pattern in the parameters take the same number of items.

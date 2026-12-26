@@ -151,14 +151,17 @@ internal sealed partial class Server
         if (file is null || file.Requires.Count == 0) return KnownForms;
         if (_formsFor.TryGetValue(file, out var made)) return made;
         var found = new Dictionary<string, Lispish.Evaluator.SpecialForm?>(StringComparer.Ordinal);
+        // What a require brings in under a name, or null for a name that no require gives.
+        Origin? Required(string name) =>
+            _crossFile.OriginOf(file, name) is { } origin && origin.File.Uri != file.Uri ? origin : null;
         return _formsFor[file] = KnownForms.WithMacros(name =>
         {
             if (!found.TryGetValue(name, out var shape))
-                found[name] = shape = _crossFile.OriginOf(file, name) is { } origin && origin.File.Uri != file.Uri
+                found[name] = shape = Required(name) is { } origin
                     ? MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name)
                     : null;
             return shape;
-        });
+        }, name => Required(name) is not null);
     }
 
     // What FormsFor has made for the message being handled. Another message may have changed what a file requires.

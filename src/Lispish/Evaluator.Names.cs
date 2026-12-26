@@ -64,7 +64,12 @@ public sealed partial class Evaluator
     internal FormRegistry Forms => _forms;
 
     /// <summary>The forms, with the shapes of the macros that the session has, for editing help.</summary>
-    internal FormRegistry EditingForms => _forms.WithMacros(ShapeInSession);
+    internal FormRegistry EditingForms => _forms.WithMacros(ShapeInSession, TakenInSession);
+
+    // Whether the session has given a name to something of its own, whatever the library has by it.
+    private bool TakenInSession(string name) =>
+        TryGlobalValue(name, out var value)
+        && !(_core.TryLookup(name, out var library) && ReferenceEquals(library, value));
 
     // What a macro of the session declares. Those of the library are known without asking.
     private SpecialForm? ShapeInSession(string name) =>
