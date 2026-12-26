@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A NuGet package can be a Lispish library. It holds `.lsp` files as resources named `lispish/...`, and a project that
+  lists the package requires their modules. A package with no C# needs only a `.csproj` and `dotnet pack`. `lispish`,
+  `lispish-web`, `check`, `test`, `publish`, the debugger and the language server see the modules. See
+  [Libraries in packages](https://bittercoder.github.io/lispish/libraries.html).
+- A library can carry a C# extension, named with `[assembly: LispishExtension(typeof(...))]` from
+  `lispish.abstractions`.
+
 ## 0.4.0
 
 Macros can declare their shape, and .NET libraries can extend Lispish through the new `lispish.abstractions` package.

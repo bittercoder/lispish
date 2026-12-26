@@ -170,6 +170,7 @@ displayables-tutorial.md
 tools.md {tools: Overview}
 [Projects]
 projects.md
+libraries.md
 testing.md
 publishing.md
 upgrading.md

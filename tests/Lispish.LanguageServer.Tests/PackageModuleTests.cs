@@ -82,7 +82,7 @@ public class PackageModuleTests
     }
 
     [Fact]
-    public void HoverAndCompletionReadThePackage()
+    public void HoverCompletionAndSignatureHelpReadThePackage()
     {
         using var workspace = Project(User);
         using var client = Start(workspace);
@@ -91,6 +91,8 @@ public class PackageModuleTests
         Assert.Contains("acme.strings", hover);
         var completions = client.Request("textDocument/completion", At(workspace, 1, 3))["result"]!.ToJsonString();
         Assert.Contains("s/shout", completions);
+        var signature = client.Request("textDocument/signatureHelp", At(workspace, 1, 9))["result"]!.ToJsonString();
+        Assert.Contains("shout text", signature);
     }
 
     [Fact]

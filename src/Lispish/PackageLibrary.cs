@@ -90,8 +90,7 @@ internal sealed record PackageLibrary(
     private static void ReadAssembly(
         string path, SortedDictionary<string, string> files, List<string> extensions, ref string? requires)
     {
-        // Read whole, so that the file is not held.
-        using var image = new PEReader(new MemoryStream(File.ReadAllBytes(path)));
+        using var image = new PEReader(File.OpenRead(path));
         if (!image.HasMetadata) return;
         var metadata = image.GetMetadataReader();
         if (!metadata.IsAssembly) return;

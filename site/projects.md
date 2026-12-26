@@ -59,6 +59,8 @@ The name comes straight after `project`. `:lispish` and `:main` are required, an
 `:main` is a path from the folder that holds `project.lsp`. It can't be a full path. Paths inside your program work as
 they do in any file: [`load` and `require`](loading.md) read them from the file they're written in.
 
+A package can be a [Lispish library](libraries.md), whose modules your program requires.
+
 `:packages` lists each package as an id and a version, the same two strings that the `(package "id" "version")` form
 takes. They're restored together, so NuGet chooses their dependencies once for all of them. `nuget.config` files are read
 from the project's folder upwards.

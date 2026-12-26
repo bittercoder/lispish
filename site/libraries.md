@@ -1,0 +1,137 @@
+# Libraries in packages
+
+A *library* is a NuGet package that holds `.lsp` files. A [project](projects.md) lists the package and requires its
+modules.
+
+```lisp no-run
+(project greeter
+  (:lispish "0.4")
+  (:packages ("Acme.Strings" "1.0.0"))
+  (:main "app.lsp"))
+```
+
+```lisp no-run
+; app.lsp
+(require acme.strings :as s)
+(println (s/shout "hello"))
+```
+
+[`lispish restore`](projects.md#restoring) gets the package as it gets any other. `lispish`, `lispish-web`,
+`lispish check`, `lispish test` and `lispish publish` then see its modules. A restored or published folder runs with no
+.NET SDK and no network.
+
+## Making a library
+
+A library is a .NET class library with no C# in it. Keep each module in the folder that its name spells: `acme.strings`
+is `acme/strings.lsp`.
+
+```lisp no-run
+; acme/strings.lsp
+(module acme.strings (export shout))
+
+(define (shout text)
+  "Returns the text with an exclamation mark."
+  (str text "!"))
+```
+
+Put `Acme.Strings.csproj` in the folder above `acme`. It embeds the files in the assembly, under names that start
+`lispish/`:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="acme\**\*.lsp" WithCulture="false"
+                      LogicalName="lispish/acme/%(RecursiveDir)%(Filename).lsp" />
+  </ItemGroup>
+</Project>
+```
+
+```sh
+dotnet pack -o out
+```
+
+Publish the `.nupkg` in `out` as you would any package, to nuget.org or to a source that your `nuget.config` names. The
+package targets .NET 10, so it works with Lispish on .NET 10 and 11.
+
+To test the library, require its modules from a test file in a `tests` folder beside `acme`. A require by name looks in
+the folders above the file, so it finds your sources:
+
+```sh
+lispish test tests/strings.lsp
+```
+
+A library that needs a newer Lispish can say which. A project on an older one then gets an error that names both
+versions:
+
+```xml
+<ItemGroup>
+  <AssemblyMetadata Include="Lispish" Value="0.4" />
+</ItemGroup>
+```
+
+## What a module sees
+
+A module of a package is apart from the program. It sees the language, its own package and the packages that its package
+depends on. It can't see names that the program defines, or files on disk.
+
+- Name other packages as `PackageReference` items in the `.csproj`. The `(package ...)` form is an error in a library.
+- `(require "helper.lsp")` reads a file from the same package.
+- `load` is an error in a library, because what it defines would be global.
+
+The project can require only the packages that it lists. To require a module of a dependency, list that package too.
+
+A file of the program comes before a package module of the same name. Two listed packages can't have a module of one
+name.
+
+Start your module names with a prefix of your own, such as `acme.`. Names that start `lispish.` are reserved, and a
+package that uses one is refused.
+
+## Adding C#
+
+A library can also carry an [extension](extensions.md), for functions and forms written in C#. Reference
+`lispish.abstractions` and name the class in an assembly attribute:
+
+```csharp
+using Lispish;
+
+[assembly: LispishExtension(typeof(Acme.Shouting))]
+
+namespace Acme;
+
+public sealed class Shouting : ILispishExtension
+{
+    public string Name => "acme.shouting";
+
+    public void Register(LispishRegistrar lispish) => lispish.Function("upper",
+        args => args[0] is StringValue text
+            ? new StringValue(text.Value.ToUpperInvariant())
+            : throw EvalException.BadArgument("upper", 0, "a String", args[0], "Give a string, as in (upper \"a\")."),
+        "text", "Returns the text in capitals.");
+}
+```
+
+A project that lists the package gets the extension, and so does one that lists a package which depends on it. The
+function is then available to the whole program, without a `require`. The class needs a public constructor with no
+parameters.
+
+## Errors and editors
+
+An error inside a library shows the library's source, with the package and version in the file name:
+
+```text
+  ┌─ package:Acme.Strings/1.0.0/acme/strings.lsp:5:8
+```
+
+Editors read a project's modules from what `lispish restore` wrote, so run it after you change `:packages`. Completion,
+hover and signature help then include them. Go to definition opens a copy of the file, and names from a package can't be
+renamed.
+
+Editors don't run a package's C# code. When a project has a package with an extension, they don't warn about names that
+aren't defined. `lispish check` runs the extension and does warn.
+
+In a script or the REPL, `(package "Acme.Strings" "1.0.0")` loads a library, and you can require its modules afterwards.
+The REPL doesn't read `project.lsp`.
