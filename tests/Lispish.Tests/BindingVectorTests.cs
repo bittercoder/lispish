@@ -25,6 +25,11 @@ public class BindingVectorTests
     public void BindingsMayBeAVector(string code, string result) => Assert.Equal(result, Eval(code));
 
     [Theory]
+    [InlineData("(let [x (await (System.Threading.Tasks.Task:FromResult 1))] x)", "1")]
+    [InlineData("(list [(let [x (await (System.Threading.Tasks.Task:FromResult 1))] x)])", "([1])")]
+    public void TheTopLevelAwaitsInABindingVector(string code, string result) => Assert.Equal(result, Eval(code));
+
+    [Theory]
     [InlineData("((lambda [a b] (+ a b)) 1 2)", "3")]
     [InlineData("((=> [a b] (+ a b)) 1 2)", "3")]
     [InlineData("((=> x (+ x 1)) 1)", "2")]
