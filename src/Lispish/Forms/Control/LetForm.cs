@@ -3,16 +3,16 @@ using P = Lispish.CoreFormParts;
 namespace Lispish;
 
 /// <summary>
-/// (let (name value...) body...) binds the names one after another, then evaluates the body, the last of it in place of
+/// (let [name value...] body...) binds the names one after another, then evaluates the body, the last of it in place of
 /// the form. While it waits for a value, the state is the bindings from that name on and the scope is the name's; while it
 /// waits in the body, there is no scope and the state is what is left of the body.
 /// </summary>
 internal sealed class LetForm() : WaitingForm("let")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.")
+    protected override Evaluator.SpecialForm Describe() => new("(let [name value...] body...)", "Evaluates the body with each name bound to its value, in order.")
     {
         CheckStatically = static (form, scope) => Check(form, scope),
-        Example = "(let (x 1 y 2) (+ x y))",
+        Example = "(let [x 1 y 2] (+ x y))",
         WrittenParts = ["name", "value", "body"],
         Fits = static f => f.Length >= 3 && Evaluator.IsBindings(f[1]),
         Parts = [P.Bindings(FormPart.Code("value")), FormPart.Code("body...")],
@@ -74,9 +74,9 @@ internal sealed class LetForm() : WaitingForm("let")
         return Bodies.Start(form.Rest.Rest, env, ref progress);
     }
 
-    private static List Bindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
+    private static List Bindings(List form, Environment env) => form.Count >= 2 && BindingList.Of(form[1]) is { } bindings
         ? bindings
-        : throw Evaluator.BadForm("let expects (let (name value...) body...)", form, env,
+        : throw Evaluator.BadForm("let expects (let [name value...] body...)", form, env,
             form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a list of names and values" : null);
 
     // The name at the front of what is left of the bindings, which has a value after it.
@@ -100,11 +100,11 @@ internal sealed class LetForm() : WaitingForm("let")
     // (let ((x 1) (y 2)) ...), with each name and its value in a list, as Scheme and Common Lisp write them.
     private static Diagnostic? ExplainPairs(List form)
     {
-        if (form.Rest.First is not List bindings
+        if (BindingList.Of(form.Rest.First) is not { } bindings
             || !bindings.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null }))
             return null;
 
-        var flat = new List([.. bindings.SelectMany(pair => (List)pair)]);
+        var flat = VectorValue.Of(bindings.SelectMany(pair => (List)pair));
         var corrected = new List([.. form.Select((item, i) => i == 1 ? flat : item)]);
         return Evaluator.Corrected(
             new Diagnostic("let takes names and values in one list")

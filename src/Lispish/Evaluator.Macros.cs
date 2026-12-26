@@ -157,14 +157,17 @@ public sealed partial class Evaluator
         var (item, part) = (node.Code, node.Part);
         if (node.TryGroup(out var parts))
         {
-            var group = (List)item;
+            var group = node.Group!;
             var members = group.ToArray();
             var inside = bound;
             ExpandParts(members, parts, env, ref inside, boundAroundForm, depth + 1);
             // What a group binds stays in it, as with a catch clause, unless it is for what follows.
             if (part.PassesOnBinds) bound = inside;
             if (part.Role == PartRole.Binds) bound = bound.Union(NamesIn(item));
-            return Rewritten(group, members);
+            var rewritten = Rewritten(group, members);
+            return ReferenceEquals(rewritten, group) ? item
+                : item is VectorValue ? new VectorValue([.. rewritten]) { Position = item.Position }
+                : rewritten;
         }
 
         if (part.Special == PartSpecial.NameOrValue && item is not List) return item;
@@ -293,7 +296,7 @@ public sealed partial class Evaluator
         void Bind(SExprBase parameter, SExprBase argument)
         {
             if (parameter is Symbol symbol) scope.Define(symbol.Name, argument);
-            else if (argument is List list)
+            else if (BindingList.Of(argument) is { } list)
                 Destructure(macro, (List)parameter, list, scope, at, nested: true, written: list.Position);
             else
                 throw new EvalException(

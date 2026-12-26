@@ -4,15 +4,15 @@ using P = Lispish.CoreFormParts;
 namespace Lispish;
 
 /// <summary>
-/// (using (name value...) body...) is let for things that must be disposed of, which happens to each, last first, however
+/// (using [name value...] body...) is let for things that must be disposed of, which happens to each, last first, however
 /// the body is left. In an async function it is always run by waiting, whether or not it awaits anything itself.
 /// </summary>
 internal sealed class UsingForm() : WaitingForm("using")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left.")
+    protected override Evaluator.SpecialForm Describe() => new("(using [name value...] body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left.")
     {
         CheckStatically = static (form, scope) => Check(form, scope),
-        Example = "(using (reader (new System.IO.StringReader \"a\")) (.ReadLine reader))",
+        Example = "(using [reader (new System.IO.StringReader \"a\")] (.ReadLine reader))",
         WrittenParts = ["name", "value", "body"],
         Fits = static f => f.Length >= 3 && Evaluator.IsBindings(f[1]),
         Parts = [P.Bindings(P.Value("value")), FormPart.Code("body...")],
@@ -141,9 +141,9 @@ internal sealed class UsingForm() : WaitingForm("using")
         return Wait.Value(used.Result);
     }
 
-    private static List Bindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
+    private static List Bindings(List form, Environment env) => form.Count >= 2 && BindingList.Of(form[1]) is { } bindings
         ? bindings
-        : throw Evaluator.BadForm("using expects (using (name value...) body...)", form, env,
+        : throw Evaluator.BadForm("using expects (using [name value...] body...)", form, env,
             form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a list of names and values" : null);
 
     private static SExprBase Run(Evaluator evaluator, List bindings, List body, Environment env)

@@ -112,7 +112,8 @@ internal sealed class NativeShape(
         }
     }
 
-    private List AsList(List written, SExprBase item, FormPart part) => item as List
+    private List AsList(List written, SExprBase item, FormPart part) =>
+        (part.IsBindingList ? BindingList.Of(item) : item as List)
         ?? throw Wrong(written, item, "Wrong part", $"{part.Name} is a list, not {item.ToSyntax()}",
             $"this is not a list, as {Written(part)} is");
 
@@ -161,7 +162,7 @@ internal sealed class NativeShape(
         {
             if (bound.Name is not ['&', ..]) Evaluator.RequireBindable(bound, writing.Scope);
         }
-        else if (item is List list)
+        else if (BindingList.Of(item) is { } list)
             foreach (var each in list) Names(list, each, writing);
         else
             throw Wrong(written, item, "Wrong part", $"expected a name to bind, got {item.ToSyntax()}",

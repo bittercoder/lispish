@@ -3,15 +3,15 @@ using P = Lispish.CoreFormParts;
 namespace Lispish;
 
 /// <summary>
-/// (defmacro name (parameter...) body...) binds a macro in the current scope.
+/// (defmacro name [parameter...] body...) binds a macro in the current scope.
 /// </summary>
 internal sealed class DefmacroForm() : KernelForm("defmacro")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.")
+    protected override Evaluator.SpecialForm Describe() => new("(defmacro name [parameter...] [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.")
     {
-        Example = "(defmacro twice (x) `(do ,x ,x))",
+        Example = "(defmacro twice [x] `(do ,x ,x))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
-        Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List,
+        Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List or VectorValue,
         Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.NameList("list of parameters"), P.Deferred("body...")],
         MayWait = true
     };
@@ -19,11 +19,11 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters)
+        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || Parameters(form[2]) is not { } parameters)
         {
             var (wrong, label) = form.Count < 4 ? (null, null)
                 : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a list of parameters");
-            throw Evaluator.BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env, wrong, label);
+            throw Evaluator.BadForm("defmacro expects (defmacro name [parameter...] body...)", form, env, wrong, label);
         }
 
         Evaluator.RequireBindable(name, env);
@@ -37,6 +37,10 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         evaluator.MacrosChanged();
         return Step.Value(name);
     }
+
+    // A pattern's vectors become lists, as that is what takes an argument apart.
+    internal static List? Parameters(SExprBase written) =>
+        written is List or VectorValue ? (List)BindingList.Deep(written) : null;
 
     private static void CheckPattern(List pattern, HashSet<string> names, Environment env)
     {

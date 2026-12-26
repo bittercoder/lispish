@@ -72,7 +72,7 @@ internal static class MacroShapes
     /// <summary>The shape that a (defmacro ...) form declares, raising what running it would of the declaration.</summary>
     public static Evaluator.SpecialForm? Read(List form, bool declareIsOwn = false)
     {
-        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters) return null;
+        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || DefmacroForm.Parameters(form[2]) is not { } parameters) return null;
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
         return MacroShape.Take(name, parameters, ref body, doc, declareIsOwn, out _)?.Value;
