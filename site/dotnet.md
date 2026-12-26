@@ -45,7 +45,7 @@ A *chain* reads one member after another, starting from a variable or a static m
 the method and takes the arguments.
 
 ```lisp
-(define text "lispish")
+(def text "lispish")
 text.Length
 ;=> 7
 (text.Substring 0 4)
@@ -63,7 +63,7 @@ A method in the middle of a chain is called if it takes no arguments, as in
 Reading a member of `nil` is an error that says where:
 
 ```lisp
-(let (text nil)
+(let [text nil]
   text.Length)
 ;error> .Length was read from nil in text.Length; write ?. to give nil along
 ```
@@ -72,13 +72,13 @@ A `?` before a dot returns `nil` if the value before it is `nil`. The chain ends
 evaluated. A `?` before the whole name does this at every dot.
 
 ```lisp
-(let (text nil)
+(let [text nil]
   text?.Length)
 ;=> nil
-(let (text nil)
+(let [text nil]
   ?text.Substring.Length)
 ;=> nil
-(let (text "lispish")
+(let [text "lispish"]
   ?text.Length.ToString)
 ;=> "7"
 ```
@@ -94,9 +94,9 @@ The editors, REPLs and language server complete each part from the type of the o
 read it. `doto` runs several steps on one object and returns the object.
 
 ```lisp
-(define text (doto (new System.Text.StringBuilder "a")
-                   (.Append "b")
-                   (.Append 3)))
+(def text (doto (new System.Text.StringBuilder "a")
+                (.Append "b")
+                (.Append 3)))
 (.ToString text)
 ;=> "ab3"
 (set! (.Length text) 1)

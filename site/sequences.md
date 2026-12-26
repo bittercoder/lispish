@@ -3,7 +3,7 @@
 A sequence is anything you can read one item at a time. The functions that read sequences work on all of these:
 
 - [lists](lists.md) and [lazy sequences](lazy.md)
-- [vectors and sets](collections.md), and maps, whose items are entries such as `#(:a 1)`
+- [vectors and sets](collections.md), and maps, whose items are entries such as `[:a 1]`
 - .NET collections
 - records that implement the [`seq` protocol](protocols.md#making-a-record-a-sequence)
 - `nil`, which counts as empty
@@ -31,7 +31,7 @@ A string isn't a sequence. Call `.ToCharArray` to read its characters.
 `first` returns the first item and `rest` returns the others. `nth` reads by position, counting from 0.
 
 ```lisp
-(define letters ["a" "b" "c"])
+(def letters ["a" "b" "c"])
 
 (first letters)
 ;=> "a"
@@ -59,11 +59,11 @@ A string isn't a sequence. Call `.ToCharArray` to read its characters.
 work from the front.
 
 ```lisp
-(define numbers (list 1 2 3 4 5))
+(def numbers (list 1 2 3 4 5))
 
-(map (=> x (* x x)) numbers)
+(map (fn [x] (* x x)) numbers)
 ;=> (1 4 9 16 25)
-(filter (=> x (> x 2)) numbers)
+(filter (fn [x] (> x 2)) numbers)
 ;=> (3 4 5)
 (take 2 numbers)
 ;=> (1 2)
@@ -86,11 +86,11 @@ These four return [lazy sequences](lazy.md), whatever you give them.
 for an empty sequence.
 
 ```lisp
-(define numbers (list 1 2 3 4 5))
+(def numbers (list 1 2 3 4 5))
 
-(some (=> x (> x 4)) numbers)
+(some (fn [x] (> x 4)) numbers)
 ;=> true
-(every? (=> x (> x 1)) numbers)
+(every? (fn [x] (> x 1)) numbers)
 ;=> false
 (apply + numbers)
 ;=> 15

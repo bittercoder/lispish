@@ -9,7 +9,7 @@ these pages doesn't run in the browser.
 using Lispish;
 
 using var evaluator = new Evaluator();
-evaluator.EvalAll("(define (square x) (* x x))");
+evaluator.EvalAll("(defn square [x] (* x x))");
 
 var result = evaluator.EvalAll("(square 12)");
 Console.WriteLine(result.ToSyntax()); // 144
@@ -84,7 +84,7 @@ A lazy sequence runs its code as you read it. It can be endless, and it can thro
 using Lispish;
 
 using var evaluator = new Evaluator();
-var sequence = (ISequence)evaluator.EvalAll("(map (lambda (n) (* n 10)) (list 1 2 3))");
+var sequence = (ISequence)evaluator.EvalAll("(map (fn [n] (* n 10)) (list 1 2 3))");
 
 while (sequence.TryUncons(out var item, out var rest))
 {
@@ -105,7 +105,7 @@ using Lispish;
 
 using var evaluator = new Evaluator();
 var greet = evaluator.EvalAll("""
-    (define (greet uri times)
+    (defn greet [uri times]
       (str (.Host uri) " x" times))
     greet
     """);

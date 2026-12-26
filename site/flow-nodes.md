@@ -4,7 +4,7 @@ Every node of a [flow graph](flow-spec.md) has a *kind*, which sets how many inp
 `flow/` function that returns a descriptor.
 
 ```lisp
-(define (describe d) (list (get d :kind) (get d :op) (get d :opts)))
+(defn describe [d] (list (get d :kind) (get d :op) (get d :opts)))
 
 (describe (flow/batch 100))
 ;=> (:stage :batch {:size 100})
@@ -60,7 +60,7 @@ emits nothing.
 
 ## Routing
 
-`(flow/split classify :ports #(:a :b))` sends each item to the port that `(classify item)` returns. `:ports` is required,
+`(flow/split classify :ports [:a :b])` sends each item to the port that `(classify item)` returns. `:ports` is required,
 and every port must be read. A result that isn't a port is a node failure.
 
 `(flow/merge)` emits the items of its inputs as they arrive, and ends when all of them have ended. A merge of one input
@@ -70,7 +70,7 @@ is a warning.
 `:drop`.
 
 `(flow/pub key-fn)` sends each item to the readers of the topic `(key-fn item)`. The topics are those that edges read, as
-in `#(id :topic)`. An item with no reader goes to `#(id :other)`, or is dropped and counted.
+in `[id :topic]`. An item with no reader goes to `[id :other]`, or is dropped and counted.
 
 A pub may declare `:ports`. A topic outside them is then an error, and a declared topic that nothing reads is a warning.
 
@@ -126,7 +126,7 @@ A node named in `:inputs` has one input fewer than its kind takes, so it can't b
 be started on its own.
 
 With one input port, an edge can name just the subflow. With several, write `(id :into :port)`. Read one of several
-outputs as `#(id :port)`.
+outputs as `[id :port]`.
 
 `flow/start` replaces each subflow with its nodes, named `outer/inner`. The inner graph's own `:defaults` and policies
 still apply to them. Subflows can contain subflows.

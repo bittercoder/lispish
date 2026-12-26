@@ -3,7 +3,7 @@
 Lispish has four ways to do more than one thing at a time. This example passes a value from a `go` block to the code that started it, over a channel.
 
 ```lisp
-(define ch (chan))
+(def ch (chan))
 (go (>! ch "tea"))
 
 (<! ch)

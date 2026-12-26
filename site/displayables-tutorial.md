@@ -9,10 +9,10 @@ A `scores` record holds a team's name and its points by round. Its `display-bund
 `text/plain` is the one entry it must have.
 
 ```lisp
-(defrecord scores (team points))
+(defrecord scores [team points])
 
 (extend scores Displayable
-  (display-bundle (s)
+  (display-bundle [s]
     {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))}))
 
 (scores "red" [3 5 2])
@@ -29,14 +29,14 @@ Each example here adds one [media type](media-types.md) to the plain text.
 
 ```lisp
 (require lispish.frames :as f)
-(defrecord scores (team points))
+(defrecord scores [team points])
 
-(define (table-of s)
-  (let (rows (map (lambda (i p) (vector (inc i) p)) (range 0 (count (scores-points s))) (scores-points s)))
+(defn table-of [s]
+  (let [rows (map (fn [i p] (vector (inc i) p)) (range 0 (count (scores-points s))) (scores-points s))]
     (get (displayed-bundle (show-frame (f/rows ["round" "points"] rows))) "application/x-lispish-table")))
 
 (extend scores Displayable
-  (display-bundle (s)
+  (display-bundle [s]
     {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))
      "application/x-lispish-table" (table-of s)}))
 
@@ -50,10 +50,10 @@ Each example here adds one [media type](media-types.md) to the plain text.
 The chart is an SVG document with a rectangle for each score:
 
 ```lisp
-(define (bar i p)
+(defn bar [i p]
   (str "<rect x='" (* i 12) "' y='" (- 50 (* p 8)) "' width='10' height='" (* p 8) "' fill='#36c'/>"))
 
-(define (chart points)
+(defn chart [points]
   (str "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " (* 12 (count points)) " 50'>"
        (join (map bar (range 0 (count points)) points))
        "</svg>"))
@@ -68,10 +68,10 @@ Put the table and the chart in one bundle. A page takes the table, and a termina
 [which form each picks](media-types.md#which-form-is-drawn).
 
 ```lisp
-(defrecord scores (team points))
+(defrecord scores [team points])
 
 (extend scores Displayable
-  (display-bundle (s)
+  (display-bundle [s]
     {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))
      "application/x-lispish-table" "{\"columns\":[\"points\"],\"rows\":[[3],[5]]}"
      "image/svg+xml" "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 50'><rect y='26' width='10' height='24' fill='#36c'/><rect x='12' y='10' width='10' height='40' fill='#36c'/></svg>"}))
@@ -87,7 +87,7 @@ In your own type, call `table-of` and `chart` instead of writing the strings.
 HTML gives you the most control. Escape any text that comes from outside before you put it in markup:
 
 ```lisp
-(define (name-tag team)
+(defn name-tag [team]
   (str "<p><b>" (System.Net.WebUtility:HtmlEncode team) "</b></p>"))
 
 (show-html (name-tag "<red>"))
@@ -101,10 +101,10 @@ A page also [removes unsafe HTML](displayables-browser.md#what-is-removed-from-h
 `display!` shows a value straight away. With `update-display` and an id, each new value replaces the last one:
 
 ```lisp
-(defrecord scores (team points))
+(defrecord scores [team points])
 
 (extend scores Displayable
-  (display-bundle (s) {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))}))
+  (display-bundle [s] {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))}))
 
 (display! (update-display "live" (scores "red" [3])))
 (display! (update-display "live" (scores "red" [3 5])))

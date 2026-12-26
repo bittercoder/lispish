@@ -5,9 +5,9 @@ group.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :region ["north" "south" "north" "south"]
-                         :fruit ["apple" "apple" "pear" "apple"]
-                         :units [3 1 nil 8]))
+(def sales (f/columns :region ["north" "south" "north" "south"]
+                      :fruit ["apple" "apple" "pear" "apple"]
+                      :units [3 1 nil 8]))
 
 (-> sales
     (f/group-by :region)
@@ -25,9 +25,9 @@ by each combination of them. Rows with a `nil` key make a group of their own.
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit ["apple" "fig" "plum" "pear"] :count [3 40 2 25]))
+(def stock (f/columns :fruit ["apple" "fig" "plum" "pear"] :count [3 40 2 25]))
 
-(define sizes (f/group-by stock (:plenty (> :count 10))))
+(def sizes (f/group-by stock (:plenty (> :count 10))))
 (f/column (f/agg sizes :fruit (join " " :fruit)) :fruit)
 ;=> ["apple plum" "fig pear"]
 ```
@@ -59,7 +59,7 @@ What you summarise can be an expression, and you can calculate with the results.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :units [3 1 8] :price [2.0M 4.0M 1.0M]))
+(def orders (f/columns :units [3 1 8] :price [2.0M 4.0M 1.0M]))
 
 (f/agg orders :revenue (sum (* :units :price))
               :spread (- (max :units) (min :units))
@@ -81,10 +81,10 @@ A function that's given a column in `f/agg` gets a vector of the group's values.
 
 ```lisp
 (require lispish.frames :as f)
-(define (range-of xs)
-  (let (present (filter (=> x (not (nil? x))) xs))
+(defn range-of [xs]
+  (let [present (filter (fn [x] (not (nil? x))) xs)]
     (- (apply max present) (apply min present))))
-(define t (f/columns :team ["a" "a" "b" "b"] :score [3 nil 5 9]))
+(def t (f/columns :team ["a" "a" "b" "b"] :score [3 nil 5 9]))
 
 (f/column (f/agg (f/group-by t :team) :range (range-of :score)) :range)
 ;=> [0 4]
@@ -99,7 +99,7 @@ In `f/with`, `f/where` and `f/sort-by`, a summary is of the whole frame and has 
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit ["apple" "pear" "fig"] :units [6 3 1]))
+(def sales (f/columns :fruit ["apple" "pear" "fig"] :units [6 3 1]))
 
 (f/column (f/with sales :share (/ :units (sum :units))) :share)
 ;=> [0.6 0.3 0.1]

@@ -6,7 +6,7 @@ Lists are immutable linked lists. Make one with `list`, or quote one.
 `car` and `cdr`. None of them changes the original.
 
 ```lisp
-(define numbers (list 1 (+ 1 1) 3))
+(def numbers (list 1 (+ 1 1) 3))
 
 numbers
 ;=> (1 2 3)
@@ -33,7 +33,7 @@ The second argument of `cons` has to be a sequence or `nil`. There are no dotted
 ;=> ()
 ```
 
-To read items by position, use a vector, `#(1 2 3)`. For keys and values use a map, `{:a 1}`, and for a set
+To read items by position, use a vector, `[1 2 3]`. For keys and values use a map, `{:a 1}`, and for a set
 `#{1 2}`. These [collections](collections.md) are immutable too.
 
 ## What is a list
@@ -62,7 +62,7 @@ Functions such as `cadr` take several steps into a list at once. Read the letter
 There is one for every combination of two and three letters, plus `cadddr` and `cddddr`.
 
 ```lisp
-(define items (list (list "a" "b") "c" "d" "e"))
+(def items (list (list "a" "b") "c" "d" "e"))
 
 (caar items)
 ;=> "a"
@@ -94,7 +94,7 @@ A pair holds two values that you can replace. `pair` makes one, and `pair-first`
 the same values.
 
 ```lisp
-(define p (pair 1 2))
+(def p (pair 1 2))
 p
 ;=> #<pair 1 2>
 (set-pair-first! p 10)

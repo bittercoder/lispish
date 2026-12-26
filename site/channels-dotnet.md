@@ -4,9 +4,9 @@ A Lispish [channel](channels.md) can be connected to the .NET types that C# code
 `ChannelWriter<T>`, `IAsyncEnumerable<T>` and `CancellationToken`.
 
 ```lisp
-(define ch (chan 2))
-(define writer (->writer ch))
-(define reader (->reader ch))
+(def ch (chan 2))
+(def writer (->writer ch))
+(def reader (->reader ch))
 
 (list (.TryWrite writer 1) (.TryWrite writer 2) (.TryWrite writer 3) (.TryRead reader))
 ;=> (true true false (true 1))
@@ -21,12 +21,12 @@ type, so a number is a `long` and a string is a `string`.
 does the same for an `IAsyncEnumerable<T>`.
 
 ```lisp
-(define source (System.Threading.Channels.Channel:CreateUnbounded<System.Int32>))
+(def source (System.Threading.Channels.Channel:CreateUnbounded<System.Int32>))
 (.TryWrite (.Writer source) 1)
 (.TryWrite (.Writer source) 2)
 (.TryComplete (.Writer source) nil)
 
-(define ch (from-reader (.Reader source)))
+(def ch (from-reader (.Reader source)))
 
 (list (<! ch) (<! ch) (<! ch))
 ;=> (1 2 nil)
@@ -44,7 +44,7 @@ the one item waiting to be put. Reading stops when you close the channel or disp
 has no room. It returns a task for that work.
 
 ```lisp
-(define sink (System.Threading.Channels.Channel:CreateUnbounded<System.Int32>))
+(def sink (System.Threading.Channels.Channel:CreateUnbounded<System.Int32>))
 
 (await (to-writer (to-chan '(1 2 3)) (.Writer sink)))
 
@@ -92,9 +92,9 @@ before your `TryWrite` does.
 channel is closed, not during the `close!` call.
 
 ```lisp
-(define stop (chan))
-(define token (chan-token stop))
-(define before (.IsCancellationRequested token))
+(def stop (chan))
+(def token (chan-token stop))
+(def before (.IsCancellationRequested token))
 
 (close! stop)
 (await (System.Threading.Tasks.Task:Delay 50))
@@ -110,8 +110,8 @@ wait for a cancellation in a [`select`](channel-select.md).
 it's cancelled while the operation is waiting, the operation is withdrawn and its task is cancelled.
 
 ```lisp
-(define source (new System.Threading.CancellationTokenSource))
-(define pending (chan-take (chan) (.Token source)))
+(def source (new System.Threading.CancellationTokenSource))
+(def pending (chan-take (chan) (.Token source)))
 
 (.Cancel source)
 (.IsCanceled pending)

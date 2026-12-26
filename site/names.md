@@ -1,10 +1,10 @@
 # Defining names
 
-`(define name value)` gives a value a name.
+`(def name value)` gives a value a name.
 
 ```lisp
-(define price 20)
-(define total (* price 3))
+(def price 20)
+(def total (* price 3))
 total
 ;=> 60
 ```
@@ -14,12 +14,12 @@ see [Functions](functions.md).
 
 ## let
 
-`let` makes names that last only as long as its body. The names and values go in pairs, and each value can use the
-names before it.
+`let` makes names that last only as long as its body. The names and values go in pairs inside a vector, `[...]`. Each
+value can use the names before it.
 
 ```lisp
-(let (price 20
-      total (* price 3))
+(let [price 20
+      total (* price 3)]
   (+ total 5))
 ;=> 65
 ```
@@ -30,7 +30,7 @@ You can define a name that the language uses, such as `list` or `count`. Your co
 language's own functions and macros go on using theirs.
 
 ```lisp
-(define (list a b) "mine")
+(defn list [a b] "mine")
 
 (list 1 2)
 ;=> "mine"
@@ -49,7 +49,7 @@ definition, local or parameter of the same name hides the form wherever it's see
 the built-in one.
 
 ```lisp
-(define (and a b) "mine")
+(defn and [a b] "mine")
 
 (and true false)
 ;=> "mine"
@@ -66,7 +66,7 @@ Some names are reserved: `quote`, `quasiquote`, `unquote`, `unquote-splicing`, `
 or a name that starts `lisp/`.
 
 ```lisp
-(define (check if) if)
+(defn check [if] if)
 ;error> if is a reserved name
 ```
 
@@ -79,7 +79,7 @@ When you do want to change a variable, `set!` assigns an existing local or globa
 `while` repeats its body as long as its test is true, and returns `nil`.
 
 ```lisp
-(let (i 0 total 0)
+(let [i 0 total 0]
   (while (< i 5)
     (set! total (+ total i))
     (set! i (+ i 1)))

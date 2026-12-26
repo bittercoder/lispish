@@ -15,21 +15,21 @@ A take returns `nil` once a channel is closed. When that happens, the loop sets 
 channel that never gets a value.
 
 ```lisp
-(define orders (to-chan (list {:id 1 :qty 2 :region :eu}
-                              {:id 2 :qty 3 :region :us}
-                              {:id 3 :qty 0 :region :eu})))
-(define valid (chan 4))
-(define rejected (chan 4))
-(define (push! a x) (swap! a (lambda (l) (cons x l))))
+(def orders (to-chan (list {:id 1 :qty 2 :region :eu}
+                           {:id 2 :qty 3 :region :us}
+                           {:id 3 :qty 0 :region :eu})))
+(def valid (chan 4))
+(def rejected (chan 4))
+(defn push! [a x] (swap! a (fn [l] (cons x l))))
 
-(define checker
-  (go (doseq-chan (o orders)
+(def checker
+  (go (doseq-chan [o orders]
         (if (> (get o :qty) 0) (>! valid o) (>! rejected o)))
       (close! valid)
       (close! rejected)))
 
-(define-async (collect)
-  (let (ok (atom (list)) bad (atom (list)) v valid r rejected)
+(defn-async collect []
+  (let [ok (atom (list)) bad (atom (list)) v valid r rejected]
     (while (or v r)
       (select ((<! (or v (chan))) o (if o (push! ok (get o :id)) (set! v nil)))
               ((<! (or r (chan))) o (if o (push! bad (get o :id)) (set! r nil)))))
@@ -50,19 +50,19 @@ with the error, so nothing is left waiting.
 The split has a buffer of 4. It can then set rejected orders aside while you're still reading the accepted ones.
 
 ```lisp
-(define (valid? order) (if (> (get order :qty) 0) :ok :rejected))
-(define (price order) (assoc order :price (* 10 (get order :qty))))
+(defn valid? [order] (if (> (get order :qty) 0) :ok :rejected))
+(defn price [order] (assoc order :price (* 10 (get order :qty))))
 
-(define ports (->> (to-chan (list {:id 1 :qty 2 :region :eu}
-                                  {:id 2 :qty 3 :region :us}
-                                  {:id 3 :qty 0 :region :eu}))
-                   (ch/split valid? :ports [:ok :rejected] :buffer 4)))
+(def ports (->> (to-chan (list {:id 1 :qty 2 :region :eu}
+                               {:id 2 :qty 3 :region :us}
+                               {:id 3 :qty 0 :region :eu}))
+                (ch/split valid? :ports [:ok :rejected] :buffer 4)))
 
-(define priced (->> (get ports :ok)
-                    (ch/map price :parallel 4)))
+(def priced (->> (get ports :ok)
+                 (ch/map price :parallel 4)))
 
-(list (map (lambda (o) (get o :price)) (await (ch/into [] priced)))
-      (map (lambda (o) (get o :id)) (await (ch/into [] (get ports :rejected)))))
+(list (map (fn [o] (get o :price)) (await (ch/into [] priced)))
+      (map (fn [o] (get o :id)) (await (ch/into [] (get ports :rejected)))))
 ;=> ((20 30) (3))
 ```
 

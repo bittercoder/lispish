@@ -6,7 +6,7 @@ A [frame](data-frames.md) is [displayable](displayables.md). Return one and a pa
 (require lispish.frames :as f)
 
 (f/columns :n (range 1 101)
-           :square (map (=> n (* n n)) (range 1 101)))
+           :square (map (fn [n] (* n n)) (range 1 101)))
 ```
 
 The table shows the first 50 rows, and a line under it says how many there are. Click a heading to sort by that column,
@@ -31,7 +31,7 @@ The terminal REPL shows a frame as ruled text, and so does `display!` in a scrip
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit ["apple" "pear"] :count [3 nil]))
+(def stock (f/columns :fruit ["apple" "pear"] :count [3 nil]))
 
 (println (get (displayed-bundle (show-frame stock)) "text/plain"))
 ;out> ┌────────┬───────┐
@@ -64,6 +64,6 @@ value.
 ```lisp
 (require lispish.frames :as f)
 
-(doseq (n (range 1 4))
+(doseq [n (range 1 4)]
   (display! (update-display "count" (f/columns :n (range 0 n)))))
 ```

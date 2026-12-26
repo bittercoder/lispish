@@ -4,16 +4,16 @@ A *supervisor* is a process that starts other processes and starts them again wh
 [links and exit signals](process-failure.md) to hear that a child has ended.
 
 ```lisp
-(define attempts (atom 0))
-(define ready (chan 1))
+(def attempts (atom 0))
+(def ready (chan 1))
 
-(define-async (worker)
-  (let (n (swap! attempts inc))
+(defn-async worker []
+  (let [n (swap! attempts inc)]
     (println "start" n)
     (if (< n 3) (exit :boom) (>! ready :up)))
   (receive :never nil))
 
-(define sup (spawn supervisor :one-for-one (list (child :w worker))))
+(def sup (spawn supervisor :one-for-one (list (child :w worker))))
 
 (await (go (<! ready)))
 (exit sup :shutdown)
@@ -58,14 +58,14 @@ Processes that take from the same [channel](channels.md) share the work, and eac
 supervisor keeps the pool going by restarting a worker that crashes.
 
 ```lisp
-(define jobs (chan 4))
-(define done (chan 10))
+(def jobs (chan 4))
+(def done (chan 10))
 
-(define-async (pool-worker id)
-  (doseq-chan (job jobs)
+(defn-async pool-worker [id]
+  (doseq-chan [job jobs]
     (>! done (* job job))))
 
-(define pool
+(def pool
   (spawn supervisor :one-for-one
          (list (transient (child :w1 pool-worker 1))
                (transient (child :w2 pool-worker 2)))))

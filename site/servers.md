@@ -4,15 +4,15 @@ A *server* is a process that keeps state and answers requests in a loop. `defser
 
 ```lisp
 (defserver counter
-  (init (start) start)
+  (init [start] start)
   (call :get n (reply n n))
   (call (list :add k) n (reply :ok (+ n k)))
   (tell :reset n (noreply 0)))
 
-(define c (spawn counter 10))
+(def c (spawn counter 10))
 
-(define client
-  (spawn (async-lambda ()
+(def client
+  (spawn (fn-async []
            (println (await (call c (list :add 5))))
            (println (await (call c :get)))
            (tell c :reset)
@@ -36,7 +36,7 @@ You can `call` from a process or from the top level.
 
 ```lisp
 (defserver counter
-  (init (start) start)
+  (init [start] start)
   (call :get n (reply n n)))
 
 (await (call (spawn counter 10) :get))
@@ -61,13 +61,13 @@ the names in the pattern and the state. If it's false, the next clause is tried.
 
 ```lisp
 (defserver account
-  (init (balance) balance)
+  (init [balance] balance)
   (call (list :withdraw n) balance :when (> n balance) (reply :refused balance))
   (call (list :withdraw n) balance (reply :ok (- balance n))))
 
-(define client
-  (spawn (async-lambda ()
-           (let (a (spawn account 10))
+(def client
+  (spawn (fn-async []
+           (let [a (spawn account 10)]
              (println (await (call a (list :withdraw 50))))
              (println (await (call a (list :withdraw 4))))))))
 
@@ -87,11 +87,11 @@ A request can carry a [channel](channels.md) for its answer. The sender takes th
 
 ```lisp
 (defserver numbers
-  (init () 0)
+  (init [] 0)
   (tell (list :next reply) n (do (>! reply (+ n 1)) (noreply (+ n 1)))))
 
-(define server (spawn numbers))
-(define reply (chan 2))
+(def server (spawn numbers))
+(def reply (chan 2))
 (tell server (list :next reply))
 (tell server (list :next reply))
 (await (go (list (<! reply) (<! reply))))
@@ -120,11 +120,11 @@ A `(terminate reason state body...)` clause runs as the server ends, to release 
 
 ```lisp
 (defserver cache
-  (init (n) n)
+  (init [n] n)
   (tell :quit n (stop-server :normal n))
   (terminate reason n (println (str "closing with " n))))
 
-(define c (spawn cache 3))
+(def c (spawn cache 3))
 (tell c :quit)
 (await (wait-exit c))
 ;out> closing with 3

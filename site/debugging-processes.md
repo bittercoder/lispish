@@ -4,12 +4,12 @@ The [debugger](debugging.md) keeps a separate call stack for each [process](proc
 [async function](async.md) across its waits. This program starts two processes:
 
 ```lisp
-(define-async (handle name)
+(defn-async handle [name]
   (receive :go (println "got" name))   ; a breakpoint on the next line stops in each process
   (println name))
 
-(define a (spawn (async-lambda () (await (handle "a")))))
-(define b (spawn (async-lambda () (await (handle "b")))))
+(def a (spawn (fn-async [] (await (handle "a")))))
+(def b (spawn (fn-async [] (await (handle "b")))))
 (send b :go)
 (await (wait-exit b))
 (send a :go)

@@ -22,7 +22,7 @@ Write `(Type name)` to match a case type and name the value.
 ```lisp
 (defunion IntOrText long string)
 
-(define (size u)
+(defn size [u]
   (match u
     (long n) n
     (string s) (count s)))
@@ -50,7 +50,7 @@ A union that holds nothing is matched by `nil`. You can also match a value that 
 `typecase` in Common Lisp.
 
 ```lisp
-(define (describe x)
+(defn describe [x]
   (match x
     (long n) "a whole number"
     (string s) "text"
@@ -113,12 +113,12 @@ Put methods, properties and statics in `(:members ...)`, with the forms [`defcla
 ```lisp
 (defunion Amount :struct long double
   (:members
-    (method Describe (this) string
+    (method Describe [this] string
       (match this
         (long n) (str n " whole")
         (double d) (str d " fractional")))
-    (property Kind string (get (this) (if (instance? (typeof long) (union-value this)) "whole" "fractional")))
-    (static Of ((n long)) Amount (new Amount n))))
+    (property Kind string (get [this] (if (instance? (typeof long) (union-value this)) "whole" "fractional")))
+    (static Of [(n long)] Amount (new Amount n))))
 
 (.Describe (new Amount 3))
 ;=> "3 whole"

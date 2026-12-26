@@ -5,9 +5,9 @@ new frame, so you can chain them with [`->`](pipelines.md).
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit ["apple" "pear" "fig" "plum"]
-                         :units [12 3 0 8]
-                         :price [0.50M 0.75M 0.20M 0.40M]))
+(def sales (f/columns :fruit ["apple" "pear" "fig" "plum"]
+                      :units [12 3 0 8]
+                      :price [0.50M 0.75M 0.20M 0.40M]))
 
 (-> sales
     (f/where (> :units 0))
@@ -26,8 +26,8 @@ say how many.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit ["apple" "pear" "fig"] :units [12 3 0]))
-(define enough 5)
+(def sales (f/columns :fruit ["apple" "pear" "fig"] :units [12 3 0]))
+(def enough 5)
 
 (f/column (f/where sales (> :units enough)) :fruit)
 ;=> ["apple"]
@@ -42,7 +42,7 @@ them.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :who ["ann" "bob" "ann"] :qty [1 2 3]))
+(def orders (f/columns :who ["ann" "bob" "ann"] :qty [1 2 3]))
 
 (f/column (f/distinct orders :who) :qty)
 ;=> [1 2]
@@ -55,7 +55,7 @@ pairs.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit ["apple"] :units [12] :price [0.50M]))
+(def sales (f/columns :fruit ["apple"] :units [12] :price [0.50M]))
 
 (f/column-names (f/select sales :units :fruit))
 ;=> [:units :fruit]
@@ -83,9 +83,9 @@ rows that tie on the earlier ones.
 
 ```lisp
 (require lispish.frames :as f)
-(define people (f/columns :name ["cat" "ann" "bob" "dan"]
-                          :team ["b" "a" "b" "a"]
-                          :age [30 nil 25 41]))
+(def people (f/columns :name ["cat" "ann" "bob" "dan"]
+                       :team ["b" "a" "b" "a"]
+                       :age [30 nil 25 41]))
 
 (f/column (f/sort-by people :team (desc :age)) :name)
 ;=> ["dan" "ann" "cat" "bob"]
@@ -103,7 +103,7 @@ names and the values to put in their place.
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/columns :fruit ["apple" "pear" nil] :count [3 nil 5]))
+(def stock (f/columns :fruit ["apple" "pear" nil] :count [3 nil 5]))
 
 (f/column (f/drop-missing stock :count) :fruit)
 ;=> ["apple" nil]

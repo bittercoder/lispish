@@ -48,17 +48,17 @@ An unknown id throws `:unknown-node`. An edge that isn't there throws `:no-such-
 `(flow/diff a b)` returns a map of what changed. Empty parts are left out, so `(empty? (flow/diff g g))` is `true`.
 
 ```text
-{:nodes {:added [ids] :removed [ids] :changed {id {key #(old new)}}}
- :edges {:added [#(from port to)] :removed [...]}
- :defaults #(old new)
- :policies #(old new)}
+{:nodes {:added [ids] :removed [ids] :changed {id {key [old new]}}}
+ :edges {:added [[from port to]] :removed [...]}
+ :defaults [old new]
+ :policies [old new]}
 ```
 
 A node's `:fn` and `:loc` aren't compared. Its `:in` is named only when edge options or edge order changed.
 
 `(flow/diff-summary diff)` returns the difference as lines of text.
 
-`(flow/outline graph)` returns `#(id kind inputs)` for each node. The kind of a stage is its operation, such as `:map`.
+`(flow/outline graph)` returns `[id kind inputs]` for each node. The kind of a stage is its operation, such as `:map`.
 
 ## Inlining
 

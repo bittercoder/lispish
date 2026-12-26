@@ -8,17 +8,16 @@ cover [data](clojure-data.md), [abstractions](clojure-abstractions.md) and [.NET
       y 2]
   (+ x y))
 ---
-(let (x 1
-      y 2)
+(let [x 1
+      y 2]
   (+ x y))
 ```
 
-## Brackets
+## Vectors and functions
 
-Forms have Clojure's shapes, with parentheses where Clojure has square brackets. Square brackets aren't part of the
-syntax.
+Forms have Clojure's shapes, with parameters and bindings in square brackets. A vector is written `[1 2 3]`.
 
-A vector is written `#(1 2 3)`. That isn't an anonymous function, as it is in Clojure.
+There's no `#(...)` shorthand for an anonymous function. Write `fn`.
 
 ```compare clojure
 [1 2 3]
@@ -27,7 +26,7 @@ A vector is written `#(1 2 3)`. That isn't an anonymous function, as it is in Cl
 ===
 #(* % 2)
 ---
-(=> x (* x 2))
+(fn [x] (* x 2))
 ```
 
 ## Definitions
@@ -51,7 +50,7 @@ function. So do two functions that call each other. [Loops and recursion](recurs
 position.
 
 ```lisp
-(define (count-down n)
+(defn count-down [n]
   (if (= n 0)
       :done
       (count-down (- n 1))))
@@ -81,7 +80,7 @@ where Clojure returns `nil`.
 
 ## Reader syntax
 
-A backquote template takes Clojure's `~x` and `~@xs`, and `,x` and `,@xs` mean the same.
+A backquote template takes Clojure's `~x` and `~@xs`. A comma isn't whitespace: it unquotes, like `~`.
 
 ```compare clojure
 `(+ 1 ~n ~@more)
@@ -92,7 +91,7 @@ A backquote template takes Clojure's `~x` and `~@xs`, and `,x` and `,@xs` mean t
 `x#` makes a fresh name, as in Clojure. A template doesn't qualify symbols with a namespace, but a plain name in it
 still means what it meant where the macro was written. See [Templates](templates.md#names-in-templates).
 
-`[1 2]`, `\a` and `@a` read as they do in Clojure. `#\a` also writes a character, and it's how Lispish prints one.
+`[1 2]`, `\a` and `@a` read as they do in Clojure.
 
 `nil` and `false` are the only false values, and `nil` isn't the empty list, as in Clojure. `nil` is .NET's `null`. See
 [True, false, nil and equality](truth.md).

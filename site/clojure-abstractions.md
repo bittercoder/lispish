@@ -4,7 +4,7 @@ Lispish has records, protocols and macros like Clojure's. They differ in the det
 
 ## Records
 
-`defrecord` takes its fields in parentheses. It defines a constructor with the record's own name, a test, and a reader
+`defrecord` takes its fields in a vector. It defines a constructor with the record's own name, a test, and a reader
 for each field.
 
 ```compare clojure
@@ -12,15 +12,15 @@ for each field.
 (->Book "Dune" 412)
 (:pages b)
 ---
-(defrecord book (title pages))
+(defrecord book [title pages])
 (book "Dune" 412)
 (book-pages b)
 ```
 
 ```lisp
-(defrecord book (title pages))
+(defrecord book [title pages])
 
-(define b (book "Dune" 412))
+(def b (book "Dune" 412))
 (book? b)
 ;=> true
 (book-pages b)
@@ -38,12 +38,12 @@ its arguments. It can't dispatch on the result of a function, as a multimethod c
 [Generic functions](generics.md).
 
 ```lisp
-(defrecord circle (radius))
-(defrecord rect (width height))
+(defrecord circle [radius])
+(defrecord rect [width height])
 
-(defgeneric area (shape))
-(defmethod area ((c circle)) (* 3 (circle-radius c) (circle-radius c)))
-(defmethod area ((r rect)) (* (rect-width r) (rect-height r)))
+(defgeneric area [shape])
+(defmethod area [(c circle)] (* 3 (circle-radius c) (circle-radius c)))
+(defmethod area [(r rect)] (* (rect-width r) (rect-height r)))
 
 (area (rect 2 5))
 ;=> 10

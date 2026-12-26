@@ -7,7 +7,7 @@ and scope.
 double Area(double width, double height)
     => width * height;
 ---
-(define (area width height)
+(defn area [width height]
   (* width height))
 (area 3 4)
 ;=> 12
@@ -15,13 +15,14 @@ double Area(double width, double height)
 
 ## Parameters
 
-`&` does the job of `params`, `&optional` of default values and `&key` of named arguments.
+The parameters go in square brackets. `&` does the job of `params`, `&optional` of default values and `&key` of named
+arguments.
 
 ```compare csharp
 string Greet(string name, string greeting = "Hello")
     => $"{greeting}, {name}";
 ---
-(define (greet name &optional (greeting "Hello"))
+(defn greet [name &optional (greeting "Hello")]
   (str greeting ", " name))
 (greet "Ada")
 ;=> "Hello, Ada"
@@ -29,11 +30,11 @@ string Greet(string name, string greeting = "Hello")
 
 ## Lambdas
 
-`lambda` does the job of `=>`. See [functions as values](lambdas.md).
+`fn` does the job of `=>`. See [functions as values](lambdas.md).
 
 ```compare csharp
 var doubled = new[] { 1, 2, 3 }.Select(x => x * 2);
 ---
-(map (lambda (x) (* x 2)) (list 1 2 3))
+(map (fn [x] (* x 2)) (list 1 2 3))
 ;=> (2 4 6)
 ```

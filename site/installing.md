@@ -87,7 +87,7 @@ The image sets `ASPNETCORE_HTTP_PORTS` to 8080, so `(serve)` listens on that por
 
 ```lisp no-run
 (defendpoints HelloEndpoints
-  (get "/hello/{name}" ((name string)) string
+  (get "/hello/{name}" [(name string)] string
     (System.String:Concat "Hello " name)))
 
 (serve)

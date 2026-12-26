@@ -7,7 +7,7 @@ puts values on the channel and the other takes them off.
 buffer, so a put waits until something takes the value.
 
 ```lisp
-(define ch (chan))
+(def ch (chan))
 
 (go (>! ch "hello"))
 
@@ -18,7 +18,7 @@ buffer, so a put waits until something takes the value.
 `(go body...)` runs the body as an async function and returns its task. The script carries on while the put waits.
 
 `>!` and `<!` wait without blocking the thread. You can use them wherever you can use [`await`](async.md): at the top
-level, and in `define-async`, `async-lambda` or a `go` block. Inside a `lambda` they're an error.
+level, and in `defn-async`, `fn-async` or a `go` block. Inside a `fn` they're an error.
 
 Several tasks and [processes](processes.md) can share one channel. A channel is a value, so you can pass it to a
 function or capture it. [Channels and mailboxes](actors.md#compared-with-what-you-know) says when to use which.
@@ -37,10 +37,10 @@ A buffer lets a put finish before anything takes the value.
 A put to a full `:drop` or `:slide` channel still succeeds.
 
 ```lisp
-(define dropping (chan 2 :drop))
-(define sliding (chan 2 :slide))
+(def dropping (chan 2 :drop))
+(def sliding (chan 2 :slide))
 
-(doseq (x '(1 2 3))
+(doseq [x '(1 2 3)]
   (offer! dropping x)
   (offer! sliding x))
 
@@ -51,7 +51,7 @@ A put to a full `:drop` or `:slide` channel still succeeds.
 `(promise-chan)` holds one value: the first one put on it. Every take returns that value, and later puts are ignored.
 
 ```lisp
-(define answer (promise-chan))
+(def answer (promise-chan))
 (list (offer! answer 1) (offer! answer 2) (poll! answer) (poll! answer))
 ;=> (true true 1 1)
 ```
@@ -63,9 +63,9 @@ A put to a full `:drop` or `:slide` channel still succeeds.
 `(>!! ch value)` and `(<!! ch)` also put and take, but they block the thread while they wait, so they work in any function.
 
 ```lisp
-(define ch (chan 1))
+(def ch (chan 1))
 
-(define (round-trip value)
+(defn round-trip [value]
   (>!! ch value)
   (<!! ch))
 
@@ -83,7 +83,7 @@ holds a thread of its own. In the browser they throw if they'd have to wait.
 `(poll! ch)` takes a value only if one is ready. It returns the value, or `nil`.
 
 ```lisp
-(define ch (chan 1))
+(def ch (chan 1))
 (list (offer! ch :a) (offer! ch :b) (poll! ch) (poll! ch))
 ;=> (true false :a nil)
 ```
@@ -96,7 +96,7 @@ A take returns `nil` when the channel is closed and empty. For that reason a cha
 on one is an error.
 
 ```lisp
-(define ch (chan 2))
+(def ch (chan 2))
 (offer! ch 1)
 (close! ch)
 
@@ -109,7 +109,7 @@ remaining values have been taken, each take throws that error. Catch it with `tr
 `await`.
 
 ```lisp
-(define ch (chan 2))
+(def ch (chan 2))
 (offer! ch 1)
 (close! ch (new System.InvalidOperationException "gave up"))
 
@@ -120,15 +120,15 @@ remaining values have been taken, each take throws that error. Catch it with `tr
 
 ## Loops and collections
 
-`(doseq-chan (x ch) body...)` evaluates the body for each value until the channel is closed.
+`(doseq-chan [x ch] body...)` evaluates the body for each value until the channel is closed.
 
 `(to-chan coll)` creates a channel holding the items of a collection.
 
 ```lisp
-(define-async (total ch)
-  (let (sum (atom 0))
-    (doseq-chan (x ch)
-      (swap! sum (lambda (n) (+ n x))))
+(defn-async total [ch]
+  (let [sum (atom 0)]
+    (doseq-chan [x ch]
+      (swap! sum (fn [n] (+ n x))))
     (deref sum)))
 
 (await (total (to-chan '(1 2 3 4))))
@@ -143,14 +143,14 @@ If the collection throws part way, or holds a `nil`, the channel is [closed with
 error](#closing). Takers get the values before it, and then the error. With `:keep-open`, only the task gets it.
 
 ```lisp
-(define (check n) (if (= n 3) (+ n "three") n))
+(defn check [n] (if (= n 3) (+ n "three") n))
 
 (await (ch/into [] (to-chan (map check (range 6)))))
 ;error> +:
 ```
 
 ```lisp
-(define ch (chan 3))
+(def ch (chan 3))
 (close! ch)
 (await (onto-chan! ch '(1 2 3)))
 ;=> false
@@ -164,9 +164,9 @@ counts the values a dropping or sliding buffer threw away, and the items a [`spl
 port.
 
 ```lisp
-(define ch (chan 2 :slide))
-(doseq (x '(1 2 3)) (offer! ch x))
-(let (info (chan-info ch))
+(def ch (chan 2 :slide))
+(doseq [x '(1 2 3)] (offer! ch x))
+(let [info (chan-info ch)]
   (list (get info :kind) (get info :count) (get info :in) (get info :dropped)))
 ;=> (:sliding 2 3 1)
 ```

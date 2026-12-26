@@ -7,14 +7,14 @@ To run code from a Common Lisp tutorial, use the [`lispish.common-lisp` module](
 
 ## Definitions
 
-Use `define` for functions and variables. `set!` assigns a name that exists.
+Use `def` for variables and `defn` for functions. `set!` assigns a name that exists.
 
 ```compare commonlisp
 (defun square (x)
   (* x x))
 (square 4)
 ---
-(define (square x)
+(defn square [x]
   (* x x))
 (square 4)
 ;=> 16
@@ -22,22 +22,22 @@ Use `define` for functions and variables. `set!` assigns a name that exists.
 (defparameter *count* 1)
 (setf *count* 2)
 ---
-(define *count* 1)
+(def *count* 1)
 (set! *count* 2)
 *count*
 ;=> 2
 ===
 (defun f (a &rest more) more)
 ---
-(define (f a & more) more)
+(defn f [a & more] more)
 (f 1 2 3)
 ;=> (2 3)
 ===
 (defmacro m (&body body)
   `(progn ,@body))
 ---
-(defmacro m (& body)
-  `(do ,@body))
+(defmacro m [& body]
+  `(do ~@body))
 (m 1 2)
 ;=> 2
 ```
@@ -46,15 +46,16 @@ Functions take [`&optional` and `&key`](functions.md#optional-parameters) parame
 
 ## Forms
 
-`let` and `cond` take their parts flat, without a list around each pair. `let` binds in order, as `let*` does.
+`let` and `cond` take their parts flat, without a list around each pair. A `let` puts them in a vector, as
+a function does its parameters. `let` binds in order, as `let*` does.
 
 ```compare commonlisp
 (let* ((a 1)
        (b (+ a 1)))
   b)
 ---
-(let (a 1
-      b (+ a 1))
+(let [a 1
+      b (+ a 1)]
   b)
 ;=> 2
 ===
@@ -108,7 +109,7 @@ A name holds one value, whether it's a function or not. You pass a function by i
 ```
 
 Test for an empty list with `empty?`. Case is kept, so `Foo` and `foo` are different names. A
-[vector](collections.md#vectors) `#(1 2 3)` can't be changed.
+[vector](collections.md#vectors) `[1 2 3]` can't be changed.
 
 `car` and `cdr` work, and `first` and `rest` are the usual names. There are no dotted pairs without the module.
 

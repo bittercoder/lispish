@@ -6,7 +6,7 @@ forms build it, `flow/start` runs it, and drawing, checking and changing read it
 ```lisp
 (flow doubles
   (numbers (flow/source (list 1 2 3)))
-  (double  (flow/map (lambda (x) (* x 2))) :in numbers)
+  (double  (flow/map (fn [x] (* x 2))) :in numbers)
   (show    (flow/sink println) :in double))
 
 (get doubles :name)
@@ -25,7 +25,7 @@ The other reference pages cover [node kinds](flow-nodes.md), [checking](flow-val
 checks the whole graph, so you can build an unfinished one.
 
 ```lisp
-(define g (flow/graph 'demo :defaults {:buffer 4}))
+(def g (flow/graph 'demo :defaults {:buffer 4}))
 
 (get g :name)
 ;=> demo
@@ -53,7 +53,7 @@ A map has no fixed order, so drawings, diffs and snapshots follow `:order`.
 references. `info` is an optional map with `:id`, `:label`, `:doc`, `:loc` and `:form`.
 
 ```lisp
-(define node (flow/node (flow/map inc :parallel 2) '(numbers) {:id 'double}))
+(def node (flow/node (flow/map inc :parallel 2) '(numbers) {:id 'double}))
 
 (list (get node :kind) (get node :op) (get node :label))
 ;=> (:stage :map "double")
@@ -84,7 +84,7 @@ spells `ch/` stages as `flow/`.
 An edge is stored on the node that reads it, in `:in`. `(flow/ref x)` turns an *input reference* into an edge map.
 
 ```lisp
-(define edge (flow/ref '([route :urgent] :buffer 10 :slide)))
+(def edge (flow/ref '([route :urgent] :buffer 10 :slide)))
 
 (list (get edge :from) (get edge :port) (get edge :buffer) (get edge :overflow))
 ;=> (route :urgent 10 :slide)
@@ -93,13 +93,13 @@ An edge is stored on the node that reads it, in `:in`. `(flow/ref x)` turns an *
 | Written | Meaning |
 |---|---|
 | `id` | the output of `id` |
-| `#(id :port)` | one port of a split, pub or subflow |
+| `[id :port]` | one port of a split, pub or subflow |
 | `(id :buffer 10)` | a buffer of 10. A full buffer holds the producer back |
 | `(id :buffer 10 :slide)` | a full buffer drops its oldest item |
 | `(id :buffer 10 :drop)` | a full buffer drops the new item |
 | `(id :into :port)` | feeds the input port `:port` of a subflow |
 
-A list can hold a port, as in `(#(id :port) :buffer 10)`. `:block`, `:slide` and `:drop` must follow `:buffer n`, and the
+A list can hold a port, as in `([id :port] :buffer 10)`. `:block`, `:slide` and `:drop` must follow `:buffer n`, and the
 last two need a size of at least 1. A malformed reference throws `FlowInvalid`.
 
 An edge map has the keys `:from`, `:port`, `:into`, `:buffer` and `:overflow`. Unused ones are `nil`.

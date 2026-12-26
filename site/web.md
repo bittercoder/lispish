@@ -10,7 +10,7 @@ Put this in `hello.lsp`:
 
 ```lisp no-run
 (defendpoints HelloEndpoints
-  (get "/hello/{name}" ((name string)) string
+  (get "/hello/{name}" [(name string)] string
     (System.String:Concat "Hello " name)))
 
 (serve :urls "http://localhost:5050")
@@ -40,7 +40,7 @@ It needs ASP.NET Core as well as the .NET runtime. With no file, it starts a REP
 ## Endpoints
 
 `(defendpoints Name option... clause...)` defines a class of endpoints. Each clause is
-`(verb route (parameter...) [ReturnType] body...)`. The verb is `get`, `post`, `put`, `delete`, `patch`, `head` or
+`(verb route [parameter...] [ReturnType] body...)`. The verb is `get`, `post`, `put`, `delete`, `patch`, `head` or
 `options`, and a parameter is `(name Type)`. An endpoint with no body, or a verb and route written twice, is an error.
 
 The option `(:prefix "/misc")` goes in front of every route. [Attributes](class-members.md#attributes) are written as
@@ -51,15 +51,15 @@ The option `(:prefix "/misc")` goes in front of every route. [Attributes](class-
   (:prefix "/misc")
 
   ; q and limit aren't in the route, so they come from the query string.
-  (get "/search" ((q string) (limit int)) string
+  (get "/search" [(q string) (limit int)] string
     (System.String:Concat "searching for " q ", at most " limit))
 
   ; This parameter is read from a header.
-  (get "/whoami" ((agent string (:attributes (FromHeader :Name "X-Agent")))) string
+  (get "/whoami" [(agent string (:attributes (FromHeader :Name "X-Agent")))] string
     (System.String:Concat "hello, " agent))
 
   ; An attribute on the endpoint.
-  (delete "/cache" () void
+  (delete "/cache" [] void
     (:attributes (Tags "maintenance"))
     nil))
 
@@ -101,7 +101,7 @@ Use [`defclass`](classes.md) for what you read from and write to JSON:
   (property Text string))
 
 (defendpoints NoteEndpoints
-  (post "/notes" ((body NewNote)) Note
+  (post "/notes" [(body NewNote)] Note
     (new Note 1 (.Text body))))
 
 (serve :urls "http://localhost:5050")
@@ -162,7 +162,7 @@ forgotten result, and a 404 would hide that. For a missing item, return `(not-fo
 
 ```lisp no-run
 (defendpoints NumberEndpoints
-  (get "/half/{n}" ((n int))
+  (get "/half/{n}" [(n int)]
     (if (even? n)
         (text (.ToString (/ n 2)))
         (bad-request "the number is odd"))))
@@ -189,12 +189,12 @@ To [`await`](async.md) in an endpoint, make its return type a task: `System.Thre
 of another type from the table above, or `Task` for no result.
 
 ```lisp no-run
-(define-async (greet name)
+(defn-async greet [name]
   (await (System.Threading.Tasks.Task:Delay 10))
   (System.String:Concat "Hello " name))
 
 (defendpoints GreetingEndpoints
-  (get "/greeting/{name}" ((name string)) System.Threading.Tasks.Task<string>
+  (get "/greeting/{name}" [(name string)] System.Threading.Tasks.Task<string>
     (System.String:Concat (await (greet name)) "!")))
 
 (serve :urls "http://localhost:5050")

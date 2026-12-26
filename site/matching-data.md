@@ -8,9 +8,9 @@ records, lists, .NET dictionaries and the properties of any object.
 Write a case of a [union](unions.md), or a [record](records.md), like its constructor, with a pattern for each field.
 
 ```lisp
-(defrecord point (x y))
+(defrecord point [x y])
 
-(define (where p)
+(defn where [p]
   (match p
     (point 0 0) :origin
     (point 0 _) :on-the-y-axis
@@ -29,7 +29,7 @@ A field can hold any pattern, so one clause can look several levels down.
 (defunion shape (circle radius) (rect width height) (dot))
 (defunion wrapper (boxed inner) (nothing))
 
-(define (describe w)
+(defn describe [w]
   (match w
     (boxed (circle r)) :when (> r 10) :big-circle
     (boxed (rect 0 _)) :flat
@@ -54,7 +54,7 @@ property can't be counted, so only a name covers the field it's in.
 the items, as a sequence.
 
 ```lisp
-(define (describe xs)
+(defn describe [xs]
   (match xs
     (list) :none
     (list x) (str "just " x)
@@ -87,7 +87,7 @@ dictionaries or `nil`.
 value with the pattern after it, and ignores other keys. A key is evaluated, so it can also be a variable.
 
 ```lisp
-(define order (mutable-dict ("customer" "Ann") ("lines" (list 1 2 3))))
+(def order (mutable-dict ("customer" "Ann") ("lines" (list 1 2 3))))
 
 (match order
   (dict "customer" name "lines" (list first & _)) (str name " starts with " first)

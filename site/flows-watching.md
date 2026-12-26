@@ -6,12 +6,12 @@ doing and how full each edge is.
 ```lisp
 (flow greeting
   (names (flow/source (list "ann" "bob")))
-  (show  (flow/sink (lambda (s) s)) :in names))
+  (show  (flow/sink (fn [s] s)) :in names))
 
-(define running (flow/start greeting))
+(def running (flow/start greeting))
 (await (flow/wait running))
 
-(define snapshot (flow/inspect running))
+(def snapshot (flow/inspect running))
 (get snapshot :status)
 ;=> :completed
 (get (get (get snapshot :nodes) 'show) :in)
@@ -37,22 +37,22 @@ first snapshot shows `0.0`. The [snapshot reference](flow-snapshots.md#keys) lis
 holds up the source behind it.
 
 ```lisp
-(define-async (wait-for pred) (while (not (pred)) (<! (timeout 5))))
-(define gate (promise-chan))
-(define inbox (chan 10))
-(define live
+(defn-async wait-for [pred] (while (not (pred)) (<! (timeout 5))))
+(def gate (promise-chan))
+(def inbox (chan 10))
+(def live
   (flow/start
    (flow watched
      (defaults :buffer 1)
      (inbox-source (flow/source inbox))
-     (work (flow/map (async-lambda (x) (<! gate) x)) :in inbox-source)
-     (keep (flow/sink (lambda (x) x)) :in work))))
+     (work (flow/map (fn-async [x] (<! gate) x)) :in inbox-source)
+     (keep (flow/sink (fn [x] x)) :in work))))
 
 (await (onto-chan! inbox (range 6) :keep-open))
-(await (wait-for (lambda () (= :running (get (get (get (flow/inspect live) :nodes) 'work) :state)))))
-(await (wait-for (lambda () (= :blocked-on-put (get (get (get (flow/inspect live) :nodes) 'inbox-source) :state)))))
+(await (wait-for (fn [] (= :running (get (get (get (flow/inspect live) :nodes) 'work) :state)))))
+(await (wait-for (fn [] (= :blocked-on-put (get (get (get (flow/inspect live) :nodes) 'inbox-source) :state)))))
 
-(define why (flow/why-stuck live))
+(def why (flow/why-stuck live))
 (get why :bottleneck)
 ;=> work
 (get why :reason)
@@ -90,7 +90,7 @@ text.
 To stop sooner, pass what `watch` returned to `stop-watch`.
 
 ```lisp no-run
-(define handle (watch running :every 250))
+(def handle (watch running :every 250))
 (stop-watch handle)
 ```
 
@@ -100,13 +100,13 @@ returns a function that unsubscribes.
 ```lisp
 (flow greeting
   (names (flow/source (list "ann" "bob")))
-  (show  (flow/sink (lambda (s) s)) :in names))
+  (show  (flow/sink (fn [s] s)) :in names))
 
-(define running (flow/start greeting))
+(def running (flow/start greeting))
 (await (flow/wait running))
 
-(define last-status (chan 1))
-(flow/subscribe running (lambda (snapshot) (offer! last-status (get snapshot :status))))
+(def last-status (chan 1))
+(flow/subscribe running (fn [snapshot] (offer! last-status (get snapshot :status))))
 (await (chan-take last-status))
 ;=> :completed
 ```

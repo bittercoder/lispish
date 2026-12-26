@@ -31,7 +31,7 @@ expressions. They return `nil` when the body doesn't run.
 keyword.
 
 ```lisp
-(define (size n)
+(defn size [n]
   (cond (< n 10) "small"
         (< n 100) "medium"
         :else "large"))
@@ -44,7 +44,7 @@ keyword.
 the default. Without a default, a value that matches nothing is an error.
 
 ```lisp
-(define (describe n)
+(defn describe [n]
   (case n
     0 "none"
     (1 2) "a few"
@@ -79,8 +79,8 @@ To choose by the shape of a value, and name its parts, use [pattern matching](pa
 `if-let` and `when-let` name a value and test it at the same time.
 
 ```lisp
-(define (first-big numbers)
-  (if-let (n (some (=> x (when (> x 10) x)) numbers))
+(defn first-big [numbers]
+  (if-let [n (some (fn [x] (when (> x 10) x)) numbers)]
     n
     "none"))
 

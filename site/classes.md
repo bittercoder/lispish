@@ -12,7 +12,7 @@ value for every stored property, in order.
   (property Name string)
   (property Age int))
 
-(define ada (new Person "Ada" 36))
+(def ada (new Person "Ada" 36))
 (.Name ada)
 ;=> "Ada"
 (set! (.Age ada) 37)
@@ -28,16 +28,16 @@ belongs to the class, and you call it as `Name:Method`.
 ```lisp
 (defclass Counter
   (property Count int)
-  (constructor (this (start int))
+  (constructor [this (start int)]
     (set! (.Count this) start))
-  (method Increment (this) void
+  (method Increment [this] void
     (set! (.Count this) (+ (.Count this) 1)))
-  (method ToString (this) string
+  (method ToString [this] string
     (System.String:Concat "count " (.ToString (.Count this))))
-  (static Twice ((n int)) int
+  (static Twice [(n int)] int
     (* 2 n)))
 
-(define c (new Counter 5))
+(def c (new Counter 5))
 (.Increment c)
 (.ToString c)
 ;=> "count 6"
@@ -56,14 +56,14 @@ A `constructor` names the object first, as a method does. A class can have sever
 ```lisp
 (defclass Animal
   (property Name string)
-  (constructor (this (name string))
+  (constructor [this (name string)]
     (set! (.Name this) name))
-  (constructor (this)
+  (constructor [this]
     (set! (.Name this) "anonymous")))
 
 (defclass Dog
   (:extends Animal)
-  (constructor (this) (:base "Rex")))
+  (constructor [this] (:base "Rex")))
 
 (list (.Name (new Animal)) (.Name (new Dog)))
 ;=> ("anonymous" "Rex")
@@ -80,10 +80,10 @@ accessors take an index.
 (defclass Temperature
   (property Celsius double)
   (property Fahrenheit double
-    (get (this) (+ (* (.Celsius this) 1.8) 32))
-    (set (this value) (set! (.Celsius this) (/ (- value 32) 1.8)))))
+    (get [this] (+ (* (.Celsius this) 1.8) 32))
+    (set [this value] (set! (.Celsius this) (/ (- value 32) 1.8)))))
 
-(define t (new Temperature))
+(def t (new Temperature))
 (set! (.Fahrenheit t) 212)
 (.Celsius t)
 ;=> 100.0
@@ -92,7 +92,7 @@ accessors take an index.
 ```lisp
 (defclass Squares
   (property Item string
-    (get (this (index int)) (.ToString (* index index)))))
+    (get [this (index int)] (.ToString (* index index)))))
 
 (.Item (new Squares) 3)
 ;=> "9"
@@ -108,7 +108,7 @@ other code will depend on.
   (field Next Node)
   (field Count int :static))
 
-(define head (new Node))
+(def head (new Node))
 (set! head.Value 1)
 (set! head.Next (new Node))
 (set! head.Next.Value 2)
@@ -125,9 +125,9 @@ Members inside these clauses take their types from the base or interface, so you
 ```lisp
 (defclass ByLength
   (:implements System.Collections.Generic.IComparer<string>
-    (Compare (this a b) (- (.Length a) (.Length b)))))
+    (Compare [this a b] (- (.Length a) (.Length b)))))
 
-(define words (new System.Collections.Generic.List<string> (list "ccc" "a" "bb")))
+(def words (new System.Collections.Generic.List<string> (list "ccc" "a" "bb")))
 (.Sort words (new ByLength))
 (System.String:Join " " words)
 ;=> "a bb ccc"
@@ -137,11 +137,11 @@ Members inside these clauses take their types from the base or interface, so you
 
 ```lisp
 (defclass Animal
-  (method ToString (this) string "animal"))
+  (method ToString [this] string "animal"))
 
 (defclass Dog
   (:extends Animal
-    (ToString (this) (System.String:Concat "dog, an " (base .ToString this)))))
+    (ToString [this] (System.String:Concat "dog, an " (base .ToString this)))))
 
 (.ToString (new Dog))
 ;=> "dog, an animal"
@@ -149,7 +149,7 @@ Members inside these clauses take their types from the base or interface, so you
 
 ```lisp
 (defclass Animal
-  (method ToString (this) string "animal"))
+  (method ToString [this] string "animal"))
 
 (base .ToString (new Animal))
 ;error> base can only be used in the methods of a class
@@ -160,9 +160,9 @@ Where the base class or interface has several overloads of a method, write the p
 ```lisp
 (defclass Shouter
   (:extends System.IO.StringWriter
-    (Write (this (value string)) (base .Write this (.ToUpper value)))))
+    (Write [this (value string)] (base .Write this (.ToUpper value)))))
 
-(define w (new Shouter))
+(def w (new Shouter))
 (.Write w "hi")
 (.ToString w)
 ;=> "HI"

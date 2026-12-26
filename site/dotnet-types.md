@@ -8,7 +8,7 @@ Type arguments go in angle brackets, with no spaces. An indexer is called `.Item
 `string`, `int` and `long`, wherever a type is named.
 
 ```lisp
-(define ages (new System.Collections.Generic.Dictionary<string,int>))
+(def ages (new System.Collections.Generic.Dictionary<string,int>))
 (set! (.Item ages "Ada") 36)
 (.Item ages "Ada")
 ;=> 36
@@ -72,7 +72,7 @@ result in a variable first.
 ```lisp
 (.Length (System.BitConverter:GetBytes (cast int 1)))   ; GetBytes(int)
 ;=> 4
-(define one (cast int 1))
+(def one (cast int 1))
 (.Length (System.BitConverter:GetBytes one))            ; GetBytes(long)
 ;=> 8
 ```
@@ -84,7 +84,7 @@ You can pass a Lispish list where .NET wants a collection. Functions such as `ma
 
 ```lisp
 (import (System.Collections.Generic List))
-(define numbers (new List<int> (list 3 1 2)))
+(def numbers (new List<int> (list 3 1 2)))
 (.Sort numbers)
 (map identity numbers)
 ;=> (1 2 3)
@@ -98,7 +98,7 @@ into a list to see it.
 ```lisp
 (.Sum (list 1 2 3))
 ;=> 6
-(apply list (.Where (list 1 2 3) (=> x (> x 1))))
+(apply list (.Where (list 1 2 3) (fn [x] (> x 1))))
 ;=> (2 3)
 ```
 
@@ -106,7 +106,7 @@ For the extension methods of another namespace, import it first:
 
 ```lisp
 (import System.Text.Json)
-(define json (System.Text.Json.JsonDocument:Parse "[1, 2]"))
+(def json (System.Text.Json.JsonDocument:Parse "[1, 2]"))
 (.Length (.Deserialize<System.Int32[]> (.RootElement json)))
 ;=> 2
 ```

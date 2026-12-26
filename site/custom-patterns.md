@@ -12,9 +12,9 @@ to a pattern you use often.
 `'(1 2)` fit that symbol or list.
 
 ```lisp
-(define limit 10)
+(def limit 10)
 
-(define (classify x)
+(defn classify [x]
   (match x
     (== limit) :at-the-limit
     (? string?) :text
@@ -33,7 +33,7 @@ to a pattern you use often.
 fits when the pattern doesn't, and it can't bind names.
 
 ```lisp
-(define (classify x)
+(defn classify [x]
   (match x
     (and (long n) (? even?)) :even
     (and (long n) (not 7)) :odd-but-not-seven
@@ -75,12 +75,12 @@ doesn't fit `2.0`.
 
 ## Your own patterns
 
-`(defpattern name (parameter...) body)` defines a pattern that begins with `name`. Like a macro, the body receives the
+`(defpattern name [parameter...] body)` defines a pattern that begins with `name`. Like a macro, the body receives the
 parts as they're written, and returns another pattern. `number` is defined this way.
 
 ```lisp
-(defpattern positive (p) `(and (number ,p) (? (lambda (x#) (> x# 0)))))
-(defpattern two (a b) `(list ,a ,b))
+(defpattern positive [p] `(and (number ~p) (? (fn [x#] (> x# 0)))))
+(defpattern two [a b] `(list ~a ~b))
 
 (match '(3 -1)
   (two (positive a) (positive b)) :both-positive

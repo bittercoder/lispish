@@ -4,7 +4,7 @@
 underlines what the caller wrote for it, even in another file.
 
 ```lisp
-(define (withdraw balance amount)
+(defn withdraw [balance amount]
   (check-arg amount (> amount 0) "a positive number")
   (- balance amount))
 
@@ -36,7 +36,7 @@ If `withdraw` were in a module, the underline would still be in the caller's fil
 ;; bank.lsp
 (module bank (export withdraw))
 
-(define (withdraw balance amount)
+(defn withdraw [balance amount]
   (check-arg amount (> amount 0) "a positive number")
   (- balance amount))
 ```
@@ -85,7 +85,7 @@ over it and takes the same options. The message can be `nil`, to have one made f
 | `:confidence level` | `:certain`, `:likely` (the default) or `:suggestion`, for a single fix |
 
 ```lisp
-(define (area shape)
+(defn area [shape]
   (case shape
     :square 1
     (raise-error "Unknown shape" :blame shape :hint "Try :square.")))
@@ -96,9 +96,9 @@ over it and takes the same options. The message can be `nil`, to have one made f
 ```
 
 ```lisp
-(defexception OutOfRange (Limit))
+(defexception OutOfRange [Limit])
 
-(define (roll sides)
+(defn roll [sides]
   (check-arg sides (< sides 100) "less than 100"
     :exception (new OutOfRange "Too many sides" 100))
   sides)
@@ -111,7 +111,7 @@ over it and takes the same options. The message can be `nil`, to have one made f
 A **fix** is shown as your line with the new code in place of the argument. Give the code as a string.
 
 ```lisp
-(define (set-volume level)
+(defn set-volume [level]
   (check-arg level (<= level 10) "a number from 0 to 10" :fix "10")
   level)
 
@@ -151,9 +151,9 @@ In [a macro](macros.md), `:blame` can name one of the macro's parameters. The un
 passed for it.
 
 ```lisp
-(defmacro defconstant (name value)
+(defmacro defconstant [name value]
   (check-arg name (symbol? name) "a name")
-  `(define ,name ,value))
+  `(def ~name ~value))
 
 (defconstant 5 10)
 ;error> defconstant: expected a name, got 5
@@ -167,7 +167,7 @@ A `raise-error` or `throw` in a macro that blames nothing is shown at the call o
 expression fails. Use it where the test costs too much to run every time, as `get`, `has?` and `put!` do.
 
 ```lisp
-(define (double-it n)
+(defn double-it [n]
   (check-on-error n (instance? (typeof System.Int64) n) "a whole number"
     (* 2 n)))
 

@@ -12,8 +12,8 @@ The *descriptor* says what the node does, with a `flow/` function such as `(flow
 after `:in` say which nodes it reads. A source reads nothing, so it has no `:in`.
 
 ```lisp
-(define (parse-order line) (vector line (count line)))
-(define (valid? fields) (> (second fields) 3))
+(defn parse-order [line] (vector line (count line)))
+(defn valid? [fields] (> (second fields) 3))
 
 (flow orders
   (lines   (flow/source (list "a,1" "b,2" "oops")))
@@ -41,7 +41,7 @@ its id and its descriptor.
 (flow tidy
   "Reads the orders and prints the valid ones."
   (lines "Where the orders come from." (flow/source (list "a,1" "oops")))
-  (valid "Keeps an order that has a count." (flow/filter (lambda (line) (.Contains line ","))) :in lines)
+  (valid "Keeps an order that has a count." (flow/filter (fn [line] (.Contains line ","))) :in lines)
   (show  (flow/sink println) :in valid))
 
 (get tidy :doc)
@@ -55,12 +55,12 @@ pipeline step, pass the docstring as an option: `(flow/sink println :doc "Prints
 
 ## Inputs and other clauses
 
-An input reference is usually an id. `#(id :port)` reads one output of a node that has several, and a list adds options
+An input reference is usually an id. `[id :port]` reads one output of a node that has several, and a list adds options
 to the edge, as in `(id :buffer 10 :slide)`.
 
 ```lisp
-(define (urgent? x) (> x 100))
-(define (classify x) (if (urgent? x) :urgent :normal))
+(defn urgent? [x] (> x 100))
+(defn classify [x] (if (urgent? x) :urgent :normal))
 
 (flow triage
   (defaults :buffer 64 :on-error :skip)
@@ -112,9 +112,9 @@ A graph with open ends can't be started on its own. To feed a particular input p
 as in a `->>` chain of [`ch/` stages](channel-stages.md), without the channel. The `flow/` names work too.
 
 ```lisp
-(define (fetch-links page) (list page page))
-(define (keep? link) true)
-(define pages (list "a" "b"))
+(defn fetch-links [page] (list page page))
+(defn keep? [link] true)
+(def pages (list "a" "b"))
 
 (pipeline crawl
   pages
@@ -140,9 +140,9 @@ A repeated name gets `-2`, `-3` and so on. An `:id` in a step overrides the name
 ```lisp
 (pipeline numbers-out
   (list 1 2 3)
-  (ch/map (lambda (x) (* x 2)))
-  (ch/map (lambda (x) (+ x 1)) :id bump)
-  (ch/map (lambda (x) (- x 1)))
+  (ch/map (fn [x] (* x 2)))
+  (ch/map (fn [x] (+ x 1)) :id bump)
+  (ch/map (fn [x] (- x 1)))
   (ch/sink println))
 
 (get numbers-out :order)
@@ -154,7 +154,7 @@ A repeated name gets `-2`, `-3` and so on. An `:id` in a step overrides the name
 A `(pipeline source step...)` clause adds a line of nodes to a flow. `(pipeline :in ref step...)` continues from a node.
 
 ```lisp
-(define (kind-of x) (if (> x 1) :big :small))
+(defn kind-of [x] (if (> x 1) :big :small))
 
 (flow mixed
   (numbers (flow/source (list 1 2 3)))

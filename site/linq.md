@@ -4,7 +4,7 @@ You can call .NET's LINQ methods on lists, vectors, sets and lazy sequences. `Sy
 don't need to import it.
 
 ```lisp
-(define numbers (list 3 1 2))
+(def numbers (list 3 1 2))
 
 (.Sum numbers)
 ;=> 6
@@ -20,7 +20,7 @@ A LINQ method that returns an `IEnumerable<T>` returns a .NET object, which prin
 The [sequence functions](sequences.md) read it like any other sequence.
 
 ```lisp
-(define sorted (.OrderBy (list 3 1 2) identity))
+(def sorted (.OrderBy (list 3 1 2) identity))
 
 (first sorted)
 ;=> 1

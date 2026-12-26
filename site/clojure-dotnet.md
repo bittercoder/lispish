@@ -52,7 +52,7 @@ returns a .NET task. `>!!` and `<!!` [block the thread](channels.md#blocking-a-t
 (>!! ch 1)
 (<!! ch)
 ---
-(define ch (chan 1))
+(def ch (chan 1))
 (>!! ch 1)
 (<!! ch)
 ```

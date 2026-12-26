@@ -8,11 +8,11 @@ You can pass a function where .NET wants a delegate, such as a `Func`, `Action`,
 
 ```lisp
 (import (System.Collections.Generic List))
-(define numbers (new List<int> (list 3 1 2)))
-(.Sort numbers (lambda (a b) (- b a)))
+(def numbers (new List<int> (list 3 1 2)))
+(.Sort numbers (fn [a b] (- b a)))
 (map identity numbers)
 ;=> (3 2 1)
-(.Find numbers (=> x (< x 3)))
+(.Find numbers (fn [x] (< x 3)))
 ;=> 2
 ```
 
@@ -20,7 +20,7 @@ To make a delegate of a particular type, cast a function to it. A delegate isn't
 with `.Invoke`.
 
 ```lisp
-(define double-it (cast System.Func<int,int> (=> x (* x 2))))
+(def double-it (cast System.Func<int,int> (fn [x] (* x 2))))
 (.Invoke double-it 4)
 ;=> 8
 ```
@@ -31,9 +31,9 @@ with `.Invoke`.
 or as `Type:Event` for a static one. To remove a handler, pass the same function that you added.
 
 ```lisp
-(define element (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "book")))
+(def element (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "book")))
 
-(define (changed sender args)
+(defn changed [sender args]
   (System.Console:WriteLine "changed"))
 
 (add! (.Changed element) changed)
@@ -51,7 +51,7 @@ An error in a function that .NET calls is thrown to the .NET code that called it
 throws it.
 
 ```lisp
-(try (await (System.Threading.Tasks.Task:Run (as System.Action (lambda () (first 5)))))
+(try (await (System.Threading.Tasks.Task:Run (as System.Action (fn [] (first 5)))))
   (catch System.Exception e "caught"))
 ;=> "caught"
 ```
@@ -74,7 +74,7 @@ value. Leave `out` arguments out of the call.
 You do pass `ref` arguments. The method can't change your variable, so read the new value from the list.
 
 ```lisp
-(define count 5)
+(def count 5)
 (System.Threading.Interlocked:Increment count)
 ;=> (6 6)
 count

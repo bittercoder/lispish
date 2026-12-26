@@ -1,16 +1,16 @@
 # Loops and recursion
 
 `dotimes` counts from 0, and `doseq` visits each item of a sequence. Use them for side effects. `doseq` returns `nil`.
-`dotimes` returns `nil` too, unless you give it a result: `(dotimes (i 3 :done) ...)`.
+`dotimes` returns `nil` too, unless you give it a result: `(dotimes [i 3 :done] ...)`.
 
 ```lisp
-(dotimes (i 3)
+(dotimes [i 3]
   (System.Console:WriteLine i))
 ;out> 0
 ;out> 1
 ;out> 2
 
-(doseq (name (list "Ada" "Alan"))
+(doseq [name (list "Ada" "Alan")]
   (System.Console:WriteLine name))
 ;out> Ada
 ;out> Alan
@@ -19,7 +19,7 @@
 `while` repeats its body for as long as a test is true, and returns `nil`. Change what the test reads with `set!`.
 
 ```lisp
-(define n 3)
+(def n 3)
 (while (> n 0)
   (System.Console:WriteLine n)
   (set! n (- n 1)))
@@ -36,7 +36,7 @@ A call is in **tail position** when it's the last thing a function does. A tail 
 any number of times.
 
 ```lisp
-(define (sum-to n total)
+(defn sum-to [n total]
   (if (= n 0)
       total
       (sum-to (- n 1) (+ total n))))
@@ -58,7 +58,7 @@ In this version of `sum-to`, the addition happens after the recursive call retur
 one, so it isn't a tail call.
 
 ```lisp
-(define (sum-to n)
+(defn sum-to [n]
   (if (= n 0)
       0
       (+ n (sum-to (- n 1)))))
@@ -82,7 +82,7 @@ You can catch both errors, but it's usually better to avoid them. Carry a runnin
 sequence function such as `apply` or [`reduce`](sequences.md#folding-ranges-and-joining).
 
 ```lisp
-(define (length-of items so-far)
+(defn length-of [items so-far]
   (if (empty? items)
       so-far
       (length-of (rest items) (+ so-far 1))))

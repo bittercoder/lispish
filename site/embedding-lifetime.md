@@ -27,7 +27,7 @@ Calling an async function returns a `DotNetObject` that holds a `Task<object>`. 
 using Lispish;
 
 using var evaluator = new Evaluator();
-var call = evaluator.EvalAll("(define-async (answer) 42) (answer)");
+var call = evaluator.EvalAll("(defn-async answer [] 42) (answer)");
 
 var answer = await (Task<object>)((DotNetObject)call).Value;
 Console.WriteLine($"{answer} {answer.GetType().Name}"); // 42 Int64
@@ -45,9 +45,9 @@ using var evaluator = new Evaluator
 };
 
 evaluator.EvalAll("""
-    (define handler
+    (def handler
       (cast System.Action
-        (async-lambda () (throw (new System.InvalidOperationException "no")))))
+        (fn-async [] (throw (new System.InvalidOperationException "no")))))
     (.Invoke handler)
     """);
 
@@ -91,7 +91,7 @@ methods of its classes and its event handlers as long as the process runs.
 using Lispish;
 
 using var evaluator = new Evaluator();
-evaluator.EvalAll("(defclass Greeter (static Hello () string \"hello\"))");
+evaluator.EvalAll("(defclass Greeter (static Hello [] string \"hello\"))");
 ```
 
 Disposing it:

@@ -4,7 +4,7 @@
 pattern describes what the value looks like, and names its parts. `cond` asks a series of questions instead.
 
 ```lisp
-(define (describe x)
+(defn describe [x]
   (match x
     0 "zero"
     (long n) (str "the integer " n)
@@ -57,7 +57,7 @@ fit `1.0`. A name fits anything, so use [`==`](custom-patterns.md#testing-the-va
 `long` isn't a `double`. Use `_` in place of the name if you don't need it.
 
 ```lisp
-(define (kind x)
+(defn kind [x]
   (match x
     (double _) "a double"
     (string s) (str "the text " s)
@@ -78,7 +78,7 @@ fit `1.0`. A name fits anything, so use [`==`](custom-patterns.md#testing-the-va
 tries the next clause.
 
 ```lisp
-(define (sign n)
+(defn sign [n]
   (match n
     (long x) :when (> x 0) :positive
     (long x) :when (< x 0) :negative

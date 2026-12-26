@@ -6,7 +6,7 @@ Quoting takes code as data instead of running it. The nearest thing in C# is an 
 ```compare csharp
 Expression<Func<int>> code = () => 1 + 2;
 ---
-(define code '(+ 1 2))
+(def code '(+ 1 2))
 (first code)
 ;=> +
 ```

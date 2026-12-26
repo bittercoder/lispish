@@ -3,8 +3,8 @@
 `deprecate` marks a definition that you want its callers to stop using. It keeps working and warns them.
 
 ```lisp
-(define (surface side) (* side side))
-(define (area side) (surface side))
+(defn surface [side] (* side side))
+(defn area [side] (surface side))
 
 (deprecate area :since "1.4" :use surface)
 
@@ -29,7 +29,7 @@ Warning: 'area' is deprecated since 1.4: use surface instead (used at app.lsp:6:
 
 Only a function, a macro or a generic function can be deprecated, as using one is what warns. A value such as a number
 is an error. To deprecate a value, give it by a function. Only the deprecated name of a function or a macro warns, so
-`(define surface area)` can be followed by deprecating `area`.
+`(def surface area)` can be followed by deprecating `area`.
 
 In a [module](modules.md), put `deprecate` in the module's file and keep exporting the name. Those who require it are
 warned. You can't deprecate a special form such as `if`.

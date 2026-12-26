@@ -27,7 +27,7 @@ Lispish runs on .NET 11, and also builds for .NET 10. You can use it from a REPL
 these pages run in your browser, so change the code and watch the result change.
 
 ```lisp
-(define (square x) (* x x))
+(defn square [x] (* x x))
 
 (map square (list 1 2 3))
 ;=> (1 4 9)
@@ -74,11 +74,11 @@ new StringBuilder()
 ===
 var x = 1;
 ---
-(define x 1)
+(def x 1)
 ===
 x => x * 2
 ---
-(=> x (* x 2))
+(fn [x] (* x 2))
 ===
 test ? a : b
 ---

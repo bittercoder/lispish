@@ -5,10 +5,10 @@ A function names a calculation so you can use it again. The till needs one that 
 ## Define a function
 
 ```lisp
-(define (price item)
+(defn price [item]
   (if (= item "tea") 3 4))
 
-(define (order-cost item cups)
+(defn order-cost [item cups]
   (* cups (price item)))
 
 (order-cost "tea" 2)
@@ -17,14 +17,15 @@ A function names a calculation so you can use it again. The till needs one that 
 ;=> 4
 ```
 
-There's no `return`. A function returns the value of its last form.
+`defn` takes the name, then the parameters in square brackets, then the body. There's no `return`. A function returns
+the value of its last form.
 
 ## Choose between several things
 
 `if` picks between two. `cond` takes tests and results in turn, and `:else` catches the rest.
 
 ```lisp
-(define (price item)
+(defn price [item]
   (cond
     (= item "tea") 3
     (= item "coffee") 4
@@ -41,8 +42,9 @@ There's no `return`. A function returns the value of its last form.
 A string before the body is a *docstring*. `(doc name)` prints it.
 
 ```lisp
-(define (double n)
+(defn double
   "Twice n."
+  [n]
   (* 2 n))
 
 (doc double)

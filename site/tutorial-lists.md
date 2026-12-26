@@ -5,7 +5,7 @@ A till takes many orders. A list holds them in order.
 ## Make a list
 
 ```lisp
-(define costs (list 6 4 8))
+(def costs (list 6 4 8))
 
 (count costs)
 ;=> 3
@@ -15,15 +15,15 @@ A till takes many orders. A list holds them in order.
 
 ## Work on every item
 
-`map` calls a function with each item. `filter` keeps the items a test is true for. `lambda` makes a function without a
+`map` calls a function with each item. `filter` keeps the items a test is true for. `fn` makes a function without a
 name.
 
 ```lisp
-(define costs (list 6 4 8))
+(def costs (list 6 4 8))
 
-(map (lambda (cost) (* 2 cost)) costs)
+(map (fn [cost] (* 2 cost)) costs)
 ;=> (12 8 16)
-(filter (lambda (cost) (> cost 5)) costs)
+(filter (fn [cost] (> cost 5)) costs)
 ;=> (6 8)
 ```
 
@@ -33,10 +33,10 @@ name.
 next step, so you read the steps in order.
 
 ```lisp
-(define costs (list 6 4 8))
+(def costs (list 6 4 8))
 
 (->> costs
-     (filter (lambda (cost) (> cost 5)))
+     (filter (fn [cost] (> cost 5)))
      (reduce + 0))
 ;=> 14
 ```
