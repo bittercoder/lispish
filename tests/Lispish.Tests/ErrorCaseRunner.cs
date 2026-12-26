@@ -239,7 +239,7 @@ public static partial class ErrorCaseRunner
         {
             AppDomain.CurrentDomain.FirstChanceException -= FirstChance;
             Packages.TestHost.Value = null;
-            foreach (var library in libraries) Packages.Forget(library);
+            foreach (var id in libraries) Packages.Forget(id);
             Directory.Delete(folder, recursive: true);
         }
     }
