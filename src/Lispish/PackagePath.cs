@@ -20,6 +20,10 @@ internal static class PackagePath
 
     public static string? Read(string path) => Texts.GetValueOrDefault(path);
 
+    /// <summary>The paths of the files of a package that have been kept.</summary>
+    public static IEnumerable<string> FilesOf(string id, string version) =>
+        Texts.Keys.Where(path => path.StartsWith(Of(id, version, ""), StringComparison.Ordinal));
+
     /// <summary>The id, version and file of a package's path.</summary>
     public static (string Id, string Version, string File) Split(string path)
     {

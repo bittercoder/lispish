@@ -235,7 +235,7 @@ internal static class Packages
         take(output);
     });
 
-    private static string Cache()
+    public static string Cache()
     {
         var chosenOrDefault = TestCache.Value
             ?? (System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_CACHE") is { Length: > 0 } chosen

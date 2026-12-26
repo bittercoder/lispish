@@ -4,7 +4,13 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     /// <param name="make">What makes the evaluator that is asked what names there are, which a host may add to.</param>
-    public static Server ForCheck(Func<Evaluator> make) => new(new JsonRpc(Stream.Null, Stream.Null)) { _make = make };
+    /// <param name="libraries">What the packages give, where they have been loaded.</param>
+    public static Server ForCheck(Func<Evaluator> make, ProjectLibraries? libraries = null)
+    {
+        var server = new Server(new JsonRpc(Stream.Null, Stream.Null)) { _make = make };
+        if (libraries is not null) server._workspace.LibrariesFor = _ => libraries;
+        return server;
+    }
 
     /// <summary>Takes in the source files under a folder.</summary>
     public void Folder(string folder) => _workspace.AddFolder(new Uri(folder).AbsoluteUri);

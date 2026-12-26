@@ -1,0 +1,100 @@
+namespace Lispish.Tests;
+
+/// <summary>
+/// Libraries packed by the SDK, as their authors pack them, and projects that restore, run, check, test and publish
+/// with them.
+/// </summary>
+public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
+{
+    private string Words => $"{feed.Id}.Phrases";
+    private string Greet => $"{feed.Id}.Greet";
+    private string Module => $"{feed.Id}.greet";
+
+    private void PackBoth()
+    {
+        // One with no C# at all, and one with an extension, which depends on the first.
+        feed.PackLibrary(Words, "1.0.0",
+        [
+            ($"{feed.Id}/phrases.lsp", $$"""
+                (module {{feed.Id}}.phrases (export hello unless-empty))
+                (define (hello) "hello")
+                (defmacro unless-empty (text body)
+                  (declare (shape text body))
+                  `(if (= ,text "") "" ,body))
+                """)
+        ]);
+        feed.PackLibrary(Greet, "1.0.0",
+            [
+                ($"{feed.Id}/greet.lsp", $$"""
+                    (module {{Module}} (export greet))
+                    (require {{feed.Id}}.phrases :refer (hello))
+                    (require "text/join.lsp" :refer (join))
+                    (define (greet name) (join (hello) (shouted name)))
+                    """),
+                ($"{feed.Id}/text/join.lsp",
+                    $"(module {feed.Id}.text.join (export join)) (define (join a b) (str a \" \" b))")
+            ],
+            code: $$"""
+                using Lispish;
+                [assembly: LispishExtension(typeof({{feed.Id}}.Shouting))]
+                [assembly: System.Reflection.AssemblyMetadata("Lispish", "0.1")]
+                namespace {{feed.Id}};
+                public sealed class Shouting : ILispishExtension
+                {
+                    public string Name => "{{feed.Id}}";
+                    public void Register(LispishRegistrar lispish) => lispish.Function("shouted",
+                        args => new StringValue(((StringValue)args[0]).Value.ToUpperInvariant()), "name", "Shouts.");
+                }
+                """,
+            references: $"<PackageReference Include=\"{Words}\" Version=\"1.0.0\" />");
+    }
+
+    [PackageFact]
+    public void A_project_uses_packed_libraries_and_publishes_with_them()
+    {
+        PackBoth();
+        feed.Write("app/project.lsp", $"""
+            (project app
+              (:lispish "{LispishVersion.Current}")
+              (:packages ("{Greet}" "1.0.0"))
+              (:main "app.lsp"))
+            """);
+        feed.Write("app/app.lsp", $"""
+            (require {Module} :as g)
+            (System.Console:WriteLine (g/greet "Ada"))
+            """);
+        feed.Write("app/tests/greet.lsp", $"""
+            (require lispish.testing :refer (deftest is))
+            (require {Module} :refer (greet))
+            (deftest "greets" (is (= "hello ADA" (greet "Ada"))))
+            """);
+
+        Assert.Equal(0, feed.Lispish("app", ["restore"]).Code);
+        var noSdk = new (string, string)[]
+        {
+            ("DOTNET_HOST_PATH", Path.Combine(feed.Path, "no-dotnet-here")),
+            ("LISPISH_PACKAGE_CACHE", Path.Combine(feed.Path, "library-cache"))
+        };
+        Assert.Equal((0, "hello ADA", ""), feed.Lispish("app", ["."], noSdk));
+        Assert.Equal((0, "1 test passed.", ""), feed.Lispish("app", ["test"], noSdk));
+        var (code, output, errors) = feed.Lispish("app", ["check"], noSdk);
+        Assert.Equal((0, "Checked 2 files: no problems.", ""), (code, output, errors));
+
+        var published = Path.Combine(feed.Path, "published");
+        Assert.Equal(0, feed.Lispish("app", ["publish", "-o", published]).Code);
+        Assert.Equal((0, "hello ADA", ""), feed.Lispish("published", ["."], noSdk));
+        Assert.False(Directory.Exists(Path.Combine(feed.Path, "library-cache")));
+    }
+
+    [PackageFact]
+    public void A_package_form_gives_a_script_the_library()
+    {
+        PackBoth();
+        var (code, log, errors) = feed.Run($"""
+            (package "{Greet}" "1.0.0")
+            (require {Module} :refer (greet))
+            (System.Console:WriteLine (greet "Bob"))
+            """);
+        Assert.Equal((0, ""), (code, errors));
+    }
+}

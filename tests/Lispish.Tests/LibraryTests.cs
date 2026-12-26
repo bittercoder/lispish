@@ -156,4 +156,94 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal(1, other.Code);
         Assert.Contains("no module file acme/loaded.lsp", other.Errors);
     }
+
+    [Fact]
+    public void A_listed_package_s_extension_is_used_by_the_program_and_its_modules()
+    {
+        var package = Library("Greet", ("acme/g.lsp",
+            "(module acme.g (export g)) (define (g) (acme-greet \"Bob\"))")) with
+        {
+            Extensions = [typeof(GreetingExtension)]
+        };
+        var run = Run("(require acme.g :refer (g)) (say (acme-greet \"Ada\")) (say (g))", [package]);
+        Assert.Equal((0, "hello Adahello Bob", ""), run);
+    }
+
+    [Fact]
+    public void An_extension_of_what_a_listed_package_depends_on_is_used()
+    {
+        var core = Library("Core") with { Extensions = [typeof(GreetingExtension)] };
+        var package = Library("Greet", ("acme/g.lsp",
+            "(module acme.g (export g)) (define (g) (acme-greet \"Bob\"))")) with
+        {
+            Needs = [core.Id]
+        };
+        Assert.Equal((0, "hello Bob", ""), Run("(require acme.g :refer (g)) (say (g))", [package, core], [package]));
+    }
+
+    [Fact]
+    public void The_extension_of_a_package_that_is_not_listed_is_not_used()
+    {
+        var package = Library("Greet") with { Extensions = [typeof(GreetingExtension)] };
+        Assert.Equal(0, Run("(say (acme-greet \"Ada\"))", [package]).Code);
+        var other = Run("(acme-greet \"Ada\")", [Library("Other", ("acme/o.lsp", "(module acme.o (export))"))]);
+        Assert.Equal(1, other.Code);
+        Assert.Contains("nothing is named acme-greet", other.Errors);
+    }
+
+    [Theory]
+    [InlineData(typeof(ReservedNameExtension), "has an extension named lispish.mine, and lispish. names are reserved")]
+    [InlineData(typeof(NotAnExtension), "names Lispish.Tests.NotAnExtension as an extension, which is not a class")]
+    [InlineData(typeof(FailingExtension), "the extension Lispish.Tests.FailingExtension of")]
+    public void An_extension_that_cannot_be_used_is_refused(Type extension, string said)
+    {
+        var run = Run("(say 1)", [Library("Bad") with { Extensions = [extension] }]);
+        Assert.Equal((1, ""), (run.Code, run.Output));
+        Assert.Contains("error: Packages could not be loaded", run.Errors);
+        Assert.Contains(said, run.Errors);
+    }
+
+    [Theory]
+    [InlineData("lispish/frames.lsp", "has the module lispish.frames, and names that start lispish. are reserved")]
+    [InlineData("lispish.lsp", null)]
+    public void A_package_cannot_take_a_lispish_name(string file, string? said)
+    {
+        var run = Run("(say 1)", [Library("Taker", (file, "(module x (export))"))]);
+        Assert.Equal(said is null ? 0 : 1, run.Code);
+        if (said is not null) Assert.Contains(said, run.Errors);
+    }
+
+    [Fact]
+    public void A_module_of_a_package_has_the_name_it_is_required_by()
+    {
+        var run = Run("(require acme.a)", [Library("One", ("acme/a.lsp", "(module acme.other (export))"))]);
+        Assert.Equal(1, run.Code);
+        Assert.Contains("the file acme/a.lsp of the package", run.Errors);
+        var bare = Run("(require acme.b)", [Library("Two", ("acme/b.lsp", "(define x 1)"))]);
+        Assert.Equal(1, bare.Code);
+        Assert.Contains("is not a module", bare.Errors);
+    }
+
+    [Fact]
+    public void Two_listed_packages_cannot_have_one_module()
+    {
+        var run = Run("(say 1)",
+        [
+            Library("One", ("acme/a.lsp", "(module acme.a (export))")),
+            Library("Two", ("acme/a.lsp", "(module acme.a (export))"))
+        ]);
+        Assert.Equal(1, run.Code);
+        Assert.Contains("both have the module acme.a", run.Errors);
+    }
+
+    [Theory]
+    [InlineData("0.1", null)]
+    [InlineData("99.0", "needs Lispish 99.0, and this is Lispish")]
+    [InlineData("soon", "says that it needs Lispish \"soon\", which is not a version")]
+    public void A_library_says_the_earliest_lispish_it_runs_on(string version, string? said)
+    {
+        var run = Run("(say 1)", [Library("Needs", ("acme/n.lsp", "(module acme.n (export))")) with { Lispish = version }]);
+        Assert.Equal(said is null ? 0 : 1, run.Code);
+        if (said is not null) Assert.Contains(said, run.Errors);
+    }
 }

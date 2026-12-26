@@ -375,7 +375,30 @@ public sealed partial class Evaluator
             expressions = expressions.Skip(1).ToList();
         }
 
+        if (PackagePath.Is(path)) RequireNamedModule(path, header, expressions, file);
+
         return (expressions, header);
+    }
+
+    // A module of a package is named by where it is in the package, as that is how it is found.
+    private static void RequireNamedModule(
+        string path, ModuleHeader? header, IEnumerable<SExprBase> expressions, int file)
+    {
+        var (id, _, within) = PackagePath.Split(path);
+        var named = within[..^".lsp".Length].Replace('/', '.');
+        if (header?.Name == named) return;
+        var start = header is null ? new SourcePosition(1, 1).In(file) : header.At;
+        var reason = header is null
+            ? $"the file {within} of the package {id} is not a module"
+            : $"the file {within} of the package {id} declares the module {header.Name}";
+        throw new EvalException($"require: {reason}, and it is required as {named}", start)
+        {
+            Explain = where => new Diagnostic("Wrong module name in a package")
+            {
+                Primary = new Label(where, reason) { Length = header is null ? 1 : 0 },
+                Hint = $"The file has to start (module {named} (export ...)). Ask the author of {id} to put this right."
+            }
+        };
     }
 
     /// <summary>The expressions of a file, placed in it, or the error of one that does not parse.</summary>

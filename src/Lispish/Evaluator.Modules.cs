@@ -2,7 +2,7 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private sealed record ModuleHeader(string Name, IReadOnlyList<Symbol> Exports);
+    private sealed record ModuleHeader(string Name, IReadOnlyList<Symbol> Exports, SourcePosition At);
 
     // (module name (export name...)), the first form of a file that is a module.
     private ModuleHeader ReadModuleHeader(List form, string path)
@@ -32,7 +32,7 @@ public sealed partial class Evaluator
             _moduleNames[name.Name] = path;
         }
 
-        return new ModuleHeader(name.Name, exports);
+        return new ModuleHeader(name.Name, exports, name.Position);
     }
 
     // What a module exports is what it has defined by the end of its file, so it may be defined in any order.

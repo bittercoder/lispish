@@ -290,6 +290,8 @@ internal sealed partial class Server
     {
         // A macro call that cannot be followed may have defined any name.
         if (expansion is { Unanalysable: true }) return;
+        // Nor can what an extension adds be known, where its code has not been run.
+        if (_workspace.LibrariesOf(file.Uri) is { ExtensionsKnown: false, HasExtensions: true }) return;
         var known = new HashSet<string>(file.Definitions.Select(d => d.Name));
         if (expansion is not null) known.UnionWith(expansion.Known);
         known.UnionWith(uses.Where(u => !u.IsLocal && u.IsDeclaration).Select(u => u.Name));

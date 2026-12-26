@@ -31,6 +31,9 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     /// </summary>
     public bool IsBuiltIn { get; init; }
 
+    /// <summary>Whether it is a file inside a package, which there is no changing.</summary>
+    public bool IsPackaged => PackagePath.Is(Uri);
+
     /// <summary>Whether the file has a <c>load</c> that is not followed: not a literal path, or not where it runs in the file's own scope.</summary>
     public bool UnfollowedLoad { get; init; }
 
@@ -82,7 +85,52 @@ internal sealed class Workspace
 
     public IReadOnlyList<string> Roots => _roots;
 
-    /// <summary>The forms there are, by which what a file defines is found.</summary>
+    /// <summary>What the packages give a file, by its folder.</summary>
+    public Func<string, ProjectLibraries?> LibrariesFor { get; set; } = ProjectLibraries.OfFolder;
+
+    /// <summary>What the packages give the file at a URI, if it is in a project.</summary>
+    public ProjectLibraries? LibrariesOf(string uri) =>
+        System.Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile
+            ? LibrariesFor(System.IO.Path.GetDirectoryName(parsed.LocalPath)!)
+            : null;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Text, FileInfo? Info)>
+        PackagedFiles = new();
+
+    private static FileInfo? Packaged(string path)
+    {
+        if (PackagePath.Read(path) is not { } text) return null;
+        if (!PackagedFiles.TryGetValue(path, out var known) || known.Text != text)
+            PackagedFiles[path] = known = (text, Index(path, text, open: false));
+        return known.Info;
+    }
+
+    // As require does it: a file of a package sees that package and what it depends on, and never a file on disk.
+    private FileInfo? ResolvePackaged(FileInfo from, RequireInfo require)
+    {
+        var folder = from.Uri[..from.Uri.LastIndexOf('/')];
+        if (!require.ByName)
+            return PackagePath.Combine(folder, require.Target) is { } file ? Packaged(file) : null;
+        var id = PackagePath.Split(from.Uri).Id;
+        var module = require.Target[..^4].Replace('/', '.');
+        return Packages.Closure([id], _knownPackages.GetValueOrDefault)
+            .Select(library => library.ModuleFile(module))
+            .FirstOrDefault(file => file is not null) is { } found
+            ? Packaged(found)
+            : null;
+    }
+
+    // Every package that a require has been looked up in, for what a file of one requires.
+    private readonly Dictionary<string, PackageLibrary> _knownPackages = new(StringComparer.OrdinalIgnoreCase);
+
+    private FileInfo? PackagedModule(FileInfo from, string module)
+    {
+        if (LibrariesOf(from.Uri) is not { } libraries) return null;
+        foreach (var (id, library) in libraries.All) _knownPackages[id] = library;
+        return libraries.Direct.Select(l => l.ModuleFile(module)).FirstOrDefault(f => f is not null) is { } path
+            ? Packaged(path)
+            : null;
+    }
     public Func<FormRegistry> Forms { get; set; } = () => Evaluator.CoreForms;
 
     /// <summary>The form of a URI that files are known by, so that two writings of one place are the same.</summary>
@@ -348,6 +396,8 @@ internal sealed class Workspace
         // A name that starts lispish. is a module that ships with the language, whatever files there are.
         if (require.ByName && require.Target[..^4].Replace('/', '.') is var named && Libraries.IsReserved(named)) return BuiltIn(named);
 
+        if (from.IsPackaged) return ResolvePackaged(from, require);
+
         var folder = from.Uri[..(from.Uri.LastIndexOf('/') + 1)];
         while (folder.Length > 0)
         {
@@ -363,7 +413,7 @@ internal sealed class Workspace
 
         if (!require.ByName) return null;
         var module = require.Target[..^4].Replace('/', '.');
-        return _files.Values.FirstOrDefault(f => f.ModuleName == module);
+        return _files.Values.FirstOrDefault(f => f.ModuleName == module) ?? PackagedModule(from, module);
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FileInfo?> BuiltIns = new();

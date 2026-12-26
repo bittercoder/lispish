@@ -229,10 +229,17 @@ internal sealed partial class Server
                 && (byName ? r.Target == target.Replace('.', '/') + ".lsp" : r.Target == target));
             if (require is null) continue;
             if (_workspace.Resolve(file, require) is { } found) Referred(list, found, found.ModuleName, rangeOf, add);
-            else if (Missing(file, byName ? target.Replace('.', '/') + ".lsp" : target, byName))
+            else if (Missing(file, byName ? target.Replace('.', '/') + ".lsp" : target, byName)
+                     // A package form can give any module, and nothing is restored to see.
+                     && !(byName && forms.Any(f => f is List { IsEmpty: false } form && Evaluator.Is(form.First, "package"))))
+            {
+                var restore = byName && _workspace.LibrariesOf(file.Uri) is { NotRestored: true }
+                    ? "; lispish restore gets the modules of the project's packages"
+                    : "";
                 add(rangeOf(list[1]), byName
-                    ? $"require: there is no module file {target.Replace('.', '/')}.lsp"
+                    ? $"require: there is no module file {target.Replace('.', '/')}.lsp{restore}"
                     : $"require: there is no file {target}", Warning, "module");
+            }
         }
 
         foreach (var form in forms)

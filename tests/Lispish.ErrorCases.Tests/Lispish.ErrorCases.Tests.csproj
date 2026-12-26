@@ -34,6 +34,8 @@
   <ItemGroup>
     <Compile Include="..\Lispish.Tests\ErrorCaseRunner.cs" Link="ErrorCaseRunner.cs" />
     <Compile Include="..\Lispish.Tests\ErrorCriteria.cs" Link="ErrorCriteria.cs" />
+    <Compile Include="..\Lispish.Tests\LibraryFixture.cs" Link="LibraryFixture.cs" />
+    <Compile Include="..\Lispish.Tests\LibraryExtensions.cs" Link="LibraryExtensions.cs" />
     <Compile Include="..\Lispish.Tests\RaiseSites.cs" Link="RaiseSites.cs" />
     <Compile Include="..\Lispish.Tests\NativeErrorCases.cs" Link="NativeErrorCases.cs" />
   </ItemGroup>

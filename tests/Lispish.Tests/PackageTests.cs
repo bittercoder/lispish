@@ -81,6 +81,11 @@ public sealed class Feed : IDisposable
     {
         var project = $"src/{id}-{version}";
         _folder.Write($"{project}/Code.cs", source);
+        Build(project, id, version, references, properties);
+    }
+
+    private void Build(string project, string id, string version, string references, string properties)
+    {
         var file = _folder.Write($"{project}/{id}.csproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -100,6 +105,28 @@ public sealed class Feed : IDisposable
         var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         if (process.ExitCode != 0) throw new InvalidOperationException(output);
+    }
+
+    /// <summary>
+    /// Packs a Lispish library with the .csproj that site/libraries.md has: its .lsp files are under the folder
+    /// named for the first part of their modules' names.
+    /// </summary>
+    public void PackLibrary(string id, string version, (string Name, string Text)[] files, string? code = null,
+        string references = "")
+    {
+        var project = $"src/{id}-{version}";
+        foreach (var (name, text) in files) _folder.Write($"{project}/{name}", text);
+        if (code is not null)
+        {
+            _folder.Write($"{project}/Code.cs", code);
+            references += $"<Reference Include=\"Lispish.Abstractions\" Private=\"false\" HintPath=\""
+                + System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.Abstractions.dll") + "\" />";
+        }
+
+        Build(project, id, version, $"""
+            <EmbeddedResource Include="{Id}\**\*.lsp" LogicalName="lispish/{Id}/%(RecursiveDir)%(Filename).lsp" WithCulture="false" />
+            {references}
+            """, "");
     }
 
     /// <summary>Gives the assemblies in a package a time that is the same for every package.</summary>
