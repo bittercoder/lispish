@@ -65,6 +65,8 @@ too.
 (System.Math:Cube 2)   ; warning: 'System.Math' has no public static member 'Cube'
 ```
 
+Nothing written inside a vector, map or set is checked, such as the call in `{:total (car 1 2)}`.
+
 ## Forms and modules
 
 The server reports these because each one is an error when the code runs:
@@ -99,6 +101,9 @@ It can't have a docstring.
 
 Uses of such a macro are checked as if written out. What's inside calls of any other macro goes unchecked. A top-level
 call of one might define anything, so it turns off `undefined-symbol` for that file.
+
+The list of names that a package's extension adds doesn't say which of them are functions. So nothing given to any of
+them is checked, including a mistyped name.
 
 ## Dropped tasks
 

@@ -119,8 +119,12 @@ internal sealed partial class Server
 
         var expansion = ExpandMacros(file, text, syntax, resolver);
         var names = NamesOf(file, text, syntax, uses, expansion);
-        var unjudged = Unjudged(file, text, syntax, byStart, names);
-        BadForms(file, text, lists, resolver, names, unjudged, result, Add);
+        var opaque = Remembered(name => IsOpaque(file, name)); // asked of every list, and reads the definitions
+        var unjudged = Unjudged(file, text, syntax, byStart, names, opaque);
+        // The arguments of fstr and $ are run as they are written, so a form among them fails as any other does.
+        var badlyFormed = Unjudged(file, text, syntax, byStart, names,
+            name => !RunsItsArguments(file, name) && opaque(name));
+        BadForms(file, text, lists, resolver, names, badlyFormed, unjudged, result, Add);
         ShadowedForms(text, resolver, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
         DotNetNames(file, uses, resolver, unjudged, Add);
@@ -177,7 +181,7 @@ internal sealed partial class Server
         }
 
         var names = NamesOf(file, expansion.Text, syntax, uses, expansion);
-        var unjudged = Unjudged(file, expansion.Text, syntax, byStart, names);
+        var unjudged = Unjudged(file, expansion.Text, syntax, byStart, names, name => IsOpaque(file, name));
         UndefinedNames(file, expansion.Text, syntax, resolver, uses, unjudged, Mapped, names);
         DotNetNames(file, uses, resolver, unjudged, Mapped);
         WrongArity(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, Mapped);
@@ -194,7 +198,7 @@ internal sealed partial class Server
 
         // What is inside a form that is not looked into may mean anything, but the head of a form names what is called.
         bool Hidden(TextRange use) => opaque.Around(use) is { } span
-            && !text.AsSpan(span.Start + 1, use.Start - span.Start - 1).IsWhiteSpace();
+            && !(opaque.IsForm(span) && text.AsSpan(span.Start + 1, use.Start - span.Start - 1).IsWhiteSpace());
 
         var looked = new Dictionary<string, (Deprecation? Deprecation, FileInfo? From)>(StringComparer.Ordinal);
         (Deprecation?, FileInfo? From) LookUp(string written)
@@ -295,10 +299,9 @@ internal sealed partial class Server
     // What every pass leaves alone: all of a form that is not looked into, and the arguments of a name that may be a macro
     // or a form that cannot be read.
     private Spans Unjudged(FileInfo file, string text, Syntax syntax, Dictionary<int, SymbolResolver.Use> byStart,
-        ProgramNames names)
+        ProgramNames names, Func<string, bool> opaque)
     {
         var found = new Spans();
-        var opaque = Remembered(name => IsOpaque(file, name)); // asked of every list, and reads the definitions
         Find(syntax.Top);
         return found;
 
@@ -317,7 +320,7 @@ internal sealed partial class Server
 
                     if (!(byStart.TryGetValue(head.Start, out var use) && use.IsLocal) && MayBeUnread(word, names))
                     {
-                        found.Add(new TextRange(head.End, node.End));
+                        found.Add(new TextRange(head.End, node.End), wholeForm: false);
                         continue;
                     }
                 }
@@ -344,6 +347,9 @@ internal sealed partial class Server
         _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
         && origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList() is { Count: > 0 } defined
         && defined.All(d => d.Form == "defmacro");
+
+    private bool RunsItsArguments(FileInfo file, string name) =>
+        name is "fstr" or "$" && _crossFile.OriginOf(file, name) is not { File.IsBuiltIn: false };
 
     // A macro that says how it is written, and that cannot be seen through by expanding it, is read by what it says.
     private bool IsReadByShape(FileInfo file, string name) =>
@@ -493,7 +499,7 @@ internal sealed partial class Server
                 var head = node.Children is [{ Kind: NodeKind.Atom } h, ..] ? h : null;
                 if (opaque.Around(new TextRange(node.Start, node.End)) is { } span)
                 {
-                    if (span.Start == node.Start && head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
+                    if (span.Start == node.Start && opaque.IsForm(span) && head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
                         && byStart.TryGetValue(head.Start, out var macro) && !macro.IsLocal && !macro.IsDeclaration
                         && userMacro(macro.Name) && !HasSplice(text, node))
                         yield return (node, macro);
@@ -745,7 +751,7 @@ internal sealed partial class Server
         var syntax = Syntax.Of(text);
         var byStart = resolver.Uses.Where(u => u.Kind == UseKind.Code).GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
         var uses = resolver.Uses.ToList();
-        var opaque = Unjudged(file, text, syntax, byStart, NamesOf(file, text, syntax, uses, expansion: null));
+        var opaque = Unjudged(file, text, syntax, byStart, NamesOf(file, text, syntax, uses, expansion: null), name => IsOpaque(file, name));
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
 
         var calls = new List<(List<Node> Arguments, List<List<string>> Signatures)>();

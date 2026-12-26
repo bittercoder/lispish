@@ -7,7 +7,7 @@ internal sealed partial class Server
     // What running a form would refuse of how it is written, for each list that stands where code does. The resolver
     // says which those are, and each form's own check says what is wrong, so what is said here is what running says.
     private void BadForms(FileInfo file, string text, SourceLists lists, SymbolResolver resolver, ProgramNames names,
-        Spans opaque, List<Finding> findings, Report add)
+        Spans skipped, Spans opaque, List<Finding> findings, Report add)
     {
         IReadOnlyList<SExprBase> forms;
         try
@@ -38,19 +38,28 @@ internal sealed partial class Server
             var error = lists.At(index.Offset(list.Position)) is { } same ? check(same) ?? found : found;
             findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
             // What is in a form of the wrong shape may not be what it looks to be, so nothing more is said of it.
-            if (hides) opaque.Add(RangeOf(list));
+            if (hides) Hide(RangeOf(list));
             return true;
         }
 
+        void Hide(TextRange form)
+        {
+            skipped.Add(form);
+            opaque.Add(form);
+        }
+
+        var bindings = new HashSet<int>(); // lists of fstr and $ that start with a name they bind
         var calls = resolver.Calls;
         // The resolver reads another parse, so the lists are told apart by where they are written.
         foreach (var (written, local, step, canWait) in calls.OrderBy(c => index.Offset(c.Form.Position)))
         {
             var range = RangeOf(written);
-            if (opaque.HoldsInside(range)) continue;
+            if (skipped.HoldsInside(range) || bindings.Contains(range.Start)) continue;
             if (written.First is not Symbol { Package: null } head || local) continue;
             var name = Evaluator.Unprefixed(head.Name);
             var own = names.Known.Contains(head.Name);
+            if (RunsItsArguments(file, head.Name))
+                bindings.UnionWith(Bindings(written, head.Name).Select(b => index.Offset(b.Position)));
             if (name is "defn" or "defun" && !own)
             {
                 OtherDefinition(written, name);
@@ -79,7 +88,7 @@ internal sealed partial class Server
         void OtherDefinition(List list, string word)
         {
             var whole = RangeOf(list);
-            opaque.Add(whole);
+            Hide(whole);
             var use = RangeOf(list.First);
             string hint;
             var fixes = new List<DocumentFix>();
@@ -112,6 +121,24 @@ internal sealed partial class Server
 
         Requires(file, text, forms, RangeOf, add);
         NotExported(file, resolver, add);
+    }
+
+    // The lists of (:each (name coll) ...) in fstr, and those before the template of $ that are not a culture.
+    private static IEnumerable<List> Bindings(List call, string word)
+    {
+        var items = call.ToArray();
+        if (word == "$")
+            return items.Skip(1).Where((item, i) => item is List && items[i] is not KeywordValue { Name: "culture" })
+                .Cast<List>();
+
+        return items.OfType<List>().SelectMany(Each);
+
+        static IEnumerable<List> Each(List part)
+        {
+            var inner = part.ToArray();
+            if (inner is [KeywordValue { Name: "each" }, List binding, ..]) yield return binding;
+            foreach (var found in inner.OfType<List>().SelectMany(Each)) yield return found;
+        }
     }
 
     private void Requires(FileInfo file, string text, IReadOnlyList<SExprBase> forms, Func<SExprBase, TextRange> rangeOf,
