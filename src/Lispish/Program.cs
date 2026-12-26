@@ -69,7 +69,8 @@ static void Run()
         parinfer: System.Environment.GetEnvironmentVariable("LISPISH_PARINFER") != "off",
         incomplete: text => Repl.IsIncomplete(text, evaluator.ReplReader), continuation: Repl.ContinuationPrompt)
     {
-        Forms = () => evaluator.EditingForms
+        Forms = () => evaluator.EditingForms,
+        Capabilities = () => evaluator.ReplReader.Capabilities
     };
     // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
     _ = Task.Run(() => DotNet.Children(""));

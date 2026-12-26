@@ -35,4 +35,17 @@ public class EditorSafetyTests
     [InlineData("(f  \"[~\"  #\\[  a@b) ; [", "(f \"[~\" #\\[ a@b) ; [\n")]
     public void WhatUsesNoneIsStillFormatted(string text, string formatted) =>
         Assert.Equal(formatted, Formatter.Format(text));
+
+    [Fact]
+    public void TheLineEditorAddsNoBracketsWhereTheReplsReaderHasNone()
+    {
+        var keys = new Queue<ConsoleKeyInfo>(
+            "println (a\r".Select(c => new ConsoleKeyInfo(c, c == '\r' ? ConsoleKey.Enter : default, false, false, false)));
+        var editor = new LineEditor(keys.Dequeue, new StringWriter(), () => 80, parinfer: true)
+        {
+            Capabilities = () => ReaderCapabilities.None
+        };
+
+        Assert.Equal("println (a", editor.ReadLine("> "));
+    }
 }
