@@ -56,7 +56,7 @@ internal static class BindingList
     {
         var list = List.Empty;
         for (var i = items.Length - 1; i > 0; i--) list = List.Cons(items[i], list);
-        return items.IsEmpty ? List.Empty : List.Cons(items[0], list, position);
+        return items.IsEmpty ? new List { Position = position } : List.Cons(items[0], list, position);
     }
 
     private static List Make(VectorValue vector) => Build(vector.Items.AsSpan(), vector.Position);
