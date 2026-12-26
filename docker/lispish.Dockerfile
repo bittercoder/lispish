@@ -19,7 +19,8 @@ LABEL org.opencontainers.image.source="https://github.com/bittercoder/lispish" \
       org.opencontainers.image.description="The .NET SDK with the lispish command" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=tool /lispish /opt/lispish
-# The command that an installed tool has.
+# A script gives the command its name, lispish. The package's own launcher is named Lispish, and unzip leaves it
+# without the right to run.
 COPY --chmod=755 <<"EOT" /usr/local/bin/lispish
 #!/bin/sh
 exec dotnet /opt/lispish/Lispish.dll "$@"

@@ -1,0 +1,30 @@
+# The packages, made and tried as a release does, so that a push to a branch shows what a release would find. The
+# repository has to be checked out and the SDK set up first.
+name: Pack
+description: Packs every package into artifacts/packages, then installs the tools from there and runs them.
+
+inputs:
+  version:
+    description: The version to pack.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        dotnet pack src/Lispish.Abstractions -c Release -o artifacts/packages -p:LispishVersion="$VERSION"
+        # A package of each tool for each platform, compiled ahead of time, and one for any other.
+        dotnet pack src/Lispish -c Release -o artifacts/packages -p:LispishVersion="$VERSION" -p:LispishReadyToRun=true
+        dotnet pack src/Lispish.Web -c Release -o artifacts/packages -p:LispishVersion="$VERSION" -p:LispishReadyToRun=true
+    - name: Install the packed tools and run them
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        for tool in lispish lispish-web; do
+          dotnet tool install "$tool" --tool-path "$RUNNER_TEMP/tools" --source "$PWD/artifacts/packages" --version "$VERSION"
+        done
+        scripts/smoke-release.sh "$VERSION" tools "$RUNNER_TEMP/tools"

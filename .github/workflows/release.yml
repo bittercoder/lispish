@@ -58,25 +58,69 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
-      - run: |
-          dotnet pack src/Lispish.Abstractions -c Release -o artifacts/packages -p:LispishVersion="$VERSION"
-          # A package of each tool for each platform, compiled ahead of time, and one for any other.
-          dotnet pack src/Lispish -c Release -o artifacts/packages -p:LispishVersion="$VERSION" -p:LispishReadyToRun=true
-          dotnet pack src/Lispish.Web -c Release -o artifacts/packages -p:LispishVersion="$VERSION" -p:LispishReadyToRun=true
-      - name: Install the packed tools and run them
-        run: |
-          for tool in lispish lispish-web; do
-            dotnet tool install "$tool" --tool-path "$RUNNER_TEMP/tools" --source "$PWD/artifacts/packages" --version "$VERSION"
-          done
-          scripts/smoke-release.sh "$VERSION" tools "$RUNNER_TEMP/tools"
+      - uses: ./.github/actions/pack
+        with:
+          version: ${{ needs.version.outputs.version }}
       - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: artifacts/packages/*.nupkg
           if-no-files-found: error
 
+  # The pack job runs the tools on Linux. Each other system installs its own platform's packages.
+  install:
+    needs: [version, pack]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - name: Install the packed tools and run them
+        shell: pwsh
+        run: |
+          Set-Content version.lsp '(System.Console:WriteLine (lispish-version))'
+          foreach ($tool in 'lispish', 'lispish-web') {
+              dotnet tool install $tool --tool-path tools --source packages --version $env:VERSION
+              if ($LASTEXITCODE -ne 0) { throw "$tool did not install" }
+              $got = & "./tools/$tool" version.lsp
+              if ($got -ne $env:VERSION) { throw "$tool printed '$got', not '$env:VERSION'" }
+          }
+
+  # The images job builds for both processors but can only run its own, so the other's are built and run here.
+  arm-images:
+    needs: [version, pack]
+    runs-on: ubuntu-24.04-arm
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: artifacts/packages
+      - run: docker buildx create --use
+      - name: Build the images and try them
+        run: |
+          for image in lispish lispish-web; do
+            docker buildx build --load -f "docker/$image.Dockerfile" --build-arg VERSION="$VERSION" \
+              -t "try/$image" artifacts/packages
+          done
+          scripts/smoke-release.sh "$VERSION" images try
+
   images:
-    needs: [version, test, pack]
+    needs: [version, test, pack, install, arm-images]
     runs-on: ubuntu-latest
     # One release's images at a time, in turn, with none cancelled: each sees the tags there are when it pushes, so an
     # older one that is slow, or run again, leaves 1 and 1.2 on a newer one.
@@ -147,10 +191,12 @@ jobs:
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
+          # The packages for each platform are on NuGet.org only. Those for any platform install by themselves.
+          files=(packages/lispish.abstractions.*.nupkg packages/lispish.any.*.nupkg packages/lispish-web.any.*.nupkg)
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$TAG" packages/*.nupkg --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" packages/*.nupkg --repo "$GITHUB_REPOSITORY" --verify-tag \
+            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "$TAG" --generate-notes --prerelease="$PRERELEASE"
           fi
 

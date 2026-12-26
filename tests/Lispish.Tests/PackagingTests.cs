@@ -27,7 +27,9 @@ public class PackagingTests
     [Fact]
     public void ARelease_PacksEveryPackageThatThereIs()
     {
-        var workflow = File.ReadAllText(Path.Combine(Root(), ".github", "workflows", "release.yml"));
+        var pack = File.ReadAllText(Path.Combine(Root(), ".github", "actions", "pack", "action.yml"));
+        var release = File.ReadAllText(Path.Combine(Root(), ".github", "workflows", "release.yml"));
+        Assert.Contains("uses: ./.github/actions/pack", release);
         var packaged = Directory.GetFiles(Path.Combine(Root(), "src"), "*.csproj", SearchOption.AllDirectories)
             .Where(project => File.ReadAllText(project).Contains("<PackageId>"))
             .ToList();
@@ -35,7 +37,7 @@ public class PackagingTests
         Assert.Equal(3, packaged.Count);
         Assert.All(packaged, project =>
         {
-            Assert.Contains($"dotnet pack src/{Path.GetFileNameWithoutExtension(project)} -c Release", workflow);
+            Assert.Contains($"dotnet pack src/{Path.GetFileNameWithoutExtension(project)} -c Release", pack);
             Assert.StartsWith("lispish", Properties(project, "PackageId")["PackageId"]);
         });
     }

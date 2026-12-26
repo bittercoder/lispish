@@ -8,6 +8,8 @@
   faster: running a file takes about 40% less time, and a new web project answers its first request in about half. Each
   tool now has a package for each platform, such as `lispish.linux-x64`, and `lispish.any` for the rest. You install
   the tools as before. The downloads are larger: about 3.6 MB for `lispish` and 45 MB for `lispish-web`.
+- A GitHub release has `lispish.any`, `lispish-web.any` and `lispish.abstractions`. The packages for each platform are on
+  NuGet.org.
 - Programs allocate less. Async code allocates about 40% less, and code that uses `.Member` or `Type:Member` allocates
   up to 40% less.
 

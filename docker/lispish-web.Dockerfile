@@ -19,6 +19,7 @@ LABEL org.opencontainers.image.source="https://github.com/bittercoder/lispish" \
       org.opencontainers.image.description="lispish-web on the ASP.NET Core runtime" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=tool /lispish-web /opt/lispish-web
+# A script, as unzip leaves the package's own launcher without the right to run.
 COPY --chmod=755 <<"EOT" /usr/local/bin/lispish-web
 #!/bin/sh
 exec dotnet /opt/lispish-web/lispish-web.dll "$@"
