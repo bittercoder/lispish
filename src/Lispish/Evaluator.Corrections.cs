@@ -182,7 +182,7 @@ public sealed partial class Evaluator
         if (head is { Package: null, Name: "new" } && call.Count > 1 && TypeNamedBy(call[1], env) is { } made)
             return ($"new {call[1].ToSyntax()}", 2, made.GetConstructors().Select(Reflected));
 
-        if (head.Package is { } package && DotNet.TryFindType(ExpandAliases(package, env), out var type))
+        if (head.Package is { } package && DotNet.TryFindType(ExpandTypeName(package, head, env), out var type))
             return (head.ToSyntax(), 1, StaticMethods(type, WithoutTypeArguments(head.Name)));
 
         if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1)
@@ -198,7 +198,7 @@ public sealed partial class Evaluator
     }
 
     private static Type? TypeNamedBy(SExprBase code, Environment env) =>
-        code is Symbol name && DotNet.TryFindType(ExpandAliases(name.ToSyntax(), env), out var type) ? type : null;
+        code is Symbol name && DotNet.TryFindType(ExpandTypeName(name.ToSyntax(), name, env), out var type) ? type : null;
 
     // The type of what a member is called on, where that is known without evaluating anything.
     private static Type? TypeOfTarget(SExprBase code, Environment env) => code switch

@@ -72,7 +72,7 @@ public sealed partial class Evaluator
         {
             if (written is not Symbol { Package: null } caseName)
                 throw new EvalException($"defunion: expected the name of a type, got {written.ToSyntax()}", written.Position);
-            var type = DotNet.FindType(ExpandAliases(caseName.Name, caseName.Home ?? env), caseName.Position);
+            var type = DotNet.FindType(ExpandTypeName(caseName, env), caseName.Position);
             if (cases.Contains(type))
                 throw new EvalException($"defunion: duplicate case type: {caseName.Name}", caseName.Position);
             cases.Add(type);

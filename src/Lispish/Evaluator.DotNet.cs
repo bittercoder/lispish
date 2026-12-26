@@ -33,15 +33,15 @@ public sealed partial class Evaluator
             .Select((part, n) => new Link(part.Text, everyLink || parts[first + n - 1].Safe)).ToArray();
 
         if (home.TryLookup(parts[0].Text, out _))
-            return new Chain(written, new Symbol(parts[0].Text) { Position = symbol.Position }, LinksFrom(1), false);
+            return new Chain(written, symbol with { Name = parts[0].Text }, LinksFrom(1), false);
 
         for (var member = parts.Count - 1; member >= 1; member--)
         {
             if (parts.Take(member).Any(part => part.Safe)) continue;
 
             var type = string.Join('.', parts.Take(member).Select(part => part.Text));
-            if (DotNet.TryFindType(ExpandAliases(type, home), out _))
-                return new Chain(written, new Symbol(parts[member].Text, type) { Position = symbol.Position },
+            if (DotNet.TryFindType(ExpandTypeName(type, symbol, env), out _))
+                return new Chain(written, symbol with { Name = parts[member].Text, Package = type },
                     LinksFrom(member + 1), true);
         }
 
@@ -58,7 +58,7 @@ public sealed partial class Evaluator
         if (DotParts(symbol.Name) is not { } parts || parts.Skip(1).Any(part => !char.IsLetter(part.Text[0]) && part.Text[0] != '_')) return null;
         if (!everyLink && parts.Count == 1) return null;
 
-        var root = new Symbol(parts[0].Text, everyLink ? package[1..] : package) { Position = symbol.Position };
+        var root = symbol with { Name = parts[0].Text, Package = everyLink ? package[1..] : package };
         var links = parts.Skip(1).Select((part, n) => new Link(part.Text, everyLink || parts[n].Safe)).ToArray();
         return new Chain(symbol.ToSyntax(), root, links, true);
     }
@@ -138,7 +138,7 @@ public sealed partial class Evaluator
     private static System.Reflection.MethodInfo[] StaticMethods(Symbol root, Environment env, SourcePosition at)
     {
         if (root.Name.Contains('<') || root.Package is null) return [];
-        var type = DotNet.FindType(ExpandAliases(root.Package, env), at);
+        var type = DotNet.FindType(ExpandTypeName(root.Package, root, env), at);
         return type.ContainsGenericParameters ? [] : MethodsOnly(DotNet.StaticMembers(type, root.Name));
     }
 
@@ -228,7 +228,7 @@ public sealed partial class Evaluator
                     ? new ObjectMember("." + chain.Links[^1].Name, [owner])
                     : NilMember.Instance;
             case Symbol { Package: not null } member:
-                return new StaticMember(ExpandAliases(member, member.Home ?? env));
+                return new StaticMember(ExpandMember(member, env));
             case List { IsEmpty: false, First: Symbol { Package: null } head } place when DotNet.IsMemberName(head.Name):
                 return new ObjectMember(head.Name, place.Rest.Select(a => EvalArgument(a, env)).ToArray());
             default:
@@ -246,14 +246,15 @@ public sealed partial class Evaluator
     private BuiltinFunction Specialise(Symbol symbol, Environment env)
     {
         var at = symbol.Position;
+        var home = symbol.Home ?? env;
         if (!TypeNames.TrySplitGeneric(symbol.Name, out var definition, out var arguments)
-            || definition[..definition.IndexOf('<')] is var name && !env.TryLookup(name, out var value))
-            throw Unbound(symbol, env, at);
+            || definition[..definition.IndexOf('<')] is var name && !home.TryLookup(name, out var value))
+            throw Unbound(symbol, home, at);
 
         if (value is not BuiltinFunction { Specialise: { } specialise })
             throw new EvalException($"{name} takes no type arguments", at);
 
-        return specialise(arguments.Select(a => DotNet.FindType(ExpandAliases(a, env), at)).ToArray());
+        return specialise(arguments.Select(a => DotNet.FindType(ExpandTypeName(a, symbol, env), at)).ToArray());
     }
 
     // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.
@@ -278,19 +279,46 @@ public sealed partial class Evaluator
             : definition + written[open..];
     }
 
-    // A Type:Member symbol, or a .Member<Type> name, with the aliases in it expanded.
-    internal static Symbol ExpandAliases(Symbol member, Environment env)
+    // What a symbol is looked up in: the scope that a macro's template writes it in, and then the one the code is run
+    // in, as the expansion itself may have defined the name there, with import, defclass or defrecord. Every place that
+    // a type is named goes by this.
+    private static (Environment First, Environment? Then) ScopesOf(Symbol written, Environment env) =>
+        written.Home is { } home ? (home, env) : (env, null);
+
+    // A type's name, written in "from" or being all of it, with the aliases in it expanded.
+    internal static string ExpandTypeName(
+        string written, Symbol from, Environment env, IReadOnlyCollection<string>? local = null)
     {
-        var type = ExpandAliases(member.Package!, env);
-        var name = ExpandTypeArguments(member.Name, env);
+        var (first, then) = ScopesOf(from, env);
+        return ExpandAliases(written, first, local, then);
+    }
+
+    internal static string ExpandTypeName(Symbol written, Environment env, IReadOnlyCollection<string>? local = null) =>
+        ExpandTypeName(written.Name, written, env, local);
+
+    // A Type:Member symbol with the aliases in it expanded.
+    internal static Symbol ExpandMember(Symbol member, Environment env)
+    {
+        var type = ExpandTypeName(member.Package!, member, env);
+        var name = ExpandTypeArguments(member, env);
         return type == member.Package && name == member.Name
             ? member
             : new Symbol(name, type, member.IsInternal) { Position = member.Position };
     }
 
+    // The namespaces whose extension methods a .Member that is written here can be.
+    private static string[] ImportsFor(Symbol member, Environment env)
+    {
+        var (first, then) = ScopesOf(member, env);
+        var imports = first.Imports();
+        return then?.Imports() is { Length: > 0 } more
+            ? [.. imports.Union(more).Order(StringComparer.Ordinal)]
+            : imports;
+    }
+
     // The aliases among a member's type arguments. The member's own name is never an alias.
-    private static string ExpandTypeArguments(string member, Environment env) =>
-        TypeNames.TrySplitGeneric(member, out _, out var arguments)
-            ? $"{member[..member.IndexOf('<')]}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env)))}>"
-            : member;
+    private static string ExpandTypeArguments(Symbol member, Environment env) =>
+        TypeNames.TrySplitGeneric(member.Name, out _, out var arguments)
+            ? $"{member.Name[..member.Name.IndexOf('<')]}<{string.Join(",", arguments.Select(a => ExpandTypeName(a, member, env)))}>"
+            : member.Name;
 }

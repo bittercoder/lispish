@@ -62,10 +62,15 @@ public sealed partial class Evaluator
     },
             signature: "name", doc: "A list of a number that tells a record type apart, its name and its fields, for the record that name? tests for where the macro being expanded was called, or nil. It also takes the test itself.");
 
-    private RecordType? FindRecord(Symbol name) =>
-        (name.Home ?? _expandingIn ?? _global).TryLookup(name.Name + "?", out var value) && value is BuiltinFunction test
-            ? test.Tests
+    private RecordType? FindRecord(Symbol name)
+    {
+        var (first, then) = ScopesOf(name, _expandingIn ?? _global);
+        var test = name.Name + "?";
+        return (first.TryLookup(test, out var value) || then?.TryLookup(test, out value) == true)
+               && value is BuiltinFunction { Tests: var tested }
+            ? tested
             : null;
+    }
 
     private static SExprBase DescribeRecord(RecordType? type) => type is null
         ? NilValue.Instance

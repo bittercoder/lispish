@@ -143,7 +143,7 @@ public sealed partial class Evaluator
         var spaces = new[] { "" }.Concat(env.Imports().Select(s => s + ".")).Append("System.");
         foreach (var space in spaces)
         foreach (var name in new[] { written.Name, written.Name + "Attribute" })
-            if (DotNet.TryFindType(ExpandAliases(space + name, env), out var type)
+            if (DotNet.TryFindType(ExpandTypeName(space + name, written, env), out var type)
                 && typeof(Attribute).IsAssignableFrom(type))
                 return type;
         return null;

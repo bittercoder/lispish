@@ -26,7 +26,7 @@ public sealed partial class Evaluator
         if (hasBase)
         {
             if (form[3] is not Symbol { Package: null } written) throw Misshapen(usage, form);
-            baseType = DotNet.FindType(ExpandAliases(written.Name, written.Home ?? env), written.Position);
+            baseType = DotNet.FindType(ExpandTypeName(written, env), written.Position);
             if (!typeof(Exception).IsAssignableFrom(baseType) || baseType.IsSealed)
                 throw new EvalException(
                     typeof(Exception).IsAssignableFrom(baseType)
@@ -64,7 +64,7 @@ public sealed partial class Evaluator
 
             fields.Add((written.Name, typeName is null
                 ? typeof(object)
-                : DotNet.FindType(ExpandAliases(typeName.Name, typeName.Home ?? env), typeName.Position)));
+                : DotNet.FindType(ExpandTypeName(typeName, env), typeName.Position)));
         }
 
         try

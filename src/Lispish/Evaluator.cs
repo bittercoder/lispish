@@ -200,14 +200,14 @@ public sealed partial class Evaluator
                 {
                     case Symbol { Package: not null } s:
                         if (MayBeChain(s) && DotChain(s, env) is { } qualified) return Result(EvalChain(qualified, s.Position, env));
-                        return Result(DotNet.ReadStatic(ExpandAliases(s, s.Home ?? env)));
+                        return Result(DotNet.ReadStatic(ExpandMember(s, env)));
                     case Symbol s:
                         if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
                         if (MayBeChain(s) && DotChain(s, env) is { } chain) return Result(EvalChain(chain, s.Position, env));
                         return DotNet.IsMemberName(s.Name)
                             ? Result(DotNet.InstanceMember(
-                                ExpandTypeArguments(s.Name, s.Home ?? env), (s.Home ?? env).Imports()))
-                            : Result(Specialise(s, s.Home ?? env));
+                                ExpandTypeArguments(s, env), ImportsFor(s, env)))
+                            : Result(Specialise(s, env));
                     case VectorValue or MapValue or SetValue:
                         return Result(EvalLiteral(expr, env));
                     case not List or List { IsEmpty: true }:

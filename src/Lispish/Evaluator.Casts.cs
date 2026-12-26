@@ -26,7 +26,7 @@ public sealed partial class Evaluator
                 var scope = _expandingIn ?? _global;
                 return Boolean(One("type-name?", args) switch
                 {
-                    Symbol { Package: null } symbol => DotNet.TryFindType(ExpandAliases(symbol.Name, symbol.Home ?? scope), out _),
+                    Symbol { Package: null } symbol => DotNet.TryFindType(ExpandTypeName(symbol, scope), out _),
                     StringValue text => DotNet.TryFindType(ExpandAliases(text.Value, scope), out _),
                     _ => false
                 });

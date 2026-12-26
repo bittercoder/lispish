@@ -519,7 +519,7 @@ public sealed partial class Evaluator
                 throw Fail($"expected a type, got {written.ToSyntax()}", written);
 
             return Names.GetValueOrDefault(symbol.Name)
-                ?? Resolve(ExpandAliases(symbol.Name, symbol.Home ?? env, Names.Keys))
+                ?? Resolve(ExpandTypeName(symbol, env, Names.Keys))
                 ?? throw Fail($"unknown type {symbol.Name}", symbol);
         }
 

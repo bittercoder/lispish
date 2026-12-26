@@ -22,11 +22,8 @@ public readonly partial struct EvalContext
     /// <summary>An argument of a .NET member, where a cast also says which type the member is given.</summary>
     internal SExprBase EvalArgument(SExprBase argument) => _evaluator.EvalArgument(argument, _scope);
 
-    // A type's name with the aliases in it expanded, as it means where it is written: that of a symbol from a macro's
-    // template is the macro's scope. A name that the macro's scope has no alias for is looked for where the form is run,
-    // as the expansion itself may have defined it there, with import or defclass.
-    internal string ExpandAliases(Symbol name) =>
-        Evaluator.ExpandAliases(name.Name, name.Home ?? _scope, otherwise: _scope);
+    // A type's name with the aliases in it expanded, as it means where it is written.
+    internal string ExpandAliases(Symbol name) => Evaluator.ExpandTypeName(name, _scope);
 
     /// <summary>Lets a name be written for a type, in this scope.</summary>
     internal void DefineAlias(string alias, string type) => _scope.DefineAlias(alias, type);

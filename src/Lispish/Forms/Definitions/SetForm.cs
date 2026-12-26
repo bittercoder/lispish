@@ -39,7 +39,7 @@ internal sealed class SetForm() : KernelForm("set!")
                 case Symbol { Package: not null } member:
                 {
                     var value = context.Eval(list[2]);
-                    DotNet.WriteStatic(Evaluator.ExpandAliases(member, member.Home ?? env), value);
+                    DotNet.WriteStatic(Evaluator.ExpandMember(member, env), value);
                     return Step.Value(value);
                 }
                 case List { IsEmpty: false, First: Symbol { Package: null } head } place

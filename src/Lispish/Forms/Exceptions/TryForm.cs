@@ -198,7 +198,7 @@ internal sealed class TryForm() : WaitingForm("try")
             return either.Rest.Any(inner => MatchesType(inner, exception, env));
 
         var symbol = (Symbol)(pattern is List list ? list.First : pattern);
-        var type = DotNet.FindType(Evaluator.ExpandAliases(symbol.Name, symbol.Home ?? env), symbol.Position);
+        var type = DotNet.FindType(Evaluator.ExpandTypeName(symbol, env), symbol.Position);
         // A return on its way out of a loop is not an error, so a catch of errors in the loop leaves it be.
         return type.IsInstanceOfType(exception)
                && (exception is not ControlTransfer || typeof(ControlTransfer).IsAssignableFrom(type));
@@ -270,7 +270,7 @@ internal sealed class TryForm() : WaitingForm("try")
         Type type;
         try
         {
-            type = DotNet.FindType(Evaluator.ExpandAliases(symbol.Name, symbol.Home ?? env), symbol.Position);
+            type = DotNet.FindType(Evaluator.ExpandTypeName(symbol, env), symbol.Position);
         }
         catch (EvalException e)
         {
@@ -290,7 +290,7 @@ internal sealed class TryForm() : WaitingForm("try")
 
         var (name, properties) = pattern is List list ? (list.First, list.Rest) : (pattern, List.Empty);
         var symbol = (Symbol)name;
-        var type = DotNet.FindType(Evaluator.ExpandAliases(symbol.Name, symbol.Home ?? env), name.Position);
+        var type = DotNet.FindType(Evaluator.ExpandTypeName(symbol, env), name.Position);
         for (; !properties.IsEmpty; properties = properties.Rest.Rest)
         {
             if (properties.First is not KeywordValue property)

@@ -70,7 +70,7 @@ internal static class TypeNames
     internal static Type? Written(SExprBase written, Environment env) =>
         written is Symbol { Package: null } name
         && (!(name.Home ?? env).TryLookup(name.Name, out var bound) || bound is BuiltinFunction)
-        && DotNet.TryFindType(Evaluator.ExpandAliases(name.Name, name.Home ?? env), out var type)
+        && DotNet.TryFindType(Evaluator.ExpandTypeName(name, env), out var type)
             ? type
             : null;
 }

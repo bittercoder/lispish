@@ -116,7 +116,9 @@ public sealed partial class Evaluator
         if (expression is Symbol { Package: null } symbol)
         {
             if (BuiltinType.TryFind(symbol.Name, out var builtin)) return builtin;
-            if ((symbol.Home ?? env).TryLookupType(symbol.Name, out var record)) return record;
+            var (first, then) = ScopesOf(symbol, env);
+            if (first.TryLookupType(symbol.Name, out var record) || then?.TryLookupType(symbol.Name, out record) == true)
+                return record;
         }
 
         var written = expression.ToSyntax();

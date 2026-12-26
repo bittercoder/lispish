@@ -242,4 +242,75 @@ public sealed class DotNetExpansionAliasTests : IDisposable
         Assert.Equal("", errors);
         Assert.Equal(0, code);
     }
+
+    private const string Maths = "(import System.Math :as M)";
+    private const string Fails = "(import System.FormatException :as F)";
+    private const string Days = "(import System.DayOfWeek :as D)";
+    private const string Disposes = "(import System.IDisposable :as D)";
+    private const string Number = "(import System.Int32 :as N)";
+
+    // Every other place that a type's name is written looks for it as new does.
+    [Theory]
+    [InlineData(Maths, "M:PI")]
+    [InlineData(Maths, "(M:Abs -1)")]
+    [InlineData(Maths, "M.PI")]
+    [InlineData(Maths, "(M.Abs -1)")]
+    [InlineData(Maths, "M:PI.ToString")]
+    [InlineData(Maths, "(M.PI.ToString)")]
+    [InlineData("(import System.Globalization.CultureInfo :as C)", "(set! C:CurrentCulture C:CurrentCulture)")]
+    [InlineData("(import System.Console :as C)",
+        "(let (h# (lambda (s# e#) 1)) (add! C:CancelKeyPress h#) (remove! C.CancelKeyPress h#))")]
+    [InlineData(Fails, "(try (System.Int32:Parse \"x\") (catch F e# 1))")]
+    [InlineData(Fails, "(try (System.Int32:Parse \"x\") (catch (or F System.ArgumentException) e# 1))")]
+    [InlineData(Fails, "(try (System.Int32:Parse \"x\") (catch (F :HResult -2146233033) e# 1))")]
+    [InlineData(Days, "(mutable-set D)")]
+    [InlineData(Days, "(mutable-set D D:Monday)")]
+    [InlineData(Days, "(mutable-dict (D int))")]
+    [InlineData(Disposes, "(defclass C# (:implements D (method Dispose (this) System.Void nil)))")]
+    [InlineData(Disposes, "(reify (:implements D (Dispose (this) nil)))")]
+    [InlineData(Disposes, "(definterface I# (:extends D))")]
+    [InlineData(Number, "(definterface I# (Go (this) N))")]
+    [InlineData(Number, "(defclass C# (field x N))")]
+    [InlineData("(import System.Exception :as X)", "(defexception boom# :base X ((n X)))")]
+    [InlineData("(import System.ObsoleteAttribute :as Old)", "(defclass C# (:attributes (Old \"o\")))")]
+    [InlineData(Number, "(System.Linq.Enumerable:Empty<N>)")]
+    [InlineData(Number, "(.OfType<N> (list 1 2))")]
+    [InlineData(Number, "(define e# System.Linq.Enumerable:Empty<N>) (e#)")]
+    [InlineData("(import System.Linq)", "(.First (System.Linq.Enumerable:Range 0 3))")]
+    [InlineData("(definterface ,'IG (Get (this) int))", "(defclass C# (:implements IG (method Get (this) int 1)))")]
+    [InlineData("(defrecord ,'rec (a))", "(defgeneric ,'g (,'x)) (defmethod ,'g ((,'x rec)) 1) (,'g (,'rec 1))")]
+    [InlineData("(defrecord ,'rec (a))", "(match (,'rec 1) (rec a#) a#)")]
+    public void EveryPlaceThatNamesATypeFindsOneTheExpansionDefines(string defines, string uses) =>
+        ATypeTheExpansionDefinesCanBeMade(defines, uses);
+
+#if NET11_0_OR_GREATER
+    [Fact]
+    public void AUnionFindsACaseTypeTheExpansionDefines() =>
+        ATypeTheExpansionDefinesCanBeMade(Number, "(defunion U# N System.String)");
+#endif
+
+    // The name is the one where the template is written, which the code that uses the macro does not know.
+    [Theory]
+    [InlineData("M:PI")]
+    [InlineData("M.PI")]
+    [InlineData("(M.Abs -1)")]
+    [InlineData("M.PI.GetType")]
+    [InlineData("(M:PI.ToString)")]
+    [InlineData("(try (System.Int32:Parse \"x\") (catch F e# 1))")]
+    [InlineData("(mutable-set D)")]
+    [InlineData("(defclass C# (:implements I (method Dispose (this) System.Void nil)))")]
+    [InlineData("(System.Linq.Enumerable:Empty<N>)")]
+    [InlineData("(.OfType<N> (list 1 2))")]
+    public void ATemplatesNameIsReadWhereTheTemplateIsWritten(string uses)
+    {
+        _folder.Write("lib.lsp", "(module lib (export m))\n"
+            + $"{Maths}\n{Fails}\n{Days}\n{Number}\n(import System.IDisposable :as I)\n"
+            + $"(defmacro m () `{uses})");
+        _folder.Write("main.lsp", "(require \"lib.lsp\" :as l)\n(define (f) (l/m))\n(f)");
+
+        var (code, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Equal("", errors);
+        Assert.Equal(0, code);
+    }
 }
