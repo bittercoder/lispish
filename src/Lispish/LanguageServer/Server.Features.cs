@@ -235,13 +235,13 @@ internal sealed partial class Server
         var macro = definition.Form == "defmacro";
         // (define (name parameter...) doc body...), (defn name doc [parameter...] body...) or
         // (defmacro name [parameter...] doc body...)
-        var defn = definition.Form is "defn" or "defn-async";
+        var defn = DefinitionHeads.IsDefn(definition.Form);
         var docAt = macro ? 3 : 2;
         var doc = form.ElementAtOrDefault(docAt) is StringValue text ? text.Value : null;
-        var parameters = (macro ? BindingList.Of(form.ElementAt(2))
-            : defn ? BindingList.Of(form.ElementAt(doc is null ? 2 : 3))
-            : (form.ElementAt(1) as List)?.Rest) ?? List.Empty;
-        var signature = $"({string.Join(' ', parameters.Select(p => p.ToSyntax()).Prepend(name))})";
+        var parameters = (macro ? BindingList.Items(form[2])
+            : defn ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
+            : (form[1] as List)?.Rest) ?? List.Empty;
+        var signature = $"({string.Join(' ', parameters.Select(SuggestedCode.Pattern).Prepend(name))})";
         return (signature, $"```lispish\n{signature}\n```\n{(macro ? "macro" : "function")} from {module.ModuleName}"
             + (doc is null ? "" : $"\n\n{doc}"));
     }

@@ -347,7 +347,7 @@ public sealed partial class Evaluator
 
         bool Holds(SExprBase code)
         {
-            if (BindingList.Of(code) is not { } list) return false;
+            if (BindingList.Items(code) is not { } list) return false;
             if (itself && list.Position.Line == at.Line && list.Position.Column == at.Column)
             {
                 found.Add(list);

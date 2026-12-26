@@ -99,13 +99,7 @@ public sealed partial class Evaluator
     // Takes the parameters off the front: a list or a vector.
     private static System.Collections.Generic.List<SExprBase>? TakeParameters(System.Collections.Generic.List<SExprBase> rest)
     {
-        IEnumerable<SExprBase>? parameters = rest[0] switch
-        {
-            List list => list,
-            VectorValue vector => vector.Items,
-            _ => null
-        };
-        if (parameters is null) return null;
+        if (BindingList.Items(rest[0]) is not { } parameters) return null;
 
         rest.RemoveAt(0);
         return [.. parameters];

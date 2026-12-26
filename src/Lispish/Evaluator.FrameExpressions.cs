@@ -154,7 +154,7 @@ public sealed partial class Evaluator
                 return CompileLet(list, env, locals, summary);
             case "do" when list.Count == 2:
                 return Inner(list[1]);
-            case "lambda" or "async-lambda" or "fn" or "fn-async" or "quasiquote":
+            case var word when word == "quasiquote" || word is not null && DefinitionHeads.IsLambda(word):
                 return Opaque(list, env, locals);
             case "new" or "cast" or "as" when list.Count >= 3:
                 return ThroughFunction(list, 2, false, env, locals, summary);
@@ -193,7 +193,7 @@ public sealed partial class Evaluator
         // Awaiting can only be done here, not later in a function.
         return code is not List || MentionsAwait(code, env)
             ? Make(ConstantMaker, code, AsQuoted(written))
-            : Make(DelayedMaker, new List(new Symbol("lambda"), List.Empty, code), AsQuoted(written));
+            : Make(DelayedMaker, GeneratedCode.Function(false, [], [code]), AsQuoted(written));
     }
 
     // The code with (lit x) as x, which is all that it says outside what reads it.
@@ -272,7 +272,7 @@ public sealed partial class Evaluator
         }
 
         var call = List.Cons(items[0], new List([.. items[1..].Select(item => Unlit(item, env))]), list.Position);
-        var function = new List(new Symbol("lambda"), new List([.. parameters]), call);
+        var function = GeneratedCode.Function(false, parameters, [call]);
         return Make(member ? MemberMaker : CallMaker, [function, AsQuoted(list), .. values]);
     }
 
@@ -368,7 +368,7 @@ public sealed partial class Evaluator
         {
             case "quote":
                 return false;
-            case "lambda" or "async-lambda" or "fn" or "fn-async" or "quasiquote":
+            case var word when word == "quasiquote" || word is not null && DefinitionHeads.IsLambda(word):
                 return locals.Any(name => Mentions(list, name));
             case "col":
                 return true;

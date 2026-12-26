@@ -36,20 +36,22 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
 
     private (Symbol Name, ClosureValue Function) Make(List form, Environment env)
     {
-        var usage = $"{Name} expects ({Name} name [parameter...] body...)";
-        if (form.Count < 3) throw Evaluator.BadForm(usage, form, env);
-        if (form[1] is not Symbol { Package: null } name)
-            throw Evaluator.BadForm(usage, form, env, form[1], "this is not a name");
+        EvalException Wrong(SExprBase? wrong = null, string? label = null) =>
+            Evaluator.BadForm($"{Name} expects ({Name} name [parameter...] body...)", form, env, wrong, label);
 
-        var rest = form.Rest.Rest;
-        var doc = rest.Count > 1 && rest.First is StringValue text ? text.Value : null;
-        if (doc is not null) rest = rest.Rest;
-        if (BindingList.Of(rest.First) is not { } parameters)
-            throw Evaluator.BadForm(usage, form, env, rest.First, "this is not a list of parameters");
-        if (rest.Rest.IsEmpty) throw Evaluator.BadForm(usage, form, env, label: "this function has no body");
+        if (form.Count < 3) throw Wrong();
+        if (form[1] is not Symbol { Package: null } name) throw Wrong(form[1], "this is not a name");
+
+        var at = DefnLayout.ParametersAt(form);
+        var written = form[at];
+        if (BindingList.Of(written) is not { } parameters) throw Wrong(written, "this is not a list of parameters");
+        var body = form.Rest.Rest.Rest;
+        if (at == 3) body = body.Rest;
+        if (body.IsEmpty) throw Wrong(label: "this function has no body");
 
         Evaluator.RequireBindable(name, env);
-        var closure = Evaluator.MakeClosure(name.Name, parameters, rest.Rest, env, form.Position);
-        return (name, closure with { DefinedAt = rest.First.Position, Doc = doc ?? closure.Doc });
+        var closure = Evaluator.MakeClosure(name.Name, parameters, body, env, form.Position);
+        var doc = at == 3 ? ((StringValue)form[2]).Value : closure.Doc;
+        return (name, closure with { DefinedAt = written.Position, Doc = doc });
     }
 }

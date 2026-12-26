@@ -46,7 +46,7 @@
 ; The pattern as the ones that the compiler knows.
 (define (%match-expand pattern)
   (let (head (%match-head pattern))
-    (cond (vector? pattern) (%match-list-pattern (%binding-list pattern))
+    (cond (vector? pattern) (%match-list-pattern (%list-items pattern))
           (not head) pattern
           (get %pattern-expanders head)
           (%match-expand (apply (get %pattern-expanders head) (rest pattern)))

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
@@ -296,7 +297,7 @@ public sealed partial class Evaluator
         void Bind(SExprBase parameter, SExprBase argument)
         {
             if (parameter is Symbol symbol) scope.Define(symbol.Name, argument);
-            else if (BindingList.Of(argument) is { } list)
+            else if (BindingList.Items(argument) is { } list)
                 Destructure(macro, (List)parameter, list, scope, at, nested: true, written: list.Position);
             else
                 throw new EvalException(
@@ -343,8 +344,6 @@ public sealed partial class Evaluator
         }
 
         if (!changed) return value;
-        var list = List.Empty;
-        for (var i = items.Count - 1; i > 0; i--) list = List.Cons(items[i], list);
-        return items.Count == 0 ? List.Empty : List.Cons(items[0], list, value.Position);
+        return BindingList.Build(CollectionsMarshal.AsSpan(items), value.Position);
     }
 }

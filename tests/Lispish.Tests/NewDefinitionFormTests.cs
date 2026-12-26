@@ -89,4 +89,14 @@ public class NewDefinitionFormTests
 
         Assert.Equal(message, Assert.Throws<EvalException>(() => evaluator.EvalAll(code)).Detail);
     }
+
+    [Theory]
+    [InlineData("(require lispish.frames :as f)\n(def fn 1)\n(f/column (f/with (f/rows [:a] [[1]]) :b (str (+ :a fn))) :b)")]
+    [InlineData("(def fn 1)\n(.ToString (reify (:extends System.Object (ToString [this] (str fn)))))")]
+    public void CodeTheEvaluatorWritesDoesNotCallAFnOfTheProgram(string source)
+    {
+        using var evaluator = new Evaluator();
+
+        evaluator.EvalAll(source);
+    }
 }

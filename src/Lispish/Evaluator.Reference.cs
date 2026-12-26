@@ -23,7 +23,7 @@ public sealed partial class Evaluator
         foreach (var file in Core.Files)
         foreach (var form in file.Forms)
             if (form is List { Count: >= 2 } list && list.First() is Symbol { Name: var head }
-                && head is "def" or "defn" or "defn-async" or "define" or "define-async" or "defmacro" or "defgeneric" or "defexception" or "defunion" or "defprotocol" or "defrecord"
+                && (DefinitionHeads.IsDefinition(head) || head is "defmacro" or "defgeneric" or "defexception" or "defunion" or "defprotocol" or "defrecord")
                 && NameDefinedBy(list) is { } name)
                 found.TryAdd(name, (file.Name, form));
         return found;
@@ -123,7 +123,7 @@ public sealed partial class Evaluator
         foreach (var parameter in parameters)
         {
             if (parameter is Symbol { Name: "&" }) { rest = true; continue; }
-            var argument = BindingList.Of(parameter) is { } inner ? new List([.. ArgumentsFor(inner)]) : parameter;
+            var argument = BindingList.Items(parameter) is { } inner ? new List([.. ArgumentsFor(inner)]) : parameter;
             if (rest && parameter is Symbol symbol)
             {
                 yield return new Symbol(symbol.Name + "-1");

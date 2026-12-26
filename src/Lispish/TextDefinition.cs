@@ -13,13 +13,13 @@ internal static class TextDefinition
         if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..]) return null;
         switch (Word(text, head))
         {
-            case "define" or "define-async" when second.Kind == NodeKind.List:
+            case var word when DefinitionHeads.IsDefine(word) && word != "def" && second.Kind == NodeKind.List:
                 return second.Children is [{ Kind: NodeKind.Atom } named, ..] ? new Found(named, second, 1) : null;
-            case "define" or "define-async" or "def" when second.Kind == NodeKind.Atom:
+            case var word when DefinitionHeads.IsDefine(word) && second.Kind == NodeKind.Atom:
                 return form.Children.Count > 2 && FunctionParameters(text, form.Children[2]) is { } written
                     ? new Found(second, written, 0)
                     : null;
-            case "defn" or "defn-async" when second.Kind == NodeKind.Atom:
+            case var word when DefinitionHeads.IsDefn(word) && second.Kind == NodeKind.Atom:
                 var at = form.Children.Count > 3 && form.Children[2].Kind == NodeKind.String ? 3 : 2;
                 return form.Children.Count > at && form.Children[at].Kind == NodeKind.List
                     ? new Found(second, form.Children[at], 0)
@@ -36,7 +36,7 @@ internal static class TextDefinition
     // The parameter list of (lambda (a) ...), (fn [a] ...) and their async forms, or null.
     public static Node? FunctionParameters(string text, Node function) =>
         function.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.List } parameters, ..]
-        && Word(text, head) is "lambda" or "fn" or "async-lambda" or "fn-async" or "=>"
+        && Word(text, head) is var word && (word == "=>" || DefinitionHeads.IsLambda(word))
             ? parameters
             : null;
 

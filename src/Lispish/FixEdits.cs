@@ -139,7 +139,7 @@ internal static class FixEdits
         if (from is List { Count: 1 } only && only.First.ToSyntax() == to.ToSyntax())
             return Unwrap(text, start, end, changes);
 
-        if (from is not List list || BindingList.Of(to) is not { } wanted || text[start] != '(')
+        if (from is not List list || BindingList.Items(to) is not { } wanted || text[start] != '(')
         {
             changes.Add((start, end - start, SuggestedCode.Of(to)));
             return true;

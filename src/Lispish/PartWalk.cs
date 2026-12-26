@@ -56,7 +56,7 @@ internal struct PartWalk
 internal readonly record struct PartItem(int Index, SExprBase Code, FormPart Part, SExprBase? NameBoundAfter)
 {
     /// <summary>The list of a part that is made of parts, which may be written as a vector where it binds names.</summary>
-    public List? Group => Part.Parts is null ? null : Part.IsBindingList ? BindingList.Of(Code) : Code as List;
+    public List? Group => BindingList.Group(Part, Code);
 
     public bool TryGroup(out PartWalk members)
     {

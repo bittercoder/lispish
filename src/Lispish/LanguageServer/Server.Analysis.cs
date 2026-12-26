@@ -41,7 +41,7 @@ internal sealed partial class Server
     [
         "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
         "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
-        "quasiquote", "lambda", "async-lambda", "fn", "fn-async", "defn", "defn-async"
+        "quasiquote", .. DefinitionHeads.Functions
     ];
 
     // The ranges of the lists that start with one of some words. A lambda's parameters are not a call, though its body has
@@ -52,11 +52,11 @@ internal sealed partial class Server
         {
             if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
             {
-                if (word is "lambda" or "async-lambda" or "fn" or "fn-async")
+                if (DefinitionHeads.IsLambda(word))
                 {
                     if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
                 }
-                else if (word is "defn" or "defn-async")
+                else if (DefinitionHeads.IsDefn(word))
                 {
                     // Only the parameters are no call.
                     if (TextDefinition.Of(text, node) is { Parameters: var parameters })
@@ -257,16 +257,14 @@ internal sealed partial class Server
     private static (HashSet<string> Parameters, IEnumerable<Node> Body)? AsyncBody(string text, Node node)
     {
         if (node.Children is not [{ Kind: NodeKind.Atom } head, ..]) return null;
-        var (parameters, skip) = text[head.Start..head.End] switch
-        {
-            "async-lambda" or "fn-async" => (TextDefinition.FunctionParameters(text, node), 0),
-            "define-async" or "defn-async" => TextDefinition.Of(text, node) is { } found ? (found.Parameters, found.Skip) : default,
-            _ => default
-        };
+        var word = text[head.Start..head.End];
+        if (!DefinitionHeads.IsAsync(word)) return null;
+        var (parameters, skip) = DefinitionHeads.IsLambda(word) ? (TextDefinition.FunctionParameters(text, node), 0)
+            : TextDefinition.Of(text, node) is { } found ? (found.Parameters, found.Skip) : default;
         if (parameters is null) return null;
 
         return (parameters.Children.Skip(skip).Select(c => text[c.Start..c.End]).ToHashSet(),
-            node.Children.SkipWhile(child => child != parameters && !(skip == 0 && child.Start == parameters.Start)).Skip(1));
+            node.Children.SkipWhile(child => child.Start != parameters.Start).Skip(1));
     }
 
     // A statement of an async body that calls a function defined here with defn-async gives a task. As the last it is
@@ -280,7 +278,7 @@ internal sealed partial class Server
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
                 if (node.Children is [{ Kind: NodeKind.Atom } head, ..]
-                    && text[head.Start..head.End] is "define-async" or "defn-async"
+                    && text[head.Start..head.End] is var word && DefinitionHeads.IsAsync(word) && !DefinitionHeads.IsLambda(word)
                     && TextDefinition.Of(text, node) is { Name: var name })
                     asyncNames.Add(text[name.Start..name.End]);
                 Collect(node.Children);
@@ -617,10 +615,13 @@ internal sealed partial class Server
     private static SourcePosition DefinedAt(List definition) =>
         definition.ToArray() switch
         {
-            [Symbol { Name: "define" }, List signature, ..] => signature.Position,
-            [Symbol { Name: "define" or "def" }, Symbol, List { Count: >= 2 } lambda] => lambda.ToArray()[1].Position,
-            [Symbol { Name: "defn" or "defn-async" }, _, StringValue, var parameters, _, ..] => parameters.Position,
-            [Symbol { Name: "defn" or "defn-async" }, _, var parameters, ..] => parameters.Position,
+            // define-async says nowhere when it is run.
+            [Symbol { Name: var head }, List signature, ..] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
+                signature.Position,
+            [Symbol { Name: var head }, Symbol, List { Count: >= 2 } lambda] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
+                lambda[1].Position,
+            [Symbol { Name: var head }, _, _, ..] when DefinitionHeads.IsDefn(head) && definition.Count > DefnLayout.ParametersAt(definition) =>
+                definition[DefnLayout.ParametersAt(definition)].Position,
             [Symbol { Name: "defmacro" }, _, var parameters, ..] => parameters.Position,
             [Symbol { Name: "defrecord" or "defgeneric" }, ..] => definition.Position,
             _ => default
@@ -699,7 +700,7 @@ internal sealed partial class Server
             if (resolver.Resolve(use.Range.Start)?.Declaration is not { } declaration) return null;
             var inner = syntaxOf[file.Uri].ListAround(declaration.Range.Start + 1);
             var form = inner?.Children.FirstOrDefault()?.Start == declaration.Range.Start ? inner.Parent : inner;
-            if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] is not ("define" or "def" or "defn" or "defn-async")
+            if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] is var word && (!DefinitionHeads.IsDefinition(word) || word == "define-async")
                 || form.Children[1].Start != (inner == form ? declaration.Range.Start : inner!.Start))
                 return null;
             parameters = ParametersOfForm(text, form, use.Name)?.Parameters;
@@ -713,8 +714,9 @@ internal sealed partial class Server
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
-            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "define-async" or "def" or "defn" or "defn-async" or "defgeneric" or "defrecord" or "defmacro")
-                    || d is { Form: "define" or "def", SymbolKind: not 12 })) return null;
+            if (named.Count == 0 || named.Any(d => !DefinitionHeads.IsDefinition(d.Form)
+                    && d.Form is not ("defgeneric" or "defrecord" or "defmacro")
+                    || DefinitionHeads.IsDefine(d.Form) && !DefinitionHeads.IsAsync(d.Form) && d.SymbolKind != 12)) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
             var found = new List<List<string>>();
             foreach (var definition in named)

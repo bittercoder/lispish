@@ -8,20 +8,32 @@ internal static class BindingList
     // By the vector, so that a form that is run again and again has its list made once.
     private static readonly ConditionalWeakTable<VectorValue, List> OfVectors = [];
 
-    /// <summary>The list, or the list that a vector stands for, or null for anything else.</summary>
-    public static List? Of(SExprBase? code) => code switch
+    /// <summary>
+    /// What a form that binds names was given: the list, or the list that a vector stands for, or null. This is for
+    /// where the form is binding. What only reads code uses <see cref="Items"/>.
+    /// </summary>
+    public static List? Of(SExprBase? code) => Items(code);
+
+    /// <summary>The items of a list or a vector as a list, or null for anything else.</summary>
+    public static List? Items(SExprBase? code) => code switch
     {
         List list => list,
         VectorValue vector => OfVectors.GetValue(vector, Make),
         _ => null
     };
 
+    // The items of a part that is made of parts, which may be written as a vector where it binds names.
+    public static List? Group(FormPart part, SExprBase code) =>
+        part.Parts is null ? null : part.IsBindingList ? Items(code) : code as List;
+
+    // The same where the form is binding.
+    public static List? BoundGroup(FormPart part, SExprBase code) => part.IsBindingList ? Of(code) : code as List;
+
     // The same for a pattern, whose lists and vectors may take apart an argument, so are made into lists all the way in.
     public static SExprBase Deep(SExprBase code)
     {
-        if (code is not (List or VectorValue)) return code;
+        if (Items(code) is not { } written) return code;
 
-        var written = Of(code)!;
         var items = written.ToArray();
         var changed = false;
         for (var i = 0; i < items.Length; i++)
@@ -34,12 +46,12 @@ internal static class BindingList
         return changed ? Build(items, written.Position) : written;
     }
 
-    private static List Make(VectorValue vector) => Build(vector.Items.AsSpan(), vector.Position);
-
-    private static List Build(ReadOnlySpan<SExprBase> items, SourcePosition position)
+    public static List Build(ReadOnlySpan<SExprBase> items, SourcePosition position)
     {
         var list = List.Empty;
         for (var i = items.Length - 1; i > 0; i--) list = List.Cons(items[i], list);
         return items.IsEmpty ? List.Empty : List.Cons(items[0], list, position);
     }
+
+    private static List Make(VectorValue vector) => Build(vector.Items.AsSpan(), vector.Position);
 }

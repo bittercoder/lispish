@@ -113,7 +113,7 @@ internal sealed class NativeShape(
     }
 
     private List AsList(List written, SExprBase item, FormPart part) =>
-        (part.IsBindingList ? BindingList.Of(item) : item as List)
+        BindingList.BoundGroup(part, item)
         ?? throw Wrong(written, item, "Wrong part", $"{part.Name} is a list, not {item.ToSyntax()}",
             $"this is not a list, as {Written(part)} is");
 
