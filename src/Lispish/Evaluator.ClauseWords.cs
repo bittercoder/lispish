@@ -183,7 +183,7 @@ public sealed partial class Evaluator
         {
             Explain = symbol.Name != "parameter" ? null : _ =>
             {
-                var diagnostic = new Diagnostic(message) { Text = NotWords(["parameter"], "a list of parameters") };
+                var diagnostic = new Diagnostic(message) { Text = NotWords(["parameter"], "a vector of parameters") };
                 // The list as it is written, which for (define (name a b) ...) has the name in it too.
                 if (EnclosingForms(symbol.Position) is not [var written, ..]) return diagnostic;
                 var at = symbol.Position.Moved(written.Position.Line, written.Position.Column);

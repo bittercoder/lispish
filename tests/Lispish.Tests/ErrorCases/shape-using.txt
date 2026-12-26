@@ -2,7 +2,7 @@ error: Wrong part
   ┌─ shape-using.lsp:1:8
   │
 1 │ (using x 1)
-  │        ^ this is not a list of names and values
+  │        ^ this is not a vector of names and values
 
 using is written:
 

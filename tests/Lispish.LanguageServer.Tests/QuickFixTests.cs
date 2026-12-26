@@ -137,7 +137,7 @@ public class QuickFixTests
 
     [Theory]
     [InlineData("(print (if 1 2 3 4))", "this is one more than if takes")]
-    [InlineData("(print (fn x x))", "this is not a list of parameters")]
+    [InlineData("(print (fn x x))", "this is not a vector of parameters")]
     [InlineData("(print (cond ((= 1 1) 2)))", "this test has no result")]
     [InlineData("(defn f [a a] a)\n(f 1 2)", "Duplicate parameter: a")]
     [InlineData("(defn f [] (await 5))\n(f)", "this waits, and the function around it cannot")]

@@ -2,7 +2,7 @@ error: Wrong part
   ┌─ lambda-bad-params.lsp:1:5
   │
 1 │ (fn x x)
-  │     ^ this is not a list of parameters
+  │     ^ this is not a vector of parameters
 
 fn is written:
 

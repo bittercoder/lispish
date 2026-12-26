@@ -2,7 +2,7 @@ error: Wrong part
   ┌─ record-bad-def.lsp:1:17
   │
 1 │ (defrecord book title)
-  │                 ^^^^^ this is not a list of fields
+  │                 ^^^^^ this is not a vector of fields
 
 defrecord is written:
 

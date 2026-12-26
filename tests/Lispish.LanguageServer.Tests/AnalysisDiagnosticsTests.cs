@@ -186,9 +186,9 @@ public class AnalysisDiagnosticsTests
 
     // What running a using would refuse of how it is written is reported without running it, once.
     [Theory]
-    [InlineData("(using x 1)", "this is not a list of names and values")]
-    [InlineData("(defn f [] (using x 1))", "this is not a list of names and values")]
-    [InlineData("(defn f [] (using) 1)", "using needs a list of names and values")]
+    [InlineData("(using x 1)", "this is not a vector of names and values")]
+    [InlineData("(defn f [] (using x 1))", "this is not a vector of names and values")]
+    [InlineData("(defn f [] (using) 1)", "using needs a vector of names and values")]
     [InlineData("(defn f [] (using [a] 1))", "using: a has no value")]
     [InlineData("(defn f [] (using [1 2] 3))", "using: expected a name to bind, got 1")]
     public void AUsingThatIsWrittenWronglyIsReported(string text, string message)

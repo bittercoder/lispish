@@ -117,7 +117,7 @@ For your own functions and macros, see [raising your own errors](raising-errors.
 Some errors propose a **fix**: the line of your code, written the way it was probably meant.
 
 ```text
-error: let takes names and values in one list
+error: let takes names and values in one vector
   ┌─ input:1:7
   │
 1 │ (let [(x 1)] x)

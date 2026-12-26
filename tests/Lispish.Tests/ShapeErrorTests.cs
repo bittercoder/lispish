@@ -43,14 +43,14 @@ public sealed class ShapeErrorTests
     }
 
     [Theory]
-    [InlineData("(fn x x)", 5, "this is not a list of parameters")]
+    [InlineData("(fn x x)", 5, "this is not a vector of parameters")]
     [InlineData("(def 5 1)", 6, "this is not a name")]
     [InlineData("(quote one two)", 12, "this is one more than quote takes")]
     [InlineData("(if true 1 2 3)", 14, "this is one more than if takes")]
     [InlineData("(def x 1 2)", 10, "this is one more than def takes")]
     [InlineData("(new 5)", 6, "this is not a type")]
     [InlineData("(try 1 (catch e 2))", 15, "catch needs a type here, then a name")]
-    [InlineData("(defrecord book title)", 17, "this is not a list of fields")]
+    [InlineData("(defrecord book title)", 17, "this is not a vector of fields")]
     [InlineData("(cond true 1 2)", 14, "this test has no result")]
     public void The_wrong_part_of_a_special_form_is_underlined(string source, int column, string label)
     {

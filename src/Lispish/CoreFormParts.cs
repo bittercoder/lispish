@@ -28,7 +28,7 @@ internal static class CoreFormParts
 
     /// <summary>The bindings of let and using, whose names are bound after them.</summary>
     public static FormPart Bindings(FormPart value) =>
-        Group("list of names and values", Binds("name") with { BoundAfterNext = true, BoundAs = "let name" }, value) with { PassesOnBinds = true };
+        Group("vector of names and values", Binds("name") with { BoundAfterNext = true, BoundAs = "let name" }, value) with { PassesOnBinds = true };
 
     /// <summary>A list that starts with the word, of which there may be any number, wherever they are written.</summary>
     public static FormPart AnyClause(string head, params FormPart[] after) =>
@@ -54,7 +54,7 @@ internal static class CoreFormParts
     private static readonly FormPart Attributes = AnyClause(":attributes",
         Group("[attribute...]", Data("type"), Code("[argument...]")));
 
-    private static readonly FormPart MemberParameters = Binds("list of parameters") with
+    private static readonly FormPart MemberParameters = Binds("vector of parameters") with
     {
         Parts = [Group("[parameter...]", Data("name"), Data("[type...]"), Attributes)]
     };

@@ -9,7 +9,7 @@ internal sealed class DefexceptionForm() : DefinitionForm("defexception")
     {
         CheckStatically = static (_, form) => Evaluator.ReadDefexception(form),
         Parts = [FormPart.Defines("name", DefinitionKind.Class), FormPart.Data("[rest...]")],
-        Arity = new(2, 4, "name", "list of fields")
+        Arity = new(2, 4, "name", "vector of fields")
     };
 
     protected override SExprBase Define(Evaluator evaluator, List form, Environment env) =>

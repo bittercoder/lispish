@@ -2,7 +2,7 @@ error: Missing part
   ┌─ shape-defgeneric.lsp:1:1
   │
 1 │ (defgeneric area)
-  │ ^^^^^^^^^^^^^^^^^ defgeneric needs a list of parameters too
+  │ ^^^^^^^^^^^^^^^^^ defgeneric needs a vector of parameters too
 
 defgeneric is written:
 

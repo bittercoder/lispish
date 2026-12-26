@@ -307,7 +307,7 @@ public sealed partial class Evaluator
                     Explain = _ => new Diagnostic("Wrong part")
                     {
                         Primary = new Label(argument.Position == at ? default : argument.Position,
-                            $"{macro.Name} takes a list here, as {BindingList.SuggestedPattern(parameter)}"),
+                            $"{macro.Name} takes a vector here, as {BindingList.SuggestedPattern(parameter)}"),
                         Hint = LoopShape(macro.Name) is { } shape
                             ? $"Write it as {shape}."
                             : $"Write it in brackets, as {BindingList.SuggestedPattern(parameter)}."

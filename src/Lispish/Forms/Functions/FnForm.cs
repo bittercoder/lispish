@@ -13,7 +13,7 @@ internal sealed class FnForm() : KernelForm("fn")
         Example = "(fn [x] (+ x 1))",
         WrittenParts = ["parameter", "parameters", "body"],
         Fits = static f => f.Length >= 3 && Evaluator.IsSymbolList(f[1]),
-        Parts = [P.Parameters("list of parameters"), P.Deferred("body...")],
+        Parts = [P.Parameters("vector of parameters"), P.Deferred("body...")],
         MakesFunction = true
     };
 

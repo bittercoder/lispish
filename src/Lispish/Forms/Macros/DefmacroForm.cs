@@ -13,7 +13,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         Example = "(defmacro twice [x] `(do ~x ~x))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
         Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List or VectorValue,
-        Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.NameList("list of parameters"), P.Deferred("body...")],
+        Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.NameList("vector of parameters"), P.Deferred("body...")],
         MayWait = true
     };
 
@@ -36,7 +36,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         if (form.Count < 4 || form[1] is not Symbol { Package: null } name || Parameters(form[2]) is not { } parameters)
         {
             var (wrong, label) = form.Count < 4 ? (null, null)
-                : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a list of parameters");
+                : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a vector of parameters");
             throw Evaluator.BadForm("defmacro expects (defmacro name [parameter...] body...)", form, env, wrong, label);
         }
 
@@ -72,7 +72,14 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
             else if (parameter is not Symbol { Package: null } symbol)
             {
                 throw new EvalException(
-                    $"Parameters must be symbols or lists, got {parameter.ToSyntax()}", parameter.Position);
+                    $"Parameters must be symbols or vectors, got {parameter.ToSyntax()}", parameter.Position)
+                {
+                    Explain = _ => new Diagnostic("Wrong part")
+                    {
+                        Primary = new Label(default, "this is not a name"),
+                        Hint = "A parameter is a name, or a vector that takes an argument apart, such as [name value]."
+                    }
+                };
             }
             else if (!names.Add(symbol.Name))
             {

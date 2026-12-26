@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ macro-parameter-not-a-name.lsp:1:16
+  │
+1 │ (defmacro m [x 5] x)
+  │                ^ this is not a name
+
+A parameter is a name, or a vector that takes an argument apart, such as [name value].

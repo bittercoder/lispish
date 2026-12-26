@@ -2,6 +2,6 @@ error: Wrong part
   ┌─ macro-pattern-atom.lsp:2:14
   │
 2 │ (dolist-like 5)
-  │              ^ dolist-like takes a list here, as [x coll]
+  │              ^ dolist-like takes a vector here, as [x coll]
 
 Write it in brackets, as [x coll].

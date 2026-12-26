@@ -2,7 +2,7 @@ error: Wrong part
   ┌─ shape-defn-parameters.lsp:1:11
   │
 1 │ (defn add a (+ a 1))
-  │           ^ this is not a list of parameters
+  │           ^ this is not a vector of parameters
 
 defn is written:
 

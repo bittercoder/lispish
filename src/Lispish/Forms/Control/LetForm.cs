@@ -77,7 +77,7 @@ internal sealed class LetForm() : WaitingForm("let")
     private static List Bindings(List form, Environment env) => form.Count >= 2 && BindingList.Of(form[1]) is { } bindings
         ? bindings
         : throw Evaluator.BadForm("let expects (let [name value...] body...)", form, env,
-            form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a list of names and values" : null);
+            form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a vector of names and values" : null);
 
     // The name at the front of what is left of the bindings, which has a value after it.
     private static Symbol NameAt(List rest, Environment env, List? form = null)
@@ -111,7 +111,7 @@ internal sealed class LetForm() : WaitingForm("let")
         var flat = VectorValue.Of(bindings.SelectMany(pair => (List)pair));
         var corrected = new List([.. form.Select((item, i) => i == 1 ? flat : item)]);
         return Evaluator.Corrected(
-            new Diagnostic("let takes names and values in one list")
+            new Diagnostic("let takes names and values in one vector")
             {
                 Primary = new Label(default, "this name and value are in a list of their own")
             },

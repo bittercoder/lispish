@@ -9,7 +9,7 @@ public sealed partial class Evaluator
     {
         if (form.Count != 3 || BindingList.Of(form[2]) is not { } fieldList)
             throw BadForm("defrecord expects (defrecord name [field...])", form, env,
-                form.Count == 3 ? form[2] : null, form.Count == 3 ? "this is not a list of fields" : null);
+                form.Count == 3 ? form[2] : null, form.Count == 3 ? "this is not a vector of fields" : null);
         if (form[1] is not Symbol { Package: null } name)
             throw Misshapen($"defrecord: expected a symbol to name the record, got {form[1].ToSyntax()}", form,
                 form[1], "this is not a name");
