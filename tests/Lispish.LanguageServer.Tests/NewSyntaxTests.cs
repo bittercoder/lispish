@@ -134,4 +134,21 @@ public class MacroTemplateBracketTests
     [InlineData("(defmacro m [x] `(println {inc ~x} #{inc ~x 2 3})) (m 1)")]
     [InlineData("(defmacro m [x] `(println @(atom ~x))) (m 1)")]
     public void AVectorOrDerefInATemplateStaysOne(string text) => Assert.Empty(Diagnostics(text).Select(d => (string)d["message"]!));
+
+    private static string? Expansion(string source)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, source);
+        client.Notification("textDocument/publishDiagnostics");
+        return client.Server.LastExpansion;
+    }
+
+    [Theory]
+    [InlineData("(defmacro m [x] `(println @(atom ~x))) (m 1)", "(println @(atom 1))")]
+    [InlineData("(defmacro m [x] `(println @~x @total)) (m cell)", "(println @cell @total)")]
+    public void ADerefInATemplateIsInItsExpansion(string source, string expected) => Assert.EndsWith(expected, Expansion(source));
+
+    [Fact]
+    public void AQuotedUnquoteIsNotSeenThrough() => Assert.Null(Expansion("(defmacro m [x] `(println '~x)) (m a)"));
 }

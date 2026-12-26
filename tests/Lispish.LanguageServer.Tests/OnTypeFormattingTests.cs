@@ -54,6 +54,12 @@ public class OnTypeFormattingTests
     public void ANewLineIsIndentedAsTheFormatterWould(string text, string expected) =>
         Assert.Equal(expected, Type(text, "\n"));
 
+    [Theory]
+    [InlineData("#{1   2 3}|", "#{1 2 3}")]
+    [InlineData("#{:a   :b}|", "#{:a :b}")]
+    public void ASetIsFormattedWhenItIsClosed(string text, string expected) =>
+        Assert.Equal(expected, Type(text, "}"));
+
     [Fact]
     public void ANewLineInsideAStringIsLeftAlone() =>
         Assert.Equal("(print \"a\n    b\")", Type("(print \"a\n    |b\")", "\n"));

@@ -70,9 +70,11 @@ internal sealed class Syntax
                 i = Scanning.EndOfBlockComment(text, i);
                 syntax.Comments.Add(new Comment(start, i, true));
             }
-            else if (BracketPairs.IsOpener(c))
+            else if (BracketPairs.IsOpener(c) || c == '#' && i + 1 < text.Length && text[i + 1] == '{')
             {
-                var node = new Node(BracketPairs.KindOf(c), i, open) { Closed = false, End = text.Length };
+                // A set starts at its #, so that it is one form.
+                if (c == '#') i++;
+                var node = new Node(BracketPairs.KindOf(text[i]), start, open) { Closed = false, End = text.Length };
                 Add(node);
                 open = node;
                 i++;

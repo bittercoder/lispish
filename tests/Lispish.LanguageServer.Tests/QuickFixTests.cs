@@ -148,6 +148,10 @@ public class QuickFixTests
     [InlineData("(require lispish.common-lisp :refer (defunn))", "lispish.common-lisp does not export defunn\nDid you mean defun?")]
     [InlineData("(flow f\n  (a))", "flow f: a node is written (id descriptor [:in ref...])")]
     [InlineData("(flow f a)", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
+    [InlineData("(flow f\n  [a (flow/source (range 3))])", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
+    [InlineData("(flow f\n  {:a 1})", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
+    [InlineData("(flow f\n  \"doc\" \"more\")", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
+    [InlineData("(flow f\n  #(a (flow/source (range 3))))", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
     [InlineData("(define-async (f) (receive))", "there is nothing to wait for")]
     [InlineData("(define-async (f) (select))", "select has no operation here")]
     public void WhatFailsEveryTimeItRunsIsWarnedOf(string text, string message) =>

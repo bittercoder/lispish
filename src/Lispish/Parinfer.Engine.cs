@@ -110,6 +110,7 @@ internal sealed class ParinferEngine
     private readonly int _origCursorX = Null, _origCursorLine = Null;
     private readonly string[] _inputLines;
     private readonly bool[][] _block; // for each input character, whether a block comment has it
+    private readonly bool[][] _inName; // the brackets of array types
     private readonly bool[] _opensInBlock; // for each input line, whether it starts inside a block comment
     private int _inputLineNo = -1, _inputX = -1;
     private readonly List<string> _lines = [];
@@ -133,7 +134,7 @@ internal sealed class ParinferEngine
     {
         (_text, _options, _mode, _smart) = (text, options, mode, smart);
         _inputLines = text.Split(["\r\n", "\n"], StringSplitOptions.None);
-        (_block, _opensInBlock) = Blocks(_inputLines, options);
+        (_block, _inName, _opensInBlock) = Blocks(_inputLines, options);
         if (options.CursorX is { } cx) (_cursorX, _origCursorX) = (cx, cx);
         if (options.CursorLine is { } cl) (_cursorLine, _origCursorLine) = (cl, cl);
         if (options.PrevCursorX is { } px) _prevCursorX = px;
@@ -142,13 +143,14 @@ internal sealed class ParinferEngine
         if (options.Changes is { } changes) _changes = TransformChanges(changes);
     }
 
-    // ---- block comments: the characters that #| |# take, which may go over lines ----
+    // ---- block comments, whose characters are not code, and the [] of array types, which are part of a name ----
 
-    private static (bool[][] Mask, bool[] StartsInside) Blocks(string[] lines, ParinferOptions options)
+    private static (bool[][] Mask, bool[][] Names, bool[] StartsInside) Blocks(string[] lines, ParinferOptions options)
     {
         var mask = lines.Select(l => new bool[l.Length]).ToArray();
+        var names = lines.Select(l => new bool[l.Length]).ToArray();
         var starts = new bool[lines.Length];
-        if (!options.BlockComments) return (mask, starts);
+        if (!options.BlockComments) return (mask, names, starts);
         var (depth, inString, escaping) = (0, false, false);
         for (var li = 0; li < lines.Length; li++)
         {
@@ -176,6 +178,12 @@ internal sealed class ParinferEngine
                 if (c == '\\') escaping = true;
                 else if (c == '"') inString = true;
                 else if (options.CommentChars.Contains(c)) break;
+                else if (c == '[' && x > 0 && Parser.ArraySuffix(line.AsSpan(x)) is var suffix and > 0
+                    && (names[li][x - 1] || !char.IsWhiteSpace(line[x - 1]) && !Scanning.Delimiters.Contains(line[x - 1])))
+                {
+                    Array.Fill(names[li], true, x, suffix);
+                    x += suffix - 1;
+                }
                 else if (c == '#' && x + 1 < line.Length && line[x + 1] == '|')
                 {
                     mask[li][x] = mask[li][x + 1] = true;
@@ -187,7 +195,7 @@ internal sealed class ParinferEngine
             escaping = false; // a backslash that ends a line escapes nothing here
         }
 
-        return (mask, starts);
+        return (mask, names, starts);
     }
 
     // ---- options ----
@@ -459,6 +467,9 @@ internal sealed class ParinferEngine
         }
 
         if (_isEscaping) AfterBackslash();
+        // As a bracket after a backslash is, that of an array type is only a character.
+        else if (ch != "\n" && _inputX >= 0 && _inputLineNo < _inName.Length && _inputX < _inName[_inputLineNo].Length
+                 && _inName[_inputLineNo][_inputX]) _isEscaped = true;
         else if (IsOpenParen(ch)) OnOpenParen();
         else if (IsCloseParen(ch)) OnCloseParen();
         else if (ch == "\"") OnQuote();

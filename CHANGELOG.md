@@ -24,6 +24,10 @@
 
 - An error in a list, vector, map or set literal inside a `$` template is reported on the line of the `$`, and the
   language server checks the forms inside vector, map and set literals.
+- Editors count a set, `#{...}`, as one argument, and format one when you close it.
+- Parinfer no longer moves the `]` of an array type such as `System.Byte[]` to a later line.
+- The language server keeps a macro template's `@` when it expands a call, and reports a flow clause written with
+  `[ ]` or as anything else that isn't a list.
 
 ## 0.5.0
 

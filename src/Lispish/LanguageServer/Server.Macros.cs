@@ -21,11 +21,15 @@ internal sealed partial class Server
     /// <summary>How many times macros were looked for in a document, which stays 0 while no file has a macro.</summary>
     internal int ExpansionRuns { get; private set; }
 
+    /// <summary>The latest document with its macros expanded, or null if none could be.</summary>
+    internal string? LastExpansion { get; private set; }
+
     private Expansion? ExpandMacros(FileInfo file, string text, Syntax syntax, SymbolResolver resolver)
     {
         // Nothing to see through, and no call that could be of a macro, when no file of the workspace defines one.
         if (!_workspace.Files.Any(f => f.DefinesMacro) && !file.DefinesMacro) return null;
         ExpansionRuns++;
+        LastExpansion = null;
         var templates = new Dictionary<string, MacroTemplate?>();
         var syntaxes = new Dictionary<string, Syntax>();
         MacroTemplate? TemplateFor(string name)
@@ -87,6 +91,7 @@ internal sealed partial class Server
         var unanalysable = failed || resolver.Uses.Any(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code
             && heads2.ContainsKey(u.Range.Start) && IsUserMacro(file, u.Name));
         if (!changed && !unanalysable) return null;
+        LastExpansion = changed ? current : null;
         var expanded = file with { Text = current, Definitions = Definitions.Find(current, FormsFor(file)) };
         var known = new HashSet<string>(expanded.Definitions.Select(d => d.Name));
         known.UnionWith(ImportedNames(current, syntax.Top));
@@ -164,7 +169,9 @@ internal sealed partial class Server
     {
         foreach (var node in nodes)
         {
-            if (SourceReaders.Of(text).PrefixBefore(node.Start) is "'" or "`") return false;
+            var readers = SourceReaders.Of(text);
+            for (var at = node.Start; readers.PrefixBefore(at) is { IsEmpty: false } prefix; at -= prefix.Length)
+                if (prefix is "'" or "`") return false;
             switch (UnquoteOf(text, node))
             {
                 case Unquote.Value:
@@ -207,6 +214,13 @@ internal sealed partial class Server
 
         void Visit(Node n)
         {
+            // A deref is no node, so it is copied from before the node, or before the node's unquote.
+            var readers = SourceReaders.Of(template.Text);
+            var end = readers.PrefixBefore(n.Start) is "~" ? n.Start - 1 : n.Start;
+            var from = end;
+            while (readers.PrefixBefore(from) is "@") from--;
+            Template(template.Text[from..end]);
+
             switch (UnquoteOf(template.Text, n))
             {
                 case Unquote.Splice:
@@ -229,7 +243,7 @@ internal sealed partial class Server
                 return;
             }
 
-            Template(template.Text[n.Start].ToString());
+            Template(template.Text[n.Start] == '#' ? "#{" : BracketPairs.OpenerText(template.Text[n.Start]));
             for (var i = 0; i < n.Children.Count; i++)
             {
                 if (i > 0) Template(" ");

@@ -103,14 +103,18 @@ internal static class Flows
         private readonly List<FlowProblem> _problems = [];
         private readonly HashSet<string> _taken = [.. Reserved];
 
+        private static bool IsClause(Item item) => !item.Vector && item.Node.Kind == NodeKind.List;
+
         private string Text(Node n) => text[n.Start..n.End];
 
         public FlowForm Form(Node top, bool isPipeline, Node name)
         {
             var body = Items(top.Children.Skip(2).ToList());
             // The ids that the user wrote come first, so that made-up ids steer clear of them.
-            var clauses = isPipeline ? [] : body.Where(i => i.Node.Kind == NodeKind.List).ToList();
-            foreach (var word in isPipeline ? [] : body.Where(i => i.Node.Kind == NodeKind.Atom && !i.Vector))
+            var clauses = isPipeline ? [] : body.Where(IsClause).ToList();
+            // A string before the clauses says what the flow is for.
+            var documented = body is [{ Node.Kind: NodeKind.String } first, ..] && text[first.Start] == '"';
+            foreach (var word in isPipeline ? [] : body.Skip(documented ? 1 : 0).Where(i => !IsClause(i)))
                 _problems.Add(new FlowProblem("bad-clause", "a clause of a flow is a list, such as (id descriptor [:in ref...])",
                     word.Start, word.End, false));
             foreach (var clause in clauses)

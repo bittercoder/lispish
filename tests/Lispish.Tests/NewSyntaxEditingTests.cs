@@ -78,6 +78,26 @@ public class NewSyntaxEditingTests
     }
 }
 
+public class SetEditingTests
+{
+    [Fact]
+    public void ASetIsOneNodeThatStartsAtItsHash()
+    {
+        var call = Assert.Single(Syntax.Of("(f #{1} x)").Top);
+
+        Assert.Equal([(NodeKind.Atom, 1), (NodeKind.Braces, 3), (NodeKind.Atom, 8)], call.Children.Select(n => (n.Kind, n.Start)));
+    }
+
+    [Fact]
+    public void ASetIsOneArgumentOfACall()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defn f [a b c] a)");
+
+        Assert.Equal(1, new SignatureHelper(evaluator).At("(f #{1} ", 8)!.Active);
+    }
+}
+
 public class NewSyntaxFormattingTests
 {
     [Theory]
@@ -116,6 +136,21 @@ public class NewSyntaxFormattingTests
 
 public class NewSyntaxParinferTests
 {
+    [Fact]
+    public void AVectorStillClosesAfterAnArrayTypeInIt() =>
+        Assert.Equal("(f [System.Byte[]\n    x])", Parinfer.IndentMode("(f [System.Byte[]]\n    x)", 0).Text);
+
+    [Theory]
+    [InlineData("(f System.Byte[]\n                              x)")]
+    [InlineData("(f Int32[,]\n                              x)")]
+    [InlineData("(f Int32[][]\n                              x)")]
+    public void TheBracketsOfAnArrayTypeStayWithItsName(string text)
+    {
+        Assert.Equal(text, Parinfer.IndentMode(text, 0).Text);
+        Assert.Equal(text, Parinfer.SmartMode(text, text, 0).Text);
+        Assert.Equal(text, Parinfer.ParenMode(text, 0).Text);
+    }
+
     [Theory]
     [InlineData("(let [x 1\n      y 2\n  x", "(let [x 1\n      y 2]\n  x)")]
     [InlineData("(defn f [a]\n  [a", "(defn f [a]\n  [a])")]
