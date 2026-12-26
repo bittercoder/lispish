@@ -8,15 +8,17 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
 {
     private string Words => $"{feed.Id}.Phrases";
     private string Greet => $"{feed.Id}.Greet";
-    private string Module => $"{feed.Id}.greet";
+    // Module names are in lower case, whatever case the package's id has.
+    private string Prefix => feed.Id.ToLowerInvariant();
+    private string Module => $"{Prefix}.greet";
 
     private void PackBoth()
     {
         // One with no C# at all, and one with an extension, which depends on the first.
         feed.PackLibrary(Words, "1.0.0",
         [
-            ($"{feed.Id}/phrases.lsp", $$"""
-                (module {{feed.Id}}.phrases (export hello unless-empty))
+            ($"{Prefix}/phrases.lsp", $$"""
+                (module {{Prefix}}.phrases (export hello unless-empty))
                 (define (hello) "hello")
                 (defmacro unless-empty (text body)
                   (declare (shape text body))
@@ -25,14 +27,14 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
         ]);
         feed.PackLibrary(Greet, "1.0.0",
             [
-                ($"{feed.Id}/greet.lsp", $$"""
+                ($"{Prefix}/greet.lsp", $$"""
                     (module {{Module}} (export greet))
-                    (require {{feed.Id}}.phrases :refer (hello))
-                    (require "text/join.lsp" :refer (join))
+                    (require {{Prefix}}.phrases :refer (hello))
+                    (require "greet/text/join.lsp" :refer (join))
                     (define (greet name) (join (hello) (shouted name)))
                     """),
-                ($"{feed.Id}/text/join.lsp",
-                    $"(module {feed.Id}.text.join (export join)) (define (join a b) (str a \" \" b))")
+                ($"{Prefix}/greet/text/join.lsp",
+                    $"(module {Prefix}.greet.text.join (export join)) (define (join a b) (str a \" \" b))")
             ],
             code: $$"""
                 using Lispish;
@@ -98,5 +100,44 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
             (System.Console:WriteLine (greet "Bob"))
             """);
         Assert.Equal((0, "hello BOB", ""), feed.Lispish("script", ["script.lsp"]));
+    }
+
+    [PackageFact]
+    public void Restore_refuses_a_package_whose_modules_are_not_named_after_it()
+    {
+        var id = $"{feed.Id}.Astray";
+        feed.PackLibrary(id, "1.0.0", [($"{Prefix}/elsewhere.lsp", $"(module {Prefix}.elsewhere (export))")]);
+        feed.Write("astray/project.lsp", $"""
+            (project app (:lispish "{LispishVersion.Current}") (:packages ("{id}" "1.0.0")) (:main "app.lsp"))
+            """);
+        feed.Write("astray/app.lsp", "(+ 1 2)");
+        var (code, _, errors) = feed.Lispish("astray", ["restore"]);
+        Assert.Equal(1, code);
+        Assert.Contains($"its modules are named after it: {Prefix}.astray", errors);
+        Assert.False(Directory.Exists(Path.Combine(feed.Path, "astray", ".lispish", "packages")));
+        // Else what was refused would stay pinned.
+        Assert.False(File.Exists(Path.Combine(feed.Path, "astray", "lispish.lock.json")));
+    }
+
+    [PackageFact]
+    public void A_refused_package_leaves_the_lock_file_as_it_was()
+    {
+        var id = $"{feed.Id}.Turned";
+        var module = $"{Prefix}.turned";
+        feed.PackLibrary(id, "1.0.0", [($"{Prefix}/turned.lsp", $"(module {module} (export))")]);
+        feed.PackLibrary(id, "2.0.0", [($"{Prefix}/elsewhere.lsp", $"(module {Prefix}.elsewhere (export))")]);
+        void Listing(string version) => feed.Write("turned/project.lsp", $"""
+            (project app (:lispish "{LispishVersion.Current}") (:packages ("{id}" "{version}")) (:main "app.lsp"))
+            """);
+        Listing("1.0.0");
+        feed.Write("turned/app.lsp", "(+ 1 2)");
+        Assert.Equal(0, feed.Lispish("turned", ["restore"]).Code);
+        var lockFile = Path.Combine(feed.Path, "turned", "lispish.lock.json");
+        var before = File.ReadAllText(lockFile);
+
+        Listing("2.0.0");
+        Assert.Equal(1, feed.Lispish("turned", ["restore"]).Code);
+
+        Assert.Equal(before, File.ReadAllText(lockFile));
     }
 }

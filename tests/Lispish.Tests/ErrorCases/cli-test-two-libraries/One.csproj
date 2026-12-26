@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <AssemblyMetadata Include="Lispish" Value="0.1" />
+    <EmbeddedResource Include="**\*.lsp" LogicalName="lispish/%(RecursiveDir)%(Filename).lsp" />
+  </ItemGroup>
+</Project>

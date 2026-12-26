@@ -11,13 +11,13 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
 {
     protected override Evaluator.SpecialForm Describe() => new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.")
     {
+        Check = FormErrors.OneArgument("quasiquote"),
         Parts = [P.Template("template")]
     };
 
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        if (form.Count != 2) throw Evaluator.Misshapen("quasiquote takes exactly one argument", form);
         return Step.Value(new Template(evaluator, env).Fill(form[1], depth: 1));
     }
 
@@ -71,7 +71,9 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             }
 
             var built = Build(items, At(list));
-            if (depth != 1 || Evaluator.ResolvePath(built, list.Position, env) is var resolved && ReferenceEquals(resolved, built))
+            // Whether what follows the head is the template's own, and not what it unquotes.
+            var literal = list.Count > 1 && (list[1] is not List { IsEmpty: false } part || Marker(part) is null);
+            if (depth != 1 || evaluator.ResolvePath(built, list.Position, literal, env) is var resolved && ReferenceEquals(resolved, built))
                 return built;
             return List.Cons(resolved.First, resolved.Rest, At(list));
         }

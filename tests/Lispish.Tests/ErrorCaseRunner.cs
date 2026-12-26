@@ -11,7 +11,7 @@ namespace Lispish.Tests;
 /// A program in ErrorCases that goes wrong: one file, or a folder with a main.lsp or a project.lsp. The folder of a name
 /// that starts with restore- is given to lispish restore, with --locked if the name says locked, rather than run. A name
 /// with no-sdk in it is run as where there is no .NET SDK. A folder whose name starts with cli-check- is
-/// given to lispish check, and of cli-test- to lispish test (cli-upgrade- to lispish upgrade, with --to 9.0 or next where the name says
+/// given to lispish check, and of cli-test- to lispish test, cli-pack- to lispish pack (cli-upgrade- to lispish upgrade, with --to 9.0 or next where the name says
 /// to-later or to-word, cli-publish- to lispish publish, writing out unless the name says
 /// to-project, to-file, to-inside-file or to-mine, and cli-new- to lispish new, with the words that its main.lsp has in a comment): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
 /// folder that holds nothing. The main.lsp of a name that starts with cli-line- is a command line in a comment, which is
@@ -239,6 +239,8 @@ public static partial class ErrorCaseRunner
         {
             AppDomain.CurrentDomain.FirstChanceException -= FirstChance;
             Packages.TestHost.Value = null;
+            Packages.TestCache.Value = null;
+            Packages.TestPack.Value = null;
             foreach (var id in libraries) Packages.Forget(id);
             Directory.Delete(folder, recursive: true);
         }
@@ -259,6 +261,8 @@ public static partial class ErrorCaseRunner
             return () => Check.Run(Asked(name, folder), said, said);
         if (name.StartsWith("cli-test-", StringComparison.Ordinal))
             return () => Testing.Run(Asked(name, folder), said, said);
+        if (name.StartsWith("cli-pack-", StringComparison.Ordinal))
+            return () => Pack.Run(folder, null, said, said);
         if (name.StartsWith("cli-new-", StringComparison.Ordinal))
             return () =>
             {
@@ -325,6 +329,24 @@ public static partial class ErrorCaseRunner
                 Lispish = Lines("lispish.txt").FirstOrDefault()
             };
         }).ToArray();
+        // Without a project.lsp the folder is the library's own, and what is in .libraries is what it packs to.
+        if (!File.Exists(Path.Combine(folder, Project.FileName)))
+        {
+            var library = libraries.Single();
+            // With a cache of its own.
+            Packages.TestCache.Value = Path.Combine(folder, "cache");
+            var empty = File.Exists(Path.Combine(sources, library.Id, "no-assembly.txt"));
+            // As many as the case says dotnet pack makes, of which there is mostly one.
+            var counted = Path.Combine(sources, library.Id, "packages.txt");
+            var count = File.Exists(counted) ? int.Parse(File.ReadAllText(counted)) : 1;
+            Packages.TestPack.Value = (_, into) =>
+            {
+                for (var i = 0; i < count; i++)
+                    LibraryFixture.Packed(into, library with { Version = $"1.0.{i}" }, empty);
+            };
+            return [library.Id];
+        }
+
         LibraryFixture.Restored(
             folder, Project.Read(Path.Combine(folder, Project.FileName), needsMain: false).Listed, libraries);
         return [.. libraries.Select(l => l.Id)];

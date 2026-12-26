@@ -90,7 +90,7 @@ internal sealed partial class Server
         var expanded = file with { Text = current, Definitions = Definitions.Find(current, FormsFor(file)) };
         var known = new HashSet<string>(expanded.Definitions.Select(d => d.Name));
         known.UnionWith(ImportedNames(current, syntax.Top));
-        known.UnionWith(ProtocolFunctions(current, syntax.Top).Keys);
+        known.UnionWith(ProtocolFunctions(current, syntax).Keys);
         return new Expansion(current, map, expanded, known, unanalysable);
     }
 

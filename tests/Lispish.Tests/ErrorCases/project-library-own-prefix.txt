@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Strings" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Strings 1.0.0 has the module acme.words, and its modules are named after it: acme.strings, or acme.strings.something
+
+Ask the author of Acme.Strings to rename lispish/acme/words.lsp to lispish/acme/strings/words.lsp, and its module to acme.strings.words.

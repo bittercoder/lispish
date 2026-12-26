@@ -26,7 +26,8 @@ internal sealed record PackageLibrary(
     public static PackageLibrary? Find(string id, string version) =>
         Known.GetValueOrDefault((id.ToUpperInvariant(), version));
 
-    private const string ResourceFolder = "lispish/";
+    /// <summary>What the name of a resource that holds a file of a library starts with.</summary>
+    public const string ResourceFolder = "lispish/";
 
     // What a csproj names as metadata to say which Lispish a library needs.
     private const string RequiresKey = "Lispish";
@@ -74,14 +75,23 @@ internal sealed record PackageLibrary(
                 {
                     Hint = fix
                 };
-            if (parts.Length > 1 && Libraries.IsReserved(parts[0] + ".")
-                || parts.Length == 1 && Libraries.IsReserved(file[..^".lsp".Length]))
+            if (IsReservedFile(file))
                 throw new PackageException(
                     $"{Named} has the module {ModuleNames.OfFile(file)}, and names that start lispish. "
                     + "are reserved for the modules that ship with Lispish")
                 {
                     Hint = fix
                 };
+            if (NameInPackage(Id, file) is { } instead)
+            {
+                throw new PackageException(IsDotted(file, instead)
+                    ? $"{Named} has the file {ResourceFolder}{file}, and {Dotted(file, instead)}"
+                    : $"{Named} has the module {ModuleNames.OfFile(file)}, and its modules are named after it: "
+                      + NamingRule(Id))
+                {
+                    Hint = $"Ask the author of {Id} to {Rename(file, instead)}."
+                };
+            }
         }
 
         if (Requires is null) return;
@@ -96,6 +106,47 @@ internal sealed record PackageLibrary(
                 Hint = $"Run it with Lispish {Requires} or later, or ask for an older version of {Id}."
             };
     }
+
+    /// <summary>
+    /// Null if a file of a package is of the module that the package is named for, or of one inside it, which leaves no
+    /// two packages able to give one module unless one's id begins the other's. Otherwise the file to rename it to.
+    /// </summary>
+    public static string? NameInPackage(string id, string file)
+    {
+        // NuGet reads an id in either case, and module names are written in lower case.
+        var prefix = id.ToLowerInvariant();
+        var folder = prefix.Replace('.', '/');
+        if (file == folder + ".lsp" || file.StartsWith(folder + "/", StringComparison.Ordinal)) return null;
+
+        // What is left of the file's name, without what it shares with the id, goes under the package's folder.
+        var parts = file[..^".lsp".Length].Split('/', '.');
+        var shared = parts.Zip(prefix.Split('.'))
+            .TakeWhile(p => p.First.Equals(p.Second, StringComparison.OrdinalIgnoreCase)).Count();
+        return string.Join('/', parts.Skip(shared).Prepend(folder)) + ".lsp";
+    }
+
+    /// <summary>Whether a file of a package is of a module whose name only Lispish's own may have.</summary>
+    public static bool IsReservedFile(string file)
+    {
+        var folder = file.IndexOf('/');
+        return Libraries.IsReserved(folder < 0 ? file[..^".lsp".Length] : file[..folder] + ".");
+    }
+
+    /// <summary>What the modules of a package may be called.</summary>
+    public static string NamingRule(string id) =>
+        $"{id.ToLowerInvariant()}, or {id.ToLowerInvariant()}.something";
+
+    /// <summary>Whether a file is in the wrong place only for having dots where its module has folders.</summary>
+    public static bool IsDotted(string file, string instead) =>
+        ModuleNames.OfFile(file) == ModuleNames.OfFile(instead);
+
+    public static string Dotted(string file, string instead) =>
+        $"a module's dots are folders: {ModuleNames.OfFile(file)} is read from {ResourceFolder}{instead}";
+
+    /// <summary>What the author is to rename, for a file of a package that is not named after it.</summary>
+    public static string Rename(string file, string instead) =>
+        $"rename {ResourceFolder}{file} to {ResourceFolder}{instead}"
+        + (IsDotted(file, instead) ? "" : $", and its module to {ModuleNames.OfFile(instead)}");
 
     private static void ReadAssembly(
         string path, SortedDictionary<string, string> files, List<PackageExtension> extensions, ref string? requires)

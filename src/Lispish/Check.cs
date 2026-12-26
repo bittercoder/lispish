@@ -45,15 +45,26 @@ internal static class Check
         int Files, int Errors, int Warnings, int Deprecated, IReadOnlyList<(string File, string Message)> Messages);
 
     /// <summary>Looks at what <see cref="Run"/> would, and shows what it finds.</summary>
-    public static Found Look(string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
+    /// <param name="libraries">Whether to judge the <c>.csproj</c> of a library, which says what of the folder above it
+    /// does.</param>
+    /// <param name="built">The library that the folder holds, where it has been built already.</param>
+    public static Found Look(
+        string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null, bool libraries = true,
+        Library.Opened? built = null)
     {
         // It is given the packages' extensions, so that what they add is known.
         var evaluator = (make ?? (() => new Evaluator()))();
         var (folder, files, alone, project) = Files(path, evaluator);
+        built ??= project is null
+            ? OpenedAt(alone ? Path.GetDirectoryName(files[0])! : folder, alone)
+            : null;
+        built?.Give(evaluator);
         int wrong = 0, doubtful = 0, deprecated = 0;
         var said = new List<(string, string)>();
         var server = LanguageServer.Server.ForCheck(
-            () => evaluator, project is null ? null : LanguageServer.ProjectLibraries.Loaded(project));
+            () => evaluator,
+            project is not null ? LanguageServer.ProjectLibraries.Loaded(project)
+            : built is not null ? LanguageServer.ProjectLibraries.Loaded(built.Ids) : null);
         if (alone) server.Reach(files[0]);
         else server.Folder(folder);
         foreach (var file in files)
@@ -81,7 +92,41 @@ internal static class Check
             }
         }
 
+        if (!alone && project is null && Library.MarkedIn(folder) is { Count: > 1 } several)
+        {
+            var warning = new Diagnostic("More than one library in one folder, so none was built")
+            {
+                IsWarning = true,
+                Hint = "Names that their C# adds may be reported as unknown. Keep each in a folder of its own: "
+                       + string.Join(", ", several.Select(Path.GetFileName)) + "."
+            };
+            doubtful++;
+            said.Add((Path.GetFileName(several[0]), warning.Title));
+            errors.WriteLine(DiagnosticRenderer.Render(warning, color));
+        }
+
+        // A library's module names are judged where it is made, as far as its .csproj tells.
+        if (!alone && libraries)
+            foreach (var (file, diagnostic) in LibraryCheck.Run(folder))
+            {
+                doubtful++;
+                said.Add((Path.GetRelativePath(folder, file), diagnostic.Title));
+                errors.WriteLine(DiagnosticRenderer.Render(diagnostic, color));
+            }
+
         return new Found(files.Count, wrong, doubtful, deprecated, said);
+    }
+
+    // The library that what is checked is in, built where only that tells what names there are.
+    private static Library.Opened? OpenedAt(string folder, bool alone)
+    {
+        var library = alone
+            ? Library.Above(folder, "check", passOverSeveral: true)
+            : Library.Find(folder, "check", passOverSeveral: true);
+        // Where the .csproj shows that the package would be refused, that is said of each file, further on.
+        return library is not { HasReferences: true } || LibraryCheck.Run(library.Folder).Any()
+            ? null
+            : library.Open("check");
     }
 
     // What to check, and the folder that names are shown from. A project is read, held to its version of Lispish and has
@@ -107,7 +152,8 @@ internal static class Check
             throw EvalException.CommandLine($"check: there is no file or folder {path}", "Nothing to check",
                 "Name a .lsp file, or the folder of a project.");
         var files = Sources(full);
-        return files.Count > 0
+        // A library may be C# alone.
+        return files.Count > 0 || Library.MarkedIn(full).Count > 0
             ? (full, files, false, null)
             : throw EvalException.CommandLine($"check: there is no .lsp file in {path}", "Nothing to check",
                 "Name a folder that holds .lsp files, or a .lsp file.");

@@ -11,7 +11,7 @@ internal sealed class LetForm() : WaitingForm("let")
 {
     protected override Evaluator.SpecialForm Describe() => new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.")
     {
-        CheckStatically = static (form, scope) => Check(form, scope),
+        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
         Example = "(let (x 1 y 2) (+ x y))",
         WrittenParts = ["name", "value", "body"],
         Fits = static f => f.Length >= 3 && Evaluator.IsBindings(f[1]),

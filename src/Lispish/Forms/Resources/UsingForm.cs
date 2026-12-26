@@ -11,7 +11,7 @@ internal sealed class UsingForm() : WaitingForm("using")
 {
     protected override Evaluator.SpecialForm Describe() => new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left.")
     {
-        CheckStatically = static (form, scope) => Check(form, scope),
+        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
         Example = "(using (reader (new System.IO.StringReader \"a\")) (.ReadLine reader))",
         WrittenParts = ["name", "value", "body"],
         Fits = static f => f.Length >= 3 && Evaluator.IsBindings(f[1]),

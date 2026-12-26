@@ -1,0 +1,6 @@
+error: Library cannot be used
+
+pack: Acme.Unbuilt.csproj does not build:
+Acme.Unbuilt.csproj(4,5): error : this build always fails
+
+Put this right in Acme.Unbuilt.csproj or its sources, and run lispish pack again.

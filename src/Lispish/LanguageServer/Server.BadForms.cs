@@ -4,60 +4,21 @@ namespace Lispish.LanguageServer;
 // wait, a require of what is not there, and another Lisp's way of defining a function.
 internal sealed partial class Server
 {
-    // Forms whose lists are names, fields, patterns or signatures, not calls.
-    private static readonly HashSet<string> NotCalls =
-    [
-        "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
-        "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
-        "quasiquote", "lambda", "async-lambda"
-    ];
-
-    // Forms whose insides are data, or are not run as they are written.
-    private static readonly HashSet<string> NotRun =
-    [
-        "quote", "quasiquote", "defmacro", "defrecord", "defunion", "definterface", "defprotocol", "defexception",
-        "import", "module", "require", "reflect"
-    ];
-
-    // The ranges of the lists that start with one of some words. A lambda's parameters are not a call, though its body has
-    // calls, so only the parameter list is given for it.
-    private static IEnumerable<TextRange> Forms(string text, List<Node> nodes, Func<string, bool> wanted)
-    {
-        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
-        {
-            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
-            {
-                if (word is "lambda" or "async-lambda")
-                {
-                    if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
-                }
-                else
-                {
-                    yield return new TextRange(node.Start, node.End);
-                    continue;
-                }
-            }
-
-            foreach (var found in Forms(text, node.Children, wanted)) yield return found;
-        }
-    }
-
-    private void BadForms(string uri, FileInfo file, string text, SymbolResolver resolver, List<TextRange> opaque,
-        List<Finding> findings, Report add)
+    // What running a form would refuse of how it is written, for each list that stands where code does. The resolver
+    // says which those are, and each form's own check says what is wrong, so what is said here is what running says.
+    private void BadForms(FileInfo file, string text, SourceLists lists, SymbolResolver resolver, ProgramNames names,
+        Spans skipped, Spans opaque, List<Finding> findings, Report add)
     {
         IReadOnlyList<SExprBase> forms;
         try
         {
-            forms = SourceStore.Parse(text);
+            forms = lists.Forms;
         }
         catch (ParseException)
         {
             return;
         }
 
-        var required = file.Requires.SelectMany(r => r.Refer.Select(x => x.Local)).ToHashSet();
-        // What a require brings in by name is the program's own, as what it defines is.
-        var defined = file.Definitions.Select(d => d.Name).Concat(required).ToHashSet();
         var index = new TextIndex(text);
 
         TextRange RangeOf(SExprBase code)
@@ -67,127 +28,75 @@ internal sealed partial class Server
         }
 
         var seen = new FormsInText(FormsFor(file), () => Defining.Names(forms), () => MacroShapes.Declared(forms));
+        Environment? made = null; // what the program defines, made where a form is first checked
+        Environment Scope() => made ??= Evaluator.DefinedBy(names.Known);
 
-        void Report(EvalException? error, List list)
+        // The check is made again on the list that says which text it is in, as only of that one can a fix be offered.
+        bool Report(Func<List, EvalException?> check, List list, bool hides = true)
         {
-            if (error is null || SeverityOf("bad-form", Warning) is not (> 0 and var severity)) return;
+            if (check(list) is not { } found || SeverityOf("bad-form", Warning) is not (> 0 and var severity)) return false;
+            var error = lists.At(index.Offset(list.Position)) is { } same ? check(same) ?? found : found;
             findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
-            opaque.Add(RangeOf(list));
+            // What is in a form of the wrong shape may not be what it looks to be, so nothing more is said of it.
+            if (hides) Hide(RangeOf(list));
+            return true;
         }
 
-        Environment? scope = null; // what the program defines, made where a macro's call is first checked
-
-        // The parts of a shaped macro's call that are code, which is all of it that can be judged.
-        void Parts(IEnumerable<SExprBase> items, PartMatcher matcher, bool cannotWait)
+        void Hide(TextRange form)
         {
-            foreach (var item in items)
-            {
-                var part = matcher.Next(item);
-                if (part.Parts is not null && item is List group)
-                {
-                    var (inner, from) = PartMatcher.ForGroup(part);
-                    Parts(group.Skip(from), inner, cannotWait);
-                }
-                else if (part.Role is PartRole.Code or PartRole.Value) Walk(item, cannotWait);
-            }
+            skipped.Add(form);
+            opaque.Add(form);
         }
 
-        void Walk(SExprBase code, bool cannotWait, bool step = false)
+        var bindings = new HashSet<int>(); // lists of fstr and $ that start with a name they bind
+        var calls = resolver.Calls;
+        // The resolver reads another parse, so the lists are told apart by where they are written.
+        foreach (var (written, local, step, canWait) in calls.OrderBy(c => index.Offset(c.Form.Position)))
         {
-            // A literal's items are evaluated as arguments are.
-            var items = code switch
+            var range = RangeOf(written);
+            if (skipped.HoldsInside(range) || bindings.Contains(range.Start)) continue;
+            if (written.First is not Symbol { Package: null } head || local) continue;
+            var name = Evaluator.Unprefixed(head.Name);
+            var own = names.Known.Contains(head.Name);
+            if (RunsItsArguments(file, head.Name))
+                bindings.UnionWith(Bindings(written, head.Name).Select(b => index.Offset(b.Position)));
+            if (name is "defn" or "defun" && !own)
             {
-                VectorValue vector => vector.Items,
-                SetValue set => [.. set.Items],
-                MapValue map => [.. map.Items.SelectMany(entry => new[] { entry.Key, entry.Value })],
-                _ => (IEnumerable<SExprBase>?)null
-            };
-            if (items is not null)
-            {
-                foreach (var item in items) Walk(item, cannotWait);
-                return;
+                OtherDefinition(written, name);
+                continue;
             }
 
-            if (code is not List { IsEmpty: false } list || !list.Position.IsKnown
-                || resolver.HasData && resolver.IsData(index.Offset(list.Position)))
-                return;
-            var written = list.First is Symbol { Package: null } head ? head.Name : null;
-            var name = written is null ? null : Evaluator.Unprefixed(written);
-            if (name is not null)
-            {
-                if (name is "defn" or "defun" && !defined.Contains(name))
-                {
-                    OtherDefinition(list, name);
-                    return;
-                }
+            if (name == "defmacro" && !own && Report(list => Evaluator.DeclarationError(list, names.Known), written))
+                continue;
 
-                if (name == "defmacro" && !defined.Contains(name))
-                {
-                    Report(Evaluator.DeclarationError(list, defined), list);
-                    return;
-                }
+            var macro = seen.Find(head.Name) is { FromMacro: true } shaped ? shaped : null;
+            // What is inside is as sound as it looks, so is still read.
+            if (!canWait && !own && name is "await" or "<!" or ">!"
+                && Report(Evaluator.AwaitOutsideAsync, written, hides: false))
+                continue;
 
-                // Unless a local has taken the name.
-                if (!step && seen.Find(written!) is { FromMacro: true } macro
-                    && !(resolver.Resolve(index.Offset(((Symbol)list.First).Position)) is { IsLocal: true }))
-                {
-                    if (Evaluator.ShapeError(macro, list, scope ??= Evaluator.DefinedBy(defined)) is { } wrong)
-                    {
-                        Report(wrong, list);
-                        return;
-                    }
+            if (step) continue;
+            if (macro is not null && Report(list => Evaluator.ShapeError(macro, list, Scope()), written))
+                continue;
 
-                    // One of the program's own may quote its data, so only what its shape says is code is looked at.
-                    if (IsUserMacro(file, written!))
-                    {
-                        // The macro may put an argument into code that can wait, as go does, so that is not said here.
-                        Parts(list.Rest, PartMatcher.ForForm(macro.Parts), cannotWait: false);
-                        return;
-                    }
-                }
-
-                if (NotRun.Contains(name) || IsUserMacro(file, written!)) return;
-                if (name == "await" && cannotWait)
-                    add(RangeOf(list),
-                        "await can only be used in the body of define-async or async-lambda, not in a function written inside it",
-                        Warning, "bad-form");
-
-                if (!defined.Contains(written!) && Evaluator.ShapeError(list, defined) is { } error)
-                {
-                    Report(error, list);
-                    return;
-                }
-            }
-
-            // A call of the program's own function by the name of a form is a call like any other.
-            var own = written is not null && !Evaluator.IsReserved(written) && defined.Contains(written);
-            var inside = (own ? null : name) switch
-            {
-                "lambda" or "lazy-seq" => true,
-                "define" when list.Count >= 2 && list[1] is List => true,
-                "define-async" or "async-lambda" or "go" or "go-loop" => false,
-                _ => cannotWait
-            };
-            // The steps of a threading macro are written without what is threaded into them, so their shapes are not
-            // checked. In one that is itself a step, what is written first is a step too.
-            var steps = own || name is not ("->" or "->>" or "doto") ? int.MaxValue : step ? 1 : 2;
-            var at = 0;
-            foreach (var item in list) Walk(item, inside, at++ >= steps);
+            // Where not every name the program has can be told, only a reserved name is sure to mean the form.
+            if (macro is null && !own && (names.Complete || Evaluator.IsReserved(head.Name)))
+                Report(list => Evaluator.ShapeError(list, Scope(), own: false), written);
         }
 
         // (defn name [a b] body) or (defun name (a b) body), which is one mistake, so nothing inside it is reported.
         void OtherDefinition(List list, string word)
         {
             var whole = RangeOf(list);
-            opaque.Add(whole);
+            Hide(whole);
             var use = RangeOf(list.First);
             string hint;
             var fixes = new List<DocumentFix>();
             if (list.Count >= 3 && list[1] is Symbol function && ParameterText(RangeOf(list[1]).End) is var (parameters, end))
             {
-                var written = parameters.Length == 0 ? function.Name : $"{function.Name} {parameters}";
-                hint = $"Write (define ({written}) ...).";
-                fixes.Add(new DocumentFix($"Write it with define", Confidence.Likely, [(use.Start, end, $"define ({written})")]));
+                var definition = parameters.Length == 0 ? function.Name : $"{function.Name} {parameters}";
+                hint = $"Write (define ({definition}) ...).";
+                fixes.Add(new DocumentFix($"Write it with define", Confidence.Likely, [(use.Start, end, $"define ({definition})")]));
             }
             else
             {
@@ -210,9 +119,26 @@ internal sealed partial class Server
             return close > from ? (text[(from + 1)..close].Trim(), close + 1) : null;
         }
 
-        foreach (var form in forms) Walk(form, false);
         Requires(file, text, forms, RangeOf, add);
         NotExported(file, resolver, add);
+    }
+
+    // The lists of (:each (name coll) ...) in fstr, and those before the template of $ that are not a culture.
+    private static IEnumerable<List> Bindings(List call, string word)
+    {
+        var items = call.ToArray();
+        if (word == "$")
+            return items.Skip(1).Where((item, i) => item is List && items[i] is not KeywordValue { Name: "culture" })
+                .Cast<List>();
+
+        return items.OfType<List>().SelectMany(Each);
+
+        static IEnumerable<List> Each(List part)
+        {
+            var inner = part.ToArray();
+            if (inner is [KeywordValue { Name: "each" }, List binding, ..]) yield return binding;
+            foreach (var found in inner.OfType<List>().SelectMany(Each)) yield return found;
+        }
     }
 
     private void Requires(FileInfo file, string text, IReadOnlyList<SExprBase> forms, Func<SExprBase, TextRange> rangeOf,

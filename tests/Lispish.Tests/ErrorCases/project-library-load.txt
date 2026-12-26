@@ -1,7 +1,7 @@
 error: Load in a package
   ┌─ package:Acme.Loads/1.0.0/acme/loads.lsp:2:1
   │
-2 │ (load "helper.lsp")
-  │ ^^^^^^^^^^^^^^^^^^^ what this defines would be the program's own
+2 │ (load "loads/helper.lsp")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^ what this defines would be the program's own
 
 Make the file a module, with (module name (export ...)) first, and require it.

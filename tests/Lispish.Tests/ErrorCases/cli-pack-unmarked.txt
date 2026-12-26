@@ -1,0 +1,5 @@
+error: Not marked
+
+pack: Acme.Unmarked.csproj is not marked as a library
+
+Add this to an ItemGroup of it: <AssemblyMetadata Include="Lispish" Value="0.1" />

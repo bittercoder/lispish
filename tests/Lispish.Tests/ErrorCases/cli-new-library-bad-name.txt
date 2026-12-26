@@ -1,0 +1,5 @@
+error: Not a library name
+
+new: Acme..Strings cannot be the name of a library
+
+Start each part with a letter, use letters, digits, - and _ after it and join parts with dots, as in lispish new library acme.strings. It cannot start with tests, bin, obj.

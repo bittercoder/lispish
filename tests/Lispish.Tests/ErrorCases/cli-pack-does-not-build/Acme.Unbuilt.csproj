@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="Stop">
+  <PropertyGroup><TargetFramework>$framework</TargetFramework></PropertyGroup>
+  <Target Name="Stop">
+    <Error Text="this build always fails" />
+  </Target>
+  <ItemGroup>
+    <AssemblyMetadata Include="Lispish" Value="0.1" />
+  </ItemGroup>
+</Project>

@@ -93,6 +93,19 @@ public sealed class Environment(Environment? parent = null)
         init => _moduleName = value;
     }
 
+    /// <summary>The package's path of the file whose module this scope is part of, or null if it is not one's.</summary>
+    internal string? PackageFile
+    {
+        get
+        {
+            for (var scope = this; scope is not null; scope = scope.Parent)
+                if (scope._packageFile is not null) return scope._packageFile;
+            return null;
+        }
+        init => _packageFile = value;
+    }
+
+    private readonly string? _packageFile;
     private readonly string? _moduleName;
 
     /// <summary>The class whose method this scope is part of, or null if it is not part of one.</summary>

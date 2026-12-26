@@ -1,0 +1,5 @@
+error: Nothing for Lispish
+
+pack: Acme.Hollow.csproj packs nothing for Lispish
+
+Embed the modules as resources named lispish/..., or name a C# extension with [assembly: LispishExtension(typeof(...))]. lispish new library shows how.

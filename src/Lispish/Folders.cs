@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Lispish;
 
 /// <summary>Filling a folder so that what is there is always whole, as restore and publish do.</summary>
@@ -49,5 +51,18 @@ internal static class Folders
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
         }
+    }
+
+    /// <summary>What was said of files in a folder, with their paths as they are from it.</summary>
+    public static string FromFolder(string said, string folder) =>
+        // macOS names a temporary folder both with and without /private.
+        said.Replace("/private" + folder + Path.DirectorySeparatorChar, "")
+            .Replace(folder + Path.DirectorySeparatorChar, "");
+
+    /// <summary>Writes a text file again, with a byte order mark if it had one.</summary>
+    public static void Rewrite(string file, string text)
+    {
+        var mark = File.ReadAllBytes(file).AsSpan().StartsWith(Encoding.UTF8.GetPreamble());
+        File.WriteAllText(file, text, new UTF8Encoding(mark));
     }
 }

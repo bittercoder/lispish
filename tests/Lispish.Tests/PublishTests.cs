@@ -52,6 +52,27 @@ public sealed class PublishTests : IDisposable
         Assert.Equal(7, Feed.LispishIn(At("out"), ".").Code);
     }
 
+    // Check does not judge the .csproj under such a file, and the copy that is published has none above it.
+    [Fact]
+    public void A_library_that_is_named_from_above_the_project_is_published()
+    {
+        Project("(require \"lib.lsp\")");
+        _folder.Write("Directory.Build.props",
+            "<Project><PropertyGroup><PackageId>Acme</PackageId></PropertyGroup></Project>");
+        _folder.Write("app/words.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <EmbeddedResource Include="acme\**\*.lsp" LogicalName="lispish/acme/%(RecursiveDir)%(Filename).lsp" />
+              </ItemGroup>
+            </Project>
+            """);
+        _folder.Write("app/acme/words.lsp", "(module acme.words (export))");
+
+        var (code, _, errors) = Publish("out");
+
+        Assert.Equal((0, ""), (code, errors));
+    }
+
     [Fact]
     public void With_no_folder_named_it_is_bin_publish_and_publishing_again_replaces_it()
     {

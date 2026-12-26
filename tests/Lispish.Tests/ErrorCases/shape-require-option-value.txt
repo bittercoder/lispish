@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-require-option-value.lsp:1:1
+  │
+1 │ (require "a.lsp" :as)
+  │ ^^^^^^^^^^^^^^^^^^^^^ this is not how require is written
+
+require is written:
+
+    (require "path" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])
+
+For example: (require "shapes.lsp" :as shapes)

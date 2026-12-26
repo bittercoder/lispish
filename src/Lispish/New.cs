@@ -3,21 +3,21 @@ using System.Text.RegularExpressions;
 namespace Lispish;
 
 /// <summary>
-/// <c>lispish new</c>: the files of a project that runs, checks and passes its tests as it is made. A file that is there
+/// <c>lispish new</c>: the files of a project or a library that runs, checks and passes its tests as it is made. A file that is there
 /// is never written over: where one is in the way, nothing at all is made.
 /// </summary>
 internal static partial class New
 {
-    public static readonly string[] Kinds = ["console", "web"];
+    public static readonly string[] Kinds = ["console", "web", "library", "extension"];
 
     /// <summary>Returns the exit code.</summary>
-    /// <param name="path">The folder to make the project in, the last name of which is the project's.</param>
+    /// <param name="path">The folder to make it in, the last name of which is its name.</param>
     public static int Run(string kind, string path, TextWriter output, TextWriter errors, bool color = false)
     {
         try
         {
             var name = Name(kind, path);
-            var files = Files(kind, name);
+            var files = IsLibrary(kind) ? LibraryFiles(kind, name) : Files(kind, name);
             RequireFree(path, [.. files.Select(f => f.Name)]);
             foreach (var (file, text) in files)
             {
@@ -29,11 +29,12 @@ internal static partial class New
             }
 
             var tool = Tool(kind == "web");
+            var (made, then) = IsLibrary(kind) ? ("a library", $"{tool} pack") : ($"a {kind} project", tool);
             output.WriteLine($"""
-                Made a {kind} project in {path}. Next:
+                Made {made} in {path}. Next:
                   cd {path}
                   {tool} test
-                  {tool}
+                  {then}
                 """);
             return 0;
         }
@@ -53,10 +54,11 @@ internal static partial class New
         {
             var near = Suggest.Similar(kind, Kinds);
             throw EvalException.CommandLine($"new: there is no kind of project called {kind}", "Unknown kind of project",
-                Suggest.DidYouMean(near) ?? "The kinds are console and web, as in lispish new web shop.");
+                Suggest.DidYouMean(near) ?? $"The kinds are {string.Join(", ", Kinds[..^1])} and {Kinds[^1]}, as in lispish new web shop.");
         }
 
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+        if (IsLibrary(kind)) return LibraryName(kind, name);
         // As project.lsp reads it, where true, false and nil are not names.
         return ProjectName().IsMatch(name) && Parser.Parse(name) is Symbol
             ? name

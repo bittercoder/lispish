@@ -1,0 +1,43 @@
+warning: Wrong number of arguments
+  ┌─ main.lsp:2:1
+  │
+1 │ (define (area width height) (* width height))
+  │         ------------------- area is defined here
+2 │ (area 3)
+  │ ^^^^^^^^ 1 argument given
+
+The function area takes 2 arguments:
+
+    (area width height)
+warning: Wrong number of arguments
+  ┌─ main.lsp:4:1
+  │
+3 │ (define (greet name &optional greeting) name)
+  │         ------------------------------- greet is defined here
+4 │ (greet)
+  │ ^^^^^^^ 0 arguments given
+
+The function greet takes 1 to 2 arguments:
+
+    (greet name &optional greeting)
+warning: Wrong number of arguments
+  ┌─ main.lsp:6:1
+  │
+5 │ (defrecord point (x y))
+  │ ----------------------- point is defined here
+6 │ (point 1 2 3)
+  │ ^^^^^^^^^^^^^ 3 arguments given
+
+The record point takes 2 arguments:
+
+    (point x y)
+warning: Wrong number of arguments
+  ┌─ main.lsp:7:1
+  │
+7 │ (abs)
+  │ ^^^^^ 0 arguments given
+
+The function abs takes 1 argument:
+
+    (abs x)
+Checked 1 file: 4 warnings.

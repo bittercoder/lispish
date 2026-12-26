@@ -181,11 +181,10 @@ internal static class Publish
         string staged, IReadOnlyList<(string, string)> before, TextWriter errors, bool color, Func<Evaluator>? make)
     {
         var said = new StringWriter();
-        var after = Check.Look(Path.Combine(staged, Project.FileName), said, color, make).Messages;
+        var after = Check.Look(
+            Path.Combine(staged, Project.FileName), said, color, make, libraries: false).Messages;
         if (!after.Except(before).Any()) return;
-        errors.WriteLine(said.ToString()
-            .Replace("/private" + staged + Path.DirectorySeparatorChar, "")
-            .Replace(staged + Path.DirectorySeparatorChar, "").TrimEnd());
+        errors.WriteLine(Folders.FromFolder(said.ToString(), staged).TrimEnd());
         throw EvalException.CommandLine(
             "publish: nothing was published, as the folder would not run on its own", "Published folder would not run",
             "Keep what the program requires and loads in the project's folder, and out of tests, bin and obj.",

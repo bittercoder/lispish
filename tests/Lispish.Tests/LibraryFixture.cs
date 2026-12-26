@@ -70,6 +70,24 @@ internal static class LibraryFixture
         }));
     }
 
+    /// <summary>Writes what dotnet pack would of a library, with no assembly in it where asked.</summary>
+    public static void Packed(string into, TestLibrary library, bool empty = false)
+    {
+        var assembly = Path.Combine(into, library.Id + ".dll");
+        Write(assembly, library);
+        using (var package = System.IO.Compression.ZipFile.Open(
+                   Path.Combine(into, $"{library.Id}.{library.Version}.nupkg"), System.IO.Compression.ZipArchiveMode.Create))
+        {
+            if (!empty)
+                System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(
+                    package, assembly, $"lib/net10.0/{library.Id}.dll");
+            using var nuspec = new StreamWriter(package.CreateEntry($"{library.Id}.nuspec").Open());
+            nuspec.Write($"<package><metadata><id>{library.Id}</id><version>{library.Version}</version></metadata></package>");
+        }
+
+        File.Delete(assembly);
+    }
+
     private static void Write(string path, TestLibrary library)
     {
         var metadata = new MetadataBuilder();

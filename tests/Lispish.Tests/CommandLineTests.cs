@@ -128,6 +128,10 @@ public sealed class CommandLineTests
     [Fact]
     public void Publish_takes_a_folder_to_write_to_and_a_project()
     {
+        Assert.Equal(new Command.Pack(".", null), Lispish("pack"));
+        Assert.Equal(new Command.Pack("lib", "out"), Lispish("pack", "-o", "out", "lib"));
+        Refused(Lispish("pack", "-o"), "lispish", "-o takes a folder, as in -o out");
+        Refused(Web("pack"), "lispish-web", "pack is a command of lispish, which is run where the .NET SDK is");
         Assert.Equal(new Command.Publish(".", null), Lispish("publish"));
         Assert.Equal(new Command.Publish("app", "out"), Lispish("publish", "-o", "out", "app"));
         Refused(Lispish("publish", "-o"), "lispish", "-o takes a folder, as in -o out");

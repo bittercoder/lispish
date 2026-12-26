@@ -1,0 +1,15 @@
+failed: tests/failer.lsp: adds
+error: Test failed
+  ┌─ tests/failer.lsp:3:17
+  │
+3 │ (deftest "adds" (is (= 3 (+ 1 1))))
+  │                 ^^^^^^^^^^^^^^^^^^ these are not equal
+
+Expected:
+
+    3
+
+But found:
+
+    2
+Nothing was packed: the tests did not pass. Fix what is shown above, then pack again.

@@ -9,6 +9,7 @@ internal sealed class SetForm() : KernelForm("set!")
 {
     protected override Evaluator.SpecialForm Describe() => new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).")
     {
+        Check = static (context, form) => Check(context, form),
         WrittenParts = ["place", "value"],
         Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")]
     };
@@ -16,9 +17,6 @@ internal sealed class SetForm() : KernelForm("set!")
     public override Step Evaluate(EvalContext context, List list)
     {
         var (evaluator, env) = Reach(context);
-        const string usage = "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
-        if (list.Count != 3) throw Evaluator.BadForm(usage, list, env);
-
         try
         {
             switch (Evaluator.WithColon(list[1], env))
@@ -43,9 +41,10 @@ internal sealed class SetForm() : KernelForm("set!")
                     DotNet.WriteStatic(Evaluator.ExpandMember(member, env), value);
                     return Step.Value(value);
                 }
-                case List { IsEmpty: false, First: Symbol { Package: null } head } place
-                    when DotNet.IsMemberName(head.Name):
+                default: // Check lets no other place through than a member of an object.
                 {
+                    var place = (List)Evaluator.WithColon(list[1], env);
+                    var head = (Symbol)place.First;
                     var args = new SExprBase[place.Count - 1];
                     for (var i = 0; i < args.Length; i++) args[i] = context.EvalArgument(place[i + 1]);
                     // Reading a struct from a member gives a copy, so changing it would change nothing else.
@@ -55,8 +54,6 @@ internal sealed class SetForm() : KernelForm("set!")
                     DotNet.WriteMember(head.Name, args, value);
                     return Step.Value(value);
                 }
-                default:
-                    throw Evaluator.Misshapen(usage, list, list[1], "this is not a place that can be set");
             }
         }
         catch (EvalException e) when (!e.Position.IsKnown)
@@ -64,4 +61,18 @@ internal sealed class SetForm() : KernelForm("set!")
             throw e.At(list.Position);
         }
     }
+
+    private const string Usage =
+        "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
+
+    // There is a place and a value, and the place is written as one that can be set.
+    private static void Check(EvalContext context, List list)
+    {
+        if (list.Count != 3) throw context.BadForm(Usage, list);
+        // Any name can be set, and whatever else can be read as a member.
+        if (Evaluator.WithColon(list[1], context.WrittenIn) is not Symbol && !context.MayBeMemberPlace(list[1])) throw NotAPlace(list);
+    }
+
+    private static EvalException NotAPlace(List list) =>
+        Evaluator.Misshapen(Usage, list, list[1], "this is not a place that can be set");
 }

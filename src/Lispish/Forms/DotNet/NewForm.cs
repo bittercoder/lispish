@@ -9,6 +9,7 @@ internal sealed class NewForm() : BuiltInForm("new")
 {
     protected override Evaluator.SpecialForm Describe() => new("(new Type argument...)", "Makes a .NET object.", "Type")
     {
+        CheckStatically = static (context, form) => Check(context, form),
         Example = "(new System.Text.StringBuilder \"a\")",
         WrittenParts = ["Type", "type"],
         Fits = static f => f.Length >= 2 && f[1] is Symbol,
@@ -17,12 +18,7 @@ internal sealed class NewForm() : BuiltInForm("new")
 
     public override Step Evaluate(EvalContext context, List list)
     {
-        if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
-            throw context.Misshapen("new expects (new Type argument...)", list,
-                list.Count >= 2 ? list[1] : null, list.Count >= 2 ? "this is not a type" : null,
-                list.Count >= 2 && list[1] is List { IsEmpty: false, First: Symbol generic } genericForm
-                    ? $"Write a generic type with angle brackets: {generic.ToSyntax()}<{string.Join(", ", genericForm.Rest.Select(t => t.ToSyntax()))}>."
-                    : null);
+        var name = Check(context, list);
 
         if (name.Name is "Type" or "type" && !DotNet.TryFindType(context.ExpandAliases(name), out _))
             throw context.BadForm("new expects (new Type argument...)", list);
@@ -40,4 +36,14 @@ internal sealed class NewForm() : BuiltInForm("new")
             throw e.At(list.Position);
         }
     }
+
+    // The name of the type, where one is written.
+    private static Symbol Check(EvalContext context, List list) =>
+        list.Count >= 2 && list[1] is Symbol { Package: null } name
+            ? name
+            : throw context.Misshapen("new expects (new Type argument...)", list,
+                list.Count >= 2 ? list[1] : null, list.Count >= 2 ? "this is not a type" : null,
+                list.Count >= 2 && list[1] is List { IsEmpty: false, First: Symbol generic } genericForm
+                    ? $"Write a generic type with angle brackets: {generic.ToSyntax()}<{string.Join(", ", genericForm.Rest.Select(t => t.ToSyntax()))}>."
+                    : null);
 }

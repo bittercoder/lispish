@@ -75,7 +75,8 @@ public sealed class CheckTests : IDisposable
 
         Assert.Equal(1, code);
         Assert.Equal("Checked 2 files: 1 error, 2 warnings.", output);
-        Assert.Contains("warning: 'area' takes 2 arguments but is given 1\n", problems);
+        Assert.Contains("warning: Wrong number of arguments\n", problems);
+        Assert.Contains("area is defined here", problems);
         Assert.Contains("app.lsp:2:1", problems);
         Assert.Contains("warning: 'aera' is not defined", problems);
         Assert.Contains("Did you mean area?", problems);
@@ -204,5 +205,114 @@ public sealed class CheckTests : IDisposable
 
         Assert.Equal(1, code);
         Assert.Contains(message, problems);
+    }
+
+    private void LibraryProject(string name, string properties = "") => _folder.Write($"{name}.csproj", $"""
+        <Project Sdk="Microsoft.NET.Sdk">
+          <PropertyGroup><TargetFramework>net10.0</TargetFramework>{properties}</PropertyGroup>
+          <ItemGroup>
+            <EmbeddedResource Include="acme\**\*.lsp" WithCulture="false"
+                              LogicalName="lispish/acme/%(RecursiveDir)%(Filename).lsp" />
+          </ItemGroup>
+        </Project>
+        """);
+
+    [Theory]
+    [InlineData("Acme.Strings", "")]
+    [InlineData("anything", "<PackageId>Acme.Strings</PackageId>")]
+    public void A_library_s_module_that_is_not_named_after_its_package_is_said(string name, string properties)
+    {
+        LibraryProject(name, properties);
+        _folder.Write("acme/strings.lsp", "(module acme.strings (export))");
+        _folder.Write("acme/strings/more.lsp", "(module acme.strings.more (export))");
+        _folder.Write("acme/words.lsp", "; Words.\n(module acme.words (export))");
+
+        var (code, output, problems) = Check();
+
+        Assert.Equal((1, "Checked 3 files: 1 warning."), (code, output));
+        Assert.Contains("acme/words.lsp:2:9", problems.Replace('\\', '/'));
+        Assert.Contains("rename lispish/acme/words.lsp to lispish/acme/strings/words.lsp", problems);
+    }
+
+    [Theory]
+    [InlineData("Acme", "")]
+    [InlineData("Other", "<PackageId>$(Company).Strings</PackageId>")]
+    public void A_library_whose_modules_cannot_be_judged_wrong_is_not(string name, string properties)
+    {
+        LibraryProject(name, properties);
+        _folder.Write("acme/words.lsp", "(module acme.words (export))");
+
+        Assert.Equal((0, "Checked 1 file: no problems."), (Check().Code, Check().Output));
+    }
+
+    [Theory]
+    [InlineData("Acme.Strings", "lispish/words.lsp", "In the package, rename lispish/lispish/words.lsp to")]
+    [InlineData("Acme.Strings", "lispish.words.lsp", "In the package, rename lispish/lispish.words.lsp to")]
+    [InlineData("Lispish.Words", "lispish/words.lsp", "Give the package an id that does not start Lispish.")]
+    public void A_library_s_module_with_a_name_that_is_reserved_is_said(string id, string file, string hint)
+    {
+        _folder.Write($"{id}.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <EmbeddedResource Include="modules\**\*.lsp" LogicalName="lispish/%(RecursiveDir)%(Filename).lsp" />
+              </ItemGroup>
+            </Project>
+            """);
+        _folder.Write($"modules/{file}", "(module lispish.words (export))");
+
+        var (code, _, problems) = Check();
+
+        Assert.Equal(1, code);
+        Assert.Contains("warning: Reserved module name", problems);
+        Assert.Contains("names that start lispish. are reserved for Lispish", problems);
+        Assert.Contains(hint, problems);
+    }
+
+    [Fact]
+    public void A_library_s_file_named_with_dots_is_said_to_belong_in_folders()
+    {
+        _folder.Write("Acme.Strings.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <EmbeddedResource Include="modules\**\*.lsp" LogicalName="lispish/%(RecursiveDir)%(Filename).lsp" />
+              </ItemGroup>
+            </Project>
+            """);
+        _folder.Write("modules/acme.strings.lsp", "(module acme.strings (export))");
+
+        var (code, _, problems) = Check();
+
+        Assert.Equal(1, code);
+        Assert.Contains("a module's dots are folders", problems);
+        Assert.Contains("In the package, rename lispish/acme.strings.lsp to lispish/acme/strings.lsp.", problems);
+    }
+
+    private const string Embeds =
+        "<EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/acme/%(RecursiveDir)%(Filename).lsp\"";
+
+    // Each leaves acme/words.lsp out of the package, or names the package otherwise, in a way that check does not work out.
+    [Theory]
+    [InlineData($"<ItemGroup>{Embeds} Exclude=\"acme\\words.lsp\" /></ItemGroup>", "")]
+    [InlineData($"<ItemGroup>{Embeds} /><EmbeddedResource Remove=\"acme\\words.lsp\" /></ItemGroup>", "")]
+    [InlineData($"<ItemGroup>{Embeds} Condition=\"false\" /></ItemGroup>", "")]
+    [InlineData($"<ItemGroup Condition=\"false\">{Embeds} /></ItemGroup>", "")]
+    [InlineData($"<Target Name=\"Never\"><ItemGroup>{Embeds} /></ItemGroup></Target>", "")]
+    [InlineData($"<ItemGroup>{Embeds} /></ItemGroup><Import Project=\"more.props\" />", "")]
+    [InlineData($"<PropertyGroup Condition=\"false\"><PackageId>Other</PackageId></PropertyGroup><ItemGroup>{Embeds} /></ItemGroup>", "")]
+    [InlineData($"<ItemGroup>{Embeds} /></ItemGroup>", "<Project><PropertyGroup><PackageId>Acme</PackageId></PropertyGroup></Project>")]
+    [InlineData("<ItemGroup><EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/$(Folder)/%(RecursiveDir)%(Filename).lsp\" /></ItemGroup>", "")]
+    [InlineData("<ItemGroup><EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/%(Culture)/%(RecursiveDir)%(Filename).lsp\" /></ItemGroup>", "")]
+    [InlineData("<ItemGroup><EmbeddedResource Include=\"acme\\**\\*.lsp\" LogicalName=\"lispish/@(Folder)/%(RecursiveDir)%(Filename).lsp\" /></ItemGroup>", "")]
+    [InlineData("<ItemGroup><EmbeddedResource Include=\"acme\\**\\*.lsp\"><LogicalName Condition=\"false\">lispish/acme/%(RecursiveDir)%(Filename).lsp</LogicalName></EmbeddedResource></ItemGroup>", "")]
+    public void A_library_that_check_cannot_be_sure_of_is_not_warned_about(string body, string above)
+    {
+        _folder.Write("lib/Acme.Strings.csproj", $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");
+        if (above.Length > 0) _folder.Write("Directory.Build.props", above);
+        _folder.Write("lib/more.props", "<Project />");
+        _folder.Write("lib/acme/words.lsp", "(module acme.words (export))");
+
+        var (code, output, problems) = Check("lib");
+
+        Assert.Equal((0, "Checked 1 file: no problems.", ""), (code, output, problems));
     }
 }

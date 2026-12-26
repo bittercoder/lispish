@@ -1,0 +1,5 @@
+error: Reserved library name
+
+new: Lispish.Extra is reserved for Lispish
+
+Name it after yourself, as in lispish new extension acme.strings.

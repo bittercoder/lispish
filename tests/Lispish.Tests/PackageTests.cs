@@ -15,6 +15,18 @@ public sealed class PackageFactAttribute : FactAttribute
     }
 }
 
+/// <summary>As <see cref="PackageFactAttribute"/>, for a theory.</summary>
+public sealed class PackageTheoryAttribute : TheoryAttribute
+{
+    public PackageTheoryAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        SkipUnless = nameof(Feed.Supported);
+        SkipType = typeof(Feed);
+        Skip = "the SDK has no reference pack for this framework";
+    }
+}
+
 /// <summary>
 /// A folder holding a NuGet feed of two small packages, made for this run of the tests: Greeter depends on Words. Its
 /// nuget.config uses only that feed, and a package folder of its own, so the tests need no network and leave nothing.
@@ -86,6 +98,8 @@ public sealed class Feed : IDisposable
 
     private void Build(string project, string id, string version, string references, string properties)
     {
+        // One at a time: tests run side by side, and a restore reads what another may be writing into the feed.
+        using var packing = _packing.EnterScope();
         var file = _folder.Write($"{project}/{id}.csproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -108,7 +122,7 @@ public sealed class Feed : IDisposable
     }
 
     /// <summary>
-    /// Packs a Lispish library with the .csproj that site/libraries.md has: its .lsp files are under the folder
+    /// Packs a Lispish library with the .csproj that site/making-libraries.md has: its .lsp files are under the folder
     /// named for the first part of their modules' names.
     /// </summary>
     public void PackLibrary(string id, string version, (string Name, string Text)[] files, string? code = null,
@@ -135,10 +149,34 @@ public sealed class Feed : IDisposable
                 + System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.Abstractions.dll") + "\" />";
         }
 
+        var folder = files[0].Name.Split('/')[0];
         Build(project, id, version, $"""
-            <EmbeddedResource Include="{Id}\**\*.lsp" LogicalName="lispish/{Id}/%(RecursiveDir)%(Filename).lsp" WithCulture="false" />
+            <EmbeddedResource Include="{folder}\**\*.lsp" LogicalName="lispish/{folder}/%(RecursiveDir)%(Filename).lsp" WithCulture="false" />
             {references}
             """, "");
+    }
+
+    /// <summary>Puts lispish.abstractions in the feed, made of the assembly that the tests run with.</summary>
+    public void AddAbstractions()
+    {
+        lock (_packing)
+        {
+            var made = System.IO.Path.Combine(Path, "feed", $"lispish.abstractions.{LispishVersion.Current}.nupkg");
+            if (File.Exists(made)) return;
+            using var package = System.IO.Compression.ZipFile.Open(made, System.IO.Compression.ZipArchiveMode.Create);
+            System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(package,
+                System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.Abstractions.dll"),
+                "lib/net10.0/Lispish.Abstractions.dll");
+            using var nuspec = new StreamWriter(package.CreateEntry("lispish.abstractions.nuspec").Open());
+            nuspec.Write($"""
+                <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+                  <metadata>
+                    <id>lispish.abstractions</id><version>{LispishVersion.Current}</version>
+                    <authors>tests</authors><description>tests</description>
+                  </metadata>
+                </package>
+                """);
+        }
     }
 
     /// <summary>Gives the assemblies in a package a time that is the same for every package.</summary>

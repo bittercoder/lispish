@@ -1,2 +1,2 @@
 (module acme.loads (export))
-(load "helper.lsp")
+(load "loads/helper.lsp")

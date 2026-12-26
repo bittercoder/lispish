@@ -66,6 +66,29 @@ public class DiagnosticsCoverageTests
         Assert.Empty(Of(text, "wrong-arity"));
     }
 
+    // A vector is one argument, and in what a data frame's verb is given, count is the verb's own.
+    [Theory]
+    [InlineData("(define (f x) x)\n(f #(1 2))")]
+    [InlineData("(require lispish.frames :as f)\n(define t (f/rows #(:a) #(#(1))))\n(f/frame? #(1))")]
+    [InlineData("(require lispish.frames :as f)\n(define (g t) (f/agg t :n (count)))")]
+    [InlineData("(require lispish.frames :refer (agg))\n(define (g t) (-> t (agg :n (count))))")]
+    public void AnArgumentIsCountedAsItIsRead(string text) => Assert.Empty(Of(text, "wrong-arity"));
+
+    [Theory]
+    [InlineData("(define (g a &optional b) a)\n(g 1)\n(g 1 2)")]
+    [InlineData("(define (g a &optional (b 2)) a)\n(g 1)")]
+    [InlineData("(defmacro m (a &optional b) a)\n(m 1)")]
+    [InlineData("(define (g a &key b) a)\n(g 1)\n(g 1 :b 2)")]
+    public void WhatMayBeLeftOutIsNotAskedFor(string text) => Assert.Empty(Of(text, "wrong-arity"));
+
+    [Theory]
+    [InlineData("(define (g a &optional b) a)\n(g)", "The function g takes 1 to 2 arguments but is given 0")]
+    [InlineData("(define (g a &optional b) a)\n(g 1 2 3)", "The function g takes 1 to 2 arguments but is given 3")]
+    [InlineData("(define (g a &key b) a)\n(g)", "The function g takes at least 1 argument but is given 0")]
+    [InlineData("(define-async (g a) a)\n(define-async (f) (await (g)))", "The function g takes 1 argument but is given 0")]
+    public void ACountOutsideWhatIsTakenIsReported(string text, string message) =>
+        Assert.Equal(message, (string?)Assert.Single(Of(text, "wrong-arity"))["message"]);
+
     // ---- import
 
     [Fact]
@@ -311,7 +334,7 @@ public class DiagnosticsCoverageTests
     public void ACallInsideAMacroArgumentIsCheckedForArity()
     {
         var found = Assert.Single(Of("(define (g a b) a)\n" + Unless + "(define (f x) (my-unless x (g 1)))", "wrong-arity"));
-        Assert.Contains("'g'", (string?)found["message"]);
+        Assert.Contains("function g", (string?)found["message"]);
     }
 
     [Fact]
