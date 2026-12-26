@@ -1,9 +1,19 @@
+using System.Text.RegularExpressions;
+
 namespace Lispish.Rewrite;
 
-internal sealed record Rewritten(string Text, IReadOnlyList<Edit> Edits);
+/// <summary>A place that the tool could not be sure of.</summary>
+internal sealed record Note(int Offset, string Message);
 
-internal sealed class Rewriter
+internal sealed record Rewritten(string Text, IReadOnlyList<Edit> Edits, IReadOnlyList<Note> Notes);
+
+internal sealed partial class Rewriter
 {
+    private static readonly HashSet<string> OldNames = ["define", "define-async", "lambda", "async-lambda", "=>"];
+    private static readonly HashSet<string> NewNames = ["def", "defn", "defn-async", "fn", "fn-async"];
+    private static readonly HashSet<string> TakesCode = ["eval", "macroexpand", "macroexpand-1", "macroexpand-all", "awaits?"];
+
+    private readonly List<Note> _notes = [];
     private readonly string _code;
     private readonly List<Edit> _edits = [];
     private readonly IReadOnlyList<Span> _comments;
@@ -24,7 +34,11 @@ internal sealed class Rewriter
             rewriter.Walk(node);
         }
 
-        return new Rewritten(Edits.Apply(code, rewriter._edits), rewriter._edits);
+        rewriter.ReportProse(nodes);
+        rewriter.ReportCommonLispInput(nodes);
+
+        return new Rewritten(
+            Edits.Apply(code, rewriter._edits), rewriter._edits, [.. rewriter._notes.OrderBy(n => n.Offset)]);
     }
 
     public static bool RequiresCommonLisp(Node node) =>
@@ -34,10 +48,42 @@ internal sealed class Rewriter
     private void Walk(Node node)
     {
         if (node.Head?.Word is { } word) Form(node, word);
+        else if (node.Text == "'") Data(node.Children[0]);
+        else
+        {
+            if (node.Word is { } name) Name(node, name);
+            foreach (var child in node.Children) Walk(child);
+        }
+    }
+
+    private void Name(Node node, string name)
+    {
+        if (OldNames.Contains(name)) Unsure(node, $"{name} is an old name, used other than to call it");
+        if (NewNames.Contains(name)) Unsure(node, $"{name} is a new name, used here as an ordinary one");
+        if (!_commonLisp && (name[0] is '~' or '@' or '\\' || ArraySuffix().Replace(name, "").AsSpan().ContainsAny('[', ']')))
+            Unsure(node, $"{name} would be read as new reader syntax");
+    }
+
+    // Quoted data is left as it is written, as it need not be code.
+    private void Data(Node node, bool reported = false)
+    {
+        if (!reported && (LooksLikeOldForm(node) || node.Word is { } word && OldNames.Contains(word)))
+        {
+            Unsure(node, "old form in quoted data, left as it is");
+            reported = true;
+        }
+
+        if (node.Prefix is "," or ",@") Walk(node.Children[0]);
         else
             foreach (var child in node.Children)
-                Walk(child);
+                Data(child, reported);
     }
+
+    private static bool LooksLikeOldForm(Node node) =>
+        node.Head?.Word is { } word
+        && (OldNames.Contains(word)
+            || Forms.Table.TryGetValue(word, out var rule)
+            && rule.Slot is Slot.Parameters or Slot.MacroParameters or Slot.Bindings or Slot.Fields);
 
     private void ReaderSyntax(Node node)
     {
@@ -61,6 +107,17 @@ internal sealed class Rewriter
     {
         var (prefix, name) = word.StartsWith("lisp/", StringComparison.Ordinal) ? ("lisp/", word[5..]) : ("", word);
         var from = 1;
+        if (name is "quote" && node.Children.Count == 2)
+        {
+            Data(node.Children[1]);
+            return;
+        }
+
+        if (TakesCode.Contains(name) && node.Children.Count > 1 && node.Children[1].Text == "'")
+        {
+            Walk(node.Children[1].Children[0]);
+            from = 2;
+        }
         if (name is "define" or "define-async" && node.Children.Count > 1)
         {
             Definition(node, prefix, name);
@@ -269,6 +326,9 @@ internal sealed class Rewriter
     // The shape of a macro's call is data, but for its example.
     private void Shape(Node node)
     {
+        if (node.Head?.Word == "shape" && node.Children.Any(c => c.Head?.Kind == NodeKind.List))
+            Unsure(node, "a macro shape describes a binding list, which is not rewritten");
+
         if (Keyword(node) == ":example")
             foreach (var part in node.Children.Skip(1))
                 Walk(part);
@@ -279,7 +339,14 @@ internal sealed class Rewriter
 
     private void Bindings(Node node)
     {
-        if (node.Kind == NodeKind.List) Bracket(node, Category.Bindings);
+        if (node.Kind != NodeKind.List) Unsure(node, "bindings that are not written out");
+        else
+        {
+            if (node.Children is [{ Kind: NodeKind.List }, ..])
+                Unsure(node, "the bindings start with a list, as Common Lisp's do");
+            Bracket(node, Category.Bindings);
+        }
+
         foreach (var child in node.Kind == NodeKind.List ? node.Children : [node]) Walk(child);
     }
 
@@ -288,9 +355,15 @@ internal sealed class Rewriter
         var target = node.Children[1];
         var function = target.Kind == NodeKind.List && target.Children.Count > 0;
         var newName = name == "define-async" ? "defn-async" : function ? "defn" : "def";
+        if (name == "define-async" && !function) Unsure(node, "define-async of what is not a function");
         Rename(node.Head!, prefix + newName);
         if (function) Signature(node, target);
-        else Walk(target);
+        else
+        {
+            if (target.Kind != NodeKind.Atom && target.Prefix != ",")
+                Unsure(target, "what is defined is not written out");
+            Walk(target);
+        }
     }
 
     // (define (name parameter...) [doc] body...) becomes (defn name [doc] [parameter...] body...).
@@ -298,6 +371,7 @@ internal sealed class Rewriter
     {
         var name = signature.Children[0];
         var parameters = signature.Children.Skip(1).ToList();
+        if (name.Kind == NodeKind.List) Unsure(name, "what is defined is not written out");
         var close = signature.End - 1;
         var first = parameters.Count > 0 ? parameters[0].Start : close;
         Walk(name);
@@ -361,6 +435,7 @@ internal sealed class Rewriter
     {
         if (node.Kind != NodeKind.List)
         {
+            Unsure(node, "a parameter list that is not written out");
             Walk(node);
             return;
         }
@@ -383,6 +458,34 @@ internal sealed class Rewriter
                     Walk(part);
         }
     }
+
+    private void Unsure(Node node, string message) => _notes.Add(new Note(node.Start, message));
+
+    private void ReportProse(IReadOnlyList<Node> nodes)
+    {
+        foreach (var comment in _comments)
+            if (OldSyntax().IsMatch(_code.AsSpan(comment.Start, comment.End - comment.Start)))
+                _notes.Add(new Note(comment.Start, "a comment has the old syntax"));
+        foreach (var node in nodes.SelectMany(Descendants))
+            if (node.Kind == NodeKind.String && OldSyntax().IsMatch(node.Text))
+                Unsure(node, "a string has the old syntax");
+    }
+
+    private static IEnumerable<Node> Descendants(Node node) => node.Children.SelectMany(Descendants).Prepend(node);
+
+    private void ReportCommonLispInput(IReadOnlyList<Node> nodes)
+    {
+        if (!nodes.Any(n => n.Head?.Word == "module" && n.Children.ElementAtOrDefault(1)?.Text == "lispish.common-lisp"))
+            return;
+        foreach (var macro in nodes.Where(n => n.Head?.Word == "defmacro" && n.Children.Count > 1))
+            Unsure(macro, $"{macro.Children[1].Text} takes Common Lisp input, whose shapes are not converted");
+    }
+
+    [GeneratedRegex(@"\[,*\]")]
+    private static partial Regex ArraySuffix();
+
+    [GeneratedRegex(@"\((define|define-async|lambda|async-lambda|=>|let|when-let|if-let|doseq|dotimes|using|defmacro|defrecord)(?=[\s)])|#\(|#\\\S|,@")]
+    internal static partial Regex OldSyntax();
 
     // What to put around a parameter list that is being written anew.
     private (string, string) Brackets() => _options.Has(Category.Params) ? ("[", "]") : ("(", ")");
