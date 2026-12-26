@@ -89,6 +89,51 @@ internal static class Packages
         }
     }
 
+    /// <summary>Loads a library that was packed here, along with what its package depends on.</summary>
+    /// <param name="folder">Where nuget.config is looked for, from here upwards.</param>
+    public static void AddPacked(PackageLibrary library, IReadOnlyList<string> assemblies,
+        IReadOnlyList<(string Id, string Version)> dependencies, string folder)
+    {
+        lock (Loading)
+        {
+            if (dependencies.Count > 0) Add(dependencies, folder);
+            Reporting(() =>
+            {
+                foreach (var assembly in assemblies) AssemblyLoadContext.Default.LoadFromAssemblyPath(assembly);
+            });
+            Given[library.Id] = library;
+        }
+    }
+
+    /// <summary>Runs dotnet pack on a project, into a folder.</summary>
+    /// <exception cref="PackageException">It could not: with what dotnet said was wrong, a line for each.</exception>
+    public static void PackProject(string csproj, string into)
+    {
+        var folder = Path.GetDirectoryName(csproj)!;
+        var host = Host();
+        string[] arguments = ["pack", csproj, "-c", "Release", "-o", into, "-nologo"];
+        var result = Run(host, arguments, folder);
+        if (result is { Status: 0 }) return;
+        if (result is null || !HasSdk(host, folder)) throw NoSdk();
+
+        // With where each is, from the library's folder.
+        var said = result.Value.Output + result.Value.Errors;
+        var wrong = said.Split('\n')
+            .Where(line => line.Contains(": error ", StringComparison.Ordinal))
+            .Select(line => WithoutProject(line.Trim()).Replace("/private" + folder, folder)
+                .Replace(folder + Path.DirectorySeparatorChar, ""))
+            .Distinct()
+            .ToArray();
+        throw new PackageException($"{Path.GetFileName(csproj)} does not build:\n"
+                                   + (wrong.Length > 0 ? string.Join('\n', wrong) : said.Trim()))
+        {
+            Hint = "Fix what dotnet says above, and run it again."
+        };
+    }
+
+    private static string Host() => TestHost.Value
+        ?? (System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet");
+
     /// <summary>Loads what <see cref="Restore"/> put in a project's folder.</summary>
     public static void AddRestored(string main, IReadOnlyList<(string Id, string Version)> listed)
     {
@@ -377,8 +422,7 @@ internal static class Packages
 
     private static void Dotnet(string[] arguments, string directory)
     {
-        var host = TestHost.Value
-            ?? (System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet");
+        var host = Host();
         var result = Run(host, arguments, directory);
         if (result is { Status: 0 }) return;
         // Asked only now: where only a runtime is installed, dotnet says of a build whatever it likes, and at length.

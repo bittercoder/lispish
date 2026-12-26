@@ -22,7 +22,7 @@ internal static class Testing
         make ??= () => new Evaluator();
         try
         {
-            var (folder, files, project) = Files(path);
+            var (folder, files, give) = Files(path);
             int passed = 0, failed = 0, unloaded = 0, unseen = 0;
             // What runs in the background reports from its own threads.
             errors = TextWriter.Synchronized(errors);
@@ -52,7 +52,7 @@ internal static class Testing
                 List<(string Name, SExprBase Body)> tests;
                 try
                 {
-                    project?.GivePackagesTo(evaluator);
+                    give?.Invoke(evaluator);
                     evaluator.EvalFile(file);
                     tests = Registered(evaluator);
                 }
@@ -177,6 +177,16 @@ internal static class Testing
         })];
     }
 
+    private static IReadOnlyList<string> Tests(string folder, string beside)
+    {
+        var tests = Path.Combine(folder, Folder);
+        IReadOnlyList<string> found = Directory.Exists(tests) ? Check.Sources(tests) : [];
+        return found.Count > 0
+            ? found
+            : throw EvalException.CommandLine($"test: there are no tests: no .lsp file in {Folder}/", "No tests",
+                $"Put test files in a folder named {Folder}, beside {beside}.");
+    }
+
     private static string Summary(int passed, int failed, int unloaded)
     {
         var tests = passed + failed;
@@ -186,18 +196,14 @@ internal static class Testing
         return unloaded == 0 ? summary : $"{summary} {Suggest.Plural(unloaded, "file")} could not be loaded.";
     }
 
-    // The files to run, and the folder they are named from. A file that is in a project is run as part of it.
-    private static (string Folder, IReadOnlyList<string> Files, Project? Project) Files(string path)
+    // The files to run, the folder they are named from, and what gives each evaluator the packages. A file that is in a
+    // project or a library is run as part of it.
+    private static (string Folder, IReadOnlyList<string> Files, Action<Evaluator>? Give) Files(string path)
     {
         if (Project.Find(path) is { } file)
         {
             var project = Project.Open(file);
-            var tests = Path.Combine(project.Folder, Folder);
-            IReadOnlyList<string> found = Directory.Exists(tests) ? Check.Sources(tests) : [];
-            return found.Count > 0
-                ? (project.Folder, found, project)
-                : throw EvalException.CommandLine($"test: there are no tests: no .lsp file in {Folder}/", "No tests",
-                    $"Put test files in a folder named {Folder}, beside {Project.FileName}.");
+            return (project.Folder, Tests(project.Folder, Project.FileName), project.GivePackagesTo);
         }
 
         var full = Path.GetFullPath(path);
@@ -206,10 +212,19 @@ internal static class Testing
             if (Project.FindAbove(Path.GetDirectoryName(full)!) is { } owner)
             {
                 var around = Project.Open(owner);
-                return (around.Folder, [full], around);
+                return (around.Folder, [full], around.GivePackagesTo);
             }
 
-            return (Path.GetDirectoryName(full)!, [full], null);
+            var beside = Path.GetDirectoryName(full)!;
+            return Library.Above(beside, "test") is { } above
+                ? (above.Folder, [full], above.Open("test").Give)
+                : (beside, [full], null);
+        }
+
+        if (Library.Find(full, "test") is { } library)
+        {
+            var tests = Tests(library.Folder, "the .csproj");
+            return (library.Folder, tests, library.Open("test").Give);
         }
 
         throw Directory.Exists(full)

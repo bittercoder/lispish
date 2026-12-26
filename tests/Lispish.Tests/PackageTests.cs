@@ -144,6 +144,29 @@ public sealed class Feed : IDisposable
             """, "");
     }
 
+    /// <summary>Puts lispish.abstractions in the feed, made of the assembly that the tests run with.</summary>
+    public void AddAbstractions()
+    {
+        lock (_packing)
+        {
+            var made = System.IO.Path.Combine(Path, "feed", $"lispish.abstractions.{LispishVersion.Current}.nupkg");
+            if (File.Exists(made)) return;
+            using var package = System.IO.Compression.ZipFile.Open(made, System.IO.Compression.ZipArchiveMode.Create);
+            System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(package,
+                System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.Abstractions.dll"),
+                "lib/net10.0/Lispish.Abstractions.dll");
+            using var nuspec = new StreamWriter(package.CreateEntry("lispish.abstractions.nuspec").Open());
+            nuspec.Write($"""
+                <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+                  <metadata>
+                    <id>lispish.abstractions</id><version>{LispishVersion.Current}</version>
+                    <authors>tests</authors><description>tests</description>
+                  </metadata>
+                </package>
+                """);
+        }
+    }
+
     /// <summary>Gives the assemblies in a package a time that is the same for every package.</summary>
     public void Stamp(string id, string version)
     {
