@@ -181,7 +181,8 @@ internal static class Publish
         string staged, IReadOnlyList<(string, string)> before, TextWriter errors, bool color, Func<Evaluator>? make)
     {
         var said = new StringWriter();
-        var after = Check.Look(Path.Combine(staged, Project.FileName), said, color, make).Messages;
+        var after = Check.Look(
+            Path.Combine(staged, Project.FileName), said, color, make, libraries: false).Messages;
         if (!after.Except(before).Any()) return;
         errors.WriteLine(said.ToString()
             .Replace("/private" + staged + Path.DirectorySeparatorChar, "")

@@ -45,7 +45,10 @@ internal static class Check
         int Files, int Errors, int Warnings, int Deprecated, IReadOnlyList<(string File, string Message)> Messages);
 
     /// <summary>Looks at what <see cref="Run"/> would, and shows what it finds.</summary>
-    public static Found Look(string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
+    /// <param name="libraries">Whether to judge the <c>.csproj</c> of a library, which says what of the folder above it
+    /// does.</param>
+    public static Found Look(
+        string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null, bool libraries = true)
     {
         // It is given the packages' extensions, so that what they add is known.
         var evaluator = (make ?? (() => new Evaluator()))();
@@ -82,7 +85,7 @@ internal static class Check
         }
 
         // A library's module names are judged where it is made, as far as its .csproj tells.
-        if (!alone)
+        if (!alone && libraries)
             foreach (var (file, diagnostic) in LibraryCheck.Run(folder))
             {
                 doubtful++;
