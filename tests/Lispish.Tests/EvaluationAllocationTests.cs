@@ -27,7 +27,16 @@ public class EvaluationAllocationTests
         var one = Allocated(evaluator, "(let (a 1) a)");
         var five = Allocated(evaluator, "(let (a 1 b 1 c 1 d 1 e 1) a)");
 
-        Assert.InRange((five - one) / 4, 0, 352);
+        Assert.InRange((five - one) / 4, 0, 184);
+    }
+
+    [Fact]
+    public void CallingAFunction()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(define (f a b c) a)");
+
+        Assert.InRange(Allocated(evaluator, "(f 1 2 3)"), 0, 456);
     }
 
     [Theory]
