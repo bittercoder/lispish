@@ -30,7 +30,8 @@ public sealed class Greetings : ILispishExtension, IDisposable
         }, "name [greeting]", "Greets someone, without blocking the thread.");
         lispish.AsyncFunction("greet-eventually", async args =>
         {
-            await Task.Delay(1);
+            // Long enough that a busy machine still finds the task unfinished when the function returns it.
+            await Task.Delay(50);
             return Greet(args);
         }, "name [greeting]", "Greets someone, once it has waited.");
         lispish.Function("greet-loudly", args => args[0] is StringValue { Value: "" }

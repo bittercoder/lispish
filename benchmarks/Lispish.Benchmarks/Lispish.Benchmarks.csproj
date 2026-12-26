@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
+    <ProjectReference Include="..\..\src\Lispish.Web\Lispish.Web.csproj" />
   </ItemGroup>
 
 </Project>

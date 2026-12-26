@@ -1,0 +1,18 @@
+diff --git a/src/Lispish/Evaluator.cs b/src/Lispish/Evaluator.cs
+index b9c52652..883eb692 100644
+--- a/src/Lispish/Evaluator.cs
++++ b/src/Lispish/Evaluator.cs
+@@ -19,11 +19,11 @@ public sealed partial class Evaluator
+     // name the language has sees its own, while the core library goes on calling the language's.
+     private readonly Environment _core = new();
+     private readonly Environment _global;
+-    [ThreadStatic] private static int _depth; // calls nest on a thread, and .NET may call from any
++    private static int _depth; // calls nest on a thread, and .NET may call from any
+ 
+     // How many evaluations nested since a function was last entered are of a macro's expansion. Recursion starts this
+     // again at every call, so when it is large it is the expanding that does not end.
+-    [ThreadStatic] private static int _nestedExpansions;
++    private static int _nestedExpansions;
+     private const int RunawayExpansions = 100;
+     private ProtocolValue _sequenceProtocol = null!;
+     // Replaced rather than changed by DefineForm, which is called before the code that uses the form is evaluated. It is
