@@ -114,8 +114,18 @@ public sealed class Feed : IDisposable
     public void PackLibrary(string id, string version, (string Name, string Text)[] files, string? code = null,
         string references = "")
     {
-        // Once for all the tests that ask for it: a second pack can find the first one's output still held.
-        if (File.Exists(System.IO.Path.Combine(Path, "feed", $"{id}.{version}.nupkg"))) return;
+        // Once for all the tests that ask for it, which run at the same time.
+        lock (_packing)
+        {
+            if (!File.Exists(System.IO.Path.Combine(Path, "feed", $"{id}.{version}.nupkg")))
+                Pack(id, version, files, code, references);
+        }
+    }
+
+    private readonly Lock _packing = new();
+
+    private void Pack(string id, string version, (string Name, string Text)[] files, string? code, string references)
+    {
         var project = $"src/{id}-{version}";
         foreach (var (name, text) in files) _folder.Write($"{project}/{name}", text);
         if (code is not null)
