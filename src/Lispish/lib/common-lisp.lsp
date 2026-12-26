@@ -68,14 +68,13 @@
        (some (fn [name] (equals (first place) name)) '(car cdr first rest nth))))
 ; An accessor's setter is only there once defclass has run, so it is looked for as the code runs.
 (defn cl-accessor-assignment [place value]
-  (do
-    (def setter (intern (str "cl-setf-" (first place))))
-    `(if (try ~setter true (catch System.Exception e# false))
-       (~setter ~@(rest place) ~value)
-       (%syntax-error (quote ~place) "Not a place"
-                      ~(str "setf: " (first place) " is not an accessor that can be set")
-                      "setf cannot set this"
-                      "setf sets a name, (gethash key table), (aref array i), (elt sequence i), (slot-value object 'slot), (.Member object), or an accessor that defclass gave with :accessor."))))
+  (def setter (intern (str "cl-setf-" (first place))))
+  `(if (try ~setter true (catch System.Exception e# false))
+     (~setter ~@(rest place) ~value)
+     (%syntax-error (quote ~place) "Not a place"
+                    ~(str "setf: " (first place) " is not an accessor that can be set")
+                    "setf cannot set this"
+                    "setf sets a name, (gethash key table), (aref array i), (elt sequence i), (slot-value object 'slot), (.Member object), or an accessor that defclass gave with :accessor.")))
 (defn cl-assignment [place value]
   (if (not (or (symbol? place) (list? place)))
     (%syntax-error place "Not a place" (str "setf: " (pr-str place) " is not a place that can be set")
@@ -136,11 +135,10 @@
     `(let* ~bindings ~@body)))
 
 (defn let-in-parallel [bindings body]
-  (do
-    (def names (map cl-binding-name bindings))
-    (def temps (map (fn [n] (gensym)) bindings))
-    `(lisp/let [~@(cl-flat temps (map cl-binding-value bindings))]
-       (lisp/let [~@(cl-flat names temps)] ~@body))))
+  (def names (map cl-binding-name bindings))
+  (def temps (map (fn [n] (gensym)) bindings))
+  `(lisp/let [~@(cl-flat temps (map cl-binding-value bindings))]
+     (lisp/let [~@(cl-flat names temps)] ~@body)))
 
 ; (cond (test result...)...), where a clause with no result gives the test, and (t ...) is the else.
 (defn cond-clauses [clauses]
@@ -347,20 +345,19 @@
 (defn cl-bound-ok [x lo hi]
   (and (or (equals lo '*) (>= x lo)) (or (equals hi '*) (<= x hi))))
 (defn cl-compound-type [x type]
-  (do
-    (def head (first type))
-    (cond ((equals head 'or) (not (empty? (filter (fn [t2] (cl-typep x t2)) (rest type)))))
-          ((equals head 'and) (every? (fn [t2] (cl-typep x t2)) (rest type)))
-          ((equals head 'not) (not (cl-typep x (first (rest type)))))
-          ((equals head 'member) (not (empty? (filter (fn [m] (equals x m)) (rest type)))))
-          ((equals head 'integer)
-           (and (cl-typep x 'integer)
-                (cl-bound-ok x (if (empty? (rest type)) '* (first (rest type)))
-                             (if (< (count type) 3) '* (first (rest (rest type)))))))
-          ((equals head 'satisfies) (apply (first (rest type)) (list x)))
-          (t (%unknown-word head "Unknown type specifier" (str "typep: unsupported type specifier " (pr-str type))
-                            (str "typep has no " (pr-str head) " type")
-                            (list "or" "and" "not" "member" "integer" "satisfies") "compound types")))))
+  (def head (first type))
+  (cond ((equals head 'or) (not (empty? (filter (fn [t2] (cl-typep x t2)) (rest type)))))
+        ((equals head 'and) (every? (fn [t2] (cl-typep x t2)) (rest type)))
+        ((equals head 'not) (not (cl-typep x (first (rest type)))))
+        ((equals head 'member) (not (empty? (filter (fn [m] (equals x m)) (rest type)))))
+        ((equals head 'integer)
+         (and (cl-typep x 'integer)
+              (cl-bound-ok x (if (empty? (rest type)) '* (first (rest type)))
+                           (if (< (count type) 3) '* (first (rest (rest type)))))))
+        ((equals head 'satisfies) (apply (first (rest type)) (list x)))
+        (t (%unknown-word head "Unknown type specifier" (str "typep: unsupported type specifier " (pr-str type))
+                          (str "typep has no " (pr-str head) " type")
+                          (list "or" "and" "not" "member" "integer" "satisfies") "compound types"))))
 
 ; (typecase x (type result...) ... (t result...)), where the first clause whose type x has is the one that is run.
 (defn typecase-clauses [v clauses]
@@ -397,13 +394,12 @@
 (defn cl-field-name [field] (if (list? field) (first field) field))
 
 (defmacro defstruct [name & fields]
-  (do
-    (def make (intern (str "make-" name)))
-    (def predicate (intern (str name "-p")))
-    `(do (defrecord ~name [~@(map cl-field-name fields)])
-         (defn ~make [&key ~@fields] (~name ~@(map cl-field-name fields)))
-         (defn ~predicate [x#] (~(intern (str name "?")) x#))
-         (quote ~name))))
+  (def make (intern (str "make-" name)))
+  (def predicate (intern (str name "-p")))
+  `(do (defrecord ~name [~@(map cl-field-name fields)])
+       (defn ~make [&key ~@fields] (~name ~@(map cl-field-name fields)))
+       (defn ~predicate [x#] (~(intern (str name "?")) x#))
+       (quote ~name)))
 
 ; loop. (return value) leaves the nearest loop with the value, by throwing, so that it works from any depth of code; a
 ; loop catches it. (loop form...) repeats the forms until a return. The extended form reads clauses given as keywords or
@@ -439,18 +435,17 @@
         (cl-read-options (rest (rest tokens)) options))
     tokens))
 (defn cl-for-number [var tokens]
-  (do
-    (def options (mutable-dict))
-    (def remaining (cl-read-options tokens options))
-    (def down (or (has? options "downfrom") (has? options "downto") (has? options "above")))
-    (def start (if (has? options "from") (get options "from")
-                 (if (has? options "upfrom") (get options "upfrom")
-                   (if (has? options "downfrom") (get options "downfrom") 0))))
-    (def end-word (first (filter (fn [w] (has? options w)) '("to" "upto" "below" "downto" "above"))))
-    (def exclusive (or (equals end-word "below") (equals end-word "above")))
-    (list (list "for-number" var start (if end-word (get options end-word) nil) (not (nil? end-word))
-                (if (has? options "by") (get options "by") 1) down exclusive)
-          remaining)))
+  (def options (mutable-dict))
+  (def remaining (cl-read-options tokens options))
+  (def down (or (has? options "downfrom") (has? options "downto") (has? options "above")))
+  (def start (if (has? options "from") (get options "from")
+               (if (has? options "upfrom") (get options "upfrom")
+                 (if (has? options "downfrom") (get options "downfrom") 0))))
+  (def end-word (first (filter (fn [w] (has? options w)) '("to" "upto" "below" "downto" "above"))))
+  (def exclusive (or (equals end-word "below") (equals end-word "above")))
+  (list (list "for-number" var start (if end-word (get options end-word) nil) (not (nil? end-word))
+              (if (has? options "by") (get options "by") 1) down exclusive)
+        remaining))
 
 ; Every clause takes something after its keyword.
 (defn cl-need [tokens keyword what]
@@ -472,54 +467,52 @@
   (cl-check-number-options tokens))
 
 (defn cl-parse-for [var tokens]
-  (do
-    (def word (cl-word (first tokens)))
-    (if (or (equals word "in") (equals word "across"))
-      (list (list "for-in" var (first (rest tokens))) (rest (rest tokens)))
-      (if (equals word "=")
-        (if (equals (cl-word (first (drop 2 tokens))) "then")
-          (list (list "for-then" var (first (rest tokens)) (first (drop 3 tokens))) (drop 4 tokens))
-          (list (list "for-eq" var (first (rest tokens))) (rest (rest tokens))))
-        (cl-for-number var tokens)))))
+  (def word (cl-word (first tokens)))
+  (if (or (equals word "in") (equals word "across"))
+    (list (list "for-in" var (first (rest tokens))) (rest (rest tokens)))
+    (if (equals word "=")
+      (if (equals (cl-word (first (drop 2 tokens))) "then")
+        (list (list "for-then" var (first (rest tokens)) (first (drop 3 tokens))) (drop 4 tokens))
+        (list (list "for-eq" var (first (rest tokens))) (rest (rest tokens))))
+      (cl-for-number var tokens))))
 
 (defn cl-parse-one [tokens]
-  (do
-    (def word (cl-word (first tokens)))
-    (def more (rest tokens))
-    (def arg (first more))
-    (def is (fn [words] (some (fn [w] (equals w word)) words)))
-    (when (is '("for" "as" "with" "repeat" "while" "until" "return" "initially" "finally" "do" "doing"
-                "collect" "collecting" "append" "appending" "sum" "summing" "count" "counting"))
-      (cl-need more (first tokens) (if (is '("for" "as" "with")) "a name" "something")))
-    (when (is '("when" "if" "unless"))
-      (cl-need more (first tokens) "a test and a clause")
-      (cl-need (rest more) (first tokens) "a test and a clause"))
-    (when (and (is '("do" "doing")) (empty? (cl-forms more)))
-      (%syntax-error arg "Bad clause" (str "loop: do takes forms in parentheses, not " (pr-str arg))
-                     "this is not a form" "Write it in parentheses, as in do (println x)."))
-    (if (or (equals word "for") (equals word "as")) (do (cl-check-for (first tokens) arg (rest more)) (cl-parse-for arg (rest more)))
-    (if (equals word "with")
-      (if (equals (cl-word (first (rest more))) "=")
-        (list (list "with" arg (first (drop 2 more))) (drop 3 more))
-        (list (list "with" arg nil) (rest more)))
-    (if (equals word "repeat") (list (list "repeat" arg) (rest more))
-    (if (or (equals word "while") (equals word "until")) (list (list word arg) (rest more))
-    (if (or (equals word "do") (equals word "doing")) (list (list "do" (cl-forms more)) (cl-after-forms more))
-    (if (or (equals word "initially") (equals word "finally"))
-      (if (equals (cl-word arg) "return")
-        (list (list word (list (list 'return (first (rest more))))) (drop 2 more))
-        (list (list word (cl-forms more)) (cl-after-forms more)))
-    (if (equals word "return") (list (list "return" arg) (rest more))
-    (if (not (empty? (filter (fn [w] (equals w word)) '("collect" "collecting" "append" "appending" "sum" "summing" "count" "counting"))))
-      (list (list (.Substring word 0 (if (.EndsWith word "ing") (- (.Length word) 3) (.Length word))) arg) (rest more))
-    (if (not (empty? (filter (fn [w] (equals w word)) '("when" "if" "unless"))))
-      (do (def inner (cl-parse-one (rest more)))
-          (list (list (if (equals word "unless") "unless" "when") arg (first inner)) (first (rest inner))))
-      (%unknown-word (first tokens) "Unknown loop clause" (str "loop: unknown clause " (first tokens))
-                     (str "loop has no " (first tokens) " clause")
-                     (list "for" "as" "with" "repeat" "while" "until" "do" "collect" "append" "sum" "count" "return"
-                           "when" "if" "unless" "initially" "finally")
-                     "clauses"))))))))))))
+  (def word (cl-word (first tokens)))
+  (def more (rest tokens))
+  (def arg (first more))
+  (def is (fn [words] (some (fn [w] (equals w word)) words)))
+  (when (is '("for" "as" "with" "repeat" "while" "until" "return" "initially" "finally" "do" "doing"
+              "collect" "collecting" "append" "appending" "sum" "summing" "count" "counting"))
+    (cl-need more (first tokens) (if (is '("for" "as" "with")) "a name" "something")))
+  (when (is '("when" "if" "unless"))
+    (cl-need more (first tokens) "a test and a clause")
+    (cl-need (rest more) (first tokens) "a test and a clause"))
+  (when (and (is '("do" "doing")) (empty? (cl-forms more)))
+    (%syntax-error arg "Bad clause" (str "loop: do takes forms in parentheses, not " (pr-str arg))
+                   "this is not a form" "Write it in parentheses, as in do (println x)."))
+  (if (or (equals word "for") (equals word "as")) (do (cl-check-for (first tokens) arg (rest more)) (cl-parse-for arg (rest more)))
+  (if (equals word "with")
+    (if (equals (cl-word (first (rest more))) "=")
+      (list (list "with" arg (first (drop 2 more))) (drop 3 more))
+      (list (list "with" arg nil) (rest more)))
+  (if (equals word "repeat") (list (list "repeat" arg) (rest more))
+  (if (or (equals word "while") (equals word "until")) (list (list word arg) (rest more))
+  (if (or (equals word "do") (equals word "doing")) (list (list "do" (cl-forms more)) (cl-after-forms more))
+  (if (or (equals word "initially") (equals word "finally"))
+    (if (equals (cl-word arg) "return")
+      (list (list word (list (list 'return (first (rest more))))) (drop 2 more))
+      (list (list word (cl-forms more)) (cl-after-forms more)))
+  (if (equals word "return") (list (list "return" arg) (rest more))
+  (if (not (empty? (filter (fn [w] (equals w word)) '("collect" "collecting" "append" "appending" "sum" "summing" "count" "counting"))))
+    (list (list (.Substring word 0 (if (.EndsWith word "ing") (- (.Length word) 3) (.Length word))) arg) (rest more))
+  (if (not (empty? (filter (fn [w] (equals w word)) '("when" "if" "unless"))))
+    (do (def inner (cl-parse-one (rest more)))
+        (list (list (if (equals word "unless") "unless" "when") arg (first inner)) (first (rest inner))))
+    (%unknown-word (first tokens) "Unknown loop clause" (str "loop: unknown clause " (first tokens))
+                   (str "loop has no " (first tokens) " clause")
+                   (list "for" "as" "with" "repeat" "while" "until" "do" "collect" "append" "sum" "count" "return"
+                         "when" "if" "unless" "initially" "finally")
+                   "clauses")))))))))))
 
 (defn cl-parse-clauses [tokens]
   (if (empty? tokens)
@@ -541,54 +534,51 @@
 ; An entry is made ready: a for clause or repeat gives the variables to bind, as a flat list of names and values, and the
 ; form that moves it on, which is true while it has another value.
 (defn cl-ready-number [entry]
-  (do
-    (def var (first (rest entry)))
-    (def start (first (drop 2 entry)))
-    (def end (first (drop 3 entry)))
-    (def has-end (first (drop 4 entry)))
-    (def by (first (drop 5 entry)))
-    (def down (first (drop 6 entry)))
-    (def exclusive (first (drop 7 entry)))
-    (def i (gensym))
-    (def e (gensym))
-    (def b (gensym))
-    (def compare (if down (if exclusive '> '>=) (if exclusive '< '<=)))
-    (list "advance" (list var nil i start e end b by)
-          `(if ~(if has-end `(~compare ~i ~e) true)
-             (do (set! ~var ~i) (set! ~i (~(if down '- '+) ~i ~b)) true)
-             false))))
+  (def var (first (rest entry)))
+  (def start (first (drop 2 entry)))
+  (def end (first (drop 3 entry)))
+  (def has-end (first (drop 4 entry)))
+  (def by (first (drop 5 entry)))
+  (def down (first (drop 6 entry)))
+  (def exclusive (first (drop 7 entry)))
+  (def i (gensym))
+  (def e (gensym))
+  (def b (gensym))
+  (def compare (if down (if exclusive '> '>=) (if exclusive '< '<=)))
+  (list "advance" (list var nil i start e end b by)
+        `(if ~(if has-end `(~compare ~i ~e) true)
+           (do (set! ~var ~i) (set! ~i (~(if down '- '+) ~i ~b)) true)
+           false)))
 
 (defn cl-ready [entry]
-  (do
-    (def kind (first entry))
-    (def state (gensym))
-    (if (equals kind "for-in")
-      (list "advance" (list (first (rest entry)) nil state `(cl-sequence ~(first (drop 2 entry))))
-            `(if (empty? ~state) false
-               (do (set! ~(first (rest entry)) (first ~state)) (set! ~state (rest ~state)) true)))
-    (if (equals kind "for-eq")
-      (list "advance" (list (first (rest entry)) nil) `(do (set! ~(first (rest entry)) ~(first (drop 2 entry))) true))
-    (if (equals kind "for-then")
-      (list "advance" (list (first (rest entry)) nil state true)
-            `(do (set! ~(first (rest entry)) (if ~state ~(first (drop 2 entry)) ~(first (drop 3 entry))))
-                 (set! ~state false) true))
-    (if (equals kind "repeat")
-      (list "advance" (list state (first (rest entry)))
-            `(if (> ~state 0) (do (set! ~state (- ~state 1)) true) false))
-    (if (equals kind "for-number")
-      (cl-ready-number entry)
-      entry)))))))
+  (def kind (first entry))
+  (def state (gensym))
+  (if (equals kind "for-in")
+    (list "advance" (list (first (rest entry)) nil state `(cl-sequence ~(first (drop 2 entry))))
+          `(if (empty? ~state) false
+             (do (set! ~(first (rest entry)) (first ~state)) (set! ~state (rest ~state)) true)))
+  (if (equals kind "for-eq")
+    (list "advance" (list (first (rest entry)) nil) `(do (set! ~(first (rest entry)) ~(first (drop 2 entry))) true))
+  (if (equals kind "for-then")
+    (list "advance" (list (first (rest entry)) nil state true)
+          `(do (set! ~(first (rest entry)) (if ~state ~(first (drop 2 entry)) ~(first (drop 3 entry))))
+               (set! ~state false) true))
+  (if (equals kind "repeat")
+    (list "advance" (list state (first (rest entry)))
+          `(if (> ~state 0) (do (set! ~state (- ~state 1)) true) false))
+  (if (equals kind "for-number")
+    (cl-ready-number entry)
+    entry))))))
 
 ; What an accumulating clause does to the accumulator.
 (defn cl-accumulate [entry acc]
-  (do
-    (def kind (first entry))
-    (def e (first (rest entry)))
-    (if (equals kind "collect") `(set! ~acc (cons ~e ~acc))
-    (if (equals kind "append") `(set! ~acc (concat (reverse ~e) ~acc))
-    (if (equals kind "sum") `(set! ~acc (+ ~acc ~e))
-    (if (equals kind "count") `(if ~e (set! ~acc (+ ~acc 1)) nil)
-      (if (equals kind "do") `(do ~@e) nil)))))))
+  (def kind (first entry))
+  (def e (first (rest entry)))
+  (if (equals kind "collect") `(set! ~acc (cons ~e ~acc))
+  (if (equals kind "append") `(set! ~acc (concat (reverse ~e) ~acc))
+  (if (equals kind "sum") `(set! ~acc (+ ~acc ~e))
+  (if (equals kind "count") `(if ~e (set! ~acc (+ ~acc 1)) nil)
+    (if (equals kind "do") `(do ~@e) nil))))))
 
 ; The body of one pass, each clause then the rest, ending in a call that goes round again, or in the finish.
 (defn cl-pass [entries acc again finish]
@@ -614,24 +604,23 @@
 (defn cl-all-forms [kind entries] (apply concat (map (fn [e] (first (rest e))) (cl-entries kind entries))))
 
 (defn cl-extended-loop [tokens]
-  (do
-    (def entries (map cl-ready (cl-parse-clauses tokens)))
-    (def kinds (cl-accumulation entries))
-    (def acc (gensym))
-    (def again (gensym))
-    (def finish (gensym))
-    (def bindings
-      (concat (apply concat (map (fn [e] (if (equals (first e) "advance") (first (rest e)) (list))) entries))
-              (apply concat (map (fn [e] (list (first (rest e)) (first (drop 2 e)))) (cl-entries "with" entries)))
-              (list acc (if (equals kinds "number") 0 nil))))
-    (def steps (filter (fn [e] (not (or (equals (first e) "with") (equals (first e) "initially") (equals (first e) "finally")))) entries))
-    `(cl-run-block
-      (fn []
-        (lisp/let [~@bindings]
-          ~@(cl-all-forms "initially" entries)
-          (lisp/let [~finish (fn [] ~@(cl-all-forms "finally" entries) ~(if (equals kinds "list") `(reverse ~acc) acc))
-                     ~again (fn [] ~(cl-pass steps acc `(~again) `(~finish)))]
-            (~again)))))))
+  (def entries (map cl-ready (cl-parse-clauses tokens)))
+  (def kinds (cl-accumulation entries))
+  (def acc (gensym))
+  (def again (gensym))
+  (def finish (gensym))
+  (def bindings
+    (concat (apply concat (map (fn [e] (if (equals (first e) "advance") (first (rest e)) (list))) entries))
+            (apply concat (map (fn [e] (list (first (rest e)) (first (drop 2 e)))) (cl-entries "with" entries)))
+            (list acc (if (equals kinds "number") 0 nil))))
+  (def steps (filter (fn [e] (not (or (equals (first e) "with") (equals (first e) "initially") (equals (first e) "finally")))) entries))
+  `(cl-run-block
+    (fn []
+      (lisp/let [~@bindings]
+        ~@(cl-all-forms "initially" entries)
+        (lisp/let [~finish (fn [] ~@(cl-all-forms "finally" entries) ~(if (equals kinds "list") `(reverse ~acc) acc))
+                   ~again (fn [] ~(cl-pass steps acc `(~again) `(~finish)))]
+          (~again))))))
 
 (defmacro loop [& tokens]
   (if (or (empty? tokens) (list? (first tokens)))
@@ -719,36 +708,34 @@
   (if (empty? indexes) contents (cl-nested (nth (first indexes) contents) (rest indexes))))
 
 (defn cl-adjustable-array [count element contents fill-pointer]
-  (do
-    (def items (new System.Collections.Generic.List<System.Object>))
-    (def all (if (nil? contents) (map (fn [i] element) (range count)) contents))
-    (doseq [x (if (integer? fill-pointer) (take fill-pointer all) all)] (.Add items x))
-    items))
+  (def items (new System.Collections.Generic.List<System.Object>))
+  (def all (if (nil? contents) (map (fn [i] element) (range count)) contents))
+  (doseq [x (if (integer? fill-pointer) (take fill-pointer all) all)] (.Add items x))
+  items)
 
 (defn cl-fixed-array [dimensions element contents]
-  (do
-    (def array (System.Array:CreateInstance (System.Type:GetType "System.Object") dimensions))
-    (doseq [index (cl-all-indexes dimensions)]
-      (.SetValue array (if (nil? contents) element (cl-nested contents index)) index))
-    array))
+  (def array (System.Array:CreateInstance (System.Type:GetType "System.Object") dimensions))
+  (doseq [index (cl-all-indexes dimensions)]
+    (.SetValue array (if (nil? contents) element (cl-nested contents index)) index))
+  array)
 
 (defn make-array [dimensions &key (initial-element 0) initial-contents adjustable fill-pointer]
-  (do
-    (check-arg dimensions
-               (if (or (list? dimensions) (vector? dimensions)) (every? integer? dimensions) (integer? dimensions))
-               "a size, or a list of sizes")
-    (def sizes (if (or (list? dimensions) (vector? dimensions)) (map identity dimensions) (list dimensions)))
-    (if (or adjustable fill-pointer)
-      (cl-adjustable-array (first sizes) initial-element initial-contents fill-pointer)
-      (cl-fixed-array sizes initial-element initial-contents))))
+  (check-arg dimensions
+             (if (or (list? dimensions) (vector? dimensions)) (every? integer? dimensions) (integer? dimensions))
+             "a size, or a list of sizes")
+  (def sizes (if (or (list? dimensions) (vector? dimensions)) (map identity dimensions) (list dimensions)))
+  (if (or adjustable fill-pointer)
+    (cl-adjustable-array (first sizes) initial-element initial-contents fill-pointer)
+    (cl-fixed-array sizes initial-element initial-contents)))
 
 ; Adds the item to the end of an adjustable array, and gives the index it went to.
 (defn vector-push-extend [item array &optional extension]
-  (do
-    (when (or (nil? array) (cl-array? array))
-      (raise-error "vector-push-extend: the array has a fixed length"
-                   :title "Fixed length" :label "this array cannot grow"
-                   :hint "Make it with (make-array 0 :adjustable t), or give it a :fill-pointer.")) (.Add array item) (- (.Count array) 1)))
+  (when (or (nil? array) (cl-array? array))
+    (raise-error "vector-push-extend: the array has a fixed length"
+                 :title "Fixed length" :label "this array cannot grow"
+                 :hint "Make it with (make-array 0 :adjustable t), or give it a :fill-pointer."))
+  (.Add array item)
+  (- (.Count array) 1))
 
 ; Classes. (defclass name (superclass) (slot...) option...) is a .NET class of the language's own defclass, named in
 ; PascalCase (human-powered-conveyance is HumanPoweredConveyance), with one object property for each slot and those of
@@ -821,15 +808,14 @@
   `(defn ~name [value# object#] (set! (~(intern (str "." pascal)) object#) value#) value#))
 
 (defn cl-slot-functions [slot]
-  (do
-    (def pascal (cl-pascal (cl-slot-name slot)))
-    (def options (cl-slot-options slot))
-    (def accessor (cl-option options "accessor"))
-    (def reader (cl-option options "reader"))
-    (def writer (cl-option options "writer"))
-    (concat (if (nil? accessor) (list) (list (cl-getter accessor pascal) (cl-setter accessor pascal)))
-            (if (nil? reader) (list) (list (cl-getter reader pascal)))
-            (if (nil? writer) (list) (list (cl-writer writer pascal))))))
+  (def pascal (cl-pascal (cl-slot-name slot)))
+  (def options (cl-slot-options slot))
+  (def accessor (cl-option options "accessor"))
+  (def reader (cl-option options "reader"))
+  (def writer (cl-option options "writer"))
+  (concat (if (nil? accessor) (list) (list (cl-getter accessor pascal) (cl-setter accessor pascal)))
+          (if (nil? reader) (list) (list (cl-getter reader pascal)))
+          (if (nil? writer) (list) (list (cl-writer writer pascal)))))
 
 ; The slot of the same name that a superclass already has, as it was registered, or nil.
 (defn cl-inherited-slot [super slot]
@@ -839,13 +825,12 @@
                    (apply concat (map (fn [info] (first (drop 3 info))) (cl-class-chain super)))))))
 
 (defn cl-slot-spec [super slot]
-  (do
-    (def options (cl-slot-options slot))
-    (def initarg (cl-option options "initarg"))
-    (def inherited (cl-inherited-slot super slot))
-    `(list ~(str (cl-slot-name slot)) ~(cl-pascal (cl-slot-name slot))
-           ~(if (nil? initarg) (if (nil? inherited) nil (first (drop 2 inherited))) (cl-word initarg))
-           ~(if (cl-has-option options "initform") `(fn [] ~(cl-option options "initform")) nil))))
+  (def options (cl-slot-options slot))
+  (def initarg (cl-option options "initarg"))
+  (def inherited (cl-inherited-slot super slot))
+  `(list ~(str (cl-slot-name slot)) ~(cl-pascal (cl-slot-name slot))
+         ~(if (nil? initarg) (if (nil? inherited) nil (first (drop 2 inherited))) (cl-word initarg))
+         ~(if (cl-has-option options "initform") `(fn [] ~(cl-option options "initform")) nil)))
 
 ;  :default-initargs forms become thunks, run only for a key that is left out.
 (defn cl-default-thunks [plist]
@@ -854,22 +839,21 @@
     (concat (list (first plist) `(fn [] ~(first (rest plist)))) (cl-default-thunks (rest (rest plist))))))
 
 (defmacro defclass [name supers slots & options]
-  (do
-    (def pascal (cl-pascal name))
-    (def super (if (empty? supers) nil (first supers)))
-    (doseq [s slots] (cl-check-slot-options s (cl-slot-options s) (list)))
-    (doseq [option options] (cl-check-class-option option))
-    (def members (map (fn [s] (list 'property (intern (cl-pascal (cl-slot-name s))) 'object))
-                      (filter (fn [s] (nil? (cl-inherited-slot super s))) slots)))
-    (def documentation (first (filter (fn [o] (and (list? o) (equals (cl-word (first o)) "documentation"))) options)))
-    (def defaults (first (filter (fn [o] (and (list? o) (equals (cl-word (first o)) "default-initargs"))) options)))
-    `(do ~@(if (nil? super) (list) (list `(%cl-check-class (quote ~super) "defclass")))
-         (lisp/defclass ~(intern pascal) ~@(if (nil? super) members (cons (list :extends (intern (cl-pascal super))) members)))
-         (cl-register-class! ~(str name) ~(if (nil? super) nil (str super)) ~pascal (fn [] (new ~(intern pascal)))
-                             (list ~@(map (fn [s] (cl-slot-spec super s)) slots)) ~(if (nil? documentation) nil (first (rest documentation)))
-                             ~(if (nil? defaults) nil `(fn [] (list ~@(cl-default-thunks (rest defaults))))))
-         ~@(apply concat (map cl-slot-functions slots))
-         (quote ~name))))
+  (def pascal (cl-pascal name))
+  (def super (if (empty? supers) nil (first supers)))
+  (doseq [s slots] (cl-check-slot-options s (cl-slot-options s) (list)))
+  (doseq [option options] (cl-check-class-option option))
+  (def members (map (fn [s] (list 'property (intern (cl-pascal (cl-slot-name s))) 'object))
+                    (filter (fn [s] (nil? (cl-inherited-slot super s))) slots)))
+  (def documentation (first (filter (fn [o] (and (list? o) (equals (cl-word (first o)) "documentation"))) options)))
+  (def defaults (first (filter (fn [o] (and (list? o) (equals (cl-word (first o)) "default-initargs"))) options)))
+  `(do ~@(if (nil? super) (list) (list `(%cl-check-class (quote ~super) "defclass")))
+       (lisp/defclass ~(intern pascal) ~@(if (nil? super) members (cons (list :extends (intern (cl-pascal super))) members)))
+       (cl-register-class! ~(str name) ~(if (nil? super) nil (str super)) ~pascal (fn [] (new ~(intern pascal)))
+                           (list ~@(map (fn [s] (cl-slot-spec super s)) slots)) ~(if (nil? documentation) nil (first (rest documentation)))
+                           ~(if (nil? defaults) nil `(fn [] (list ~@(cl-default-thunks (rest defaults))))))
+       ~@(apply concat (map cl-slot-functions slots))
+       (quote ~name)))
 
 ; A class is (name superclass-name constructor slots documentation), and a slot (name property initarg initform-function).
 (defn cl-register-class! [name super pascal constructor slots documentation & defaults]
@@ -878,9 +862,8 @@
 (defn cl-class-info [name] (get cl-classes (str name)))
 (defn cl-class-super [info] (first (rest info)))
 (defn cl-class-chain [name]
-  (do
-    (def info (cl-class-info name))
-    (if (nil? (cl-class-super info)) (list info) (concat (cl-class-chain (cl-class-super info)) (list info)))))
+  (def info (cl-class-info name))
+  (if (nil? (cl-class-super info)) (list info) (concat (cl-class-chain (cl-class-super info)) (list info))))
 
 (defn cl-initarg [initargs word]
   (if (or (nil? word) (empty? initargs) (empty? (rest initargs)))
@@ -888,24 +871,22 @@
     (if (equals (cl-word (first initargs)) word) (list (first (rest initargs))) (cl-initarg (rest (rest initargs)) word))))
 
 (defn cl-set-slot! [object slot initargs]
-  (do
-    (def given (cl-initarg initargs (first (drop 2 slot))))
-    (def thunk (first (drop 3 slot)))
-    (def set (fn [v] (.SetValue (.GetProperty (.GetType object) (first (rest slot))) object v)))
-    (if (not (empty? given)) (set (first given)) (if (nil? thunk) nil (set (thunk))))))
+  (def given (cl-initarg initargs (first (drop 2 slot))))
+  (def thunk (first (drop 3 slot)))
+  (def set (fn [v] (.SetValue (.GetProperty (.GetType object) (first (rest slot))) object v)))
+  (if (not (empty? given)) (set (first given)) (if (nil? thunk) nil (set (thunk)))))
 
 ;  (slot-value object 'slot) reads a slot by name, and (setf (slot-value object 'slot) v) writes it.
 (defn cl-slot-property [object slot]
   (if (nil? object) nil (.GetProperty (.GetType object) (cl-pascal slot))))
 (defn cl-slot-hint [object]
-  (do
-    (def info (cl-registered-class (first (map str (cl-types object)))))
-    (if (nil? info)
-      "slot-value reads an instance of a class that defclass made."
-      (str "Its slots are: "
-           (join ", " (apply concat (map (fn [c] (map (fn [s] (first s)) (first (drop 3 c))))
-                                         (cl-class-chain (first info)))))
-           "."))))
+  (def info (cl-registered-class (first (map str (cl-types object)))))
+  (if (nil? info)
+    "slot-value reads an instance of a class that defclass made."
+    (str "Its slots are: "
+         (join ", " (apply concat (map (fn [c] (map (fn [s] (first s)) (first (drop 3 c))))
+                                       (cl-class-chain (first info)))))
+         ".")))
 (defn slot-value [object slot]
   (def property (cl-slot-property object slot))
   (when (nil? property)
@@ -936,13 +917,12 @@
           (list index "Unknown initarg" (str "make-instance: " class " has no initarg " (pr-str (first given)))
                 (str class " does not take this") (cl-initarg-hint chain)))))))
 (defn cl-initarg-hint [chain]
-  (do
-    (def words (filter (fn [w] (not (nil? w)))
-                       (apply concat (map (fn [info] (map (fn [s] (first (drop 2 s))) (first (drop 3 info)))) chain))))
-    (if (empty? words)
-      "Add an :initarg to the slot in defclass, or leave the argument out."
-      (str "Its initargs are " (join ", " (map (fn [w] (str ":" w)) words))
-           ". Add an :initarg to a slot in defclass for another."))))
+  (def words (filter (fn [w] (not (nil? w)))
+                     (apply concat (map (fn [info] (map (fn [s] (first (drop 2 s))) (first (drop 3 info)))) chain))))
+  (if (empty? words)
+    "Add an :initarg to the slot in defclass, or leave the argument out."
+    (str "Its initargs are " (join ", " (map (fn [w] (str ":" w)) words))
+         ". Add an :initarg to a slot in defclass for another.")))
 (defn cl-takes-initarg? [info word]
   (or (some (fn [slot] (equals (first (drop 2 slot)) word)) (first (drop 3 info)))
       (lisp/let [thunk (first (drop 6 info))]
@@ -963,19 +943,18 @@
       (cl-with-defaults (take (- (count chain) 1) chain) (add initargs defaults)))))
 
 (defn make-instance [class & given]
-  (do
-    (%cl-check-class class "make-instance")
-    (def chain (cl-class-chain class))
-    ; An initialize-instance method may read any keyword, so where there is one they are all passed on.
-    (def problem (if (has? cl-methods "initialize-instance") nil (cl-initarg-problem class chain given 0)))
-    (when problem
-      (raise-error (first (drop 2 problem)) :title (first (drop 1 problem)) :blame given :item (first problem)
-                   :label (first (drop 3 problem)) :hint (first (drop 4 problem))))
-    (def initargs (cl-with-defaults chain given))
-    (def object ((first (drop 2 (last chain)))))
-    (doseq [info chain] (doseq [slot (first (drop 3 info))] (cl-set-slot! object slot initargs)))
-    (cl-dispatch "initialize-instance" (cons object initargs) false)
-    object))
+  (%cl-check-class class "make-instance")
+  (def chain (cl-class-chain class))
+  ; An initialize-instance method may read any keyword, so where there is one they are all passed on.
+  (def problem (if (has? cl-methods "initialize-instance") nil (cl-initarg-problem class chain given 0)))
+  (when problem
+    (raise-error (first (drop 2 problem)) :title (first (drop 1 problem)) :blame given :item (first problem)
+                 :label (first (drop 3 problem)) :hint (first (drop 4 problem))))
+  (def initargs (cl-with-defaults chain given))
+  (def object ((first (drop 2 (last chain)))))
+  (doseq [info chain] (doseq [slot (first (drop 3 info))] (cl-set-slot! object slot initargs)))
+  (cl-dispatch "initialize-instance" (cons object initargs) false)
+  object)
 
 ; Methods. (defmethod name [:before|:after] ((object class) other &rest more) body...) adds to a generic function of its own,
 ; made on the first defmethod, that is chosen by the classes of all its required arguments: a class defined by defclass
@@ -1011,9 +990,8 @@
 
 ; The core type for a Common Lisp type name: most names are the same, a few differ.
 (defn cl-core-type [name]
-  (do
-    (def s (str name))
-    (if (equals s "integer") 'int (if (equals s "character") 'char (if (equals s "null") 'nil name)))))
+  (def s (str name))
+  (if (equals s "integer") 'int (if (equals s "character") 'char (if (equals s "null") 'nil name))))
 
 (defn %cl-reject-method [problem]
   (raise-error problem :title "Not for a core generic function" :label "a core generic function cannot take this"
@@ -1021,52 +999,47 @@
                :exception (new System.ArgumentException problem)))
 
 (defn cl-core-method [name qualifier parameters body]
-  (do
-    (def problem
-      (if (not (equals qualifier ""))
-        (str "defmethod: " name " is a core generic function, which has no :" qualifier " methods")
-        (if (or (some cl-marker? parameters)
-                (some (fn [p] (and (list? p) (has? cl-classes (str (first (rest p)))))) parameters))
-          (str "defmethod: " name " is a core generic function, which takes a fixed number of parameters and only core types, not &rest or a class from defclass")
-          nil)))
-    (if problem
-      `(%cl-reject-method ~problem)
-      `(lisp/defmethod ~name [~@(map (fn [p] (if (and (list? p) (not (equals (str (first (rest p))) "t")))
-                                                (list (first p) (cl-core-type (first (rest p))))
-                                                (cl-param-name p)))
-                                     parameters)]
-         ~@(cl-body body)))))
+  (def problem
+    (if (not (equals qualifier ""))
+      (str "defmethod: " name " is a core generic function, which has no :" qualifier " methods")
+      (if (or (some cl-marker? parameters)
+              (some (fn [p] (and (list? p) (has? cl-classes (str (first (rest p)))))) parameters))
+        (str "defmethod: " name " is a core generic function, which takes a fixed number of parameters and only core types, not &rest or a class from defclass")
+        nil)))
+  (if problem
+    `(%cl-reject-method ~problem)
+    `(lisp/defmethod ~name [~@(map (fn [p] (if (and (list? p) (not (equals (str (first (rest p))) "t")))
+                                              (list (first p) (cl-core-type (first (rest p))))
+                                              (cl-param-name p)))
+                                   parameters)]
+       ~@(cl-body body))))
 
 (defn cl-add-method! [name qualifier specialisers method]
-  (do
-    (def others (filter (fn [m] (not (and (equals (first m) qualifier) (equals (str (first (rest m))) (str specialisers)))))
-                        (get cl-methods name (list))))
-    (put! cl-methods name (concat others (list (list qualifier specialisers method))))))
+  (def others (filter (fn [m] (not (and (equals (first m) qualifier) (equals (str (first (rest m))) (str specialisers)))))
+                      (get cl-methods name (list))))
+  (put! cl-methods name (concat others (list (list qualifier specialisers method)))))
 
 (defn cl-generic [name] (fn [& args] (cl-dispatch name args true)))
 
 ; The class names of a value, most specific first, ending in t.
 (defn cl-class-names [name]
-  (do
-    (def info (cl-class-info name))
-    (if (nil? (cl-class-super info)) (list name) (cons name (cl-class-names (cl-class-super info))))))
+  (def info (cl-class-info name))
+  (if (nil? (cl-class-super info)) (list name) (cons name (cl-class-names (cl-class-super info)))))
 ;  A class that is defined again has a new .NET type, whose name ends in _v and a number.
 (defn cl-registered-class [type-name]
-  (do
-    (def pascal (System.Text.RegularExpressions.Regex:Replace (str type-name) "_v[0-9]+$" ""))
-    (first (filter (fn [info] (equals (first (drop 5 info)) pascal)) (.Values cl-classes)))))
+  (def pascal (System.Text.RegularExpressions.Regex:Replace (str type-name) "_v[0-9]+$" ""))
+  (first (filter (fn [info] (equals (first (drop 5 info)) pascal)) (.Values cl-classes))))
 (defn cl-cpl [x]
-  (do
-    (def names (map str (cl-types x)))
-    (def info (cl-registered-class (first names)))
-    (concat (if (nil? info) names (cl-class-names (first info))) (list "t"))))
+  (def names (map str (cl-types x)))
+  (def info (cl-registered-class (first names)))
+  (concat (if (nil? info) names (cl-class-names (first info))) (list "t")))
 
 (defn cl-index [item items position]
   (if (empty? items) 1000 (if (equals (first items) item) position (cl-index item (rest items) (+ position 1)))))
 (defn cl-rank [method cpls]
   (map (fn [cpl i]
-         (do (def spec (first (drop i (first (rest method)))))
-             (if (nil? spec) 1000 (cl-index spec cpl 0))))
+         (def spec (first (drop i (first (rest method)))))
+         (if (nil? spec) 1000 (cl-index spec cpl 0)))
        cpls (range (count cpls))))
 (defn cl-applies? [method cpls]
   (and (<= (count (first (rest method))) (count cpls))
@@ -1091,62 +1064,57 @@
                args)))))
 
 (defn cl-no-method [name args]
-  (do
-    (def message (str "no applicable method for " name " with arguments " (join " " (map pr-str args))))
-    (def takes (map (fn [m] (str "(" (join " " (map (fn [s] (if (nil? s) "t" s)) (first (rest m)))) ")"))
-                    (filter (fn [m] (equals (first m) "")) (get cl-methods name (list)))))
-    (raise-error message :title "No applicable method"
-                 :label (str "no method of " name " takes (" (join " " (map (fn [a] (str (first (cl-types a)))) args)) ")")
-                 :hint (str (if (empty? takes) (str name " has no primary method. ") (str name " has methods for " (join " and " takes) ". "))
-                            "Add a defmethod for these arguments.")
-                 :exception (new System.ArgumentException message))))
+  (def message (str "no applicable method for " name " with arguments " (join " " (map pr-str args))))
+  (def takes (map (fn [m] (str "(" (join " " (map (fn [s] (if (nil? s) "t" s)) (first (rest m)))) ")"))
+                  (filter (fn [m] (equals (first m) "")) (get cl-methods name (list)))))
+  (raise-error message :title "No applicable method"
+               :label (str "no method of " name " takes (" (join " " (map (fn [a] (str (first (cl-types a)))) args)) ")")
+               :hint (str (if (empty? takes) (str name " has no primary method. ") (str name " has methods for " (join " and " takes) ". "))
+                          "Add a defmethod for these arguments.")
+               :exception (new System.ArgumentException message)))
 
 (defn cl-no-next [name]
-  (do
-    (def message (str "call-next-method: no next method for " name))
-    (raise-error message :title "No next method" :label "there is no method after this one"
-                 :hint "Ask (next-method-p) before calling it."
-                 :exception (new System.ArgumentException message))))
+  (def message (str "call-next-method: no next method for " name))
+  (raise-error message :title "No next method" :label "there is no method after this one"
+               :hint "Ask (next-method-p) before calling it."
+               :exception (new System.ArgumentException message)))
 
 (defn cl-dispatch [name args primary-required]
-  (do
-    (def cpls (map cl-cpl args))
-    (def applicable
-      (sort (fn [a b] (cl-rank-before? (cl-rank a cpls) (cl-rank b cpls)))
-            (filter (fn [m] (cl-applies? m cpls)) (get cl-methods name (list)))))
-    (defn of [qualifier] (map (fn [m] (first (drop 2 m))) (filter (fn [m] (equals (first m) qualifier)) applicable)))
-    (def primary (of ""))
-    (if (and primary-required (empty? primary))
-      (cl-no-method name args)
-      nil)
-    (def no-next (fn [a] (cl-no-next name)))
-    (def inner
-      (fn [a]
-        (do
-          (doseq [f (of "before")] (apply f nil nil a))
-          (def result (if (empty? primary) nil ((cl-chain name primary no-next false) a)))
-          (doseq [f (reverse (of "after"))] (apply f nil nil a))
-          result)))
-    ((cl-chain name (of "around") inner true) args)))
+  (def cpls (map cl-cpl args))
+  (def applicable
+    (sort (fn [a b] (cl-rank-before? (cl-rank a cpls) (cl-rank b cpls)))
+          (filter (fn [m] (cl-applies? m cpls)) (get cl-methods name (list)))))
+  (defn of [qualifier] (map (fn [m] (first (drop 2 m))) (filter (fn [m] (equals (first m) qualifier)) applicable)))
+  (def primary (of ""))
+  (if (and primary-required (empty? primary))
+    (cl-no-method name args)
+    nil)
+  (def no-next (fn [a] (cl-no-next name)))
+  (def inner
+    (fn [a]
+      (doseq [f (of "before")] (apply f nil nil a))
+      (def result (if (empty? primary) nil ((cl-chain name primary no-next false) a)))
+      (doseq [f (reverse (of "after"))] (apply f nil nil a))
+      result))
+  ((cl-chain name (of "around") inner true) args))
 
 ; (describe 'class) or (describe object) prints what is known of a class defined by defclass, or an instance of one.
 (defn describe [x]
-  (do
-    (def by-name (and (or (symbol? x) (string? x)) (has? cl-classes (str x))))
-    (def info (if by-name (cl-class-info x) (cl-registered-class (first (map str (cl-types x))))))
-    (if (nil? info)
-      (println (pr-str x) "is a" (first (cl-types x)))
-      (do
-        (def chain (cl-class-chain (first info)))
-        (println (if by-name (str (first info) " is a class") (str (pr-str x) " is an instance of " (first info)))
-                 (str "(.NET " (first (drop 5 info)) ")"))
-        (if (nil? (first (drop 4 info))) nil (println (str "  Documentation: " (first (drop 4 info)))))
-        (if (nil? (cl-class-super info)) nil (println (str "  Superclasses: " (join " " (rest (cl-class-names (first info)))))))
-        (println "  Slots:")
-        (doseq [c chain]
-          (doseq [slot (first (drop 3 c))]
-            (println (str "    " (first slot)
-                          (if (nil? (first (drop 2 slot))) "" (str "  :initarg :" (first (drop 2 slot))))
-                          (if (nil? (first (drop 3 slot))) "" "  with an :initform")
-                          (if by-name "" (str "  = " (pr-str (.GetValue (.GetProperty (.GetType x) (first (rest slot))) x))))))))))
-    nil))
+  (def by-name (and (or (symbol? x) (string? x)) (has? cl-classes (str x))))
+  (def info (if by-name (cl-class-info x) (cl-registered-class (first (map str (cl-types x))))))
+  (if (nil? info)
+    (println (pr-str x) "is a" (first (cl-types x)))
+    (do
+      (def chain (cl-class-chain (first info)))
+      (println (if by-name (str (first info) " is a class") (str (pr-str x) " is an instance of " (first info)))
+               (str "(.NET " (first (drop 5 info)) ")"))
+      (if (nil? (first (drop 4 info))) nil (println (str "  Documentation: " (first (drop 4 info)))))
+      (if (nil? (cl-class-super info)) nil (println (str "  Superclasses: " (join " " (rest (cl-class-names (first info)))))))
+      (println "  Slots:")
+      (doseq [c chain]
+        (doseq [slot (first (drop 3 c))]
+          (println (str "    " (first slot)
+                        (if (nil? (first (drop 2 slot))) "" (str "  :initarg :" (first (drop 2 slot))))
+                        (if (nil? (first (drop 3 slot))) "" "  with an :initform")
+                        (if by-name "" (str "  = " (pr-str (.GetValue (.GetProperty (.GetType x) (first (rest slot))) x))))))))))
+  nil)
