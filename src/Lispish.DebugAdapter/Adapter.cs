@@ -340,6 +340,14 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private JsonObject? SourceOf(string? id)
     {
         if (id is null) return null;
+        // A file in a package is written to disk, where the editor opens it and sets breakpoints in it.
+        if (PackagePath.Is(id) && !_pathOf.ContainsKey(id))
+        {
+            var written = ProjectLibraries.Materialize(id);
+            _pathOf[id] = written;
+            _idOf[written] = id;
+        }
+        if (PackagePath.Is(id)) return new JsonObject { ["name"] = Path.GetFileName(id), ["path"] = _pathOf[id] };
         if (!EmbeddedSources.IsEmbedded(id))
             return new JsonObject { ["name"] = Path.GetFileName(id), ["path"] = id };
         var name = Path.GetFileName(id);

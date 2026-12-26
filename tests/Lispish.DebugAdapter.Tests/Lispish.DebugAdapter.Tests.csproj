@@ -12,6 +12,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- What writes a restored project with packages in it. -->
+  <ItemGroup>
+    <Compile Include="..\Lispish.Tests\LibraryFixture.cs" Link="LibraryFixture.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
   </ItemGroup>

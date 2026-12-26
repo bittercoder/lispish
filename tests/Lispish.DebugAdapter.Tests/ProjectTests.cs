@@ -71,6 +71,26 @@ public sealed partial class AdapterTests
     }
 
     [Fact]
+    public void SteppingIntoAPackageShowsACopyOfItsFile()
+    {
+        const string module = "(module acme.debugged (export twice))\n(define (twice x)\n  (+ x x))\n";
+        var main = Project("(:packages (\"Acme.Debugged\" \"1.0.0\"))",
+            main: "(require acme.debugged :refer (twice))\n(twice 2)\n");
+        Lispish.Tests.LibraryFixture.Restored(_folder, [("Acme.Debugged", "1.0.0")], new Lispish.Tests.TestLibrary(
+            "Acme.Debugged", new Dictionary<string, string> { ["acme/debugged.lsp"] = module }));
+        Start(Path.Combine(_folder, "project.lsp"), null, (main, [2]));
+        _client.Event("stopped");
+        _client.Request("stepIn", new JsonObject { ["threadId"] = 1 });
+        _client.Event("stopped");
+
+        var path = Top()["source"]!["path"]!.GetValue<string>();
+        Assert.EndsWith(Path.Combine("Acme.Debugged", "1.0.0", "acme", "debugged.lsp"), path);
+        Assert.Equal(module, File.ReadAllText(path));
+        _client.Request("continue");
+        Assert.Equal(("", 0), Ended());
+    }
+
+    [Fact]
     public void AFileThatIsNotTheProjectsRunsOnItsOwn()
     {
         Project(version: "99.0");
