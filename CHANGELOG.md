@@ -13,6 +13,11 @@
 - A package's modules are named after its id in lower case (`Acme.Strings` holds `acme.strings` and what is under it),
   and names that start `lispish.` stay reserved. `lispish restore` and loading refuse a package that does otherwise, and
   `lispish check` in a library's folder warns before it is packed.
+- `lispish new library` and `lispish new extension` make a library that passes its tests as it is made, the second with a
+  C# extension.
+- `lispish pack` makes a library's `.nupkg` once it loads, checks with no errors and passes its tests. `lispish test`,
+  `check` and `upgrade` work in a library's folder. See
+  [Making a library](https://bittercoder.github.io/lispish/making-libraries.html).
 
 ### Changed
 

@@ -5,7 +5,7 @@ namespace Lispish;
 
 /// <summary>
 /// What <c>lispish check</c> can tell of a library before it is packed: whether each module that a .csproj embeds as
-/// site/libraries.md has it is named after the package. MSBuild is not run, so where a project could say something else,
+/// site/making-libraries.md has it is named after the package. MSBuild is not run, so where a project could say something else,
 /// with a condition, an Exclude, an import and the like, it is left alone rather than warned about wrongly. Loading and
 /// restoring a package judge what was built.
 /// </summary>

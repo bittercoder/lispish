@@ -171,6 +171,7 @@ tools.md {tools: Overview}
 [Projects]
 projects.md
 libraries.md
+making-libraries.md
 testing.md
 publishing.md
 upgrading.md

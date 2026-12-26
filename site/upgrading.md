@@ -32,6 +32,9 @@ Version 0.1 had no `lispish test`. If no file in `tests/` has a `deftest`, upgra
 `lispish upgrade --to 0.4.2` asks for a version you choose. The Lispish you run it with must be able to run that
 version.
 
+In a [library](making-libraries.md)'s folder, upgrade changes what the `.csproj` says of Lispish: the `Lispish`
+metadata and the version of `lispish.abstractions`. Projects then need that version to use the next package you pack.
+
 ## How long a deprecated name lasts
 
 A name is [deprecated](deprecating.md) before it's removed. A name deprecated in 0.2 works in every 0.2 and 0.3 release,

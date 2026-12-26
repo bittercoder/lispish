@@ -122,7 +122,7 @@ public sealed class Feed : IDisposable
     }
 
     /// <summary>
-    /// Packs a Lispish library with the .csproj that site/libraries.md has: its .lsp files are under the folder
+    /// Packs a Lispish library with the .csproj that site/making-libraries.md has: its .lsp files are under the folder
     /// named for the first part of their modules' names.
     /// </summary>
     public void PackLibrary(string id, string version, (string Name, string Text)[] files, string? code = null,
