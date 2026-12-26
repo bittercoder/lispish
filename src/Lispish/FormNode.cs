@@ -23,7 +23,8 @@ internal sealed class FormNode
         if (Analysed.TryGetValue(code, out var known) && known.Form == (object)form) return known;
 
         var node = new FormNode(form, Match(code, 1, PartMatcher.ForForm(form.PartsOf(code))));
-        Analysed.AddOrUpdate(code, node);
+        // A host's descriptor can lead back to its evaluator, which parsed code may outlive.
+        if (!form.FromHost) Analysed.AddOrUpdate(code, node);
         return node;
     }
 
