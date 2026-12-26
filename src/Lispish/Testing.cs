@@ -19,10 +19,27 @@ internal static class Testing
     public static int Run(
         string path, TextWriter output, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
     {
-        make ??= () => new Evaluator();
         try
         {
             var (folder, files, give) = Files(path);
+            return RunFiles(folder, files, give, output, errors, color, make);
+        }
+        catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+        {
+            errors.WriteLine(DiagnosticRenderer.Render(e, color));
+            return 1;
+        }
+    }
+
+    /// <summary>Runs test files, as <see cref="Run"/> does once it has found them.</summary>
+    /// <param name="folder">The folder that the files are named from.</param>
+    /// <param name="give">What gives each evaluator the packages that the tests may require.</param>
+    public static int RunFiles(string folder, IReadOnlyList<string> files, Action<Evaluator>? give, TextWriter output,
+        TextWriter errors, bool color = false, Func<Evaluator>? make = null)
+    {
+        make ??= () => new Evaluator();
+        try
+        {
             int passed = 0, failed = 0, unloaded = 0, unseen = 0;
             // What runs in the background reports from its own threads.
             errors = TextWriter.Synchronized(errors);

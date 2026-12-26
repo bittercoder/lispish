@@ -24,6 +24,9 @@ var main = new Thread(() =>
             status = Publish.Run(publish.Path, publish.To, Console.Out, Console.Error,
                 DiagnosticRenderer.ColorsStandardError);
             break;
+        case Command.Pack pack:
+            status = Pack.Run(pack.Path, pack.To, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
+            break;
         case Command.Check check:
             status = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
             break;

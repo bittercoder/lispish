@@ -32,6 +32,10 @@ internal sealed partial class Library
         };
     }
 
+    /// <summary>The one .csproj of a folder, whatever it says, or null if there is none or more than one.</summary>
+    public static Library? Only(string folder) =>
+        Directory.Exists(folder) && Projects(folder) is [var one] ? new Library(Path.GetFullPath(one)) : null;
+
     /// <summary>The library in a folder or the nearest one above it, unless a project is nearer.</summary>
     public static Library? Above(string folder, string command)
     {
