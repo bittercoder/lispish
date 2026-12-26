@@ -162,7 +162,7 @@ public sealed class DebuggerTests : IDisposable
         var debugger = new Debugger(evaluator) { StepIntoLibrary = true };
         debugger.SetBreakpoints(path, [2]);
         var stops = Run(evaluator, path, debugger, Resume.StepIn, Resume.Continue);
-        Assert.Equal("Step second lists.lsp:3", stops[1]);
+        Assert.Equal("Step second lists.lsp:4", stops[1]);
     }
 
     [Fact]
@@ -171,9 +171,9 @@ public sealed class DebuggerTests : IDisposable
         var path = Write("(define a 1)\n(second '(1 2 3))\n");
         using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
-        debugger.SetBreakpoints("lispish-embedded:/core/lists.lsp", [3]);
+        debugger.SetBreakpoints("lispish-embedded:/core/lists.lsp", [4]);
         var stops = Run(evaluator, path, debugger);
-        Assert.Equal(["Breakpoint second lists.lsp:3"], stops);
+        Assert.Equal(["Breakpoint second lists.lsp:4"], stops);
     }
 }
 

@@ -47,7 +47,7 @@ internal static class ForeignNames
             "len", "length", "size", "string-length");
         Add("(.Substring s start length) gives part of a string, as in (.Substring \"hello\" 1 3).",
             "subs", "substr", "substring", "str/subs");
-        Add("(.Split s #\\,) splits a string at a character.", "split", "str/split", "string/split", "split-string");
+        Add("(.Split s \\,) splits a string at a character.", "split", "str/split", "string/split", "split-string");
         Add("(.ToUpper s) gives a string in capitals.",
             "upper-case", "str/upper-case", "string-upcase", "upper", "toupper", "uppercase");
         Add("(.ToLower s) gives a string in small letters.",

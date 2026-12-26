@@ -6,15 +6,16 @@
 ; The cast has to be written where the member is used, as it does not last through a function's result.
 
 ; A list, vector or string is read by index, with nth, so has? and get turn it away by name.
-(defgeneric %sequence-or-string? (x))
-(defmethod %sequence-or-string? (x) (vector? x))
-(defmethod %sequence-or-string? ((x list)) true)
-(defmethod %sequence-or-string? ((x lazy-seq)) true)
-(defmethod %sequence-or-string? ((x string)) true)
+(defgeneric %sequence-or-string? [x])
+(defmethod %sequence-or-string? [x] (vector? x))
+(defmethod %sequence-or-string? [(x list)] true)
+(defmethod %sequence-or-string? [(x lazy-seq)] true)
+(defmethod %sequence-or-string? [(x string)] true)
 
 ; Whether a dictionary has the key, or a set the item. nil is never a key.
-(define (has? coll x)
+(defn has?
   "True if a dictionary has the key, or a set the item. nil is never a key."
+  [coll x]
   (cond (equals coll nil) false
         (or (hash-map? coll) (set? coll)) (%map-has? coll x)
         (%sequence-or-string? coll) (raise-error nil :blame coll :expected "a dictionary or set")
@@ -26,25 +27,26 @@
                               (.Contains coll x))))
 
 ; Whether a .NET object is read by key.
-(define (%dictionary? x)
+(defn %dictionary? [x]
   (or (as System.Collections.IDictionary x)
       (as System.Collections.Generic.IDictionary<string,object> x)
       (.GetMethod (.GetType x) "ContainsKey")))
 
 ; Which kind of mutable collection a .NET object is, or nil, for the error when one is called.
-(define (%mutable-kind x)
+(defn %mutable-kind [x]
   (cond (%dictionary? x) "dictionary"
         (.GetMethod (.GetType x) "IsSubsetOf") "set"))
 
 ; A .NET set or list has Contains, as some dictionaries do, so get turns them away. OrderedDictionary<K,V> is a list too.
-(define (%set-or-list? x)
+(defn %set-or-list? [x]
   (and (as System.Collections.IEnumerable x)
        (not (%dictionary? x))
        (or (as System.Collections.IList x) (.GetMethod (.GetType x) "IsSubsetOf"))))
 
 ; The value for a key, or else the default, which is nil if none is given.
-(define (get dictionary key &optional default)
+(defn get
   "The value for a key in a dictionary, or else the default, which is nil if none is given."
+  [dictionary key &optional default]
   (cond (hash-map? dictionary) (%map-get dictionary key default)
         (or (%sequence-or-string? dictionary) (set? dictionary) (%set-or-list? dictionary))
         (raise-error nil :blame dictionary :expected "a dictionary")
@@ -56,8 +58,9 @@
         :else default))
 
 ; Adds the key or replaces its value, and gives back the value.
-(define (put! dictionary key value)
+(defn put!
   "Adds the key to a dictionary or replaces its value, and gives back the value."
+  [dictionary key value]
   (when (equals key nil) (raise-error nil :blame key :expected "a key other than nil"))
   (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
       (set! (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key) value)

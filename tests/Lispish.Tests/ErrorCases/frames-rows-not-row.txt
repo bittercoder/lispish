@@ -6,4 +6,4 @@ error: Expected a row
 
 f/rows: row 1 is a sequence of values, but was given 5
 
-Put each row in a vector, such as #(5) for this one.
+Put each row in a vector, such as [5] for this one.

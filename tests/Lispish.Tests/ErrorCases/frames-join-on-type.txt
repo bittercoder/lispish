@@ -6,4 +6,4 @@ error: Expected a column name
 
 f/join: :on is a column name, a vector of them, or a map from the left frame's names to the right's, but was given 5
 
-Write :on :id, :on #(:id :day) or :on {:customer :id}.
+Write :on :id, :on [:id :day] or :on {:customer :id}.

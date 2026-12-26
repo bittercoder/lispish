@@ -6,4 +6,4 @@ error: Invalid flow
   │                                                                                    - node c: port :maybe of split b is read, but split b offers :yes :no
 
 Read the node from another with :in, or end the line with a sink, as in (out (flow/sink ch) :in node).
-Read a node as id, and one of its ports as #(id :port).
+Read a node as id, and one of its ports as [id :port].

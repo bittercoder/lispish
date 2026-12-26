@@ -437,7 +437,7 @@ src/Lispish/Terminal/SvgRasterizer.cs | throw new FormatException("points")
 src/Lispish/Terminal/SvgRasterizer.cs | throw new FormatException($"colour {text}")
 src/Lispish/Terminal/SvgRasterizer.cs | throw new FormatException($"path command {command}")
 src/Lispish/Terminal/TerminalGraphics.cs | throw new ArgumentException($"graphics mode must be auto, kitty or off, not {value}")
-src/Lispish/lib/core/binding.lsp | (throw (new NoMatchingClause (System.String:Concat "case: no clause matches " (pr-str ,value)) ,value))
+src/Lispish/lib/core/binding.lsp | (throw (new NoMatchingClause (System.String:Concat "case: no clause matches " (pr-str ~value)) ~value))
 src/Lispish/lib/core/broadcast.lsp | (throw (new System.ArgumentException (str "ch/sub: " (pr-str topic) " is not one of the topics " (pr-str ports))))
 src/Lispish/lib/core/broadcast.lsp | (throw (new System.ArgumentException (str who ": " (first left) " needs a value")))
 src/Lispish/lib/core/broadcast.lsp | (throw (new System.ArgumentException (str who ": :overflow is :block, :slide or :drop, not " (pr-str overflow))))
@@ -487,10 +487,10 @@ src/Lispish/lib/core/flow.lsp | (raise-error (str "flow: an option has no value:
 src/Lispish/lib/core/format-clojure.lsp | (throw (new System.FormatException (apply str parts)))
 src/Lispish/lib/core/numbers.lsp | (check-on-error a (number? a) "a number" (- a (* b (quot a b))))
 src/Lispish/lib/core/numbers.lsp | (check-on-error a (number? a) "a number" (if (and (integer? a) (integer? b)) (if (= b 0) (raise-error "Division by zero" :title "Division by zero" :blame b :lab
-src/Lispish/lib/core/numbers.lsp | (check-on-error a (number? a) "a number" (let (r (rem a b)) (if (and (not (zero? r)) (not (= (neg? r) (neg? b)))) (+ r b) r)))
+src/Lispish/lib/core/numbers.lsp | (check-on-error a (number? a) "a number" (let [r (rem a b)] (if (and (not (zero? r)) (not (= (neg? r) (neg? b)))) (+ r b) r)))
 src/Lispish/lib/core/numbers.lsp | (check-on-error b (number? b) "a number" (check-on-error a (number? a) "a number" (- a (* b (quot a b)))))
 src/Lispish/lib/core/numbers.lsp | (check-on-error b (number? b) "a number" (check-on-error a (number? a) "a number" (if (and (integer? a) (integer? b)) (if (= b 0) (raise-error "Division by zero
-src/Lispish/lib/core/numbers.lsp | (check-on-error b (number? b) "a number" (check-on-error a (number? a) "a number" (let (r (rem a b)) (if (and (not (zero? r)) (not (= (neg? r) (neg? b)))) (+ r 
+src/Lispish/lib/core/numbers.lsp | (check-on-error b (number? b) "a number" (check-on-error a (number? a) "a number" (let [r (rem a b)] (if (and (not (zero? r)) (not (= (neg? r) (neg? b)))) (+ r 
 src/Lispish/lib/core/numbers.lsp | (check-on-error x (number? x) "a number" (not (even? x)))
 src/Lispish/lib/core/numbers.lsp | (check-on-error x (number? x) "a number" (zero? (rem x 2)))
 src/Lispish/lib/core/numbers.lsp | (raise-error "Division by zero" :title "Division by zero" :blame b :label "this is zero" :exception (new System.DivideByZeroException "Division by zero"))

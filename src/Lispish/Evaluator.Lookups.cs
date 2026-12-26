@@ -38,7 +38,7 @@ public sealed partial class Evaluator
             $"{keyword.ToSyntax()} takes a map, then an optional default"),
         MapValue => ("{...}", "key &optional default", "A map takes a key, then an optional default"),
         SetValue => ("#{...}", "item", "A set takes one item"),
-        _ => ("#(...)", "index", "A vector takes one index")
+        _ => ("[...]", "index", "A vector takes one index")
     };
 
     private static EvalException WrongLookupArity(SExprBase lookup, List? call, SourcePosition at)
@@ -111,7 +111,7 @@ public sealed partial class Evaluator
                 new Blame(0, "a vector", "Integer", index)
                 {
                     Fault = ("Type mismatch", $"this is {Blame.Describe(index)}, not an index"),
-                    Hint = "A vector is read by index, counting from 0, as in (#(10 20) 1).",
+                    Hint = "A vector is read by index, counting from 0, as in ([10 20] 1).",
                     LabelsCall = true
                 }), call, at)
         };

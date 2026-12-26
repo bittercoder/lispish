@@ -8,4 +8,4 @@ f/columns: the values of column :a are a sequence, but were given 5
 
 For a column of one value, write:
 
-    (f/columns :a #(5))
+    (f/columns :a [5])

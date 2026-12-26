@@ -116,6 +116,9 @@ public static partial class RaiseSites
 
         void Walk(SExprBase expression)
         {
+            if (expression is VectorValue vector)
+                foreach (var item in vector.Items)
+                    Walk(item);
             if (expression is not List { IsEmpty: false } list) return;
             // check-arg, and %check-each which is made of it, raise where they are used.
             if (list.First is Symbol { Name: "defmacro" } && list.Count > 1

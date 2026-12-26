@@ -6,4 +6,4 @@ error: Name without values
 
 f/columns takes a name and its values in pairs, but :a has no values
 
-Put its values after it, such as :a #(1 2).
+Put its values after it, such as :a [1 2].

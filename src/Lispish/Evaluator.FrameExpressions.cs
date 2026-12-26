@@ -238,7 +238,7 @@ public sealed partial class Evaluator
     private List Opaque(SExprBase code, Environment env, ImmutableHashSet<string> locals)
     {
         var used = locals.Where(name => Mentions(code, name)).Order(StringComparer.Ordinal).ToArray();
-        var function = new List(new Symbol("lambda"), new List([.. used.Select(n => new Symbol(n))]), Unlit(code, env));
+        var function = new List(new Symbol("fn"), new List([.. used.Select(n => new Symbol(n))]), Unlit(code, env));
         return Make(CallMaker,
             [function, AsQuoted(code), .. used.Select(n => Make(LocalMaker, new StringValue(n)))]);
     }

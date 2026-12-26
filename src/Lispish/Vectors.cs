@@ -11,7 +11,7 @@ public sealed partial class Evaluator
         DefineBuiltin("%list-items", args => BindingList.Items(args[0]) ?? args[0],
             signature: "x", doc: "The items of a vector as a list, and x itself if it is anything else.");
         DefineBuiltin("vector", args => VectorValue.Of(args),
-            signature: "& items", doc: "Makes a vector of the items, which is read by index and never changes. It is the same as #(1 2 3).");
+            signature: "& items", doc: "Makes a vector of the items, which is read by index and never changes. It is the same as [1 2 3].");
         DefineBuiltin("vector?", args => args.Count == 1
             ? Boolean(args[0] is VectorValue)
             : throw EvalException.Misused("vector? takes exactly one argument"),

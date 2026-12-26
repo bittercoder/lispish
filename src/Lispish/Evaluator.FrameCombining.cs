@@ -183,7 +183,7 @@ public sealed partial class Evaluator
             _ => throw About(
                 $"{function}: :on is a column name, a vector of them, or a map from the left frame's names to the right's, but was given {Blame.Shown(on.Value)}",
                 whole, "Expected a column name", $"this is {Blame.Describe(on.Value)}",
-                "Write :on :id, :on #(:id :day) or :on {:customer :id}.")
+                "Write :on :id, :on [:id :day] or :on {:customer :id}.")
         };
         if (pairs.Count == 0)
             throw About($"{function}: :on names no columns", whole, "Missing columns", "this is empty",
@@ -367,18 +367,18 @@ public sealed partial class Evaluator
         var frame = AsFrame(function, value);
         if (written is not (VectorValue or List))
             throw EvalException.About(
-                $"{function}: expected a vector of column names, as #(:q1 :q2), but was given {Blame.Shown(written)}",
+                $"{function}: expected a vector of column names, as [:q1 :q2], but was given {Blame.Shown(written)}",
                 new CallFault(Spot.Arg(1), "Type mismatch", $"this is {Blame.Describe(written)}")
                 {
-                    Hint = "Put the names in a vector, such as #(:q1 :q2).",
+                    Hint = "Put the names in a vector, such as [:q1 :q2].",
                     Corrected = written is KeywordValue
-                        ? call => CallFault.Rewrite("Put the names in a vector:", call, 1, $"#({Blame.Shown(call[2])})")
+                        ? call => CallFault.Rewrite("Put the names in a vector:", call, 1, $"[{Blame.Shown(call[2])}]")
                         : null
                 });
         var wanted = ItemsOf(written);
         if (wanted.Count == 0)
             throw About($"{function} needs at least one column to turn into rows", Spot.Arg(1), "Missing columns",
-                "this is empty", "Name the columns to turn into rows, such as #(:q1 :q2).");
+                "this is empty", "Name the columns to turn into rows, such as [:q1 :q2].");
         var turned = new System.Collections.Generic.List<FrameColumn>();
         for (var i = 0; i < wanted.Count; i++)
         {

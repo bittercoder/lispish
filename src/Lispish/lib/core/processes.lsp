@@ -1,14 +1,14 @@
 (needs async match errors)
 
 ; A server, which is what call and tell are given.
-(define (%server? x) (or (pid? x) (keyword? x)))
+(defn %server? [x] (or (pid? x) (keyword? x)))
 
 ; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
-(define (%receive-accepting parsed)
-  (concat (apply concat (map (lambda (clause)
+(defn %receive-accepting [parsed]
+  (concat (apply concat (map (fn [clause]
                                (concat (list (first clause))
                                        (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 clause))))
-                                       (list `(async-lambda () ,(second clause)))))
+                                       (list `(fn-async [] ~(second clause)))))
                              parsed))
           (if (some %match-else? parsed) '() (list :else false))))
 
@@ -20,16 +20,16 @@
 ; A timeout written any other way would be read as a pattern, and the receive would wait for ever. The clauses are
 ; walked as they are read, a pattern, perhaps a guard, and a result, since :after is a message like any other when it is
 ; a pattern. It is taken for a timeout when the time and perhaps what to do are all that is left.
-(define (%receive-check-timeout clauses)
+(defn %receive-check-timeout [clauses]
   (unless (empty? clauses)
-    (let (form (first clauses)
+    (let [form (first clauses)
           following (rest clauses)
           keyword? (and (equals form :after) (not (empty? following))
                         (or (number? (first following)) (instance? (typeof System.String) (first following)))
                         (<= (count following) 2))
           misplaced? (and (list? form) (not (empty? form)) (equals (str (first form)) "after")
                           (not (empty? (rest form))) (number? (second form))
-                          (not (empty? following))))
+                          (not (empty? following)))]
       (when (or keyword? misplaced?)
         (%syntax-error form "Misplaced timeout" "receive: write (after milliseconds body...) as the last clause"
                        (if keyword? "this is read as a pattern" "this is not the last clause")
@@ -40,18 +40,18 @@
              (rest (rest (rest following)))
              (rest following)))))))
 
-(defmacro receive (& clauses)
+(defmacro receive [& clauses]
   "Waits, in a process, for the first message that a pattern fits, and gives the value of its result. A message that no pattern fits is left in the mailbox. An (after milliseconds body...) is run if none comes in time."
   (%receive-check-timeout clauses)
-  (let (final (if (empty? clauses) nil (last clauses))
+  (let [final (if (empty? clauses) nil (last clauses))
         timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after")
                     (odd? (count clauses)))
         arms (if timed? (take (- (count clauses) 1) clauses) clauses)
         milliseconds (if timed? (second final) nil)
         after-body (if timed? (rest (rest final)) '())
         message (gensym "message")
-        each (gensym "each"))
-    (when (some (lambda (clause) (and (not (empty? (nth 2 clause))) (awaits? (first (nth 2 clause)))))
+        each (gensym "each")]
+    (when (some (fn [clause] (and (not (empty? (nth 2 clause))) (awaits? (first (nth 2 clause)))))
                 (%match-clauses arms "receive"))
       (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
     (when (and timed? (< (count final) 2)) (raise-error "receive: after expects (after milliseconds body...)"
@@ -61,29 +61,32 @@
                                                         :title "Nothing to receive" :label "there is nothing to wait for"
                                                         :hint "Give a pattern and its result, as in (receive (list :done x) x)."))
     (if (empty? arms)
-        `(do (await (receive-message (lambda (,each) false) ,milliseconds)) ,@after-body)
-        (let (parsed (%match-clauses arms "receive")
-              accept `(lambda (,each) (match ,each ,@(%receive-accepting parsed)))
+        `(do (await (receive-message (fn [~each] false) ~milliseconds)) ~@after-body)
+        (let [parsed (%match-clauses arms "receive")
+              accept `(fn [~each] (match ~each ~@(%receive-accepting parsed)))
               ; What is accepted is the result of the clause that fits, as a function: the patterns and guards have been run
               ; once, for the message, and what is left is to run it.
-              chosen `(await (,message)))
-          `(let (,message (await (receive-message ,accept ,milliseconds)))
-             ,(if timed?
-                  `(if (receive-timeout? ,message) (do ,@after-body) ,chosen)
+              chosen `(await (~message))]
+          `(let [~message (await (receive-message ~accept ~milliseconds))]
+             ~(if timed?
+                  `(if (receive-timeout? ~message) (do ~@after-body) ~chosen)
                   chosen))))))
 
 ; What a clause of a server gives: (reply value state) answers a call, (noreply state) does not, and (stop-server reason
 ; state) ends the server, or (stop-server reason value state) answers a call first.
-(define (reply value state)
+(defn reply
   "What a call clause of a server gives to answer the call with the value, and go on with the state."
+  [value state]
   (list :reply value state))
 
-(define (noreply state)
+(defn noreply
   "What a server clause gives to go on with the state, without answering."
+  [state]
   (list :noreply state))
 
-(define (stop-server reason value & more)
+(defn stop-server
   "What a server clause gives to end the server with the reason: (stop-server reason state), or (stop-server reason value state) to answer a call first."
+  [reason value & more]
   (unless (or (empty? more) (empty? (rest more)))
     (%too-many "stop-server" "(stop-server reason state) or (stop-server reason value state)"))
   (if (empty? more) (list :stop reason value) (list :stop-reply reason value (first more))))
@@ -92,26 +95,27 @@
 ; or a name. It is an error if the server ends before it answers, or does not in time. Waiting for an answer takes a
 ; process, so from outside one, as at the top level, a process is started to ask and to pass the answer back.
 ; The arguments are checked before anything waits, so that a wrong one is raised at the call, awaited or not.
-(define (call server request &optional (timeout 5000))
+(defn call
   "Asks a server, which is a pid or a registered name, and waits for its answer: 5 seconds unless told. It is an error if the server ends before it answers, or does not in time."
+  [server request &optional (timeout 5000)]
   (check-arg server (%server? server) "a pid or a registered name")
   (check-arg timeout (or (nil? timeout) (and (integer? timeout) (not (neg? timeout))))
              "a number of milliseconds, 0 or more, or nil for no limit")
   (%ask server request timeout))
 
-(define-async (%ask server request timeout)
+(defn-async %ask [server request timeout]
   (if (%in-process?)
       (%call-answer (await (%call server request timeout)))
-      (let (answer (promise-chan))
-        (spawn (async-lambda ()
-                 (try (let (said (await (%call server request timeout)))
+      (let [answer (promise-chan)]
+        (spawn (fn-async []
+                 (try (let [said (await (%call server request timeout))]
                         (>! answer (vector true said)))
                    (catch System.Exception e (>! answer (vector false e))))))
-        (let (outcome (<! answer))
+        (let [outcome (<! answer)]
           (if (nth 0 outcome) (%call-answer (nth 1 outcome)) (%call-failed (nth 1 outcome)))))))
 
 ; What stopped the process that was asking for a caller outside one, raised again for that caller.
-(define (%call-failed e)
+(defn %call-failed [e]
   (raise-error (.Message e) :title "Call failed" :label "this call failed"
                :hint "Check that the server is running and that the pid or name is its own."
                :exception e))
@@ -119,19 +123,19 @@
 ; What %call gives: the server's answer, or why it ended without one. The error is raised here, by whoever asked, so that
 ; it is shown the same from inside a process and outside one. The reason a server crashed ends in where it did, which the
 ; report of the crash shows, so it is left out.
-(define (%call-answer outcome)
+(defn %call-answer [outcome]
   (if (nth 0 outcome)
       (nth 1 outcome)
-      (let (message (str "call: the server ended before it answered: "
-                         (System.Text.RegularExpressions.Regex:Replace (pr-str (nth 1 outcome)) " \\([^()]*line \\d+, column \\d+\\)" "")))
+      (let [message (str "call: the server ended before it answered: "
+                         (System.Text.RegularExpressions.Regex:Replace (pr-str (nth 1 outcome)) " \\([^()]*line \\d+, column \\d+\\)" ""))]
         (raise-error message
                      :title "Server ended" :label "this call was not answered"
                      :hint "The server crashed or stopped before it replied. A crash is reported where it happens."
                      :exception (new System.InvalidOperationException message)))))
 
-(define-async (%call server request timeout)
-  (let (pid (if (pid? server) server (or (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
-        ref (monitor pid))
+(defn-async %call [server request timeout]
+  (let [pid (if (pid? server) server (or (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
+        ref (monitor pid)]
     (send pid (list :call (self) ref request))
     (receive (list :reply r value) :when (equals r ref) (do (demonitor ref) (vector true value))
       (list :down r from reason) :when (equals r ref) (vector false reason)
@@ -140,8 +144,9 @@
         (throw (new System.TimeoutException (str "call: no answer in " timeout " milliseconds")))))))
 
 ; (tell server message) tells a server something and does not wait. The server is a pid or a name.
-(define (tell server message)
+(defn tell
   "Tells a server, which is a pid or a registered name, something, and does not wait."
+  [server message]
   (check-arg server (%server? server) "a pid or a registered name")
   (send server (list :tell message))
   :ok)

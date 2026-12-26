@@ -30,14 +30,14 @@ public class ReferenceTests
     {
         var sort = Entry("sort");
         Assert.Equal("ordering", sort.Area);
-        Assert.StartsWith("(define (sort", sort.Definition);
+        Assert.StartsWith("(defn sort", sort.Definition);
     }
 
     [Fact]
     public void ADefinitionHasItsDocStringOverSeveralLines()
     {
         var lines = Entry("$").Definition!.Split('\n');
-        Assert.StartsWith("(defmacro $ (& parts)", lines[0]);
+        Assert.StartsWith("(defmacro $ [& parts]", lines[0]);
         Assert.StartsWith("  \"Formats a string template", lines[1]);
         var doc = lines.Skip(1).TakeWhile(l => !l.EndsWith("\"")).Append(lines.First(l => l.EndsWith("\"") && l.StartsWith("   "))).ToList();
         Assert.True(doc.Count > 1, "the doc string is on one line");

@@ -1,35 +1,40 @@
 (needs logic errors)
 
-(define (identity x)
+(defn identity
   "Gives x."
+  [x]
   x)
 
 ; A function that gives x whatever it is called with.
-(define (constantly x)
+(defn constantly
   "Makes a function that gives x whatever it is called with."
-  (lambda (& ignored) x))
+  [x]
+  (fn [& ignored] x))
 
 ; The opposite of a predicate.
-(define (complement f)
+(defn complement
   "Makes a function that gives the opposite of what f gives."
+  [f]
   (check-arg f (%function? f) "a function")
-  (lambda (& args) (not (apply f args))))
+  (fn [& args] (not (apply f args))))
 
 ; ((comp f g) x) is (f (g x)).
-(define (comp & fs)
+(defn comp
   "Makes a function from functions: ((comp f g) x) is (f (g x))."
+  [& fs]
   (%check-each fs f (%function? f) "a function")
   (%comp fs))
 
-(define (%comp fs)
+(defn %comp [fs]
   (cond (empty? fs) identity
         (empty? (rest fs)) (first fs)
-        :else (let (f (first fs)
-                    g (%comp (rest fs)))
-                (lambda (& args) (f (apply g args))))))
+        :else (let [f (first fs)
+                    g (%comp (rest fs))]
+                (fn [& args] (f (apply g args))))))
 
 ; f with its first arguments already given.
-(define (partial f & given)
+(defn partial
   "Makes f with its first arguments already given."
+  [f & given]
   (check-arg f (%function? f) "a function")
-  (lambda (& args) (apply f `(,@given ,@args))))
+  (fn [& args] (apply f `(~@given ~@args))))

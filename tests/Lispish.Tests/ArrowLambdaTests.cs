@@ -21,6 +21,6 @@ public class ArrowLambdaTests
     [InlineData("((=> x (define y x) (+ y 1)) 1)", "2")] // more than one body form
     [InlineData("(map (=> x (+ x 1)) '(1 2))", "(2 3)")]
     [InlineData("(let (n 3) ((=> x (+ x n)) 1))", "4")]
-    [InlineData("(macroexpand-1 '(=> x x))", "(lambda (x) x)")]
+    [InlineData("(macroexpand-1 '(=> x x))", "(fn (x) x)")]
     public void Works(string source, string expected) => Assert.Equal(expected, Eval(source));
 }

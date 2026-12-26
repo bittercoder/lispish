@@ -297,7 +297,7 @@ internal static class Flows
 
         // ---- references
 
-        // An id, #(id :port), or either in a list with :buffer n and :slide, :drop or :block, and :into port.
+        // An id, [id :port], or either in a list with :buffer n and :slide, :drop or :block, and :into port.
         private FlowRef Ref(Item item)
         {
             var head = item;
@@ -394,7 +394,7 @@ internal static class Flows
                 case "single" or "taps" when r.Port is not null:
                     detail = $"port {r.Port} of {word} {producer.Id} is not offered: {word} {producer.Id} offers no ports"; break;
                 case "topics" when r.Port is null:
-                    detail = $"{word} {producer.Id} needs a topic: read it as #({producer.Id} :topic)"; break;
+                    detail = $"{word} {producer.Id} needs a topic: read it as [{producer.Id} :topic]"; break;
                 case "ports" when producer.Ports is { } ports && (r.Port is null ? !(ports.Count == 1 && producer.Kind == "subflow") : !ports.Contains(r.Port)):
                     detail = $"{(r.Port is null ? "no port" : $"port {r.Port}")} of {word} {producer.Id} is read, but {word} {producer.Id} offers {string.Join(" ", ports.Select(p => ":" + p))}"; break;
             }

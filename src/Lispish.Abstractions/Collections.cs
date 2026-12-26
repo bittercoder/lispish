@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace Lispish;
 
 /// <summary>
-/// A fixed run of values read by index: <c>#(1 2 3)</c> or <c>(vector 1 2 3)</c>. It never changes, and is a
+/// A fixed run of values read by index: <c>[1 2 3]</c> or <c>(vector 1 2 3)</c>. It never changes, and is a
 /// sequence, so <c>map</c>, <c>count</c>, <c>first</c>, <c>nth</c> and <c>concat</c> take it. Its items are
 /// <see cref="SExprBase"/> values, as a record's are.
 /// </summary>

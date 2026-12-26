@@ -2,10 +2,10 @@ error: Missing part
   ┌─ dotimes-no-count.lsp:1:10
   │
 1 │ (dotimes (i) (println i))
-  │          ^^^ n is missing from (i n [result...])
+  │          ^^^ n is missing from [i n [result...]]
 
 dotimes is written:
 
-    (dotimes (i n [result...]) [body...])
+    (dotimes [i n [result...]] [body...])
 
-For example: (dotimes (i 10) (println i))
+For example: (dotimes [i 10] (println i))

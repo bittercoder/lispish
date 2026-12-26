@@ -10,7 +10,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
     protected override Evaluator.SpecialForm Describe() => new("(defmacro name [parameter...] [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.")
     {
         CheckStatically = static (context, form) => Check(form, context.WrittenIn),
-        Example = "(defmacro twice [x] `(do ,x ,x))",
+        Example = "(defmacro twice [x] `(do ~x ~x))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
         Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List or VectorValue,
         Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.NameList("list of parameters"), P.Deferred("body...")],
