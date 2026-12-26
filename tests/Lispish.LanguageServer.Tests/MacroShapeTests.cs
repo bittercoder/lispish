@@ -103,6 +103,31 @@ public sealed class MacroShapeTests : IDisposable
     }
 
     [Fact]
+    public void RenameFollowsWhatTheMacroBinds()
+    {
+        var (client, at, uri) = Open(Require + "(define i 9)\n(l/for-range (^i 0 i) (print i))\n(print i)\n");
+        using (client)
+        {
+            var changes = client.Request("textDocument/rename", new JsonObject
+            {
+                ["textDocument"] = TestClient.Uri(uri),
+                ["position"] = TestClient.Position(at.Line, at.Character),
+                ["newName"] = "n"
+            })["result"]!["changes"]![uri]!.AsArray();
+            // The binding and the body. The i that the range goes to, and the one after the call, are the one around it.
+            Assert.Equal(["2:14", "2:28"], changes
+                .Select(c => $"{c!["range"]!["start"]!["line"]}:{c["range"]!["start"]!["character"]}").Order());
+        }
+    }
+
+    [Fact]
+    public void AnAwaitWhereALibraryMacroCannotWaitIsStillReported()
+    {
+        var problem = Assert.Single(Problems("(define (f x) (when x (await (timeout 1))))\n(f 1)\n"))!;
+        Assert.Contains("await can only be used", (string)problem["message"]!);
+    }
+
+    [Fact]
     public void FormattingIndentsTheBodyUnderTheMacro()
     {
         var edits = Ask("textDocument/formatting", Require + "(l/for-range (i 0 3)\n(print i))\n^").AsArray();

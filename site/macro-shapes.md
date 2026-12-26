@@ -52,11 +52,11 @@ A shape lists what comes after the macro's name, in order. A name on its own is 
 
 The markers work as they do among parameters. Parts after `&optional` may be left out. The part after `&` may be
 written any number of times. A repeating part named `body` is indented as a body. After `&key`, `step` is the option
-`:step` and the value written after it.
+`:step` and the value written after it. The markers go in that order, and `&key` comes last.
 
 ```lisp
-(defmacro repeat-by (times & body &key label)
-  (declare (shape times &key label & body))
+(defmacro repeat-by (times & body)
+  (declare (shape times & body &key label))
   nil)
 
 (repeat-by 3 :lable "x" 1)
@@ -80,7 +80,7 @@ A shape only checks and describes a call. The macro's parameters still receive t
 
 ## Limits
 
-- `lispish format` and the REPL's colouring read only the macros of the file or entry. The editor also reads the ones
+- `lispish fmt` and the REPL's colouring read only the macros of the file or entry. The editor also reads the ones
   you require.
 - A name that `(:define x)` makes in one file isn't listed for a third file that requires it.
 - A declaration is read from the code, so a macro that another macro writes has no shape in the editor.

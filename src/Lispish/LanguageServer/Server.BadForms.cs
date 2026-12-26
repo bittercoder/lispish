@@ -115,9 +115,18 @@ internal sealed partial class Server
                 if (seen.MacroFor(written!) is { } macro
                     && !(resolver.Resolve(index.Offset(((Symbol)list.First).Position)) is { IsLocal: true }))
                 {
-                    if (Evaluator.ShapeError(macro, list, defined) is { } wrong) Report(wrong, list);
-                    else Parts(list.Rest, PartMatcher.ForForm(macro.Parts));
-                    return;
+                    if (Evaluator.ShapeError(macro, list, defined) is { } wrong)
+                    {
+                        Report(wrong, list);
+                        return;
+                    }
+
+                    // One of the program's own may quote its data, so only what its shape says is code is looked at.
+                    if (IsUserMacro(file, written!))
+                    {
+                        Parts(list.Rest, PartMatcher.ForForm(macro.Parts));
+                        return;
+                    }
                 }
 
                 if (NotRun.Contains(name) || IsUserMacro(file, written!)) return;

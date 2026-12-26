@@ -84,7 +84,7 @@
 ; is a call in tail position, so it can run any number of times. Change what the test reads with set!.
 (defmacro while (test & body)
   "Evaluates the body again and again for as long as the test is true, and gives nil. Change what the test reads with set!."
-  (declare (shape test & body
+  (declare (shape test & forms
                   (:example (while (< i 3) (set! i (+ i 1))))))
   (if (awaits? `(do ,test ,@body))
       `(let (loop# (async-lambda ()
