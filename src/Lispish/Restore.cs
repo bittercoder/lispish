@@ -84,6 +84,8 @@ internal static class Restore
             // Without symbols, and the settings that name where packages are kept on the machine that built them.
             Folders.Copy(built, made, name => !name.EndsWith(".pdb", StringComparison.Ordinal)
                                               && !name.EndsWith(".runtimeconfig.dev.json", StringComparison.Ordinal));
+            // A package that gives Lispish what it may not is refused here, rather than where the program is run.
+            Packages.ReadRestored(Path.Combine(made, Packages.MainAssembly));
             File.WriteAllText(Path.Combine(made, Note), JsonSerializer.Serialize(
                 new Made(Packages.Framework, project.Listed.ToDictionary(p => p.Id, p => p.Version), Hash(lockFile))));
             Replace(folder, made, old);

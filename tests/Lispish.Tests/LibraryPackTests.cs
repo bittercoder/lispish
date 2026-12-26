@@ -101,4 +101,19 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
             """);
         Assert.Equal((0, "hello BOB", ""), feed.Lispish("script", ["script.lsp"]));
     }
+
+    [PackageFact]
+    public void Restore_refuses_a_package_whose_modules_are_not_named_after_it()
+    {
+        var id = $"{feed.Id}.Astray";
+        feed.PackLibrary(id, "1.0.0", [($"{Prefix}/elsewhere.lsp", $"(module {Prefix}.elsewhere (export))")]);
+        feed.Write("astray/project.lsp", $"""
+            (project app (:lispish "{LispishVersion.Current}") (:packages ("{id}" "1.0.0")) (:main "app.lsp"))
+            """);
+        feed.Write("astray/app.lsp", "(+ 1 2)");
+        var (code, _, errors) = feed.Lispish("astray", ["restore"]);
+        Assert.Equal(1, code);
+        Assert.Contains($"its modules are named after it: {Prefix}.astray", errors);
+        Assert.False(Directory.Exists(Path.Combine(feed.Path, "astray", ".lispish", "packages")));
+    }
 }
