@@ -91,7 +91,7 @@ depends on. It can't see names that the program defines, or files on disk.
 - Name other packages as `PackageReference` items in the `.csproj`. The `(package ...)` form is an error in a library.
 - `(require "helper.lsp")` reads a file from the same folder of the package.
 - A `require` that a macro of the library writes means what it means in the library. A module or path that the caller
-  passes to the macro is found from the caller's file.
+  passes to the macro, or that the macro builds with code, is found from the file that calls it.
 - `load` is an error in a library, because what it defines would be global.
 
 The project can require only the packages that it lists. To require a module of a dependency, list that package too.

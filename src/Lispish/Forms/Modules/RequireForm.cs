@@ -105,7 +105,7 @@ internal sealed class RequireForm() : WaitingForm("require")
 
         var builtIn = form[1] is Symbol { Package: null } symbol && Libraries.IsReserved(symbol.Name) ? symbol.Name : null;
         var full = builtIn is not null ? BuiltInToRequire(builtIn, form.Position)
-            : FileToRequire(evaluator, path.Value, byName, form.Position);
+            : FileToRequire(evaluator, path.Value, byName, FolderFor(form), form.Position);
         if (reload) evaluator.Forget(full);
         return new Require(full, builtIn ?? path.Value, alias, refer, rename, reload);
     }
@@ -115,9 +115,15 @@ internal sealed class RequireForm() : WaitingForm("require")
         Libraries.PathOf(name) ?? throw new EvalException(
             $"require: there is no built-in module {name}; the built-in modules are {string.Join(", ", Libraries.Names)}", at);
 
-    private static string FileToRequire(Evaluator evaluator, string path, bool byName, SourcePosition at)
+    // Where a require looks from. A name that a package's template holds means what it means in the package, wherever
+    // the macro is called; what a caller gave the macro has no such home.
+    private static string FolderFor(List form) =>
+        form[1] is Symbol { Home.PackageFile: { } file } ? Evaluator.DirectoryOf(file)
+        : Evaluator.FolderOf(form.Position);
+
+    private static string FileToRequire(
+        Evaluator evaluator, string path, bool byName, string folder, SourcePosition at)
     {
-        var folder = Evaluator.FolderOf(at);
         var module = byName ? ModuleNames.OfFile(path) : null;
         if (PackagePath.Is(path))
             return evaluator.HasPackageFile(path, folder)
@@ -140,7 +146,7 @@ internal sealed class RequireForm() : WaitingForm("require")
                 };
         }
 
-        var full = Path.GetFullPath(path, Evaluator.FolderOf(at));
+        var full = Path.GetFullPath(path, folder);
         var missing = byName ? $"no module file {path} (looked in {Path.GetDirectoryName(full)})" : $"file not found: {full}";
         if (Libraries.MeantBy(path) is { } meant)
             throw new EvalException($"require: {missing}; for the built-in module, write (require {meant})", at);
@@ -174,20 +180,13 @@ internal sealed class RequireForm() : WaitingForm("require")
             return file;
         }
 
-        throw NotInPackage(folder, path, module, at);
-    }
-
-    /// <summary>The error of a require in a package of what neither it nor what it depends on has.</summary>
-    /// <param name="module">The module's name, where the require gave one rather than a path.</param>
-    internal static EvalException NotInPackage(string from, string path, string? module, SourcePosition at)
-    {
-        var package = PackagePath.Split(from).Id;
+        var package = PackagePath.Split(folder).Id;
         var (title, reason, hint) = module is null
             ? ("File not in the package", $"the package {package} has no file {path}",
                 $"Ask the author of {package} to embed the file, or to correct the path.")
             : ("Module not in the package", $"neither the package {package} nor one it depends on has {module}",
                 $"Ask the author of {package} to embed it, or to depend on the package that has it.");
-        return new EvalException($"require: {reason}", at)
+        throw new EvalException($"require: {reason}", at)
         {
             Explain = where => new Diagnostic(title) { Primary = new Label(where, reason), Hint = hint }
         };

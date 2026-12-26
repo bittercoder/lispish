@@ -176,7 +176,7 @@ public sealed partial class Evaluator
         (at.File ?? _evaluatingFile) is { } file ? DirectoryOf(file) : Directory.GetCurrentDirectory();
 
     // Path would rewrite a package's path as Windows writes one.
-    private static string DirectoryOf(string file) =>
+    internal static string DirectoryOf(string file) =>
         PackagePath.Is(file) ? file[..file.LastIndexOf('/')] : Path.GetDirectoryName(file)!;
 
     // A path written in a file, from the file's folder. A package's path is whole already, as one that a macro of a
@@ -202,36 +202,28 @@ public sealed partial class Evaluator
     }
 
     // A template's code is placed where its macro is called, so a path written in a template is made whole while the
-    // file it was written in is still known.
+    // file it was written in is still known. A module's name needs none of this, as its symbol says where it is from.
     // Only where load and require are still the functions that read files: a form is data where they are named otherwise.
     internal List ResolvePath(List form, SourcePosition written, bool literal, Environment env)
     {
-        if (written.File is not { } file || form is not { Count: >= 2, First: Symbol { Package: null } head })
+        if (written.File is not { } file
+            || form is not { Count: >= 2, First: Symbol { Package: null } head }
+            || form[1] is not StringValue path)
             return form;
         var packaged = PackagePath.Is(file);
-        var require = Is(head, "require");
+        // In a package only what the template itself holds is the library's, and what it unquotes is left as it is.
+        if (packaged && !literal) return form;
         // With options, only in a package, whose files the code that a macro is called in cannot name.
-        if (!(require && (packaged || form.Count == 2))
-            && !(form.Count == 2 && Is(head, "load")
-                 && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction { Name: "load" }))
-            return form;
-        // What a caller gives a package's macro to require is the caller's, and is found from where it wrote it.
-        if (packaged && !literal && form[1].Position.File is { } from && !PackagePath.Is(from)) return form;
+        var reads = Is(head, "require")
+            ? packaged || form.Count == 2
+            : form.Count == 2 && Is(head, "load")
+              && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction { Name: "load" };
+        if (!reads) return form;
 
-        var whole = form[1] switch
-        {
-            StringValue path => FullPath(path.Value, DirectoryOf(file), form[1].Position) is var full && full != path.Value
-                ? full
-                : null,
-            // A module's name in a package's macro means what it means in the package.
-            Symbol { Package: null } name when packaged && require && !Libraries.IsReserved(name.Name) =>
-                PackageModule(name.Name, file)
-                ?? throw RequireForm.NotInPackage(file, ModuleNames.ToFile(name.Name), name.Name, form[1].Position),
-            _ => null
-        };
-        return whole is null
+        var whole = FullPath(path.Value, DirectoryOf(file), path.Position);
+        return whole == path.Value
             ? form
-            : new List([head, new StringValue(whole) { Position = form[1].Position }, .. form.ToArray()[2..]]);
+            : new List([head, new StringValue(whole) { Position = path.Position }, .. form.ToArray()[2..]]);
     }
 
     // (package "id" "version") loads a NuGet package, as <PackageReference> does in a .csproj.
@@ -345,7 +337,11 @@ public sealed partial class Evaluator
     // A module that ships with Lispish is part of the language, so what a program defines is not seen from inside it.
     // A module of a package is apart from the program in the same way.
     private Environment ModuleScope(string path, ModuleHeader header) =>
-        new(Libraries.IsLibrary(path) || PackagePath.Is(path) ? _core : _global) { ModuleName = header.Name };
+        new(Libraries.IsLibrary(path) || PackagePath.Is(path) ? _core : _global)
+        {
+            ModuleName = header.Name,
+            PackageFile = PackagePath.Is(path) ? path : null
+        };
 
     // Each expression is evaluated in env: the global scope, or the scope of the module the file is.
     private (SExprBase Result, Module? Module) EvalSource(string path, string text, Environment env, bool allowModule)

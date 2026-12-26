@@ -25,8 +25,10 @@ public sealed class LibraryTests : IDisposable
     private TestLibrary Library(string suffix, params (string Name, string Text)[] files) =>
         new($"{_id}.{suffix}", files.ToDictionary(f => Own(f.Name), f => Own(f.Text)));
 
+    // typed is evaluated after the program as text in no file, as the REPL's entries are.
     private (int Code, string Output, string Errors) Run(
-        string main, IReadOnlyList<TestLibrary> libraries, IReadOnlyList<TestLibrary>? listed = null)
+        string main, IReadOnlyList<TestLibrary> libraries, IReadOnlyList<TestLibrary>? listed = null,
+        string? typed = null)
     {
         var references = (listed ?? libraries).Select(l => (l.Id, l.Version)).ToArray();
         _folder.Write("app/project.lsp", $"""
@@ -48,6 +50,7 @@ public sealed class LibraryTests : IDisposable
             return NilValue.Instance;
         });
         var code = Script.Run(folder, [], errors, evaluator);
+        if (typed is not null) evaluator.EvalAll(Own(typed));
         return (code, output.ToString(), errors.ToString().ReplaceLineEndings("\n").TrimEnd());
     }
 
@@ -434,6 +437,71 @@ public sealed class LibraryTests : IDisposable
         var run = Run("(require acme.front :refer (from-nowhere)) (from-nowhere)", libraries, listed: [libraries[0]]);
         Assert.Equal(1, run.Code);
         Assert.Contains("Module not in the package", run.Errors);
+    }
+
+    [Fact]
+    public void A_path_typed_in_no_file_to_a_package_s_macro_is_the_caller_s()
+    {
+        _folder.Write("app/mine.lsp", "(module mine (export h)) (define (h) \"mine\")");
+        var path = new StringValue(Path.Combine(_folder.Path, "app", "mine.lsp")).ToSyntax();
+        var libraries = Requiring();
+        var run = Run("(require acme.front :refer (given))", libraries, listed: [libraries[0]],
+            typed: $"(given {path}) (say (h))");
+        Assert.Equal((0, "mine", ""), run);
+    }
+
+    [Theory]
+    [InlineData("(define (ask) (given acme.caller.own) (h))")]
+    [InlineData("(defmacro passing () `(given acme.caller.own)) (define (ask) (passing) (h))")]
+    public void What_another_package_gives_a_package_s_macro_to_require_is_that_package_s(string asking)
+    {
+        var libraries = Requiring();
+        var caller = Library("Caller",
+            ("acme/caller.lsp", $"(module acme.caller (export ask)) (require acme.front :refer (given)) {asking}"),
+            ("acme/caller/own.lsp", "(module acme.caller.own (export h)) (define (h) \"caller's\")")) with
+        {
+            Needs = [libraries[0].Id]
+        };
+        var run = Run("(require acme.caller :refer (ask)) (say (ask))", [caller, .. libraries], listed: [caller]);
+        Assert.Equal((0, "caller's", ""), run);
+    }
+
+    [Fact]
+    public void A_name_that_a_caller_computes_is_the_caller_s()
+    {
+        _folder.Write(Own("app/acme/mine.lsp"), Own("(module acme.mine (export h)) (define (h) \"mine\")"));
+        var libraries = Requiring();
+        var run = Run("""
+            (require acme.front :refer (given))
+            (defmacro ask () `(given ,(symbol "acme.mine")))
+            (ask)
+            (say (h))
+            """, libraries, listed: [libraries[0]]);
+        Assert.Equal((0, "mine", ""), run);
+    }
+
+    [Theory]
+    [InlineData("(from-inner) (say (h))", "behind")]
+    [InlineData("(say (maybe false))", "none")]
+    [InlineData("(say (count (data)))", "2")]
+    [InlineData("(from-async) (say (h))", "behind")]
+    public void A_name_that_a_package_s_template_holds_is_looked_up_when_its_require_runs(string called, string said)
+    {
+        var behind = Library("Behind", ("acme/behind.lsp", "(module acme.behind (export h)) (define (h) \"behind\")"));
+        var front = Library("Front", ("acme/front.lsp", """
+            (module acme.front (export from-inner maybe data from-async))
+            (defmacro from-inner () (let (name `acme.behind) `(require ,name :refer (h))))
+            (defmacro maybe (flag) `(if ,flag (require acme.nowhere) "none"))
+            (defmacro data () `'(require acme.nowhere))
+            (defmacro from-async () (let (name `acme.behind)
+              `(require ,name :refer (h) :reload (await (System.Threading.Tasks.Task:Delay 1)))))
+            """)) with
+        {
+            Needs = [behind.Id]
+        };
+        var run = Run($"(require acme.front :refer (from-inner maybe data from-async)) {called}", [front, behind],
+            listed: [front]);
+        Assert.Equal((0, said, ""), run);
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-error: Module not in the package
+error: Module not in the package (in expansion of reach)
   ┌─ app.lsp:2:1
   │
 2 │ (reach)
