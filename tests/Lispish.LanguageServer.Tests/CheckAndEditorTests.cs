@@ -37,6 +37,18 @@ public class CheckAndEditorTests
     [Fact]
     public void OfTextThatDoesNotRead() => Same(("app.lsp", "(define (f x)\n  (+ x 1)\n(f 1)"));
 
+    // check reads a project file and does not look through it, so the editor has nothing to say of a good one.
+    [Fact]
+    public void TheEditorSaysNothingOfAProjectFile()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open("file:///project.lsp",
+            "(project todo\n  (:lispish \"0.4\")\n  (:packages (\"Humanizer.Core\" \"2.14.1\"))\n  (:main \"app.lsp\"))");
+        var published = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray();
+        Assert.Empty(published.Where(d => (int?)d!["severity"] <= 2).Select(d => (string?)d!["message"]));
+    }
+
     private static void Same(params (string File, string Text)[] files)
     {
         using var ws = new TempWorkspace(files);

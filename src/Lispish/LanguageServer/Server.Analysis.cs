@@ -62,6 +62,8 @@ internal sealed partial class Server
         if (_workspace.Find(uri) is { IsPackaged: true }) return [];
         var result = Diagnostics.Of(text);
         if (result.Count > 0) return result;
+        // A project file is data, which check reads and does not look through for names.
+        if (uri.EndsWith("/" + Project.FileName, StringComparison.OrdinalIgnoreCase)) return result;
         AddFlowProblems(result, text);
         if (_workspace.Find(uri) is not { } file || ResolverOf(uri, text) is not { } resolver)
             return result;
