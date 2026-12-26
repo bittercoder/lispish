@@ -267,7 +267,7 @@ public sealed partial class Evaluator
                     continue;
                 }
 
-                if (!IsFunction(callee))
+                if (!IsCallable(callee))
                     throw NotAFunction(list, callee);
                 if (_depth == 0) CheckNesting(expanded, list.Position);
 
@@ -316,6 +316,8 @@ public sealed partial class Evaluator
                     if (IsUserRestMethod(generic, method)) restMethod = method.Position;
                     callee = method.Body;
                 }
+
+                if (IsLookup(callee)) callee = LookupOf(callee);
 
                 if (callee is BuiltinFunction builtin)
                 {
