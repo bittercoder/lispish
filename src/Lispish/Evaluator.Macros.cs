@@ -145,12 +145,12 @@ public sealed partial class Evaluator
             if (part.BoundAfterNext) continue;
 
             // As when it runs, only a function sees the name it is being bound to, to call itself.
-            if (name is not null && MakesFunction(items[i], env, bound)) bound = bound.Union(NamesIn(name.Code));
+            if (name is not null && MakesFunction(items[i], env, bound)) bound = bound.Union(NamesIn(name));
             if (part is { Role: PartRole.Value, ByForm: false, Parts: null })
                 items[i] = ExpandAll(items[i], env, outer, depth + 1);
             else
                 items[i] = ExpandPart(node, env, ref bound, outer, depth);
-            if (name is not null) bound = bound.Union(NamesIn(name.Code));
+            if (name is not null) bound = bound.Union(NamesIn(name));
         }
     }
 

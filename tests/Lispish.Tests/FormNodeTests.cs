@@ -32,7 +32,7 @@ public class FormNodeTests
     {
         var bindings = Analyse("(let (x 1) x)").Parts[0].Members!;
         Assert.Null(bindings[0].NameBoundAfter);
-        Assert.Same(bindings[0], bindings[1].NameBoundAfter);
+        Assert.Same(bindings[0].Code, bindings[1].NameBoundAfter);
     }
 
     [Fact]
@@ -43,18 +43,28 @@ public class FormNodeTests
     }
 
     [Fact]
-    public void AFormIsAnalysedOnce()
+    public void AKeptTreeIsBuiltOnce()
     {
         var form = (List)Parser.Parse("(if a b)");
         var descriptor = Evaluator.SpecialFormOf("if")!;
-        Assert.Same(FormNode.Of(form, descriptor), FormNode.Of(form, descriptor));
+        var kept = FormNode.Kept(form, descriptor);
+        Assert.Same(kept, FormNode.Kept(form, descriptor));
+        Assert.Same(kept, FormNode.Of(form, descriptor));
     }
 
     [Fact]
-    public void AnotherDescriptorGivesAnotherAnalysis()
+    public void ATreeIsNotKeptForCodeThatIsOnlyLookedAt()
     {
         var form = (List)Parser.Parse("(if a b)");
-        var first = FormNode.Of(form, Evaluator.SpecialFormOf("if")!);
+        var descriptor = Evaluator.SpecialFormOf("if")!;
+        Assert.NotSame(FormNode.Of(form, descriptor), FormNode.Of(form, descriptor));
+    }
+
+    [Fact]
+    public void AnotherDescriptorGivesAnotherTree()
+    {
+        var form = (List)Parser.Parse("(if a b)");
+        var first = FormNode.Kept(form, Evaluator.SpecialFormOf("if")!);
         var second = FormNode.Of(form, Evaluator.SpecialFormOf("do")!);
         Assert.NotSame(first, second);
         Assert.Same(Evaluator.SpecialFormOf("do"), second.Form);

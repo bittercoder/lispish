@@ -156,7 +156,7 @@ public sealed partial class Evaluator
                                         break;
                                     case Wait.Kind.Values:
                                         value = await Carry(ResolveValuesAsync(
-                                            list, FormNode.Of(list, form).Parts, wait.Scope!, list.Position));
+                                            list, FormNode.Kept(list, form).Parts, wait.Scope!, list.Position));
                                         break;
                                     case Wait.Kind.Yield:
                                         await Carry(YieldTurn());
@@ -214,7 +214,7 @@ public sealed partial class Evaluator
                         default:
                             RefuseAwaits(list, form, env);
                             return Eval(await Carry(ResolveValuesAsync(
-                                list, FormNode.Of(list, form).Parts, env, list.Position)), env);
+                                list, FormNode.Kept(list, form).Parts, env, list.Position)), env);
                     }
                 }
 
@@ -809,7 +809,7 @@ public sealed partial class Evaluator
             if (part.BoundAfterNext) continue;
 
             // Only a function sees the name that it is being bound to.
-            if (name is not null && MakesFunction(item, env, bound)) bound = Hiding(bound, name.Code);
+            if (name is not null && MakesFunction(item, env, bound)) bound = Hiding(bound, name);
             var seen = part is { Role: PartRole.Value, ByForm: false, Parts: null } ? outer : bound;
             SExprBase? found;
             if (node.Members is { } members)
@@ -838,7 +838,7 @@ public sealed partial class Evaluator
 
             if (found is not null) return found;
             bound = HidingAfter(item, bound);
-            if (name is not null) bound = Hiding(bound, name.Code);
+            if (name is not null) bound = Hiding(bound, name);
         }
 
         return null;
