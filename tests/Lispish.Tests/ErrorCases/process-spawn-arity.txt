@@ -8,4 +8,4 @@ error: Wrong number of arguments
 
 This function takes 1 argument:
 
-    (lambda (a) ...)
+    (fn [a] ...)

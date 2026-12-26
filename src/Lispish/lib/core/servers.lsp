@@ -44,7 +44,7 @@
           (equals tag :stop-reply) (do (send from (list :reply ref (nth 2 result)))
                                      (await (%server-end terminate (second result) (nth 3 result)))))))
 
-; (defserver name (init (params) body...) (call pattern state body...) (tell pattern state body...) (info pattern state
+; (defserver name (init [params] body...) (call pattern state body...) (tell pattern state body...) (info pattern state
 ; body...) (terminate reason state body...)) defines name as the function of a process, which is started with (spawn name
 ; argument...). The arguments are those of init, which gives the first state. A call is answered by (reply value state),
 ; a tell and any other message by (noreply state), and the state is passed on to the next. A call that no clause fits
@@ -75,7 +75,7 @@
 
 ; The shape of each kind of clause, to show one that doesn't have it.
 (define (%server-shape kind)
-  (cond (equals kind "init") "(init (parameter...) body...)"
+  (cond (equals kind "init") "(init [parameter...] body...)"
         (equals kind "terminate") "(terminate reason state body...)"
         :else (str "(" kind " pattern state body...)")))
 
@@ -118,7 +118,7 @@
   (unless (and (list? clause) (not (empty? clause)) (symbol? (first clause)))
     (%server-fail clause "Bad clause"
                   (str "a clause is a list that starts with init, call, tell, info or terminate, not " (pr-str clause))
-                  "Write (init (parameter...) body...), or (call pattern state body...)."))
+                  "Write (init [parameter...] body...), or (call pattern state body...)."))
   (let (kind (str (first clause))
         fail (lambda (message hint) (%server-fail clause "Bad clause" message hint))
         state-name (lambda ()
@@ -180,7 +180,7 @@
                     (if (equals of "info")
                         `(:else (noreply ,state))
                         `(:else ,(%server-unfit name of message (clauses-of of))))))
-    (when (nil? init) (%union-fail "defserver" "needs an (init (params) body...) clause"))
+    (when (nil? init) (%union-fail "defserver" "needs an (init [params] body...) clause"))
     `(define-async (,name & ,args)
        (let (,handler (async-lambda (,kind ,message ,state)
                         (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))

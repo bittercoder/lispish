@@ -7,6 +7,6 @@ error: Wrong number of arguments
 
 This function takes 2 arguments:
 
-    (lambda (x y) ...)
+    (fn [x y] ...)
 
 To handle it, wait for the flow with flow/result, or give the node :on-error.

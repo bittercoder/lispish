@@ -9,6 +9,6 @@ f/where: the function of a row failed: The function takes 2 argument(s) but was 
 
 This function takes 2 arguments:
 
-    (lambda (a b) ...)
+    (fn [a b] ...)
 
-f/where calls it with one row, a map of its columns, such as (lambda (row) (get row :units)).
+f/where calls it with one row, a map of its columns, such as (fn [row] (get row :units)).

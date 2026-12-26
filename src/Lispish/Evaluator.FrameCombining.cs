@@ -596,7 +596,7 @@ public sealed partial class Evaluator
         }
 
         var said = FailedIn(broke, "f/pivot-wider: the :combine function failed", "this :combine function failed",
-            "f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (lambda (values) (first values)).");
+            "f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (fn [values] (first values)).");
         throw EvalException.About(said.Message,
             new CallFault(Spot.Arg(argument), said.Shown.Title, said.Shown.Primary!.Text!)
             {

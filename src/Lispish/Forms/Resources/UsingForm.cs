@@ -158,7 +158,14 @@ internal sealed class UsingForm() : WaitingForm("using")
             DotNetObject { Value: IDisposable disposable } => disposable,
             NilValue => null,
             DotNetObject { Value: IAsyncDisposable } => throw new EvalException(
-                $"using: {name.Name} can only be disposed of in define-async or async-lambda", name.Position),
+                $"using: {name.Name} can only be disposed of in defn-async or fn-async", name.Position)
+            {
+                Explain = _ => new Diagnostic("Cannot dispose of this here")
+                {
+                    Primary = new Label(default, $"disposing of {name.Name} has to be awaited"),
+                    Hint = "Write the using in a function that can wait, as in (defn-async read [] (using ...))."
+                }
+            },
             _ => throw CannotDispose(value, name)
         };
         scope.Define(name.Name, value);

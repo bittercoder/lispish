@@ -110,7 +110,7 @@ internal static class NativeForms
             Explain = _ => new Diagnostic("Not a function")
             {
                 Primary = new Label(default, index >= 0 ? $"this is {described}" : $"{name} tried to call {described}"),
-                Hint = $"Give {name} a function, such as (lambda (x) x)."
+                Hint = $"Give {name} a function, such as (fn [x] x)."
             }
         };
     }

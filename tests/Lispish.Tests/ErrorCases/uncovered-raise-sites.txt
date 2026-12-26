@@ -19,7 +19,7 @@ src/Lispish.Web/LispishWeb.cs | throw new EvalException("the :flows-... options 
 src/Lispish.Web/LispishWeb.cs | throw new EvalException(usage, default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException(usage, default) #2
 src/Lispish.Web/LispishWeb.cs | throw new OpenAddressException(open)
-src/Lispish.Web/LispishWebExtension.cs | throw EvalException.BadArgument(name, 0, "a function", args[0], $"Give the function to run, as in ({name} (lambda (x) ...)).")
+src/Lispish.Web/LispishWebExtension.cs | throw EvalException.BadArgument(name, 0, "a function", args[0], $"Give the function to run, as in ({name} (fn [x] ...)).")
 src/Lispish.Web/LispishWebExtension.cs | throw new EvalException("endpoint-name expects (endpoint-name verb route)", default)
 src/Lispish.Web/LispishWebExtension.cs | throw new InvalidOperationException("The embedded resource Lispish.Web.web.lsp is missing")
 src/Lispish.Web/web.lsp | (raise-error "defendpoints: endpoints need the default assembly load context")
@@ -359,7 +359,6 @@ src/Lispish/Forms/Reflection/ModulesForm.cs | throw new EvalException("modules e
 src/Lispish/Forms/Resources/UsingForm.cs | throw CannotDispose(value, name)
 src/Lispish/Forms/Resources/UsingForm.cs | throw DisposeFailed(e, name)
 src/Lispish/Forms/Resources/UsingForm.cs | throw new EvalException( $"using: expected a name to bind, got {bindings.First.ToSyntax()}", bindings.First.Position)
-src/Lispish/Forms/Resources/UsingForm.cs | throw new EvalException( $"using: {name.Name} can only be disposed of in define-async or async-lambda", name.Position)
 src/Lispish/Forms/Resources/UsingForm.cs | throw new EvalException($"using: {name.Name} has no value", name.Position)
 src/Lispish/Forms/Shared/ClassMethods.cs | throw new EvalException($"{what} can only be used in the methods of a class", form.Position)
 src/Lispish/Forms/Shared/NamespaceNames.cs | throw new EvalException(usage, argument.Position)

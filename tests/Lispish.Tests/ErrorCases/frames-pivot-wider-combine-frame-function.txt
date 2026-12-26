@@ -6,4 +6,4 @@ error: Expected a frame
 
 f/pivot-wider: the :combine function failed: f/head: expected a frame, but was given #(1 2)
 
-f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (lambda (values) (first values)).
+f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (fn [values] (first values)).

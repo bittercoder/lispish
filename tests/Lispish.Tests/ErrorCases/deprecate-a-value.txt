@@ -6,4 +6,4 @@ error: Cannot be deprecated
 
 deprecate: limit is not a function or a macro; it is 3
 
-Only using a function or a macro warns. To deprecate a value, give it by a function, as in (define (limit) ...).
+Only using a function or a macro warns. To deprecate a value, give it by a function, as in (defn limit [] ...).

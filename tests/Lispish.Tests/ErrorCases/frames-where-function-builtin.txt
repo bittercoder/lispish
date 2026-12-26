@@ -14,4 +14,4 @@ But it was given this value:
 
     {:units 1}
 
-f/where calls it with one row, a map of its columns, such as (lambda (row) (get row :units)).
+f/where calls it with one row, a map of its columns, such as (fn [row] (get row :units)).

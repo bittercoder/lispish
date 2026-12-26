@@ -57,7 +57,7 @@ public sealed partial class Evaluator
                 Explain = _ => new Diagnostic("Unknown member")
                 {
                     Primary = new Label(default, "an interface is named in an :implements clause"),
-                    Hint = $"Put its members inside the clause, as in (reify (:implements {written.ToSyntax()} (Member (this) ...)))."
+                    Hint = $"Put its members inside the clause, as in (reify (:implements {written.ToSyntax()} (Member [this] ...)))."
                 }
             };
 

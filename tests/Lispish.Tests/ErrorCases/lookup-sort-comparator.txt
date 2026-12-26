@@ -12,4 +12,4 @@ But this argument has this value:
 
     :year
 
-A keyword, map, set or vector looks a value up and cannot compare two. Write a function that does, as in (sort (lambda (a b) (< (:a a) (:a b))) items).
+A keyword, map, set or vector looks a value up and cannot compare two. Write a function that does, as in (sort (fn [a b] (< (:a a) (:a b))) items).

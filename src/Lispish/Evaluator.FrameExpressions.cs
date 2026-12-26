@@ -163,7 +163,7 @@ public sealed partial class Evaluator
         if (head is not null && Meaning(head, env) is not null)
             throw Bad($"{head.Name} cannot be used in a column expression", "Not allowed in a column expression",
                 $"{head.Name} is not a value of a column",
-                "Write a function of the row, such as (lambda (row) (get row :units)), and give that instead.");
+                "Write a function of the row, such as (fn [row] (get row :units)), and give that instead.");
 
         if (head is not null && (head.Package is not null || head.Name.StartsWith('.')
                 || head.Name.Contains('.') && !(head.Home ?? env).TryLookup(head.Name, out _)))
@@ -471,7 +471,7 @@ public sealed partial class Evaluator
 
                 {
                     var failed = FailedIn(broke, $"{verb}: the function of a row failed", "this function failed",
-                        $"{verb} calls it with one row, a map of its columns, such as (lambda (row) (get row :units)).");
+                        $"{verb} calls it with one row, a map of its columns, such as (fn [row] (get row :units)).");
                     throw new EvalException(failed.Message, constant.Written.Position, broke.InnerException)
                     {
                         Details = failed.Shown, InExpansion = true

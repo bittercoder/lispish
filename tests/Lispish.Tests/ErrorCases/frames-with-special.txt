@@ -6,4 +6,4 @@ error: Not allowed in a column expression
 
 define cannot be used in a column expression
 
-Write a function of the row, such as (lambda (row) (get row :units)), and give that instead.
+Write a function of the row, such as (fn [row] (get row :units)), and give that instead.

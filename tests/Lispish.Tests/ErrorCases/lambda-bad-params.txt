@@ -6,6 +6,6 @@ error: Wrong part
 
 lambda is written:
 
-    (lambda (parameter...) [doc] body...)
+    (lambda [parameter...] [doc] body...)
 
-For example: (lambda (x) (+ x 1))
+For example: (lambda [x] (+ x 1))

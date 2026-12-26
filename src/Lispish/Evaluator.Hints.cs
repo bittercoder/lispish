@@ -164,7 +164,7 @@ public sealed partial class Evaluator
     private (string? Hint, IReadOnlyList<Fix> Fixes) UnboundHint(string name, Environment env, SourcePosition at)
     {
         if (_forms.Contains(name))
-            return ($"{name} is a special form, so it has no value of its own. Wrap it in a lambda.", []);
+            return ($"{name} is a special form, so it has no value of its own. Wrap it in a function made with fn.", []);
 
         if (FieldHint(name, env, at) is { } field) return field;
         if (RequireHint(name, at) is { } required) return required;

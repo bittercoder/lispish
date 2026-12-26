@@ -10,4 +10,4 @@ It was given this value:
 
     (1 "a" :b)
 
-Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (lambda (a b) (< (str a) (str b))) items).
+Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (fn [a b] (< (str a) (str b))) items).

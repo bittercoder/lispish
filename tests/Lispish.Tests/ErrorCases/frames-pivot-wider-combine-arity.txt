@@ -9,6 +9,6 @@ f/pivot-wider: the :combine function failed: The function takes 2 argument(s) bu
 
 This function takes 2 arguments:
 
-    (lambda (a b) ...)
+    (fn [a b] ...)
 
-f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (lambda (values) (first values)).
+f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (fn [values] (first values)).

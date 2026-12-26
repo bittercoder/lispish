@@ -7,7 +7,7 @@ error: Wrong number of arguments
 
 This function takes 2 arguments:
 
-    (lambda (a b) ...)
+    (fn [a b] ...)
 
 Called from:
 
