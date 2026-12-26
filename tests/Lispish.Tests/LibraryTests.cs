@@ -350,6 +350,23 @@ public sealed class LibraryTests : IDisposable
         Assert.DoesNotContain("\"package:", run.Errors);
     }
 
+    [Theory]
+    [InlineData(typeof(FailingExtension))]
+    [InlineData(typeof(NotAnExtension))]
+    public void A_package_whose_extension_failed_is_refused_again(Type extension)
+    {
+        var library = Library("Again" + extension.Name) with { Extensions = [extension] };
+        var folder = Path.Combine(_folder.Path, "again");
+        Directory.CreateDirectory(folder);
+        LibraryFixture.Restored(folder, [(library.Id, library.Version)], library);
+        Packages.AddRestored(Path.Combine(folder, ".lispish", "packages", Packages.MainAssembly),
+            [(library.Id, library.Version)]);
+        using var evaluator = new Evaluator();
+        var first = Assert.Throws<PackageException>(() => evaluator.ReferencePackages([library.Id]));
+        var second = Assert.Throws<PackageException>(() => evaluator.ReferencePackages([library.Id]));
+        Assert.Equal((first.Message, first.Hint), (second.Message, second.Hint));
+    }
+
     [Fact]
     public void A_copy_of_a_package_is_made_again_whole_when_the_package_is_rebuilt()
     {

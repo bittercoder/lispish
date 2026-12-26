@@ -6,7 +6,8 @@ public sealed partial class Evaluator
     // Replaced whole under the lock, so that it can be read without it.
     private volatile PackageScope _packages = PackageScope.Empty;
 
-    private readonly HashSet<string> _packageExtensions = new(StringComparer.Ordinal);
+    // Each extension that has been tried, with why it could not be used if it could not.
+    private readonly Dictionary<string, PackageException?> _packageExtensions = new(StringComparer.Ordinal);
     private readonly Lock _referencing = new();
 
     /// <summary>
@@ -30,7 +31,28 @@ public sealed partial class Evaluator
 
     private void UseExtension(PackageLibrary library, string typeName)
     {
-        if (!_packageExtensions.Add(typeName)) return;
+        if (_packageExtensions.TryGetValue(typeName, out var refused))
+        {
+            // Asked for again, it is no more usable than it was.
+            if (refused is not null) throw refused;
+            return;
+        }
+
+        // Set before it registers, which may itself ask for packages.
+        _packageExtensions[typeName] = null;
+        try
+        {
+            Make(library, typeName);
+        }
+        catch (PackageException e)
+        {
+            _packageExtensions[typeName] = e;
+            throw;
+        }
+    }
+
+    private void Make(PackageLibrary library, string typeName)
+    {
         var type = Type.GetType(typeName, throwOnError: false);
         // The class without its namespace, which the package's name says enough of.
         var shown = typeName.Split(',')[0].Split('.', '+')[^1];
