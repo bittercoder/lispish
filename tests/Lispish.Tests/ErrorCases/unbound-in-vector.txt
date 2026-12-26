@@ -1,0 +1,9 @@
+error: Unbound symbol
+  ┌─ unbound-in-vector.lsp:2:11
+  │
+2 │ (println [totl])
+  │           ^^^^ nothing is named totl
+
+Did you mean total?
+
+    (println [total])

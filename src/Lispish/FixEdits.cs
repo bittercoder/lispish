@@ -24,10 +24,15 @@ internal static class FixEdits
     {
         if (SourceStore.Find(at) is not { } source || Fix.OffsetOf(source.Text, at) is not { } offset) return null;
         var text = source.Text;
-        while (offset < text.Length && (text[offset] == '(' || char.IsWhiteSpace(text[offset]))) offset++;
+        while (offset < text.Length && (text[offset] is '(' or '[' || char.IsWhiteSpace(text[offset]))) offset++;
 
         var end = offset;
-        while (end < text.Length && !char.IsWhiteSpace(text[end]) && text[end] is not ('(' or ')' or '"' or ';')) end++;
+        while (end < text.Length)
+        {
+            if (end > offset && Parser.ArraySuffix(text.AsSpan(end)) is var suffix and > 0) end += suffix;
+            else if (char.IsWhiteSpace(text[end]) || text[end] is '(' or ')' or '[' or ']' or '"' or ';') break;
+            else end++;
+        }
         var index = text[offset..end].LastIndexOf(written, StringComparison.Ordinal);
         if (index < 0) return null;
 
