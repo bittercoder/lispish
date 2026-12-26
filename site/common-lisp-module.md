@@ -73,8 +73,9 @@ A `cond` clause holds a test and its results. A clause with no result returns th
 ;=> 2
 ```
 
-`let` and `cond` are Lispish's own forms until you refer the module's. The module's apply only to the code you write.
-Macros from elsewhere and the language's library keep their meaning.
+`let` and `cond` are Lispish's own forms until you refer the module's, which [hide them](names.md#built-in-forms). The
+module's apply only to the code you write, including the templates of your macros. Write `lisp/let` or `lisp/cond`
+there for Lispish's. Macros from elsewhere and the language's library keep their meaning.
 
 ## Format and differences
 

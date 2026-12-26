@@ -42,6 +42,34 @@ language's own functions and macros go on using theirs.
 `set!` on such a name does the same. It changes what your code sees and leaves the language's definition alone. To add to
 what a [generic function](generics.md) such as `to-str` does, define a method with `defmethod`.
 
+## Built-in forms
+
+Most [special forms](forms.md#special-forms), such as `and`, `cond`, `let` and `new`, have ordinary names. A
+definition, local or parameter of the same name hides the form wherever it's seen. Put `lisp/` before the name to get
+the built-in one.
+
+```lisp
+(define (and a b) "mine")
+
+(and true false)
+;=> "mine"
+
+(lisp/and true false)
+;=> false
+```
+
+`lisp/` works on every built-in name, including functions such as `lisp/map`. A [macro](macros.md) template keeps the
+meaning its names had where the macro is written.
+
+Some names are reserved: `quote`, `quasiquote`, `unquote`, `unquote-splicing`, `module`, `needs`, `if`, `do`,
+`define`, `set!`, `lambda`, `defmacro`, `try`, `throw`, `await`, `require` and `import`. You can't define or bind them,
+or a name that starts `lisp/`.
+
+```lisp
+(define (check if) if)
+;error> if is a reserved name
+```
+
 ## Changing a variable
 
 Lispish code usually makes a new name instead of changing one, or passes the new value to the

@@ -17,6 +17,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `unknown-type` | A .NET type that doesn't exist | warning |
 | `unknown-member` | A static member that doesn't exist | warning |
 | `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning |
+| `shadowed-form` | A definition that hides a [built-in form](names.md#built-in-forms) | warning |
 | `module` | A `require` of something that isn't there | warning |
 | `unawaited-task` | A call to an async function whose task is dropped | warning |
 | `deprecated` | A use of a [deprecated name](deprecating.md) | warning |

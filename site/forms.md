@@ -40,7 +40,8 @@ only one of its branches, and `define` doesn't evaluate the name it defines.
 ```
 
 The ones you'll meet first are `define`, `let`, `if`, `cond`, `lambda`, `do` and `quote`. You can add forms of your own
-with [macros](macros.md).
+with [macros](macros.md). A program can also give most of their
+names [a meaning of its own](names.md#built-in-forms).
 
 ## Everything is an expression
 

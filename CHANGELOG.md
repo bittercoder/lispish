@@ -9,6 +9,24 @@
   `Alias.`, hover, go to definition, references, rename, the outline and colouring, in the file and in files that
   `require` it.
 
+### Changed
+
+- Most special forms are now ordinary names. Only `quote`, `quasiquote`, `unquote`, `unquote-splicing`, `module`,
+  `needs`, `if`, `do`, `define`, `set!`, `lambda`, `defmacro`, `try`, `throw`, `await`, `require` and `import` are
+  reserved. `lisp/name` means the built-in `name`, whatever the program has defined.
+
+  This can change what an existing program does:
+  - Binding a reserved name is now an error. A local or parameter called `do`, `needs`, `module` or `import` used to be
+    allowed.
+  - A definition, local or parameter named after another form is now what a call of that name calls. `(define (and a b)
+    ...)`, or a parameter named `new`, `cast`, `types` or `set`, used to leave `(and ...)` or `(new ...)` meaning the
+    form. Rename it, or write `lisp/new` where you mean the form.
+  - `defmacro` can now take the name of a form that isn't reserved. It was an error.
+  - After `(require lispish.common-lisp :refer (let cond))`, the templates of your own macros mean Common Lisp's `let`
+    and `cond` too. Write `lisp/let` or `lisp/cond` in a template that uses Lispish's.
+  - Names that start `lisp/` can't be defined.
+- The editor warns, as `shadowed-form`, when a program hides a built-in form.
+
 ### Fixed
 
 - A mistake that stops a macro expanding, in code that awaits, is now reported as that mistake. Writing

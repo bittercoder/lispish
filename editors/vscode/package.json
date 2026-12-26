@@ -177,6 +177,18 @@
               "default": "warning",
               "description": "A call to an async function whose task is neither awaited nor kept."
             },
+            "shadowed-form": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A definition that hides a built-in form, such as a function named and."
+            },
             "deprecated": {
               "type": "string",
               "enum": [
