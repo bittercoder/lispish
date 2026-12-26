@@ -173,7 +173,10 @@
           (when (empty? alternatives) (%union-fail "match" "or needs a pattern to try"))
           (doseq [names (rest alternatives)]
             (unless (equals (sort names) (sort (first alternatives)))
-              (%union-fail "match" (str "the alternatives of " (pr-str (%match-written pattern)) " have to bind the same names"))))
+              (%syntax-error pattern "Names differ"
+                             (str "match: the alternatives of " (pr-str (%match-written pattern)) " have to bind the same names")
+                             "these alternatives bind different names"
+                             "The result can use a name only if every alternative binds it. Bind the same names in each, or write a clause for each.")))
           (first alternatives))
         (%match-core? pattern) (%match-core-names pattern)
         (%match-record? pattern)
@@ -189,7 +192,10 @@
         (and (%match-type? pattern) (>= (count pattern) 2) (even? (count pattern)) (symbol? (first pattern))
              (every? keyword? (%match-property-names pattern)))
         (%match-distinct (apply concat (map %match-names (%match-type-parts pattern))))
-        :else (%union-fail "match" (str "a type pattern is (Type name), got " (pr-str (%match-written pattern))))))
+        :else (%syntax-error pattern "Unknown pattern"
+                             (str "match: a type pattern is (Type name), got " (pr-str (%match-written pattern)))
+                             "this is not a pattern"
+                             "A type pattern is a type and one name, such as (String s).")))
 
 ;  The names that a pattern bound by the compiler, rather than rewritten from another pattern, binds.
 (defn %match-core-names [pattern]
