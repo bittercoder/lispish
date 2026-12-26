@@ -52,8 +52,8 @@ channel and read it.
      (results (flow/sink out :close-sink true) :in square))))
 
 (await total)
-(await (ch/into #() out))
-;=> #(1 4 9 16 25)
+(await (ch/into [] out))
+;=> [1 4 9 16 25]
 ```
 
 A flow that fails or is stopped doesn't close its sink channels, even with `:close-sink true`. Code that reads such a

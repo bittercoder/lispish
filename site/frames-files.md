@@ -30,7 +30,7 @@ break.
 ```lisp
 (require lispish.frames :as f)
 
-(f/to-csv (f/columns :fruit #("apple, red" "pear") :count #(3 nil)))
+(f/to-csv (f/columns :fruit ["apple, red" "pear"] :count [3 nil]))
 ;=> "fruit,count\n\"apple, red\",3\npear,\n"
 ```
 
@@ -90,7 +90,7 @@ a browser shows it.
 ```lisp
 (require lispish.frames :as f)
 
-(System.Console:Write (f/to-markdown (f/columns :name #("a|b") :n #(1))))
+(System.Console:Write (f/to-markdown (f/columns :name ["a|b"] :n [1])))
 ;out> | name | n |
 ;out> | --- | ---: |
 ;out> | a\|b | 1 |
@@ -122,7 +122,7 @@ the keys of maps are sorted.
 
 ```lisp
 (require lispish.frames :as f)
-(f/parse-json {:name #("Ada") :born #(1815)})
+(f/parse-json {:name ["Ada"] :born [1815]})
 ```
 
 `f/to-json` writes `:records` unless you give another `:shape`. It writes dates as strings, and NaN and the infinities
@@ -131,7 +131,7 @@ as `null`.
 ```lisp
 (require lispish.frames :as f)
 
-(f/to-json (f/columns :name #("Ada") :born #(1815)) :shape :split)
+(f/to-json (f/columns :name ["Ada"] :born [1815]) :shape :split)
 ;=> "{\"columns\":[\"name\",\"born\"],\"rows\":[[\"Ada\",1815]]}"
 ```
 
@@ -180,7 +180,7 @@ as `:double`. Pass `:types` to keep them.
 
 ```lisp
 (require lispish.frames :as f)
-(define fruit (f/columns :fruit #("apple" "pear") :price #(0.50M 0.75M)))
+(define fruit (f/columns :fruit ["apple" "pear"] :price [0.50M 0.75M]))
 
 (f/write fruit "fruit.csv")
 (f/read "fruit.csv" :types {:price :decimal})
@@ -193,7 +193,7 @@ format, so `(f/read "log.txt" :format :csv :separator ";")` works.
 
 ```lisp
 (require lispish.frames :as f)
-(define fruit (f/columns :fruit #("apple" "pear")))
+(define fruit (f/columns :fruit ["apple" "pear"]))
 
 (f/write fruit "fruit" :format "text/csv")
 (f/read "fruit" :format "text/csv; charset=utf-8")

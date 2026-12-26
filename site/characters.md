@@ -25,12 +25,12 @@ A character is written with `\`, as in `\a`, or with `#\`, which is how Lispish 
 The names are `\space`, `\newline`, `\tab`, `\return` and `\nul`.
 
 ```lisp
-#\a
-;=> #\a
-#\x41
-;=> #\A
-#\u03BB
-;=> #\λ
+\a
+;=> \a
+\x41
+;=> \A
+\u03BB
+;=> \λ
 ```
 
 A character is a whole Unicode code point, so an emoji is one character. A .NET method is given a `char` for a code up

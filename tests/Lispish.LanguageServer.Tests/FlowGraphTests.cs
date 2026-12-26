@@ -14,9 +14,9 @@ public class FlowGraphTests
         (flow triage
           (defaults :buffer 64 :on-error :skip)
           (numbers (flow/source (list 1 200 3)))
-          (route   (flow/split classify :ports #(:urgent :normal)) :in numbers)
-          (slow    (flow/map inc :parallel 2) :in #(route :normal))
-          (all     (flow/merge) :in #(route :urgent) (slow :buffer 10 :slide))
+          (route   (flow/split classify :ports [:urgent :normal]) :in numbers)
+          (slow    (flow/map inc :parallel 2) :in [route :normal])
+          (all     (flow/merge) :in [route :urgent] (slow :buffer 10 :slide))
           (done    (flow/sink println) :in all)
           (on-error slow :retry 3 :backoff 200 :then :skip))
         """;
@@ -51,7 +51,7 @@ public class FlowGraphTests
     [Fact]
     public void ChClausesAndQualifiedStagesAreRecognised()
     {
-        var form = One("(flow f (a (ch/source xs)) (b (ch/map inc) :in a) (c (flow/mult) :in b) (d (flow/pub key :ports #(:x)) :in c) (e (flow/subflow g) :in #(d :x)))");
+        var form = One("(flow f (a (ch/source xs)) (b (ch/map inc) :in a) (c (flow/mult) :in b) (d (flow/pub key :ports [:x]) :in c) (e (flow/subflow g) :in [d :x]))");
         Assert.Equal(["source", "stage", "mult", "pub", "subflow"], form.Nodes.Select(n => n.Kind));
     }
 
@@ -92,9 +92,9 @@ public class FlowGraphTests
         var form = One("""
             (flow mixed
               (numbers (flow/source (list 1 2 3)))
-              (route   (flow/split kind-of :ports #(:big :small)) :in numbers)
-              (pipeline :in #(route :big) (ch/map inc) (ch/each println))
-              (little  (flow/sink println) :in #(route :small)))
+              (route   (flow/split kind-of :ports [:big :small]) :in numbers)
+              (pipeline :in [route :big] (ch/map inc) (ch/each println))
+              (little  (flow/sink println) :in [route :small]))
             """);
         Assert.Equal(["numbers", "route", "inc", "println", "little"], Ids(form));
         Assert.Equal("route", form.Nodes[2].In.Single().From);
@@ -117,7 +117,7 @@ public class FlowGraphTests
             Triage,
             "(pipeline p (list 1) (ch/map inc) (ch/map inc) (ch/map (lambda (x) x) :id inc-2) (ch/map inc) (ch/sink println))",
             "(pipeline p src (ch/map str) (ch/filter even?) (ch/batch 3) (ch/distinct) (ch/each println))",
-            "(flow mixed (numbers (flow/source (list 1 2 3))) (route (flow/split kind-of :ports #(:big :small)) :in numbers) (pipeline :in #(route :big) (ch/map inc) (ch/each println)) (little (flow/sink println) :in #(route :small)))"
+            "(flow mixed (numbers (flow/source (list 1 2 3))) (route (flow/split kind-of :ports [:big :small]) :in numbers) (pipeline :in [route :big] (ch/map inc) (ch/each println)) (little (flow/sink println) :in [route :small]))"
         ];
         using var evaluator = new Evaluator();
         evaluator.EvalAll("(define (classify x) x) (define (kind-of x) x) (define src (list 1)) (define pages (list 1))");
@@ -125,7 +125,7 @@ public class FlowGraphTests
         {
             var form = One(doc);
             var evaluated = evaluator.EvalAll($"(get {doc.Trim()} :order)").ToString();
-            Assert.Equal(evaluated, "#(" + string.Join(" ", Ids(form)) + ")");
+            Assert.Equal(evaluated, "[" + string.Join(" ", Ids(form)) + "]");
         }
     }
 
@@ -202,7 +202,7 @@ public class FlowGraphTests
     [Fact]
     public void APortThatIsNotOfferedIsAProblem()
     {
-        var text = "(flow f (a (flow/source xs)) (r (flow/split k :ports #(:x :y)) :in a) (b (flow/sink println) :in #(r :z)) (c (flow/sink println) :in #(r :x)) (d (flow/sink println) :in #(r :y)))";
+        var text = "(flow f (a (flow/source xs)) (r (flow/split k :ports [:x :y]) :in a) (b (flow/sink println) :in [r :z]) (c (flow/sink println) :in [r :x]) (d (flow/sink println) :in [r :y]))";
         Assert.Contains(One(text).Problems, p => p.Code == "port-not-offered");
     }
 
@@ -223,7 +223,7 @@ public class FlowGraphTests
                      "(flow f (a (flow/source xs)) (b (flow/map inc) :in aa) (c (flow/sink println) :in b))",
                      "(flow f (a (flow/source xs) :in a) (c (flow/sink println) :in a))",
                      "(flow f (a (flow/source xs)) (b (flow/merge) :in a c) (c (flow/map inc) :in b) (d (flow/sink println) :in c))",
-                     "(flow f (a (flow/source xs)) (r (flow/split inc :ports #(:x)) :in a) (b (flow/sink println) :in #(r :z)))",
+                     "(flow f (a (flow/source xs)) (r (flow/split inc :ports [:x]) :in a) (b (flow/sink println) :in [r :z]))",
                      "(flow f (a (flow/source xs)) (b (flow/map inc) :in a))",
                  })
         {

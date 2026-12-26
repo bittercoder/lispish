@@ -32,10 +32,10 @@ public sealed class FrameMediaTypeTests : IDisposable
     public void AMediaTypeSaysTheFormat(string type, string written)
     {
         var format = new StringValue(type).ToSyntax();
-        Eval($"(f/write (f/columns :a #(1)) {At("fruit")} :format {format})");
+        Eval($"(f/write (f/columns :a [1]) {At("fruit")} :format {format})");
         Assert.Equal(written, File.ReadAllText(Path.Combine(_folder, "fruit")));
-        Assert.Equal("#(1)", Eval($"(f/column (f/read {At("fruit")} :format {format}) :a)"));
-        Assert.Equal("#(1)", Eval($"(f/column (f/collect (f/scan {At("fruit")} :format {format})) :a)"));
+        Assert.Equal("[1]", Eval($"(f/column (f/read {At("fruit")} :format {format}) :a)"));
+        Assert.Equal("[1]", Eval($"(f/column (f/collect (f/scan {At("fruit")} :format {format})) :a)"));
     }
 
     [Theory]
@@ -43,14 +43,14 @@ public sealed class FrameMediaTypeTests : IDisposable
     [InlineData("text/tab-separated-values", "a\n1\n")]
     public void SinkTakesAMediaType(string type, string written)
     {
-        Eval($"(f/sink (f/columns :a #(1)) {At("out")} :format \"{type}\")");
+        Eval($"(f/sink (f/columns :a [1]) {At("out")} :format \"{type}\")");
         Assert.Equal(written, File.ReadAllText(Path.Combine(_folder, "out")));
     }
 
     [Fact]
     public void TheOptionsAreThoseOfTheFormatTheTypeNames()
     {
-        Eval($"(f/write (f/columns :a #(1) :b #(2)) {At("x")} :format \"text/tab-separated-values\")");
+        Eval($"(f/write (f/columns :a [1] :b [2]) {At("x")} :format \"text/tab-separated-values\")");
         Assert.Equal("a\tb\n1\t2\n", File.ReadAllText(Path.Combine(_folder, "x")));
         Assert.Contains("there is no option :separator", Fails($"(f/read {At("x")} :format \"application/json\" :separator \",\")"));
     }
@@ -72,7 +72,7 @@ public sealed class FrameMediaTypeTests : IDisposable
     {
         using var evaluator = new Evaluator();
         var error = Assert.Throws<EvalException>(
-            () => evaluator.EvalAll(Require + $"(f/write (f/columns :a #(1)) {At("fruit")})"));
+            () => evaluator.EvalAll(Require + $"(f/write (f/columns :a [1]) {At("fruit")})"));
         var shown = DiagnosticRenderer.Render(error);
         Assert.Contains(":format :csv", shown);
         Assert.Contains(":format \"text/csv\"", shown);

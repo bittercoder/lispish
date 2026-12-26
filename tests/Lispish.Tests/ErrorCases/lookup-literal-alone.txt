@@ -8,4 +8,4 @@ error: Wrong number of arguments
 
     ([...] index)
 
-Parentheses always mean a call, so (#(1 2)) calls #(1 2). To give the value itself, write it without them: #(1 2). To make a list of it, use (list #(1 2)) or '(#(1 2)).
+Parentheses always mean a call, so ([1 2]) calls [1 2]. To give the value itself, write it without them: [1 2]. To make a list of it, use (list [1 2]) or '([1 2]).

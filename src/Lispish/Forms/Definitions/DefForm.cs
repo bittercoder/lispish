@@ -67,7 +67,7 @@ internal sealed class DefForm() : WaitingForm("def")
                 // Without a body the function would be no better written with defn.
                 if (form.Count < 3)
                 {
-                    var shape = $"(defn {signature.First.ToSyntax()} [{string.Join(' ', signature.Rest.Select(SuggestedCode.Of))}] body...)";
+                    var shape = $"(defn {signature.First.ToSyntax()} [{string.Join(' ', signature.Rest.Select(p => p.ToSyntax()))}] body...)";
                     return diagnostic with { Hint = $"defn defines a function, as in {shape}." };
                 }
 

@@ -12,7 +12,7 @@ forms build it, `flow/start` runs it, and drawing, checking and changing read it
 (get doubles :name)
 ;=> doubles
 (get doubles :order)
-;=> #(numbers double show)
+;=> [numbers double show]
 ```
 
 The other reference pages cover [node kinds](flow-nodes.md), [checking](flow-validation.md),
@@ -30,7 +30,7 @@ checks the whole graph, so you can build an unfinished one.
 (get g :name)
 ;=> demo
 (get g :order)
-;=> #()
+;=> []
 (get g :defaults)
 ;=> {:buffer 4}
 ```
@@ -84,7 +84,7 @@ spells `ch/` stages as `flow/`.
 An edge is stored on the node that reads it, in `:in`. `(flow/ref x)` turns an *input reference* into an edge map.
 
 ```lisp
-(define edge (flow/ref '(#(route :urgent) :buffer 10 :slide)))
+(define edge (flow/ref '([route :urgent] :buffer 10 :slide)))
 
 (list (get edge :from) (get edge :port) (get edge :buffer) (get edge :overflow))
 ;=> (route :urgent 10 :slide)

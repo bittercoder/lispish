@@ -29,11 +29,11 @@ takes care of order 3. The prices are in a second frame, and [`f/join`](frames-j
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :order #(1 2 3 4 5 6)
-                          :fruit #("apple" "pear" "apple" "fig" "apple" "pear")
-                          :units #(3 1 nil 5 2 0)))
-(define prices (f/columns :fruit #("apple" "pear" "fig")
-                          :price #(0.50M 0.75M 0.20M)))
+(define orders (f/columns :order [1 2 3 4 5 6]
+                          :fruit ["apple" "pear" "apple" "fig" "apple" "pear"]
+                          :units [3 1 nil 5 2 0]))
+(define prices (f/columns :fruit ["apple" "pear" "fig"]
+                          :price [0.50M 0.75M 0.20M]))
 
 (-> orders
     (f/where (> :units 0))
@@ -48,8 +48,8 @@ rows. Hover over a bar to read its value.
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :fruit #("apple" "pear" "fig" "apple")
-                         :total #(1.50M 0.75M 1.00M 1.00M)))
+(define sales (f/columns :fruit ["apple" "pear" "fig" "apple"]
+                         :total [1.50M 0.75M 1.00M 1.00M]))
 
 (define takings
   (-> sales
@@ -84,8 +84,8 @@ collected into one frame.
 
 ```lisp
 (require lispish.frames :as f)
-(define orders (f/columns :fruit #("apple" "pear" "apple" "fig") :units #(3 1 nil 5)))
-(define prices (f/columns :fruit #("apple" "pear" "fig") :price #(0.50M 0.75M 0.20M)))
+(define orders (f/columns :fruit ["apple" "pear" "apple" "fig"] :units [3 1 nil 5]))
+(define prices (f/columns :fruit ["apple" "pear" "fig"] :price [0.50M 0.75M 0.20M]))
 
 (define out (chan))
 (define priced (f/from-chan out))
@@ -115,8 +115,8 @@ so sending one in a message is [safe and cheap](process-sharing.md).
   (call :totals seen (reply seen seen)))
 
 (define s (spawn shop))
-(tell s (list :sold (f/columns :fruit #("apple" "pear") :units #(3 1))))
-(tell s (list :sold (f/columns :fruit #("apple") :units #(2))))
+(tell s (list :sold (f/columns :fruit ["apple" "pear"] :units [3 1])))
+(tell s (list :sold (f/columns :fruit ["apple"] :units [2])))
 (await (call s :totals))
 ```
 
@@ -127,8 +127,8 @@ run it. [`f/sink`](frames-streaming.md) runs it a batch of rows at a time, and `
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :fruit #("apple" "pear" "apple" "fig") :units #(3 1 nil 5)
-                    :note #("" "gift" "" ""))
+(f/write (f/columns :fruit ["apple" "pear" "apple" "fig"] :units [3 1 nil 5]
+                    :note ["" "gift" "" ""])
          "orders.csv")
 
 (-> (f/scan "orders.csv")

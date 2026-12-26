@@ -59,7 +59,7 @@ public class FlowInspectTests : IDisposable
     [Fact]
     public async Task A_snapshot_has_the_documented_shape()
     {
-        Assert.Equal("(:running gated true #(in m snk) #((in m) (m snk)) true true 3 (:in :out))", await Go("""
+        Assert.Equal("(:running gated true [in m snk] [(in m) (m snk)] true true 3 (:in :out))", await Go("""
             (define fl (flow/start g))
             (define s (flow/inspect fl))
             (close! gate) (close! src)
@@ -113,7 +113,7 @@ public class FlowInspectTests : IDisposable
     public async Task A_stopped_flow_with_a_failed_node_is_not_stuck_and_a_failed_status_always_is()
     {
         Assert.Equal("(false true :failed nil)", await Go("""
-            (define base {:order '#(a) :nodes {'a {:kind :stage :state :failed :last-error {:at 1 :message "x"}}} :edges #()})
+            (define base {:order '[a] :nodes {'a {:kind :stage :state :failed :last-error {:at 1 :message "x"}}} :edges []})
             (define stopped (flow/why-stuck (assoc base :status :stopped)))
             (define failed (flow/why-stuck (assoc (assoc base :status :failed) :nodes {'a {:kind :stage :state :done}})))
             (list (get stopped :stuck?) (get failed :stuck?) (get failed :reason) (get failed :bottleneck))
@@ -219,7 +219,7 @@ public class FlowInspectTests : IDisposable
     [Fact]
     public async Task A_blocked_sink_is_the_bottleneck_of_the_chain_that_waits_for_it()
     {
-        Assert.Equal("(true snk :blocked-sink #(in m snk) true)", await Go("""
+        Assert.Equal("(true snk :blocked-sink [in m snk] true)", await Go("""
             (define fl (flow/start g))
             """ + Jam + """
             (define w (flow/why-stuck fl))
@@ -248,7 +248,7 @@ public class FlowInspectTests : IDisposable
     [Fact]
     public async Task A_busy_stage_that_holds_up_its_producer_is_a_slow_consumer()
     {
-        Assert.Equal("(true m :slow-consumer #(in m) true)", await Go("""
+        Assert.Equal("(true m :slow-consumer [in m] true)", await Go("""
             (define out (chan 100))
             (define g2 (flow slow
               (defaults :buffer 1)
@@ -293,7 +293,7 @@ public class FlowInspectTests : IDisposable
     [Fact]
     public async Task A_flow_that_nothing_feeds_is_starved_at_its_source()
     {
-        Assert.Equal("(true in :starved #(in))", await Go("""
+        Assert.Equal("(true in :starved [in])", await Go("""
             (define fl (flow/start g))
             (await (settle! (lambda () (= :blocked-on-take (node-state fl 'in)))))
             (define w (flow/why-stuck fl))
@@ -316,12 +316,12 @@ public class FlowInspectTests : IDisposable
     [Fact]
     public async Task Why_stuck_is_a_pure_function_of_a_snapshot_and_names_an_unbalanced_merge()
     {
-        Assert.Equal("(true mg :unbalanced-input #(a mg))", await Go("""
+        Assert.Equal("(true mg :unbalanced-input [a mg])", await Go("""
             (define snap
-              {:status :running :order '#(a mg)
-               :nodes {'a {:kind :source :state :blocked-on-put :workers #(0 1)}
-                       'mg {:kind :merge :state :blocked-on-take :workers #(0 1)}}
-               :edges #({:from 'a :port nil :to 'mg :pending-puts 1 :pending-takes 0 :depth 1 :cap 1})})
+              {:status :running :order '[a mg]
+               :nodes {'a {:kind :source :state :blocked-on-put :workers [0 1]}
+                       'mg {:kind :merge :state :blocked-on-take :workers [0 1]}}
+               :edges [{:from 'a :port nil :to 'mg :pending-puts 1 :pending-takes 0 :depth 1 :cap 1}]})
             (define w (flow/why-stuck snap))
             (list (get w :stuck?) (get w :bottleneck) (get w :reason) (get w :chain))
             """));

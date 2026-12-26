@@ -4,8 +4,8 @@ Vectors, maps and sets are Lispish's immutable collections. Together with [lists
 by default. They can be sent between [processes](processes.md) without being copied.
 
 ```lisp
-#(1 2 3)        ; a vector
-;=> #(1 2 3)
+[1 2 3]        ; a vector
+;=> [1 2 3]
 {:name "Ada"}   ; a map
 ;=> {:name "Ada"}
 #{1}            ; a set
@@ -27,14 +27,14 @@ A vector is a fixed run of values that you read by position. Write `[...]` or `#
 
 ```lisp
 [1 (+ 1 1) 3]
-;=> #(1 2 3)
+;=> [1 2 3]
 ```
 
 ```lisp
 (define v (vector 1 (+ 1 1) 3))
 
 v
-;=> #(1 2 3)
+;=> [1 2 3]
 (nth 1 v)
 ;=> 2
 (count v)
@@ -88,7 +88,7 @@ To read a list, vector or string by position, use `nth` or `.ToCharArray`. `get`
 only dictionaries and sets.
 
 ```lisp
-(get #(1 2) 0)
+(get [1 2] 0)
 ;error> get: expected a dictionary
 ```
 
@@ -112,7 +112,7 @@ and `vals` return a map's keys and values, and `hash-map?` and `set?` test the t
 
 ```lisp
 (first {:a 1})
-;=> #(:a 1)
+;=> [:a 1]
 (keys {:a 1})
 ;=> (:a)
 (vals {:a 1})
@@ -151,7 +151,7 @@ on the new value. So the function shouldn't have side effects.
 `atom?` tests for an atom. `immutable?` returns `true` if a value is safe to share because nothing in it can be changed.
 
 ```lisp
-(immutable? {:a #(1 2)})
+(immutable? {:a [1 2]})
 ;=> true
 (immutable? (list 1 (mutable-set 2)))
 ;=> false

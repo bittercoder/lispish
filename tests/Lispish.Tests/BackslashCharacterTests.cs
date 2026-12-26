@@ -23,6 +23,38 @@ public class BackslashCharacterTests
     public void ABackslashReadsTheCharacterThatHashBackslashDoes(string text) =>
         Assert.Equal(Parser.Parse("#" + text), Parser.Parse(text));
 
+    [Theory]
+    [InlineData("a", @"\a")]
+    [InlineData("(", @"\(")]
+    [InlineData("[", @"\[")]
+    [InlineData("\\", @"\\")]
+    [InlineData(";", @"\;")]
+    [InlineData("😀", @"\😀")]
+    [InlineData(" ", @"\space")]
+    [InlineData("\n", @"\newline")]
+    [InlineData("\t", @"\tab")]
+    [InlineData("\r", @"\return")]
+    [InlineData("\0", @"\nul")]
+    [InlineData("\u001b", @"\x1b")]
+    [InlineData("\u00a0", @"\xa0")]
+    public void ACharacterIsWrittenWithABackslash(string value, string written)
+    {
+        var character = new CharacterValue(System.Text.Rune.GetRuneAt(value, 0));
+
+        Assert.Equal(written, character.ToSyntax());
+        Assert.Equal(character, Parser.Parse(written));
+    }
+
+    [Fact]
+    public void EveryPunctuationCharacterReadsBackFromWhatIsWritten()
+    {
+        for (var c = '!'; c <= '~'; c++)
+        {
+            var written = new List([new CharacterValue(new System.Text.Rune(c)), new Symbol("x")]);
+            Assert.Equal(written, Parser.Parse(written.ToSyntax()));
+        }
+    }
+
     [Fact]
     public void ACharacterEndsAtADelimiter() => Assert.Equal(Parser.Parse("#(#\\a #\\space)"), Parser.Parse(@"[\a \space]"));
 

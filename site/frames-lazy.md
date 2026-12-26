@@ -5,7 +5,7 @@ it reads anything, so it reads only what the steps use. `f/scan` starts a plan f
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :product #("apple" "pear" "fig") :units #(3 0 5) :price #(0.50 0.75 1.50))
+(f/write (f/columns :product ["apple" "pear" "fig"] :units [3 0 5] :price [0.50 0.75 1.50])
          "sales.csv")
 
 (-> (f/scan "sales.csv")
@@ -28,7 +28,7 @@ Each `f/collect` reads the file again.
 
 ```lisp
 (require lispish.frames :as f)
-(define plan (f/lazy (f/columns :units #(3 0 5))))
+(define plan (f/lazy (f/columns :units [3 0 5])))
 
 (f/column plan :units)
 ;error> f/column: expected a frame, but was given a lazy plan
@@ -41,7 +41,7 @@ Each `f/collect` reads the file again.
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :product #("pear" "apple") :units #(0 3) :price #(0.75 0.50)) "sales.csv")
+(f/write (f/columns :product ["pear" "apple"] :units [0 3] :price [0.75 0.50]) "sales.csv")
 
 (define plan
   (-> (f/scan "sales.csv" :types {:units :int})
@@ -73,7 +73,7 @@ for them.
 
 ```lisp
 (require lispish.frames :as f)
-(f/write (f/columns :units #(3 0 5)) "sales.csv")
+(f/write (f/columns :units [3 0 5]) "sales.csv")
 
 (f/where (f/scan "sales.csv") (> :unit 0))
 ;error> f/where: there is no column :unit; the columns are :units. To mean the keyword itself, write (lit :unit)
@@ -89,11 +89,11 @@ A variable in an expression is read when you write the step. Changing it later d
 ```lisp
 (require lispish.frames :as f)
 (define least 4)
-(define plan (f/where (f/lazy (f/columns :units #(3 8 5))) (> :units least)))
+(define plan (f/where (f/lazy (f/columns :units [3 8 5])) (> :units least)))
 
 (define least 100)
 (f/column (f/collect plan) :units)
-;=> #(8 5)
+;=> [8 5]
 ```
 
 A function that's called for each row runs when the plan is collected. It runs for the same rows as it would without a

@@ -17,7 +17,7 @@ public sealed partial class AdapterTests
         (define fl (flow/start g :name "chain"))
         (define status (await (flow/wait fl)))
         (close! out)
-        (define result (await (ch/into #() out)))
+        (define result (await (ch/into [] out)))
         """;
 
     private const int DblLine = 4, Inc1Line = 6;
@@ -96,7 +96,7 @@ public sealed partial class AdapterTests
         Assert.Equal("3", StopItem("breakpoint"));
         _client.Request("continue");
         _client.Event("terminated");
-        Assert.Equal("#(3 5 7)", Eval("result"));
+        Assert.Equal("[3 5 7]", Eval("result"));
         Assert.Equal(":completed", Eval("status"));
     }
 
@@ -165,7 +165,7 @@ public sealed partial class AdapterTests
         Assert.Equal("6", StopItem("function breakpoint"));
         _client.Request("continue");
         _client.Event("terminated");
-        Assert.Equal("#(3 5 7)", Eval("result"));
+        Assert.Equal("[3 5 7]", Eval("result"));
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed partial class AdapterTests
         Assert.StartsWith(said, stopped["description"]!.GetValue<string>());
         _client.Request("continue");
         _client.Event("terminated"); // and not stopped again for the other two items
-        Assert.Equal("#(3 5 7)", Eval("result"));
+        Assert.Equal("[3 5 7]", Eval("result"));
     }
 
     [Theory]

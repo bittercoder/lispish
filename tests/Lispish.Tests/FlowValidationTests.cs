@@ -16,11 +16,11 @@ public class FlowValidationTests
 (define triage
   (mk 'triage
       (list (list 'tickets (flow/source (list 1 2)) '())
-            (list 'route (flow/split inc :ports #(:urgent :normal :spam)) '(tickets))
-            (list 'enrich (flow/map inc :parallel 4) '(#(route :normal)))
-            (list 'all (flow/merge) '(#(route :urgent) (enrich :buffer 10 :slide)))
+            (list 'route (flow/split inc :ports [:urgent :normal :spam]) '(tickets))
+            (list 'enrich (flow/map inc :parallel 4) '([route :normal]))
+            (list 'all (flow/merge) '([route :urgent] (enrich :buffer 10 :slide)))
             (list 'store (flow/sink inc) '(all))
-            (list 'drop-spam (flow/each inc) '(#(route :spam))))))
+            (list 'drop-spam (flow/each inc) '([route :spam])))))
 ";
 
     private static string Eval(string source)
@@ -58,7 +58,7 @@ public class FlowValidationTests
 
     [Fact]
     public void OtherKindsHaveNoOp() =>
-        Assert.Equal("true", Eval("(= (flow/split inc :ports #(:a)) {:kind :split :fn inc :ports #(:a) :opts {}})"));
+        Assert.Equal("true", Eval("(= (flow/split inc :ports [:a]) {:kind :split :fn inc :ports [:a] :opts {}})"));
 
     [Fact]
     public void ASubflowHoldsItsGraph() =>
@@ -79,7 +79,7 @@ public class FlowValidationTests
     // ---- valid graphs
 
     [Fact]
-    public void TheTriageFlowIsValid() => Assert.Equal("#()", Eval("(flow/validate triage)"));
+    public void TheTriageFlowIsValid() => Assert.Equal("[]", Eval("(flow/validate triage)"));
 
     [Fact]
     public void CheckGivesBackAValidGraph() => Assert.Equal("triage", Eval("(get (flow/check triage) :name)"));
@@ -104,7 +104,7 @@ public class FlowValidationTests
     [Fact]
     public void ASplitPortThatIsNotOfferedSaysWhichAre()
     {
-        var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'route (flow/split inc :ports #(:urgent :normal :spam)) '(src)) (list 'out (flow/sink inc) '(#(route :urgnt)))))";
+        var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'route (flow/split inc :ports [:urgent :normal :spam]) '(src)) (list 'out (flow/sink inc) '([route :urgnt]))))";
         Assert.Contains(":port-not-offered", Eval($"(codes {g})"));
         Assert.Contains("split route offers :urgent :normal :spam", Eval($"(messages {g})"));
     }
@@ -112,14 +112,14 @@ public class FlowValidationTests
     [Fact]
     public void ReadingASplitWithNoPortIsRefused()
     {
-        var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'route (flow/split inc :ports #(:a :b)) '(src)) (list 'out (flow/sink inc) '(route))))";
+        var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'route (flow/split inc :ports [:a :b]) '(src)) (list 'out (flow/sink inc) '(route))))";
         Assert.Contains(":port-not-offered", Eval($"(codes {g})"));
     }
 
     [Fact]
     public void ReadingAPortOfAStageIsRefused()
     {
-        var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'out (flow/sink inc) '(#(src :x)))))";
+        var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'out (flow/sink inc) '([src :x]))))";
         Assert.Equal("(:port-not-offered)", Eval($"(codes {g})"));
         Assert.Contains("source src offers no ports", Eval($"(messages {g})"));
     }
@@ -172,7 +172,7 @@ public class FlowValidationTests
     [Fact]
     public void AnUnreadSplitPortIsNamed()
     {
-        var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'route (flow/split inc :ports #(:a :b)) '(src)) (list 'out (flow/sink inc) '(#(route :a)))))";
+        var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'route (flow/split inc :ports [:a :b]) '(src)) (list 'out (flow/sink inc) '([route :a]))))";
         Assert.Equal("(:unread-output)", Eval($"(codes {g})"));
         Assert.Contains("output :b is not read", Eval($"(messages {g})"));
     }
@@ -189,7 +189,7 @@ public class FlowValidationTests
     public void AMultMayHaveManyTaps()
     {
         var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm (flow/mult) '(src)) (list 'a (flow/sink inc) '(m)) (list 'b (flow/sink inc) '(m))))";
-        Assert.Equal("#()", Eval($"(flow/validate {g})"));
+        Assert.Equal("[]", Eval($"(flow/validate {g})"));
     }
 
     [Theory]
@@ -206,11 +206,11 @@ public class FlowValidationTests
     [InlineData("(flow/map inc :drop-if 3)", ":drop-if")]
     [InlineData("(flow/batch 0)", ":size")]
     [InlineData("(flow/split inc)", ":ports")]
-    [InlineData("(flow/split inc :ports #())", ":ports")]
-    [InlineData("(flow/split inc :ports #(\"a\"))", ":ports")]
+    [InlineData("(flow/split inc :ports [])", ":ports")]
+    [InlineData("(flow/split inc :ports [\"a\"])", ":ports")]
     public void ABadOptionNamesTheOptionAndTheNode(string descriptor, string option)
     {
-        var g = $"(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm {descriptor} '(src)) (list 'out (flow/sink inc) '(#(m :a)))))";
+        var g = $"(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm {descriptor} '(src)) (list 'out (flow/sink inc) '([m :a]))))";
         var m = Eval($"(messages {g})");
         Assert.Contains(":bad-option", Eval($"(codes {g})"));
         Assert.Contains(option, m);
@@ -219,11 +219,11 @@ public class FlowValidationTests
 
     [Fact]
     public void AValidBackoffIsAcceptedInEitherForm() =>
-        Assert.Equal("#()", Eval("(flow/validate (mk 'g (list (list 's (flow/source (list 1)) '()) (list 'm (flow/map inc :retry 2 :backoff {:initial 100 :factor 2 :max 5000}) '(s)) (list 'o (flow/sink inc :retry 1 :backoff 50) '(m)))))"));
+        Assert.Equal("[]", Eval("(flow/validate (mk 'g (list (list 's (flow/source (list 1)) '()) (list 'm (flow/map inc :retry 2 :backoff {:initial 100 :factor 2 :max 5000}) '(s)) (list 'o (flow/sink inc :retry 1 :backoff 50) '(m)))))"));
 
     [Fact]
     public void ABatchWithASizeAndATimeoutIsValid() =>
-        Assert.Equal("#()", Eval("(flow/validate (mk 'g (list (list 's (flow/source (list 1)) '()) (list 'b (flow/batch 10 :timeout 50) '(s)) (list 'o (flow/sink inc) '(b)))))"));
+        Assert.Equal("[]", Eval("(flow/validate (mk 'g (list (list 's (flow/source (list 1)) '()) (list 'b (flow/batch 10 :timeout 50) '(s)) (list 'o (flow/sink inc) '(b)))))"));
 
     [Fact]
     public void ABatchSizeThatIsNotAWholeNumberSaysSoRatherThanThatTheOptionIsNotValid()
@@ -236,7 +236,7 @@ public class FlowValidationTests
     [Fact]
     public void ASplitOfOnePortIsReadByNamingIt()
     {
-        var g = "(mk 'g (list (list 's (flow/source (list 1)) '()) (list 'p (flow/split inc :ports #(:a)) '(s)) (list 'o (flow/sink inc) '(p))))";
+        var g = "(mk 'g (list (list 's (flow/source (list 1)) '()) (list 'p (flow/split inc :ports [:a]) '(s)) (list 'o (flow/sink inc) '(p))))";
         Assert.Equal("(:unread-output :port-not-offered)", Eval($"(codes {g})"));
     }
 
@@ -271,7 +271,7 @@ public class FlowValidationTests
         var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm (flow/map inc :on-error :dead-letter) '(src)) (list 'out (flow/sink inc) '(m))))";
         Assert.Equal("(:dead-letter-no-destination)", Eval($"(codes {g})"));
         Assert.Contains(":dead-letter", Eval($"(messages {g})"));
-        Assert.Equal("#()", Eval("(flow/validate (mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm (flow/map inc :on-error :dead-letter) '(src)) (list 'out (flow/sink inc) '(m))) :defaults {:dead-letter 'out}))"));
+        Assert.Equal("[]", Eval("(flow/validate (mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm (flow/map inc :on-error :dead-letter) '(src)) (list 'out (flow/sink inc) '(m))) :defaults {:dead-letter 'out}))"));
     }
 
     [Fact]
@@ -301,19 +301,19 @@ public class FlowValidationTests
 ";
 
     [Fact]
-    public void AnOpenGraphIsValidAlone() => Assert.Equal("#()", Eval(Enrichment + "(flow/validate enrichment)"));
+    public void AnOpenGraphIsValidAlone() => Assert.Equal("[]", Eval(Enrichment + "(flow/validate enrichment)"));
 
     [Fact]
     public void ASubflowWithOneInputAndOutputNeedsNoPorts() =>
-        Assert.Equal("#()", Eval(Enrichment + "(flow/validate (outer '(src) '(sub)))"));
+        Assert.Equal("[]", Eval(Enrichment + "(flow/validate (outer '(src) '(sub)))"));
 
     [Fact]
     public void ASubflowOutputMayBeNamed() =>
-        Assert.Equal("#()", Eval(Enrichment + "(flow/validate (outer '((src :into :in)) '(#(sub :out))))"));
+        Assert.Equal("[]", Eval(Enrichment + "(flow/validate (outer '((src :into :in)) '([sub :out])))"));
 
     [Fact]
     public void ASubflowOutputThatIsNotDeclaredIsNotOffered() =>
-        Assert.Contains("subflow sub offers :out", Eval(Enrichment + "(messages (outer '(src) '(#(sub :nope))))"));
+        Assert.Contains("subflow sub offers :out", Eval(Enrichment + "(messages (outer '(src) '([sub :nope])))"));
 
     [Fact]
     public void ASubflowInputPortThatIsNotDeclaredIsReported() =>
@@ -352,7 +352,7 @@ public class FlowValidationTests
 
     [Fact]
     public void ADeclaredPubTopicThatIsNeverReadIsAWarning() =>
-        Assert.Equal("(:topic-not-read)", Eval("(codes (mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'p (flow/pub inc :ports #(:a :b)) '(src)) (list 'out (flow/sink inc) '(#(p :a))))))"));
+        Assert.Equal("(:topic-not-read)", Eval("(codes (mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'p (flow/pub inc :ports [:a :b]) '(src)) (list 'out (flow/sink inc) '([p :a])))))"));
 
     [Fact]
     public void CheckThrowsFlowInvalidListingEveryProblemOnALine()
@@ -382,5 +382,5 @@ public class FlowValidationTests
 
     [Fact]
     public void AnOrderThatDoesNotMatchTheNodesIsReported() =>
-        Assert.Contains(":bad-order", Eval("(codes (assoc (mk 'g (list (list 'a (flow/source (list 1)) '()) (list 'o (flow/sink inc) '(a)))) :order #('a)))"));
+        Assert.Contains(":bad-order", Eval("(codes (assoc (mk 'g (list (list 'a (flow/source (list 1)) '()) (list 'o (flow/sink inc) '(a)))) :order ['a]))"));
 }

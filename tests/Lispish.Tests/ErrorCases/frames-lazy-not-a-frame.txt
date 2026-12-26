@@ -4,8 +4,8 @@ error: Expected a frame
 2 │ (f/lazy #({:fruit "apple"}))
   │         ^^^^^^^^^^^^^^^^^^^ this is a Vector
 
-f/lazy: expected a frame, but was given #({:fruit "apple"})
+f/lazy: expected a frame, but was given [{:fruit "apple"}]
 
 Make a frame of it with f/from:
 
-    (f/lazy (f/from #({:fruit "apple"})))
+    (f/lazy (f/from [{:fruit "apple"}]))

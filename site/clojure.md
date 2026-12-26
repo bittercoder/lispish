@@ -23,7 +23,7 @@ A vector is written `#(1 2 3)`. That isn't an anonymous function, as it is in Cl
 ```compare clojure
 [1 2 3]
 ---
-#(1 2 3)
+[1 2 3]
 ===
 #(* % 2)
 ---

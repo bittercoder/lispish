@@ -55,10 +55,10 @@ items evaluated.
 The items of a vector, map or set are evaluated unless you quote it.
 
 ```lisp
-#(1 (+ 1 1))
-;=> #(1 2)
-'#(1 (+ 1 1))
-;=> #(1 (+ 1 1))
+[1 (+ 1 1)]
+;=> [1 2]
+'[1 (+ 1 1)]
+;=> [1 (+ 1 1)]
 '{:total (+ 1 2)}
 ;=> {:total (+ 1 2)}
 ```

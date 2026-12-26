@@ -50,7 +50,7 @@ The modules that ship with Lispish have names that start `lispish.`. There are t
 
 ```lisp
 (require lispish.frames :as f)
-(f/frame? (f/columns :n #(1 2)))
+(f/frame? (f/columns :n [1 2]))
 ;=> true
 ```
 

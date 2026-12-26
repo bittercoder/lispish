@@ -17,6 +17,10 @@
 
 ### Changed
 
+- Vectors print as `[1 2 3]` and characters as `\a`, everywhere a value is shown, including in Common Lisp files.
+- Errors, hints, signatures, the library's definitions and what `macroexpand` shows of it are written with the new
+  forms. A macro whose shape is written with vectors says that an argument is not a vector, rather than not a list.
+- `lispish new` makes projects written with `def`, `defn` and vectors.
 - `lispish` and `lispish-web` are compiled ahead of time, in the tools and in the container images, so they start
   faster: running a file takes about 40% less time, and a new web project answers its first request in about half. Each
   tool now has a package for each platform, such as `lispish.linux-x64`, and `lispish.any` for the rest. You install

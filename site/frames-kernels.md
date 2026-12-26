@@ -5,7 +5,7 @@ adds 1 to the whole of `units`, then multiplies that column by the whole of `pri
 
 ```lisp
 (require lispish.frames :as f)
-(define sales (f/columns :units #(3 8) :price #(0.5 2.0)))
+(define sales (f/columns :units [3 8] :price [0.5 2.0]))
 
 (f/with sales :total (* (+ :units 1) :price))
 ```
@@ -31,13 +31,13 @@ includes the functions in the table on other values too, such as `quot` of decim
 
 ```lisp
 (require lispish.frames :as f)
-(define t (f/columns :n #(1 2)))
+(define t (f/columns :n [1 2]))
 (define (next n) (+ n 1))
 
 (f/column (f/with t :x (inc :n)) :x)    ; one loop over the array
-;=> #(2 3)
+;=> [2 3]
 (f/column (f/with t :x (next :n)) :x)   ; a call for each row
-;=> #(2 3)
+;=> [2 3]
 ```
 
 If your program redefines one of these functions, Lispish calls your definition for each row. Redefining `+` doesn't
@@ -54,8 +54,8 @@ fit 64 bits, the kernel gives up and the step is done again row by row. The colu
 ```lisp
 (require lispish.frames :as f)
 
-(f/column (f/with (f/columns :n #(9223372036854775807)) :x (+ :n 1)) :x)
-;=> #(9223372036854775808N)
+(f/column (f/with (f/columns :n [9223372036854775807]) :x (+ :n 1)) :x)
+;=> [9223372036854775808N]
 ```
 
 ## Several values at a time

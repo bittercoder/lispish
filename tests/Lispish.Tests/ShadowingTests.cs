@@ -110,10 +110,10 @@ public class ShadowingTests
 
     // A column expression reads the head of a list as running code does.
     [Theory]
-    [InlineData("(define (new x) (* x 10))", "(new :a)", "#(10 20)")]
-    [InlineData("(define (cast a b) (+ a b))", "(cast :a :a)", "#(2 4)")]
-    [InlineData("(define (let a) (- a 1))", "(let :a)", "#(0 1)")]
-    [InlineData("(define (and a b) b)", "(lisp/and (> :a 1) true)", "#(false true)")]
+    [InlineData("(define (new x) (* x 10))", "(new :a)", "[10 20]")]
+    [InlineData("(define (cast a b) (+ a b))", "(cast :a :a)", "[2 4]")]
+    [InlineData("(define (let a) (- a 1))", "(let :a)", "[0 1]")]
+    [InlineData("(define (and a b) b)", "(lisp/and (> :a 1) true)", "[false true]")]
     public void AColumnExpressionCallsTheProgramsOwn(string define, string expression, string expected) =>
         Assert.Equal(expected, Eval($"""
             (require lispish.frames :as f)
@@ -164,10 +164,10 @@ public class ShadowingTests
     }
 
     [Theory]
-    [InlineData("(define (col x) (* x 10))", "(col :a)", "#(10 20)")]
-    [InlineData("(define (lit x) (* x 10))", "(lit :a)", "#(10 20)")]
-    [InlineData("(define (desc x) (* x 10))", "(desc :a)", "#(10 20)")]
-    [InlineData("", "(+ (lisp/lit 1) (lisp/col \"a\"))", "#(2 3)")]
+    [InlineData("(define (col x) (* x 10))", "(col :a)", "[10 20]")]
+    [InlineData("(define (lit x) (* x 10))", "(lit :a)", "[10 20]")]
+    [InlineData("(define (desc x) (* x 10))", "(desc :a)", "[10 20]")]
+    [InlineData("", "(+ (lisp/lit 1) (lisp/col \"a\"))", "[2 3]")]
     public void AColumnWordIsTheProgramsOwnWhereItDefinesOne(string define, string expression, string expected) =>
         Assert.Equal(expected, Eval($"""
             (require lispish.frames :as f)
@@ -200,7 +200,7 @@ public class ShadowingTests
         var source = $"""
             (require lispish.frames :as f)
             {define}
-            (f/agg (f/group-by (f/rows #(:a) #(#(1) #(1) #(2))) {key}) :n (count))
+            (f/agg (f/group-by (f/rows [:a] [[1] [1] [2]]) {key}) :n (count))
             """;
         if (column) Assert.Contains("2 rows", Eval(source));
         else Assert.Contains("needs a name", Assert.Throws<EvalException>(() => Eval(source)).Message);

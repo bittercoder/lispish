@@ -23,11 +23,11 @@ public class FlowGraphTests
 
     [Theory]
     [InlineData("'a", "{:from 'a :port nil :into nil :buffer nil :overflow nil}")]
-    [InlineData("'#(a :urgent)", "{:from 'a :port :urgent :into nil :buffer nil :overflow nil}")]
+    [InlineData("'[a :urgent]", "{:from 'a :port :urgent :into nil :buffer nil :overflow nil}")]
     [InlineData("'(a :buffer 10)", "{:from 'a :port nil :into nil :buffer 10 :overflow nil}")]
     [InlineData("'(a :buffer 10 :slide)", "{:from 'a :port nil :into nil :buffer 10 :overflow :slide}")]
     [InlineData("'(a :buffer 0 :block)", "{:from 'a :port nil :into nil :buffer 0 :overflow :block}")]
-    [InlineData("'(#(a :urgent) :buffer 5 :drop)", "{:from 'a :port :urgent :into nil :buffer 5 :overflow :drop}")]
+    [InlineData("'([a :urgent] :buffer 5 :drop)", "{:from 'a :port :urgent :into nil :buffer 5 :overflow :drop}")]
     [InlineData("'(a :into :left)", "{:from 'a :port nil :into :left :buffer nil :overflow nil}")]
     [InlineData("'(a :buffer 2 :into :left)", "{:from 'a :port nil :into :left :buffer 2 :overflow nil}")]
     public void AnInputReferenceBecomesAnEdgeMap(string written, string expected) =>
@@ -50,8 +50,8 @@ public class FlowGraphTests
     [InlineData("(flow/ref '(a :colour 2))", "colour")]
     [InlineData("(flow/ref '(a :buffer))", "buffer")]
     [InlineData("(flow/ref 42)", "42")]
-    [InlineData("(flow/ref '#(a))", "port")]
-    [InlineData("(flow/ref '#(a \"x\"))", "port")]
+    [InlineData("(flow/ref '[a])", "port")]
+    [InlineData("(flow/ref '[a \"x\"])", "port")]
     public void AMalformedReferenceIsRefused(string source, string word) =>
         Assert.Contains(word, Fail(source));
 
@@ -59,7 +59,7 @@ public class FlowGraphTests
 
     [Fact]
     public void ANodeTakesItsInputsFromReferences() =>
-        Assert.Equal("(a b)", Eval("(map (lambda (e) (get e :from)) (get (flow/node (flow/map inc) '(a #(b :x))) :in))"));
+        Assert.Equal("(a b)", Eval("(map (lambda (e) (get e :from)) (get (flow/node (flow/map inc) '(a [b :x])) :in))"));
 
     [Fact]
     public void ANodeKeepsTheKindAndTheOp() =>
@@ -81,7 +81,7 @@ public class FlowGraphTests
 
     [Fact]
     public void AnEmptyGraphHasEveryKey() =>
-        Assert.Equal("(orders #() {} {} #() {} {})",
+        Assert.Equal("(orders [] {} {} [] {} {})",
             Eval("(let (g (flow/graph 'orders)) (list (get g :name) (get g :order) (get g :nodes) (get g :defaults) (get g :policies) (get g :inputs) (get g :outputs)))"));
 
     [Fact]
@@ -90,7 +90,7 @@ public class FlowGraphTests
 
     [Fact]
     public void NodesAreAppendedInOrder() =>
-        Assert.Equal("#(src m)", Eval(@"
+        Assert.Equal("[src m]", Eval(@"
 (let (g (flow/graph 'g)
       g (flow/append-node g 'src (flow/node (flow/source (list 1 2)) '()))
       g (flow/append-node g 'm (flow/node (flow/map inc) '(src))))
@@ -98,7 +98,7 @@ public class FlowGraphTests
 
     [Fact]
     public void AppendingDoesNotChangeTheGraphItWasGiven() =>
-        Assert.Equal("#()", Eval(@"
+        Assert.Equal("[]", Eval(@"
 (let (g (flow/graph 'g))
   (flow/append-node g 'src (flow/node (flow/source (list 1 2)) '()))
   (get g :order))"));

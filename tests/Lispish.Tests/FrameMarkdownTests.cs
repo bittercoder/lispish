@@ -47,19 +47,19 @@ public class FrameMarkdownTests
     public void TheFirstTableIsReadAndCodeIsSkipped()
     {
         Assert.Equal("#<frame 2 rows :name :price>", Eval(Parse(Two)));
-        Assert.Equal("#(0.5 nil)", Column(Two, "price"));
+        Assert.Equal("[0.5 nil]", Column(Two, "price"));
     }
 
     [Fact]
-    public void AnotherTableIsChosenByItsNumber() => Assert.Equal("#(2)", Column(Two, "b", ":table 1"));
+    public void AnotherTableIsChosenByItsNumber() => Assert.Equal("[2]", Column(Two, "b", ":table 1"));
 
     [Fact]
     public void EscapesAndBreaksAreRead() =>
-        Assert.Equal("#(\"a|b\" \"c\\nd\" \"<br>\" \"e\\\\f\" \"**g**\")",
+        Assert.Equal("[\"a|b\" \"c\\nd\" \"<br>\" \"e\\\\f\" \"**g**\"]",
             Column("| x |\n|---|\n| a\\|b |\n| c<br/>d |\n| \\<br> |\n| e\\\\f |\n| **g** |", "x"));
 
     [Fact]
-    public void ShortRowsAreMissingCells() => Assert.Equal("#(nil 4)", Column("|a|b|\n|-|-|\n|1|\n|3|4|", "b"));
+    public void ShortRowsAreMissingCells() => Assert.Equal("[nil 4]", Column("|a|b|\n|-|-|\n|1|\n|3|4|", "b"));
 
     [Theory]
     [InlineData("no table", "", "f/parse-markdown: there is no table")]
@@ -73,11 +73,11 @@ public class FrameMarkdownTests
     [Fact]
     public void ToMarkdownRulesNumbersToTheRightAndEscapes() =>
         Assert.Equal("| name | n |\n| --- | ---: |\n| a\\|b<br>\\<c> | 1 |\n|  |  |\n",
-            ((StringValue)Run("""(f/to-markdown (f/columns :name #("a|b\n<c>" nil) :n #(1 nil)))""")).Value);
+            ((StringValue)Run("""(f/to-markdown (f/columns :name ["a|b\n<c>" nil] :n [1 nil]))""")).Value);
 
     [Theory]
-    [InlineData("(f/columns :i #(1 nil -3) :d #(1.0 0.1 nil) :s #(\"007\" \"a|b\\\\c\\nd <br> \\\\| e\" nil) :b #(true false nil))")]
-    [InlineData("(f/columns :only #(nil \"a\" nil) \"two words\" #(1 2 3))")]
+    [InlineData("(f/columns :i [1 nil -3] :d [1.0 0.1 nil] :s [\"007\" \"a|b\\\\c\\nd <br> \\\\| e\" nil] :b [true false nil])")]
+    [InlineData("(f/columns :only [nil \"a\" nil] \"two words\" [1 2 3])")]
     public void AFrameComesBackFromItsMarkdown(string frame)
     {
         var source = $"(define one {frame})\n(define two (f/parse-markdown (f/to-markdown one)))\n";
@@ -90,7 +90,7 @@ public class FrameMarkdownTests
     {
         using var evaluator = new Evaluator();
         evaluator.EvalAll(Require);
-        evaluator.EvalAll("(define pipes (new System.String #\\| 1000000))");
-        evaluator.EvalAll("(f/parse-markdown (str pipes \"\\n\" \"|-|\\n\" \"|a|\\n|-|\\n\" (new System.String #\\\\ 1000000)))");
+        evaluator.EvalAll("(define pipes (new System.String \\| 1000000))");
+        evaluator.EvalAll("(f/parse-markdown (str pipes \"\\n\" \"|-|\\n\" \"|a|\\n|-|\\n\" (new System.String \\\\ 1000000)))");
     }, TestContext.Current.CancellationToken);
 }

@@ -84,7 +84,6 @@ str-index: next-step: audit D/F: says what is wrong, not what to do now
 str-index: title: audit D: the whole message is the title, not a short kind
 type-names-bigdouble: label: audit D: nothing is written under the caret
 type-names-bigdouble: next-step: audit D/F: says what is wrong, not what to do now
-type-names-bigdouble: title: audit D: the whole message is the title, not a short kind
 type-reduce: label: audit D: nothing is written under the caret
 unbound-in-function: next-step: audit D/F: says what is wrong, not what to do now
 union-wrong-value: label: audit D: nothing is written under the caret

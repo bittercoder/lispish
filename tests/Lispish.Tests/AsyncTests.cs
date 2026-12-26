@@ -92,8 +92,8 @@ public partial class AsyncTests
 
     [Fact]
     public async Task ValuesKeepTheirTypeFromOneAsyncFunctionToAnother() =>
-        Assert.Equal("(1/2 :k (1) #\\a)", await Eval(
-            "(define-async (g x) x) (define-async (f) (list (await (g 1/2)) (await (g :k)) (await (g '(1))) (await (g #\\a)))) (f)"));
+        Assert.Equal("(1/2 :k (1) \\a)", await Eval(
+            "(define-async (g x) x) (define-async (f) (list (await (g 1/2)) (await (g :k)) (await (g '(1))) (await (g \\a)))) (f)"));
 
     [Fact]
     public async Task AsyncLambda_IsAFunction() =>

@@ -4,8 +4,8 @@ error: Expected a sequence
 2 │ (f/from {:a #(1 2)})
   │         ^^^^^^^^^^^ this is a map
 
-f/from: expected a sequence of rows, but was given a map {:a #(1 2)}
+f/from: expected a sequence of rows, but was given a map {:a [1 2]}
 
 For a column for each key, write:
 
-    (f/columns :a #(1 2))
+    (f/columns :a [1 2])

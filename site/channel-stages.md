@@ -4,10 +4,10 @@ The `ch/` functions build a pipeline out of [channels](channels.md): map, filter
 *stage*, which starts working as soon as you call it.
 
 ```lisp
-(await (ch/into #() (->> (to-chan (range 1 10))
-                         (ch/filter odd?)
-                         (ch/map (lambda (x) (* x x))))))
-;=> #(1 9 25 49 81)
+(await (ch/into [] (->> (to-chan (range 1 10))
+                        (ch/filter odd?)
+                        (ch/map (lambda (x) (* x x))))))
+;=> [1 9 25 49 81]
 ```
 
 The channel a stage reads is its last argument, so a `->>` chain reads in the order the data flows. Options are keyword
@@ -40,8 +40,8 @@ These stages return channels. A function you give one can return a task, as an `
 that long after the batch's first item arrived.
 
 ```lisp
-(await (ch/into #() (ch/batch 3 (to-chan (range 1 8)))))
-;=> #(#(1 2 3) #(4 5 6) #(7))
+(await (ch/into [] (ch/batch 3 (to-chan (range 1 8)))))
+;=> [[1 2 3] [4 5 6] [7]]
 ```
 
 ### Merging and splitting
@@ -51,12 +51,12 @@ for each item. A name that isn't in `:ports` fails the stage.
 
 ```lisp
 (define ports (ch/split (lambda (x) (if (even? x) :even :odd))
-                        :ports #(:even :odd) :buffer 8
+                        :ports [:even :odd] :buffer 8
                         (to-chan (range 1 7))))
 
-(list (await (ch/into #() (get ports :even)))
-      (await (ch/into #() (get ports :odd))))
-;=> (#(2 4 6) #(1 3 5))
+(list (await (ch/into [] (get ports :even)))
+      (await (ch/into [] (get ports :odd))))
+;=> ([2 4 6] [1 3 5])
 ```
 
 A port that nothing reads holds back the other ports once its buffer is full. If you close a port, the split drops its
@@ -65,13 +65,13 @@ items and carries on. [`chan-info`](channels.md#looking-inside) counts them in t
 ```lisp
 (define numbers (chan))
 (define ports (ch/split (lambda (x) (if (even? x) :even :odd))
-                        :ports #(:even :odd) :buffer 8 numbers))
+                        :ports [:even :odd] :buffer 8 numbers))
 (close! (get ports :even))
 (onto-chan! numbers (range 1 7))
 
-(list (await (ch/into #() (get ports :odd)))
+(list (await (ch/into [] (get ports :odd)))
       (get (chan-info (get ports :even)) :dropped))
-;=> (#(1 3 5) 3)
+;=> ([1 3 5] 3)
 ```
 
 ## Finishing a pipeline
@@ -113,11 +113,11 @@ With `:parallel 4`, four workers call the function at once. The results still co
 holds back the ones after it.
 
 ```lisp
-(await (ch/into #() (ch/map (async-lambda (x)
-                              (when (= x 1) (<! (timeout 30)))
-                              x)
-                            :parallel 3 (to-chan '(1 2 3)))))
-;=> #(1 2 3)
+(await (ch/into [] (ch/map (async-lambda (x)
+                             (when (= x 1) (<! (timeout 30)))
+                             x)
+                           :parallel 3 (to-chan '(1 2 3)))))
+;=> [1 2 3]
 ```
 
 With `:ordered false`, each result is emitted as soon as it's ready.

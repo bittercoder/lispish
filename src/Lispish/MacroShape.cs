@@ -125,7 +125,7 @@ internal static class MacroShape
         var descriptor = new Evaluator.SpecialForm(signature, doc ?? "")
         {
             Parts = parts,
-            Example = example is null ? null : SuggestedCode.Of(example[1]),
+            Example = example is null ? null : example[1].ToSyntax(),
             FromMacro = true,
             DeclaredName = name
         };

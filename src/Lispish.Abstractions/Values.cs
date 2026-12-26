@@ -132,14 +132,14 @@ public sealed record CharacterValue(Rune Value) : AtomBase
 
     public override string ToSyntax() => Value.Value switch
     {
-        ' ' => @"#\space",
-        '\n' => @"#\newline",
-        '\t' => @"#\tab",
-        '\r' => @"#\return",
-        '\0' => @"#\nul",
+        ' ' => @"\space",
+        '\n' => @"\newline",
+        '\t' => @"\tab",
+        '\r' => @"\return",
+        '\0' => @"\nul",
         _ when Rune.IsControl(Value) || Rune.IsWhiteSpace(Value) =>
-            @"#\x" + Value.Value.ToString("x", CultureInfo.InvariantCulture),
-        _ => @"#\" + Value
+            @"\x" + Value.Value.ToString("x", CultureInfo.InvariantCulture),
+        _ => @"\" + Value
     };
 }
 

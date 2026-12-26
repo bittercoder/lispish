@@ -7,8 +7,8 @@ every row, such as orders or test results. Frames are in `lispish.frames`, a
 ```lisp
 (require lispish.frames :as f)
 
-(f/columns :name #("Ada" "Grace" "Alan")
-           :born #(1815 1906 1912))
+(f/columns :name ["Ada" "Grace" "Alan"]
+           :born [1815 1906 1912])
 ```
 
 The page draws the frame that the example returns. A frame never changes, so you can
@@ -37,7 +37,7 @@ A frame is also a [sequence](sequences.md) of its rows. Each row is a map keyed 
 
 ```lisp
 (require lispish.frames :as f)
-(define people (f/columns :name #("Ada" "Grace") :born #(1815 1906)))
+(define people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
 
 (count people)
 ;=> 2
@@ -57,10 +57,10 @@ from 0, and a row that isn't there is `nil`.
 
 ```lisp
 (require lispish.frames :as f)
-(define people (f/columns :name #("Ada" "Grace") :born #(1815 1906)))
+(define people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
 
 (f/column people :born)
-;=> #(1815 1906)
+;=> [1815 1906]
 (get (f/row people 1) :name)
 ;=> "Grace"
 (f/cell people 0 "born")
@@ -74,7 +74,7 @@ an error.
 
 ```lisp
 (require lispish.frames :as f)
-(f/column (f/columns :born #(1815)) :age)
+(f/column (f/columns :born [1815]) :age)
 ;error> f/column: there is no column :age; the columns are :born
 ```
 
@@ -84,12 +84,12 @@ an error.
 
 ```lisp
 (require lispish.frames :as f)
-(define people (f/columns :name #("Ada" "Grace") :born #(1815 1906)))
+(define people (f/columns :name ["Ada" "Grace"] :born [1815 1906]))
 
 (f/column-names people)
-;=> #(:name :born)
+;=> [:name :born]
 (f/shape people)
-;=> #(2 2)
+;=> [2 2]
 ```
 
 `f/schema` returns a frame with a row for each column, holding its name under `:column` and its type under `:type`.
@@ -98,5 +98,5 @@ an error.
 ```lisp
 (require lispish.frames :as f)
 
-(f/schema (f/columns :name #("Ada") :born #(1815)))
+(f/schema (f/columns :name ["Ada"] :born [1815]))
 ```

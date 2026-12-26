@@ -15,9 +15,9 @@ stays as it was.
   (flow/add-node greet 'audit (flow/sink println) :in 'loud))
 
 (flow/outline audited)
-;=> #(#(names :source #()) #(loud :map #(names)) #(show :sink #(loud)) #(audit :sink #(loud)))
+;=> [[names :source []] [loud :map [names]] [show :sink [loud]] [audit :sink [loud]]]
 (get greet :order)
-;=> #(names loud show)
+;=> [names loud show]
 ```
 
 `flow/outline` returns each node's id, operation and inputs. Every change is checked. One that would break the graph
@@ -36,7 +36,7 @@ throws.
   (zs (flow/sink println) :in b))
 
 (flow/outline (flow/remove-node chain 'a :splice true))
-;=> #(#(xs :source #()) #(b :map #(xs)) #(zs :sink #(b)))
+;=> [[xs :source []] [b :map [xs]] [zs :sink [b]]]
 (flow/remove-node chain 'a)
 ;error> flow chain: node a: cannot be removed yet: b still reads from it
 ```
@@ -56,7 +56,7 @@ throws.
   (out (flow/sink println) :in enrich))
 
 (flow/outline (flow/inline orders))
-;=> #(#(src :source #()) #(enrich/lookup :map #(src)) #(enrich/tidy :map #(enrich/lookup)) #(out :sink #(enrich/tidy)))
+;=> [[src :source []] [enrich/lookup :map [src]] [enrich/tidy :map [enrich/lookup]] [out :sink [enrich/tidy]]]
 ```
 
 ## Comparing graphs
@@ -72,7 +72,7 @@ throws.
 (define wider (flow/add-node pair 'more (flow/sink println) :in 'ys))
 
 (get (get (flow/diff pair wider) :nodes) :added)
-;=> #(more)
+;=> [more]
 (flow/diff-summary (flow/diff pair wider))
 ;=> "added node more\nadded edge ys -> more"
 (empty? (flow/diff pair (flow/replace-node pair 'ys dec)))

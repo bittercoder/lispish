@@ -58,7 +58,7 @@ holds up the source behind it.
 (get why :reason)
 ;=> :slow-consumer
 (get why :chain)
-;=> #(inbox-source work)
+;=> [inbox-source work]
 (get why :explanation)
 ;=> "inbox-source is blocked putting to work (1/1), work is the slowest: 1 of 1 workers busy"
 (close! gate)

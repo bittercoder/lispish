@@ -47,14 +47,14 @@ it, and `nil` if it doesn't. A vector takes an index, counting from 0.
 ;=> 2
 (filter #{1 3} (list 1 2 3))
 ;=> (1 3)
-(map #("low" "high") (list 1 0))
+(map ["low" "high"] (list 1 0))
 ;=> ("high" "low")
 ```
 
 An index outside the vector throws an error. `nth` returns `nil` instead.
 
 ```lisp
-(#(10 20) 2)
+([10 20] 2)
 ;error> Index 2 is out of range for a vector of 2 items
 ```
 

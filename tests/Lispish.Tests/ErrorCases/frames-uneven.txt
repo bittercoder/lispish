@@ -9,4 +9,4 @@ f/columns: column :b needs 2 values, one per row like :a, but it has 1
 
 Add the value to :b, or nil where there is none:
 
-    (f/columns :a #(1 2) :b #(1 nil))
+    (f/columns :a [1 2] :b [1 nil])

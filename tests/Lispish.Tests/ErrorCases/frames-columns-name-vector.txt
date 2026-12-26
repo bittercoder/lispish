@@ -4,6 +4,6 @@ error: Expected a column name
 2 │ (f/columns #(:a) #(1))
   │            ^^^^^ this is a Vector
 
-f/columns: a column name is a keyword or a string, but was given #(:a)
+f/columns: a column name is a keyword or a string, but was given [:a]
 
 Write the names one by one, not in a vector or a list, such as :fruit :units.

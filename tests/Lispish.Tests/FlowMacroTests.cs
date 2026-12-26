@@ -32,11 +32,11 @@ public class FlowMacroTests
         (flow triage
           (defaults :buffer 64 :on-error :skip)
           (tickets (flow/source (list 1 2 3)))
-          (route   (flow/split classify :ports #(:urgent :normal :spam)) :in tickets)
-          (enrich  (flow/map add-customer :parallel 4) :in #(route :normal))
-          (all     (flow/merge) :in #(route :urgent) (enrich :buffer 10 :slide))
+          (route   (flow/split classify :ports [:urgent :normal :spam]) :in tickets)
+          (enrich  (flow/map add-customer :parallel 4) :in [route :normal])
+          (all     (flow/merge) :in [route :urgent] (enrich :buffer 10 :slide))
           (store   (flow/sink (lambda (x) x)) :in all)
-          (drop-spam (flow/each log-spam) :in #(route :spam))
+          (drop-spam (flow/each log-spam) :in [route :spam])
           (on-error enrich :retry 3 :backoff 200 :then :skip))
         """;
 
@@ -77,7 +77,7 @@ public class FlowMacroTests
 
     [Fact]
     public void AFlowIsTheGraphMapInClauseOrder() =>
-        Assert.Equal("true", InTriage("(and (= (get triage :name) 'triage) (= (get triage :order) '#(tickets route enrich all store drop-spam)))"));
+        Assert.Equal("true", InTriage("(and (= (get triage :name) 'triage) (= (get triage :order) '[tickets route enrich all store drop-spam]))"));
 
     [Fact]
     public void EachClauseKindMakesItsNode() =>
@@ -88,7 +88,7 @@ public class FlowMacroTests
     public void InputsAreCanonicalEdges()
     {
         Assert.Equal("true",
-            InTriage("(= (first (get (get (get triage :nodes) 'enrich) :in)) (flow/ref '#(route :normal)))"));
+            InTriage("(= (first (get (get (get triage :nodes) 'enrich) :in)) (flow/ref '[route :normal]))"));
         Assert.Equal("true",
             InTriage("(= (second (get (get (get triage :nodes) 'all) :in)) (flow/ref '(enrich :buffer 10 :slide)))"));
     }
@@ -122,7 +122,7 @@ public class FlowMacroTests
 
     [Fact]
     public void ASplitKeepsItsPorts() =>
-        Assert.Equal("#(:urgent :normal :spam)", InTriage("(get (get (get triage :nodes) 'route) :ports)"));
+        Assert.Equal("[:urgent :normal :spam]", InTriage("(get (get (get triage :nodes) 'route) :ports)"));
 
     [Fact]
     public void TheFormIsTheQuotedDescriptorForm() =>
@@ -199,7 +199,7 @@ public class FlowMacroTests
 
     [Fact]
     public void AnEmptyFlowIsValid() =>
-        Assert.Equal("#()", Eval("(flow empty) (get empty :order)"));
+        Assert.Equal("[]", Eval("(flow empty) (get empty :order)"));
 
     // ---- flow: mistakes
 
@@ -277,7 +277,7 @@ public class FlowMacroTests
 
     [Fact]
     public void AWarningDoesNotStopTheDefinition() =>
-        Assert.Equal("#(s m k)", Eval("(flow g (s (flow/source (list 1))) (m (flow/merge) :in s) (k (flow/sink println) :in m)) (get g :order)"));
+        Assert.Equal("[s m k]", Eval("(flow g (s (flow/source (list 1))) (m (flow/merge) :in s) (k (flow/sink println) :in m)) (get g :order)"));
 
     [Fact]
     public void ABadOptionIsReportedWithItsLine() =>
@@ -314,7 +314,7 @@ public class FlowMacroTests
 
     [Fact]
     public void APipelineIsALinearFlow() =>
-        Assert.Equal("#(orders parse-order valid? batch save-batch)", Eval(Etl + "\n(get etl :order)"));
+        Assert.Equal("[orders parse-order valid? batch save-batch]", Eval(Etl + "\n(get etl :order)"));
 
     [Fact]
     public void PipelineEdgesChainToThePreviousNode() =>
@@ -348,7 +348,7 @@ public class FlowMacroTests
 
     [Fact]
     public void PipelineIdsComeFromTheFunctionNamesAndAreDeduplicated() =>
-        Assert.Equal("#(source map map-2 filter f f-2 println)", Eval("""
+        Assert.Equal("[source map map-2 filter f f-2 println]", Eval("""
             (define (f x) x)
             (pipeline p
               (list 1 2)
@@ -363,7 +363,7 @@ public class FlowMacroTests
 
     [Fact]
     public void AnExplicitIdWinsAndIsNotEvaluated() =>
-        Assert.Equal("#(source parse map f)", Eval("""
+        Assert.Equal("[source parse map f]", Eval("""
             (define (f x) x)
             (pipeline p (list 1) (ch/map f :id parse) (ch/map (lambda (x) x) :id map) (ch/each f))
             (get p :order)
@@ -379,7 +379,7 @@ public class FlowMacroTests
 
     [Fact]
     public void AGeneratedIdSkipsAnExplicitOneLaterInTheChain() =>
-        Assert.Equal("#(source map-2 map)", Eval("""
+        Assert.Equal("[source map-2 map]", Eval("""
             (pipeline p (list 1) (ch/map (lambda (x) x)) (ch/each (lambda (x) x) :id map))
             (get p :order)
             """));
@@ -395,8 +395,8 @@ public class FlowMacroTests
     [Fact]
     public void ASymbolSourceGivesItsIdAndAnExpressionIsCalledSource()
     {
-        Assert.Equal("#(orders println)", Eval("(define orders (list 1)) (pipeline p orders (ch/each println)) (get p :order)"));
-        Assert.Equal("#(source println)", Eval("(pipeline p (list 1) (ch/each println)) (get p :order)"));
+        Assert.Equal("[orders println]", Eval("(define orders (list 1)) (pipeline p orders (ch/each println)) (get p :order)"));
+        Assert.Equal("[source println]", Eval("(pipeline p (list 1) (ch/each println)) (get p :order)"));
     }
 
     [Fact]
@@ -409,7 +409,7 @@ public class FlowMacroTests
 
     [Fact]
     public void AStageWithNoFunctionIsNamedForItsOp() =>
-        Assert.Equal("#(source batch println)", Eval("(pipeline p (list 1) (ch/batch 2) (ch/each println))\n(get p :order)"));
+        Assert.Equal("[source batch println]", Eval("(pipeline p (list 1) (ch/batch 2) (ch/each println))\n(get p :order)"));
 
     [Fact]
     public void AnUnknownStepIsRefusedWithTheStages()
@@ -441,7 +441,7 @@ public class FlowMacroTests
 
     [Fact]
     public void AGeneratedIdAvoidsTheWordsOfTheClauses() =>
-        Assert.Equal("#(source on-error-2 println)", Eval("""
+        Assert.Equal("[source on-error-2 println]", Eval("""
             (define (on-error x) x)
             (pipeline p (list 1) (ch/map on-error) (ch/each println))
             (get p :order)
@@ -459,7 +459,7 @@ public class FlowMacroTests
 
     [Fact]
     public void APipelineClauseStartsWithItsOwnSource() =>
-        Assert.Equal("#(a b source identity println)", Eval("""
+        Assert.Equal("[a b source identity println]", Eval("""
             (flow g
               (a (flow/source (list 1)))
               (b (flow/sink println) :in a)
@@ -474,15 +474,15 @@ public class FlowMacroTests
             (define (handle x) x)
             (flow g
               (a (flow/source (list 1)))
-              (route (flow/split classify :ports #(:urgent :other)) :in a)
-              (pipeline :in #(route :urgent) (ch/map handle) (ch/each println))
-              (rest (flow/sink println) :in #(route :other)))
+              (route (flow/split classify :ports [:urgent :other]) :in a)
+              (pipeline :in [route :urgent] (ch/map handle) (ch/each println))
+              (rest (flow/sink println) :in [route :other]))
             (let (e (first (get (get (get g :nodes) 'handle) :in))) (list (get e :from) (get e :port)))
             """));
 
     [Fact]
     public void NestedPipelineIdsAvoidTheFlowsExplicitIds() =>
-        Assert.Equal("#(source map-2 println map sink)", Eval("""
+        Assert.Equal("[source map-2 println map sink]", Eval("""
             (flow g
               (pipeline (list 1) (ch/map (lambda (x) x)) (ch/each println))
               (map (flow/source (list 2)))

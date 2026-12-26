@@ -31,7 +31,7 @@ public class FrameJsonTests
 
     [Theory]
     [InlineData("""(list {:b "x" :a 1} {:a 2})""", "a,b\n1,x\n2,\n")]
-    [InlineData("""#(#(:b :a) #("x" 1))""", "b,a\nx,1\n")]
+    [InlineData("""[[:b :a] ["x" 1]]""", "b,a\nx,1\n")]
     [InlineData("""{:columns #("b" "a") :rows #(#("x" 1))}""", "b,a\nx,1\n")]
     [InlineData("""{:b #("x") :a '(1)}""", "a,b\n1,x\n")]
     public void DataOfTheSameShapesIsRead(string data, string csv) => Assert.Equal(csv, Csv($"(f/parse-json {data})"));
@@ -40,9 +40,9 @@ public class FrameJsonTests
     public void TypesComeFromTheJson()
     {
         const string json = """[{"i":1,"d":1.5,"s":"007","b":false,"big":123456789012345678901234567890,"o":{"k":[1,"two"]},"day":"2026-12-24"}]""";
-        Assert.Equal("#(:int :double :string :bool :any :any :string)",
+        Assert.Equal("[:int :double :string :bool :any :any :string]",
             Eval($"(f/column (f/schema {Parse(json)}) :type)"));
-        Assert.Equal("#(1 \"two\")", Eval($"(get (f/cell {Parse(json)} 0 :o) :k)"));
+        Assert.Equal("[1 \"two\"]", Eval($"(get (f/cell {Parse(json)} 0 :o) :k)"));
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class FrameJsonTests
     {
         const string json = """[{"m":1.50,"day":"2026-12-24","n":"007"},{"m":null,"day":"","n":"8"}]""";
         const string options = ":types {:m :decimal :day :date :n :int}";
-        Assert.Equal("#(:decimal :date :int)", Eval($"(f/column (f/schema {Parse(json, options)}) :type)"));
+        Assert.Equal("[:decimal :date :int]", Eval($"(f/column (f/schema {Parse(json, options)}) :type)"));
         Assert.Equal("m,day,n\n1.50,2026-12-24,7\n,,8\n", Csv(Parse(json, options)));
     }
 
@@ -84,13 +84,13 @@ public class FrameJsonTests
     [InlineData(":shape :columns", """{"a":[1,null],"b c":["é<\"\n",""]}""")]
     public void ToJsonWritesEachShape(string options, string json) =>
         Assert.Equal(json,
-            ((StringValue)Run($"(f/to-json (f/columns :a #(1 nil) \"b c\" #(\"é<\\\"\\n\" \"\")) {options})")).Value);
+            ((StringValue)Run($"(f/to-json (f/columns :a [1 nil] \"b c\" [\"é<\\\"\\n\" \"\"]) {options})")).Value);
 
     [Fact]
     public void ToJsonWritesValuesByType() =>
         Assert.Equal("""[{"d":1.0,"n":null,"m":1.50,"b":true,"day":"2026-12-24","any":["x",{"k":1}]}]""",
             ((StringValue)Run("""
-                (f/to-json (f/columns :d #(1.0) :n #(##NaN) :m #(1.50M) :b #(true)
+                (f/to-json (f/columns :d [1.0] :n [##NaN] :m [1.50M] :b [true]
                                       :day (list (new System.DateOnly 2026 12 24)) :any (list (list :x {:k 1}))))
                 """)).Value);
 
@@ -107,7 +107,7 @@ public class FrameJsonTests
     public void AFrameComesBackFromItsJson(string shape)
     {
         var source = $$"""
-            (define one (f/columns :i #(1 nil -3) :d #(1.0 0.1 nil) :s #("007" "" nil) :b #(true false nil)
+            (define one (f/columns :i [1 nil -3] :d [1.0 0.1 nil] :s ["007" "" nil] :b [true false nil]
                                    :day (list (new System.DateOnly 2026 12 24) nil nil)))
             (define two (f/parse-json (f/to-json one :shape {{shape}}) :types {:day :date}))
 

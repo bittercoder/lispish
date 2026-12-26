@@ -11,7 +11,7 @@ A sequence is anything you can read one item at a time. The functions that read 
 ```lisp
 (map inc (list 1 2 3))
 ;=> (2 3 4)
-(map inc #(1 2 3))
+(map inc [1 2 3])
 ;=> (2 3 4)
 (map inc nil)
 ;=> ()
@@ -21,7 +21,7 @@ A string isn't a sequence. Call `.ToCharArray` to read its characters.
 
 ```lisp
 (map identity (.ToCharArray "hi"))
-;=> (#\h #\i)
+;=> (\h \i)
 (first "hi")
 ;error> first: expected a list
 ```
@@ -31,7 +31,7 @@ A string isn't a sequence. Call `.ToCharArray` to read its characters.
 `first` returns the first item and `rest` returns the others. `nth` reads by position, counting from 0.
 
 ```lisp
-(define letters #("a" "b" "c"))
+(define letters ["a" "b" "c"])
 
 (first letters)
 ;=> "a"
@@ -126,10 +126,10 @@ starting value, the first item is the start, and an empty sequence returns `nil`
 look inside vectors.
 
 ```lisp
-(concat (list 1 2) #(3) nil (list 4))
+(concat (list 1 2) [3] nil (list 4))
 ;=> (1 2 3 4)
-(flatten (list 1 (list 2 (list 3 4)) #(5)))
-;=> (1 2 3 4 #(5))
+(flatten (list 1 (list 2 (list 3 4)) [5]))
+;=> (1 2 3 4 [5])
 ```
 
 ## Sorting and reversing

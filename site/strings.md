@@ -54,9 +54,9 @@ text is that wide. A third argument is a character to pad with instead.
 ```lisp
 (pad-left 5 42)
 ;=> "   42"
-(pad-right 6 "ab" #\.)
+(pad-right 6 "ab" \.)
 ;=> "ab...."
-(center 6 "ab" #\*)
+(center 6 "ab" \*)
 ;=> "**ab**"
 (pad-left 2 "abcd")
 ;=> "abcd"
@@ -73,8 +73,8 @@ The value can be anything, and is turned into text as `str` does it. Text that's
 ;=> "Ada"
 (pr-str "Ada")
 ;=> "\"Ada\""
-(println (pr-str (list "1" 1 #\a nil)))
-;out> ("1" 1 #\a nil)
+(println (pr-str (list "1" 1 \a nil)))
+;out> ("1" 1 \a nil)
 ```
 
 Use it in messages where `"42"` must not look like `42`. `pr-str` shows a .NET object as its type, such as

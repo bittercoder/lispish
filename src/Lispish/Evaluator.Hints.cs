@@ -83,9 +83,9 @@ public sealed partial class Evaluator
         if (rest.Count < 2) return null;
         if (TakeParameters(rest) is not { } parameters || rest.Count == 0 || !parameters.All(p => p is Symbol)) return null;
 
-        var written = SuggestedCode.Of(new List([
+        var written = new List([
             new Symbol("defn"), function, .. doc is null ? [] : new[] { doc }, VectorValue.Of(parameters), .. rest
-        ]));
+        ]).ToSyntax();
         return new Diagnostic("Unbound symbol")
         {
             Primary = new Label(default, $"nothing is named {name}"),

@@ -6,7 +6,7 @@ from a CSV file or other text, see [reading and writing](frames-files.md).
 ```lisp
 (require lispish.frames :as f)
 
-(f/columns :fruit #("apple" "pear") :price #(0.50M 0.75M))
+(f/columns :fruit ["apple" "pear"] :price [0.50M 0.75M])
 ```
 
 `f/columns` takes each column's name, then its values. A name is a keyword or a string, such as `"Unit Price"`. The
@@ -14,7 +14,7 @@ values can be any sequence, and every column needs the same number of them.
 
 ```lisp
 (require lispish.frames :as f)
-(f/columns :fruit #("apple" "pear") :price #(0.50M))
+(f/columns :fruit ["apple" "pear"] :price [0.50M])
 ;error> f/columns: column :price needs 2 values, one per row like :fruit, but it has 1
 ```
 
@@ -25,9 +25,9 @@ values can be any sequence, and every column needs the same number of them.
 ```lisp
 (require lispish.frames :as f)
 
-(f/rows #(:fruit :price)
-        #(#("apple" 0.50M)
-          #("pear" 0.75M)))
+(f/rows [:fruit :price]
+        [["apple" 0.50M]
+         ["pear" 0.75M]])
 ```
 
 ## From records, maps and objects
@@ -46,12 +46,12 @@ Maps have no order, so their keys are sorted. A key that a map lacks is missing 
 
 ```lisp
 (require lispish.frames :as f)
-(define stock (f/from #({:fruit "apple" :count 3} {:fruit "pear"})))
+(define stock (f/from [{:fruit "apple" :count 3} {:fruit "pear"}]))
 
 (f/column-names stock)
-;=> #(:count :fruit)
+;=> [:count :fruit]
 (f/column stock :count)
-;=> #(3 nil)
+;=> [3 nil]
 ```
 
 For a .NET object, the columns are its public properties. An object with none, such as a tuple, gives its public fields.
@@ -83,8 +83,8 @@ it was made only from those, and `DateTime` values otherwise.
 ```lisp
 (require lispish.frames :as f)
 
-(f/column (f/columns :x #(1 2.5)) :x)
-;=> #(1.0 2.5)
+(f/column (f/columns :x [1 2.5]) :x)
+;=> [1.0 2.5]
 ```
 
 ## Missing values
@@ -95,7 +95,7 @@ it was made only from those, and `DateTime` values otherwise.
 ```lisp
 (require lispish.frames :as f)
 
-(define scores (f/columns :score #(90 nil 72)))
+(define scores (f/columns :score [90 nil 72]))
 (f/column (f/schema scores) :type)
-;=> #(:int)
+;=> [:int]
 ```

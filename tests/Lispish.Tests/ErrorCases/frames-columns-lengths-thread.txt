@@ -9,4 +9,4 @@ f/columns: column :price needs 2 values, one per row like :fruit, but it has 1
 
 Add the value to :price, or nil where there is none:
 
-    (f/columns :fruit #("apple" "pear") :price #(1 nil))
+    (f/columns :fruit ["apple" "pear"] :price [1 nil])

@@ -6,10 +6,10 @@ as text.
 ```lisp
 (require lispish.frames :as f)
 
-(define orders (f/columns :item #("tea" "cake") :qty #(2 1)))
+(define orders (f/columns :item ["tea" "cake"] :qty [2 1]))
 
 (f/column orders :qty)
-;=> #(2 1)
+;=> [2 1]
 ```
 
 ## Data frames

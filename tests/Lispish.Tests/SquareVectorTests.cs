@@ -18,7 +18,7 @@ public class SquareVectorTests
         Assert.Equal(Parser.Parse(text.Replace("[", "#(").Replace("]", ")")), Parser.Parse(text));
 
     [Fact]
-    public void TheItemsAreEvaluated() => Assert.Equal("#(1 3)", Eval("(define x 1) [x (+ x 2)]"));
+    public void TheItemsAreEvaluated() => Assert.Equal("[1 3]", Eval("(define x 1) [x (+ x 2)]"));
 
     [Fact]
     public void AVectorStartsAtItsBracket()
@@ -42,11 +42,11 @@ public class SquareVectorTests
         Assert.Equal(new Symbol(name), Parser.Parse(name));
 
     [Theory]
-    [InlineData("[x]", "#(x)")]
-    [InlineData("[a b]", "#(a b)")]
-    [InlineData("(a[b])", "(a #(b))")]
-    [InlineData("[System.Byte[] x[]]", "#(System.Byte[] x[])")]
-    [InlineData("#\\[", "#\\[")]
+    [InlineData("[x]", "[x]")]
+    [InlineData("[a b]", "[a b]")]
+    [InlineData("(a[b])", "(a [b])")]
+    [InlineData("[System.Byte[] x[]]", "[System.Byte[] x[]]")]
+    [InlineData("#\\[", "\\[")]
     public void ASquareBracketOtherwiseEndsAToken(string text, string read) =>
         Assert.Equal(read, Parser.Parse(text).ToSyntax());
 }
