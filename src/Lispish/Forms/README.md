@@ -11,12 +11,13 @@ the speed stage, with its measurements in `benchmarks/Lispish.Benchmarks/evaluat
 
 ## Reporting before running
 
-`lispish check` and the editor get their findings from the same method, `Server.Examine`. A special form's shape check
-is a static method of the form, which `Evaluate` calls and the descriptor gives as `CheckStatically`. Running and
-checking therefore word a mistake the same way, and `CheckAsRunTests` holds every form to that.
+`lispish check` and the editor get their findings from the same method, `Server.Examine`. A form's shape check is the
+`Check` of its descriptor, which the evaluator runs before the form, so running and checking word a mistake the same
+way. `CheckAsRunTests` holds every form to that, and holds wrong argument counts to it too. `CheckStatically` is for
+what a form only finds wrong as it goes, and returns something from: reading a definition, or `let`'s bindings.
 
 `SymbolResolver.Calls` lists the calls in a file, with whether each one can wait and whether its head is a local.
-`Server.BadForms` reads that list and has no walk of its own.
+`Server.BadForms` reads that list and has no walk of its own. `Server.Unjudged` says which stretches no pass reports on.
 
 What is still written more than once:
 
@@ -26,4 +27,5 @@ What is still written more than once:
   gives in a body. The resolver builds scopes, and binds a late name even if no item follows it. Completion reads the
   text up to the cursor.
 - `SymbolResolver` has its own list of the forms whose bodies can and cannot wait, beside what the evaluator refuses.
+  Some are macros of the core library, such as `go`, which have no descriptor to say it.
 - `Server.Analysis` names the forms whose insides are not calls (`NotCalls`) and finds data frame verbs by name.
