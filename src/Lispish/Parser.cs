@@ -33,7 +33,7 @@ public class ParseException(string message, int line, int column)
 /// <item>characters <c>#\a</c>, <c>#\😀</c>, <c>#\space</c>, <c>#\x41</c>; strings <c>"a\n"</c></item>
 /// <item><c>nil</c>, <c>true</c>, <c>false</c>; keywords <c>:a</c></item>
 /// <item>symbols <c>foo</c>, <c>+</c> (case-sensitive), package-qualified <c>pkg:name</c> and <c>pkg::name</c></item>
-/// <item>lists <c>(a b)</c></item>
+/// <item>lists <c>(a b)</c> and vectors <c>[a b]</c> or <c>#(a b)</c></item>
 /// <item>quoting <c>'x</c>, <c>`x</c>, <c>,x</c>, <c>,@x</c>, which read as <c>(quote x)</c>, <c>(quasiquote x)</c>,
 /// <c>(unquote x)</c> and <c>(unquote-splicing x)</c></item>
 /// <item><c>;</c> line comments and nestable <c>#| ... |#</c> block comments</item>
@@ -165,6 +165,15 @@ public static partial class Parser
         {
             Position = position
         };
+    }
+
+    // The length of the [] or [,] that the text starts with, which is part of the name of an array type, or 0.
+    internal static int ArraySuffix(ReadOnlySpan<char> text)
+    {
+        if (text is not ['[', ..]) return 0;
+        var close = 1;
+        while (close < text.Length && text[close] == ',') close++;
+        return close < text.Length && text[close] == ']' ? close + 1 : 0;
     }
 
     // Reads one hex-escape: \uXXXX (exactly four digits, any UTF-16 unit) or \u{X...} (1-6 digits, a code point).
@@ -318,6 +327,8 @@ public static partial class Parser
                 case ')': throw Error("Unexpected ')'");
                 case '}': throw Error("Unexpected '}'");
                 case '{': return ReadMap();
+                case '[': return ReadSquareVector();
+                case ']': throw Error("Unexpected ']'");
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
@@ -339,6 +350,13 @@ public static partial class Parser
             var (line, column) = (_line, _column);
             SkipTo(_pos + 1);
             return VectorValue.Of(((List)ReadList()).ToArray()) with { Position = Pos(line, column) };
+        }
+
+        private SExprBase ReadSquareVector()
+        {
+            var (line, column) = (_line, _column);
+            var items = ReadItems(']', "vector");
+            return VectorValue.Of([.. items]) with { Position = Pos(line, column) };
         }
 
         // {:a 1 :b 2} is a literal map: its keys and values are not evaluated.
@@ -568,6 +586,7 @@ public static partial class Parser
             while (end < _text.Length)
             {
                 if (!IsDelimiter(_text[end])) end++;
+                else if (end > _pos && ArraySuffix(_text[end..]) is var suffix and > 0) end += suffix;
                 else if (TypeNames.IsGenericComma(_text, end)) end++;
                 else break;
             }
@@ -727,7 +746,8 @@ public static partial class Parser
             _ => -1
         };
 
-        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '{' or '}' or '"' or ';' or '\'' or '`' or ',';
+        private static bool IsDelimiter(char c) =>
+            char.IsWhiteSpace(c) || c is '(' or ')' or '[' or ']' or '{' or '}' or '"' or ';' or '\'' or '`' or ',';
 
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
