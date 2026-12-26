@@ -1,7 +1,7 @@
 # Libraries in packages
 
 A *library* is a NuGet package that holds `.lsp` files. A [project](projects.md) lists the package and requires its
-modules.
+modules. Releases after 0.4.0 can use libraries.
 
 ```lisp no-run
 (project greeter
@@ -93,7 +93,7 @@ package that uses one is refused.
 ## Adding C#
 
 A library can also carry an [extension](extensions.md), for functions and forms written in C#. Reference
-`lispish.abstractions` and name the class in an assembly attribute:
+`lispish.abstractions`, at a version after 0.4.0, and name the class in an assembly attribute:
 
 ```csharp
 using Lispish;
@@ -123,7 +123,7 @@ parameters.
 An error inside a library shows the library's source, with the package and version in the file name:
 
 ```text
-  ┌─ package:Acme.Strings/1.0.0/acme/strings.lsp:5:8
+  ┌─ package:Acme.Strings/1.0.0/acme/strings.lsp:5:3
 ```
 
 Editors read a project's modules from what `lispish restore` wrote, so run it after you change `:packages`. Completion,
