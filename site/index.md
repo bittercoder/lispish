@@ -48,10 +48,8 @@ The [documentation home](docs.md) lists everything by topic.
 ## Coming from C#
 
 You write code as lists, with the operator or function first: `(+ 1 2)` for `1 + 2`. A static .NET member is written
-`Type:Member`. An instance member is written `.Member`, with the object as its first argument.
-
-A dot also works in place of the colon, so `System.Math.Max` means `System.Math:Max`. The colon is
-[more precise](dotnet.md#members).
+`Type:Member` or `Type.Member`. The colon is [more precise](dotnet.md#members). An instance member is written
+`.Member`, with the object as its first argument.
 
 ```lisp
 (System.Math:Max 3 7)
