@@ -42,6 +42,25 @@ public class CallingValuesTests
     public void AVectorGivesTheItemAtAnIndex(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
+    [InlineData("(map :a (list {:a 1} {:a 2}))", "(1 2)")]
+    [InlineData("(map {:a 1} (list :a :b))", "(1 nil)")]
+    [InlineData("(filter #{1 3} (list 1 2 3))", "(1 3)")]
+    [InlineData("(map #(10 20) (list 1 0))", "(20 10)")]
+    [InlineData("(map :a (list {} {}) (list 1 2))", "(1 2)")]
+    [InlineData("(apply :a (list {:a 1}))", "1")]
+    [InlineData("(apply {:a 1} :a ())", "1")]
+    [InlineData("(map (comp inc :a) (list {:a 1}))", "(2)")]
+    [InlineData("((partial {:a 1} :b) 5)", "5")]
+    [InlineData("((complement #{1}) 1)", "false")]
+    [InlineData("(define a (atom :x)) (swap! a {:x :y})", ":y")]
+    [InlineData("(await ((async-lambda () (:a {:a 1}))))", "1")]
+    [InlineData("(define (g) (await (System.Threading.Tasks.Task:FromResult 1))) (await ((async-lambda () ({1 2} (await (System.Threading.Tasks.Task:FromResult 1))))))", "2")]
+    public void TheyAreFunctionsWhereOneIsTaken(string source, string expected)
+    {
+        Assert.Equal(expected, Eval(source));
+    }
+
+    [Theory]
     [InlineData("(define d (mutable-dict (:a 1))) (d :a)")]
     [InlineData("(define s (mutable-set 1)) (s 1)")]
     public void AMutableCollectionIsNotAFunction(string source)

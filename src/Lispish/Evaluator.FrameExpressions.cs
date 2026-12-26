@@ -724,7 +724,7 @@ public sealed partial class Evaluator
 
     private void RequireFunction(CallExpression call)
     {
-        if (!IsFunction(call.Function) && call.Written is List { IsEmpty: false } form)
+        if (!IsCallable(call.Function) && call.Written is List { IsEmpty: false } form)
             throw NotAFunction(form, call.Function);
     }
 
