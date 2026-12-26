@@ -2,6 +2,11 @@ using System.Reflection;
 
 namespace Lispish;
 
+// These types are to move to a package of their own, Lispish.Abstractions, which Lispish then depends on. That needs:
+// InternalsVisibleTo Lispish there, for the private protected constructors here and of Form; NativeForm's EvalContext
+// to hold something abstract in place of the Evaluator; and the types they speak of to move too, among them SExprBase,
+// EvalException, Diagnostic and AssemblyLoadContextKind.
+
 /// <summary>
 /// What a .NET library adds to an evaluator: functions, special forms and Lispish of its own. A host gives one to an
 /// evaluator with <see cref="Evaluator.Use{T}"/>. An extension object belongs to that one evaluator, so what it keeps
@@ -67,6 +72,10 @@ public abstract class LispishRegistrar
     /// Evaluates Lispish as part of the language, for functions and macros that are easier to write in it. It may use
     /// what was added before it, and may not define a name the language has. An error in it is shown where a program
     /// called into it.
+    /// <para>
+    /// Give the same text to every evaluator, and do not build it from what differs between them: each distinct text is
+    /// kept for as long as the process runs, and there is room for only a couple of hundred.
+    /// </para>
     /// </summary>
     /// <param name="fileName">What the source is called, such as <c>web.lsp</c>.</param>
     public abstract void Source(string fileName, string text);

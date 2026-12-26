@@ -16,7 +16,7 @@ public sealed partial class Evaluator
     /// </summary>
     public Display? DisplayOf(SExprBase value)
     {
-        if (CoreValue("%display-parts") is not { } displayParts) return null;
+        if (LanguageValue("%display-parts") is not { } displayParts) return null;
         var parts = TaskSight.Glance(() => Call(displayParts, value));
         if (parts is not List { Count: 2 } pair || pair[1] is not List entries) return null;
 

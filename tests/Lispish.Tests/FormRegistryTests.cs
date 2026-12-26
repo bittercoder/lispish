@@ -335,4 +335,18 @@ public class FormRegistryTests
             "let cond and or do";
         Assert.Equal(order.Split(' '), Evaluator.CoreForms.Names);
     }
+
+    [Fact]
+    public void AskingAfterADeclaredShapeByPartOfATextAllocatesNothing()
+    {
+        var forms = Evaluator.CoreForms.Declaring("mine", Evaluator.CoreForms.Find("if")!);
+        const string text = "lisp/mine other";
+        Assert.True(forms.Declares(text.AsSpan(0, 9)));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        var found = forms.Declares(text.AsSpan(0, 9)) && !forms.Declares(text.AsSpan(10));
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.True(found);
+    }
 }

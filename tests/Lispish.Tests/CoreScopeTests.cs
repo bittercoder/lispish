@@ -200,7 +200,7 @@ public sealed class CoreScopeTests
     public async Task What_awaits_a_call_of_the_language_does_not_carry_on_inside_the_evaluation_that_ends_it()
     {
         var wait = _evaluator.EvalAll("(define gate (promise-chan)) (lambda () (go (<! gate)))");
-        var inside = _evaluator.CallAndAwait(wait).ContinueWith(_ => Evaluator.Current is not null,
+        var inside = _evaluator.CallAsync(wait).ContinueWith(_ => Evaluator.Current is not null,
             TaskContinuationOptions.ExecuteSynchronously);
 
         _evaluator.EvalAll("(>! gate 1)");

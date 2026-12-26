@@ -309,4 +309,27 @@ public class ExtensionTests
         Assert.IsType<Mendable>(error.InnerException);
         Assert.Equal("Mend it", Assert.Single(error.Diagnostic.Fixes).Title);
     }
+
+    // Its name is read between the first look at whether the evaluator is disposed and the taking of the extension.
+    private sealed class DisposesAsItIsNamed(Evaluator evaluator) : ILispishExtension
+    {
+        public string Name
+        {
+            get
+            {
+                evaluator.Dispose();
+                return "late";
+            }
+        }
+
+        public void Register(LispishRegistrar lispish) => Assert.Fail("it was registered");
+    }
+
+    [Fact]
+    public void AnExtensionIsNotTakenByAnEvaluatorDisposedAsItWasBeingAdded()
+    {
+        var evaluator = new Evaluator();
+
+        Assert.Throws<ObjectDisposedException>(() => evaluator.Use(new DisposesAsItIsNamed(evaluator)));
+    }
 }

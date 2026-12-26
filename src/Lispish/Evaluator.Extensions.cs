@@ -25,6 +25,8 @@ public sealed partial class Evaluator : LispishHost
             "an extension's name is letters, digits, '-', '.' and '_', not \"{0}\"", name);
         lock (_extensions)
         {
+            // Again, as disposal takes what is here under this lock, and would not come back for one added after.
+            ThrowIfDisposed();
             NativeForms.Require(_extensions.All(e => e.Name != name), "there is an extension named {0} already", name);
             // Kept before it registers, so that what it holds is disposed of though it throws part way.
             _extensions.Add(extension);
@@ -47,11 +49,6 @@ public sealed partial class Evaluator : LispishHost
     {
         lock (_extensions) return _extensions.OfType<T>().FirstOrDefault();
     }
-
-    public override SExprBase? LanguageValue(string name) => CoreValue(name);
-
-    public override Task<SExprBase> CallAsync(SExprBase function, params SExprBase[] arguments) =>
-        CallAndAwait(function, arguments);
 
     public override SExprBase ToLispish(object? value) => DotNet.ToLispish(value);
 
@@ -126,7 +123,7 @@ public sealed partial class Evaluator : LispishHost
                 Prefix("{0} is defined already, so give the function another name"), name);
 
             var shape = ShapeOf(signature);
-            var written = signature.Length == 0 ? $"({name})" : $"({name} {signature})";
+            var written = Written(name, signature);
             var function = HostFunction(name, args => args.Count < shape.Min || args.Count > shape.Max
                 // Whatever called it says which call that was, and what it takes.
                 ? throw EvalException.Misused($"{name} expects {written}")

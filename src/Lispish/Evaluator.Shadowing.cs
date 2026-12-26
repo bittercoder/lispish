@@ -17,7 +17,7 @@ public sealed partial class Evaluator
     /// <summary>Written before a name, the one the language gives it, whatever a program calls by it.</summary>
     internal const string OriginalPrefix = "lisp/";
 
-    internal static bool IsOriginal(string name) =>
+    internal static bool IsOriginal(ReadOnlySpan<char> name) =>
         name.Length > 5 && name[4] == '/' && name.StartsWith(OriginalPrefix, StringComparison.Ordinal);
 
     /// <summary>Whether nothing else may be called by a name: one of the reserved ones, or any that starts lisp/.</summary>

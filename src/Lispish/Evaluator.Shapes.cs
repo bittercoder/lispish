@@ -56,7 +56,7 @@ public sealed partial class Evaluator
     {
         var name = call?.First is Symbol head ? head.Name : builtin.Name;
         var signature = builtin.Signature ?? "& args";
-        var written = signature.Length == 0 ? $"({name})" : $"({name} {signature})";
+        var written = Written(name, signature);
         const string count = "Wrong number of arguments";
         // apply's signature does not say that the last of its arguments, the list, has to be there.
         var shape = builtin.Name == "apply" ? new Shape(["function", "list"], 2, Any) : ShapeOf(signature);
@@ -66,6 +66,9 @@ public sealed partial class Evaluator
         return ExplainShape(call, at, name, written, shape, Examples.GetValueOrDefault(name), count, count,
             unpaired ? call![call.Count - 1] : null, unpaired ? "this key has no value" : null);
     }
+
+    private static string Written(string name, string signature) =>
+        signature.Length == 0 ? $"({name})" : $"({name} {signature})";
 
     // "(if test then [else])" is "(if test then) or (if test then else)" in a message.
     private static string WaysToWrite(string signature)

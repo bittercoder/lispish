@@ -30,7 +30,7 @@ public sealed class FlowEndpointOptions
 public sealed class FlowEndpoints(LispishHost evaluator, FlowEndpointOptions options, CancellationToken stopping)
 {
     private readonly CancellationToken _stopping = stopping;
-    private LispishHost Evaluator => evaluator;
+    private readonly LispishHost _host = evaluator;
     private readonly SExprBase _registered = evaluator.LanguageValue("flow/registered")!;
     private readonly SExprBase _find = evaluator.LanguageValue("flow/find")!;
     private readonly SExprBase _info = evaluator.LanguageValue("flow/info")!;
@@ -71,9 +71,9 @@ public sealed class FlowEndpoints(LispishHost evaluator, FlowEndpointOptions opt
     public void Map(WebApplication app)
     {
         var group = app.MapGroup("/_lispish/flows").AddEndpointFilter(Authorise);
-        group.MapGet("", () => Json(new List(AsList(evaluator.Call(_registered)).Select(f => evaluator.Call(_info, f)).ToArray())));
-        group.MapGet("{id:long}", (long id) => Found(id, fl => Json(evaluator.Call(_inspect, fl))));
-        group.MapGet("{id:long}/graph", (long id) => Found(id, fl => Json(evaluator.Call(_graph, fl))));
+        group.MapGet("", () => Json(new List(AsList(_host.Call(_registered)).Select(f => _host.Call(_info, f)).ToArray())));
+        group.MapGet("{id:long}", (long id) => Found(id, fl => Json(_host.Call(_inspect, fl))));
+        group.MapGet("{id:long}/graph", (long id) => Found(id, fl => Json(_host.Call(_graph, fl))));
         group.MapGet("{id:long}/events", (long id, int? every) =>
             Found(id, fl => new EventStream(this, fl, Math.Max(every ?? 250, 10))));
         group.MapPost("{id:long}/control", async (long id, HttpContext context) =>
@@ -97,9 +97,9 @@ public sealed class FlowEndpoints(LispishHost evaluator, FlowEndpointOptions opt
             try
             {
                 // drain's task is for the end of the flow, so it is not waited for.
-                if (action != "drain") return Json(await evaluator.CallAsync(_control, fl, new StringValue(action)));
-                evaluator.Call(_drain, fl);
-                return Json(evaluator.Call(_info, fl));
+                if (action != "drain") return Json(await _host.CallAsync(_control, fl, new StringValue(action)));
+                _host.Call(_drain, fl);
+                return Json(_host.Call(_info, fl));
             }
             catch (EvalException e)
             {
@@ -110,7 +110,7 @@ public sealed class FlowEndpoints(LispishHost evaluator, FlowEndpointOptions opt
 
     private static IEnumerable<SExprBase> AsList(SExprBase value) => value is IEnumerable<SExprBase> items ? items : [];
 
-    private SExprBase? Find(long id) => evaluator.Call(_find, new IntValue(id)) is var found and not NilValue ? found : null;
+    private SExprBase? Find(long id) => _host.Call(_find, new IntValue(id)) is var found and not NilValue ? found : null;
 
     private IResult Found(long id, Func<SExprBase, IResult> then) => Find(id) is { } fl ? then(fl) : Results.NotFound();
 
@@ -172,7 +172,7 @@ public sealed class FlowEndpoints(LispishHost evaluator, FlowEndpointOptions opt
             try
             {
                 await context.Response.Body.FlushAsync(linked.Token);
-                unsubscribe = owner.Evaluator.Call(owner._subscribe, fl, callback, new KeywordValue("every"), new IntValue(every));
+                unsubscribe = owner._host.Call(owner._subscribe, fl, callback, new KeywordValue("every"), new IntValue(every));
                 await foreach (var (name, data) in queue.Reader.ReadAllAsync(linked.Token))
                 {
                     await context.Response.WriteAsync($"event: {name}\ndata: {data}\n\n", linked.Token);
@@ -188,7 +188,7 @@ public sealed class FlowEndpoints(LispishHost evaluator, FlowEndpointOptions opt
             }
             finally
             {
-                if (unsubscribe is not null) owner.Evaluator.Call(unsubscribe);
+                if (unsubscribe is not null) owner._host.Call(unsubscribe);
                 Interlocked.Decrement(ref owner._subscriptions);
             }
         }

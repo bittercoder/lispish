@@ -21,7 +21,7 @@ internal sealed partial class Adapter
 
     // Calls a function of the flow library, which is the language's whatever the program being debugged defines.
     private SExprBase CallGlobal(string name, params SExprBase[] arguments) =>
-        _evaluator!.Call(_evaluator.CoreValue(name)!, arguments);
+        _evaluator!.Call(_evaluator.LanguageValue(name)!, arguments);
 
     // Whether there is a flow to show. A flow library that fails is not allowed to take the other scopes with it.
     private bool HasFlows()

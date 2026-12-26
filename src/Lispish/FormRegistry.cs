@@ -20,8 +20,8 @@ internal sealed class FormRegistry
 
     // The shapes that macros of extensions declare. The tools read them as they read the library's, after what the
     // program itself has by the name.
-    private ImmutableDictionary<string, Evaluator.SpecialForm> _declared =
-        ImmutableDictionary.Create<string, Evaluator.SpecialForm>(StringComparer.Ordinal);
+    // Copied when added to, and never changed. A Dictionary, so that part of a text can be looked up as it is.
+    private Dictionary<string, Evaluator.SpecialForm> _declared = new(StringComparer.Ordinal);
 
     public FormRegistry(IEnumerable<KeyValuePair<string, Evaluator.SpecialForm>> forms)
     {
@@ -62,12 +62,19 @@ internal sealed class FormRegistry
     /// <summary>The shape that a macro of an extension declares for the name, or null.</summary>
     public Evaluator.SpecialForm? Declared(string name) => _declared.GetValueOrDefault(Evaluator.Unprefixed(name));
 
-    public bool Declares(ReadOnlySpan<char> name) =>
-        !_declared.IsEmpty && _declared.ContainsKey(Evaluator.Unprefixed(name.ToString()));
+    public bool Declares(ReadOnlySpan<char> name)
+    {
+        if (_declared.Count == 0) return false;
+        if (Evaluator.IsOriginal(name)) name = name[Evaluator.OriginalPrefix.Length..];
+        return _declared.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(name);
+    }
 
     /// <summary>These forms, with the shape of a macro that an extension defines.</summary>
     public FormRegistry Declaring(string name, Evaluator.SpecialForm shape) =>
-        new(this, Macros, Taken) { _declared = _declared.SetItem(name, shape) };
+        new(this, Macros, Taken)
+        {
+            _declared = new Dictionary<string, Evaluator.SpecialForm>(_declared, StringComparer.Ordinal) { [name] = shape }
+        };
 
     /// <summary>The number of a name that some registry has a form for, or 0.</summary>
     public static int IdOf(string name) => Ids.GetValueOrDefault(name);
