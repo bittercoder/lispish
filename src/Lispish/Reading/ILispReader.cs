@@ -38,12 +38,7 @@ internal interface ILispReader
 
     /// <summary>The form that is all of a text.</summary>
     /// <exception cref="ParseException">The text does not read, or does not hold exactly one form.</exception>
-    SExprBase ReadOne(string text)
-    {
-        var at = TextPoint.Start;
-        var form = Read(text, ref at, 0, 0) ?? throw new ParseException("Expected an expression but found end of input", 1, 1);
-        return Read(text, ref at, 0, 0) is null ? form : throw new ParseException("Unexpected input after expression", at.Line, at.Column);
-    }
+    SExprBase ReadOne(string text);
 
     /// <summary>Where the expression that starts at an index ends, or null if there is none to read there.</summary>
     int? EndOfExpression(string text, int start);

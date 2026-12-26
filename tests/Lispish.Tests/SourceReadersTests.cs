@@ -23,6 +23,8 @@ public class SourceReadersTests : IClassFixture<SourceReadersTests.Registered>
             return Readers.Lispish.Read(text, ref at, file, entry);
         }
 
+        public SExprBase ReadOne(string text) => Readers.Lispish.ReadOne(text);
+
         public int? EndOfExpression(string text, int start) => Readers.Lispish.EndOfExpression(text, start);
     }
 
