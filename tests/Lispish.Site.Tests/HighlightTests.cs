@@ -49,7 +49,7 @@ public class HighlightTests
         var body = Page.Parse("index.md", "# T\n\n```compare csharp\nvar x = 1;\n---\n(def x 1)\n```\n", _ => null).Body;
 
         Assert.Contains("<span class=\"tok-keyword\">var</span>", body);
-        Assert.Contains("<span class=\"lispish-head\">define</span>", body);
+        Assert.Contains("<span class=\"lispish-head\">def</span>", body);
     }
 
     [Theory]
@@ -110,7 +110,7 @@ public class HighlightTests
         var page = Page.Parse("index.md", "# T\n\n```lisp no-run\n(def x 1) ; one\n```\n", _ => null);
 
         Assert.Contains("<div class=\"lispish-code\"><pre><code>", page.Body);
-        Assert.Contains("<span class=\"lispish-head\">define</span>", page.Body);
+        Assert.Contains("<span class=\"lispish-head\">def</span>", page.Body);
         Assert.Contains("<span class=\"lispish-comment\">; one</span>", page.Body);
         Assert.DoesNotContain("lispish-example", page.Body);
         Assert.Empty(page.Examples);

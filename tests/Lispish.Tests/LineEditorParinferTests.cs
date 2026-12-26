@@ -43,7 +43,7 @@ public class LineEditorParinferTests
 
     [Fact]
     public void ALineThatContinuesAForm_StartsIndentedAndTheBracketsAreAddedForTheWholeForm() =>
-        Assert.Equal("  (* x 2))", Read("(defn f [x)", true, [.. Type("(* x 2"), Enter]));
+        Assert.Equal("  (* x 2))", Read("(defn f [x]", true, [.. Type("(* x 2"), Enter]));
 
     [Fact]
     public void ALineThatContinuesAString_IsNotIndented() =>
