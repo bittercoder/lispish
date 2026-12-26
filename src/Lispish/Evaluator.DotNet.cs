@@ -23,8 +23,13 @@ public sealed partial class Evaluator
         if (written.Length < 3 || written[0] == '.' || !written.Contains('.')) return null;
 
         var home = symbol.Home ?? env;
-        if (home.TryLookup(symbol, out _)) return null;
+        return home.TryLookup(symbol, out _) ? null : SplitChain(symbol, env, home);
+    }
 
+    // Apart from DotChain, which .Member goes through each time, as the lambdas here make a method allocate on entry.
+    private static Chain? SplitChain(Symbol symbol, Environment env, Environment home)
+    {
+        var written = symbol.Name;
         var everyLink = written[0] == '?';
         if (DotParts(everyLink ? written[1..] : written) is not { } parts) return null;
         if (parts.Skip(1).Any(part => !char.IsLetter(part.Text[0]) && part.Text[0] != '_')) return null;
@@ -310,13 +315,10 @@ public sealed partial class Evaluator
     }
 
     // The namespaces whose extension methods a .Member that is written here can be.
-    private static string[] ImportsFor(Symbol member, Environment env)
+    private static ImportSet ImportsFor(Symbol member, Environment env)
     {
         var (first, then) = ScopesOf(member, env);
-        var imports = first.Imports();
-        return then?.Imports() is { Length: > 0 } more
-            ? [.. imports.Union(more).Order(StringComparer.Ordinal)]
-            : imports;
+        return then is null ? first.ImportsInScope : first.ImportsInScope.Union(then.ImportsInScope);
     }
 
     // The aliases among a member's type arguments. The member's own name is never an alias.

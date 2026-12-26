@@ -275,7 +275,7 @@ internal static partial class DotNet
         return new List(outputs.ToArray());
     }
 
-    private static readonly ConcurrentDictionary<(string, string), BuiltinFunction> InstanceMembers = new();
+    private static readonly ConcurrentDictionary<(string, ImportSet), BuiltinFunction> InstanceMembers = new();
 
     /// <summary>Whether a name is one such as <c>.Length</c>, which stands for a member of its first argument.</summary>
     public static bool IsMemberName(string name) =>
@@ -285,10 +285,10 @@ internal static partial class DotNet
     /// The function that <c>.Member</c> stands for, where these namespaces have been imported for their extension
     /// methods.
     /// </summary>
-    public static BuiltinFunction InstanceMember(string dotted, string[] imports) => InstanceMembers.GetOrAdd(
-        (dotted, string.Join(';', imports)), static (key, imports) =>
+    public static BuiltinFunction InstanceMember(string dotted, ImportSet imports) => InstanceMembers.GetOrAdd(
+        (dotted, imports), static key =>
         {
-            var dotted = key.Item1;
+            var (dotted, imports) = (key.Item1, key.Item2.Spaces);
             return new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args, imports))
             {
                 TakesTypes = true,
@@ -302,7 +302,7 @@ internal static partial class DotNet
                     };
                 }
             };
-        }, imports);
+        });
 
     // Reads a property or field of the first argument, or calls its method, or an extension method, with the others.
     private static SExprBase UseMember(

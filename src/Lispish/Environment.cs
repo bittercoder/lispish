@@ -55,7 +55,7 @@ public sealed class Environment(Environment? parent = null)
     private ConcurrentDictionary<string, Module>? _modules;
 
     // Namespaces imported for their extension methods. Replaced rather than changed, so reading takes no lock.
-    private volatile string[]? _imports;
+    private volatile ImportSet? _imports;
 
     public Environment? Parent { get; } = parent;
 
@@ -68,17 +68,21 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Imports a .NET namespace in this scope.</summary>
     public void Import(string space)
     {
-        lock (this) _imports = [.. (_imports ?? []).Append(space).Distinct().Order(StringComparer.Ordinal)];
+        lock (this) _imports = (_imports ?? ImportSet.Empty).With(space);
     }
 
     /// <summary>The namespaces imported in this scope and those around it, in order of name.</summary>
-    public string[] Imports()
+    public string[] Imports() => [.. ImportsInScope.Spaces];
+
+    internal ImportSet ImportsInScope
     {
-        string[]? found = null;
-        for (var scope = this; scope is not null; scope = scope.Parent)
-            if (scope._imports is { } imports)
-                found = found is null ? imports : [.. found.Union(imports).Order(StringComparer.Ordinal)];
-        return found ?? [];
+        get
+        {
+            var found = ImportSet.Empty;
+            for (var scope = this; scope is not null; scope = scope.Parent)
+                if (scope._imports is { } imports) found = found.Union(imports);
+            return found;
+        }
     }
 
     /// <summary>The name of the module this scope is part of, or null if it is not part of one.</summary>

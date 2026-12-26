@@ -144,7 +144,7 @@ public sealed partial class Evaluator
 
     private static Type? FindAttribute(Symbol written, Environment env)
     {
-        var spaces = new[] { "" }.Concat(ImportsFor(written, env).Select(s => s + ".")).Append("System.");
+        var spaces = new[] { "" }.Concat(ImportsFor(written, env).Spaces.Select(s => s + ".")).Append("System.");
         foreach (var space in spaces)
         foreach (var name in new[] { written.Name, written.Name + "Attribute" })
             if (DotNet.TryFindType(ExpandTypeName(space + name, written, env), out var type)
