@@ -211,7 +211,7 @@ public sealed record FormPart
         Binds(written) with { Defined = kind };
 
     /// <summary>
-    /// A list made of the parts given, each written once, as the (name from to) of a loop. What a <see cref="Binds"/>
+    /// A list made of the parts given, each written once, as the [name from to] of a loop. What a <see cref="Binds"/>
     /// part in it names is bound in what follows the list.
     /// </summary>
     public static FormPart Group(string name, params FormPart[] parts) =>

@@ -16,7 +16,7 @@ public delegate Step NativeFormBody(EvalContext context, FormCall call);
 public sealed class NativeForm : Form
 {
     /// <summary>
-    /// How it is written, such as <c>(for-range (name from to) [:by step] [body...])</c>. The first word is the form's
+    /// How it is written, such as <c>(for-range [name from to] [:by step] [body...])</c>. The first word is the form's
     /// name. The rest has to agree with the <see cref="Parts"/>: <c>[ ]</c> around what may be left out, and
     /// <c>...</c> after what repeats. Editors and errors show it.
     /// </summary>

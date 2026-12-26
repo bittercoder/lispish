@@ -81,7 +81,7 @@ public class FrameExpressionTests
     [InlineData("(cond (nil? :units) \"?\" (> :units 5) \"many\" :else \"few\")", "[\"few\" \"few\" \"?\" \"many\"]")]
     [InlineData("(when (> :units 5) :units)", "[nil nil nil 8]")]
     [InlineData("(-> :units (+ 1) (* 2))", "[8 2 nil 18]")]
-    [InlineData("(let (u (or :units 0) d (* u 2)) (+ d u))", "[9 0 0 24]")]
+    [InlineData("(let [u (or :units 0) d (* u 2)] (+ d u))", "[9 0 0 24]")]
     [InlineData("(case :region \"north\" \"N\" \"?\")", "[\"N\" \"?\" \"N\" \"?\"]")]
     [InlineData("(match :region \"south\" 1 _ 2)", "[2 1 2 2]")]
     [InlineData("(if-let [r :region] (.ToUpper r) \"-\")", "[\"NORTH\" \"SOUTH\" \"NORTH\" \"-\"]")]

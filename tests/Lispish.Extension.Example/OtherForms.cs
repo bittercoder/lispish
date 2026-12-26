@@ -4,12 +4,12 @@ namespace Lispish.Extension.Tests;
 public static class OtherForms
 {
     /// <summary>
-    /// <c>(with-all (name value...) body...)</c> binds every name at once: each value is evaluated before any name is
+    /// <c>(with-all [name value...] body...)</c> binds every name at once: each value is evaluated before any name is
     /// bound, as in Scheme's let.
     /// </summary>
     public static NativeForm WithAll { get; } = new()
     {
-        Signature = "(with-all (name value...) body...)",
+        Signature = "(with-all [name value...] body...)",
         Doc = "Evaluates the body with every name bound to its value. No value sees any of the names.",
         Example = "(with-all [x 1 y 2] (+ x y))",
         Parts = [FormPart.Tuples("pairs", FormPart.Binds("name"), FormPart.Value("value")), FormPart.Code("body...")],

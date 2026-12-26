@@ -20,7 +20,7 @@ public class DotNetRepeatedCallTests
 
     // (f x) for each of the values, at the one site in f.
     private static string Each(string body, string values) => Eval($"""
-        (define (f x) (try {body} (catch System.Exception e (.Detail e))))
+        (defn f [x] (try {body} (catch System.Exception e (.Detail e))))
         (map f (list {values}))
         """);
 
@@ -38,7 +38,7 @@ public class DotNetRepeatedCallTests
     {
         using var evaluator = new Evaluator();
         var results = (List)evaluator.EvalAll($"""
-            (define (f x) (try ({Calls}:{method} x) (catch System.Exception e (.Detail e))))
+            (defn f [x] (try ({Calls}:{method} x) (catch System.Exception e (.Detail e))))
             (apply list (map f (list {values})))
             """);
 
@@ -60,20 +60,20 @@ public class DotNetRepeatedCallTests
     [Fact]
     public void AnOutParameterOfAnInstanceMethodIsGivenBackEachTime() => Assert.Equal("((true 1) (false 0) (true 1))",
         Eval("""
-            (define d (new System.Collections.Generic.Dictionary<string,int>))
+            (def d (new System.Collections.Generic.Dictionary<string,int>))
             (.Add d "a" 1)
-            (map (lambda (k) (.TryGetValue d k)) (list "a" "b" "a"))
+            (map (fn [k] (.TryGetValue d k)) (list "a" "b" "a"))
             """));
 
     [Fact]
     public void OneNameOnReceiversOfDifferentTypes() => Assert.Equal("(\"1\" \"a\" \"True\" \"2\")", Eval("""
-        (map (lambda (x) (.ToString x)) (list 1 "a" true 2))
+        (map (fn [x] (.ToString x)) (list 1 "a" true 2))
         """));
 
     [Fact]
     public void ACastReceiverSeesOnlyTheMembersOfItsType() => Assert.Equal(
         "(true \"System.Collections.IList has no public instance member named Capacity\" true)", Eval("""
-            (define a (new System.Collections.ArrayList))
+            (def a (new System.Collections.ArrayList))
             (list (try (= (.Capacity a) 0) (catch System.Exception e (.Detail e)))
                   (try (= (.Capacity (cast System.Collections.IList a)) 0) (catch System.Exception e (.Detail e)))
                   (try (= (.Capacity a) 0) (catch System.Exception e (.Detail e))))
@@ -91,7 +91,7 @@ public class DotNetRepeatedCallTests
         + "\"No Lispish.Tests.RepeatedCalls:Kind<System.String> method takes (1)\")")]
     public void TheOnlyGenericMethodWithTypeArgumentsIsMatchedAtEachCall(string method, string expected) =>
         Assert.Equal(expected, Eval($"""
-            (define (f x) (try ({method} x) (catch System.Exception e (.Detail e))))
+            (defn f [x] (try ({method} x) (catch System.Exception e (.Detail e))))
             (list (f 1) (f "a") (f 1))
             """));
 
@@ -99,22 +99,22 @@ public class DotNetRepeatedCallTests
     public void TypeArgumentsForAMethodThatIsNotThereAreAnErrorEachTime() => Assert.Equal(
         "(\"System.String has no public instance member named Nothing\" "
         + "\"System.String has no public instance member named Nothing\")", Eval("""
-            (define (f) (try (.Nothing<System.Int32> "a") (catch System.Exception e (.Detail e))))
+            (defn f [] (try (.Nothing<System.Int32> "a") (catch System.Exception e (.Detail e))))
             (list (f) (f))
             """));
 
     [Fact]
     public void AnInstanceMethodThatIsTheOnlyOneRejectsEachBadArgument() =>
         Assert.Equal("(1 \"No .Add method takes (\\\"a\\\")\" 2 \"No .Add method takes (nil)\" 3)", Eval("""
-            (define xs (new System.Collections.Generic.List<int>))
-            (define (f x) (try (do (.Add xs x) (.Count xs)) (catch System.Exception e (.Detail e))))
+            (def xs (new System.Collections.Generic.List<int>))
+            (defn f [x] (try (do (.Add xs x) (.Count xs)) (catch System.Exception e (.Detail e))))
             (map f (list 1 "a" 2 nil 3))
             """));
 
     [Fact]
     public void AMethodOfAProgramsOwnClassThatIsNotPublicIsNotReached() =>
         Assert.Equal("(1 \"Lispish.Tests.RepeatedCalls.Concealed has no public instance member named Secret\" 1)", Eval($"""
-            (define (f x) (try (.Secret x) (catch System.Exception e (.Detail e))))
+            (defn f [x] (try (.Secret x) (catch System.Exception e (.Detail e))))
             (list (f (new {Calls.Replace("RepeatedCalls", "Visible")}))
                   (f ({Calls}:Hidden))
                   (f (new {Calls.Replace("RepeatedCalls", "Visible")})))
@@ -125,8 +125,8 @@ public class DotNetRepeatedCallTests
     {
         using var evaluator = new Evaluator();
         evaluator.EvalAll($"""
-            (define xs (new System.Collections.Generic.List<int>))
-            (define (f x) (list ({Calls}:Over x) ({Calls}:Same x) ({Calls}:Kind x)))
+            (def xs (new System.Collections.Generic.List<int>))
+            (defn f [x] (list ({Calls}:Over x) ({Calls}:Same x) ({Calls}:Kind x)))
             """);
         var calls = new[] { "(f 1)", "(f \"a\")", "(f 2.5)", "(f true)" }.Select(code => Parser.Parse(code)).ToArray();
         var expected = calls.Select(c => evaluator.Eval(c).ToSyntax()).ToArray();
@@ -165,7 +165,7 @@ public class DotNetRepeatedCallTests
 
         using var evaluator = new Evaluator();
         Assert.Equal("(2 4)", evaluator.EvalAll($"""
-            (define x (new {type.FullName}))
+            (def x (new {type.FullName}))
             (list (.Twice x 1) (.Twice x 2))
             """).ToSyntax());
         return new WeakReference(type);

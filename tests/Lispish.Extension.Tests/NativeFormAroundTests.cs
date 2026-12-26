@@ -129,9 +129,9 @@ public class NativeFormNestedGroupTests
         using var evaluator = new Evaluator();
         evaluator.DefineForm(new NativeForm
         {
-            Signature = "(nest ((name) x) body...)",
+            Signature = "(nest [[name] x] body...)",
             Doc = "Binds the name in the body.",
-            Example = "(nest ((n) 1) n)",
+            Example = "(nest [[n] 1] n)",
             Parts =
             [
                 FormPart.Group("outer", FormPart.Group("inner", FormPart.Binds("name")), FormPart.Value("x")),
@@ -140,7 +140,7 @@ public class NativeFormNestedGroupTests
             Run = static (_, _) => Step.Value(NilValue.Instance)
         });
 
-        Assert.Equal("(nest ((m) 1) (m 2))", evaluator.EvalAll(
-            "(defmacro m [x] :expanded)\n(macroexpand-all '(nest ((m) 1) (m 2)))").ToSyntax());
+        Assert.Equal("(nest [[m] 1] (m 2))", evaluator.EvalAll(
+            "(defmacro m [x] :expanded)\n(macroexpand-all '(nest [[m] 1] (m 2)))").ToSyntax());
     }
 }

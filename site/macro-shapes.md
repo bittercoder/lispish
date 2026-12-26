@@ -8,7 +8,7 @@ Write the shape in `declare`, first in the macro's body, after the doc string.
 ```lisp
 (defmacro for-range [[name from to] & body]
   "Evaluates the body with the name counting from one number up to another."
-  (declare (shape ((:name name) from to) & body
+  (declare (shape [(:name name) from to] & body
                   (:example (for-range [i 0 3] (println i)))))
   `(dotimes [~name (- ~to ~from)]
      (let [~name (+ ~name ~from)] ~@body)))
@@ -23,11 +23,11 @@ the example.
 
 ```lisp
 (defmacro for-range [[name from to] & body]
-  (declare (shape ((:name name) from to) & body))
+  (declare (shape [(:name name) from to] & body))
   `(dotimes [~name (- ~to ~from)] ~@body))
 
 (for-range [i 2] (println i))
-;error> to is missing from (name from to)
+;error> to is missing from [name from to]
 ```
 
 A macro without a `declare` works as before.
@@ -46,7 +46,8 @@ A shape lists what comes after the macro's name, in order. A name on its own is 
 | `(:data x)` | anything, which isn't read as code |
 | `(:type x)` | the name of a type |
 | `:in` or `'in` | that keyword or word, written as it is |
-| `(a b)` | a vector or list made of these parts |
+| `[a b]` | a vector made of these parts |
+| `(a b)` | a list made of these parts, such as a clause, which may also be a vector |
 | `(:each name value)` | one list with these parts over and over, such as `(a 1 b 2)` |
 | `(:clause else & body)` | a list that starts with `else`, found by that word |
 

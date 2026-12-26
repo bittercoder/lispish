@@ -4,7 +4,7 @@ namespace Lispish.Extension.Tests;
 public class NativeFormErrorTests
 {
     private const string Written = "for-range is written:\n\n    " +
-        "(for-range (name from to) [:by step] [body...] [(until test)] [(then result...)])\n\n" +
+        "(for-range [name from to] [:by step] [body...] [(until test)] [(then result...)])\n\n" +
         "For example: (for-range [i 0 10] (print i))";
 
     private static EvalException Failing(string source)
@@ -25,8 +25,8 @@ public class NativeFormErrorTests
     }
 
     [Theory]
-    [InlineData("(for-range)", "Missing part", "(for-range)", "(name from to) is missing from for-range")]
-    [InlineData("(for-range i 0 3)", "Wrong part", "i", "this is not a list, as (name from to) is")]
+    [InlineData("(for-range)", "Missing part", "(for-range)", "[name from to] is missing from for-range")]
+    [InlineData("(for-range i 0 3)", "Wrong part", "i", "this is not a vector, as [name from to] is")]
     [InlineData("(for-range [i 0] i)", "Missing part", "[i 0]", "to is missing from the range")]
     [InlineData("(for-range [] i)", "Missing part", "[]", "name is missing from the range")]
     [InlineData("(for-range [i 0 3 4] i)", "Too many parts", "4", "this is one more than the range takes")]
@@ -76,7 +76,7 @@ public class NativeFormErrorTests
 
                 "a"
 
-            A range counts in whole numbers, as in (for-range (i 0 10) ...).
+            A range counts in whole numbers, as in (for-range [i 0 10] ...).
 
             Called from:
 
@@ -123,7 +123,7 @@ public class NativeFormMistakeTests
             Refused(Mine("(mine body...)", FormPart.Code("[body...]"))));
         Assert.Equal(written + "(mine x [:by value] [(then y)])", Refused(Mine("(mine x (then y) [:by n])",
             FormPart.Value("x"), FormPart.Option(":by", PartRole.Value), FormPart.Clause("then", FormPart.Code("y")))));
-        Assert.Equal(written + "(mine (a b...) [c...])", Refused(Mine("(mine (a b) c...)",
+        Assert.Equal(written + "(mine [a b...] [c...])", Refused(Mine("(mine (a b) c...)",
             FormPart.Tuples("pairs", FormPart.Binds("a"), FormPart.Value("b")), FormPart.Code("[c...]"))));
     }
 

@@ -10,9 +10,9 @@ using Lispish;
 using var evaluator = new Evaluator();
 evaluator.DefineForm(new NativeForm
 {
-    Signature = "(times (name count) body...)",
+    Signature = "(times [name count] body...)",
     Doc = "Evaluates the body count times, with name bound to 0, 1 and so on.",
-    Example = "(times (i 3) (println i))",
+    Example = "(times [i 3] (println i))",
     Parts =
     [
         FormPart.Group("loop", FormPart.Binds("name"), FormPart.Value("count")),
@@ -21,7 +21,7 @@ evaluator.DefineForm(new NativeForm
     Run = (context, call) =>
     {
         var loop = call.Inside("loop");
-        var count = loop["count"].As<IntValue>("Give a whole number, as in (times (i 3) ...).");
+        var count = loop["count"].As<IntValue>("Give a whole number, as in (times [i 3] ...).");
         for (var i = 0L; i < count.Value; i++)
         {
             var round = context.Child();
@@ -33,7 +33,7 @@ evaluator.DefineForm(new NativeForm
     }
 });
 
-evaluator.EvalAll("(times (i 3) (println i))"); // 0, 1, 2
+evaluator.EvalAll("(times [i 3] (println i))"); // 0, 1, 2
 ```
 
 A library can add forms with its functions, as an [extension](extensions.md).
