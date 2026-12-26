@@ -50,12 +50,20 @@ public sealed partial class Evaluator
     {
         var symbol = head as Symbol;
         named = symbol is { Package: null } ? _forms.Find(symbol) : null;
-        if (named is null) return null;
-        if (named.Form is not { Reserved: true } && locals is not null && IsHiddenBy(symbol!, locals)) return null;
-        // Until something has been bound to the name of one of the language's forms, there is nothing that could be
-        // called instead.
-        if (named.Form is { } own && (own.Reserved || !_boundForms.Has(symbol!.FormId))) return named;
-        return IsShadowed(named, symbol!, env) ? null : named;
+        // A call of a function, and one of the language's forms whose name nothing has been bound to and around which
+        // nothing is known to be, which are nearly every list, need nothing looked up.
+        return named is null
+               || named.Form is { } own && (own.Reserved || locals is null && !_boundForms.Has(symbol!.FormId))
+            ? named
+            : MeaningOfBound(named, symbol!, env, locals);
+    }
+
+    // The same where something else may be called by the form's name.
+    private SpecialForm? MeaningOfBound(SpecialForm form, Symbol head, Environment env, IReadOnlySet<string>? locals)
+    {
+        if (form.Form is not { Reserved: true } && locals is not null && IsHiddenBy(head, locals)) return null;
+        if (form.Form is not null && !_boundForms.Has(head.FormId)) return form;
+        return IsShadowed(form, head, env) ? null : form;
     }
 
     internal SpecialForm? Meaning(SExprBase head, Environment env, IReadOnlySet<string>? locals = null) =>

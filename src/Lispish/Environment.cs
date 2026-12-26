@@ -339,6 +339,15 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>
+    /// <see cref="Define"/> for a symbol that <see cref="Evaluator.RequireBindable"/> has passed, which has noted the
+    /// binding, so that define, which may run many times over, does not look the name up again.
+    /// </summary>
+    internal void DefineChecked(string name, SExprBase value)
+    {
+        lock (this) Bind(name, value);
+    }
+
+    /// <summary>
     /// Notes that a name is about to be bound in this scope or one inside it, which matters if it is a special form's.
     /// Given the name's number, which is 0 for a name of none.
     /// </summary>

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -34,6 +35,7 @@ internal sealed class FormRegistry
     public static int IdOf(string name) => Ids.GetValueOrDefault(name);
 
     /// <summary>The same, which the symbol remembers.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int IdOf(Symbol head)
     {
         // Above 0 is the name's number. Below, it had none when there were that many, so is asked again once there are
@@ -53,6 +55,7 @@ internal sealed class FormRegistry
         Ids.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out var id) ? At(id) : null;
 
     /// <summary>The form that the head of a list names.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Evaluator.SpecialForm? Find(Symbol head) => At(IdOf(head));
 
     public bool Contains(string name) => Find(name) is not null;
