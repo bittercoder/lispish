@@ -71,7 +71,7 @@ internal static partial class DotNet
             return TryConvertToArray(value, element, out converted);
         if (IsList(value) && CollectionFor(target) is { } collection)
             return TryConvertToCollection(value, collection, out converted);
-        if (IsFunction(value) && TryConvertToDelegate(value, target, out converted)) return true;
+        if (Evaluator.IsCallable(value) && TryConvertToDelegate(value, target, out converted)) return true;
         var natural = Natural(value);
         var underlying = Nullable.GetUnderlyingType(target);
 

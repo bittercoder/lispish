@@ -24,6 +24,10 @@ internal static partial class DotNet
 
         var parameters = signature.GetParameters();
         if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike)) return false;
+        // A keyword or map takes a key and a default at most, a set or vector only what is looked up.
+        if (Evaluator.IsLookup(function)
+            && (parameters.Length == 0 || parameters.Length > (function is KeywordValue or MapValue ? 2 : 1)))
+            return false;
         var async = (function as BuiltinFunction)?.Async;
         if ((function as ClosureValue ?? async) is { } closure
             && (closure.TakesMore

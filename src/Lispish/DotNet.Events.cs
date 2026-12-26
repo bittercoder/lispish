@@ -38,6 +38,6 @@ internal static partial class DotNet
             return true;
         });
         // A handler that calls into an evaluator is taken off again when that is disposed.
-        if (IsFunction(handler)) Evaluator.Current?.Subscribed(found, receiver, (Delegate)converted.Value, add);
+        if (Evaluator.IsCallable(handler)) Evaluator.Current?.Subscribed(found, receiver, (Delegate)converted.Value, add);
     }
 }

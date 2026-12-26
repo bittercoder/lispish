@@ -61,6 +61,19 @@ public class CallingValuesTests
     }
 
     [Theory]
+    [InlineData("(import System.Linq) (.ToList (.Select (list {:a 1} {:a 2}) :a))", "1 2")]
+    [InlineData("(import System.Linq) (.ToList (.Where (list 1 2 3) #{2}))", "2")]
+    [InlineData("(import System.Linq) (.ToList (.Select (list 1 0) #(10 20)))", "20 10")]
+    [InlineData("(import System.Linq) (.ToList (.Select (list :a) {:a 7}))", "7")]
+    public void TheyConvertToDelegates(string source, string items)
+    {
+        using var evaluator = new Evaluator();
+        var made = Assert.IsType<DotNetObject>(evaluator.EvalAll(source));
+        var values = ((System.Collections.IEnumerable)made.Value).Cast<object>();
+        Assert.Equal(items, string.Join(' ', values));
+    }
+
+    [Theory]
     [InlineData("(define d (mutable-dict (:a 1))) (d :a)")]
     [InlineData("(define s (mutable-set 1)) (s 1)")]
     public void AMutableCollectionIsNotAFunction(string source)
