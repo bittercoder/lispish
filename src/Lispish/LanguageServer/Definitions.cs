@@ -13,7 +13,21 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
     {
         var form = text[Start..End];
         var newline = form.IndexOf('\n');
-        return (newline < 0 ? form : form[..newline]).TrimEnd();
+        if (newline < 0) return form.TrimEnd();
+        return SplitDefn(form, newline) ?? form[..newline].TrimEnd();
+    }
+
+    // A docstring puts the parameters of a defn below its first line.
+    private static string? SplitDefn(string form, int newline)
+    {
+        if (Syntax.Of(form).Top.FirstOrDefault() is not { } node
+            || TextDefinition.Of(form, node) is not { } found || found.Parameters.End <= newline)
+            return null;
+        string Part(Node part) => form[part.Start..part.End];
+        var head = Part(node.Children[0]);
+        return DefinitionHeads.IsDefn(Evaluator.Unprefixed(head))
+            ? $"({head} {Part(found.Name)} [{string.Join(' ', found.Parameters.Children.Select(Part))}]"
+            : null;
     }
 }
 
