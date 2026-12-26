@@ -30,7 +30,7 @@ public class ParseException(string message, int line, int column)
 /// <item>big integers <c>42N</c>; ratios <c>1/2</c> (reduced; <c>4/2</c> reads as <c>2</c>)</item>
 /// <item>doubles <c>1.5</c>, <c>3.</c>, <c>1e3</c>, <c>1.5e-3</c>, <c>##NaN</c>, <c>##Inf</c>, <c>##-Inf</c></item>
 /// <item>decimals <c>1.5M</c>, <c>42M</c>; floats <c>1.5f</c>; bytes <c>255b</c></item>
-/// <item>characters <c>#\a</c>, <c>#\😀</c>, <c>#\space</c>, <c>#\x41</c>; strings <c>"a\n"</c></item>
+/// <item>characters <c>\a</c> or <c>#\a</c>, <c>#\😀</c>, <c>#\space</c>, <c>#\x41</c>; strings <c>"a\n"</c></item>
 /// <item><c>nil</c>, <c>true</c>, <c>false</c>; keywords <c>:a</c></item>
 /// <item>symbols <c>foo</c>, <c>+</c> (case-sensitive), package-qualified <c>pkg:name</c> and <c>pkg::name</c></item>
 /// <item>lists <c>(a b)</c> and vectors <c>[a b]</c> or <c>#(a b)</c></item>
@@ -330,7 +330,8 @@ public static partial class Parser
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
                 case '\'' or '`' or ',' or '~' or '@': return ReadQuoted();
-                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
+                case '\\': return ReadCharacter(prefix: 1);
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter(prefix: 2);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
                     return ReadComplex();
@@ -522,12 +523,14 @@ public static partial class Parser
             return new StringValue(value) { Position = Pos(line, column) };
         }
 
-        // #\a  #\(  #\😀  #\space  #\newline  #\tab  #\return  #\nul  #\x41 (1-6 hex digits, a code point)  #\u03BB (4 hex digits)
-        private SExprBase ReadCharacter()
+        // \a  \(  \😀  \space  \newline  \tab  \return  \nul  \x41 (1-6 hex digits, a code point)  \u03BB (4 hex digits),
+        // each of which may have a # before it, as in Common Lisp. Only that way is whitespace itself a character.
+        private SExprBase ReadCharacter(int prefix)
         {
             var (line, column) = (_line, _column);
-            var start = _pos + 2;
-            if (start >= _text.Length) throw new ParseException("Incomplete character literal", line, column);
+            var start = _pos + prefix;
+            var written = _text[_pos..start];
+            if (start >= _text.Length || prefix == 1 && char.IsWhiteSpace(_text[start])) throw new ParseException("Incomplete character literal", line, column);
 
             if (Rune.DecodeFromUtf16(_text[start..], out var first, out var firstLength) != OperationStatus.Done)
                 throw new ParseException("Invalid UTF-16 in character literal", line, column);
@@ -539,9 +542,9 @@ public static partial class Parser
 
             var name = _text[start..end];
 
-            // #\u{1F600}, as in a string, would otherwise be read as #\u and then a map holding a float.
+            // \u{1F600}, as in a string, would otherwise be read as \u and then a map holding a float.
             if (name is "u" && BracedHex(_text[end..]) is var braced and > 0)
-                throw new ParseException($"Unknown character name '#\\u{_text[end..(end + braced)]}'", line, column);
+                throw new ParseException($"Unknown character name '{written}u{_text[end..(end + braced)]}'", line, column);
 
             Rune value;
             if (name.Length == firstLength) value = first;
@@ -558,7 +561,7 @@ public static partial class Parser
                      int.TryParse(name[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var unit) &&
                      Rune.TryCreate(unit, out var unicode))
                 value = unicode;
-            else throw new ParseException($"Unknown character name '#\\{name}'", line, column);
+            else throw new ParseException($"Unknown character name '{written}{name}'", line, column);
 
             SkipTo(end);
             return new CharacterValue(value) { Position = Pos(line, column) };
