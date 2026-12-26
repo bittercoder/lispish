@@ -116,6 +116,13 @@ public class RunTests
         Assert.Null(PlaygroundSession.Closers("(a \"text\")", 6));
 
     [Fact]
+    public void TheNewSyntaxIsFormattedAndFinished()
+    {
+        Assert.Equal("(let [x 1]\n  x)", PlaygroundSession.Format("(let [x 1]\n x)", 60));
+        Assert.Equal("]})", PlaygroundSession.Closers("(f {:a [1", 9));
+    }
+
+    [Fact]
     public void Format_GivesNothingForCodeThatDoesNotParse() => Assert.Null(PlaygroundSession.Format("(a", 60));
 
     [Fact]

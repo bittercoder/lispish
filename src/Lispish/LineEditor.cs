@@ -27,6 +27,9 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     // What the reader of the entry being typed supports. A later REPL entry's text does not say which reader it is.
     internal Func<ReaderCapabilities>? Capabilities { get; init; }
 
+    // The reader that the line being typed starts in.
+    internal Func<ILispReader>? Reader { get; init; }
+
     private bool Supports(ReaderCapabilities capability) => Capabilities?.Invoke().HasFlag(capability) ?? true;
 
     private bool Infers => parinfer && Supports(ReaderCapabilities.Parinfer);
@@ -309,6 +312,10 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         var earlier = Earlier(before);
         var rows = text.Split('\n');
         var columns = Math.Max(width(), 1);
+        var whole = earlier + text;
+        var styles = color && Supports(ReaderCapabilities.Highlighting)
+            ? Highlighter.Classify(whole, names: false, Forms?.Invoke() ?? Evaluator.CoreForms, Reader?.Invoke())
+            : null;
 
         if (_cursorRow > 0) output.Write($"\u001b[{_cursorRow}A");
         output.Write("\r\u001b[J"); // clear from here to the bottom of the screen
@@ -322,7 +329,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             var lead = r == 0 ? prompt : continuation;
             var row = rows[r];
             // Each line is coloured as part of the whole, and ends where the text goes on to the next.
-            var shown = !color || !Supports(ReaderCapabilities.Highlighting) ? row : Highlighter.Render(earlier + text, earlier.Length + offset, Forms?.Invoke() ?? Evaluator.CoreForms);
+            var shown = styles is null ? row : Highlighter.Render(whole, earlier.Length + offset, styles);
             if (color && shown.IndexOf('\n') is var cut and >= 0) shown = shown[..cut] + "\u001b[0m";
             if (r > 0) output.Write("\r\n");
             output.Write(lead + shown);

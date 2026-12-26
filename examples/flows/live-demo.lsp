@@ -6,7 +6,7 @@
 
 (define-async (enrich-order n)
   (await (<! (timeout 120)))
-  {:id n :total (* n 3) })
+  {:id n :total (* n 3)})
 
 (define (check-order order)
   (if (= 0 (mod (get order :id) 7))

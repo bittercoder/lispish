@@ -17,7 +17,7 @@
   "A value that is shown as data of a media type, such as text/html, with the data itself as the plain text."
   (check-arg mime (string? mime) "a media type, such as \"text/html\"")
   (check-arg data (string? data) "a string")
-  (displayed (if (= mime "text/plain") { "text/plain" data} {mime data "text/plain" data}) nil))
+  (displayed (if (= mime "text/plain") {"text/plain" data} {mime data "text/plain" data}) nil))
 
 (define (show-mermaid text)
   "A value that is shown as the Mermaid diagram that the text describes, or as the text where it cannot be drawn."

@@ -36,7 +36,7 @@ public class OnTypeFormattingTests
         using var client = new TestClient();
         var provider = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() })["result"]!["capabilities"]!["documentOnTypeFormattingProvider"]!;
         Assert.Equal("\n", (string?)provider["firstTriggerCharacter"]);
-        Assert.Equal([")"], provider["moreTriggerCharacter"]!.AsArray().Select(t => (string?)t));
+        Assert.Equal([")", "]", "}"], provider["moreTriggerCharacter"]!.AsArray().Select(t => (string?)t));
     }
 
     [Theory]
@@ -45,8 +45,20 @@ public class OnTypeFormattingTests
     [InlineData("(foo a\n|", "(foo a\n     ")] // arguments line up under the first
     [InlineData("(define x 1)\n|", "(define x 1)\n")]
     [InlineData("(define (f x)\n  (if x\n|", "(define (f x)\n  (if x\n      ")]
+    [InlineData("(defn f [x]\n|", "(defn f [x]\n  ")]
+    [InlineData("(let [x 1\n|", "(let [x 1\n      ")]
+    [InlineData("(let [x 1]\n|", "(let [x 1]\n  ")]
+    [InlineData("[1 2\n|", "[1 2\n ")]
+    [InlineData("(def m {:a 1\n|", "(def m {:a 1\n        ")]
+    [InlineData("(f \\( @a ~b\n|", "(f \\( @a ~b\n   ")]
     public void ANewLineIsIndentedAsTheFormatterWould(string text, string expected) =>
         Assert.Equal(expected, Type(text, "\n"));
+
+    [Theory]
+    [InlineData("#{1   2 3}|", "#{1 2 3}")]
+    [InlineData("#{:a   :b}|", "#{:a :b}")]
+    public void ASetIsFormattedWhenItIsClosed(string text, string expected) =>
+        Assert.Equal(expected, Type(text, "}"));
 
     [Fact]
     public void ANewLineInsideAStringIsLeftAlone() =>
@@ -63,4 +75,10 @@ public class OnTypeFormattingTests
     [Fact]
     public void ClosingAFormOnALineWithAnotherLeavesTheOtherAlone() =>
         Assert.Equal("(a   b)(c d)", Type("(a   b)(c   d)|", ")"));
+
+    [Theory]
+    [InlineData("[1   2]|", "]", "[1 2]")]
+    [InlineData("{:a   1}|", "}", "{:a 1}")]
+    public void ClosingATopLevelVectorOrMapFormatsIt(string text, string typed, string expected) =>
+        Assert.Equal(expected, Type(text, typed));
 }

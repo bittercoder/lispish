@@ -23,6 +23,20 @@ public class NewSyntaxTests
         })["result"]!;
     }
 
+    [Theory]
+    [InlineData("(def total 1) (println @to^tal)")]
+    [InlineData("(def total 1) `(println ~to^tal)")]
+    [InlineData("(def total 1) `(println ~@to^tal)")]
+    [InlineData("(def total 1) [to^tal]")]
+    [InlineData("(def total 1) {:a to^tal}")]
+    public void ANameAfterAPrefixOrInABracketGoesToItsDefinition(string source)
+    {
+        var found = Ask("textDocument/definition", source);
+        var location = found is JsonArray all ? all[0]! : found;
+
+        Assert.Equal(5, (int)location["range"]!["start"]!["character"]!);
+    }
+
     private static List<JsonNode> Diagnostics(string source)
     {
         using var client = new TestClient();
@@ -100,4 +114,41 @@ public class NewSyntaxTests
     [InlineData("(def f (fn [a b] a))\n(f 1)", "The function f takes 2 arguments but is given 1")]
     public void AWrongCountIsAWarning(string source, string message) =>
         Assert.Equal(message, (string)Assert.Single(Diagnostics(source))["message"]!);
+}
+
+public class MacroTemplateBracketTests
+{
+    private const string Uri = "file:///a.lsp";
+
+    private static List<JsonNode> Diagnostics(string source)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, source);
+        return [.. client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray().Select(d => d!)];
+    }
+
+    [Theory]
+    [InlineData("(defmacro m [x] `(println [inc ~x 2 3])) (m 1)")]
+    [InlineData("(defmacro m [x] `(let [y ~x] y)) (m 1)")]
+    [InlineData("(defmacro m [x] `(println {inc ~x} #{inc ~x 2 3})) (m 1)")]
+    [InlineData("(defmacro m [x] `(println @(atom ~x))) (m 1)")]
+    public void AVectorOrDerefInATemplateStaysOne(string text) => Assert.Empty(Diagnostics(text).Select(d => (string)d["message"]!));
+
+    private static string? Expansion(string source)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, source);
+        client.Notification("textDocument/publishDiagnostics");
+        return client.Server.LastExpansion;
+    }
+
+    [Theory]
+    [InlineData("(defmacro m [x] `(println @(atom ~x))) (m 1)", "(println @(atom 1))")]
+    [InlineData("(defmacro m [x] `(println @~x @total)) (m cell)", "(println @cell @total)")]
+    public void ADerefInATemplateIsInItsExpansion(string source, string expected) => Assert.EndsWith(expected, Expansion(source));
+
+    [Fact]
+    public void AQuotedUnquoteIsNotSeenThrough() => Assert.Null(Expansion("(defmacro m [x] `(println '~x)) (m a)"));
 }

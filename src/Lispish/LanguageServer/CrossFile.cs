@@ -94,7 +94,7 @@ internal sealed class CrossFile(Workspace workspace)
         InRequire(file.Text, Syntax.Of(file.Text).Top, offset);
 
     private static bool InRequire(string text, List<Node> nodes, int offset) =>
-        nodes.Any(n => n.Kind == NodeKind.List && n.Start <= offset && offset <= n.End
+        nodes.Any(n => n.IsContainer && n.Start <= offset && offset <= n.End
             && (text.AsSpan(n.Start).StartsWith("(require") || InRequire(text, n.Children, offset)));
 
     /// <summary>Every writing of an origin: in its own file and in each file that imports it, also through modules that re-export it. Files that do not parse are left out.</summary>

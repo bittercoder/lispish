@@ -16,7 +16,7 @@ internal sealed partial class Server
         },
         ["documentFormattingProvider"] = true,
         ["documentRangeFormattingProvider"] = true,
-        ["documentOnTypeFormattingProvider"] = new JsonObject { ["firstTriggerCharacter"] = "\n", ["moreTriggerCharacter"] = new JsonArray(")") },
+        ["documentOnTypeFormattingProvider"] = new JsonObject { ["firstTriggerCharacter"] = "\n", ["moreTriggerCharacter"] = new JsonArray([.. BracketPairs.Closers.Select(c => (JsonNode)c.ToString())]) },
         ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix", "refactor.rewrite") },
         ["semanticTokensProvider"] = SemanticTokensCapability(),
         ["documentSymbolProvider"] = true,

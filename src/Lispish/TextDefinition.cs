@@ -21,11 +21,11 @@ internal static class TextDefinition
                     : null;
             case var word when DefinitionHeads.IsDefn(word) && second.Kind == NodeKind.Atom:
                 var at = form.Children.Count > 3 && form.Children[2].Kind == NodeKind.String ? 3 : 2;
-                return form.Children.Count > at && form.Children[at].Kind == NodeKind.List
+                return form.Children.Count > at && form.Children[at].IsSequence
                     ? new Found(second, form.Children[at], 0)
                     : null;
             case "defmacro" or "defpattern" or "defrecord" or "defgeneric" when second.Kind == NodeKind.Atom:
-                return form.Children.Count > 2 && form.Children[2].Kind == NodeKind.List
+                return form.Children.Count > 2 && form.Children[2].IsSequence
                     ? new Found(second, form.Children[2], 0)
                     : null;
             default:
@@ -35,7 +35,7 @@ internal static class TextDefinition
 
     // The parameter list of (lambda (a) ...), (fn [a] ...) and their async forms, or null.
     public static Node? FunctionParameters(string text, Node function) =>
-        function.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.List } parameters, ..]
+        function.Children is [{ Kind: NodeKind.Atom } head, { IsSequence: true } parameters, ..]
         && Word(text, head) is var word && (word == "=>" || DefinitionHeads.IsLambda(word))
             ? parameters
             : null;

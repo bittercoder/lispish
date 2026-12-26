@@ -17,16 +17,16 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
         var syntax = Syntax.Of(text);
         if (syntax.InsideCommentOrString(cursor)) return null;
-        var typing = cursor;
-        while (typing > 0 && !Highlighter.EndsName(text, typing - 1)) typing--;
+        var typing = SourceReaders.Of(text).NameStart(cursor);
         var forms = evaluator.EditingForms;
         var locals = CompletionScope.Locals(text, syntax, cursor, typing, forms).Select(l => l.Name).ToHashSet();
 
         var seen = FormsInText.Of(text, forms, syntax);
 
         // The call is the innermost list that does not have the cursor on its name, and that is a call that is known.
-        for (var list = syntax.ListAround(cursor); list is not null; list = list.Parent)
+        for (var list = syntax.Around(cursor); list is not null; list = list.Parent)
         {
+            if (list.Kind != NodeKind.List) continue;
             if (list.Children.Count == 0 || list.Children[0].Kind != NodeKind.Atom) return null;
             var head = list.Children[0];
             if (cursor <= head.End) continue;

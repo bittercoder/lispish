@@ -570,6 +570,12 @@ public readonly record struct SourcePosition
         }
     }
 
+    /// <summary>The text last made known for a file by <see cref="Intern"/>, or null if none has been.</summary>
+    internal static SourceText? Loaded(string file)
+    {
+        lock (Files) return Files.FindLast(f => f.Name == file);
+    }
+
     /// <summary>
     /// Makes the text of a file that ships inside the assembly known, once, for the positions in it to use. Its
     /// positions are places that a debugger can stop at, but are unknown to errors, which report where the program

@@ -115,7 +115,7 @@ internal static class ParseDiagnostics
     private static Diagnostic NothingAfterPrefix(Diagnostic plain, SourceText source, int offset)
     {
         var text = source.Text;
-        var length = text.AsSpan(offset).StartsWith(",@") || text.AsSpan(offset).StartsWith("~@") ? 2 : 1;
+        var length = Math.Max(1, SourceReading.At(source, offset).PrefixLength(text, offset));
         var prefix = text.Substring(offset, length);
         return plain with
         {
@@ -186,28 +186,22 @@ internal static class ParseDiagnostics
         return $"The digits of radix {radix} are {numbers}{letters}.";
     }
 
-    private static char CloserOf(char opener) => opener switch { '(' => ')', '[' => ']', _ => '}' };
-
-    private static bool IsOpener(char kind) => kind is '(' or '[' or '{';
-
-    private static bool IsCloser(char kind) => kind is ')' or ']' or '}';
-
     private static string KindOf(char opener) => opener switch { '(' => "list", '[' => "vector", _ => "map" };
 
     // What closes the brackets, in the order to type them.
-    private static string Closing(IEnumerable<Token> openers) => string.Concat(openers.Select(o => CloserOf(o.Kind)));
+    private static string Closing(IEnumerable<Token> openers) => string.Concat(openers.Select(o => BracketPairs.CloserOf(o.Kind)));
 
     private static Diagnostic Unterminated(Diagnostic plain, SourceText source, int offset)
     {
         var text = source.Text;
         var open = new Stack<Token>();
         Token? last = null; // the latest token, which a missing bracket would follow
-        var closer = CloserOf(text[offset]); // a set's offset is at its #, which closes with }
-        foreach (var token in Tokens(text, offset))
+        var closer = BracketPairs.CloserOf(text[offset]); // a set's offset is at its #, which closes with }
+        foreach (var token in Tokens(source, offset))
         {
             // What is in a bracket is indented further than the bracket, so a line that starts no further in was not
             // meant to be in it.
-            if (token.FirstOnLine && !IsCloser(token.Kind) && last is { } before
+            if (token.FirstOnLine && !BracketPairs.IsCloser(token.Kind) && last is { } before
                 && open.TryPeek(out var list) && token.Indent <= list.Indent)
             {
                 // The outermost of those that the line has left is the one that says most.
@@ -218,12 +212,12 @@ internal static class ParseDiagnostics
                     Secondary = [Missing(before)],
                     Hint = $"Line {token.Line} is indented as if the {KindOf(left.Kind)} opened on line {left.Line} "
                         + "had been closed.",
-                    Fixes = FirstThatReads(source, ClosingBrackets(text, before, token.Indent))
+                    Fixes = FirstThatReads(source, ClosingBrackets(source, before, token.Indent))
                 };
             }
 
-            if (IsOpener(token.Kind)) open.Push(token);
-            else if (IsCloser(token.Kind)) open.TryPop(out _);
+            if (BracketPairs.IsOpener(token.Kind)) open.Push(token);
+            else if (BracketPairs.IsCloser(token.Kind)) open.TryPop(out _);
             last = token;
         }
 
@@ -231,7 +225,7 @@ internal static class ParseDiagnostics
         {
             Primary = plain.Primary! with { Length = 1 },
             Secondary = last is { } end ? [Missing(end)] : [],
-            Fixes = last is { } final ? FirstThatReads(source, ClosingBrackets(text, final, null)) : []
+            Fixes = last is { } final ? FirstThatReads(source, ClosingBrackets(source, final, null)) : []
         };
 
         Label Missing(Token before) =>
@@ -241,16 +235,16 @@ internal static class ParseDiagnostics
 
     // The ways brackets that were never closed may be put right: by closing those that the indentation says were left,
     // or by closing what is open at the end.
-    private static IEnumerable<Repair> ClosingBrackets(string text, Token before, int? indent)
+    private static IEnumerable<Repair> ClosingBrackets(SourceText source, Token before, int? indent)
     {
         // The parser stops at the innermost one left open, and there may be others around it.
         var open = new Stack<Token>();
         var (left, end) = (0, 0);
         var after = before.Offset + before.Length;
-        foreach (var token in Tokens(text, 0))
+        foreach (var token in Tokens(source, 0))
         {
-            if (IsOpener(token.Kind)) open.Push(token);
-            else if (IsCloser(token.Kind)) open.TryPop(out _);
+            if (BracketPairs.IsOpener(token.Kind)) open.Push(token);
+            else if (BracketPairs.IsCloser(token.Kind)) open.TryPop(out _);
             end = token.Offset + token.Length;
             if (token.Offset != before.Offset) continue;
             left = indent is { } line ? open.Count(l => line <= l.Indent) : 0;
@@ -285,18 +279,18 @@ internal static class ParseDiagnostics
         IReadOnlyList<Fix> Removing(int at, Confidence confidence) => FirstThatReads(source,
             [new Repair($"Remove the extra {text[at]}", confidence, (at, 1, ""))]);
 
-        foreach (var token in Tokens(text, 0))
+        foreach (var token in Tokens(source, 0))
         {
             if (token.Offset == offset)
             {
-                if (open.TryPeek(out var innermost) && CloserOf(innermost.Kind) != stray)
+                if (open.TryPeek(out var innermost) && BracketPairs.CloserOf(innermost.Kind) != stray)
                     return Mismatched(plain, source, offset, innermost);
                 after = true;
                 continue;
             }
 
             // An indented line outside every list means that one was closed before it was meant to be.
-            if (token.FirstOnLine && !IsCloser(token.Kind) && open.Count == 0 && closed is { } list
+            if (token.FirstOnLine && !BracketPairs.IsCloser(token.Kind) && open.Count == 0 && closed is { } list
                 && token.Indent > list.Indent)
             {
                 var hint = $"Line {token.Line} is indented as if the {KindOf(list.Kind)} opened on line {list.Line} "
@@ -320,8 +314,8 @@ internal static class ParseDiagnostics
             if (after && token.FirstOnLine) break;
             if (after) continue;
 
-            if (IsOpener(token.Kind)) open.Push(token);
-            else if (IsCloser(token.Kind))
+            if (BracketPairs.IsOpener(token.Kind)) open.Push(token);
+            else if (BracketPairs.IsCloser(token.Kind))
             {
                 closer = token;
                 if (open.TryPop(out var opened) && open.Count == 0) closed = opened;
@@ -344,7 +338,7 @@ internal static class ParseDiagnostics
     private static Diagnostic Mismatched(Diagnostic plain, SourceText source, int offset, Token opener)
     {
         var text = source.Text;
-        var (stray, wanted) = (text[offset], CloserOf(opener.Kind));
+        var (stray, wanted) = (text[offset], BracketPairs.CloserOf(opener.Kind));
         var opening = text[opener.Offset];
         return plain with
         {
@@ -376,7 +370,7 @@ internal static class ParseDiagnostics
         if (plain.Hint is null) plain = plain with { Fixes = FirstThatReads(source, ClosingString(text, offset)) };
 
         // A missing quote pairs the later ones wrongly, leaving the last of them as the one never closed.
-        foreach (var token in Tokens(text, 0))
+        foreach (var token in Tokens(source, 0))
         {
             if (token.Offset >= offset) break;
             if (token.Kind != '"' || token.EndLine == token.Line) continue;
@@ -411,24 +405,12 @@ internal static class ParseDiagnostics
         char Kind, int Offset, int Line, int Column, int Indent, bool FirstOnLine, int EndLine, int EndColumn,
         int Length);
 
-    /// <summary>Whether a closing bracket has nothing to close, or closes a bracket of another kind.</summary>
-    internal static bool HasUnmatchedClose(string text)
-    {
-        var open = new Stack<char>();
-        foreach (var token in Tokens(text, 0))
-        {
-            if (IsOpener(token.Kind)) open.Push(token.Kind);
-            else if (IsCloser(token.Kind) && (!open.TryPop(out var opener) || CloserOf(opener) != token.Kind))
-                return true;
-        }
-
-        return false;
-    }
-
     // Reads as the parser does, but only so far as to tell brackets from what is in strings, characters and comments,
     // and never fails.
-    private static IEnumerable<Token> Tokens(string text, int start)
+    private static IEnumerable<Token> Tokens(SourceText source, int start)
     {
+        var text = source.Text;
+        var readers = SourceReaders.Of(source);
         var (line, column, indent) = (1, 1, 1);
         var i = 0;
         var lastLine = 0;
@@ -461,10 +443,12 @@ internal static class ParseDiagnostics
             else
             {
                 var (at, atLine, atColumn, atIndent) = (i, line, column, indent);
-                var kind = c is '(' or ')' or '[' or ']' or '{' or '}' or '"' ? c : 'a';
+                var bracket = BracketPairs.IsOpener(c) || BracketPairs.IsCloser(c);
+                var kind = bracket || c == '"' ? c : 'a';
                 MoveTo(c switch
                 {
-                    '(' or ')' or '[' or ']' or '{' or '}' or '\'' or '`' or ',' or '~' or '@' => i + 1,
+                    _ when bracket => i + 1,
+                    _ when readers.At(i).PrefixLength(text, i) is var prefix and > 0 => i + prefix,
                     '"' => StringEnd(text, i),
                     _ => TokenEnd(text, i)
                 });

@@ -36,8 +36,18 @@ internal interface ILispReader
     /// <exception cref="ParseException">The text does not read.</exception>
     SExprBase? Read(string text, ref TextPoint at, int file, int entry);
 
+    /// <summary>The form that is all of a text.</summary>
+    /// <exception cref="ParseException">The text does not read, or does not hold exactly one form.</exception>
+    SExprBase ReadOne(string text);
+
     /// <summary>Where the expression that starts at an index ends, or null if there is none to read there.</summary>
     int? EndOfExpression(string text, int start);
+
+    /// <summary>
+    /// How long the prefix of a form is that starts at an offset, where a token may start, as 1 for ' and 2 for ,@. It is
+    /// 0 where none is written.
+    /// </summary>
+    int PrefixLength(string text, int offset) => Scanning.PrefixLength(text.AsSpan(offset), tildeAndAt: false);
 
     /// <summary>
     /// The prefix or bracket that the form at an offset was written with, where that may be one of several ways to

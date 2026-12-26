@@ -5,6 +5,19 @@ namespace Lispish;
 /// <summary>The parts of s-expression text that the parser and the tools that only scan it must agree on.</summary>
 internal static class Scanning
 {
+    /// <summary>What ends a name, as whitespace also does.</summary>
+    public static readonly SearchValues<char> Delimiters = SearchValues.Create("()[]{}\";'`,");
+
+    /// <summary>The length of the prefix that the text starts with, such as ' or ,@, or 0.</summary>
+    public static int PrefixLength(ReadOnlySpan<char> text, bool tildeAndAt) => text switch
+    {
+        [',', '@', ..] => 2,
+        ['\'' or '`' or ',', ..] => 1,
+        ['~', '@', ..] when tildeAndAt => 2,
+        ['~' or '@', ..] when tildeAndAt => 1,
+        _ => 0
+    };
+
     /// <summary>The length of the \ or #\ that the text starts with, which begins a character, or 0.</summary>
     public static int CharacterPrefix(ReadOnlySpan<char> text) => text switch
     {

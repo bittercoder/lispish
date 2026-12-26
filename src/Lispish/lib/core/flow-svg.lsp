@@ -8,16 +8,16 @@
 ; ---- the colours
 
 (define %sv-light
-  { :bg "#ffffff" :text "#1f2328" :muted "#57606a" :node "#f6f8fa" :stroke "#57606a" :edge "#57606a"
-  :cluster "#f3f5f7" :cluster-stroke "#afb8c1"
-  "idle" #("#eeeeee" "#999999") "running" #("#cfe8ff" "#2b7bd6") "blocked" #("#ffe9b3" "#d69a00")
-  "failed" #("#ffc9c9" "#d62b2b") "done" #("#d4f2d4" "#2b9a2b") })
+  {:bg "#ffffff" :text "#1f2328" :muted "#57606a" :node "#f6f8fa" :stroke "#57606a" :edge "#57606a"
+   :cluster "#f3f5f7" :cluster-stroke "#afb8c1"
+   "idle" #("#eeeeee" "#999999") "running" #("#cfe8ff" "#2b7bd6") "blocked" #("#ffe9b3" "#d69a00")
+   "failed" #("#ffc9c9" "#d62b2b") "done" #("#d4f2d4" "#2b9a2b")})
 
 (define %sv-dark
-  { :bg "#0d1117" :text "#e6edf3" :muted "#8b949e" :node "#161b22" :stroke "#8b949e" :edge "#8b949e"
-  :cluster "#10151c" :cluster-stroke "#3d444d"
-  "idle" #("#30363d" "#8b949e") "running" #("#12304f" "#58a6ff") "blocked" #("#4d3a0a" "#d29922")
-  "failed" #("#4c1a1a" "#f85149") "done" #("#123d1f" "#3fb950") })
+  {:bg "#0d1117" :text "#e6edf3" :muted "#8b949e" :node "#161b22" :stroke "#8b949e" :edge "#8b949e"
+   :cluster "#10151c" :cluster-stroke "#3d444d"
+   "idle" #("#30363d" "#8b949e") "running" #("#12304f" "#58a6ff") "blocked" #("#4d3a0a" "#d29922")
+   "failed" #("#4c1a1a" "#f85149") "done" #("#123d1f" "#3fb950")})
 
 (define (%sv-palette theme)
   (cond (or (nil? theme) (equals theme :light)) %sv-light
@@ -395,6 +395,6 @@
 ; ---- showing a flow
 
 (define (%sv-bundle x)
-  { "text/plain" (flow/->ascii x) "text/vnd.mermaid" (flow/->mermaid x) "image/svg+xml" (flow/->svg x) })
+  {"text/plain" (flow/->ascii x) "text/vnd.mermaid" (flow/->mermaid x) "image/svg+xml" (flow/->svg x)})
 
 (register-display! (lambda (x) (or (%fr-graph? x) (%fr-snapshot? x))) %sv-bundle)

@@ -482,8 +482,9 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private JsonObject Evaluate(JsonObject a)
     {
         var evaluator = _evaluator ?? throw new InvalidOperationException("There is no program");
-        var code = Parser.Parse(a["expression"]!.GetValue<string>());
-        var result = FrameOf(a) is { } frame
+        var frame = FrameOf(a);
+        var code = (frame?.Reader ?? Readers.Lispish).ReadOne(a["expression"]!.GetValue<string>());
+        var result = frame is not null
             ? frame.Evaluate(evaluator, code)
             : Debugger.Quietly(() => evaluator.Eval(code));
         var reply = new JsonObject { ["result"] = Show(result) };

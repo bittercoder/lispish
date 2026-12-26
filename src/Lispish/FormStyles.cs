@@ -145,7 +145,7 @@ internal sealed class FormStyles
         int from;
         if (within?.Parts is not null) (matcher, from) = PartMatcher.ForGroup(within);
         else if (style is { Context: Context.Code, Shape: { } shape })
-            (matcher, from) = (PartMatcher.ForForm(shape.PartsFor(items.Count > 1 && items[1].Type == SyntaxNode.Kind.List)), 1);
+            (matcher, from) = (PartMatcher.ForForm(shape.PartsFor(items.Count > 1 && items[1].IsParenthesised)), 1);
         else return null;
 
         var found = new FormPart?[items.Count];
@@ -153,7 +153,7 @@ internal sealed class FormStyles
         {
             var item = items[i];
             var keyword = item.Type == SyntaxNode.Kind.Atom && item.Text.StartsWith(':') ? item.Text : null;
-            var head = item.Type == SyntaxNode.Kind.List && item.Children.FirstOrDefault(IsCode) is { Type: SyntaxNode.Kind.Atom } first
+            var head = item.IsParenthesised && item.Children.FirstOrDefault(IsCode) is { Type: SyntaxNode.Kind.Atom } first
                 ? first.Text
                 : null;
             found[i] = matcher.Next(keyword, head);
@@ -164,7 +164,9 @@ internal sealed class FormStyles
 
     public FormStyle For(SyntaxNode list, Context context, FormPart? part = null)
     {
-        var first = list.Children.FirstOrDefault(IsCode);
+        // A map breaks between one entry and the next; a set or a vector anywhere.
+        if (list.Text == "{" && context != Context.Quoted) return new FormStyle(null, null, Context.Pairs);
+        var first = list.IsParenthesised ? list.Children.FirstOrDefault(IsCode) : null;
         var head = first is { Type: SyntaxNode.Kind.Atom } && IsName(first.Text) ? first.Text : null;
         // A list in which the same parts are written over and over breaks between one time round and the next.
         if (context != Context.Quoted && part is { StartsAgain: true, Repeats: false, Parts: { Count: > 1 } each }
@@ -190,6 +192,9 @@ internal sealed class FormStyles
                 _ => 1
             },
             Context.Endpoint when !head.StartsWith(':') => 3,
+            // A docstring, or parameters on a line of their own, go where the body does.
+            _ when DefinitionHeads.IsDefn(head) => Code(list) is [_, _, var third, _, ..]
+                && (third.Text.StartsWith('"') || third.Breaks > 0) ? 1 : 2,
             // A clause of a form has the body that its own parts say, where they do.
             _ when part is { Placement: PartPlacement.Clause }
                 && FormShape.BodyOf(part.Parts) is { } ofClause => ofClause,
@@ -207,5 +212,5 @@ internal sealed class FormStyles
     }
 
     private static bool IsName(string token) =>
-        token[0] != '"' && !char.IsAsciiDigit(token[0]) && !token.StartsWith("#\\", StringComparison.Ordinal);
+        token[0] != '"' && !char.IsAsciiDigit(token[0]) && Scanning.CharacterPrefix(token) == 0;
 }

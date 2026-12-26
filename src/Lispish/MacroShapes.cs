@@ -37,7 +37,7 @@ internal static class MacroShapes
                     try
                     {
                         // Not stored: an editor asks of every version of a text, which would push real sources out.
-                        forms.AddRange(Parser.ParseAll(written.ToString()));
+                        forms.AddRange(SourceReading.ReadAll(written.ToString(), start: SourceReading.At(t, node.Start)).Forms);
                     }
                     catch (ParseException)
                     {

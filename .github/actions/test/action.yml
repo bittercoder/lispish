@@ -25,7 +25,7 @@ runs:
         VERSION: ${{ inputs.version }}
       run: dotnet test ${VERSION:+"-p:LispishVersion=$VERSION"}
     - shell: bash
-      run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs" "tests/Versioning/*.test.mjs"
+      run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs" "tests/Versioning/*.test.mjs" "editors/vscode/test/*.test.mjs"
     - shell: bash
       run: dotnet publish src/Lispish.Wasm -c Release
     - shell: bash

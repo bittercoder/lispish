@@ -21,11 +21,15 @@ internal sealed partial class Server
     /// <summary>How many times macros were looked for in a document, which stays 0 while no file has a macro.</summary>
     internal int ExpansionRuns { get; private set; }
 
+    /// <summary>The latest document with its macros expanded, or null if none could be.</summary>
+    internal string? LastExpansion { get; private set; }
+
     private Expansion? ExpandMacros(FileInfo file, string text, Syntax syntax, SymbolResolver resolver)
     {
         // Nothing to see through, and no call that could be of a macro, when no file of the workspace defines one.
         if (!_workspace.Files.Any(f => f.DefinesMacro) && !file.DefinesMacro) return null;
         ExpansionRuns++;
+        LastExpansion = null;
         var templates = new Dictionary<string, MacroTemplate?>();
         var syntaxes = new Dictionary<string, Syntax>();
         MacroTemplate? TemplateFor(string name)
@@ -87,6 +91,7 @@ internal sealed partial class Server
         var unanalysable = failed || resolver.Uses.Any(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code
             && heads2.ContainsKey(u.Range.Start) && IsUserMacro(file, u.Name));
         if (!changed && !unanalysable) return null;
+        LastExpansion = changed ? current : null;
         var expanded = file with { Text = current, Definitions = Definitions.Find(current, FormsFor(file)) };
         var known = new HashSet<string>(expanded.Definitions.Select(d => d.Name));
         known.UnionWith(ImportedNames(current, syntax.Top));
@@ -97,9 +102,9 @@ internal sealed partial class Server
     // Every list whose first item is an atom, by where that atom starts.
     private static void CollectCalls(List<Node> nodes, Dictionary<int, Node> found, bool topOnly = false)
     {
-        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+        foreach (var node in nodes.Where(n => n.IsContainer))
         {
-            if (node.Children is [{ Kind: NodeKind.Atom } head, ..]) found[head.Start] = node;
+            if (node is { Head: { } head }) found[head.Start] = node;
             if (!topOnly) CollectCalls(node.Children, found);
         }
     }
@@ -120,10 +125,11 @@ internal sealed partial class Server
     {
         // What it declares of its shape is not part of what it makes.
         var children = form.Children.Where((c, i) => i < 3 || !MacroShape.IsShapeDeclaration(text, c)).ToList();
-        if (children.Count != 4 || children[2] is not { Kind: NodeKind.List } parameters
-            || children[3] is not { Kind: NodeKind.List } body || body.Start == 0 || text[body.Start - 1] != '`'
-            || body.Start >= 2 && text[body.Start - 2] is '\'' or '`' or ',' or '~' or '@')
+        if (children.Count != 4 || children[2] is not { IsSequence: true } parameters
+            || children[3] is not { Kind: NodeKind.List } body)
             return null;
+        var readers = SourceReaders.Of(text);
+        if (readers.PrefixBefore(body.Start) is not "`" || !readers.PrefixBefore(body.Start - 1).IsEmpty) return null;
 
         var names = new List<string>();
         string? rest = null;
@@ -153,17 +159,19 @@ internal sealed partial class Server
 
     private static Unquote UnquoteOf(string text, Node node)
     {
-        var before = node.Start > 0 ? text[node.Start - 1] : ' ';
-        if (node.Kind == NodeKind.Atom && text[node.Start] == '@' && before is ',' or '~') return Unquote.Splice;
-        return before is ',' or '~' ? Unquote.Value : Unquote.None;
+        var readers = SourceReaders.Of(text);
+        if (node.Kind == NodeKind.Atom && text[node.Start] == '@' && readers.PrefixBefore(node.Start + 1) is ",@" or "~@")
+            return Unquote.Splice;
+        return readers.PrefixBefore(node.Start) is "," or "~" ? Unquote.Value : Unquote.None;
     }
 
     private static bool Plain(string text, List<Node> nodes, List<string> names, string? rest)
     {
         foreach (var node in nodes)
         {
-            var before = node.Start > 0 ? text[node.Start - 1] : ' ';
-            if (before is '\'' or '`') return false;
+            var readers = SourceReaders.Of(text);
+            for (var at = node.Start; readers.PrefixBefore(at) is { IsEmpty: false } prefix; at -= prefix.Length)
+                if (prefix is "'" or "`") return false;
             switch (UnquoteOf(text, node))
             {
                 case Unquote.Value:
@@ -176,7 +184,7 @@ internal sealed partial class Server
 
             if (node.Kind == NodeKind.Atom && Word(text, node) is var atom && (atom.StartsWith('@') || atom.StartsWith('#') && !atom.StartsWith("#\\")))
                 return false;
-            if (node.Kind == NodeKind.List && !Plain(text, node.Children, names, rest)) return false;
+            if (node.IsContainer && !Plain(text, node.Children, names, rest)) return false;
         }
 
         return true;
@@ -188,7 +196,8 @@ internal sealed partial class Server
         var arguments = call.Children.Skip(1).ToList();
         if (arguments.Count < template.Parameters.Count || template.Rest is null && arguments.Count != template.Parameters.Count) return false;
         if (HasSplice(text, call)) return false;
-        return arguments.All(a => a.Start == 0 || text[a.Start - 1] is not ('\'' or '`' or ',' or '~' or '@' or '#'));
+        var readers = SourceReaders.Of(text);
+        return arguments.All(a => readers.PrefixBefore(a.Start).IsEmpty && (a.Start == 0 || text[a.Start - 1] != '#'));
     }
 
     // Writes the template with each unquoted parameter replaced by the text of its argument.
@@ -205,6 +214,13 @@ internal sealed partial class Server
 
         void Visit(Node n)
         {
+            // A deref is no node, so it is copied from before the node, or before the node's unquote.
+            var readers = SourceReaders.Of(template.Text);
+            var end = readers.PrefixBefore(n.Start) is "~" ? n.Start - 1 : n.Start;
+            var from = end;
+            while (readers.PrefixBefore(from) is "@") from--;
+            Template(template.Text[from..end]);
+
             switch (UnquoteOf(template.Text, n))
             {
                 case Unquote.Splice:
@@ -221,20 +237,20 @@ internal sealed partial class Server
                     return;
             }
 
-            if (n.Kind != NodeKind.List)
+            if (!n.IsContainer)
             {
                 Template(Word(template.Text, n));
                 return;
             }
 
-            Template("(");
+            Template(template.Text[n.Start] == '#' ? "#{" : BracketPairs.OpenerText(template.Text[n.Start]));
             for (var i = 0; i < n.Children.Count; i++)
             {
                 if (i > 0) Template(" ");
                 Visit(n.Children[i]);
             }
 
-            Template(")");
+            Template(BracketPairs.CloserOf(n.Kind).ToString());
         }
 
         Visit(node);

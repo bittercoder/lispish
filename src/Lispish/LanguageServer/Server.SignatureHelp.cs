@@ -20,8 +20,9 @@ internal sealed partial class Server
         var syntax = Syntax.Of(text);
         if (syntax.InsideCommentOrString(offset)) return null;
         // The call is the innermost list that does not have the cursor on its head.
-        for (var list = syntax.ListAround(offset); list is not null; list = list.Parent)
+        for (var list = syntax.Around(offset); list is not null; list = list.Parent)
         {
+            if (list.Kind != NodeKind.List) continue;
             if (list.Children.Count == 0 || list.Children[0].Kind != NodeKind.Atom) return null;
             var head = list.Children[0];
             if (offset <= head.End) continue; // on the name itself: the call is the one around it

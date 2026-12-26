@@ -11,11 +11,23 @@
   `]` other than as an array type's `[]`, unless the file requires `lispish.common-lisp`.
 - A top-level `(require lispish.common-lisp ...)` changes how the rest of the file is read: `~` and `@` are ordinary
   characters. In the REPL and the playground, this lasts for later entries too.
+- The formatter, Parinfer, completion, signature help, highlighting, the language server and the VS Code grammar
+  understand the new syntax. The language server indents new lines and formats on a closing bracket in vectors and maps
+  too.
+
+### Changed
+
+- The formatter takes `{` and `}` for brackets, so `{ :a 1 }` is formatted as `{:a 1}`.
+- The debugger reads expressions and breakpoint conditions with the reader of the file it's stopped in.
 
 ### Fixed
 
 - An error in a list, vector, map or set literal inside a `$` template is reported on the line of the `$`, and the
   language server checks the forms inside vector, map and set literals.
+- Editors count a set, `#{...}`, as one argument, and format one when you close it.
+- Parinfer no longer moves the `]` of an array type such as `System.Byte[]` to a later line.
+- The language server keeps a macro template's `@` when it expands a call, and reports a flow clause written with
+  `[ ]` or as anything else that isn't a list.
 
 ## 0.5.0
 

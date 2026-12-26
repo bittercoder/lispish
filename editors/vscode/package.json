@@ -39,7 +39,10 @@
       {
         "language": "lispish",
         "scopeName": "source.lispish",
-        "path": "./syntaxes/lispish.tmLanguage.json"
+        "path": "./syntaxes/lispish.tmLanguage.json",
+        "unbalancedBracketScopes": [
+          "constant.character.lispish"
+        ]
       }
     ],
     "configuration": {

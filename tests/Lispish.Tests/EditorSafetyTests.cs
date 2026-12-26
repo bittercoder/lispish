@@ -2,31 +2,32 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary>The editing tools do not yet know the newer syntax, so they leave text that uses it as it is.</summary>
+/// <summary>The editing tools keep the newer syntax what it was.</summary>
 public class EditorSafetyTests
 {
     [Theory]
-    [InlineData("(define v [1\n 2])")]
-    [InlineData("`(a ~(f  x))")]
-    [InlineData("`(a ~@xs  b)")]
-    [InlineData("(f @(g)  x)")]
-    [InlineData("(f \\(   x)")]
-    [InlineData("(f \\\"   x)")]
-    public void TheFormatterAndParinferLeaveWhatIsBalancedAlone(string text)
+    [InlineData("(define v  [1 2])", "(define v [1 2])")]
+    [InlineData("`(a ~(f  x))", "`(a ~(f x))")]
+    [InlineData("`(a ~@xs  b)", "`(a ~@xs b)")]
+    [InlineData("(f @(g)  x)", "(f @(g) x)")]
+    [InlineData("(f \\(   x)", "(f \\( x)")]
+    [InlineData("(f \\\"   x)", "(f \\\" x)")]
+    public void TheFormatterSpacesWhatParinferLeavesAlone(string text, string formatted)
     {
-        Assert.Equal(text, Formatter.Format(text));
+        Assert.Equal(formatted + "\n", Formatter.Format(text));
+        Assert.Equal(Parser.ParseAll(text).Select(f => f.ToSyntax()), Parser.ParseAll(formatted).Select(f => f.ToSyntax()));
         foreach (var mode in Enum.GetValues<Parinfer.Mode>())
             Assert.Equal(text, Parinfer.Apply(mode, text, text, text.Length).Text);
     }
 
     [Theory]
-    [InlineData("(f [a", "(f [a")]
-    [InlineData("(f [(g a", "(f [(g a")]
+    [InlineData("(f [a", "(f [a])")]
+    [InlineData("(f [(g a", "(f [(g a)])")]
     [InlineData("(f \\(", "(f \\()")]
     [InlineData("(f \\\"", "(f \\\")")]
     [InlineData("(f [a]", "(f [a])")]
     [InlineData("(f @(g", "(f @(g))")]
-    public void ParinferDoesNotCloseAListThroughAVectorOrACharacter(string typed, string shown) =>
+    public void ParinferClosesVectorsAndNotCharacters(string typed, string shown) =>
         Assert.Equal(shown, Parinfer.IndentMode(typed, typed.Length).Text);
 
     [Theory]
@@ -56,8 +57,7 @@ public class EditorStructureTests
     private static IEnumerable<string> Atoms(string text, List<Node> nodes) => nodes.SelectMany(n => n.Kind switch
     {
         NodeKind.Atom => [text[n.Start..n.End]],
-        NodeKind.List => Atoms(text, n.Children),
-        _ => []
+        _ => Atoms(text, n.Children)
     });
 
     [Theory]

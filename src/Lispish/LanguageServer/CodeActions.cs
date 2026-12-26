@@ -52,7 +52,7 @@ internal static class CodeActions
         }
 
         var syntax = Syntax.Of(text);
-        if (syntax.Top.FirstOrDefault() is { Kind: NodeKind.List, Children: [{ } head, _, { Kind: NodeKind.List } exports] }
+        if (syntax.Top.FirstOrDefault() is { Kind: NodeKind.List, Children: [{ } head, _, { IsSequence: true } exports] }
             && text[head.Start..head.End] == "module" && exports.Children.Count > 0)
         {
             var exported = exports.Children.Skip(1).Select(c => text[c.Start..c.End]).ToHashSet();

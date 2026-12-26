@@ -251,7 +251,8 @@ public static class DiagnosticRenderer
         if (spans.Count == 0) return;
 
         page.Line(new(margin), new("│", "border"));
-        var styles = Highlighter.Classify(source!.Text, names: true);
+        var styles = Highlighter.Classify(
+            source!.Text, names: true, Evaluator.CoreForms, SourceReading.StartOf(source));
         var starts = new int[lines.Length];
         for (int i = 0, at = 0; i < lines.Length; i++)
         {

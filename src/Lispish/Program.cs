@@ -73,7 +73,8 @@ static void Run()
         incomplete: text => Repl.IsIncomplete(text, evaluator.ReplReader), continuation: Repl.ContinuationPrompt)
     {
         Forms = () => evaluator.EditingForms,
-        Capabilities = () => evaluator.ReplReader.Capabilities
+        Capabilities = () => evaluator.ReplReader.Capabilities,
+        Reader = () => evaluator.ReplReader
     };
     // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
     _ = Task.Run(() => DotNet.Children(""));

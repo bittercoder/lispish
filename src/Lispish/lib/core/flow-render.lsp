@@ -327,7 +327,7 @@
         :else "box"))
 
 (define %fr-dot-fills
-  { "idle" "#eee" "running" "#cfe8ff" "blocked" "#ffe9b3" "failed" "#ffc9c9" "done" "#d4f2d4" })
+  {"idle" "#eee" "running" "#cfe8ff" "blocked" "#ffe9b3" "failed" "#ffc9c9" "done" "#d4f2d4"})
 
 (define (%fr-dot-node view entry depth)
   (str (%fr-indent depth) (%fr-dot-quote (get entry :id))
