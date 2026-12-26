@@ -281,8 +281,10 @@ public sealed partial class Evaluator
         var generation = Generation;
         if (!PerEvaluator<List, Refusing>.TryGet(form, this, out var known) || known.Generation != generation)
         {
+            ImmutableHashSet<string>? bound = null;
             var refused = Expanded(form, env, orUsing: false) is List code
-                ? PartsAwait(code, 1, PartMatcher.ForForm(descriptor.PartsOf(code)), env, orUsing: false, exceptValues: true)
+                ? PartsAwait(code, 1, PartMatcher.ForForm(descriptor.PartsOf(code)), env, orUsing: false, exceptValues: true,
+                    ref bound)
                 : null;
             known = new Refusing(refused, generation);
             PerEvaluator<List, Refusing>.Set(form, this, known);
@@ -740,16 +742,18 @@ public sealed partial class Evaluator
     internal bool MentionsAwait(SExprBase code, Environment env, bool orUsing = true) =>
         AwaitIn(code, env, orUsing) is not null;
 
-    // The first of them; with orUsing, what else may have to wait counts too.
-    private SExprBase? AwaitIn(SExprBase code, Environment env, bool orUsing)
+    // The first of them; with orUsing, what else may have to wait counts too. The code has not run, so bound is what it
+    // binds around the part being looked at and env does not have yet, of the names that hide a form. It is null where
+    // there are none, as is usual.
+    private SExprBase? AwaitIn(SExprBase code, Environment env, bool orUsing, ImmutableHashSet<string>? bound = null)
     {
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("The code is nested too deeply", code.Position);
         switch (code)
         {
-            case VectorValue vector: return FirstAwaitIn(vector.Items, env, orUsing);
-            case SetValue set: return FirstAwaitIn(set.Items, env, orUsing);
-            case MapValue map: return FirstAwaitIn(map.Items.SelectMany(e => new[] { e.Key, e.Value }), env, orUsing);
+            case VectorValue vector: return FirstAwaitIn(vector.Items, env, orUsing, bound);
+            case SetValue set: return FirstAwaitIn(set.Items, env, orUsing, bound);
+            case MapValue map: return FirstAwaitIn(map.Items.SelectMany(e => new[] { e.Key, e.Value }), env, orUsing, bound);
         }
 
         if (code is not List { IsEmpty: false } list) return null;
@@ -759,64 +763,110 @@ public sealed partial class Evaluator
             // load is a function, so has no descriptor to say that it may have to wait.
             if (Is(head, "await") || orUsing && Is(head, "load")) return list;
             // Anything else bound to a form's name is called, and takes each argument as a value.
-            if (Meaning(head, env) is { } form)
+            if (Meaning(head, env, bound) is { } form)
             {
                 if (orUsing && form.MayWait) return list;
-                return PartsAwait(list, 1, PartMatcher.ForForm(form.PartsOf(list)), env, orUsing, exceptValues: false);
+                var inside = bound;
+                return PartsAwait(
+                    list, 1, PartMatcher.ForForm(form.PartsOf(list)), env, orUsing, exceptValues: false, ref inside);
             }
         }
 
-        return FirstAwaitIn(list, env, orUsing);
+        return FirstAwaitIn(list, env, orUsing, bound);
     }
 
-    private SExprBase? FirstAwaitIn(IEnumerable<SExprBase> items, Environment env, bool orUsing)
+    private SExprBase? FirstAwaitIn(
+        IEnumerable<SExprBase> items, Environment env, bool orUsing, ImmutableHashSet<string>? bound)
     {
         foreach (var item in items)
-            if (AwaitIn(item, env, orUsing) is { } found)
-                return found;
+        {
+            if (AwaitIn(item, env, orUsing, bound) is { } found) return found;
+            bound = HidingAfter(item, bound);
+        }
+
         return null;
     }
 
-    // The same for the parts of a form from the given one on. What is a value may be left out of the question.
-    private SExprBase? PartsAwait(
-        List code, int from, PartMatcher matcher, Environment env, bool orUsing, bool exceptValues)
+    // What is bound once the names are.
+    private ImmutableHashSet<string>? Hiding(ImmutableHashSet<string>? bound, SExprBase names)
     {
+        foreach (var name in NamesIn(names))
+            if (_forms.Find(name) is not null)
+                bound = (bound ?? ImmutableHashSet<string>.Empty).Add(name);
+        return bound;
+    }
+
+    // What is bound for the code that follows an item of a body, which may have defined a name.
+    private ImmutableHashSet<string>? HidingAfter(SExprBase item, ImmutableHashSet<string>? bound) =>
+        item is List { Count: >= 2, First: Symbol head } definition
+        && (Is(head, "define") || Is(head, "define-async") || Is(head, "defmacro"))
+            ? Hiding(bound, definition[1] is List { IsEmpty: false } function ? function.First : definition[1])
+            : bound;
+
+    // The same for the parts of a form from the given one on. What is a value may be left out of the question. What a
+    // part binds is bound for those after it, as when macros are expanded.
+    private SExprBase? PartsAwait(
+        List code, int from, PartMatcher matcher, Environment env, bool orUsing, bool exceptValues,
+        ref ImmutableHashSet<string>? bound)
+    {
+        var outer = bound; // what a value that is evaluated before the form is run sees
+        SExprBase? waiting = null; // a name whose value does not see it
         var index = 0;
         foreach (var item in code)
         {
             if (index++ < from) continue;
             var part = matcher.Next(item);
+            if (part.BoundAfterNext)
+            {
+                waiting = item;
+                continue;
+            }
+
+            // Only a function sees the name that it is being bound to.
+            if (waiting is not null && MakesFunction(item, env, bound)) bound = Hiding(bound, waiting);
+            var seen = part is { Role: PartRole.Value, ByForm: false, Parts: null } ? outer : bound;
             SExprBase? found;
             if (part.Parts is not null && item is List { IsEmpty: false } group)
             {
-                var (inside, first) = PartMatcher.ForGroup(part);
-                found = PartsAwait(group, first, inside, env, orUsing, exceptValues);
+                var (members, first) = PartMatcher.ForGroup(part);
+                var inside = bound;
+                found = PartsAwait(group, first, members, env, orUsing, exceptValues, ref inside);
+                if (part.PassesOnBinds) bound = inside;
+                if (part.Role == PartRole.Binds) bound = Hiding(bound, item);
             }
             else
+            {
+                if (part.Role == PartRole.Binds && part.Special == PartSpecial.None) bound = Hiding(bound, item);
                 found = part.Special switch
                 {
-                    PartSpecial.Template => UnquotedAwait(item, env, orUsing),
-                    PartSpecial.NameOrValue => !exceptValues && item is List ? AwaitIn(item, env, orUsing) : null,
+                    PartSpecial.Template => UnquotedAwait(item, env, orUsing, seen),
+                    PartSpecial.NameOrValue => !exceptValues && item is List ? AwaitIn(item, env, orUsing, seen) : null,
                     _ => part.Role switch
                     {
                         PartRole.Data or PartRole.Binds => null,
                         PartRole.Code when part.IsDeferred => null,
                         PartRole.Value when exceptValues => null,
-                        _ => AwaitIn(item, env, orUsing)
+                        _ => AwaitIn(item, env, orUsing, seen)
                     }
                 };
+            }
+
             if (found is not null) return found;
+            bound = HidingAfter(item, bound);
+            if (waiting is null) continue;
+            bound = Hiding(bound, waiting);
+            waiting = null;
         }
 
         return null;
     }
 
-    private SExprBase? UnquotedAwait(SExprBase template, Environment env, bool orUsing)
+    private SExprBase? UnquotedAwait(SExprBase template, Environment env, bool orUsing, ImmutableHashSet<string>? bound)
     {
         if (template is not List { IsEmpty: false } list) return null;
-        if (Is(list.First, "unquote") || Is(list.First, "unquote-splicing")) return FirstAwaitIn(list.Rest, env, orUsing);
+        if (Is(list.First, "unquote") || Is(list.First, "unquote-splicing")) return FirstAwaitIn(list.Rest, env, orUsing, bound);
         foreach (var item in list)
-            if (UnquotedAwait(item, env, orUsing) is { } found)
+            if (UnquotedAwait(item, env, orUsing, bound) is { } found)
                 return found;
         return null;
     }

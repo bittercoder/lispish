@@ -55,8 +55,9 @@ internal sealed partial class Server
             return;
         }
 
-        var defined = file.Definitions.Select(d => d.Name).ToHashSet();
         var required = file.Requires.SelectMany(r => r.Refer.Select(x => x.Local)).ToHashSet();
+        // What a require brings in by name is the program's own, as what it defines is.
+        var defined = file.Definitions.Select(d => d.Name).Concat(required).ToHashSet();
         var index = new TextIndex(text);
 
         TextRange RangeOf(SExprBase code)
@@ -74,7 +75,7 @@ internal sealed partial class Server
             var name = written is null ? null : Evaluator.Unprefixed(written);
             if (name is not null)
             {
-                if (name is "defn" or "defun" && !defined.Contains(name) && !required.Contains(name))
+                if (name is "defn" or "defun" && !defined.Contains(name))
                 {
                     OtherDefinition(list, name);
                     return;
@@ -95,7 +96,9 @@ internal sealed partial class Server
                 }
             }
 
-            var inside = name switch
+            // A call of the program's own function by the name of a form is a call like any other.
+            var own = written is not null && !Evaluator.IsReserved(written) && defined.Contains(written);
+            var inside = (own ? null : name) switch
             {
                 "lambda" or "lazy-seq" => true,
                 "define" when list.Count >= 2 && list[1] is List => true,

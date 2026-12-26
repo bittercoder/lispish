@@ -736,7 +736,8 @@ internal sealed class SymbolResolver
         private void Unquoted(SExprBase template, Scope scope)
         {
             if (template is not List { IsEmpty: false } list) return;
-            if (list is { Count: 2, First: Symbol { Name: "unquote" or "unquote-splicing", Package: null } })
+            if (list is { Count: 2, First: Symbol { Package: null } head }
+                && Evaluator.Unprefixed(head.Name) is "unquote" or "unquote-splicing")
                 Walk(list.ElementAt(1), scope, top: false);
             else
                 foreach (var item in list) Unquoted(item, scope);

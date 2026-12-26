@@ -57,7 +57,7 @@ public sealed partial class Evaluator
             case Symbol:
                 // Quoted too, to say where it was if what it holds is not a name.
                 return [written, new List(new Symbol("quote"), written)];
-            case List { Count: 2, First: Symbol { Package: null, Name: "col" } } column:
+            case List { Count: 2, First: Symbol head } column when ReadAs(head, _expandingIn ?? _global) == "col":
                 return [column[1], NilValue.Instance];
             case List { Count: 2, First: KeywordValue name } computed:
                 return [name, Compiled(computed[1])];

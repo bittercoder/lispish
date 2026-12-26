@@ -289,7 +289,7 @@ internal sealed class Workspace
 
     // A require is followed where the evaluator links its names into the file's own scope: at the top level, or inside
     // forms that do not make a scope. Inside a function, let and the like the names belong to that scope only.
-    private static void CollectRequires(List form, List<RequireInfo> requires)
+    internal static void CollectRequires(List form, List<RequireInfo> requires)
     {
         if (form is not { IsEmpty: false, First: Symbol { Package: null } head }) return;
         if (Evaluator.Is(head, "require")) { if (ReadRequire(form) is { } require) requires.Add(require); }
@@ -307,6 +307,7 @@ internal sealed class Workspace
 
     private static RequireInfo? ReadRequire(List form)
     {
+        if (form.Count < 2) return null;
         var (target, byName) = form[1] switch
         {
             Symbol { Package: null } named => (named.Name.Replace('.', '/') + ".lsp", true),

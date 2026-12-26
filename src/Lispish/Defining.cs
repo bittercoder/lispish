@@ -95,8 +95,20 @@ internal static class Defining
         var forms = new FormsInText(Evaluator.CoreForms, static () => []);
         var names = new HashSet<string>();
         foreach (var form in syntax.Top)
-        foreach (var (name, _) in In(text, form, forms))
-            names.Add(text[name.Start..name.End]);
+        {
+            foreach (var (name, _) in In(text, form, forms))
+                names.Add(text[name.Start..name.End]);
+            // Parsed a form at a time, as the rest of the text may not parse.
+            if (text.AsSpan(form.Start, form.End - form.Start).Contains(":refer", StringComparison.Ordinal))
+                try
+                {
+                    foreach (var parsed in SourceStore.Parse(text[form.Start..form.End])) AddReferred(parsed, names);
+                }
+                catch (ParseException)
+                {
+                }
+        }
+
         return names;
     }
 
@@ -107,9 +119,23 @@ internal static class Defining
         var names = new HashSet<string>();
         foreach (var form in parsed)
             if (form is List list)
+            {
                 foreach (var (written, _) in In(list, forms))
                     if (written is Symbol name)
                         names.Add(name.Name);
+                AddReferred(list, names);
+            }
+
         return names;
+    }
+
+    // What a require brings in by name, as it is called here.
+    private static void AddReferred(SExprBase form, HashSet<string> names)
+    {
+        if (form is not List list) return;
+        var requires = new System.Collections.Generic.List<LanguageServer.RequireInfo>();
+        LanguageServer.Workspace.CollectRequires(list, requires);
+        foreach (var require in requires)
+            names.UnionWith(require.Refer.Select(r => r.Local));
     }
 }

@@ -19,7 +19,7 @@
   - Binding a reserved name is now an error. A local or parameter called `do`, `needs`, `module` or `import` used to be
     allowed.
   - A definition, local or parameter named after another form is now what a call of that name calls. `(define (and a b)
-    ...)`, or a parameter named `new`, `cast`, `types` or `set`, used to leave `(and ...)` or `(new ...)` meaning the
+    ...)`, or a parameter named `new`, `cast` or `types`, used to leave `(and ...)` or `(new ...)` meaning the
     form. Rename it, or write `lisp/new` where you mean the form.
   - `defmacro` can now take the name of a form that isn't reserved. It was an error.
   - In a column expression, your own `col`, `lit` or `desc` is now called in place of the column syntax.

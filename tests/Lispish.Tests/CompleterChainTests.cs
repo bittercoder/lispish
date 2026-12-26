@@ -175,4 +175,8 @@ public class CompleterChainTests
     [InlineData("(System.Guid.NewGuid.ToS", "ToString")]
     [InlineData("(let (s \"abc\") (s.Trim.To", "ToUpper")]
     public void AMethodThatTakesNothingIsGoneOnFrom(string source, string item) => Assert.Contains(item, Complete(source).Items);
+
+    [Fact]
+    public void WhatLispSlashDefineGivesIsKnown() =>
+        Assert.Contains("Length", Complete("(lisp/define s \"abc\")\n(s.Le").Items);
 }

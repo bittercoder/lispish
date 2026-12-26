@@ -179,7 +179,7 @@ public sealed partial class Evaluator
         }
     }
 
-    private bool MakesFunction(SExprBase code, Environment env, ImmutableHashSet<string> bound) =>
+    private bool MakesFunction(SExprBase code, Environment env, ImmutableHashSet<string>? bound) =>
         code is List { IsEmpty: false } list && Meaning(list.First, env, bound) is { MakesFunction: true };
 
     private static bool IsHidden(SExprBase code, ImmutableHashSet<string> bound) =>

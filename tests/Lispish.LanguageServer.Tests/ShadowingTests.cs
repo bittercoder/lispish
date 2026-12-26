@@ -65,4 +65,32 @@ public class ShadowingTests
     [Fact]
     public void ANameBoundByAHiddenFormIsNotBound() =>
         Assert.NotEmpty(Of("(define (let x y) y)\n(let (a 1) a)", "undefined-symbol"));
+
+    [Theory]
+    [InlineData("(require \"m\" :refer (let))\n(let 1)")]
+    [InlineData("(require \"m\" :refer (first) :rename ((first cond)))\n(cond true)")]
+    [InlineData("(do (require \"m\" :refer (let)))\n(let 1)")]
+    public void AReferredNameIsTheProgramsOwn(string source) => Assert.Empty(Of(source, "bad-form"));
+
+    [Theory]
+    [InlineData("(define (lazy-seq x) x)\n(define-async (f t) (lazy-seq (await t)))", 0)]
+    [InlineData("(define (go x) x)\n(define (f t) (go (await t)))", 1)]
+    [InlineData("(require \"m\" :refer (lazy-seq))\n(define-async (f t) (lazy-seq (await t)))", 0)]
+    public void AwaitIsCheckedByWhatTheNameAroundItMeans(string source, int warnings) =>
+        Assert.Equal(warnings, Of(source, "bad-form").Count);
+
+    [Fact]
+    public void AnUnquoteWrittenWithLispSlashIsCode() =>
+        Assert.Empty(Of("(define (f unused) `(a (lisp/unquote unused)))", "unused-parameter"));
+
+    [Fact]
+    public void AnUnquoteWrittenWithLispSlashFindsItsName()
+    {
+        var text = "(define x 1)\n`(a (lisp/unquote x) (lisp/unquote-splicing x))";
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, text);
+        var found = client.Request("textDocument/references", ReferencesTests.Params(new ReferencesTests.Marked("(define §^x 1)\n`(a (lisp/unquote x) (lisp/unquote-splicing x))"), true))["result"]!;
+        Assert.Equal(3, found.AsArray().Count);
+    }
 }

@@ -61,30 +61,29 @@ public sealed partial class Evaluator
     /// <summary>The forms this evaluator has, which editing help goes by.</summary>
     internal FormRegistry Forms => _forms;
 
-    /// <summary>The special form this evaluator has by a name; null if it has none.</summary>
-    internal SpecialForm? FormOf(string name) => _forms.Find(name);
+    /// <summary>
+    /// The special form that a name means at the top level; null if this evaluator has none by it, or the program has
+    /// given the name to something of its own.
+    /// </summary>
+    internal SpecialForm? FormOf(string name) => Meaning(new Symbol(name), _replScope ?? _global);
 
     internal SpecialForm? FormOf(Symbol head) => _forms.Find(head);
 
     /// <summary>What a name at the top level is, and for a function its parameters; null if it is not bound.</summary>
     internal (string Kind, string? Signature)? Describe(string name)
     {
-        if (_forms.Contains(name)) return ("special-form", null);
+        if (FormOf(name) is not null) return ("special-form", null);
+        // Looked up as written, so that lisp/name is the language's own whatever the program has defined.
+        if (!(_replScope ?? _global).TryLookup(name, out var value)) return null;
         name = Unprefixed(name);
-        foreach (var (bound, value) in (_replScope ?? _global).Bindings())
-        {
-            if (bound != name) continue;
-            var parameters = value is ClosureValue closure
-                ? string.Join(" ", closure.Written())
-                : value is BuiltinFunction builtin
-                    ? builtin.Signature ?? (builtin.Async is { } async ? string.Join(" ", async.Written()) : null)
-                    : value is GenericFunction { Parameters: { } written }
-                        ? string.Join(" ", written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax()))
-                        : null;
-            return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
-        }
-
-        return null;
+        var parameters = value is ClosureValue closure
+            ? string.Join(" ", closure.Written())
+            : value is BuiltinFunction builtin
+                ? builtin.Signature ?? (builtin.Async is { } async ? string.Join(" ", async.Written()) : null)
+                : value is GenericFunction { Parameters: { } written }
+                    ? string.Join(" ", written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax()))
+                    : null;
+        return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
     }
 
     /// <summary>How a name at the top level is written if it is called, or else what kind it is; null if not bound.</summary>
@@ -96,19 +95,16 @@ public sealed partial class Evaluator
     public string? DocOf(string name)
     {
         if (FormOf(name) is { } form) return form.Doc;
-        name = Unprefixed(name);
-        foreach (var (bound, value) in (_replScope ?? _global).Bindings())
-            if (bound == name)
-                return value switch
-                {
-                    ClosureValue closure => closure.Doc,
-                    MacroValue macro => macro.Doc,
-                    BuiltinFunction builtin => builtin.Doc ?? builtin.Async?.Doc,
-                    GenericFunction generic => generic.Doc,
-                    ProtocolValue protocol => protocol.Doc,
-                    _ => null
-                };
-        return null;
+        if (!(_replScope ?? _global).TryLookup(name, out var value)) return null;
+        return value switch
+        {
+            ClosureValue closure => closure.Doc,
+            MacroValue macro => macro.Doc,
+            BuiltinFunction builtin => builtin.Doc ?? builtin.Async?.Doc,
+            GenericFunction generic => generic.Doc,
+            ProtocolValue protocol => protocol.Doc,
+            _ => null
+        };
     }
 
     private IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>

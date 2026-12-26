@@ -174,4 +174,43 @@ public class ShadowingTests
             {define}
             (f/column (f/with (f/columns :a (list 1 2)) :b {expression}) :b)
             """));
+
+    [Fact]
+    public void ADocIsOfWhatTheNameMeans()
+    {
+        using var evaluator = new Evaluator();
+        var form = evaluator.DocOf("and");
+        var map = evaluator.DocOf("map");
+        evaluator.EvalAll("(define (and a b) \"Mine.\" b) (define (map f) \"My map.\" f) (define when 1)");
+        Assert.Equal("Mine.", evaluator.DocOf("and"));
+        Assert.Equal(("function", "(and a b)"), evaluator.Describe("and"));
+        Assert.Equal("(and a b)", evaluator.Brief("and"));
+        Assert.Equal("value", evaluator.Brief("when"));
+        Assert.Equal(form, evaluator.DocOf("lisp/and"));
+        Assert.Equal("special-form", evaluator.Describe("lisp/and")?.Kind);
+        Assert.Equal(map, evaluator.DocOf("lisp/map"));
+        Assert.Equal("special-form", evaluator.Describe("or")?.Kind);
+    }
+
+    [Theory]
+    [InlineData("(define (col n) (* n 2))", "(col :a)", false)]
+    [InlineData("", "(lisp/col \"a\")", true)]
+    public void AGroupKeyReadsColAsAColumnExpressionDoes(string define, string key, bool column)
+    {
+        var source = $"""
+            (require lispish.frames :as f)
+            {define}
+            (f/agg (f/group-by (f/rows #(:a) #(#(1) #(1) #(2))) {key}) :n (count))
+            """;
+        if (column) Assert.Contains("2 rows", Eval(source));
+        else Assert.Contains("needs a name", Assert.Throws<EvalException>(() => Eval(source)).Message);
+    }
+
+    // A name that the code being read binds for itself hides the form there, before any of it has run.
+    [Theory]
+    [InlineData("(define-async (f) (let (lazy-seq (lambda (x) x)) (lazy-seq (await (System.Threading.Tasks.Task:FromResult 1))))) (.Result (f))")]
+    [InlineData("(define-async (f) (do (define (lazy-seq x) x) (lazy-seq (await (System.Threading.Tasks.Task:FromResult 1))))) (.Result (f))")]
+    [InlineData("(define-async (f) (define (lazy-seq x) x) (lazy-seq (await (System.Threading.Tasks.Task:FromResult 1)))) (.Result (f))")]
+    [InlineData("(define-async (f lazy-seq) (lazy-seq (await (System.Threading.Tasks.Task:FromResult 1)))) (.Result (f (lambda (x) x)))")]
+    public void AnAwaitIsFoundWhereTheCodeItselfHidesAForm(string source) => Assert.Equal("1", Eval(source));
 }
