@@ -69,19 +69,19 @@ public static partial class Parser
             try
             {
                 // The reader takes } and : to be parts of names, so names and characters are cut out of the template here.
-                if (template[at] is '\'' or '`')
+                if (template[at] is '\'' or '`' or '@')
                 {
-                    var head = new Symbol(template[at] == '`' ? "quasiquote" : "quote");
+                    var head = new Symbol(template[at] switch { '`' => "quasiquote", '@' => "deref", _ => "quote" });
                     at = SkipSpace(at + 1);
                     if (at == template.Length) throw Unmatched();
                     return List.Cons(head, List.Cons(ReadExpression(ref at), List.Empty), default);
                 }
-                if (template[at] is '(' or '"') return ReadAt(template, ref at);
+                if (template[at] is '(' or '[' or '"') return ReadAt(template, ref at);
 
-                // The character after #\ is taken whatever it is, and a letter may start a name such as space.
-                var character = template.AsSpan(at).StartsWith("#\\");
-                var end = character ? Math.Min(at + 3, template.Length) : at;
-                if (!character || (end > at + 2 && char.IsLetter(template[end - 1])))
+                // The character after \ or #\ is taken whatever it is, and a letter may start a name such as space.
+                var prefix = template[at] == '\\' ? 1 : template.AsSpan(at).StartsWith("#\\") ? 2 : 0;
+                var end = prefix > 0 ? Math.Min(at + prefix + 1, template.Length) : at;
+                if (prefix == 0 || (end > at + prefix && char.IsLetter(template[end - 1])))
                     while (end < template.Length && !EndsToken(end, end == at)) end++;
                 if (end == at) throw new FormatException($"expected an expression in {Quoted()}");
                 var token = template[at..end];
