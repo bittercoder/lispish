@@ -79,7 +79,7 @@ public static partial class Parser
                 if (template[at] is '(' or '[' or '"') return ReadAt(template, ref at);
 
                 // The character after \ or #\ is taken whatever it is, and a letter may start a name such as space.
-                var prefix = template[at] == '\\' ? 1 : template.AsSpan(at).StartsWith("#\\") ? 2 : 0;
+                var prefix = Scanning.CharacterPrefix(template.AsSpan(at));
                 var end = prefix > 0 ? Math.Min(at + prefix + 1, template.Length) : at;
                 if (prefix == 0 || (end > at + prefix && char.IsLetter(template[end - 1])))
                     while (end < template.Length && !EndsToken(end, end == at)) end++;

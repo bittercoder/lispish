@@ -72,7 +72,7 @@ internal static class Formatting
     /// </summary>
     public static JsonArray IndentEdits(string text, int offset, FormRegistry forms)
     {
-        if (NewerSyntax.IsIn(text) || !SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Formatting)) return [];
+        if (!Formatter.CanFormat(text)) return [];
         var syntax = Syntax.Of(text);
         var lineStart = text.LastIndexOf('\n', Math.Max(offset - 1, 0)) + 1;
         if (offset == 0 || offset < lineStart) lineStart = 0;

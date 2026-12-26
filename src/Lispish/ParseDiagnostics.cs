@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 
 namespace Lispish;
@@ -9,6 +10,8 @@ namespace Lispish;
 /// </summary>
 internal static class ParseDiagnostics
 {
+    private static readonly SearchValues<char> AfterToken = SearchValues.Create("()[]{}\";");
+
     public static Diagnostic Describe(ParseException e)
     {
         var at = new SourcePosition(e.Line, e.Column);
@@ -129,7 +132,7 @@ internal static class ParseDiagnostics
         var text = source.Text;
         // The message quotes all of what was written, which may go on past a brace.
         var written = detail[(detail.IndexOf('\'') + 1)..^1];
-        var prefix = written[0] == '#' ? "#\\" : "\\";
+        var prefix = written[..Scanning.CharacterPrefix(written)];
         var name = written[prefix.Length..];
         var code = name.StartsWith("u{", StringComparison.Ordinal) ? name[2..^1] : null;
         var near = code is null ? Suggest.Similar(name, CharacterNames) : [];
@@ -152,7 +155,7 @@ internal static class ParseDiagnostics
     private static Diagnostic IncompleteCharacter(Diagnostic plain, SourceText source, int offset)
     {
         var text = source.Text;
-        var prefix = text[offset] == '#' ? "#\\" : "\\";
+        var prefix = text.Substring(offset, Scanning.CharacterPrefix(text.AsSpan(offset)));
         return plain with
         {
             Primary = new Label(plain.Primary!.At, $"no character follows this {prefix}") { Length = prefix.Length },
@@ -454,7 +457,7 @@ internal static class ParseDiagnostics
                 var newline = text.IndexOf('\n', i);
                 MoveTo(newline < 0 ? text.Length : newline);
             }
-            else if (c == '#' && next == '|') MoveTo(CommentEnd(text, i));
+            else if (c == '#' && next == '|') MoveTo(Scanning.EndOfBlockComment(text, i));
             else
             {
                 var (at, atLine, atColumn, atIndent) = (i, line, column, indent);
@@ -472,19 +475,6 @@ internal static class ParseDiagnostics
         }
     }
 
-    private static int CommentEnd(string text, int start)
-    {
-        var (depth, i) = (1, start + 2);
-        while (depth > 0 && i + 1 < text.Length)
-        {
-            if (text[i] == '|' && text[i + 1] == '#') { depth--; i += 2; }
-            else if (text[i] == '#' && text[i + 1] == '|') { depth++; i += 2; }
-            else i++;
-        }
-
-        return depth > 0 ? text.Length : i;
-    }
-
     private static int StringEnd(string text, int start)
     {
         for (var i = start + 1; i < text.Length; i++)
@@ -500,16 +490,9 @@ internal static class ParseDiagnostics
     private static int TokenEnd(string text, int start)
     {
         // The character after \ is part of it, even if it is a bracket.
-        var character = text[start] == '\\' ? 2 : text.AsSpan(start).StartsWith("#\\") ? 3 : 0;
-        var i = Math.Min(start + Math.Max(character, 1), text.Length);
-        while (i < text.Length)
-        {
-            if (Parser.ArraySuffix(text.AsSpan(i)) is var suffix and > 0) i += suffix;
-            else if (char.IsWhiteSpace(text[i]) || text[i] is '(' or ')' or '[' or ']' or '{' or '}' or '"' or ';') break;
-            else i++;
-        }
-
-        return i;
+        var prefix = Scanning.CharacterPrefix(text.AsSpan(start));
+        var from = Math.Min(start + (prefix > 0 ? prefix + 1 : 1), text.Length);
+        return Scanning.EndOfName(text, start, from, AfterToken);
     }
 
     private static int? OffsetOf(string text, int line, int column)

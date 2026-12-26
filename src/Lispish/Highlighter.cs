@@ -49,7 +49,7 @@ public static class Highlighter
             }
             else if (c == '#' && Next(text, i) == '|')
             {
-                i = EndOfBlockComment(text, i);
+                i = Scanning.EndOfBlockComment(text, i);
                 Array.Fill(styles, Style.Comment, start, i - start);
             }
             else if (c == '(')
@@ -91,9 +91,10 @@ public static class Highlighter
             }
             else
             {
-                var character = c == '\\' || c == '#' && Next(text, i) == '\\';
+                var prefix = Scanning.CharacterPrefix(text.AsSpan(i));
+                var character = prefix > 0;
                 // The character itself may be a bracket or quote.
-                if (character) i = Math.Min(i + (c == '#' ? 3 : 2), text.Length);
+                if (character) i = Math.Min(i + prefix + 1, text.Length);
                 while (i < text.Length && !EndsName(text, i)) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (text.AsSpan(start, i - start) is "nil" or "true" or "false")
@@ -190,23 +191,5 @@ public static class Highlighter
         while (open >= 0 && text[open] == ',') open--;
         return open > 0 && text[open] == '[' && (!IsDelimiter(text[open - 1]) || text[open - 1] == ']')
             && Parser.ArraySuffix(text.AsSpan(open)) > i - open;
-    }
-
-    // Block comments nest. One that is not closed runs to the end.
-    private static int EndOfBlockComment(string text, int i)
-    {
-        var depth = 0;
-        while (i < text.Length)
-        {
-            if (text[i] == '#' && Next(text, i) == '|') (depth, i) = (depth + 1, i + 2);
-            else if (text[i] == '|' && Next(text, i) == '#')
-            {
-                (depth, i) = (depth - 1, i + 2);
-                if (depth == 0) return i;
-            }
-            else i++;
-        }
-
-        return text.Length;
     }
 }

@@ -573,14 +573,7 @@ public static partial class Parser
         {
             var (line, column) = (_line, _column);
             var position = Pos(line, column);
-            var end = _pos;
-            while (end < _text.Length)
-            {
-                if (!IsDelimiter(_text[end])) end++;
-                else if (end > _pos && ArraySuffix(_text[end..]) is var suffix and > 0) end += suffix;
-                else if (TypeNames.IsGenericComma(_text, end)) end++;
-                else break;
-            }
+            var end = Scanning.EndOfName(_text, _pos, _pos, Delimiters);
 
             var token = _text[_pos..end];
             SkipTo(end);
@@ -737,8 +730,9 @@ public static partial class Parser
             _ => -1
         };
 
-        private static bool IsDelimiter(char c) =>
-            char.IsWhiteSpace(c) || c is '(' or ')' or '[' or ']' or '{' or '}' or '"' or ';' or '\'' or '`' or ',';
+        private static readonly SearchValues<char> Delimiters = SearchValues.Create("()[]{}\";'`,");
+
+        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || Delimiters.Contains(c);
 
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;

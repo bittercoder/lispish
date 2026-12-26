@@ -18,14 +18,14 @@ internal static class NewerSyntax
                 while (i + 1 < text.Length && text[i + 1] != '\n') i++;
                 atStart = true;
             }
-            else if (c == '#' && next == '|') (i, atStart) = (EndOfBlockComment(text, i) - 1, true);
+            else if (c == '#' && next == '|') (i, atStart) = (Scanning.EndOfBlockComment(text, i) - 1, true);
             else if (c == '"')
             {
                 for (i++; i < text.Length && text[i] != '"'; i++)
                     if (text[i] == '\\') i++;
                 atStart = true;
             }
-            else if (atStart && c == '#' && next == '\\') (i, atStart) = (i + 2, false);
+            else if (atStart && Scanning.CharacterPrefix(text.AsSpan(i)) == 2) (i, atStart) = (i + 2, false);
             else if (c == '[')
             {
                 if (atStart || Parser.ArraySuffix(text.AsSpan(i)) is var suffix && suffix == 0) return true;
@@ -37,22 +37,5 @@ internal static class NewerSyntax
         }
 
         return false;
-    }
-
-    private static int EndOfBlockComment(string text, int i)
-    {
-        var depth = 0;
-        while (i + 1 < text.Length)
-        {
-            if (text[i] == '#' && text[i + 1] == '|') (depth, i) = (depth + 1, i + 2);
-            else if (text[i] == '|' && text[i + 1] == '#')
-            {
-                (depth, i) = (depth - 1, i + 2);
-                if (depth == 0) return i;
-            }
-            else i++;
-        }
-
-        return text.Length;
     }
 }

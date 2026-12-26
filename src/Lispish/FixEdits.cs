@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Lispish;
 
 /// <summary>
@@ -7,6 +9,8 @@ namespace Lispish;
 /// </summary>
 internal static class FixEdits
 {
+    private static readonly SearchValues<char> AfterName = SearchValues.Create("()[]\";");
+
     /// <summary>
     /// A fix for each name that was probably meant by one that is written at a position, on its own or as part of a
     /// word such as s.Lenght. A list at the position is looked at by what it starts with.
@@ -27,13 +31,7 @@ internal static class FixEdits
         var text = source.Text;
         while (offset < text.Length && (text[offset] is '(' or '[' || char.IsWhiteSpace(text[offset]))) offset++;
 
-        var end = offset;
-        while (end < text.Length)
-        {
-            if (end > offset && Parser.ArraySuffix(text.AsSpan(end)) is var suffix and > 0) end += suffix;
-            else if (char.IsWhiteSpace(text[end]) || text[end] is '(' or ')' or '[' or ']' or '"' or ';') break;
-            else end++;
-        }
+        var end = Scanning.EndOfName(text, offset, offset, AfterName);
         var index = text[offset..end].LastIndexOf(written, StringComparison.Ordinal);
         if (index < 0) return null;
 
@@ -45,8 +43,7 @@ internal static class FixEdits
 
     /// <summary>A fix that adds a line, such as a require, at a position that starts a line.</summary>
     public static Fix? Insert(SourcePosition at, string text, string title, Confidence confidence) =>
-        SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset
-        && !SourceReading.TakesFixes(source, offset)
+        SourceStore.TextFrom(at) is var (source, offset) && !SourceReading.TakesFixes(source, offset)
             ? null
             : new(title, [new Edit(at, 0, text)], confidence);
 
