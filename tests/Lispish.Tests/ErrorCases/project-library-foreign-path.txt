@@ -1,0 +1,7 @@
+error: File of another package
+  ┌─ app.lsp:1:1
+  │
+1 │ (require "package:Acme.Absent/1.0.0/acme/h.lsp")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Absent 1.0.0 is not listed, or has no acme/h.lsp
+
+Require the module by its name, and list its package in :packages of project.lsp.

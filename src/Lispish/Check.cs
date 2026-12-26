@@ -47,10 +47,13 @@ internal static class Check
     /// <summary>Looks at what <see cref="Run"/> would, and shows what it finds.</summary>
     public static Found Look(string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
     {
-        var (folder, files, alone) = Files(path);
+        // It is given the packages' extensions, so that what they add is known.
+        var evaluator = (make ?? (() => new Evaluator()))();
+        var (folder, files, alone, project) = Files(path, evaluator);
         int wrong = 0, doubtful = 0, deprecated = 0;
         var said = new List<(string, string)>();
-        var server = LanguageServer.Server.ForCheck(make ?? (() => new Evaluator()));
+        var server = LanguageServer.Server.ForCheck(
+            () => evaluator, project is null ? null : LanguageServer.ProjectLibraries.Loaded(project));
         if (alone) server.Reach(files[0]);
         else server.Folder(folder);
         foreach (var file in files)
@@ -83,19 +86,21 @@ internal static class Check
 
     // What to check, and the folder that names are shown from. A project is read, held to its version of Lispish and has
     // its packages loaded, none of which runs any of the program. A file named by itself is checked on its own.
-    private static (string Folder, IReadOnlyList<string> Files, bool Alone) Files(string path)
+    private static (string Folder, IReadOnlyList<string> Files, bool Alone, Project? Project) Files(
+        string path, Evaluator evaluator)
     {
         if (Project.Find(path) is { } file)
         {
-            var project = Project.Open(file);
-            return (project.Folder, Sources(project.Folder), false);
+            var project = Project.Open(file, evaluator);
+            return (project.Folder, Sources(project.Folder), false, project);
         }
 
         var full = Path.GetFullPath(path);
         if (File.Exists(full))
         {
             var beside = Path.GetDirectoryName(full)!;
-            return (Project.FindAbove(beside) is { } owner ? Project.Open(owner).Folder : beside, [full], true);
+            var around = Project.FindAbove(beside) is { } owner ? Project.Open(owner, evaluator) : null;
+            return (around?.Folder ?? beside, [full], true, around);
         }
 
         if (!Directory.Exists(full))
@@ -103,7 +108,7 @@ internal static class Check
                 "Name a .lsp file, or the folder of a project.");
         var files = Sources(full);
         return files.Count > 0
-            ? (full, files, false)
+            ? (full, files, false, null)
             : throw EvalException.CommandLine($"check: there is no .lsp file in {path}", "Nothing to check",
                 "Name a folder that holds .lsp files, or a .lsp file.");
     }

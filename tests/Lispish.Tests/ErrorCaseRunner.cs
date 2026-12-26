@@ -121,11 +121,14 @@ public static partial class ErrorCaseRunner
             }
         }
 
+        // The packages of the case, which the process is not to keep for the cases after it.
+        string[] libraries = [];
         try
         {
             var names = @case.Files.Select(f => Path.GetFileName(f)!).ToList();
             foreach (var file in @case.Files) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
             if (@case.IsFolder) CopyOthers(Path.Combine(ErrorCase.Folder, @case.Name), folder);
+            libraries = RestoreLibraries(folder);
             foreach (var (name, text) in changed ?? new Dictionary<string, string>())
                 File.WriteAllText(Path.Combine(folder, name), text);
             var source = string.Join('\n', names.Select(n => File.ReadAllText(Path.Combine(folder, n))));
@@ -236,6 +239,7 @@ public static partial class ErrorCaseRunner
         {
             AppDomain.CurrentDomain.FirstChanceException -= FirstChance;
             Packages.TestHost.Value = null;
+            foreach (var id in libraries) Packages.Forget(id);
             Directory.Delete(folder, recursive: true);
         }
     }
@@ -294,6 +298,37 @@ public static partial class ErrorCaseRunner
         : name.Contains("no-path") ? Path.Combine(folder, "missing.lsp")
         : name.Contains("no-files") ? Directory.CreateDirectory(Path.Combine(folder, "empty")).FullName
         : folder;
+
+    // A case with a folder of .libraries has a restored project, whose packages are made from what is in it: a folder for
+    // each package, with its .lsp files, and needs.txt, extension.txt and lispish.txt for what else it has.
+    private static string[] RestoreLibraries(string folder)
+    {
+        var sources = Path.Combine(folder, ".libraries");
+        if (!Directory.Exists(sources)) return [];
+        var libraries = Directory.GetDirectories(sources).Order(StringComparer.Ordinal).Select(source =>
+        {
+            string[] Lines(string name) => File.Exists(Path.Combine(source, name))
+                ? File.ReadAllLines(Path.Combine(source, name))
+                : [];
+            var files = Directory.GetFiles(source, "*.lsp", SearchOption.AllDirectories).ToDictionary(
+                // A name that a disk cannot have is written so.
+                file => Path.GetRelativePath(source, file).Replace('\\', '/').Replace("__up__", ".."),
+                File.ReadAllText);
+            return new TestLibrary(Path.GetFileName(source), files)
+            {
+                Needs = Lines("needs.txt"),
+                Extensions =
+                [
+                    .. Lines("extension.txt")
+                        .Select(name => typeof(TestLibrary).Assembly.GetType($"Lispish.Tests.{name}", true)!)
+                ],
+                Lispish = Lines("lispish.txt").FirstOrDefault()
+            };
+        }).ToArray();
+        LibraryFixture.Restored(
+            folder, Project.Read(Path.Combine(folder, Project.FileName), needsMain: false).Listed, libraries);
+        return [.. libraries.Select(l => l.Id)];
+    }
 
     private static void CopyOthers(string from, string to)
     {

@@ -13,7 +13,11 @@ internal sealed partial class Server
     // The URI a client used for an open document, which may be written differently from the canonical one.
     private readonly Dictionary<string, string> _clientUris = [];
 
-    private string DisplayUri(string canonical) => _clientUris.GetValueOrDefault(canonical, canonical);
+    // A file of a package is written to disk when an editor is told of it.
+    private string DisplayUri(string canonical) =>
+        _clientUris.TryGetValue(canonical, out var used) ? used
+        : PackagePath.Is(canonical) ? new Uri(PackagePath.Materialize(canonical)).AbsoluteUri
+        : canonical;
 
     // Where the global name at an offset of an open document comes from, if it is defined in or imported from a file of the workspace.
     private Origin? OriginAt(string uri, int offset)

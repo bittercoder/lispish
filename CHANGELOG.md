@@ -11,6 +11,12 @@
   `]` other than as an array type's `[]`, unless the file requires `lispish.common-lisp`.
 - A top-level `(require lispish.common-lisp ...)` changes how the rest of the file is read: `~` and `@` are ordinary
   characters. In the REPL and the playground, this lasts for later entries too.
+- A NuGet package can be a Lispish library. It holds `.lsp` files as resources named `lispish/...`, and a project that
+  lists the package requires their modules. A package with no C# needs only a `.csproj` and `dotnet pack`. `lispish`,
+  `lispish-web`, `check`, `test`, `publish`, the debugger and the language server see the modules. See
+  [Libraries in packages](https://bittercoder.github.io/lispish/libraries.html).
+- A library can carry a C# extension, named with `[assembly: LispishExtension(typeof(...))]` from
+  `lispish.abstractions`. The attribute can list the names that the extension adds, for editors.
 
 ### Fixed
 

@@ -203,7 +203,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
         {
             _evaluator!.DefineArguments(_arguments);
             // A project's version is checked and its packages loaded before any of the program is read.
-            var main = _project is null ? null : Project.Open(_project).Main;
+            var main = _project is null ? null : Project.Open(_project, _evaluator).Main;
             // A main file that was launched by name is run by that name, which is what the editor's breakpoints have.
             _evaluator.EvalFile(main is null || _launchedMain ? _program : main);
             _evaluator.ReportUnseenFailures();
@@ -340,6 +340,9 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private JsonObject? SourceOf(string? id)
     {
         if (id is null) return null;
+        // A file in a package is written to disk, where the editor opens it and sets breakpoints in it.
+        if (PackagePath.Is(id))
+            return new JsonObject { ["name"] = Path.GetFileName(id), ["path"] = PackagePath.Materialize(id) };
         if (!EmbeddedSources.IsEmbedded(id))
             return new JsonObject { ["name"] = Path.GetFileName(id), ["path"] = id };
         var name = Path.GetFileName(id);
@@ -367,7 +370,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
         var path = source["path"]?.GetValue<string>();
         if (path is null || EmbeddedSources.IsEmbedded(path)) return path;
         var full = Path.GetFullPath(path);
-        return _idOf.GetValueOrDefault(full, full);
+        return _idOf.GetValueOrDefault(full) ?? PackagePath.OfCopy(full) ?? full;
     }
 
     private JsonObject SetBreakpoints(JsonObject a)

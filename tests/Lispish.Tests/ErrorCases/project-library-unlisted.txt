@@ -1,0 +1,7 @@
+error: Package not listed
+  ┌─ app.lsp:1:1
+  │
+1 │ (require acme.below :refer (b))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Below is here only for a package that depends on it
+
+List it too: ("Acme.Below" "1.0.0") in :packages of project.lsp.

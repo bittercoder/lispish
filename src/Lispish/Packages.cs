@@ -37,6 +37,8 @@ internal static class Packages
     // restored later keeps to it.
     private static readonly Dictionary<string, string> Loaded = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<AssemblyDependencyResolver> Resolvers = [];
+    // What each package that has been restored gives Lispish, and what it depends on.
+    private static readonly Dictionary<string, PackageLibrary> Given = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The dotnet that a test has run in place of the real one.</summary>
     public static readonly AsyncLocal<string?> TestHost = new();
@@ -122,10 +124,57 @@ internal static class Packages
     public static void Forget(string prefix)
     {
         lock (Loading)
+        {
             foreach (var known in new[] { References, Loaded })
             foreach (var id in known.Keys.Where(id => id.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
                 known.Remove(id);
+            foreach (var id in Given.Keys.Where(id => id.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
+                Given.Remove(id);
+        }
     }
+
+    /// <summary>
+    /// What these packages give Lispish, and those they depend on, each after all that it depends on. The packages have
+    /// to have been added.
+    /// </summary>
+    public static IReadOnlyList<PackageLibrary> Closure(IEnumerable<string> ids)
+    {
+        lock (Loading) return Closure(ids, Given.GetValueOrDefault);
+    }
+
+    /// <summary>As <see cref="Closure(IEnumerable{string})"/>, of the packages that <paramref name="find"/> knows.</summary>
+    public static IReadOnlyList<PackageLibrary> Closure(IEnumerable<string> ids, Func<string, PackageLibrary?> find)
+    {
+        var found = new List<PackageLibrary>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in ids) Visit(id);
+        return found;
+
+        void Visit(string id)
+        {
+            if (!seen.Add(id) || find(id) is not { } library) return;
+            foreach (var need in library.DependsOn) Visit(need);
+            found.Add(library);
+        }
+    }
+
+    /// <summary>
+    /// What the packages that were restored into a folder give Lispish, by id. Nothing of them is loaded.
+    /// </summary>
+    /// <param name="main">The <see cref="MainAssembly"/> of the folder.</param>
+    public static IReadOnlyDictionary<string, PackageLibrary> ReadRestored(string main) =>
+        LibrariesIn(main, PackagesIn(Path.ChangeExtension(main, ".deps.json")), _ => null)
+            .ToDictionary(l => l.Id, StringComparer.OrdinalIgnoreCase);
+
+    // Those that have been read already are not read again.
+    private static IEnumerable<PackageLibrary> LibrariesIn(
+        string main, Resolved[] resolved, Func<string, PackageLibrary?> read) =>
+        resolved
+            .Where(p => !p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))
+            .Select(p => read(p.Id) is { } had && had.Version == p.Version
+                ? had
+                : PackageLibrary.Read(p.Id, p.Version, p.DependsOn,
+                    p.Assemblies.Select(file => Path.Combine(Path.GetDirectoryName(main)!, file))));
 
     // Builds what is added along with what is loaded, at the versions that are loaded, so that those are chosen again.
     private static string BuildAgainstLoaded(
@@ -189,7 +238,7 @@ internal static class Packages
         take(output);
     });
 
-    private static string Cache()
+    public static string Cache()
     {
         var chosenOrDefault = TestCache.Value
             ?? (System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_CACHE") is { Length: > 0 } chosen
@@ -432,7 +481,7 @@ internal static class Packages
         var loading = resolved
             .Where(p => p.HasAssets && !p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))
             .ToArray();
-        foreach (var (id, version, _, _) in loading)
+        foreach (var (id, version, _, _, _) in loading)
         {
             if (Loaded.TryGetValue(id, out var existing) && existing != version)
                 throw new PackageException(
@@ -442,6 +491,9 @@ internal static class Packages
                     Hint = $"Ask for {id} {version} before anything that brings in {existing}."
                 };
         }
+
+        // Read before anything is loaded too, so that a package that may not be used changes nothing.
+        var libraries = LibrariesIn(main, resolved, Given.GetValueOrDefault).ToArray();
 
         var current = AppDomain.CurrentDomain.GetAssemblies()
             .Select(a => a.GetName().Name!)
@@ -470,27 +522,33 @@ internal static class Packages
             throw;
         }
 
-        foreach (var (id, version, _, _) in loading) Loaded[id] = version;
+        foreach (var (id, version, _, _, _) in loading) Loaded[id] = version;
+        foreach (var library in libraries) Given[library.Id] = library;
     }
 
     // A package built against a later release would otherwise fail where it first used what that release added.
-    private static void RefuseLaterAbstractions((string Id, string Version, bool, string[] DependsOn)[] resolved)
+    private static void RefuseLaterAbstractions(Resolved[] resolved)
     {
         var needed = resolved
-            .FirstOrDefault(p => p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase)).Version;
+            .FirstOrDefault(p => p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))?.Version;
         if (needed is null || PackageVersions.Compare(needed, LispishVersion.Current) <= 0) return;
 
         var by = resolved.FirstOrDefault(p => p.DependsOn.Contains(Abstractions, StringComparer.OrdinalIgnoreCase));
-        var who = by.Id is null ? "the program" : $"{by.Id} {by.Version}";
+        var who = by is null ? "the program" : $"{by.Id} {by.Version}";
         throw new PackageException(
             $"{who} needs {Abstractions} {needed}, and this is Lispish {LispishVersion.Current}")
         {
-            Hint = $"Run it with Lispish {needed} or later, or ask for an older version of {by.Id ?? Abstractions}."
+            Hint = $"Run it with Lispish {needed} or later, or ask for an older version of {by?.Id ?? Abstractions}."
         };
     }
 
-    // Every package that was chosen, and whether it has an assembly or a native library to load.
-    private static (string Id, string Version, bool HasAssets, string[] DependsOn)[] PackagesIn(string deps)
+    /// <summary>A package that a restore chose.</summary>
+    /// <param name="HasAssets">Whether it has an assembly or a native library to load.</param>
+    /// <param name="Assemblies">The file names of its assemblies.</param>
+    private sealed record Resolved(string Id, string Version, bool HasAssets, string[] DependsOn, string[] Assemblies);
+
+    // Every package that was chosen.
+    private static Resolved[] PackagesIn(string deps)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(deps));
         return document.RootElement.GetProperty("targets").EnumerateObject()
@@ -501,9 +559,14 @@ internal static class Packages
                     .Any(kind => library.Value.TryGetProperty(kind, out _)),
                 DependsOn: library.Value.TryGetProperty("dependencies", out var needs)
                     ? needs.EnumerateObject().Select(need => need.Name).ToArray()
+                    : [],
+                // The build puts each beside the main assembly.
+                Assemblies: library.Value.TryGetProperty("runtime", out var runtime)
+                    ? runtime.EnumerateObject().Select(file => Path.GetFileName(file.Name)).ToArray()
                     : []))
             .Where(library => library.Name[0] != "Packages") // the project that was built
-            .Select(library => (library.Name[0], library.Name[1], library.HasAssets, library.DependsOn))
+            .Select(library => new Resolved(
+                library.Name[0], library.Name[1], library.HasAssets, library.DependsOn, library.Assemblies))
             .ToArray();
     }
 }

@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Soon" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Soon 1.0.0 says that it needs Lispish "soon", which is not a version
+
+Ask for another version of Acme.Soon, or ask its author to put this right.

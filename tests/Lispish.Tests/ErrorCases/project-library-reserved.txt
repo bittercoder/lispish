@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Reserved" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Reserved 1.0.0 has the module lispish.frames, and names that start lispish. are reserved for the modules that ship with Lispish
+
+Ask for another version of Acme.Reserved, or ask its author to put this right.

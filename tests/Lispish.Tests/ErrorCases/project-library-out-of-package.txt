@@ -1,0 +1,7 @@
+error: Path out of the package
+  ┌─ package:Acme.Sum/1.0.0/acme/sum.lsp:2:1
+  │
+2 │ (load "/etc/secret.lsp")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^ /etc/secret.lsp leads out of the package Acme.Sum
+
+Ask the author of Acme.Sum to embed the file, and to give its path inside the package.

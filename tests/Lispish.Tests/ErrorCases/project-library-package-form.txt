@@ -1,0 +1,7 @@
+error: Package form in a package
+  ┌─ package:Acme.Fetches/1.0.0/acme/fetches.lsp:2:1
+  │
+2 │ (package "Acme.Other" "1.0.0")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a library says what it needs in its own package
+
+Make it a PackageReference of the library's .csproj, and remove this form.

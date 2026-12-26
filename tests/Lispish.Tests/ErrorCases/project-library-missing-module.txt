@@ -1,0 +1,7 @@
+error: Module not in the package
+  ┌─ package:Acme.Lacks/1.0.0/acme/lacks.lsp:2:1
+  │
+2 │ (require acme.absent)
+  │ ^^^^^^^^^^^^^^^^^^^^^ neither the package Acme.Lacks nor one it depends on has acme.absent
+
+Ask the author of Acme.Lacks to embed it, or to depend on the package that has it.

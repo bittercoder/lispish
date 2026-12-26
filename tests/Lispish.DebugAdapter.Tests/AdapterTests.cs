@@ -83,7 +83,14 @@ internal sealed class Client : IDisposable
 public sealed partial class AdapterTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("lispish-dap").FullName;
-    private readonly Client _client = new();
+    private readonly Client _client;
+
+    public AdapterTests()
+    {
+        // Where the adapter writes a package's files, which is not to be the user's cache. Its thread inherits this.
+        Packages.TestCache.Value = Path.Combine(_folder, ".cache");
+        _client = new Client();
+    }
 
     public void Dispose()
     {

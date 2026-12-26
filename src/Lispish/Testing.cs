@@ -22,7 +22,7 @@ internal static class Testing
         make ??= () => new Evaluator();
         try
         {
-            var (folder, files) = Files(path);
+            var (folder, files, project) = Files(path);
             int passed = 0, failed = 0, unloaded = 0, unseen = 0;
             // What runs in the background reports from its own threads.
             errors = TextWriter.Synchronized(errors);
@@ -52,6 +52,7 @@ internal static class Testing
                 List<(string Name, SExprBase Body)> tests;
                 try
                 {
+                    project?.GivePackagesTo(evaluator);
                     evaluator.EvalFile(file);
                     tests = Registered(evaluator);
                 }
@@ -186,7 +187,7 @@ internal static class Testing
     }
 
     // The files to run, and the folder they are named from. A file that is in a project is run as part of it.
-    private static (string Folder, IReadOnlyList<string> Files) Files(string path)
+    private static (string Folder, IReadOnlyList<string> Files, Project? Project) Files(string path)
     {
         if (Project.Find(path) is { } file)
         {
@@ -194,7 +195,7 @@ internal static class Testing
             var tests = Path.Combine(project.Folder, Folder);
             IReadOnlyList<string> found = Directory.Exists(tests) ? Check.Sources(tests) : [];
             return found.Count > 0
-                ? (project.Folder, found)
+                ? (project.Folder, found, project)
                 : throw EvalException.CommandLine($"test: there are no tests: no .lsp file in {Folder}/", "No tests",
                     $"Put test files in a folder named {Folder}, beside {Project.FileName}.");
         }
@@ -203,8 +204,12 @@ internal static class Testing
         if (File.Exists(full))
         {
             if (Project.FindAbove(Path.GetDirectoryName(full)!) is { } owner)
-                return (Project.Open(owner).Folder, [full]);
-            return (Path.GetDirectoryName(full)!, [full]);
+            {
+                var around = Project.Open(owner);
+                return (around.Folder, [full], around);
+            }
+
+            return (Path.GetDirectoryName(full)!, [full], null);
         }
 
         throw Directory.Exists(full)

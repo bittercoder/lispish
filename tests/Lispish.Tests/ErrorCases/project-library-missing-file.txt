@@ -1,0 +1,7 @@
+error: File not in the package
+  ┌─ package:Acme.NoFile/1.0.0/acme/nofile.lsp:2:1
+  │
+2 │ (require "helper.lsp")
+  │ ^^^^^^^^^^^^^^^^^^^^^^ the package Acme.NoFile has no file helper.lsp
+
+Ask the author of Acme.NoFile to embed the file, or to correct the path.

@@ -70,7 +70,8 @@ public static partial class ErrorCriteria
                 Broken("title", title);
         }
 
-        if (!lines.Any(l => files.Any(file => Regex.IsMatch(l, $@"┌─ {Regex.Escape(file)}:\d+:\d+"))))
+        // A file of a package is one that the reader can have opened too, as a library's author does.
+        if (!lines.Any(l => files.Any(file => Regex.IsMatch(l, $@"┌─ {Regex.Escape(file)}:\d+:\d+")) || InPackage().IsMatch(l)))
             Broken("location", "no line of the program is shown");
         if (!lines.Any(l => Caret().IsMatch(l))) Broken("caret", "nothing is underlined with ^");
         else if (!checking && !lines.Any(l => Labelled().IsMatch(l))) Broken("label", "nothing is written under the ^");
@@ -96,6 +97,7 @@ public static partial class ErrorCriteria
     [GeneratedRegex(@"\(Parameter '|Object reference not set|Unable to cast|Index was out of range|Index \(zero based\)|Value cannot be null|Specified argument|was not present in the dictionary|Sequence contains no|Operation is not valid")]
     private static partial Regex DotNetWording();
     [GeneratedRegex(@"\(in expansion of ([^)]+)\)")] private static partial Regex Expansion();
+    [GeneratedRegex(@"┌─ package:\S+\.lsp:\d+:\d+")] private static partial Regex InPackage();
     [GeneratedRegex(@"│ .*\^")] private static partial Regex Caret();
     [GeneratedRegex(@"│ .*\^ \S")] private static partial Regex Labelled();
 }
