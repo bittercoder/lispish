@@ -257,7 +257,7 @@ public class FormRegistryTests
     [Fact]
     public void TheDotNetAndLazyFormsAreNotKernelForms()
     {
-        var others = BuiltInForms.All().Where(form => form is not KernelForm).Select(form => form.Name);
+        var others = LanguageForms.All().Where(form => form is not KernelForm).Select(form => form.Name);
         Assert.Equal(
             ["reflect", "namespaces", "types", "lazy-seq", "new", "add!", "remove!", "cast", "as", "typeof", "import"],
             others);
