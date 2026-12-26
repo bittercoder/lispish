@@ -16,6 +16,19 @@ public class InterpolationTests
     }
 
     [Theory]
+    [InlineData("[totl]")]
+    [InlineData("(count {:a totl})")]
+    [InlineData("(count {totl 1})")]
+    [InlineData("(count #{totl})")]
+    [InlineData("(count [[1 totl]])")]
+    public void AnErrorInALiteralInATemplateIsPlacedAtTheForm(string expression)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval($"(define x 1)\n(println\n  ($ \"{{{expression}}}\"))"));
+
+        Assert.Equal(3, error.Position.Line);
+    }
+
+    [Theory]
     [InlineData("($ \"plain\")", "\"plain\"")]
     [InlineData("($ \"\")", "\"\"")]
     [InlineData("(define Name \"sam\") ($ \"Hello {Name}\")", "\"Hello sam\"")]

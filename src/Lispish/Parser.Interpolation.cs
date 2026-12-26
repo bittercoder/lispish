@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 
 namespace Lispish;
@@ -122,8 +123,13 @@ public static partial class Parser
     }
 
     // Positions within a template would point at the wrong lines, so an error is reported at the form that has it.
-    private static SExprBase WithoutPositions(SExprBase expression) =>
-        expression is List { IsEmpty: false } list
-            ? List.Cons(WithoutPositions(list.First), (List)WithoutPositions(list.Rest), default)
-            : expression with { Position = default };
+    private static SExprBase WithoutPositions(SExprBase expression) => expression switch
+    {
+        List { IsEmpty: false } list => List.Cons(WithoutPositions(list.First), (List)WithoutPositions(list.Rest), default),
+        VectorValue vector => new VectorValue([.. vector.Items.Select(WithoutPositions)]),
+        MapValue map => new MapValue(map.Items.ToImmutableDictionary(
+            entry => WithoutPositions(entry.Key), entry => WithoutPositions(entry.Value))),
+        SetValue set => new SetValue([.. set.Items.Select(WithoutPositions)]),
+        _ => expression with { Position = default }
+    };
 }
