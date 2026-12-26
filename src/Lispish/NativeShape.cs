@@ -1,9 +1,10 @@
 namespace Lispish;
 
 // Matches what is written against the parts of a native form, and says what is wrong with what does not fit.
-internal sealed class NativeShape(string name, string signature, string? example, IReadOnlyList<FormPart> formParts)
+internal sealed class NativeShape(
+    string name, Func<(string Signature, string? Example)> written, IReadOnlyList<FormPart> formParts)
 {
-    public NativeShape(NativeForm form) : this(form.Name, form.Signature, form.Example, form.Parts)
+    public NativeShape(NativeForm form) : this(form.Name, () => (form.Signature, form.Example), form.Parts)
     {
     }
 
@@ -123,7 +124,7 @@ internal sealed class NativeShape(string name, string signature, string? example
             var clause = part.Placement == PartPlacement.Clause;
             var (matcher, _) = PartMatcher.ForGroup(part);
             return new NativeNode(part, item,
-                Match(list, clause ? list.Rest : list, inside, matcher, clause || part.Name.StartsWith('(') ? part.Name : $"the {part.Name}",
+                Match(list, clause ? list.Rest : list, inside, matcher, clause || part.Shown is not null ? part.Name : $"the {part.Name}",
                     writing), -1);
         }
 
@@ -172,8 +173,10 @@ internal sealed class NativeShape(string name, string signature, string? example
     private static void Suspect(List written, SExprBase item, IReadOnlyList<FormPart> parts, NativeWriting writing)
     {
         if (item is not List { IsEmpty: false, First: Symbol { Package: null } head } || head.Name.Contains('.')) return;
+        var any = false;
+        for (var i = 0; i < parts.Count && !any; i++) any = parts[i].Placement == PartPlacement.Clause;
+        if (!any) return;
         var clauses = Clauses(parts);
-        if (clauses.Count == 0) return;
         if (Suggest.Similar(head.Name, clauses) is [var meant, ..] && Times(written, head.Name) == 1)
             writing.Suspects.Add((head, meant));
     }
@@ -202,7 +205,7 @@ internal sealed class NativeShape(string name, string signature, string? example
 
     // A macro's group is named as it is written.
     private static string Written(FormPart group) =>
-        group.Name.StartsWith('(') ? group.Name : NativeSignature.Render(group with { Optional = false });
+        group.Shown ?? NativeSignature.Render(group with { Optional = false });
 
     private EvalException UnknownOption(List written, KeywordValue unknown, IReadOnlyList<FormPart> parts)
     {
@@ -216,13 +219,17 @@ internal sealed class NativeShape(string name, string signature, string? example
     }
 
     // At is what is underlined: an item, or else the whole of the list it is missing from.
-    private EvalException Wrong(List written, SExprBase? at, string title, string message, string label)
+    private EvalException Wrong(List whole, SExprBase? at, string title, string message, string label)
     {
-        var position = at is { Position.IsKnown: true } ? at.Position : written.Position;
+        var position = at is { Position.IsKnown: true } ? at.Position : whole.Position;
         return new EvalException($"{name}: {message}", position)
         {
-            Explain = _ => Evaluator.WrittenAs(title, name, signature,
-                new Label(default, label), example is null ? null : $"For example: {example}")
+            Explain = _ =>
+            {
+                var (signature, example) = written();
+                return Evaluator.WrittenAs(title, name, signature,
+                    new Label(default, label), example is null ? null : $"For example: {example}");
+            }
         };
     }
 }

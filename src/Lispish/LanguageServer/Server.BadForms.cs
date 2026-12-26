@@ -75,8 +75,10 @@ internal sealed partial class Server
             opaque.Add(RangeOf(list));
         }
 
+        Environment? scope = null; // what the program defines, made where a macro's call is first checked
+
         // The parts of a shaped macro's call that are code, which is all of it that can be judged.
-        void Parts(IEnumerable<SExprBase> items, PartMatcher matcher)
+        void Parts(IEnumerable<SExprBase> items, PartMatcher matcher, bool cannotWait)
         {
             foreach (var item in items)
             {
@@ -84,9 +86,9 @@ internal sealed partial class Server
                 if (part.Parts is not null && item is List group)
                 {
                     var (inner, from) = PartMatcher.ForGroup(part);
-                    Parts(group.Skip(from), inner);
+                    Parts(group.Skip(from), inner, cannotWait);
                 }
-                else if (part.Role is PartRole.Code or PartRole.Value) Walk(item, false);
+                else if (part.Role is PartRole.Code or PartRole.Value) Walk(item, cannotWait);
             }
         }
 
@@ -112,10 +114,10 @@ internal sealed partial class Server
                 }
 
                 // Unless a local has taken the name.
-                if (seen.MacroFor(written!) is { } macro
+                if (seen.Find(written!) is { FromMacro: true } macro
                     && !(resolver.Resolve(index.Offset(((Symbol)list.First).Position)) is { IsLocal: true }))
                 {
-                    if (Evaluator.ShapeError(macro, list, defined) is { } wrong)
+                    if (Evaluator.ShapeError(macro, list, scope ??= Evaluator.DefinedBy(defined)) is { } wrong)
                     {
                         Report(wrong, list);
                         return;
@@ -124,7 +126,7 @@ internal sealed partial class Server
                     // One of the program's own may quote its data, so only what its shape says is code is looked at.
                     if (IsUserMacro(file, written!))
                     {
-                        Parts(list.Rest, PartMatcher.ForForm(macro.Parts));
+                        Parts(list.Rest, PartMatcher.ForForm(macro.Parts), cannotWait);
                         return;
                     }
                 }
@@ -135,11 +137,9 @@ internal sealed partial class Server
                         "await can only be used in the body of define-async or async-lambda, not in a function written inside it",
                         Warning, "bad-form");
 
-                if (!defined.Contains(written!) && SeverityOf("bad-form", Warning) is > 0 and var severity
-                    && Evaluator.ShapeError(list, defined) is { } error)
+                if (!defined.Contains(written!) && Evaluator.ShapeError(list, defined) is { } error)
                 {
-                    findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
-                    opaque.Add(RangeOf(list));
+                    Report(error, list);
                     return;
                 }
             }

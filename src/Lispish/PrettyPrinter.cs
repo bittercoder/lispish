@@ -24,7 +24,7 @@ internal static class PrettyPrinter
         }
 
         // How many arguments stay on the first line, with the head. The rest are the body.
-        var shape = forms.Find(head)?.Described;
+        var shape = FormsInText.Of(forms).Find(head.Name)?.Described;
         var kept = shape?.Body ?? FormStyles.BodyOfNamed(head.Name) ?? 0;
 
         // A let reads badly on one line, however short.

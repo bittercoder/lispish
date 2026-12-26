@@ -48,11 +48,12 @@ A shape lists what comes after the macro's name, in order. A name on its own is 
 | `:in` or `'in` | that keyword or word, written as it is |
 | `(a b)` | a list made of these parts |
 | `(:each name value)` | one list with these parts over and over, such as `(a 1 b 2)` |
-| `(:clause else & body)` | a list that starts with `else`, written anywhere in the call |
+| `(:clause else & body)` | a list that starts with `else`, found by that word |
 
 The markers work as they do among parameters. Parts after `&optional` may be left out. The part after `&` may be
-written any number of times. A repeating part named `body` is indented as a body. After `&key`, `step` is the option
-`:step` and the value written after it. The markers go in that order, and `&key` comes last.
+written any number of times. A clause follows the same two rules. A repeating part named `body` is indented as a body.
+After `&key`, `step` is the option `:step` and the value written after it. The markers go in that order, and `&key`
+comes last.
 
 ```lisp
 (defmacro repeat-by (times & body)

@@ -22,13 +22,13 @@ internal static class MacroShape
         ["record"] = DefinitionKind.Record, ["class"] = DefinitionKind.Class,
     };
 
-    private static readonly ConditionalWeakTable<List, Evaluator.SpecialForm> OfLibraries = [];
+    private static readonly ConditionalWeakTable<List, Lazy<Evaluator.SpecialForm>> OfLibraries = [];
 
     /// <summary>
     /// The shape that a macro's body declares, or null if it declares none. The declaration is taken off the body.
     /// </summary>
     /// <param name="declareIsOwn">Whether the program has something of its own named declare.</param>
-    public static Evaluator.SpecialForm? Take(
+    public static Lazy<Evaluator.SpecialForm>? Take(
         Symbol name, List parameters, ref List body, string? doc, bool declareIsOwn)
     {
         if (body.IsEmpty) return null;
@@ -52,22 +52,34 @@ internal static class MacroShape
                 throw Wrong((List)later, later, "Too many parts", "a macro has one declaration",
                     "this is the second declaration", "Put everything in one (declare (shape ...)).");
 
-        // Every evaluator reads the library's own declarations, so each of those is read once. A program's is not kept,
-        // as a macro's template may give one list to macros of different names.
-        return declaration.Position.SourceId is { } id && EmbeddedSources.IsEmbedded(id)
-            ? OfLibraries.GetValue(declaration, _ => Read(name.Name, parameters, declaration, doc))
-            : Read(name.Name, parameters, declaration, doc);
+        // Every evaluator reads the library's own declarations, so each of those is read once, when it is first asked
+        // for, and its example is left to a test. A program's is read now, so that what is wrong with it is told. It is
+        // not kept, as a macro's template may give one list to macros of different names.
+        if (declaration.Position.SourceId is { } id && EmbeddedSources.IsEmbedded(id))
+            return OfLibraries.GetValue(declaration,
+                _ => new Lazy<Evaluator.SpecialForm>(() => Read(name.Name, parameters, declaration, doc, false)));
+        return new(Read(name.Name, parameters, declaration, doc, true));
     }
 
     // (declare (shape ...)), or any (declare ...) where nothing else could be meant by the name.
     private static bool IsDeclaration(SExprBase code, bool declareIsOwn) =>
-        code is List { IsEmpty: false, First: Symbol { Package: null, Name: "declare" } } list
-        && (!declareIsOwn || list.Count == 2 && IsShape(list[1]));
+        IsShapeDeclaration(code)
+        || !declareIsOwn && code is List { IsEmpty: false, First: Symbol { Package: null, Name: "declare" } };
+
+    /// <summary>Whether code is written (declare (shape ...)), which tools read as data.</summary>
+    public static bool IsShapeDeclaration(SExprBase code) =>
+        code is List { Count: 2, First: Symbol { Package: null, Name: "declare" } } list && IsShape(list[1]);
+
+    /// <summary>The same, of code that is being edited.</summary>
+    public static bool IsShapeDeclaration(string text, Node code) =>
+        code is { Kind: NodeKind.List, Children: [var head, { Kind: NodeKind.List, Children: [var shape, ..] }] }
+        && text.AsSpan(head.Start, head.End - head.Start) is "declare"
+        && text.AsSpan(shape.Start, shape.End - shape.Start) is "shape";
 
     private static bool IsShape(SExprBase code) =>
         code is List { IsEmpty: false, First: Symbol { Package: null, Name: "shape" } };
 
-    private static Evaluator.SpecialForm Read(string name, List parameters, List declaration, string? doc)
+    private static Evaluator.SpecialForm Read(string name, List parameters, List declaration, string? doc, bool checkExample)
     {
         if (declaration.Count < 2)
             throw Wrong(declaration, declaration, "Missing part", "declare needs a shape", "nothing is declared",
@@ -107,19 +119,24 @@ internal static class MacroShape
         }
 
         var parts = Parts(written, declaration);
-        var signature = parts.Count == 0 ? $"({name})" : $"({name} {string.Join(' ', parts.Select(Render))})";
+        var signature = parts.Count == 0 ? $"({name})" : $"({name} {string.Join(' ', parts.Select(NativeSignature.Render))})";
         var descriptor = new Evaluator.SpecialForm(signature, doc ?? "")
         {
             Parts = parts,
             Example = example?[1].ToSyntax(),
-            FromMacro = true
+            FromMacro = true,
+            DeclaredName = name,
+            OnlyCounts = OnlyCounts(parts, parameters)
         };
         RequireAgreement(name, parameters, descriptor, declaration, shape);
-        if (example is not null) CheckExample(name, descriptor, (List)example[1], declaration);
+        var (required, variadic) = Evaluator.PatternArity(parameters);
+        if (descriptor.Fewest != required || descriptor.Most != (variadic ? int.MaxValue : required))
+            descriptor = descriptor with { OnlyCounts = false };
+        if (checkExample && example is not null) CheckExample(name, descriptor, (List)example[1], declaration);
         return descriptor;
     }
 
-    private enum Section { Required, Optional, Rest, AfterRest, Key }
+    private enum Section { Required, Optional, Rest, Key }
 
     // The parts written in one list, where &optional, & and &key mean what they do among parameters.
     private static System.Collections.Generic.List<FormPart> Parts(IEnumerable<SExprBase> items, List declaration)
@@ -127,7 +144,7 @@ internal static class MacroShape
         var parts = new System.Collections.Generic.List<FormPart>();
         var section = Section.Required;
         Symbol? marker = null;
-        var sinceMarker = 0;
+        var before = 0; // how many parts there were at the marker
         foreach (var item in items)
         {
             if (item is Symbol { Package: null, Name: ['&', ..] } next)
@@ -143,28 +160,24 @@ internal static class MacroShape
                         "The order is: parts, &optional parts, & part, &key parts."),
                     _ => throw UnknownMarker(declaration, next)
                 };
-                (section, marker, sinceMarker) = (to, next, 0);
+                (section, marker, before) = (to, next, parts.Count);
                 continue;
             }
 
             var clause = item is List { IsEmpty: false, First: KeywordValue { Name: "clause" } };
             var part = section == Section.Key && !clause ? Option(item, declaration) : Part(item, declaration);
             // A clause is found by the word it starts with, so it may be written after what repeats.
-            if (part.Placement == PartPlacement.Positional && (section == Section.AfterRest
-                || section == Section.Rest && parts.Any(p => p is { Placement: PartPlacement.Positional, Repeats: true })))
+            if (part.Placement == PartPlacement.Positional && section == Section.Rest
+                && (parts.Count > before || parts.Any(p => p is { Placement: PartPlacement.Positional, Repeats: true })))
                 throw Wrong(declaration, item, "Too many parts", "one part follows &, and it repeats",
                     "this is a second part after &",
                     "For a list written over and over, give one part after &, such as (name value).");
-            if (part.Placement == PartPlacement.Positional)
+            if (part.Placement != PartPlacement.Option)
                 part = part with { Optional = section != Section.Required, Repeats = section == Section.Rest };
-            else if (part.Placement == PartPlacement.Clause)
-                part = part with { Repeats = section == Section.Rest };
             if (parts.Any(p => p.Name == part.Name))
                 throw Wrong(declaration, item, "Name used twice", $"two parts are named {part.Name}",
                     $"{part.Name} is already a part", "Give each part of a list its own name.");
             parts.Add(part);
-            sinceMarker++;
-            if (section == Section.Rest) section = Section.AfterRest;
         }
 
         RequireAfterMarker();
@@ -172,7 +185,7 @@ internal static class MacroShape
 
         void RequireAfterMarker()
         {
-            if (marker is not null && sinceMarker == 0)
+            if (marker is not null && parts.Count == before)
                 throw Wrong(declaration, marker, "Missing part", $"{marker.Name} has no part after it",
                     "nothing follows this", $"Write the part after {marker.Name}, as in {marker.Name} body.");
         }
@@ -219,7 +232,7 @@ internal static class MacroShape
     {
         var inside = Parts(items, declaration);
         var group = FormPart.Group("list", [.. inside]);
-        return group with { Name = Render(group) };
+        return Named(group);
     }
 
     private static FormPart Directive(KeywordValue directive, List list, List declaration)
@@ -241,7 +254,7 @@ internal static class MacroShape
                         ":each takes parts that are written every time round", "this cannot be written over and over",
                         "Write (:each name value), with no &optional, &, &key or clause.");
                 var tuples = FormPart.Tuples("list", [.. each]);
-                return tuples with { Name = Render(tuples) };
+                return Named(tuples);
 
             case "name" or "names" or "define" or "outside" or "data" or "type":
                 var most = directive.Name == "define" ? 3 : 2;
@@ -275,33 +288,34 @@ internal static class MacroShape
         _ => part with { Role = PartRole.Data, Special = PartSpecial.TypeName }
     };
 
-    /// <summary>How one part is written in a signature.</summary>
-    private static string Render(FormPart part)
+    // A list in a macro's shape is called by how it is written.
+    private static FormPart Named(FormPart group)
     {
-        var text = part.Placement switch
-        {
-            PartPlacement.Option => $"{part.Name} {part.Shown ?? "value"}",
-            PartPlacement.Clause => $"({string.Join(' ', [part.Name, .. part.Parts!.Select(Render)])})",
-            _ => part.Parts is { } inside
-                ? $"({string.Join(' ', inside.Select(Render))}{(part.StartsAgain ? "..." : "")})"
-                : part.Name
-        };
-        if (part.Repeats) text += "...";
-        return part.Optional ? $"[{text}]" : text;
+        var written = NativeSignature.Render(group);
+        return group with { Name = written, Shown = written };
     }
+
+    // Whether a call can only be wrong by how many arguments it has, which its parameters tell too.
+    private static bool OnlyCounts(IReadOnlyList<FormPart> parts, List parameters) =>
+        parts.All(p => p is
+        {
+            Placement: PartPlacement.Positional, Role: PartRole.Code, Special: PartSpecial.None, Parts: null
+        })
+        && parameters.All(p => p is Symbol);
 
     // A shape says which calls are right, so the parameters have to take every one of them.
     private static void RequireAgreement(
         string name, List parameters, Evaluator.SpecialForm shape, List declaration, List written)
     {
-        var variadic = parameters.Count >= 2 && Evaluator.IsRestMarker(parameters[parameters.Count - 2]);
-        var required = parameters.Count - (variadic ? 2 : 0);
+        var (required, variadic) = Evaluator.PatternArity(parameters);
         var most = variadic ? int.MaxValue : required;
-        if (shape.Fewest >= required && shape.Most <= most) return;
+        // A clause that has to be written is one of the arguments, as a part with a place of its own is.
+        var fewest = shape.Parts!.Count(p => !p.Optional);
+        if (fewest >= required && shape.Most <= most) return;
 
         var takes = (variadic ? "at least " : "") + Suggest.Plural(required, "argument");
-        var allows = shape.Fewest < required
-            ? Suggest.Plural(shape.Fewest, "argument")
+        var allows = fewest < required
+            ? Suggest.Plural(fewest, "argument")
             : shape.Most == int.MaxValue ? "any number of arguments" : Suggest.Plural(shape.Most, "argument");
         throw Wrong(declaration, written, "Shape does not fit",
             $"the shape lets a call have {allows}, but {parameters.ToSyntax()} takes {takes}",
@@ -334,13 +348,13 @@ internal static class MacroShape
     /// <summary>The shape with the macro called by a name, which may be written through an alias.</summary>
     public static Evaluator.SpecialForm Named(Evaluator.SpecialForm shape, string name)
     {
-        var declared = shape.Signature.AsSpan(1);
-        var end = declared.IndexOfAny(' ', ')');
-        if (declared[..end].SequenceEqual(name)) return shape;
-        var own = $"({declared[..end]}";
+        var declared = shape.DeclaredName!;
+        if (declared == name) return shape;
+        var own = $"({declared}";
         return shape with
         {
-            Signature = $"({name}{declared[end..]}",
+            DeclaredName = name,
+            Signature = $"({name}{shape.Signature[own.Length..]}",
             Example = shape.Example is { } example && example.StartsWith(own, StringComparison.Ordinal)
                 ? $"({name}{example[own.Length..]}"
                 : shape.Example
@@ -351,10 +365,12 @@ internal static class MacroShape
     public static void Check(Evaluator.SpecialForm shape, List call, Environment env)
     {
         // Named as it is written here, which may be through an alias.
-        var declared = shape.Signature.AsSpan(1);
-        var name = call.First is Symbol head ? head.Name : declared[..declared.IndexOfAny(' ', ')')].ToString();
-        var named = Named(shape, name);
-        var matcher = new NativeShape(name, named.Signature, named.Example, named.Parts!);
+        var name = call.First is Symbol head ? head.Name : shape.DeclaredName!;
+        var matcher = new NativeShape(name, () =>
+        {
+            var named = Named(shape, name);
+            return (named.Signature, named.Example);
+        }, shape.Parts!);
         var writing = matcher.Match(call, env);
         foreach (var (word, meant) in writing.Suspects)
             if (!env.TryLookup(word, out _))

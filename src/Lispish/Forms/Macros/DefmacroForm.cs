@@ -33,7 +33,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         var shape = MacroShape.Take(name, parameters, ref body, doc, env.TryLookup("declare", out _));
         env.Define(name.Name,
             new MacroValue(name.Name, parameters, [..body], env)
-                { DefinedAt = parameters.Position, Doc = doc, Shape = shape });
+                { DefinedAt = parameters.Position, Doc = doc, Declared = shape });
         evaluator.MacrosChanged();
         return Step.Value(name);
     }

@@ -87,8 +87,7 @@ public sealed partial class Evaluator
     private static EvalException WrongArity(MacroValue macro, int given, SourcePosition at, List? call)
     {
         var name = NameIn(call, macro.DefinedAt) ?? macro.Name;
-        var variadic = macro.Parameters.Count >= 2 && IsRestMarker(macro.Parameters[macro.Parameters.Count - 2]);
-        var required = macro.Parameters.Count - (variadic ? 2 : 0);
+        var (required, variadic) = PatternArity(macro.Parameters);
         return WrongArity(
             $"The macro {name} takes {(variadic ? "at least " : "")}{required} argument(s) but was given {given}",
             at,

@@ -67,7 +67,10 @@ static void Run()
         document: (name, text) => completer.Documentation(name, text),
         signature: (text, cursor) => signatures.At(text, cursor),
         parinfer: System.Environment.GetEnvironmentVariable("LISPISH_PARINFER") != "off",
-        incomplete: Repl.IsIncomplete, continuation: Repl.ContinuationPrompt);
+        incomplete: Repl.IsIncomplete, continuation: Repl.ContinuationPrompt)
+    {
+        Forms = () => evaluator.EditingForms
+    };
     // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
     _ = Task.Run(() => DotNet.Children(""));
     Repl.Run(Console.In, Console.Out, evaluator, editor.ReadLine, color, Lispish.Terminal.TerminalGraphics.ForConsole(Console.Out));

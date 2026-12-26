@@ -95,11 +95,9 @@ public static class Highlighter
                 var at = 0;
                 if (atHead && !character)
                 {
-                    var form = forms.Find(text.AsSpan(start, i - start));
                     // A macro that declares its shape says where its names are, as a form does.
-                    if (form is null)
-                        form = (seen ??= FormsInText.Of(text, forms)).MacroFor(text[start..i]);
-                    at = form?.Described?.NamesAt ?? 0;
+                    seen ??= FormsInText.Of(text, forms);
+                    at = seen.Find(text.AsSpan(start, i - start))?.Described?.NamesAt ?? 0;
                 }
                 if (at > 0) (untilNames, namesNext) = (at - 1, at == 1);
                 else (untilNames, namesNext) = (Math.Max(untilNames - 1, 0), untilNames == 1);

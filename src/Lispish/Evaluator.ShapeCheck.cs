@@ -16,7 +16,7 @@ public sealed partial class Evaluator
         var called = Meaning(head, env, null, out var special);
         if (special is not null && called is null) return null;
 
-        try
+        return Raised(() =>
         {
             special?.Check?.Invoke(new EvalContext(this, env), form);
             special?.CheckStatically?.Invoke(form, env);
@@ -31,35 +31,23 @@ public sealed partial class Evaluator
                 case "select" when form.Count == 1: throw NothingToWaitFor("select", "select needs at least one operation");
                 case "define-async": CheckSignature(form, env); break;
             }
-
-            return null;
-        }
-        catch (EvalException error)
-        {
-            return error;
-        }
+        });
     }
 
     /// <summary>The error that expanding a call of a macro would raise for how it is written, or null.</summary>
-    internal EvalException? ShapeError(SpecialForm macro, List call, IReadOnlyCollection<string> defined)
-    {
-        try
-        {
-            MacroShape.Check(macro, call, DefinedBy(defined));
-            return null;
-        }
-        catch (EvalException error)
-        {
-            return error;
-        }
-    }
+    /// <param name="scope">What the program defines, from <see cref="DefinedBy"/>.</param>
+    internal static EvalException? ShapeError(SpecialForm macro, List call, Environment scope) =>
+        Raised(() => MacroShape.Check(macro, call, scope));
 
     /// <summary>The error that running a defmacro would raise for the shape it declares, or null.</summary>
-    internal static EvalException? DeclarationError(List form, IReadOnlyCollection<string> defined)
+    internal static EvalException? DeclarationError(List form, IReadOnlyCollection<string> defined) =>
+        Raised(() => MacroShapes.Read(form, defined.Contains("declare")));
+
+    private static EvalException? Raised(Action check)
     {
         try
         {
-            MacroShapes.Read(form, defined.Contains("declare"));
+            check();
             return null;
         }
         catch (EvalException error)
@@ -68,7 +56,8 @@ public sealed partial class Evaluator
         }
     }
 
-    private Environment DefinedBy(IReadOnlyCollection<string> defined)
+    /// <summary>A scope in which the names that a program defines are bound, as a check of its code sees them.</summary>
+    internal Environment DefinedBy(IReadOnlyCollection<string> defined)
     {
         var env = new Environment(_global);
         foreach (var name in defined) env.Define(name, NilValue.Instance);

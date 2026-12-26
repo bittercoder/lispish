@@ -39,7 +39,7 @@ internal sealed class ReplPager(TextWriter output, bool color, Evaluator evaluat
         Write("(", items, rest);
     }
 
-    public void ShowCode(SExprBase code) => WriteSource(PrettyPrinter.Print(code, evaluator.Forms));
+    public void ShowCode(SExprBase code) => WriteSource(PrettyPrinter.Print(code, evaluator.EditingForms));
 
     public void ShowMore()
     {
@@ -55,7 +55,7 @@ internal sealed class ReplPager(TextWriter output, bool color, Evaluator evaluat
         Write(" ", items, rest);
     }
 
-    private void WriteSource(string text) => output.WriteLine(color ? Highlighter.Render(text, 0, evaluator.Forms) : text);
+    private void WriteSource(string text) => output.WriteLine(color ? Highlighter.Render(text, 0, evaluator.EditingForms) : text);
 
     // The next page of items, and what follows them, or null if nothing does. Finding that out reads one item more.
     private static (List<SExprBase> Items, ISequence? Remaining) Take(ISequence sequence)

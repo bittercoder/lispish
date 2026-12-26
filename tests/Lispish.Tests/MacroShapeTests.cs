@@ -121,4 +121,31 @@ public class MacroShapeTests
         Assert.NotEqual(0, code);
         Assert.Contains("(l/for-range (name from to) [body...])", errors);
     }
+
+    [Theory]
+    [InlineData("(branch 1)", "branch: the then clause is missing from branch")]
+    [InlineData("(branch 1 (then 2) (else 3))", null)]
+    public void A_clause_before_the_markers_has_to_be_written(string call, string? wrong)
+    {
+        const string branch =
+            "(defmacro branch (x & clauses) (declare (shape x (:clause then v) &optional (:clause else v))) x) ";
+        if (wrong is null) Assert.Equal("1", Run(branch + call));
+        else Assert.StartsWith(wrong, Fails(branch + call).Detail);
+    }
+
+    [Fact]
+    public void The_examples_of_the_library_fit_their_shapes()
+    {
+        var checked_ = 0;
+        foreach (var (name, shape) in MacroShapes.Declared(Core.Definitions))
+        {
+            if (shape is null) continue;
+            var example = Assert.IsType<List>(Assert.Single(Parser.ParseAll(Assert.IsType<string>(shape.Example))));
+            Assert.Equal(name, Assert.IsType<Symbol>(example.First).Name);
+            MacroShape.Check(shape, example, new Environment());
+            checked_++;
+        }
+
+        Assert.Equal(8, checked_);
+    }
 }

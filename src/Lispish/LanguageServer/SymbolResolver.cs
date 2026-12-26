@@ -368,36 +368,30 @@ internal sealed class SymbolResolver
                     if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
                     {
                         // What a macro declares of its shape is data, not a call.
-                        if (items is [_, List { IsEmpty: false, First: Symbol { Name: "shape" } }] && head.Name == "declare"
-                            && !seen.IsOwn(head.Name))
+                        if (MacroShape.IsShapeDeclaration(list))
                         {
                             NoCallsIn(list);
                             if (list.Position.IsKnown) onlyData.Add(index.Offset(list.Position));
                             return;
                         }
 
-                        if (seen.MacroFor(head.Name) is { } macro)
+                        // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
+                        var form = seen.Find(head.Name);
+                        if (form is { ByPartsOnly: true })
                         {
-                            ByParts(macro, list, items, scope, top);
+                            ByParts(form, list, items, scope, top);
                             return;
                         }
-                    }
 
-                    // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
-                    if (items[0] is Symbol { Package: null } own && scope.Find(own.Name) is null && !seen.IsOwn(own.Name))
-                    {
-                        var form = forms.Find(own);
-                        // A host's form of a name is never one of those below, whatever it is called.
-                        if (form is { FromHost: true })
+                        // A name that the text defines is the program's own, unless lisp/ is written.
+                        if (!seen.IsOwn(head.Name))
                         {
-                            ByParts(form, list, items, scope, top);
-                            return;
-                        }
-                        else if (Special(Evaluator.Unprefixed(own.Name), items, scope, top)) return;
-                        else if (form is { Scopes: true })
-                        {
-                            ByParts(form, list, items, scope, top);
-                            return;
+                            if (Special(Evaluator.Unprefixed(head.Name), items, scope, top)) return;
+                            if (form is { Scopes: true })
+                            {
+                                ByParts(form, list, items, scope, top);
+                                return;
+                            }
                         }
                     }
 
@@ -532,26 +526,6 @@ internal sealed class SymbolResolver
                 case "reify":
                     Reference(items[0], scope);
                     Members(items.Skip(1), scope);
-                    return true;
-                case "if-let" or "when-let" when count >= 2 && items[1] is List { Count: 2 } pair:
-                    Reference(items[0], scope);
-                    Walk(pair.ElementAt(1), scope, top: false);
-                    var named = new Scope(scope);
-                    Declare(pair.First, named);
-                    if (head == "when-let") WalkBody(items, 2, named);
-                    else
-                    {
-                        if (count > 2) Walk(items[2], named, top: false);
-                        WalkAll(items.Skip(3), scope);
-                    }
-
-                    return true;
-                case "doseq" or "dotimes" or "doseq-chan" when count >= 2 && items[1] is List { Count: 2 } loop:
-                    Reference(items[0], scope);
-                    Walk(loop.ElementAt(1), scope, top: false);
-                    var each = new Scope(scope);
-                    Declare(loop.First, each);
-                    WalkBody(items, 2, each);
                     return true;
                 case "case" when count >= 2:
                     // (case x value result... default): the values are data, never evaluated.

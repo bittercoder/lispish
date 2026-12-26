@@ -8,7 +8,7 @@ internal sealed partial class Server
     private void RegisterFeatures()
     {
         _requests["textDocument/documentSymbol"] = parameters => WithFlowSymbols(
-            TextOf(parameters), FormsFor((string)parameters!["textDocument"]!["uri"]!));
+            TextOf(parameters), FormsFor(UriOf(parameters)));
         _requests["textDocument/definition"] = Definition;
         _requests["textDocument/references"] = References;
         _requests["textDocument/documentHighlight"] = DocumentHighlight;
@@ -27,13 +27,13 @@ internal sealed partial class Server
             return Formatting.RangeEdits(text,
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
                 index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!),
-                FormsFor((string)parameters["textDocument"]!["uri"]!));
+                FormsFor(UriOf(parameters)));
         };
         _requests["textDocument/onTypeFormatting"] = parameters =>
         {
             var text = TextOf(parameters);
             var offset = CursorOffset(new TextIndex(text), parameters);
-            var forms = FormsFor((string)parameters!["textDocument"]!["uri"]!);
+            var forms = FormsFor(UriOf(parameters));
             return (string?)parameters["ch"] switch
             {
                 "\n" => Formatting.IndentEdits(text, offset, forms),
@@ -47,7 +47,7 @@ internal sealed partial class Server
             var text = TextOf(parameters);
             var index = new TextIndex(text);
             var range = parameters!["range"]!;
-            var uri = (string)parameters["textDocument"]!["uri"]!;
+            var uri = UriOf(parameters);
             return CodeActions.For(uri, text,
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
                 index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!),
@@ -58,7 +58,7 @@ internal sealed partial class Server
         _requests["textDocument/foldingRange"] = FoldingRanges;
         _requests["textDocument/selectionRange"] = SelectionRanges;
         _requests["textDocument/formatting"] = parameters => Formatting.Edits(
-            TextOf(parameters), FormsFor((string)parameters!["textDocument"]!["uri"]!));
+            TextOf(parameters), FormsFor(UriOf(parameters)));
     }
 
     private JsonNode? Definition(JsonNode? parameters)
@@ -67,16 +67,16 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var position = parameters!["position"]!;
         var offset = index.Offset((int)position["line"]!, (int)position["character"]!);
-        if (FlowDefinition(text, offset) is { } flowNode) return new JsonObject { ["uri"] = (string)parameters["textDocument"]!["uri"]!, ["range"] = index.Range(flowNode.IdStart, flowNode.IdEnd) };
+        if (FlowDefinition(text, offset) is { } flowNode) return new JsonObject { ["uri"] = UriOf(parameters), ["range"] = index.Range(flowNode.IdStart, flowNode.IdEnd) };
         if (index.TokenAt(offset) is not var (start, end)) return null;
         var name = text[start..end];
         // A local name goes to its binding, which a global of the same name does not hide from the walk.
-        var (from, to) = ResolverOf((string)parameters["textDocument"]!["uri"]!, text)?.Resolve(offset) is { Declaration: { } declaration }
+        var (from, to) = ResolverOf(UriOf(parameters), text)?.Resolve(offset) is { Declaration: { } declaration }
             ? (declaration.Range.Start, declaration.Range.End)
             : Definitions.Find(text, KnownForms).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition
                 ? (definition.NameStart, definition.NameEnd)
                 : (-1, -1);
-        var uri = (string)parameters["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         if (from < 0)
             return OriginAt(uri, offset) is { File.IsBuiltIn: false } origin && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } there
                 ? new JsonObject { ["uri"] = DisplayUri(origin.File.Uri), ["range"] = new TextIndex(origin.File.Text).Range(there.NameStart, there.NameEnd) }
@@ -89,7 +89,7 @@ internal sealed partial class Server
     {
         var text = TextOf(parameters);
         var index = new TextIndex(text);
-        return ResolverOf((string)parameters!["textDocument"]!["uri"]!, text)?.Resolve(CursorOffset(index, parameters)) is { } resolution
+        return ResolverOf(UriOf(parameters), text)?.Resolve(CursorOffset(index, parameters)) is { } resolution
             ? (resolution, index)
             : null;
     }
@@ -98,7 +98,7 @@ internal sealed partial class Server
     {
         var result = new JsonArray();
         if (ResolveAt(parameters) is not var (resolution, index)) return result;
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         var includeDeclaration = (bool?)parameters["context"]?["includeDeclaration"] ?? true;
         if (!resolution.IsLocal && NameOriginAt(uri, CursorOffset(index, parameters)) is { } origin)
         {
@@ -149,8 +149,9 @@ internal sealed partial class Server
     private FormRegistry FormsFor(FileInfo? file)
     {
         if (file is null || file.Requires.Count == 0) return KnownForms;
+        if (_formsFor.TryGetValue(file, out var made)) return made;
         var found = new Dictionary<string, Lispish.Evaluator.SpecialForm?>(StringComparer.Ordinal);
-        return KnownForms.WithMacros(name =>
+        return _formsFor[file] = KnownForms.WithMacros(name =>
         {
             if (!found.TryGetValue(name, out var shape))
                 found[name] = shape = _crossFile.OriginOf(file, name) is { } origin && origin.File.Uri != file.Uri
@@ -160,6 +161,9 @@ internal sealed partial class Server
         });
     }
 
+    // What FormsFor has made for the message being handled. Another message may have changed what a file requires.
+    private readonly Dictionary<FileInfo, FormRegistry> _formsFor = new(ReferenceEqualityComparer.Instance);
+
     private JsonNode? Hover(JsonNode? parameters)
     {
         var text = TextOf(parameters);
@@ -167,7 +171,7 @@ internal sealed partial class Server
         if (FlowHover(text, index, CursorOffset(index, parameters)) is { } flowHover) return flowHover;
         if (index.TokenAt(CursorOffset(index, parameters)) is not var (start, end)) return null;
         var name = text[start..end];
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         var cursor = CursorOffset(index, parameters);
         // An alias may be only the start of what is written, as in Alias:Member.
         if (ResolverOf(uri, text)?.Resolve(cursor) is { IsLocal: false } resolution
@@ -180,7 +184,7 @@ internal sealed partial class Server
         var origin = starts is not null && starts.Name != name && AliasNamed(uri, text, starts.Name) is not null
             ? null
             : OriginAt(uri, start);
-        var markdown = Describe(text, origin, name)?.Markdown;
+        var markdown = Describe(text, origin, name, FormsFor(uri))?.Markdown;
         if (markdown is null) return null;
 
         return new JsonObject
@@ -191,11 +195,16 @@ internal sealed partial class Server
     }
 
     // What a name means, as a one-line detail and markdown: a definition in the text, one imported from the workspace, or a built-in.
-    private (string Detail, string Markdown)? Describe(string text, Origin? origin, string name)
+    private (string Detail, string Markdown)? Describe(
+        string text, Origin? origin, string name, FormRegistry? forms = null)
     {
+        // A macro that declares its shape is written as that says, whatever its parameters are.
+        var shaped = FormsInText.Of(text, forms ?? KnownForms).Find(name) is { FromMacro: true } macro
+            ? MacroShape.Named(macro, name).Signature
+            : null;
         if (Definitions.Find(text, KnownForms).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
         {
-            var signature = definition.Signature(text);
+            var signature = shaped ?? definition.Signature(text);
             return (signature, $"```lispish\n{signature}\n```\n{definition.Form}");
         }
 
@@ -203,7 +212,7 @@ internal sealed partial class Server
         {
             if (origin.File.IsBuiltIn) return DescribeBuiltIn(origin.File, imported, name);
 
-            var signature = imported.Signature(origin.File.Text);
+            var signature = shaped ?? imported.Signature(origin.File.Text);
             return (signature, $"```lispish\n{signature}\n```\n{imported.Form} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
         }
 
@@ -252,7 +261,7 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var cursor = CursorOffset(index, parameters);
         var items = new JsonArray();
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         var completions = new Completer(Evaluator) { Imported = ImportedAliases(uri), Forms = FormsFor(uri) }.Complete(text, cursor);
         if (completions.Items.Count == 0 && ClassStatics(uri, text, index, cursor) is { } statics)
             completions = statics;

@@ -31,7 +31,7 @@ internal static partial class NativeSignature
     private static void Tokens(FormPart part, System.Collections.Generic.List<string> into)
     {
         if (part.Optional) into.Add("[");
-        if (part.Placement == PartPlacement.Option) into.AddRange([part.Name, AnyWord]);
+        if (part.Placement == PartPlacement.Option) into.AddRange([part.Name, part.Shown ?? AnyWord]);
         else if (part.Parts is not { } inside) into.Add(part.Name);
         else
         {

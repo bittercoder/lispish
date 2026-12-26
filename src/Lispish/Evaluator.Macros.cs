@@ -18,7 +18,10 @@ public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SEx
     public string? Doc { get; init; }
 
     /// <summary>How a call of it is written, where it declares that; null if not.</summary>
-    internal Evaluator.SpecialForm? Shape { get; init; }
+    internal Evaluator.SpecialForm? Shape => Declared?.Value;
+
+    /// <summary>The same, which for the library's macros is read when it is first asked for.</summary>
+    internal Lazy<Evaluator.SpecialForm>? Declared { get; init; }
 
     /// <summary>Where its parameters were written.</summary>
     internal SourcePosition DefinedAt { get; init; }
@@ -220,8 +223,10 @@ public sealed partial class Evaluator
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))
             return known.Code;
 
-        // Once for each call that is expanded, so it costs nothing where the expansion is what is run.
-        if (macro.Shape is { } shape) MacroShape.Check(shape, call, env);
+        // Once for each call that is expanded, so it costs nothing where the expansion is what is run. A shape that
+        // only counts the arguments is asked only where the parameters do not take them, to say so in its words.
+        var shape = macro.Shape;
+        if (shape is { OnlyCounts: false }) MacroShape.Check(shape, call, env);
 
         var scope = new Environment(macro.Environment) { Frame = Frame.Call, Expanding = (macro, call) };
         try
@@ -230,6 +235,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException error)
         {
+            if (shape is { OnlyCounts: true }) MacroShape.Check(shape, call, env);
             throw WithNamesHint(error, macro, call, env);
         }
 
@@ -264,8 +270,7 @@ public sealed partial class Evaluator
         MacroValue macro, List pattern, List arguments, Environment scope, SourcePosition at, bool nested, List? call = null,
         SourcePosition written = default)
     {
-        var variadic = pattern.Count >= 2 && IsRestMarker(pattern[pattern.Count - 2]);
-        var required = pattern.Count - (variadic ? 2 : 0);
+        var (required, variadic) = PatternArity(pattern);
         if (variadic ? arguments.Count < required : arguments.Count != required)
             // Within a parameter that takes a list apart, it is that pattern which was not matched.
         {
@@ -312,15 +317,15 @@ public sealed partial class Evaluator
         }
     }
 
-    // What the loops of the core library look like, for one that has its first part wrong.
-    private static string? LoopShape(string macro) => macro switch
+    // What the loop of a library looks like that declares no shape, for one that has its first part wrong.
+    private static string? LoopShape(string macro) => macro == "dolist" ? "(dolist (x items) (println x))" : null;
+
+    // How many arguments a macro's pattern, or one inside it, takes at least, and whether it takes more.
+    internal static (int Required, bool Variadic) PatternArity(List pattern)
     {
-        "dotimes" => "(dotimes (i 10) (println i))",
-        "dolist" => "(dolist (x items) (println x))",
-        "doseq" => "(doseq (x items) (println x))",
-        "doseq-chan" => "(doseq-chan (x in) (println x))",
-        _ => null
-    };
+        var variadic = pattern.Count >= 2 && IsRestMarker(pattern[pattern.Count - 2]);
+        return (pattern.Count - (variadic ? 2 : 0), variadic);
+    }
 
     // A macro may build its code from lazy sequences, which are made into the lists that code is made of.
     private static SExprBase ToCode(SExprBase value, MacroValue macro, SourcePosition at)

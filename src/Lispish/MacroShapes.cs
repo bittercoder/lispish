@@ -14,11 +14,18 @@ internal static class MacroShapes
     /// <summary>The shape that a macro of the core library declares, or null.</summary>
     public static Evaluator.SpecialForm? OfLibrary(string name) => OfCore.Value.GetValueOrDefault(Evaluator.Unprefixed(name));
 
+    /// <summary>Whether a name is that of a macro of the library that declares a shape, with no string made of it.</summary>
+    public static bool IsLibrary(ReadOnlySpan<char> name)
+    {
+        if (name.StartsWith(Evaluator.OriginalPrefix)) name = name[Evaluator.OriginalPrefix.Length..];
+        return OfCore.Value.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(name);
+    }
+
     /// <summary>
     /// The macros that a text defines at its top level, each with the shape it declares, or null for one that declares
     /// none or does so wrongly. The text need not parse as a whole.
     /// </summary>
-    public static IReadOnlyDictionary<string, Evaluator.SpecialForm?> In(string text, Syntax? syntax = null) =>
+    public static Dictionary<string, Evaluator.SpecialForm?> In(string text, Syntax? syntax = null) =>
         Texts.GetValue(text, t =>
         {
             var forms = new List<SExprBase>();
@@ -29,7 +36,8 @@ internal static class MacroShapes
                     if (!written.StartsWith("(defmacro", StringComparison.Ordinal)) continue;
                     try
                     {
-                        forms.AddRange(SourceStore.Parse(written.ToString()));
+                        // Not stored: an editor asks of every version of a text, which would push real sources out.
+                        forms.AddRange(Parser.ParseAll(written.ToString()));
                     }
                     catch (ParseException)
                     {
@@ -67,6 +75,6 @@ internal static class MacroShapes
         if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters) return null;
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
-        return MacroShape.Take(name, parameters, ref body, doc, declareIsOwn);
+        return MacroShape.Take(name, parameters, ref body, doc, declareIsOwn)?.Value;
     }
 }

@@ -68,7 +68,7 @@ public sealed partial class Evaluator
 
     // What a macro of the session declares. Those of the library are known without asking.
     private SpecialForm? ShapeInSession(string name) =>
-        TryGlobalValue(name, out var value) && value is MacroValue { Shape: { } shape } macro && macro.Environment != _core
+        TryGlobalValue(name, out var value) && value is MacroValue macro && macro.Environment != _core && macro.Shape is { } shape
             ? shape
             : null;
 

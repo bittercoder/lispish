@@ -126,7 +126,7 @@ public static class Repl
 
             if (command == "(fmt)" || command.StartsWith("(fmt ", StringComparison.Ordinal) && command.EndsWith(')'))
             {
-                ShowFormatted(output, color, command[4..^1].Trim(), last, evaluator.Forms);
+                ShowFormatted(output, color, command[4..^1].Trim(), last, evaluator.EditingForms);
                 continue;
             }
 

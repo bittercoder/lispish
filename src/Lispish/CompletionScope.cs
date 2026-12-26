@@ -156,23 +156,16 @@ internal static class CompletionScope
             else if (parentHead is "property" or "event" or ":implements" or ":extends" or "definterface" or "extend")
                 Parameters(at(1), "parameter");
 
-            // What a macro says of its own parts is all that there is to go by.
-            if (seen.MacroFor(written) is { Described: { } declared })
+            // What a macro or a host's form says of its own parts is all that there is to go by.
+            var special = seen.Find(written);
+            if (special is { ByPartsOnly: true })
             {
-                ByParts(form, declared);
+                if (special.Described is { } own) ByParts(form, own);
                 continue;
             }
 
             // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
             if (seen.IsOwn(written)) continue;
-
-            // A host's form of a name is never one of those below, whatever it is called.
-            var special = forms.Find(written);
-            if (special is { FromHost: true })
-            {
-                if (special.Described is { } hosted) ByParts(form, hosted);
-                continue;
-            }
 
             switch (head)
             {
@@ -184,9 +177,6 @@ internal static class CompletionScope
                     break;
                 case "defpattern":
                     Parameters(at(2), "parameter");
-                    break;
-                case "if-let" or "when-let" or "doseq" or "dotimes" when at(1) is { Kind: NodeKind.List, Children: [var name, var value, ..] } pair:
-                    if (value.End <= cursor && (value.Closed || value.Kind != NodeKind.List)) AddAll(name, head is "doseq" or "dotimes" ? "loop variable" : "bound name");
                     break;
                 // The members of these are told by the forms above.
                 case "defclass" or "definterface" or "reify" or "extend":

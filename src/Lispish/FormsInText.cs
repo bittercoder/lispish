@@ -8,9 +8,9 @@ namespace Lispish;
 /// </summary>
 internal sealed class FormsInText(
     FormRegistry forms, Func<HashSet<string>> defines,
-    Func<IReadOnlyDictionary<string, Evaluator.SpecialForm?>>? macros = null)
+    Func<Dictionary<string, Evaluator.SpecialForm?>>? macros = null)
 {
-    private IReadOnlyDictionary<string, Evaluator.SpecialForm?>? _macros;
+    private Dictionary<string, Evaluator.SpecialForm?>? _macros;
     private HashSet<string>? _defined;
 
     // An editor asks of the same text many times over, so the names it defines are kept for as long as the text is.
@@ -20,19 +20,31 @@ internal sealed class FormsInText(
         new(forms, () => Defined.GetValue(text, t => Defining.Names(t, syntax ?? Syntax.Of(t))),
             () => MacroShapes.In(text, syntax));
 
-    public Evaluator.SpecialForm? Find(string name) =>
-        MacroFor(name) ?? (forms.Find(name) is { } form && !IsOwn(name) ? form : null);
+    /// <summary>The forms as they are seen where there is no text of a program's own.</summary>
+    public static FormsInText Of(FormRegistry forms) => new(forms, () => []);
 
     /// <summary>
-    /// The shape of the macro that a name means here, if it declares one: a macro of the text's own, one that it is
-    /// given by another file or the session, or one of the library.
+    /// What a name means here that says how a call of it is written, for every tool to ask: a macro that declares its
+    /// shape, one of the text's own, one given by another file or the session, or one of the library; or else a form.
+    /// A macro's has <see cref="Evaluator.SpecialForm.FromMacro"/> set.
     /// </summary>
-    public Evaluator.SpecialForm? MacroFor(string name)
+    public Evaluator.SpecialForm? Find(string name)
     {
         _macros ??= macros?.Invoke();
-        if (_macros is not null && _macros.TryGetValue(name, out var own)) return own;
+        if (_macros is not null && _macros.TryGetValue(name, out var own) && own is not null) return own;
         if (forms.Macros?.Invoke(name) is { } given) return given;
-        return MacroShapes.OfLibrary(name) is { } library && !IsOwn(name) ? library : null;
+        if (IsOwn(name)) return null;
+        return forms.Find(name) ?? MacroShapes.OfLibrary(name);
+    }
+
+    /// <summary>The same, for a name that is part of a longer text, of which a string is made only if it may be one.</summary>
+    public Evaluator.SpecialForm? Find(ReadOnlySpan<char> name)
+    {
+        _macros ??= macros?.Invoke();
+        return forms.Find(name) is not null || forms.Macros is not null || MacroShapes.IsLibrary(name)
+            || _macros?.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(name) == true
+            ? Find(name.ToString())
+            : null;
     }
 
     /// <summary>

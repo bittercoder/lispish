@@ -555,7 +555,7 @@ internal sealed partial class Server
     private JsonNode? InlayHints(JsonNode? parameters)
     {
         var text = TextOf(parameters);
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         var result = new JsonArray();
         if (!_inlayHintsEnabled || _workspace.Find(uri) is not { } file || ResolverOf(uri, text) is not { } resolver) return result;
         var index = new TextIndex(text);

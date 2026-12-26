@@ -128,6 +128,20 @@ public sealed class MacroShapeTests : IDisposable
     }
 
     [Fact]
+    public void AnAwaitInAShapedMacrosArgumentIsReportedWhereNothingCanWait()
+    {
+        var problems = Problems(Require + "(define (f) (l/for-range (i 0 3) (await (timeout i))))\n");
+        Assert.Contains("await can only be used", (string)Assert.Single(problems)!["message"]!);
+    }
+
+    [Fact]
+    public void HoverShowsTheShape()
+    {
+        var hover = Ask("textDocument/hover", Require + "(l/for-r^ange (i 0 3) i)");
+        Assert.Contains("(l/for-range (name from to) [body...])", (string)hover["contents"]!["value"]!);
+    }
+
+    [Fact]
     public void FormattingIndentsTheBodyUnderTheMacro()
     {
         var edits = Ask("textDocument/formatting", Require + "(l/for-range (i 0 3)\n(print i))\n^").AsArray();

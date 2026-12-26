@@ -33,7 +33,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var name = text[head.Start..head.End];
             if (locals.Contains(name)) return null;
 
-            var ways = seen.MacroFor(name) is { } macro ? Ways(MacroShape.Named(macro, name).Signature) : WaysOf(text, syntax, list, name);
+            var ways = seen.Find(name) is { FromMacro: true } macro ? Ways(MacroShape.Named(macro, name).Signature) : WaysOf(text, syntax, list, name);
             if (ways.Count == 0)
             {
                 if (new Completer(evaluator).MethodsNamed(name, text, cursor, list) is { } method)

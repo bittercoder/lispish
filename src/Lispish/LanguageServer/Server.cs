@@ -51,6 +51,7 @@ internal sealed partial class Server
 
     private void Handle(JsonNode message)
     {
+        _formsFor.Clear();
         var method = (string?)message["method"];
         var id = message["id"];
         if (method is null)

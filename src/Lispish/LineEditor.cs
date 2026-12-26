@@ -21,6 +21,9 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     Func<string, int, SignatureLine?>? signature = null, bool parinfer = false,
     Func<string, bool>? incomplete = null, string continuation = "......> ")
 {
+    // The forms that what is typed is coloured by, with the macros of the session; null for the language's own.
+    internal Func<FormRegistry>? Forms { get; init; }
+
     private const int MenuRows = 8;
     private const int DocumentationRows = 5;
 
@@ -311,7 +314,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             var lead = r == 0 ? prompt : continuation;
             var row = rows[r];
             // Each line is coloured as part of the whole, and ends where the text goes on to the next.
-            var shown = !color ? row : Highlighter.Render(earlier + text, earlier.Length + offset);
+            var shown = !color ? row : Highlighter.Render(earlier + text, earlier.Length + offset, Forms?.Invoke() ?? Evaluator.CoreForms);
             if (color && shown.IndexOf('\n') is var cut and >= 0) shown = shown[..cut] + "\u001b[0m";
             if (r > 0) output.Write("\r\n");
             output.Write(lead + shown);

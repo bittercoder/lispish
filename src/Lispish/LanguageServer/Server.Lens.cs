@@ -18,7 +18,7 @@ internal sealed partial class Server
     private JsonNode? CodeLenses(JsonNode? parameters)
     {
         var text = TextOf(parameters);
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         var index = new TextIndex(text);
         var result = new JsonArray();
         foreach (var d in Definitions.Find(text, FormsFor(uri)).Where(d => d.SymbolKind != 6))
@@ -104,10 +104,10 @@ internal sealed partial class Server
 
     private JsonNode? PrepareCallHierarchy(JsonNode? parameters)
     {
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         var text = TextOf(parameters);
         if (_workspace.Find(uri) is not { } file
-            || ResolverOf((string)parameters!["textDocument"]!["uri"]!, text)?.Resolve(CursorOffset(new TextIndex(text), parameters)) is not { IsLocal: false } resolution
+            || ResolverOf(UriOf(parameters), text)?.Resolve(CursorOffset(new TextIndex(text), parameters)) is not { IsLocal: false } resolution
             || _crossFile.OriginOf(file, resolution.Name) is not { File.IsBuiltIn: false } origin
             || FunctionNamed(origin.File, origin.Name) is not { } definition)
             return null;

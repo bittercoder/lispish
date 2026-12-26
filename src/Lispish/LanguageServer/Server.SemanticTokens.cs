@@ -33,7 +33,7 @@ internal sealed partial class Server
     {
         var text = TextOf(parameters);
         var index = new TextIndex(text);
-        var tokens = TokensOf((string)parameters!["textDocument"]!["uri"]!, text);
+        var tokens = TokensOf(UriOf(parameters), text);
         if (range)
         {
             var r = parameters["range"]!;

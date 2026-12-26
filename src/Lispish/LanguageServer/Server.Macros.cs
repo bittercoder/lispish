@@ -119,8 +119,7 @@ internal sealed partial class Server
     private static MacroTemplate? TemplateOf(string text, Node form)
     {
         // What it declares of its shape is not part of what it makes.
-        var children = form.Children.Where((c, i) => i < 3 || !(c is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }
-            && Word(text, head) == "declare")).ToList();
+        var children = form.Children.Where((c, i) => i < 3 || !MacroShape.IsShapeDeclaration(text, c)).ToList();
         if (children.Count != 4 || children[2] is not { Kind: NodeKind.List } parameters
             || children[3] is not { Kind: NodeKind.List } body || body.Start == 0 || text[body.Start - 1] != '`'
             || body.Start >= 2 && text[body.Start - 2] is '\'' or '`' or ',' or '@')

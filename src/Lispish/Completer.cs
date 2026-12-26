@@ -151,7 +151,7 @@ public sealed partial class Completer(Evaluator evaluator)
             if (form.Children is not [{ Kind: NodeKind.Atom } head, ..]) continue;
             var word = text[head.Start..head.End];
             // What a form is written with follows from its signature, which a special form cannot be without.
-            var signature = FormsInText.Of(text, Forms, Read(text)).MacroFor(word)?.Signature ?? evaluator.FormOf(word)?.Signature ?? (evaluator.Describe(word) is (_, { } written) ? written : null);
+            var signature = FormsInText.Of(text, Forms, Read(text)).Find(word) is { FromMacro: true } macro ? macro.Signature : evaluator.FormOf(word)?.Signature ?? (evaluator.Describe(word) is (_, { } written) ? written : null);
             if (signature is not null)
                 foreach (var keyword in FormHelp.KeywordsIn(signature)) offered.TryAdd(keyword, null);
             foreach (var member in FormHelp.MembersOf(text, form).Where(m => m.Head.StartsWith(':'))) offered.TryAdd(member.Head, member.Signature);

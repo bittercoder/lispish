@@ -11,7 +11,7 @@ internal sealed partial class Server
         var text = TextOf(parameters);
         var index = new TextIndex(text);
         var offset = CursorOffset(index, parameters);
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         var resolution = ResolverOf(uri, text)?.Resolve(offset)
             ?? throw new RpcException(RpcException.RequestFailed, "There is no name here to rename");
         var at = resolution.Occurrences.First(o => o.Range.Start <= offset && offset <= o.Range.End);
@@ -29,7 +29,7 @@ internal sealed partial class Server
             return (resolution with { Name = origin.Name }, at with { Range = new TextRange(member, at.Range.End) }, index, text);
         }
 
-        if (!resolution.IsLocal && resolution.Declaration is null && NameOriginAt((string)parameters!["textDocument"]!["uri"]!, offset) is null)
+        if (!resolution.IsLocal && resolution.Declaration is null && NameOriginAt(UriOf(parameters), offset) is null)
             throw new RpcException(RpcException.RequestFailed,
                 $"'{resolution.Name}' is a built-in or is not defined in this document, so it cannot be renamed");
         return (resolution, at, index, text);
@@ -47,7 +47,7 @@ internal sealed partial class Server
         var newName = (string?)parameters!["newName"] ?? "";
         RequireSymbol(newName);
         if (!resolution.IsLocal && newName.AsSpan().IndexOfAny('.', '<') >= 0
-            && AliasNamed((string)parameters["textDocument"]!["uri"]!, text, resolution.Name) is not null)
+            && AliasNamed(UriOf(parameters), text, resolution.Name) is not null)
             throw new RpcException(RpcException.InvalidParams, $"'{newName}' cannot name a type: an alias cannot have a dot or a <");
         if (!resolution.IsLocal && AcrossFiles(parameters, CursorOffset(index, parameters)) is { } origin)
             return RenameAcrossFiles(origin, newName);
@@ -57,20 +57,20 @@ internal sealed partial class Server
         {
             if (Evaluator.Describe(newName) is not null)
                 throw new RpcException(RpcException.RequestFailed, $"'{newName}' is a built-in name and cannot be used here");
-            CheckMeaning((string)parameters["textDocument"]!["uri"]!, text, places, resolution.Name, newName);
+            CheckMeaning(UriOf(parameters), text, places, resolution.Name, newName);
         }
 
         var edits = new JsonArray();
         foreach (var place in places)
             edits.Add(new JsonObject { ["range"] = index.Range(place.Start, place.End), ["newText"] = newName });
-        var uri = (string)parameters["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         return new JsonObject { ["changes"] = new JsonObject { [uri] = edits } };
     }
 
     // The origin of the global under the cursor if renaming it changes more than the one document.
     private Origin? AcrossFiles(JsonNode? parameters, int offset)
     {
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         if (NameOriginAt(uri, offset) is not { } origin) return null;
         var sites = _crossFile.Sites(origin);
         return sites.All(s => s.File.Uri == Workspace.Canonical(uri)) ? null : origin;

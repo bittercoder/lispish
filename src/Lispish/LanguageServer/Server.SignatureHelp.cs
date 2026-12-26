@@ -8,7 +8,7 @@ internal sealed partial class Server
     private JsonNode? SignatureHelp(JsonNode? parameters)
     {
         var text = TextOf(parameters);
-        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var uri = UriOf(parameters);
         var offset = CursorOffset(new TextIndex(text), parameters);
         // In the braces of a template, what is written is code.
         if (Completer.InTemplate(text, offset) is { } code)
@@ -27,7 +27,7 @@ internal sealed partial class Server
             if (offset <= head.End) continue; // on the name itself: the call is the one around it
             var name = text[head.Start..head.End];
             // A macro that declares its shape is written as that says, whatever its parameters are.
-            var shaped = FormsInText.Of(text, FormsFor(uri), syntax).MacroFor(name);
+            var shaped = FormsInText.Of(text, FormsFor(uri), syntax).Find(name) is { FromMacro: true } found0 ? found0 : null;
             var written = shaped is not null
                 ? [.. FormHelp.Alternatives(MacroShape.Named(shaped, name).Signature).Select(FormHelp.Parse)]
                 : ParametersOf(uri, text, head, name) is { } found

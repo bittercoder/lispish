@@ -36,6 +36,9 @@ internal sealed partial class Server
     };
 
     // The text of the document that a request is about.
+    // The document that a request is about.
+    private static string UriOf([System.Diagnostics.CodeAnalysis.NotNull] JsonNode? parameters) => (string)parameters!["textDocument"]!["uri"]!;
+
     private string TextOf(JsonNode? parameters) =>
         parameters?["textDocument"]?["uri"] is { } uri && _documents.TryGetValue((string)uri!, out var text)
             ? text
@@ -50,7 +53,7 @@ internal sealed partial class Server
         };
         _notifications["textDocument/didChange"] = parameters =>
         {
-            var uri = (string)parameters!["textDocument"]!["uri"]!;
+            var uri = UriOf(parameters);
             if (!_documents.TryGetValue(uri, out var text)) return;
             var changes = parameters["contentChanges"]!.AsArray();
             if (changes.Count == 0) return;
@@ -60,7 +63,7 @@ internal sealed partial class Server
         };
         _notifications["textDocument/didClose"] = parameters =>
         {
-            var uri = (string)parameters!["textDocument"]!["uri"]!;
+            var uri = UriOf(parameters);
             _documents.Remove(uri);
             _definedNames.Remove(uri);
             _dependencyShape.Remove(uri);
