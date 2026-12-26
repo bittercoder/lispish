@@ -10,6 +10,11 @@ internal static class SuggestedCode
         _ => code.ToSyntax()
     };
 
+    // A macro's parameters, or a group within them. Every list there takes an argument apart, so it is a vector.
+    public static string Pattern(SExprBase pattern) => pattern is List list
+        ? $"[{string.Join(' ', list.Select(Pattern))}]"
+        : pattern.ToSyntax();
+
     private static bool HasVector(List list) =>
         list.Any(item => item is VectorValue || item is List inner && HasVector(inner));
 }

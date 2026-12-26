@@ -96,7 +96,7 @@ public sealed partial class Evaluator
     private string? SignatureOf(string name, string kind) =>
         kind == "macro"
             ? (_replScope ?? _global).Bindings().FirstOrDefault(b => b.Name == name).Value is MacroValue macro
-                ? $"({name}{(macro.Parameters.Count > 0 ? " " + string.Join(" ", macro.Parameters.Select(p => p.ToSyntax())) : "")})"
+                ? $"({name}{(macro.Parameters.Count > 0 ? " " + string.Join(" ", macro.Parameters.Select(SuggestedCode.Pattern)) : "")})"
                 : null
             : Describe(name) is { Signature: { } signature } ? signature : FormOf(name)?.Signature;
 
@@ -108,7 +108,7 @@ public sealed partial class Evaluator
         {
             var call = new List([new Symbol(name), .. ArgumentsFor(macro.Parameters)]);
             var expanded = Eval(new List(new Symbol("macroexpand-1"), new List(new Symbol("quote"), call)));
-            return Equals(expanded, call) ? null : expanded.ToSyntax();
+            return Equals(expanded, call) ? null : SuggestedCode.Of(expanded);
         }
         catch (Exception e) when (e is EvalException or InvalidOperationException)
         {
@@ -123,7 +123,7 @@ public sealed partial class Evaluator
         foreach (var parameter in parameters)
         {
             if (parameter is Symbol { Name: "&" }) { rest = true; continue; }
-            var argument = parameter is List inner ? new List([.. ArgumentsFor(inner)]) : parameter;
+            var argument = BindingList.Of(parameter) is { } inner ? new List([.. ArgumentsFor(inner)]) : parameter;
             if (rest && parameter is Symbol symbol)
             {
                 yield return new Symbol(symbol.Name + "-1");

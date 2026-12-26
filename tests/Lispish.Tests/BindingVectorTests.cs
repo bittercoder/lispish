@@ -84,4 +84,16 @@ public class BindingVectorTests
         Assert.Contains("(with-one [name value] [body...])", rendered);
         Assert.Contains("For example: (with-one [a 1] a)", rendered);
     }
+
+    [Fact]
+    public void TheReferenceReadsANestedVectorPatternOfAMacro()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defmacro with-one [[name value] & body] `(let [~name ~value] ~@body))");
+
+        var entry = evaluator.Reference().Single(e => e.Name == "with-one");
+
+        Assert.Equal("(with-one [name value] & body)", entry.Signature);
+        Assert.Equal("(let [name value] body-1 body-2)", entry.Expansion);
+    }
 }
