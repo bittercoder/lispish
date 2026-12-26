@@ -375,6 +375,9 @@ public sealed partial class Evaluator
             case "lit":
                 // (lit :x) is the keyword itself.
                 return false;
+            // The names and values of a let are read as they are when written in a list.
+            case "let" when list.Count > 1 && list[1] is VectorValue bindings:
+                return Any(bindings.Items) || Any(list.Rest.Rest);
             case "cond":
                 return list.Rest.Where((item, i) => i % 2 == 1 || item is not KeywordValue { Name: "else" })
                     .Any(item => ReadsRow(item, env, locals));

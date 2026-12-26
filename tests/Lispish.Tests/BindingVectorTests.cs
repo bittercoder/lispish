@@ -64,4 +64,24 @@ public class BindingVectorTests
               `(let [~name ~value] ~@body))
             (with-one [a 3] a)
             """));
+
+    [Fact]
+    public void AShapeWrittenWithVectorsIsShownWithThem()
+    {
+        using var evaluator = new Evaluator();
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(
+            """
+            (defmacro with-one [[name value] & body]
+              (declare (shape [(:name name) (:outside value)] & body
+                              (:example (with-one [a 1] a))))
+              `(let [~name ~value] ~@body))
+            (with-one [a] a)
+            """));
+        var rendered = DiagnosticRenderer.Render(error);
+
+        Assert.Contains("value is missing from [name value]", rendered);
+        Assert.Contains("(with-one [name value] [body...])", rendered);
+        Assert.Contains("For example: (with-one [a 1] a)", rendered);
+    }
 }

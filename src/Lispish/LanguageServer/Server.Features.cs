@@ -233,9 +233,14 @@ internal sealed partial class Server
     {
         if (SourceReading.ReadSlice(new SourceText(null, module.Text), definition.Start, definition.End) is not [List { Count: > 2 } form]) return null;
         var macro = definition.Form == "defmacro";
-        // (define (name parameter...) doc body...) or (defmacro name (parameter...) doc body...)
-        var parameters = (macro ? form.ElementAt(2) as List : (form.ElementAt(1) as List)?.Rest) ?? List.Empty;
-        var doc = form.ElementAtOrDefault(macro ? 3 : 2) is StringValue text ? text.Value : null;
+        // (define (name parameter...) doc body...), (defn name doc [parameter...] body...) or
+        // (defmacro name [parameter...] doc body...)
+        var defn = definition.Form is "defn" or "defn-async";
+        var docAt = macro ? 3 : 2;
+        var doc = form.ElementAtOrDefault(docAt) is StringValue text ? text.Value : null;
+        var parameters = (macro ? BindingList.Of(form.ElementAt(2))
+            : defn ? BindingList.Of(form.ElementAt(doc is null ? 2 : 3))
+            : (form.ElementAt(1) as List)?.Rest) ?? List.Empty;
         var signature = $"({string.Join(' ', parameters.Select(p => p.ToSyntax()).Prepend(name))})";
         return (signature, $"```lispish\n{signature}\n```\n{(macro ? "macro" : "function")} from {module.ModuleName}"
             + (doc is null ? "" : $"\n\n{doc}"));

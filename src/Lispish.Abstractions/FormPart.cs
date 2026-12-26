@@ -165,6 +165,9 @@ public sealed record FormPart
     // For a group whose names are bound in what follows it, as the bindings of let are.
     internal bool PassesOnBinds { get; init; }
 
+    // Whether a macro's shape wrote the group as a vector, so that it is shown as one.
+    internal bool Bracketed { get; init; }
+
     // Whether it is a group or a list of names that are bound, so may be written as a vector.
     internal bool IsBindingList =>
         PassesOnBinds || Special == PartSpecial.NameList || Role == PartRole.Binds && Parts is not null;

@@ -125,7 +125,7 @@ internal static class MacroShape
         var descriptor = new Evaluator.SpecialForm(signature, doc ?? "")
         {
             Parts = parts,
-            Example = example?[1].ToSyntax(),
+            Example = example is null ? null : SuggestedCode.Of(example[1]),
             FromMacro = true,
             DeclaredName = name
         };
@@ -220,17 +220,17 @@ internal static class MacroShape
             Literal(word.Name),
         List { IsEmpty: false, First: KeywordValue directive } list => Directive(directive, list, declaration),
         List { IsEmpty: false, First: not Symbol { Name: "quote" } } list => Group(list, list, declaration),
-        VectorValue { Count: > 0 } vector => Group(vector.Items, BindingList.Of(vector)!, declaration),
+        VectorValue { Count: > 0 } vector => Group(vector.Items, BindingList.Of(vector)!, declaration, bracketed: true),
         _ => throw Wrong(declaration, item, "Wrong part", $"{item.ToSyntax()} is not a part of a shape",
             "this is not a part", PartWays)
     };
 
     private static FormPart Literal(string word) => new(word) { Role = PartRole.Data, Special = PartSpecial.Literal };
 
-    private static FormPart Group(IEnumerable<SExprBase> items, List at, List declaration)
+    private static FormPart Group(IEnumerable<SExprBase> items, List at, List declaration, bool bracketed = false)
     {
         var inside = Parts(items, declaration);
-        var group = FormPart.Group("list", [.. inside]);
+        var group = FormPart.Group("list", [.. inside]) with { Bracketed = bracketed };
         return Named(group);
     }
 
