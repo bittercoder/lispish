@@ -65,6 +65,7 @@ public sealed class DiagnosticTests : IDisposable
     [Fact]
     public void Text_that_has_been_dropped_is_not_mistaken_for_another()
     {
+        using var limits = SourceStoreLimits.AsShipped();
         using var evaluator = new Evaluator();
         evaluator.EvalAll("(define (f) nope)");
         for (var i = 0; i < SourceStore.MaxEntries; i++) evaluator.EvalAll("1");
