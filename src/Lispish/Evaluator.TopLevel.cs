@@ -58,8 +58,8 @@ public sealed partial class Evaluator
     }
 
     private async ValueTask<SExprBase> EvalTopAsync(SExprBase expr, Environment env) =>
-        expr is List list && MightSuspend(list, env)
-            ? await Carry(EvalAsync(list, env, tail: false))
+        (expr is List || IsLiteral(expr)) && MightSuspend(expr, env)
+            ? await Carry(EvalAsync(expr, env, tail: false))
             : Eval(expr, env);
 
     // Eval at the top level. Code with an await in it is run as EvalAsync runs it, and waited for here.
@@ -67,20 +67,21 @@ public sealed partial class Evaluator
     {
         // Awaits remembers its answer, for code that is evaluated again and again. What a macro makes cannot be seen
         // before it is defined, so code that defines one and may wait is run step by step.
-        if (expr is not List list || !MightSuspend(list, env) || !Awaits(list, env)
-            || !(MentionsAwaitExpanded(list, env, orUsing: false) || !_mustNotWait && !Is(list.First, "defmacro") && DefinesMacro(list)))
+        if (expr is not List && !IsLiteral(expr) || !MightSuspend(expr, env) || !Awaits(expr, env)
+            || !(MentionsAwaitExpanded(expr, env, orUsing: false)
+                || !_mustNotWait && !(expr is List list && Is(list.First, "defmacro")) && DefinesMacro(expr)))
             return Eval(expr, env);
         if (_mustNotWait)
             throw new EvalException(
                 "await: cannot wait here, as this file was loaded by a function; load or require it at the top level",
-                list.Position);
+                expr.Position);
 
         // What is awaited must not have to come back to this thread, which is about to be blocked.
         var context = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(null);
         try
         {
-            return Started(mustNotWait: false, () => EvalAsync(list, env, tail: false)).GetAwaiter().GetResult();
+            return Started(mustNotWait: false, () => EvalAsync(expr, env, tail: false)).GetAwaiter().GetResult();
         }
         finally
         {
@@ -119,10 +120,19 @@ public sealed partial class Evaluator
                 && bound is MacroValue macro && !_coreMacros.Contains(macro),
             // What is quoted is data.
             List { IsEmpty: false } quoted when Is(quoted.First, "quote") => false,
-            List list => list.Any(item => MightSuspend(item, env)),
-            VectorValue or MapValue or SetValue => ItemsIn(code).Any(item => MightSuspend(item, env)),
+            List list => AnyMightSuspend(list, env),
+            VectorValue or MapValue or SetValue => AnyMightSuspend(ItemsIn(code), env),
             _ => false
         };
+    }
+
+    // Without a closure over env, which MightSuspend would allocate for every atom that it looks at.
+    private bool AnyMightSuspend(IEnumerable<SExprBase> items, Environment env)
+    {
+        foreach (var item in items)
+            if (MightSuspend(item, env))
+                return true;
+        return false;
     }
 
     private static bool DefinesMacro(SExprBase code) => code switch
@@ -131,13 +141,5 @@ public sealed partial class Evaluator
             && (Is(list.First, "defmacro") || list.Any(DefinesMacro)),
         VectorValue or MapValue or SetValue => ItemsIn(code).Any(DefinesMacro),
         _ => false
-    };
-
-    private static IEnumerable<SExprBase> ItemsIn(SExprBase code) => code switch
-    {
-        VectorValue vector => vector.Items,
-        SetValue set => set.Items,
-        MapValue map => map.Items.SelectMany(entry => new[] { entry.Key, entry.Value }),
-        _ => []
     };
 }

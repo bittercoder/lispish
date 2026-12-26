@@ -91,6 +91,24 @@ public sealed partial class Evaluator
 
     private static bool IsLiteral(SExprBase code) => code is VectorValue or MapValue or SetValue;
 
+    // What a literal holds, a map's keys each followed by its value. Anything else holds nothing.
+    private static IEnumerable<SExprBase> ItemsIn(SExprBase code) => code switch
+    {
+        VectorValue vector => vector.Items,
+        SetValue set => set.Items,
+        MapValue map => KeysAndValues(map),
+        _ => []
+    };
+
+    private static IEnumerable<SExprBase> KeysAndValues(MapValue map)
+    {
+        foreach (var (key, value) in map.Items)
+        {
+            yield return key;
+            yield return value;
+        }
+    }
+
     // The literal with each of its items evaluated, in the order they were written for a vector and in no set order for the
     // others. It is the same object if none of them changed, as in a literal of constants.
     private SExprBase EvalLiteral(SExprBase literal, Environment env)

@@ -30,6 +30,21 @@ public sealed class AsyncTopLevelTests : IDisposable
     [InlineData("(let [r nil] (try (await (A:Fails)) (catch System.InvalidOperationException e :caught)))", ":caught")]
     public void Eval_waits_at_the_top_level(string source, string expected) => Assert.Equal(expected, Run(source));
 
+    [Theory]
+    [InlineData("[(await (A:Later 1))]", "[1]")]
+    [InlineData("{:a (await (A:Later 2))}", "{:a 2}")]
+    [InlineData("#{(await (A:Later 3))}", "#{3}")]
+    [InlineData("[[{:a (await (A:Later 4))}]]", "[[{:a 4}]]")]
+    [InlineData("(awaits? '[(await x)])", "true")]
+    [InlineData("(awaits? '[x])", "false")]
+    [InlineData("(defn-async f [] (.ToString (.Append (new System.Text.StringBuilder) [(await (A:Later 5))]))) (await (f))", "\"[5]\"")]
+    public async Task An_await_in_a_literal_is_waited_for(string source, string expected)
+    {
+        Assert.Equal(expected, Run(source));
+        using var other = new Evaluator();
+        Assert.Equal(expected, (await other.EvalAllAsync(Setup + source)).ToSyntax());
+    }
+
     private const string Channel = "(def ch (chan 3)) (offer! ch 1) (offer! ch 2) (close! ch) ";
 
     // The core library's macros that await work there too, as a macro of the program's does.
