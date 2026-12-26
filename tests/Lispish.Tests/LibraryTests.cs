@@ -249,6 +249,19 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public void A_package_s_own_module_comes_before_one_of_a_package_it_depends_on()
+    {
+        var theirs = Library("Theirs", ("acme/util.lsp", "(module acme.util (export u)) (define (u) \"theirs\")"));
+        var own = Library("Own",
+            ("acme/util.lsp", "(module acme.util (export u)) (define (u) \"own\")"),
+            ("acme/a.lsp", "(module acme.a (export a)) (require acme.util :refer (u)) (define (a) (u))")) with
+        {
+            Needs = [theirs.Id]
+        };
+        Assert.Equal((0, "own", ""), Run("(require acme.a :refer (a)) (say (a))", [own, theirs], listed: [own]));
+    }
+
+    [Fact]
     public void A_copy_of_a_package_is_made_again_whole_when_the_package_is_rebuilt()
     {
         TestLibrary Built(string said) => Library("Built", ("acme/a.lsp", "(module acme.a (export a))"),

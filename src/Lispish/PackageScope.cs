@@ -47,10 +47,22 @@ internal sealed class PackageScope
     /// <param name="from">Where the code that requires it is.</param>
     public string? Resolve(string module, string? from)
     {
-        var seen = PackagePath.Is(from)
-            ? Packages.Closure([PackagePath.Split(from!).Id], _all.GetValueOrDefault)
-            : (IEnumerable<PackageLibrary>)_listed.Values;
+        var seen = PackagePath.Is(from) ? SeenBy(PackagePath.Split(from!).Id) : _listed.Values;
         return seen.Select(library => library.ModuleFile(module)).FirstOrDefault(file => file is not null);
+    }
+
+    // A package and then what it depends on, the nearest first, so that its own module is the one it gets.
+    private IEnumerable<PackageLibrary> SeenBy(string id)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { id };
+        var next = new Queue<string>([id]);
+        while (next.TryDequeue(out var at))
+        {
+            if (_all.GetValueOrDefault(at) is not { } library) continue;
+            yield return library;
+            foreach (var needed in library.DependsOn)
+                if (seen.Add(needed)) next.Enqueue(needed);
+        }
     }
 
     /// <summary>A package that is only depended on and has a module, so that the program could list it.</summary>
