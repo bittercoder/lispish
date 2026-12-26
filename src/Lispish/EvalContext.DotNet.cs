@@ -17,50 +17,53 @@ internal sealed record NilMember : MemberPlace
 
 // What the .NET forms need besides what every form is given. Each is one thing a form asks of the program around it,
 // and is what an extension outside this assembly would have to be offered.
-public readonly partial struct EvalContext
+internal static partial class CoreEvalContext
 {
-    /// <summary>An argument of a .NET member, where a cast also says which type the member is given.</summary>
-    internal SExprBase EvalArgument(SExprBase argument) => _evaluator.EvalArgument(argument, _scope);
-
-    // A type's name with the aliases in it expanded, as it means where it is written.
-    internal string ExpandAliases(Symbol name) => Evaluator.ExpandTypeName(name, _scope);
-
-    /// <summary>Lets a name be written for a type, in this scope.</summary>
-    internal void DefineAlias(string alias, string type) => _scope.DefineAlias(alias, type);
-
-    /// <summary>Lets the extension methods of a namespace be called, in this scope.</summary>
-    internal void ImportNamespace(string space) => _scope.Import(space);
-
-    // The type that a name stands for, as ExpandAliases reads it. "forPattern" words the error for a
-    // name that is not a type as a pattern's, where the name is in one.
-    internal Type FindType(Symbol name, bool forPattern = false)
+    extension(EvalContext context)
     {
-        try
+        /// <summary>An argument of a .NET member, where a cast also says which type the member is given.</summary>
+        internal SExprBase EvalArgument(SExprBase argument) => context.Evaluator.EvalArgument(argument, context.WrittenIn);
+
+        // A type's name with the aliases in it expanded, as it means where it is written.
+        internal string ExpandAliases(Symbol name) => Evaluator.ExpandTypeName(name, context.WrittenIn);
+
+        /// <summary>Lets a name be written for a type, in this scope.</summary>
+        internal void DefineAlias(string alias, string type) => context.WrittenIn.DefineAlias(alias, type);
+
+        /// <summary>Lets the extension methods of a namespace be called, in this scope.</summary>
+        internal void ImportNamespace(string space) => context.WrittenIn.Import(space);
+
+        // The type that a name stands for, as ExpandAliases reads it. "forPattern" words the error for a
+        // name that is not a type as a pattern's, where the name is in one.
+        internal Type FindType(Symbol name, bool forPattern = false)
         {
-            return DotNet.FindType(ExpandAliases(name), name.Position);
+            try
+            {
+                return DotNet.FindType(context.ExpandAliases(name), name.Position);
+            }
+            catch (EvalException e) when (forPattern)
+            {
+                e = context.Evaluator.InPattern(e, name, name.Home ?? context.WrittenIn);
+                throw e;
+            }
         }
-        catch (EvalException e) when (forPattern)
-        {
-            e = _evaluator.InPattern(e, name, name.Home ?? _scope);
-            throw e;
-        }
+
+        /// <summary>What an event's place names; null if it is not a place a member is in.</summary>
+        internal MemberPlace? ReadMemberPlace(SExprBase written, SourcePosition at) =>
+            context.Evaluator.ReadMemberPlace(written, at, context.WrittenIn);
+
+        /// <summary>
+        /// The error for a form that is not written as it should be, which also offers the form without the words for its
+        /// parts that were written in it.
+        /// </summary>
+        internal EvalException BadForm(string message, List form, SExprBase? wrong = null, string? label = null) =>
+            Evaluator.BadForm(message, form, context.WrittenIn, wrong, label);
+
+        /// <summary>The options of a query, such as <c>:recursive</c> and <c>:match "x"</c>, their values evaluated.</summary>
+        internal Evaluator.QueryOptions ReadOptions(List options, string form, params string[] flags) =>
+            context.Evaluator.ReadOptions(options, context.WrittenIn, form, flags);
+
+        /// <summary>A record type that the language has, to make records of.</summary>
+        internal RecordType LanguageType(string name) => context.Evaluator.LanguageType(name);
     }
-
-    /// <summary>What an event's place names; null if it is not a place a member is in.</summary>
-    internal MemberPlace? ReadMemberPlace(SExprBase written, SourcePosition at) =>
-        _evaluator.ReadMemberPlace(written, at, _scope);
-
-    /// <summary>
-    /// The error for a form that is not written as it should be, which also offers the form without the words for its
-    /// parts that were written in it.
-    /// </summary>
-    internal EvalException BadForm(string message, List form, SExprBase? wrong = null, string? label = null) =>
-        Evaluator.BadForm(message, form, _scope, wrong, label);
-
-    /// <summary>The options of a query, such as <c>:recursive</c> and <c>:match "x"</c>, their values evaluated.</summary>
-    internal Evaluator.QueryOptions ReadOptions(List options, string form, params string[] flags) =>
-        _evaluator.ReadOptions(options, _scope, form, flags);
-
-    /// <summary>A record type that the language has, to make records of.</summary>
-    internal RecordType LanguageType(string name) => _evaluator.LanguageType(name);
 }

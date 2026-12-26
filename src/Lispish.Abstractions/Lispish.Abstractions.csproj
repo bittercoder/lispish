@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What an extension is built against: the values, the errors, the forms and the extension API, and nothing of how
+       the evaluator works. A change here is a change to what every extension relies on: see Versioning below. -->
+  <PropertyGroup>
+    <!-- Not $(LispishFramework): an extension built for .NET 10, the long-term support release, can use this, and so
+         can one built for a later one. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Lispish</RootNamespace>
+    <PackageId>lispish.abstractions</PackageId>
+    <Description>What a .NET library references to extend Lispish: the values, errors, native forms and extension API.</Description>
+    <PackageTags>lisp;extension</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- For an extension author's editor. Not everything public has a comment yet. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The evaluator is the rest of these types. It is built with this, and released with it at the same version. -->
+    <InternalsVisibleTo Include="Lispish" />
+    <InternalsVisibleTo Include="Lispish.Tests" />
+    <InternalsVisibleTo Include="Lispish.ErrorCases.Tests" />
+    <InternalsVisibleTo Include="Lispish.LanguageServer.Tests" />
+    <InternalsVisibleTo Include="Lispish.DebugAdapter.Tests" />
+    <InternalsVisibleTo Include="Lispish.Duck.Tests" />
+    <InternalsVisibleTo Include="Lispish.Web.Tests" />
+    <InternalsVisibleTo Include="Lispish.Playground" />
+    <InternalsVisibleTo Include="Lispish.Benchmarks" />
+    <InternalsVisibleTo Include="lispish-lsp" />
+    <InternalsVisibleTo Include="lispish-dap" />
+    <InternalsVisibleTo Include="lispish-web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

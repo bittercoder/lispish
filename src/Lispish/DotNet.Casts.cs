@@ -10,6 +10,13 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record TypedValue(object? Value, Type Type) : AtomBase
 {
+    internal override bool TryWriteJson(System.Text.Json.Utf8JsonWriter writer, System.Text.Json.JsonSerializerOptions options)
+    {
+        if (Value is null) writer.WriteNullValue();
+        else System.Text.Json.JsonSerializer.Serialize(writer, Value, Type, options);
+        return true;
+    }
+
     public override string ToSyntax() =>
         $"(cast {DotNet.NameOf(Type)} {(Value is null ? "nil" : DotNet.ToLispish(Value).ToSyntax())})";
 }

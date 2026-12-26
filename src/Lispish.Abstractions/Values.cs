@@ -37,7 +37,7 @@ public record RatioValue : AtomBase, IFormattable
     // String.Format with a format such as N2 shows the value as a double, and without one as the fraction.
     public string ToString(string? format, IFormatProvider? provider) => string.IsNullOrEmpty(format)
         ? ToSyntax()
-        : Evaluator.RatioToDouble(Numerator, Denominator).ToString(format, provider);
+        : Numbers.RatioToDouble(Numerator, Denominator).ToString(format, provider);
 
     public override string ToSyntax() =>
         Numerator.ToString(CultureInfo.InvariantCulture) + "/" + Denominator.ToString(CultureInfo.InvariantCulture);
@@ -132,56 +132,21 @@ public record CharacterValue(Rune Value) : AtomBase
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record Symbol(string Name, string? Package = null, bool IsInternal = false) : AtomBase
 {
-    // Either the global binding that evaluating this symbol found, so that the next time is quicker, or the template a
-    // symbol was written in. They share a field so that the symbols a parser makes are no bigger for the latter. It is
-    // not part of the symbol's value, so is left out of equality.
-    private object? _link;
+    // What the evaluator keeps with a symbol: the binding it was last found to name, or the template it was written in.
+    // They share a field so that the symbols a parser makes are no bigger for the latter. It is not part of the
+    // symbol's value, so is left out of equality.
+    internal object? Link;
 
-    // What FormRegistry knows this name by, once it has headed a list. It fits beside IsInternal, and is not part of
+    // What the evaluator knows this name by, once it has headed a list. It fits beside IsInternal, and is not part of
     // the symbol's value either. A copy made by "with" may have another name, so starts without it.
     internal int FormId;
-
-    private sealed class TemplateLink(Environment home)
-    {
-        public readonly Environment Home = home;
-        public WeakReference<Cell>? Cell;
-    }
-
-    // Held weakly, as the symbols of the core library outlive the evaluators that run them, and a binding leads to its
-    // evaluator.
-    internal Cell? GlobalCell
-    {
-        get => (_link as WeakReference<Cell> ?? (_link as TemplateLink)?.Cell) is { } held && held.TryGetTarget(out var cell)
-            ? cell
-            : null;
-        set
-        {
-            if (_link is TemplateLink template) template.Cell = value?.Weak;
-            else _link = value?.Weak;
-        }
-    }
-
-    /// <summary>
-    /// For a name that was written in a quasiquote template, the scope its meaning comes from. It is looked up there,
-    /// not where the code ends up, so it cannot be captured by a binding there.
-    /// </summary>
-    internal Environment? Home => (_link as TemplateLink)?.Home;
-
-    /// <summary>This name as written in a template whose names are looked up in the given scope.</summary>
-    internal Symbol WithHome(Environment home)
-    {
-        var copy = this with { };
-        copy._link = new TemplateLink(home);
-        copy.FormId = FormId;
-        return copy;
-    }
 
     protected Symbol(Symbol original) : base(original)
     {
         Name = original.Name;
         Package = original.Package;
         IsInternal = original.IsInternal;
-        if (original.Home is { } home) _link = new TemplateLink(home);
+        Link = (original.Link as ICopiedLink)?.Copy();
     }
 
     public virtual bool Equals(Symbol? other) =>
@@ -370,6 +335,36 @@ public abstract record AtomBase : SExprBase;
 /// <summary>Helpers for building canonical numeric values.</summary>
 public static class Numbers
 {
+    // 53 is the significand bits of a double, and -1074 the exponent of the lowest bit of a subnormal.
+    internal static double RatioToDouble(BigInteger numerator, BigInteger denominator) =>
+        RoundRatio(numerator, denominator, 53, -1074);
+
+    // Rounds numerator/denominator, for a positive denominator, to the given binary precision. The parts can't be
+    // converted separately: both may be out of range when their quotient is not.
+    internal static double RoundRatio(
+        BigInteger numerator, BigInteger denominator, int significandBits, int smallestExponent)
+    {
+        if (numerator.IsZero) return 0;
+        var n = BigInteger.Abs(numerator);
+        var d = denominator;
+
+        // Scale by a power of two so the integer quotient has a few more bits than the result keeps.
+        var shift = significandBits + 2 - (int)(n.GetBitLength() - d.GetBitLength());
+        if (shift >= 0) n <<= shift;
+        else d <<= -shift;
+        var quotient = BigInteger.DivRem(n, d, out var remainder);
+
+        // Drop the extra bits (more of them for a subnormal), rounding on what is dropped and the remainder.
+        var drop = Math.Max((int)quotient.GetBitLength() - significandBits, shift + smallestExponent);
+        var kept = quotient >> drop;
+        var dropped = quotient - (kept << drop);
+        var half = BigInteger.One << (drop - 1);
+        if (dropped > half || (dropped == half && (!remainder.IsZero || !kept.IsEven))) kept++;
+
+        var magnitude = Math.ScaleB((double)kept, drop - shift); // infinity if too large
+        return numerator.Sign < 0 ? -magnitude : magnitude;
+    }
+
     private const int MinCached = -128, MaxCached = 1023;
 
     private static readonly IntValue[] SmallInts = Enumerable.Range(MinCached, MaxCached - MinCached + 1)
@@ -464,8 +459,8 @@ public readonly record struct SourcePosition
     public string? File => InAssembly ? null : FileSource?.Name;
 
     /// <summary>
-    /// What names the source text this is a place in, for a debugger: a file's path, or <see cref="EmbeddedSources"/>'
-    /// id for a file that ships in the assembly. Null for text in no file.
+    /// What names the source text this is a place in, for a debugger: a file's path, or an id for a file
+    /// that ships in an assembly. Null for text in no file.
     /// </summary>
     public string? SourceId => FileSource?.Name;
 
@@ -484,7 +479,7 @@ public readonly record struct SourcePosition
     }
 
     /// <summary>
-    /// A position in a file that <see cref="Intern"/> numbered, or in an entry of <see cref="SourceStore"/>. A line too
+    /// A position in a file that <see cref="Intern"/> numbered, or in an entry of the source store. A line too
     /// far down an entry to be recorded with its number is left without it.
     /// </summary>
     internal static SourcePosition At(int line, int column, int file, int entry) =>
@@ -568,8 +563,21 @@ public readonly record struct SourcePosition
     public override string ToString() => IsKnown ? $"{Line}:{Column}" : "unknown";
 }
 
+// What a copy of a symbol keeps of its link, which is nothing unless the link says.
+internal interface ICopiedLink
+{
+    object Copy();
+}
+
 public abstract record SExprBase
 {
+    // False for a value that implements ISequence and is not one, as most records are.
+    internal virtual bool MayBeSequence => true;
+
+    // For a value of the evaluator's own that JSON writes as data. False leaves it to what any value is written as.
+    internal virtual bool TryWriteJson(System.Text.Json.Utf8JsonWriter writer, System.Text.Json.JsonSerializerOptions options) =>
+        false;
+
     /// <summary>
     /// Where this node starts in the source. Lists start at their <c>(</c>, quote forms at their prefix character
     /// (and the synthesized <c>quote</c> symbol shares that position), and everything else at its first character.

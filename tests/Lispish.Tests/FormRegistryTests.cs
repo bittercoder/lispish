@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Lispish;
-using KernelForm = Lispish.EvalContext.KernelForm;
+using KernelForm = Lispish.CoreEvalContext.KernelForm;
 
 namespace Lispish.Tests;
 
@@ -253,7 +253,7 @@ public class FormRegistryTests
     }
 
     // Only a KernelForm can reach the evaluator through a context, which the compiler holds to, as what a context holds
-    // is private and KernelForm is nested in it. The forms that could be an extension are not kernel forms.
+    // is private to CoreEvalContext and KernelForm is nested in that. The forms that could be an extension are not kernel forms.
     [Fact]
     public void TheDotNetAndLazyFormsAreNotKernelForms()
     {

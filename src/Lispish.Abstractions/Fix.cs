@@ -31,12 +31,9 @@ public sealed partial record Fix(string Title, IReadOnlyList<Edit> Edits, Confid
     public static Fix? Replace(
         SourcePosition at, string code, string? title = null, Confidence confidence = Confidence.Likely)
     {
-        if (SourceStore.Find(at) is not { } source || OffsetOf(source.Text, at) is not { } offset
-            || Parser.EndOfExpression(source.Text, offset) is not { } end)
-            return null;
+        if (Hooks.ExpressionAt(at) is not { } written) return null;
 
-        var written = source.Text[offset..end];
-        return new Fix(title ?? $"Replace {written} with {code}", [new Edit(at, end - offset, code)],
+        return new Fix(title ?? $"Replace {written} with {code}", [new Edit(at, written.Length, code)],
             HasPlaceholder(code) ? Confidence.Suggestion : confidence);
     }
 

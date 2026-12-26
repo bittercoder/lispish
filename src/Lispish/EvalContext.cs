@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 /// <summary>Runs a special form, which is given as it is written, its head included.</summary>
@@ -12,84 +14,59 @@ internal delegate void FormCheck(EvalContext context, List form);
 /// </summary>
 internal delegate void FormStaticCheck(List form, Environment scope);
 
-/// <summary>
-/// What a form's evaluation comes to: its value, or an expression to be evaluated in its place. The expression is in
-/// tail position if the form was, so a form that carries on with one loops without recursing. An
-/// <see cref="EvalContext"/> makes the latter, with <c>Tail</c> and <c>TailBody</c>.
-/// </summary>
-public readonly struct Step
+// What the language's own forms may do with a context beyond what any form may. The struct is in
+// Lispish.Abstractions, which knows nothing of the evaluator or its scopes, and only this assembly makes one.
+internal static partial class CoreEvalContext
 {
-    internal Step(SExprBase expression, Environment? scope) => (Expression, Scope) = (expression, scope);
-
-    internal SExprBase Expression { get; }
-
-    /// <summary>Where to evaluate the expression; null if it is the value.</summary>
-    internal Environment? Scope { get; }
-
-    /// <summary>The form comes to this value.</summary>
-    public static Step Value(SExprBase value) => new(value, null);
-}
-
-/// <summary>
-/// What a form may do with the program that runs it: evaluate, carry on with an expression, bind names and work in a
-/// scope of its own. A form given by .NET code has no more than that, so that what it relies on can be kept as the
-/// evaluator changes; only the language's kernel forms reach further. It is good only while the form is run, or what
-/// the form made to be run later.
-/// </summary>
-public readonly partial struct EvalContext
-{
-    private readonly Evaluator _evaluator;
-    private readonly Environment _scope;
-
-    // Two references and no more: a third has every form given a copy of its context in memory, which is felt.
-    internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
-
-    /// <summary>The scope the form is written in.</summary>
-    internal Environment WrittenIn => _scope;
-
-    /// <summary>The value of an expression in this scope.</summary>
-    internal SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);
-
-    /// <summary>Has an expression evaluated in this scope, in place of the form.</summary>
-    internal Step Tail(SExprBase expression) => new(expression, _scope);
-
-    /// <summary>Evaluates a body, the last of it in place of the form. An empty one gives nil.</summary>
-    internal Step TailBody(List body) => Tail(_evaluator.EvalAllButLast(body, _scope));
-
-    /// <summary>Evaluates a body and gives the value of the last of it. An empty one gives nil.</summary>
-    internal SExprBase EvalBody(List body) => Eval(_evaluator.EvalAllButLast(body, _scope));
-
-    /// <summary>A new scope inside this one, which sees its names. What is bound in it is not seen outside.</summary>
-    public EvalContext Child() => new(_evaluator, new Environment(_scope));
-
-    /// <summary>
-    /// Binds a name in this scope, as define does. For a name that only the form's own parts see, bind it in a
-    /// <see cref="Child"/>.
-    /// </summary>
-    internal void Bind(Symbol name, SExprBase value)
+    extension(EvalContext context)
     {
-        Evaluator.RequireBindable(name, _scope);
-        _scope.Define(name.Name, value);
+        // Not checked, as this assembly is all that makes a context, and a form's every step comes through here.
+        private Evaluator Evaluator => Unsafe.As<Evaluator>(context.Owner);
+
+        /// <summary>The scope the form is written in.</summary>
+        internal Environment WrittenIn => Unsafe.As<Environment>(context.Scope);
+
+        /// <summary>The value of an expression in this scope.</summary>
+        internal SExprBase Eval(SExprBase expression) => context.Evaluator.Eval(expression, context.WrittenIn);
+
+        /// <summary>Has an expression evaluated in this scope, in place of the form.</summary>
+        internal Step Tail(SExprBase expression) => new(expression, context.WrittenIn);
+
+        /// <summary>Evaluates a body, the last of it in place of the form. An empty one gives nil.</summary>
+        internal Step TailBody(List body) => context.Tail(context.Evaluator.EvalAllButLast(body, context.WrittenIn));
+
+        /// <summary>Evaluates a body and gives the value of the last of it. An empty one gives nil.</summary>
+        internal SExprBase EvalBody(List body) => context.Eval(context.Evaluator.EvalAllButLast(body, context.WrittenIn));
+
+        /// <summary>
+        /// Binds a name in this scope, as define does. For a name that only the form's own parts see, bind it in a
+        /// <see cref="Child"/>.
+        /// </summary>
+        internal void Bind(Symbol name, SExprBase value)
+        {
+            Evaluator.RequireBindable(name, context.WrittenIn);
+            context.WrittenIn.Define(name.Name, value);
+        }
+
+        // Whether a name stands for something where it is written, which for one from a macro's template is the macro's
+        // scope: a binding, or a form.
+        internal bool Means(Symbol name) =>
+            (name.Home ?? context.WrittenIn).TryLookup(name, out _) || context.Evaluator.FormOf(name) is not null;
+
+        /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined, and a hint says what to do.</summary>
+        internal EvalException Misshapen(
+            string message, List form, SExprBase? wrong = null, string? label = null, string? hint = null) =>
+            Evaluator.Misshapen(message, form, wrong, label, hint,
+                descriptor: form is { IsEmpty: false, First: Symbol head } ? context.Evaluator.FormOf(head) : null);
+
+        /// <summary>
+        /// Raises the error for a form with more or fewer parts than the descriptor says, or with a part's word written
+        /// where its value goes.
+        /// </summary>
+        internal void CheckParts(List form, Evaluator.SpecialForm descriptor) =>
+            Evaluator.CheckParts(form, descriptor, context.WrittenIn);
+
+        /// <summary>A sequence that is produced when it is first read, counting towards the call depth.</summary>
+        internal SExprBase Defer(Func<ISequence> produce, SourcePosition at) => context.Evaluator.Defer(produce, at);
     }
-
-    // Whether a name stands for something where it is written, which for one from a macro's template is the macro's
-    // scope: a binding, or a form.
-    internal bool Means(Symbol name) =>
-        (name.Home ?? _scope).TryLookup(name, out _) || _evaluator.FormOf(name) is not null;
-
-    /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined, and a hint says what to do.</summary>
-    internal EvalException Misshapen(
-        string message, List form, SExprBase? wrong = null, string? label = null, string? hint = null) =>
-        Evaluator.Misshapen(message, form, wrong, label, hint,
-            descriptor: form is { IsEmpty: false, First: Symbol head } ? _evaluator.FormOf(head) : null);
-
-    /// <summary>
-    /// Raises the error for a form with more or fewer parts than the descriptor says, or with a part's word written
-    /// where its value goes.
-    /// </summary>
-    internal void CheckParts(List form, Evaluator.SpecialForm descriptor) =>
-        Evaluator.CheckParts(form, descriptor, _scope);
-
-    /// <summary>A sequence that is produced when it is first read, counting towards the call depth.</summary>
-    internal SExprBase Defer(Func<ISequence> produce, SourcePosition at) => _evaluator.Defer(produce, at);
 }

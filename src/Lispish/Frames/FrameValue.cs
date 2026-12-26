@@ -8,8 +8,10 @@ namespace Lispish;
 /// a map keyed by the columns' names as keywords.
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-internal sealed record FrameValue : SExprBase, ISequence
+internal sealed record FrameValue : SExprBase, ISequence, IComparesRows
 {
+    bool IComparesRows.SameRows(IComparesRows other) => other is FrameValue frame && SameRows(frame);
+
     private readonly Dictionary<string, int> _indexes = new(StringComparer.Ordinal);
     private KeywordValue[]? _keys; // the columns' names as the keys of a row, made when a row first is
 

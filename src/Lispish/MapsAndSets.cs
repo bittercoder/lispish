@@ -2,56 +2,6 @@ using System.Collections.Immutable;
 
 namespace Lispish;
 
-/// <summary>
-/// A map of keys to values that never changes: <c>{:a 1 :b 2}</c> or <c>(hash-map :a 1 :b 2)</c>. <c>assoc</c> and <c>dissoc</c>
-/// give another map and leave this one as it is. As a sequence it is its entries, each a two item vector, in no set order.
-/// </summary>
-[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) : SExprBase
-{
-    public static readonly MapValue Empty = new(ImmutableDictionary<SExprBase, SExprBase>.Empty);
-
-    public int Count => Items.Count;
-
-    public ISequence Entries() => MapsAndSets.Sequence(Items.Select(e => (SExprBase)VectorValue.Of([e.Key, e.Value])));
-
-    public bool Equals(MapValue? other) =>
-        other is not null && Count == other.Count
-        && Items.All(e => other.Items.TryGetValue(e.Key, out var value) && Sequences.AreEqual(e.Value, value));
-
-    public override int GetHashCode() => Count;
-
-    public override string ToSyntax() =>
-        "{" + string.Join(" ", Items.Select(e => e.Key.ToSyntax() + " " + e.Value.ToSyntax())) + "}";
-}
-
-/// <summary>A set of values that never changes, each held once: <c>#{1 2 3}</c> or <c>(set 1 2 3)</c>.</summary>
-[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-public sealed record SetValue(ImmutableHashSet<SExprBase> Items) : SExprBase
-{
-    public static readonly SetValue Empty = new(ImmutableHashSet<SExprBase>.Empty);
-
-    public int Count => Items.Count;
-
-    public ISequence Members() => MapsAndSets.Sequence(Items);
-
-    public bool Equals(SetValue? other) => other is not null && Count == other.Count && Items.SetEquals(other.Items);
-
-    public override int GetHashCode() => Count;
-
-    public override string ToSyntax() => "#{" + string.Join(" ", Items.Select(i => i.ToSyntax())) + "}";
-}
-
-internal static class MapsAndSets
-{
-    /// <summary>The items as a sequence that reads them once, however they were produced.</summary>
-    public static ISequence Sequence(IEnumerable<SExprBase> items)
-    {
-        var all = items.ToImmutableArray();
-        return all.IsEmpty ? List.Empty : new VectorTail(all, 0);
-    }
-}
-
 public sealed partial class Evaluator
 {
     private void DefineMapsAndSets()

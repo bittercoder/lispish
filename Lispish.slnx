@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Lispish/Lispish.csproj" />
+    <Project Path="src/Lispish.Abstractions/Lispish.Abstractions.csproj" />
     <Project Path="src/Lispish.Playground/Lispish.Playground.csproj" />
     <Project Path="src/Lispish.LanguageServer/Lispish.LanguageServer.csproj" />
     <Project Path="src/Lispish.DebugAdapter/Lispish.DebugAdapter.csproj" />

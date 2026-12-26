@@ -9,6 +9,12 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record PairValue(SExprBase First, SExprBase Second) : SExprBase
 {
+    internal override bool TryWriteJson(System.Text.Json.Utf8JsonWriter writer, System.Text.Json.JsonSerializerOptions options)
+    {
+        LispJson.WriteAll(writer, [First, Second], options);
+        return true;
+    }
+
     public SExprBase First { get; set; } = First;
 
     public SExprBase Second { get; set; } = Second;

@@ -52,6 +52,22 @@ public sealed partial class Evaluator : LispishHost
 
     public override SExprBase ToLispish(object? value) => DotNet.ToLispish(value);
 
+    internal override SExprBase EvaluateIn(SExprBase code, object scope) => Eval(code, (Environment)scope);
+
+    internal override object ChildScope(object scope) => new Environment((Environment)scope);
+
+    internal override void BindIn(Symbol name, SExprBase value, object scope)
+    {
+        var environment = (Environment)scope;
+        RequireBindable(name, environment);
+        environment.Define(name.Name, value);
+    }
+
+    internal override SExprBase CallInForm(SExprBase function, SExprBase[] arguments) =>
+        CallForForm(function, arguments);
+
+    internal override void CountFormStep() => CountStep();
+
     // The last added first, as it may rest on what was added before it. All of them are, whichever fail.
     private void DisposeExtensions()
     {

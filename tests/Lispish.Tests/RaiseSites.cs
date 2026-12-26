@@ -24,7 +24,8 @@ public static partial class RaiseSites
     private const int KeyLength = 160;
 
     // The projects whose errors a program's author sees.
-    private static readonly string[] Projects = ["src/Lispish", "src/Lispish.Web", "src/Lispish.Playground"];
+    private static readonly string[] Projects = 
+        ["src/Lispish", "src/Lispish.Abstractions", "src/Lispish.Web", "src/Lispish.Playground"];
 
     private static readonly string[] Raisers = ["raise-error", "check-arg", "check-on-error", "throw"];
 

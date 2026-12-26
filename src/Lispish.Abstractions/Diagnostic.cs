@@ -8,7 +8,7 @@ public sealed record Label(SourcePosition At, string? Text = null)
 }
 
 /// <summary>
-/// What an error has to say, in parts, for <see cref="DiagnosticRenderer"/> to lay out. The exception's Message stays
+/// What an error has to say, in parts, for <c>DiagnosticRenderer</c> to lay out. The exception's Message stays
 /// the one line that code sees.
 /// </summary>
 public sealed record Diagnostic(string Title)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -41,6 +42,22 @@ internal interface ISequenceProtocol
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Values) : SExprBase, ISequence
 {
+    internal override bool MayBeSequence => IsSequence;
+
+    internal override bool TryWriteJson(Utf8JsonWriter writer, JsonSerializerOptions options)
+    {
+        if (IsSequence) return false;
+        writer.WriteStartObject();
+        for (var i = 0; i < Values.Length; i++)
+        {
+            writer.WritePropertyName(Type.Fields[i]);
+            LispJson.WriteValue(writer, Values[i], options);
+        }
+
+        writer.WriteEndObject();
+        return true;
+    }
+
     public bool IsSequence => Type.Protocol.IsSequence(Type);
 
     /// <summary>Reads from the front by calling the type's <c>empty?</c>, <c>first</c> and <c>rest</c> methods.</summary>

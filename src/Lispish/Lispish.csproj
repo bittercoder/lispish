@@ -28,6 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Lispish.Abstractions\Lispish.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="lib\core\*.lsp" LogicalName="Lispish.core.%(Filename)%(Extension)" />
     <EmbeddedResource Include="lib\*.lsp" LogicalName="Lispish.lib.%(Filename)%(Extension)" />
   </ItemGroup>

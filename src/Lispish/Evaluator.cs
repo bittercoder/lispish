@@ -232,7 +232,7 @@ public sealed partial class Evaluator
                     form.Check?.Invoke(context, list);
                     var step = form.Evaluate(context, list);
                     if (step.Scope is null) return Result(step.Expression);
-                    (expr, env) = (step.Expression, step.Scope);
+                    (expr, env) = (step.Expression, Unsafe.As<Environment>(step.Scope));
                     continue;
                 }
 
