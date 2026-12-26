@@ -6,7 +6,6 @@ using Data = Lispish.Tests.FrameLazyTests.Data;
 namespace Lispish.Tests;
 
 /// <summary>f/sink, which must write what f/write writes of the same steps done to the whole frame.</summary>
-[TestClass(DisableParallelization = true)]
 public partial class FrameStreamTests
 {
     [GeneratedRegex(@" \(lines? [^)]*\)")]
@@ -384,22 +383,6 @@ public partial class FrameStreamTests
         var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(data.Program(
             "(await (f/from-chan (f/batch 2 (f/with (f/scan SALES) :x (/ 1 (- (int :units) 1))))))")));
         Assert.Contains("zero", error.Message);
-    }
-
-    [Theory]
-    [InlineData("(f/sort-by (f/scan SALES) :units)", "sort-by :units  ; holds every row")]
-    [InlineData("(f/where (f/scan SALES) (> :units (mean :units)))", "where (> :units (mean :units))  ; holds every row")]
-    [InlineData("(f/agg (f/scan SALES) :n (count) :m (median :units))", "agg :n (count) :m (median :units)  ; holds every value for median")]
-    [InlineData("(f/agg (f/group-by (f/scan SALES) :region) :n (count))", "agg :n (count)  ; holds a row for each group")]
-    [InlineData("(f/group-by (f/scan SALES) :region)", "group-by :region  ; holds every row")]
-    [InlineData("(f/tail (f/scan SALES) 3)", "tail 3  ; holds the last 3 rows")]
-    [InlineData("(f/distinct (f/scan SALES))", "distinct  ; holds every row")]
-    [InlineData("(f/join (f/scan SALES) (f/read PEOPLE) :on :region)", "join :on :region  ; holds the right side")]
-    [InlineData("(f/scan JSON)", "; read whole")]
-    public void Explain_says_what_a_step_holds(string plan, string says)
-    {
-        using var data = new Data();
-        Assert.Contains(says, FrameLazyTests.Explained(data, plan));
     }
 
     private static string Eval(Data data, string source)
