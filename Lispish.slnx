@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Lispish.Benchmarks/Lispish.Benchmarks.csproj" />
+    <Project Path="benchmarks/Lispish.Profile/Lispish.Profile.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Lispish.Tests/Lispish.Tests.csproj" />

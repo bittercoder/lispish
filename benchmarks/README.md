@@ -55,15 +55,15 @@ sessions.
 | `loop-async` | the same with an await each turn | 186 ms | 188 ms | 199 MB | 2% |
 | `collections` | `map`, `filter`, `reduce`, maps over 1,000 items | 25 ms | 29 ms | 35 MB | 8% |
 | `domain` | records, unions and `match`, 10,000 items | 41 ms | 41 ms | 71 MB | 3% |
-| `interop` | 10,000 .NET calls | 16 ms | 16 ms | 24 MB | 3% |
+| `interop` | at least 20,000 .NET calls | 16 ms | 16 ms | 24 MB | 3% |
 | `frames` | 20 reports over a 3,000-row frame | 0.9 ms | 1.0 ms | 2 MB | 3% |
 | `channels` | 10,000 values through an unbuffered channel | 46 ms | 210 ms | 56 MB | 5% |
 | `processes` | 100 processes, 10,000 messages | 77 ms | 290 ms | 141 MB | 31% |
 | `yield` | 10,000 awaits that suspend | 104 ms | 225 ms | 76 MB | 30% |
 
 - A call costs about 300 B: a scope, its array of names, its array of values and the argument array.
-- Async code costs 2.3 to 3.9 times the time and allocation of the same sync code. Only the code with the awaits pays:
-  `fib-await-once` is no slower than `fib`.
+- Async code takes about 2.3 to 3.9 times the time of the same sync code, and allocates 2.1 to 3.1 times as much.
+  Only the code with the awaits pays: `fib-await-once` is no slower than `fib`.
 - Where CPU is well above the time, thread pool threads are spinning. With
   `DOTNET_ThreadPool_UnfairSemaphoreSpinLimit=0`, `channels` used 73 ms of CPU in place of 211, and took 58 ms in place
   of 46.

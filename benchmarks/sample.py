@@ -101,8 +101,9 @@ def main():
     parser.add_argument("--warm", type=float, default=4)
     parser.add_argument("--seconds", type=int, default=5)
     parser.add_argument("--rows", type=int, default=14)
-    parser.add_argument("--stacks", help="also show the commonest stacks of samples whose self or nearest Lispish method has this in it")
-    parser.add_argument("--under-kind", help="also show the commonest callers of samples of this kind, such as JIT")
+    stacked = parser.add_mutually_exclusive_group()
+    stacked.add_argument("--stacks", help="also show the commonest stacks of samples whose self or nearest Lispish method has this in it")
+    stacked.add_argument("--under-kind", help="also show the commonest callers of samples of this kind, such as JIT")
     parser.add_argument("command", nargs="+")
     args = parser.parse_args()
 

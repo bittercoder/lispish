@@ -3,8 +3,8 @@ using BenchmarkDotNet.Attributes;
 using Lispish;
 
 /// <summary>
-/// The programs in benchmarks/programs, each of which defines (main). --program runs one by itself, which is what
-/// benchmarks/README.md profiles and counts.
+/// Times the programs in benchmarks/programs, each of which defines (main). To profile one, or to count its GC pauses,
+/// run it with --program.
 /// </summary>
 [MemoryDiagnoser]
 public class ProgramBenchmarks
@@ -25,7 +25,7 @@ public class ProgramBenchmarks
 
 internal static class Programs
 {
-    // BenchmarkDotNet and a shell start in different folders, so the repository is found from either.
+    // Searched for upwards from the binary, because BenchmarkDotNet and a shell start in different folders.
     public static string Folder { get; } = Find();
 
     private static string Find()
@@ -46,8 +46,8 @@ internal static class Programs
     }
 
     /// <summary>
-    /// Runs a program for some seconds after warming it, and says what one run of it takes. The allocation and the
-    /// collections are of the whole process, so that work on other threads is counted.
+    /// Warms a program up, runs it for the given number of seconds and prints the figures for one run. Allocation and
+    /// collections are counted for the whole process, which includes work on other threads.
     /// </summary>
     public static void Measure(string name, double seconds)
     {

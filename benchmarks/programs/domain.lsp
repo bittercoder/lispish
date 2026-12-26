@@ -1,4 +1,4 @@
-; Records, unions, match and a multimethod, as a program that models a domain has them.
+; A record, a union and match, as used by a program that models a domain.
 (defunion shape
   (circle radius)
   (rect width height)
