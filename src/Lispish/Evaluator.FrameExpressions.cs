@@ -213,7 +213,7 @@ public sealed partial class Evaluator
     private SExprBase CompileLet(List list, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
         const string Shape = "Write it such as (let [total (* :units :price)] (> total 10)).";
-        if (list.Count < 3 || BindingList.Of(list[1]) is not { } bindings || bindings.Count % 2 != 0)
+        if (list.Count < 3 || BindingList.Of(list[1], "let") is not { } bindings || bindings.Count % 2 != 0)
             throw Wrong("let expects (let [name value...] body...)", list.Position, "Bad let", "not a let with names and a body",
                 Shape);
         if (list.Count != 3)

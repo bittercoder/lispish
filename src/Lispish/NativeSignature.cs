@@ -7,18 +7,28 @@ internal static partial class NativeSignature
 {
     private const string AnyWord = "*"; // what follows an option's keyword, which the parts do not name
 
+    // The brackets of a vector, told apart from those around a part that may be left out.
+    private const string OpenVector = "[v", CloseVector = "]v";
+
     public static void RequireAgreement(NativeForm form)
     {
         var expected = new System.Collections.Generic.List<string> { "(", form.Name };
         foreach (var part in form.Parts) Tokens(part, expected);
         expected.Add(")");
         var written = Token().Matches(form.Signature).Select(m => m.Value).ToList();
-        var agrees = written.Count == expected.Count
-            && written.Zip(expected).All(t => t.First == t.Second
-                || t.Second == AnyWord && t.First is not ("(" or ")" or "[" or "]" or "..."));
+        var agrees = written.Count == expected.Count && written.Zip(expected).All(t => Agrees(t.First, t.Second));
         FormFaults.Require(agrees, "the signature does not agree with the parts, which are written {0}",
             Join(expected));
     }
+
+    // An extension built before names were bound in a vector writes such a group as a list, and still loads.
+    private static bool Agrees(string written, string expected) => expected switch
+    {
+        AnyWord => written is not ("(" or ")" or "[" or "]" or "..."),
+        OpenVector => written is "[" or "(",
+        CloseVector => written is "]" or ")",
+        _ => written == expected
+    };
 
     /// <summary>How one part is written in a signature.</summary>
     public static string Render(FormPart part)
@@ -35,11 +45,11 @@ internal static partial class NativeSignature
         else if (part.Parts is not { } inside) into.Add(part.Name);
         else
         {
-            into.Add(part.Bracketed ? "[" : "(");
+            into.Add(part.IsVector ? OpenVector : "(");
             if (part.Placement == PartPlacement.Clause) into.Add(part.Name);
             foreach (var one in inside) Tokens(one, into);
             if (part.StartsAgain) into.Add("...");
-            into.Add(part.Bracketed ? "]" : ")");
+            into.Add(part.IsVector ? CloseVector : ")");
         }
 
         if (part.Repeats) into.Add("...");
@@ -47,7 +57,7 @@ internal static partial class NativeSignature
     }
 
     private static string Join(System.Collections.Generic.List<string> tokens) =>
-        string.Join(' ', tokens.Select(t => t == AnyWord ? "value" : t))
+        string.Join(' ', tokens.Select(t => t switch { AnyWord => "value", OpenVector => "[", CloseVector => "]", _ => t }))
             .Replace("( ", "(").Replace(" )", ")").Replace("[ ", "[").Replace(" ]", "]").Replace(" ...", "...");
 
     [GeneratedRegex(@"\.\.\.|[()\[\]]|(?:(?!\.\.\.)[^\s()\[\]])+")]

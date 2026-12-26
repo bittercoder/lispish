@@ -78,6 +78,44 @@ internal static class FixEdits
     }
 
     /// <summary>
+    /// A fix that makes (define (name parameter...) body...), at the position of the form, into
+    /// (head name [parameter...] body...). Null if that is not what is written there.
+    /// </summary>
+    public static Fix? Signature(List form, string head, List signature, string title)
+    {
+        if (SourceStore.TextFrom(form.Position) is not var (source, start) || !SourceReading.TakesFixes(source, start)
+            || Parser.EndOfExpression(source, start) is not { } end)
+            return null;
+
+        var text = source.Text[start..end];
+        var reader = SourceReading.At(source, start);
+        if (Read(text, reader) is not List read || read.ToSyntax() != form.ToSyntax()) return null;
+        var written = (List)read.Rest.First;
+        if (Where(reader, text, read.First) is not var (headAt, headEnd)
+            || Where(reader, text, written) is not var (open, close)
+            || Where(reader, text, written.First) is not var (_, nameEnd))
+            return null;
+
+        var changes = new System.Collections.Generic.List<(int At, int Length, string Text)>
+        {
+            (headAt, headEnd - headAt, head), (open, 1, "")
+        };
+        if (written.Rest.IsEmpty) changes.Add((nameEnd, close - nameEnd, " []"));
+        else if (Where(reader, text, written.Rest.First) is var (parameters, _))
+            changes.AddRange([(parameters, 0, "["), (close - 1, 1, "]")]);
+
+        var wanted = new List([
+            new Symbol(head), signature.First, VectorValue.Of(signature.Rest.ToArray()), .. form.Rest.Rest
+        ]);
+        return Read(Made(text, changes), reader)?.ToSyntax() != wanted.ToSyntax()
+            ? null
+            : new Fix(
+                title,
+                [.. changes.Select(c => new Edit(PositionOf(form.Position, source.Text, start + c.At), c.Length, c.Text))],
+                Confidence.Certain);
+    }
+
+    /// <summary>
     /// A fix that gives a call of a function an option, or another value for one that it has. Null if the call is not
     /// written as one of that function, as through apply.
     /// </summary>

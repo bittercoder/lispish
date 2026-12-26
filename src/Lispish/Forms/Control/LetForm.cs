@@ -74,7 +74,7 @@ internal sealed class LetForm() : WaitingForm("let")
         return Bodies.Start(form.Rest.Rest, env, ref progress);
     }
 
-    private static List Bindings(List form, Environment env) => form.Count >= 2 && BindingList.Of(form[1]) is { } bindings
+    private static List Bindings(List form, Environment env) => form.Count >= 2 && BindingList.Of(form[1], "let") is { } bindings
         ? bindings
         : throw Evaluator.BadForm("let expects (let [name value...] body...)", form, env,
             form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a vector of names and values" : null);

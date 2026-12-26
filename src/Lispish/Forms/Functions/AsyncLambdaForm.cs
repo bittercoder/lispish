@@ -9,6 +9,7 @@ internal sealed class AsyncLambdaForm() : KernelForm("async-lambda")
 {
     protected override Evaluator.SpecialForm Describe() => new("(async-lambda [parameter...] body...)", "Makes a function that can await, and gives a task when called.")
     {
+        Check = static (_, form) => OldForms.RefuseHead(form),
         CheckStatically = static (context, form) => Lambdas.Make(form, context.WrittenIn),
         Example = "(async-lambda [ms] (delay-async ms))",
         WrittenParts = ["parameter", "parameters", "body"],

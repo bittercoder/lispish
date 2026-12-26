@@ -38,7 +38,45 @@ internal static class ParseDiagnostics
                     : "Block comments nest, so each #| needs a |# of its own.",
                 Fixes = FirstThatReads(source, ClosingComment(text))
             },
+            "#(...) is written [...]" => HashParenthesis(plain, source, offset),
+            var detail when detail.StartsWith("#\\", StringComparison.Ordinal) => HashCharacter(plain, source, offset),
             var detail => BadLiteral(plain, source, offset, detail)
+        };
+    }
+
+    // The fixes are made though the text may not read yet, as there may be more of these further on.
+    private static Diagnostic HashParenthesis(Diagnostic plain, SourceText source, int offset)
+    {
+        var at = plain.Primary!.At;
+        var end = Readers.CommonLisp.EndOfExpression(source.Text, offset);
+        return plain with
+        {
+            Title = "Old vector",
+            Primary = new Label(at, "a vector is written in square brackets") { Length = 2 },
+            Hint = end is null ? "Write [...], with square brackets." : "Write it as:",
+            Fixes = end is not { } past
+                ? []
+                :
+                [
+                    new Fix("Write it as [...]",
+                        [
+                            new Edit(at, 2, "["),
+                            new Edit(PositionOf(source.Text, past - 1), 1, "]")
+                        ], Confidence.Certain)
+                ]
+        };
+    }
+
+    private static Diagnostic HashCharacter(Diagnostic plain, SourceText source, int offset)
+    {
+        var at = plain.Primary!.At;
+        var written = plain.Primary.Text![..plain.Primary.Text!.IndexOf(" is written", StringComparison.Ordinal)];
+        return plain with
+        {
+            Title = "Old character",
+            Primary = new Label(at, $"this is written {written[1..]}") { Length = written.Length },
+            Hint = "Write it as:",
+            Fixes = [new Fix($"Write {written[1..]}", [new Edit(at, 1, "")], Confidence.Certain)]
         };
     }
 

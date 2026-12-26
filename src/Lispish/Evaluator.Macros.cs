@@ -217,6 +217,7 @@ public sealed partial class Evaluator
     private SExprBase Expand(MacroValue macro, List call, Environment env)
     {
         macro.Deprecated.Value?.Invoke(call.Position);
+        if (IsReplacedMacro(macro)) OldForms.RefuseHead(call);
         var generation = Generation;
         var forAsync = _expandForAsync;
         if (PerEvaluator<List, Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro

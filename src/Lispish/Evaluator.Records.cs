@@ -7,7 +7,7 @@ public sealed partial class Evaluator
 {
     internal static (Symbol Name, ImmutableArray<string> Fields) ReadDefrecord(List form, Environment env)
     {
-        if (form.Count != 3 || BindingList.Of(form[2]) is not { } fieldList)
+        if (form.Count != 3 || BindingList.Of(form[2], "defrecord") is not { } fieldList)
             throw BadForm("defrecord expects (defrecord name [field...])", form, env,
                 form.Count == 3 ? form[2] : null, form.Count == 3 ? "this is not a vector of fields" : null);
         if (form[1] is not Symbol { Package: null } name)

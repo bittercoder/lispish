@@ -47,7 +47,7 @@ public sealed partial class Evaluator
     {
         if (signature is not List { Count: 2 or 3 } pair
             || pair.Count == 3 && pair[2] is not StringValue
-            || pair[0] is not Symbol { Package: null } function || BindingList.Of(pair[1]) is not { } parameters)
+            || pair[0] is not Symbol { Package: null } function || BindingList.Of(pair[1], "defprotocol") is not { } parameters)
             throw Misshapen($"defprotocol: expected (function [parameter...]), got {signature.ToSyntax()}",
                 signature, "this is not a function of the protocol",
                 "Write each function as its name and its parameters, as in (show [x]).");
@@ -124,7 +124,7 @@ public sealed partial class Evaluator
         foreach (var clause in form.Rest.Rest.Rest)
         {
             if (clause is not List { Count: >= 3 } method
-                || method[0] is not Symbol { Package: null } name || BindingList.Of(method[1]) is not { } parameters)
+                || method[0] is not Symbol { Package: null } name || BindingList.Of(method[1], "extend") is not { } parameters)
                 throw Misshapen($"extend: expected (function [parameter...] body...), got {clause.ToSyntax()}",
                     clause, "this does not implement a function",
                     "Write each one as its name, its parameters and a body, as in (show [x] x).");

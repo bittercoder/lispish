@@ -22,7 +22,7 @@ public sealed partial class Evaluator
         private EvalException Unknown(SExprBase member) => what == "reify" && member is Symbol type
             ? BareInterface(type)
             : what == "definterface" && member is List { Count: >= 4, First: Symbol { Name: "method" } } method
-                && method[1] is Symbol name && BindingList.Of(method[2]) is { } parameters && method[3] is Symbol
+                && method[1] is Symbol name && BindingList.Items(method[2]) is { } parameters && method[3] is Symbol
                 ? MethodInInterface(method, name, parameters)
                 : Fail($"unknown member {member.ToSyntax()}", member);
 
@@ -117,7 +117,7 @@ public sealed partial class Evaluator
                         ReadField(field);
                         break;
                     case List { Count: >= 4, First: Symbol { Name: "method" } } method
-                        when method[1] is Symbol { Package: null } name && BindingList.Of(method[2]) is { } parameters
+                        when method[1] is Symbol { Package: null } name && BindingList.Of(method[2], what) is { } parameters
                             && method[3] is Symbol returns:
                         ClaimMethod(name);
                         _spec.Methods.Add(ReadMethod(name.Name, name, parameters, returns,
@@ -127,7 +127,7 @@ public sealed partial class Evaluator
                         ReadStatic((List)member);
                         break;
                     case List { Count: >= 3, First: Symbol { Name: "constructor" } } constructor
-                        when what != "reify" && BindingList.Of(constructor[1]) is { } parameters:
+                        when what != "reify" && BindingList.Of(constructor[1], what) is { } parameters:
                         ReadConstructor(constructor, parameters);
                         break;
                     default:
@@ -162,7 +162,7 @@ public sealed partial class Evaluator
                         ReadStatic((List)member);
                         break;
                     case List { Count: >= 3, First: Symbol { Package: null } head } method
-                        when BindingList.Of(method[1]) is { } parameters && method[2] is Symbol returns:
+                        when BindingList.Of(method[1], what) is { } parameters && method[2] is Symbol returns:
                         ReadSignature(head, parameters, returns, method.Rest.Rest.Rest);
                         break;
                     default:
@@ -225,13 +225,13 @@ public sealed partial class Evaluator
                         ReadEvent(declared, type, inInterface: false);
                         break;
                     case List { Count: >= 4, First: Symbol { Name: "method" } } method
-                        when method[1] is Symbol { Package: null } name && BindingList.Of(method[2]) is { } parameters
+                        when method[1] is Symbol { Package: null } name && BindingList.Of(method[2], what) is { } parameters
                             && method[3] is Symbol returns:
                         _spec.Methods.Add(ReadMethod(name.Name, name, parameters, returns,
                             method.Rest.Rest.Rest.Rest, instance: true, typed: true) with { Clause = type });
                         break;
                     case List { Count: >= 2, First: Symbol { Package: null } head } method
-                        when BindingList.Of(method[1]) is { } parameters:
+                        when BindingList.Of(method[1], what) is { } parameters:
                         var (bare, _) = SplitTypeParameters(head);
                         _spec.Methods.Add(ReadMethod(bare, head, parameters, null, method.Rest.Rest,
                             instance: true, typed: false) with { Clause = type });
@@ -260,7 +260,7 @@ public sealed partial class Evaluator
 
         private void ReadStatic(List member)
         {
-            if (member[1] is not Symbol { Package: null } name || BindingList.Of(member[2]) is not { } parameters
+            if (member[1] is not Symbol { Package: null } name || BindingList.Of(member[2], what) is not { } parameters
                 || member[3] is not Symbol returns || what == "reify")
                 throw Unknown(member);
 
@@ -412,7 +412,7 @@ public sealed partial class Evaluator
                         made.Add(Accessor(kind.Name, null, [], List.Empty, kind));
                         break;
                     case List { Count: >= 2, First: Symbol { Name: "get" or "set" or "init" } kind } written
-                        when BindingList.Of(written[1]) is { } parameters:
+                        when BindingList.Of(written[1], what) is { } parameters:
                     {
                         var (self, read) = ReadParameters(kind, parameters, instance: true, typed: false);
                         var value = kind.Name == "get" ? null : read.LastOrDefault()
@@ -468,7 +468,7 @@ public sealed partial class Evaluator
             foreach (var accessor in accessors)
             {
                 if (accessor is not List { Count: >= 3, First: Symbol { Name: "add" or "remove" } kind } written
-                    || BindingList.Of(written[1]) is not { } parameters || inInterface)
+                    || BindingList.Of(written[1], what) is not { } parameters || inInterface)
                     throw Unknown(accessor);
 
                 var (self, read) = ReadParameters(kind, parameters, instance: true, typed: false);

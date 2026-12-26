@@ -33,6 +33,9 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             Symbol { Home: null } symbol when symbol.Name != "&" =>
                 symbol.WithHome(_home) with { Position = Placed(symbol.Position) },
             List { IsEmpty: false } list => FillList(list, depth),
+            // () as the template has it is written where the call is, as a list with items is.
+            List { Position.HasLocation: true } empty when Evaluator.ExpandingAt is not null =>
+                empty with { Position = Placed(empty.Position) },
             VectorValue vector => FillVector(vector, depth),
             SetValue set => FillSet(set, depth),
             MapValue map => FillMap(map, depth),
@@ -71,6 +74,9 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             }
 
             var built = Build(items, Placed(list.Position));
+            // A list that ,@ left empty is still one that the template wrote.
+            if (built.IsEmpty && Evaluator.ExpandingAt is not null)
+                return new List { Position = Placed(list.Position) };
             // Whether what follows the head is the template's own, and not what it unquotes.
             var literal = list.Count > 1 && (list[1] is not List { IsEmpty: false } part || Marker(part) is null);
             if (depth != 1 || evaluator.ResolvePath(built, list.Position, literal, env) is var resolved && ReferenceEquals(resolved, built))

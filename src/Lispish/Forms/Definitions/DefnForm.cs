@@ -44,7 +44,7 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
 
         var at = DefnLayout.ParametersAt(form);
         var written = form[at];
-        if (BindingList.Of(written) is not { } parameters) throw Wrong(written, "this is not a vector of parameters");
+        if (BindingList.Of(written, Name) is not { } parameters) throw Wrong(written, "this is not a vector of parameters");
         var body = form.Rest.Rest.Rest;
         if (at == 3) body = body.Rest;
         if (body.IsEmpty) throw NoBody(name.Name, written, form.Position);

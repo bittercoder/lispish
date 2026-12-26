@@ -165,12 +165,16 @@ public sealed record FormPart
     // For a group whose names are bound in what follows it, as the bindings of let are.
     internal bool PassesOnBinds { get; init; }
 
-    // Whether a macro's shape wrote the group as a vector, so that it is shown as one.
-    internal bool Bracketed { get; init; }
+    // Whether a macro's shape wrote the group as a vector or as a list; null for any other part.
+    internal bool? ShapedAsVector { get; init; }
+
+    private bool BindsNames => PassesOnBinds || Special == PartSpecial.NameList || Role == PartRole.Binds && Parts is not null;
 
     // Whether it may be written as a vector: it binds names, or a macro's shape wrote it as one.
-    internal bool IsBindingList =>
-        Bracketed || PassesOnBinds || Special == PartSpecial.NameList || Role == PartRole.Binds && Parts is not null;
+    internal bool IsBindingList => ShapedAsVector == true || BindsNames;
+
+    // Whether it has to be. A list is left where a shape wrote one, as for a clause that binds a name.
+    internal bool IsVector => ShapedAsVector ?? BindsNames;
 
     // For the name in (let (name value) ...), which the value does not see, unless it is a function.
     internal bool BoundAfterNext { get; init; }

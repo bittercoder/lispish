@@ -47,7 +47,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
 
     // A pattern's vectors become lists, as that is what takes an argument apart.
     internal static List? Parameters(SExprBase written) =>
-        BindingList.Of(written) is { } list ? (List)BindingList.Deep(list) : null;
+        BindingList.Of(written, "defmacro") is { } list ? (List)BindingList.DeepOf(list, "defmacro") : null;
 
     private static void CheckPattern(List pattern, HashSet<string> names, Environment env)
     {

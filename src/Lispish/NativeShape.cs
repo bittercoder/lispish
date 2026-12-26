@@ -113,11 +113,11 @@ internal sealed class NativeShape(
     }
 
     private List AsList(List written, SExprBase item, FormPart part) =>
-        BindingList.BoundGroup(part, item)
+        BindingList.BoundGroup(part, item, name)
         ?? throw Wrong(written, item, "Wrong part", $"{part.Name} is a {Kind(part)}, not {item.ToSyntax()}",
             $"this is not a {Kind(part)}, as {Written(part)} is");
 
-    private static string Kind(FormPart part) => part.Bracketed ? "vector" : "list";
+    private static string Kind(FormPart part) => part.IsVector ? "vector" : "list";
 
     private NativeNode Node(List written, SExprBase item, FormPart part, NativeWriting writing)
     {
@@ -164,7 +164,7 @@ internal sealed class NativeShape(
         {
             if (bound.Name is not ['&', ..]) Evaluator.RequireBindable(bound, writing.Scope);
         }
-        else if (BindingList.Of(item) is { } list)
+        else if (BindingList.Of(item, name) is { } list)
             foreach (var each in list) Names(list, each, writing);
         else
             throw Wrong(written, item, "Wrong part", $"expected a name to bind, got {item.ToSyntax()}",

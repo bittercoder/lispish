@@ -230,7 +230,7 @@ internal static class MacroShape
     private static FormPart Group(IEnumerable<SExprBase> items, List at, List declaration, bool bracketed = false)
     {
         var inside = Parts(items, declaration);
-        var group = FormPart.Group("list", [.. inside]) with { Bracketed = bracketed };
+        var group = FormPart.Group("list", [.. inside]) with { ShapedAsVector = bracketed };
         return Named(group);
     }
 

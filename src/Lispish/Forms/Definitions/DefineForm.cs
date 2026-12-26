@@ -11,6 +11,7 @@ internal sealed class DefineForm() : WaitingForm("define")
 {
     protected override Evaluator.SpecialForm Describe() => new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc.")
     {
+        Check = static (_, form) => OldForms.RefuseHead(form),
         CheckStatically = static (context, form) => Check(form, context.WrittenIn),
         Example = "(define total 0) or (define (add a b) (+ a b))",
         WrittenParts = ["name", "expr", "parameter", "body"],

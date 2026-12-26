@@ -309,8 +309,10 @@ public static partial class Parser
                 case '\'' or '`' or ',': return ReadQuoted();
                 case '~' or '@' when reader.Dialect == Dialect.Lispish: return ReadQuoted();
                 case '\\': return ReadCharacter(prefix: 1);
-                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter(prefix: 2);
-                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\':
+                    return reader.Dialect == Dialect.CommonLisp ? ReadCharacter(prefix: 2) : throw HashCharacter();
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(':
+                    return reader.Dialect == Dialect.CommonLisp ? ReadVector() : throw HashParenthesis();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
                     return ReadComplex();
                 // #'f is f: Lispish is a Lisp-1, so a function is named by its symbol, as it is in Common Lisp's #'.
@@ -321,7 +323,19 @@ public static partial class Parser
             }
         }
 
-        // #(1 2 3) is a literal vector: its items are not evaluated.
+        private readonly ParseException HashCharacter()
+        {
+            var end = _pos + 2;
+            if (end < _text.Length) end++;
+            while (end < _text.Length && !IsDelimiter(_text[end])) end++;
+            var written = _text[_pos..end];
+            return new ParseException($"{written} is written {written[1..]}", _line, _column);
+        }
+
+        private readonly ParseException HashParenthesis() =>
+            new("#(...) is written [...]", _line, _column);
+
+        // #(1 2 3) is the Common Lisp way to write [1 2 3].
         private SExprBase ReadVector()
         {
             var (line, column) = (_line, _column);

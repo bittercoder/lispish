@@ -6,7 +6,7 @@ public sealed partial class Evaluator
 {
     internal static (Symbol Name, List Parameters) ReadDefgeneric(List form, Environment env)
     {
-        if (form.Count is not (3 or 4) || BindingList.Of(form[2]) is not { } parameters || form.Count == 4 && form[3] is not StringValue)
+        if (form.Count is not (3 or 4) || BindingList.Of(form[2], "defgeneric") is not { } parameters || form.Count == 4 && form[3] is not StringValue)
             throw Misshapen("defgeneric expects (defgeneric name [parameter...] [\"doc\"])", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
@@ -28,7 +28,7 @@ public sealed partial class Evaluator
 
     internal static (Symbol Name, List Parameters) ReadDefmethod(List form)
     {
-        if (form.Count < 4 || BindingList.Of(form[2]) is not { } parameters)
+        if (form.Count < 4 || BindingList.Of(form[2], "defmethod") is not { } parameters)
             throw Misshapen("defmethod expects (defmethod name [parameter...] body...)", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
