@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
+
+`lispish` starts faster and programs allocate less. Programs behave as they did on 0.5.0, and there is nothing to
+change in your projects.
 
 ### Changed
 
