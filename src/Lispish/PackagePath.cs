@@ -1,34 +1,36 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Lispish;
 
 /// <summary>
-/// The names of the files that are inside packages, such as <c>package:Acme.Strings/1.0.0/acme/strings.lsp</c>. There is
-/// no such file on disk: errors show the name, and require and load read the text that was kept under it.
+/// The names of the files that are inside packages, such as <c>package:Acme.Strings/1.0.0/acme/strings.lsp</c>. Errors
+/// show the name, and require and load read the text from the <see cref="PackageLibrary"/>. A copy is written to disk
+/// only where an editor is to open one.
 /// </summary>
 internal static class PackagePath
 {
     public const string Scheme = "package:";
 
-    private static readonly ConcurrentDictionary<string, string> Texts = new(StringComparer.Ordinal);
+    // Where each package has been copied to, under each cache.
+    private static readonly ConcurrentDictionary<(string Sources, PackageLibrary Library), string> Copies = new();
 
     public static bool Is(string? path) => path is not null && path.StartsWith(Scheme, StringComparison.Ordinal);
 
     public static string Of(string id, string version, string file) => $"{Scheme}{id}/{version}/{file}";
 
-    public static void Keep(string path, string text) => Texts[path] = text;
-
-    public static string? Read(string path) => Texts.GetValueOrDefault(path);
-
-    /// <summary>The paths of the files of a package that have been kept.</summary>
-    public static IEnumerable<string> FilesOf(string id, string version) =>
-        Texts.Keys.Where(path => path.StartsWith(Of(id, version, ""), StringComparison.Ordinal));
+    public static string? Read(string path)
+    {
+        var (id, version, file) = Split(path);
+        return PackageLibrary.Find(id, version)?.Files.GetValueOrDefault(file);
+    }
 
     /// <summary>The id, version and file of a package's path.</summary>
     public static (string Id, string Version, string File) Split(string path)
     {
         var parts = path[Scheme.Length..].Split('/', 3);
-        return (parts[0], parts[1], parts.Length > 2 ? parts[2] : "");
+        return (parts[0], parts.Length > 1 ? parts[1] : "", parts.Length > 2 ? parts[2] : "");
     }
 
     /// <summary>
@@ -49,4 +51,43 @@ internal static class PackagePath
 
         return Of(id, version, string.Join('/', parts));
     }
+
+    private static string Sources => System.IO.Path.Combine(Packages.Cache(), "sources");
+
+    /// <summary>
+    /// The file of a package as a file on disk, for an editor to open. The whole package is written, so that what one
+    /// file requires is beside it, into a folder named by all that is in it.
+    /// </summary>
+    public static string Materialize(string path)
+    {
+        var (id, version, file) = Split(path);
+        var library = PackageLibrary.Find(id, version)!;
+        var folder = Copies.GetOrAdd((Sources, library), static key => System.IO.Path.Combine(
+            key.Sources, Hash(key.Library), key.Library.Id, key.Library.Version));
+        var written = System.IO.Path.GetFullPath(file, folder);
+        if (File.Exists(written)) return written;
+
+        foreach (var (name, text) in library.Files)
+        {
+            var target = System.IO.Path.GetFullPath(name, folder);
+            if (File.Exists(target)) continue;
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
+            File.WriteAllText(target, text);
+        }
+
+        return written;
+    }
+
+    /// <summary>The package's path that a file on disk is a copy of, or null if it is not a copy.</summary>
+    public static string? OfCopy(string file)
+    {
+        var sources = Sources + System.IO.Path.DirectorySeparatorChar;
+        if (!file.StartsWith(sources, StringComparison.OrdinalIgnoreCase)) return null;
+        // A folder named by what is in it, the id, the version, and then the file.
+        var parts = file[sources.Length..].Split(System.IO.Path.DirectorySeparatorChar, 4);
+        return parts.Length == 4 ? Of(parts[1], parts[2], parts[3].Replace('\\', '/')) : null;
+    }
+
+    private static string Hash(PackageLibrary library) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+        string.Concat(library.Files.Select(f => $"{f.Key}\n{f.Value.Length}\n{f.Value}")))))[..16];
 }

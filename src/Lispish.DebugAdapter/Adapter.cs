@@ -341,13 +341,8 @@ internal sealed partial class Adapter(JsonRpc rpc)
     {
         if (id is null) return null;
         // A file in a package is written to disk, where the editor opens it and sets breakpoints in it.
-        if (PackagePath.Is(id) && !_pathOf.ContainsKey(id))
-        {
-            var written = ProjectLibraries.Materialize(id);
-            _pathOf[id] = written;
-            _idOf[written] = id;
-        }
-        if (PackagePath.Is(id)) return new JsonObject { ["name"] = Path.GetFileName(id), ["path"] = _pathOf[id] };
+        if (PackagePath.Is(id))
+            return new JsonObject { ["name"] = Path.GetFileName(id), ["path"] = PackagePath.Materialize(id) };
         if (!EmbeddedSources.IsEmbedded(id))
             return new JsonObject { ["name"] = Path.GetFileName(id), ["path"] = id };
         var name = Path.GetFileName(id);
@@ -375,7 +370,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
         var path = source["path"]?.GetValue<string>();
         if (path is null || EmbeddedSources.IsEmbedded(path)) return path;
         var full = Path.GetFullPath(path);
-        return _idOf.GetValueOrDefault(full, full);
+        return _idOf.GetValueOrDefault(full) ?? PackagePath.OfCopy(full) ?? full;
     }
 
     private JsonObject SetBreakpoints(JsonObject a)

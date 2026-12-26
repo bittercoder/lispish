@@ -1,1 +1,1 @@
-ReservedNameExtension
+ReservedFunctionExtension

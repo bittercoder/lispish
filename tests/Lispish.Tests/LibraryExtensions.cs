@@ -10,13 +10,19 @@ public sealed class GreetingExtension : ILispishExtension
         "acme-greet", args => new StringValue($"hello {((StringValue)args[0]).Value}"), "name", "Greets.");
 }
 
-public sealed class ReservedNameExtension : ILispishExtension
+public sealed class ReservedFunctionExtension : ILispishExtension
 {
-    public string Name => "lispish.mine";
+    public string Name => "acme.taking";
 
-    public void Register(LispishRegistrar lispish)
-    {
-    }
+    public void Register(LispishRegistrar lispish) =>
+        lispish.Function("lispish.mine", _ => NilValue.Instance, "", "Takes a name.");
+}
+
+public sealed class ReservedSourceExtension : ILispishExtension
+{
+    public string Name => "acme.writing";
+
+    public void Register(LispishRegistrar lispish) => lispish.Source("taking.lsp", "(define lispish.mine 1)");
 }
 
 public sealed class FailingExtension : ILispishExtension

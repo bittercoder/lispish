@@ -9,7 +9,7 @@
   `lispish-web`, `check`, `test`, `publish`, the debugger and the language server see the modules. See
   [Libraries in packages](https://bittercoder.github.io/lispish/libraries.html).
 - A library can carry a C# extension, named with `[assembly: LispishExtension(typeof(...))]` from
-  `lispish.abstractions`.
+  `lispish.abstractions`. The attribute can list the names that the extension adds, for editors.
 
 ## 0.4.0
 

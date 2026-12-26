@@ -15,7 +15,10 @@ public sealed partial class Evaluator : LispishHost
     /// <exception cref="InvalidOperationException">
     /// There is an extension of the name already, or something it adds cannot be added.
     /// </exception>
-    public T Use<T>(T extension) where T : ILispishExtension
+    public T Use<T>(T extension) where T : ILispishExtension => Use(extension, package: null);
+
+    // A package's extension may not define what is reserved for Lispish.
+    private T Use<T>(T extension, PackageLibrary? package) where T : ILispishExtension
     {
         ArgumentNullException.ThrowIfNull(extension);
         ThrowIfDisposed();
@@ -32,7 +35,7 @@ public sealed partial class Evaluator : LispishHost
             _extensions.Add(extension);
         }
 
-        var registrar = new Registrar(this, name);
+        var registrar = new Registrar(this, name, package);
         try
         {
             extension.Register(registrar);
@@ -114,7 +117,8 @@ public sealed partial class Evaluator : LispishHost
             : DotNet.TryFindType(name, out var named) && !(DotNet.TryFindType(full, out var given) && given == named))
     };
 
-    private sealed class Registrar(Evaluator evaluator, string extension) : LispishRegistrar
+    // package is the one that the extension is from, or null for one that a host gave.
+    private sealed class Registrar(Evaluator evaluator, string extension, PackageLibrary? package) : LispishRegistrar
     {
         private bool _closed;
 
@@ -132,6 +136,7 @@ public sealed partial class Evaluator : LispishHost
         {
             Open();
             ArgumentNullException.ThrowIfNull(form);
+            RequireUnreserved(form.Name);
             var native = form as NativeForm;
             FormFaults.Require(native is not null, Prefix("{0} is one of the language's forms already"), form.Name);
             try
@@ -153,6 +158,7 @@ public sealed partial class Evaluator : LispishHost
             ArgumentException.ThrowIfNullOrWhiteSpace(doc);
             FormFaults.Require(NativeForms.IsName(name),
                 Prefix("{0} cannot be the name of a function, as it is not read as a plain name"), name);
+            RequireUnreserved(name);
             FormFaults.Require(!evaluator._forms.Contains(name),
                 Prefix("there is a form named {0} already, so give the function another name"), name);
             FormFaults.Require(!evaluator._core.TryLookup(name, out _),
@@ -205,6 +211,12 @@ public sealed partial class Evaluator : LispishHost
             var core = evaluator._core;
             core.MayDefine = (name, taking, meaning) =>
             {
+                if (package is not null && Libraries.IsReserved(name))
+                {
+                    refused ??= Reserved(name);
+                    return false;
+                }
+
                 if (taking == Taking.Change)
                 {
                     if (added.Contains((name, Taking.Value))) return true;
@@ -254,6 +266,11 @@ public sealed partial class Evaluator : LispishHost
                 if (taking == Taking.Value && core.TryLookup(name, out var value) && value is MacroValue { Shape: { } shape })
                     evaluator._forms = evaluator._forms.Declaring(name, shape);
         }
+
+        private void RequireUnreserved(string name) =>
+            FormFaults.Require(package is null || !Libraries.IsReserved(name), Prefix("{0}"), Reserved(name));
+
+        private static string Reserved(string name) => $"{name} starts lispish., which is reserved for Lispish";
 
         private string Prefix(string message) => $"the extension {extension}: {message}";
 

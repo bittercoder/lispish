@@ -383,7 +383,7 @@ public sealed partial class Evaluator
         string path, ModuleHeader? header, IEnumerable<SExprBase> expressions, int file)
     {
         var (id, _, within) = PackagePath.Split(path);
-        var named = within[..^".lsp".Length].Replace('/', '.');
+        var named = ModuleNames.OfFile(within);
         if (header?.Name == named) return;
         var start = header is null ? new SourcePosition(1, 1).In(file) : header.At;
         var reason = header is null

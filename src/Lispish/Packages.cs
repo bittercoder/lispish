@@ -163,15 +163,18 @@ internal static class Packages
     /// </summary>
     /// <param name="main">The <see cref="MainAssembly"/> of the folder.</param>
     public static IReadOnlyDictionary<string, PackageLibrary> ReadRestored(string main) =>
-        LibrariesIn(main, PackagesIn(Path.ChangeExtension(main, ".deps.json")))
+        LibrariesIn(main, PackagesIn(Path.ChangeExtension(main, ".deps.json")), _ => null)
             .ToDictionary(l => l.Id, StringComparer.OrdinalIgnoreCase);
 
+    // Those that have been read already are not read again.
     private static IEnumerable<PackageLibrary> LibrariesIn(
-        string main, (string Id, string Version, bool, string[] DependsOn, string[] Assemblies)[] resolved) =>
+        string main, Resolved[] resolved, Func<string, PackageLibrary?> read) =>
         resolved
             .Where(p => !p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))
-            .Select(p => PackageLibrary.Read(p.Id, p.Version, p.DependsOn,
-                p.Assemblies.Select(file => Path.Combine(Path.GetDirectoryName(main)!, file))));
+            .Select(p => read(p.Id) is { } had && had.Version == p.Version
+                ? had
+                : PackageLibrary.Read(p.Id, p.Version, p.DependsOn,
+                    p.Assemblies.Select(file => Path.Combine(Path.GetDirectoryName(main)!, file))));
 
     // Builds what is added along with what is loaded, at the versions that are loaded, so that those are chosen again.
     private static string BuildAgainstLoaded(
@@ -490,7 +493,7 @@ internal static class Packages
         }
 
         // Read before anything is loaded too, so that a package that may not be used changes nothing.
-        var libraries = LibrariesIn(main, resolved).ToArray();
+        var libraries = LibrariesIn(main, resolved, Given.GetValueOrDefault).ToArray();
 
         var current = AppDomain.CurrentDomain.GetAssemblies()
             .Select(a => a.GetName().Name!)
@@ -524,25 +527,28 @@ internal static class Packages
     }
 
     // A package built against a later release would otherwise fail where it first used what that release added.
-    private static void RefuseLaterAbstractions(
-        (string Id, string Version, bool, string[] DependsOn, string[] Assemblies)[] resolved)
+    private static void RefuseLaterAbstractions(Resolved[] resolved)
     {
         var needed = resolved
-            .FirstOrDefault(p => p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase)).Version;
+            .FirstOrDefault(p => p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))?.Version;
         if (needed is null || PackageVersions.Compare(needed, LispishVersion.Current) <= 0) return;
 
         var by = resolved.FirstOrDefault(p => p.DependsOn.Contains(Abstractions, StringComparer.OrdinalIgnoreCase));
-        var who = by.Id is null ? "the program" : $"{by.Id} {by.Version}";
+        var who = by is null ? "the program" : $"{by.Id} {by.Version}";
         throw new PackageException(
             $"{who} needs {Abstractions} {needed}, and this is Lispish {LispishVersion.Current}")
         {
-            Hint = $"Run it with Lispish {needed} or later, or ask for an older version of {by.Id ?? Abstractions}."
+            Hint = $"Run it with Lispish {needed} or later, or ask for an older version of {by?.Id ?? Abstractions}."
         };
     }
 
-    // Every package that was chosen, and whether it has an assembly or a native library to load.
-    private static (string Id, string Version, bool HasAssets, string[] DependsOn, string[] Assemblies)[] PackagesIn(
-        string deps)
+    /// <summary>A package that a restore chose.</summary>
+    /// <param name="HasAssets">Whether it has an assembly or a native library to load.</param>
+    /// <param name="Assemblies">The file names of its assemblies.</param>
+    private sealed record Resolved(string Id, string Version, bool HasAssets, string[] DependsOn, string[] Assemblies);
+
+    // Every package that was chosen.
+    private static Resolved[] PackagesIn(string deps)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(deps));
         return document.RootElement.GetProperty("targets").EnumerateObject()
@@ -559,8 +565,8 @@ internal static class Packages
                     ? runtime.EnumerateObject().Select(file => Path.GetFileName(file.Name)).ToArray()
                     : []))
             .Where(library => library.Name[0] != "Packages") // the project that was built
-            .Select(library =>
-                (library.Name[0], library.Name[1], library.HasAssets, library.DependsOn, library.Assemblies))
+            .Select(library => new Resolved(
+                library.Name[0], library.Name[1], library.HasAssets, library.DependsOn, library.Assemblies))
             .ToArray();
     }
 }

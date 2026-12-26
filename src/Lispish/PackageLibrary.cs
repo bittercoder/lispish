@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -11,12 +12,20 @@ namespace Lispish;
 /// that reading it runs none of their code.
 /// </summary>
 /// <param name="Files">The text of each file, by its path under <c>lispish/</c>.</param>
-/// <param name="Extensions">The assembly-qualified name of each extension's class.</param>
+/// <param name="Extensions">The extensions that its assemblies name.</param>
 /// <param name="Requires">The earliest version of Lispish that it says it runs on, or null.</param>
 internal sealed record PackageLibrary(
     string Id, string Version, IReadOnlyList<string> DependsOn, IReadOnlyDictionary<string, string> Files,
-    IReadOnlyList<string> Extensions, string? Requires)
+    IReadOnlyList<PackageExtension> Extensions, string? Requires)
 {
+    // Every package that has been read, for the text of its files to be found by their paths. One that is read again,
+    // as after it was rebuilt, takes the place of what was read before.
+    private static readonly ConcurrentDictionary<(string Id, string Version), PackageLibrary> Known = new();
+
+    /// <summary>The package of this id and version that was read last, or null.</summary>
+    public static PackageLibrary? Find(string id, string version) =>
+        Known.GetValueOrDefault((id.ToUpperInvariant(), version));
+
     private const string ResourceFolder = "lispish/";
 
     // What a csproj names as metadata to say which Lispish a library needs.
@@ -29,27 +38,27 @@ internal sealed record PackageLibrary(
 
     /// <summary>The path of the file that a module's name stands for, if the package has it.</summary>
     public string? ModuleFile(string module) =>
-        module.Replace('.', '/') + ".lsp" is var file && Files.ContainsKey(file) ? PathOf(file) : null;
+        ModuleNames.ToFile(module) is var file && Files.ContainsKey(file) ? PathOf(file) : null;
 
     /// <summary>The modules that a require can name.</summary>
     public IEnumerable<string> Modules => Files.Keys
         .Where(file => !Path.GetFileNameWithoutExtension(file).Contains('.'))
-        .Select(file => file[..^".lsp".Length].Replace('/', '.'));
+        .Select(ModuleNames.OfFile);
 
-    /// <summary>Reads what the assemblies of a package give, and keeps the text of its files for errors to show.</summary>
+    /// <summary>Reads what the assemblies of a package give, and keeps it to be found by id and version.</summary>
     /// <exception cref="PackageException">What it gives is something that a package may not give.</exception>
     public static PackageLibrary Read(
         string id, string version, IReadOnlyList<string> dependsOn, IEnumerable<string> assemblies)
     {
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        var extensions = new List<string>();
+        var extensions = new List<PackageExtension>();
         string? requires = null;
         foreach (var assembly in assemblies.Where(File.Exists))
             ReadAssembly(assembly, files, extensions, ref requires);
 
         var library = new PackageLibrary(id, version, dependsOn, files, extensions, requires);
         library.Check();
-        foreach (var (file, text) in files) PackagePath.Keep(library.PathOf(file), text);
+        Known[(id.ToUpperInvariant(), version)] = library;
         return library;
     }
 
@@ -68,7 +77,7 @@ internal sealed record PackageLibrary(
             if (parts.Length > 1 && Libraries.IsReserved(parts[0] + ".")
                 || parts.Length == 1 && Libraries.IsReserved(file[..^".lsp".Length]))
                 throw new PackageException(
-                    $"{Named} has the module {file[..^".lsp".Length].Replace('/', '.')}, and names that start lispish. "
+                    $"{Named} has the module {ModuleNames.OfFile(file)}, and names that start lispish. "
                     + "are reserved for the modules that ship with Lispish")
                 {
                     Hint = fix
@@ -89,7 +98,7 @@ internal sealed record PackageLibrary(
     }
 
     private static void ReadAssembly(
-        string path, SortedDictionary<string, string> files, List<string> extensions, ref string? requires)
+        string path, SortedDictionary<string, string> files, List<PackageExtension> extensions, ref string? requires)
     {
         using var image = new PEReader(File.OpenRead(path));
         if (!image.HasMetadata) return;
@@ -122,9 +131,13 @@ internal sealed record PackageLibrary(
             value.ReadUInt16(); // the start of every attribute's value
             if (type == typeof(LispishExtensionAttribute).FullName)
             {
-                if (value.ReadSerializedString() is { } named)
-                    // A type of the assembly itself is written without its name.
-                    extensions.Add(TypeName.Parse(named).AssemblyName is null ? $"{named}, {own}" : named);
+                if (value.ReadSerializedString() is not { } named) continue;
+                var adds = new List<string>();
+                for (var left = value.ReadInt32(); left > 0; left--)
+                    if (value.ReadSerializedString() is { } name) adds.Add(name);
+                // A type of the assembly itself is written without its name.
+                extensions.Add(new PackageExtension(
+                    TypeName.Parse(named).AssemblyName is null ? $"{named}, {own}" : named, adds));
             }
             else if (value.ReadSerializedString() == RequiresKey)
                 requires = value.ReadSerializedString();
@@ -141,3 +154,8 @@ internal sealed record PackageLibrary(
         return $"{metadata.GetString(type.Namespace)}.{metadata.GetString(type.Name)}";
     }
 }
+
+/// <summary>An extension that a package names.</summary>
+/// <param name="Type">The assembly-qualified name of its class.</param>
+/// <param name="Adds">The names that the package says it adds, which may be none.</param>
+internal sealed record PackageExtension(string Type, IReadOnlyList<string> Adds);

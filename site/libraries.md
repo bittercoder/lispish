@@ -98,7 +98,7 @@ A library can also carry an [extension](extensions.md), for functions and forms 
 ```csharp
 using Lispish;
 
-[assembly: LispishExtension(typeof(Acme.Shouting))]
+[assembly: LispishExtension(typeof(Acme.Shouting), "upper")]
 
 namespace Acme;
 
@@ -118,6 +118,9 @@ A project that lists the package gets the extension, and so does one that lists 
 function is then available to the whole program, without a `require`. The class needs a public constructor with no
 parameters.
 
+List the names that the extension adds after the class, for editors, which don't run it. The extension can't add names
+that start `lispish.`.
+
 ## Errors and editors
 
 An error inside a library shows the library's source, with the package and version in the file name:
@@ -130,8 +133,8 @@ Editors read a project's modules from what `lispish restore` wrote, so run it af
 hover and signature help then include them. Go to definition opens a copy of the file, and names from a package can't be
 renamed.
 
-Editors don't run a package's C# code. When a project has a package with an extension, they don't warn about names that
-aren't defined. `lispish check` runs the extension and does warn.
+Editors don't run a package's C# code. They take the names that the attribute lists as defined. If an extension lists
+none, they don't warn about undefined names in that project. `lispish check` runs the extension and does warn.
 
 In a script or the REPL, `(package "Acme.Strings" "1.0.0")` loads a library, and you can require its modules afterwards.
 The REPL doesn't read `project.lsp`.

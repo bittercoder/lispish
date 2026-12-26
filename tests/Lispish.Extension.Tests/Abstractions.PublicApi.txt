@@ -270,7 +270,8 @@ Lispish.Label: method public static op_Inequality(Lispish.Label left, Lispish.La
 Lispish.Label: property public At : Lispish.SourcePosition { get; init; }
 Lispish.Label: property public Length : System.Int32 { get; init; }
 Lispish.Label: property public Text : System.String { get; init; }
-Lispish.LispishExtensionAttribute: constructor public (System.Type extension)
+Lispish.LispishExtensionAttribute: constructor public (System.Type extension, params System.String[] adds)
+Lispish.LispishExtensionAttribute: property public Adds : System.String[] { get; }
 Lispish.LispishExtensionAttribute: property public Extension : System.Type { get; }
 Lispish.LispishHost: method public abstract Call(Lispish.SExprBase function, params Lispish.SExprBase[] arguments) : Lispish.SExprBase
 Lispish.LispishHost: method public abstract CallAsync(Lispish.SExprBase function, params Lispish.SExprBase[] arguments) : System.Threading.Tasks.Task<Lispish.SExprBase>

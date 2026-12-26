@@ -192,7 +192,8 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Theory]
-    [InlineData(typeof(ReservedNameExtension), "has an extension named lispish.mine, and lispish. names are reserved")]
+    [InlineData(typeof(ReservedFunctionExtension), "lispish.mine starts lispish., which is reserved for Lispish")]
+    [InlineData(typeof(ReservedSourceExtension), "lispish.mine starts lispish., which is reserved for Lispish")]
     [InlineData(typeof(NotAnExtension), "names NotAnExtension as an extension, which is not a class")]
     [InlineData(typeof(FailingExtension), "the extension FailingExtension of")]
     public void An_extension_that_cannot_be_used_is_refused(Type extension, string said)
@@ -245,5 +246,38 @@ public sealed class LibraryTests : IDisposable
         var run = Run("(say 1)", [Library("Needs", ("acme/n.lsp", "(module acme.n (export))")) with { Lispish = version }]);
         Assert.Equal(said is null ? 0 : 1, run.Code);
         if (said is not null) Assert.Contains(said, run.Errors);
+    }
+
+    [Fact]
+    public void A_copy_of_a_package_is_made_again_whole_when_the_package_is_rebuilt()
+    {
+        TestLibrary Built(string said) => Library("Built", ("acme/a.lsp", "(module acme.a (export a))"),
+            ("acme/b.lsp", $"; {said}"));
+
+        var cache = Path.Combine(_folder.Path, "cache");
+        Packages.TestCache.Value = cache;
+        try
+        {
+            var first = Written(Built("one"), "first");
+            var second = Written(Built("two"), "second");
+            Assert.NotEqual(first, second);
+            var beside = Path.Combine(Path.GetDirectoryName(second)!, "b.lsp");
+            Assert.Equal("; two", File.ReadAllText(beside));
+        }
+        finally
+        {
+            Packages.TestCache.Value = null;
+        }
+
+        // The file asked for is the same both times, and only the one beside it has changed.
+        string Written(TestLibrary library, string project)
+        {
+            var folder = Path.Combine(_folder.Path, project);
+            Directory.CreateDirectory(folder);
+            LibraryFixture.Restored(folder, [(library.Id, library.Version)], library);
+            var read = Packages.ReadRestored(
+                Path.Combine(folder, ".lispish", "packages", Packages.MainAssembly))[library.Id];
+            return PackagePath.Materialize(read.PathOf("acme/a.lsp"));
+        }
     }
 }

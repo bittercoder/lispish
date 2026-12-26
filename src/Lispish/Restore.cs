@@ -25,6 +25,9 @@ internal static class Restore
 
     private static string Folder(Project project) => Path.Combine(project.Folder, FolderName);
 
+    /// <summary>The note of what a project's folder was restored from, whether or not it exists.</summary>
+    public static string NoteFile(Project project) => Path.Combine(Folder(project), Note);
+
     /// <summary>Runs <c>lispish restore</c> and returns the exit code.</summary>
     public static int Run(string path, bool locked, TextWriter output, TextWriter errors, bool color = false)
     {
@@ -114,7 +117,7 @@ internal static class Restore
         Made? made = null;
         try
         {
-            made = JsonSerializer.Deserialize<Made>(File.ReadAllText(Path.Combine(folder, Note)));
+            made = JsonSerializer.Deserialize<Made>(File.ReadAllText(NoteFile(project)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {

@@ -31,7 +31,7 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     /// </summary>
     public bool IsBuiltIn { get; init; }
 
-    /// <summary>Whether it is a file inside a package, which there is no changing.</summary>
+    /// <summary>Whether it is a file inside a package, or a copy of one, which is not the user's to change.</summary>
     public bool IsPackaged => PackagePath.Is(Uri);
 
     /// <summary>Whether the file has a <c>load</c> that is not followed: not a literal path, or not where it runs in the file's own scope.</summary>
@@ -81,24 +81,44 @@ internal sealed class Workspace
     private readonly Dictionary<string, FileInfo> _files = [];
     private readonly List<string> _roots = [];
 
-    public IEnumerable<FileInfo> Files => _files.Values;
+    /// <summary>The user's files. A copy of a package's file that is open is not one.</summary>
+    public IEnumerable<FileInfo> Files => _files.Values.Where(f => !f.IsPackaged);
 
     public IReadOnlyList<string> Roots => _roots;
 
-    /// <summary>What the packages give a file, by its folder.</summary>
+    /// <summary>What finds what the packages give a folder.</summary>
     public Func<string, ProjectLibraries?> LibrariesFor { get; set; } = ProjectLibraries.OfFolder;
 
-    /// <summary>What the packages give the file at a URI, if it is in a project.</summary>
-    public ProjectLibraries? LibrariesOf(string uri) =>
-        System.Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile
-            ? LibrariesFor(System.IO.Path.GetDirectoryName(parsed.LocalPath)!)
-            : null;
+    // Asked for once for each folder while a message is handled, as finding them looks at the disk.
+    private readonly Dictionary<string, ProjectLibraries?> _libraries = [];
+
+    // What the projects seen so far see of each version of each package, for what a file of one requires.
+    private readonly Dictionary<(string Id, string Version), PackageScope> _scopes = [];
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Text, FileInfo? Info)>
         PackagedFiles = new();
 
-    private static FileInfo? Packaged(string path)
+    /// <summary>Has the packages looked for again, as restoring or a change to a project may have changed them.</summary>
+    public void ForgetLibraries() => _libraries.Clear();
+
+    private ProjectLibraries? LibrariesIn(string folder)
     {
+        if (_libraries.TryGetValue(folder, out var known)) return known;
+        var found = _libraries[folder] = LibrariesFor(folder);
+        foreach (var library in found?.Scope.All ?? []) _scopes[(library.Id, library.Version)] = found!.Scope;
+        return found;
+    }
+
+    /// <summary>What the packages give the file at a URI, if it is in a project.</summary>
+    public ProjectLibraries? LibrariesOf(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile
+            ? LibrariesIn(System.IO.Path.GetDirectoryName(parsed.LocalPath)!)
+            : null;
+
+    // The open text of a copy stands for the file, as it does for any file.
+    private FileInfo? Packaged(string path)
+    {
+        if (_files.TryGetValue(path, out var open)) return open;
         if (PackagePath.Read(path) is not { } text) return null;
         if (!PackagedFiles.TryGetValue(path, out var known) || known.Text != text)
             PackagedFiles[path] = known = (text, Index(path, text, open: false));
@@ -111,26 +131,17 @@ internal sealed class Workspace
         var folder = from.Uri[..from.Uri.LastIndexOf('/')];
         if (!require.ByName)
             return PackagePath.Combine(folder, require.Target) is { } file ? Packaged(file) : null;
-        var id = PackagePath.Split(from.Uri).Id;
-        var module = require.Target[..^4].Replace('/', '.');
-        return Packages.Closure([id], _knownPackages.GetValueOrDefault)
-            .Select(library => library.ModuleFile(module))
-            .FirstOrDefault(file => file is not null) is { } found
+        var (id, version, _) = PackagePath.Split(from.Uri);
+        // A copy may be opened before any file of a project has been asked about.
+        if (!_scopes.ContainsKey((id, version)))
+            foreach (var root in _roots) LibrariesIn(new Uri(root).LocalPath);
+        return _scopes.GetValueOrDefault((id, version))?.Resolve(ModuleNames.OfFile(require.Target), from.Uri)
+            is { } found
             ? Packaged(found)
             : null;
     }
 
-    // Every package that a require has been looked up in, for what a file of one requires.
-    private readonly Dictionary<string, PackageLibrary> _knownPackages = new(StringComparer.OrdinalIgnoreCase);
-
-    private FileInfo? PackagedModule(FileInfo from, string module)
-    {
-        if (LibrariesOf(from.Uri) is not { } libraries) return null;
-        foreach (var (id, library) in libraries.All) _knownPackages[id] = library;
-        return libraries.Direct.Select(l => l.ModuleFile(module)).FirstOrDefault(f => f is not null) is { } path
-            ? Packaged(path)
-            : null;
-    }
+    /// <summary>The forms there are, by which what a file defines is found.</summary>
     public Func<FormRegistry> Forms { get; set; } = () => Evaluator.CoreForms;
 
     /// <summary>The form of a URI that files are known by, so that two writings of one place are the same.</summary>
@@ -138,7 +149,9 @@ internal sealed class Workspace
     {
         try
         {
-            return new Uri(uri).AbsoluteUri;
+            var parsed = new Uri(uri);
+            // A copy of a package's file is known by the file's own name, so that it is taken for what it is.
+            return parsed.IsFile && PackagePath.OfCopy(parsed.LocalPath) is { } packaged ? packaged : parsed.AbsoluteUri;
         }
         catch (UriFormatException)
         {
@@ -358,7 +371,7 @@ internal sealed class Workspace
         if (form.Count < 2) return null;
         var (target, byName) = form[1] switch
         {
-            Symbol { Package: null } named => (named.Name.Replace('.', '/') + ".lsp", true),
+            Symbol { Package: null } named => (ModuleNames.ToFile(named.Name), true),
             StringValue text => (text.Value, false),
             _ => (null, false)
         };
@@ -394,7 +407,7 @@ internal sealed class Workspace
     public FileInfo? Resolve(FileInfo from, RequireInfo require)
     {
         // A name that starts lispish. is a module that ships with the language, whatever files there are.
-        if (require.ByName && require.Target[..^4].Replace('/', '.') is var named && Libraries.IsReserved(named)) return BuiltIn(named);
+        if (require.ByName && ModuleNames.OfFile(require.Target) is var named && Libraries.IsReserved(named)) return BuiltIn(named);
 
         if (from.IsPackaged) return ResolvePackaged(from, require);
 
@@ -412,8 +425,11 @@ internal sealed class Workspace
         }
 
         if (!require.ByName) return null;
-        var module = require.Target[..^4].Replace('/', '.');
-        return _files.Values.FirstOrDefault(f => f.ModuleName == module) ?? PackagedModule(from, module);
+        // A package's module comes before a file elsewhere that declares the name, which running would not find.
+        var module = ModuleNames.OfFile(require.Target);
+        return LibrariesOf(from.Uri)?.Scope.Resolve(module, null) is { } packaged
+            ? Packaged(packaged)
+            : Files.FirstOrDefault(f => f.ModuleName == module);
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FileInfo?> BuiltIns = new();
@@ -434,7 +450,7 @@ internal sealed class Workspace
 
     /// <summary>The definitions of the workspace whose names contain the query's letters in order, ignoring case.</summary>
     public IEnumerable<(FileInfo File, Definition Definition)> Symbols(string query) =>
-        _files.Values.OrderBy(f => f.Uri, StringComparer.Ordinal)
+        Files.OrderBy(f => f.Uri, StringComparer.Ordinal)
             .SelectMany(f => f.Definitions.Select(d => (File: f, Definition: d)))
             .Where(x => IsSubsequence(query, x.Definition.Name));
 

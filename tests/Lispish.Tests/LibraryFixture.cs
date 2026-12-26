@@ -16,6 +16,8 @@ internal sealed record TestLibrary(string Id, IReadOnlyDictionary<string, string
     public string Version { get; init; } = "1.0.0";
     public IReadOnlyList<string> Needs { get; init; } = [];
     public IReadOnlyList<Type> Extensions { get; init; } = [];
+    /// <summary>The names that the attribute of each extension lists.</summary>
+    public IReadOnlyList<string> Adds { get; init; } = [];
     public string? Lispish { get; init; }
 }
 
@@ -93,7 +95,7 @@ internal static class LibraryFixture
         var runtime = metadata.AddAssemblyReference(metadata.GetOrAddString("System.Runtime"), new Version(10, 0, 0, 0),
             default, default, 0, default);
         void Attribute(string space, string type, Action<ParametersEncoder> parameters, int count,
-            params string[] values)
+            Action<BlobBuilder> arguments)
         {
             var reference = metadata.AddTypeReference(runtime, metadata.GetOrAddString(space),
                 metadata.GetOrAddString(type));
@@ -104,7 +106,7 @@ internal static class LibraryFixture
                 metadata.GetOrAddBlob(signature));
             var value = new BlobBuilder();
             value.WriteUInt16(1);
-            foreach (var item in values) value.WriteSerializedString(item);
+            arguments(value);
             value.WriteUInt16(0);
             metadata.AddCustomAttribute(assembly, constructor, metadata.GetOrAddBlob(value));
         }
@@ -114,13 +116,25 @@ internal static class LibraryFixture
             {
                 p.AddParameter().Type().String();
                 p.AddParameter().Type().String();
-            }, 2, "Lispish", lispish);
+            }, 2, value =>
+            {
+                value.WriteSerializedString("Lispish");
+                value.WriteSerializedString(lispish);
+            });
         foreach (var extension in library.Extensions)
         {
             var systemType = metadata.AddTypeReference(runtime, metadata.GetOrAddString("System"),
                 metadata.GetOrAddString("Type"));
-            Attribute("Lispish", "LispishExtensionAttribute",
-                p => p.AddParameter().Type().Type(systemType, isValueType: false), 1, extension.AssemblyQualifiedName!);
+            Attribute("Lispish", "LispishExtensionAttribute", p =>
+            {
+                p.AddParameter().Type().Type(systemType, isValueType: false);
+                p.AddParameter().Type().SZArray().String();
+            }, 2, value =>
+            {
+                value.WriteSerializedString(extension.AssemblyQualifiedName!);
+                value.WriteInt32(library.Adds.Count);
+                foreach (var name in library.Adds) value.WriteSerializedString(name);
+            });
         }
 
         var image = new BlobBuilder();

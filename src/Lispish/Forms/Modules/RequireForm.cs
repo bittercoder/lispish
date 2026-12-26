@@ -63,7 +63,7 @@ internal sealed class RequireForm() : WaitingForm("require")
     private static Require Read(Evaluator evaluator, List form, Environment env)
     {
         // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
-        var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(named.Name.Replace('.', '/') + ".lsp") : evaluator.Eval(form[1], env);
+        var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(ModuleNames.ToFile(named.Name)) : evaluator.Eval(form[1], env);
         if (requested is not StringValue path || form.Count % 2 != 0)
             throw Evaluator.Misshapen(RequireUsage, form);
         var byName = form[1] is Symbol;
@@ -109,7 +109,7 @@ internal sealed class RequireForm() : WaitingForm("require")
     private static string FileToRequire(Evaluator evaluator, string path, bool byName, SourcePosition at)
     {
         var folder = Evaluator.FolderOf(at);
-        var module = byName ? path[..^".lsp".Length].Replace('/', '.') : null;
+        var module = byName ? ModuleNames.OfFile(path) : null;
         if (PackagePath.Is(folder)) return InPackage(evaluator, path, module, folder, at);
         if (Evaluator.FindFile(path, byName, folder) is { } found) return found;
         if (module is not null)

@@ -124,11 +124,111 @@ public class PackageModuleTests
     }
 
     [Fact]
-    public void NamesAreNotJudgedWhereAPackageHasAnExtensionThatIsNotRun()
+    public void AFileElsewhereThatDeclaresTheModuleDoesNotTakeItFromThePackage()
     {
-        var extended = Words with { Id = "Acme.Extended", Extensions = [typeof(PackageModuleTests)] };
-        using var workspace = Project("(made-by-the-extension 1)\n", true, extended);
+        using var workspace = Project("(require acme.strings :as s)\n(s/shout \"a\")\n");
+        workspace.Write("other/mine.lsp", "(module acme.strings (export shout))\n(define (shout s) s)\n");
         using var client = Start(workspace);
+        var found = client.Request("textDocument/definition", At(workspace, 1, 4))["result"]!;
+        Assert.EndsWith("strings.lsp", (string)found["uri"]!);
+    }
+
+    [Fact]
+    public void PackagesThatCannotBeListedTogetherGiveNothing()
+    {
+        var other = Words with { Id = "Acme.Twice" };
+        using var workspace = Project("(require acme.words)\n", true, Words, other);
+        LibraryFixture.Restored(workspace.Path, [(Words.Id, "1.0.0"), (other.Id, "1.0.0")], Words, other);
+        workspace.Write("project.lsp", $"(project app (:lispish \"{LispishVersion.Current}\") "
+            + $"(:packages (\"{Words.Id}\" \"1.0.0\") (\"{other.Id}\" \"1.0.0\")) (:main \"app.lsp\"))");
+        using var client = Start(workspace);
+        Assert.Contains("require: there is no module file acme/words.lsp", Messages(client));
+    }
+
+    // Goes to the definition of s/shout and opens the copy that the editor is told of.
+    private static (string Uri, string Text) OpenCopy(TestClient client, TempWorkspace workspace)
+    {
+        var found = client.Request("textDocument/definition", At(workspace, 1, 4))["result"]!;
+        var uri = (string)found["uri"]!;
+        var text = File.ReadAllText(new Uri(uri).LocalPath);
+        client.Open(uri, text);
+        return (uri, text);
+    }
+
+    private static JsonObject In(string uri, int line, int character) => new()
+    {
+        ["textDocument"] = TestClient.Uri(uri),
+        ["position"] = TestClient.Position(line, character)
+    };
+
+    [Fact]
+    public void AnOpenedCopyIsStillTheFileOfThePackage()
+    {
+        using var workspace = Project(User);
+        using var client = Start(workspace);
+        Assert.Empty(Messages(client));
+        var (uri, _) = OpenCopy(client, workspace);
+        Assert.Empty(Messages(client));
+
+        // What it requires is what the package sees, and (bang) is in the package that it depends on.
+        var found = client.Request("textDocument/definition", In(uri, 4, 13))["result"]!;
+        Assert.EndsWith(Path.Combine("Acme.Words", "1.0.0", "acme", "words.lsp"),
+            new Uri((string)found["uri"]!).LocalPath);
+
+        var rename = In(uri, 2, 10);
+        rename["newName"] = "yell";
+        Assert.Contains("comes from the package Acme.Strings",
+            (string)client.Request("textDocument/rename", rename)["error"]!["message"]!);
+
+        var symbols = client.Request("workspace/symbol", new JsonObject { ["query"] = "shout" })["result"]!.AsArray();
+        Assert.Empty(symbols);
+    }
+
+    [Fact]
+    public void TwoProjectsEachSeeTheirOwnVersionOfAPackage()
+    {
+        TestLibrary Versioned(string version, string word) => new("Acme.Versioned",
+            new Dictionary<string, string>
+            {
+                ["acme/versioned.lsp"] = $"(module acme.versioned (export say))\n(define (say) \"{word}\")\n"
+            }) { Version = version };
+
+        const string app = "(require acme.versioned :as s)\n(s/say)\n";
+        using var first = Project(app, true, Versioned("1.0.0", "one"));
+        using var second = Project(app, true, Versioned("2.0.0", "two"));
+        using var client = new TestClient();
+        Packages.TestCache.Value = Path.Combine(first.Path, ".cache");
+        client.Initialize(first.RootUri, [first.RootUri, second.RootUri]);
+        foreach (var (workspace, word) in new[] { (first, "one"), (second, "two"), (first, "one") })
+        {
+            client.Open(workspace.UriOf("app.lsp"), app);
+            var found = client.Request("textDocument/definition", At(workspace, 1, 4))["result"]!;
+            Assert.Contains(word, File.ReadAllText(new Uri((string)found["uri"]!).LocalPath));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NamesThatAnExtensionListsAreKnownAndOthersAreStillJudged(bool lists)
+    {
+        var extended = Words with
+        {
+            Id = "Acme.Lists" + lists, Extensions = [typeof(PackageModuleTests)], Adds = lists ? ["made-by-it"] : []
+        };
+        using var workspace = Project("(made-by-it 1)\n(nothing-makes-this 2)\n", true, extended);
+        using var client = Start(workspace);
+        Assert.Equal(lists ? ["'nothing-makes-this' is not defined"] : Array.Empty<string>(), Messages(client));
+    }
+
+    [Fact]
+    public void RestoringIsSeenWithoutRestartingTheServer()
+    {
+        using var workspace = Project(User, restored: false);
+        using var client = Start(workspace);
+        Assert.NotEmpty(Messages(client));
+        LibraryFixture.Restored(workspace.Path, [(Package.Id, Package.Version)], Package, Words);
+        client.Open(workspace.UriOf("app.lsp"), User);
         Assert.Empty(Messages(client));
     }
 }

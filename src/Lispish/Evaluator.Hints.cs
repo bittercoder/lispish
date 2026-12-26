@@ -278,6 +278,6 @@ public sealed partial class Evaluator
         var relative = System.IO.Path.GetRelativePath(FolderOf(at), module.Path).Replace('\\', '/');
         if (relative.StartsWith("..", StringComparison.Ordinal) || System.IO.Path.IsPathRooted(relative))
             return new StringValue(module.Path).ToSyntax();
-        return relative == module.Name.Replace('.', '/') + ".lsp" ? module.Name : new StringValue(relative).ToSyntax();
+        return relative == ModuleNames.ToFile(module.Name) ? module.Name : new StringValue(relative).ToSyntax();
     }
 }

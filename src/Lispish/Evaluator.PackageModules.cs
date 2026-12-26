@@ -3,13 +3,8 @@ namespace Lispish;
 // What the packages that a program references give it: the modules that it can require, and extensions.
 public sealed partial class Evaluator
 {
-    private sealed record ReferencedPackages(
-        IReadOnlyDictionary<string, PackageLibrary> Direct, IReadOnlyDictionary<string, PackageLibrary> All);
-
     // Replaced whole under the lock, so that it can be read without it.
-    private volatile ReferencedPackages _packages = new(
-        new Dictionary<string, PackageLibrary>(StringComparer.OrdinalIgnoreCase),
-        new Dictionary<string, PackageLibrary>(StringComparer.OrdinalIgnoreCase));
+    private volatile PackageScope _packages = PackageScope.Empty;
 
     private readonly HashSet<string> _packageExtensions = new(StringComparer.Ordinal);
     private readonly Lock _referencing = new();
@@ -25,27 +20,11 @@ public sealed partial class Evaluator
     {
         lock (_referencing)
         {
-            var all = new Dictionary<string, PackageLibrary>(_packages.All, StringComparer.OrdinalIgnoreCase);
-            var direct = new Dictionary<string, PackageLibrary>(_packages.Direct, StringComparer.OrdinalIgnoreCase);
             var added = Packages.Closure(ids);
-            foreach (var library in added)
-            {
-                all[library.Id] = library;
-                if (!ids.Contains(library.Id, StringComparer.OrdinalIgnoreCase) || direct.ContainsKey(library.Id))
-                    continue;
-                foreach (var module in library.Modules)
-                    if (direct.Values.FirstOrDefault(other => other.ModuleFile(module) is not null) is { } other)
-                        throw new PackageException($"{other.Named} and {library.Named} both have the module {module}")
-                        {
-                            Hint = "List only one of them."
-                        };
-                direct[library.Id] = library;
-            }
-
-            _packages = new(direct, all);
+            _packages = _packages.With(added, ids);
             foreach (var library in added)
                 foreach (var extension in library.Extensions)
-                    UseExtension(library, extension);
+                    UseExtension(library, extension.Type);
         }
     }
 
@@ -65,55 +44,28 @@ public sealed partial class Evaluator
                 Hint = author
             };
 
-        ILispishExtension? extension = null;
         Exception? failed = null;
         try
         {
-            extension = (ILispishExtension)Activator.CreateInstance(type)!;
-            if (!IsReservedExtension(extension.Name)) Use(extension);
+            Use((ILispishExtension)Activator.CreateInstance(type)!, library);
         }
         catch (Exception e)
         {
             failed = e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner : e;
         }
 
-        // Thrown outside the catch, so that this is where each is seen to be raised from.
-        if (failed is not null)
+        if (failed is null) return;
+        // Thrown outside the catch, so that this is where it is seen to be raised from.
+        var said = failed is EvalException own ? own.Detail : failed.Message;
+        throw new PackageException($"the extension {shown} of {library.Named} could not be used: {said}", failed)
         {
-            var said = failed is EvalException own ? own.Detail : failed.Message;
-            throw new PackageException($"the extension {shown} of {library.Named} could not be used: {said}", failed)
-            {
-                Hint = author
-            };
-        }
-
-        if (IsReservedExtension(extension!.Name))
-            throw new PackageException(
-                $"{library.Named} has an extension named {extension.Name}, and lispish. names are reserved for Lispish")
-            {
-                Hint = author
-            };
+            Hint = author
+        };
     }
 
-    private static bool IsReservedExtension(string? name) => name == "lispish" || Libraries.IsReserved(name ?? "");
+    /// <summary>The path of the file of a package's module, for code at a path.</summary>
+    internal string? PackageModule(string module, string? from) => _packages.Resolve(module, from);
 
-    /// <summary>The names of the modules that the program's packages give it.</summary>
-    internal IEnumerable<string> PackageModuleNames => _packages.Direct.Values.SelectMany(l => l.Modules);
-
-    /// <summary>
-    /// The file of a module of a package, for code at a path. Code in a package sees that package and what it depends on,
-    /// and the program's own code sees the packages that it references.
-    /// </summary>
-    internal string? PackageModule(string module, string? from)
-    {
-        var packages = _packages;
-        var seen = PackagePath.Is(from)
-            ? Packages.Closure([PackagePath.Split(from!).Id], packages.All.GetValueOrDefault)
-            : (IEnumerable<PackageLibrary>)packages.Direct.Values;
-        return seen.Select(library => library.ModuleFile(module)).FirstOrDefault(file => file is not null);
-    }
-
-    /// <summary>A package that is only depended on and has a module, so that the program could list it.</summary>
-    internal PackageLibrary? UnlistedPackageOf(string module) =>
-        _packages.All.Values.FirstOrDefault(library => library.ModuleFile(module) is not null);
+    /// <summary>A package that is only depended on and has a module.</summary>
+    internal PackageLibrary? UnlistedPackageOf(string module) => _packages.Unlisted(module);
 }

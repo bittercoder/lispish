@@ -36,7 +36,7 @@ public class LibraryPackTests(Feed feed) : IClassFixture<Feed>
             ],
             code: $$"""
                 using Lispish;
-                [assembly: LispishExtension(typeof({{feed.Id}}.Shouting))]
+                [assembly: LispishExtension(typeof({{feed.Id}}.Shouting), "shouted")]
                 [assembly: System.Reflection.AssemblyMetadata("Lispish", "0.1")]
                 namespace {{feed.Id}};
                 public sealed class Shouting : ILispishExtension
