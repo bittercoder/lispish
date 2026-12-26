@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `lispish` and `lispish-web` are compiled ahead of time, in the tools and in the container images, so they start
+  faster: running a file takes about 40% less time, and a new web project answers its first request in about half. Each
+  tool now has a package for each platform, such as `lispish.linux-x64`, and `lispish.any` for the rest. You install
+  the tools as before. The downloads are larger: about 3.6 MB for `lispish` and 45 MB for `lispish-web`.
+- Programs allocate less. Async code allocates about 40% less, and code that uses `.Member` or `Type:Member` allocates
+  up to 40% less.
+
 ## 0.5.0
 
 Lispish libraries can be NuGet packages: `lispish new library` makes one and `lispish pack` packs it. `lispish check`
