@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Xml.Linq;
 
 namespace Lispish.LanguageServer;
@@ -21,13 +22,30 @@ internal static class BuiltLibrary
             .SelectMany(list => list.Split(';', StringSplitOptions.TrimEntries)).ToArray();
         if (Latest(Outputs(library, file, name).ToArray(), frameworks) is not { } assembly)
             return ProjectLibraries.Unbuilt;
-        var written = File.GetLastWriteTimeUtc(assembly);
+        var assets = AssetsFor(library, file, assembly);
+        var written = Written(assembly, assets);
         if (Read.TryGetValue(library.Csproj, out var known) && known.Assembly == assembly && known.Written == written)
             return known.Found;
-        var found = Names(assembly, name);
+        var found = Names(assembly, name, assets);
         Read[library.Csproj] = (assembly, written, found);
         return found;
     }
+
+    private static string AssetsFor(Library library, string project, string assembly)
+    {
+        var artifacts = Path.DirectorySeparatorChar + Path.Combine("artifacts", "bin", project) + Path.DirectorySeparatorChar;
+        var at = assembly.LastIndexOf(artifacts, StringComparison.Ordinal);
+        var obj = at < 0
+            ? Path.Combine(library.Folder, "obj")
+            : Path.Combine(assembly[..at], "artifacts", "obj", project);
+        return Path.Combine(obj, "project.assets.json");
+    }
+
+    // When any of what is read was last written. A project referred to is copied beside the library's assembly when it
+    // is rebuilt, which may leave that one as it was.
+    private static DateTime Written(string assembly, string assets) =>
+        Directory.GetFiles(Path.GetDirectoryName(assembly)!, "*.dll").Append(assets)
+            .Max(File.GetLastWriteTimeUtc);
 
     private static IEnumerable<string> Literals(XDocument project, string property) =>
         LibraryCheck.Elements(project, property).Select(x => x.Value.Trim())
@@ -62,16 +80,24 @@ internal static class BuiltLibrary
     private static string FrameworkOf(string assembly) =>
         Path.GetFileName(Path.GetDirectoryName(assembly)!).Split('_')[^1];
 
-    private static ProjectLibraries Names(string assembly, string name)
+    private static ProjectLibraries Names(string assembly, string name, string assets)
     {
         try
         {
-            var own = new PackageLibrary(name, "0.0.0", [], new Dictionary<string, string>(),
+            if (!File.Exists(assets)
+                || BuiltReferences.Read(assets, FrameworkOf(assembly), Path.GetDirectoryName(assembly)!) is not { } needs)
+                return ProjectLibraries.Unbuilt;
+            var own = new PackageLibrary(name, "0.0.0", needs.Direct, new Dictionary<string, string>(),
                 PackageLibrary.ExtensionsOf(assembly), null);
-            return new ProjectLibraries(PackageScope.Empty.With([own], [name]), false, false);
+            var found = needs.All.ToDictionary(l => l.Id, StringComparer.OrdinalIgnoreCase);
+            var closure = Packages.Closure(needs.Direct, found.GetValueOrDefault);
+            return new ProjectLibraries(
+                PackageScope.Empty.With([.. closure, own], [.. needs.Direct, name]), false, false);
         }
-        // A build may be writing the file as it is read.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException)
+        // A build may be writing these as they are read, and what may not be loaded is for check to say.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException
+                                      or JsonException or InvalidOperationException or KeyNotFoundException
+                                      or PackageException)
         {
             return ProjectLibraries.Unbuilt;
         }

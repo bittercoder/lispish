@@ -187,4 +187,64 @@ public class LibraryFolderNamesTests
 
         Assert.Equal(["'shuot' is not defined"], Said(library));
     }
+
+    // A package that the library refers to, in a packages folder as NuGet leaves it, or a project that it refers to,
+    // whose assembly the build copies beside the library's own.
+    private static void Refers(TempWorkspace library, TestLibrary other, string type)
+    {
+        var id = $"{other.Id}/{other.Version}";
+        var runtime = type == "package" ? $"lib/net10.0/{other.Id}.dll" : $"bin/placeholder/{other.Id}.dll";
+        LibraryFixture.Built(Path.Combine(library.Path,
+            type == "package" ? $"packages/{id}/{runtime}" : $"bin/Debug/net10.0/{other.Id}.dll"), other);
+        library.Write("obj/project.assets.json", new JsonObject
+        {
+            ["targets"] = new JsonObject
+            {
+                ["net10.0"] = new JsonObject
+                {
+                    [id] = new JsonObject { ["type"] = type, ["runtime"] = new JsonObject { [runtime] = new JsonObject() } }
+                }
+            },
+            ["libraries"] = new JsonObject { [id] = new JsonObject { ["type"] = type, ["path"] = id } },
+            ["packageFolders"] = new JsonObject
+            {
+                [Path.Combine(library.Path, "packages") + Path.DirectorySeparatorChar] = new JsonObject()
+            },
+            ["projectFileDependencyGroups"] = new JsonObject { ["net10.0"] = new JsonArray($"{other.Id} >= {other.Version}") }
+        }.ToJsonString());
+    }
+
+    private static readonly TestLibrary Words = new("Acme.Words",
+        new Dictionary<string, string> { ["acme/words.lsp"] = "(module acme.words (export bang)) (define (bang) \"!\")" })
+    {
+        Extensions = [typeof(object)], Adds = ["whisper"]
+    };
+
+    private const string UsesBoth =
+        "(require acme.words :refer (bang))\n(shout (bang))\n(whisper \"a\")\n(shuot \"a\")";
+
+    [Theory]
+    [InlineData("package")]
+    [InlineData("project")]
+    public void WhatTheLibraryRefersToGivesItsNamesAndModules(string type)
+    {
+        using var library = Library();
+        Build(library, adds: "shout");
+        Refers(library, Words, type);
+
+        Assert.Equal(["'shuot' is not defined"], Said(library, UsesBoth));
+    }
+
+    [Theory]
+    [InlineData("obj/project.assets.json")]
+    [InlineData("packages/Acme.Words/1.0.0/lib/net10.0/Acme.Words.dll")]
+    public void WithSomeOfWhatItRefersToMissingNoNameIsUnknown(string gone)
+    {
+        using var library = Library();
+        Build(library, adds: "shout");
+        Refers(library, Words, "package");
+        library.Delete(gone);
+
+        Assert.Empty(Said(library));
+    }
 }
