@@ -44,6 +44,8 @@ public sealed class CommandLineTests
     [InlineData("upgrade", "usage: lispish upgrade [--to version] [folder|project.lsp]")]
     [InlineData("check", "usage: lispish check [folder|project.lsp|file.lsp]")]
     [InlineData("fmt", "usage: lispish fmt [--width columns] [--check] [file or folder ...]")]
+    [InlineData("lsp", "usage: lispish lsp ")]
+    [InlineData("dap", "usage: lispish dap ")]
     public void A_command_says_what_it_takes(string command, string first)
     {
         foreach (var option in new[] { "--help", "-h" })
@@ -162,6 +164,22 @@ public sealed class CommandLineTests
         Refused(Lispish("upgrade", "--to"), "lispish", "--to takes a version, as in --to 0.2");
         Refused(Web("upgrade"), "lispish-web", "upgrade is a command of lispish, which is run where the .NET SDK is");
         Assert.Equal(new Command.Test("t.lsp"), Web("test", "t.lsp"));
+    }
+
+    [Fact]
+    public void The_editor_servers_are_commands()
+    {
+        Assert.Equal(new Command.Lsp(), Lispish("lsp"));
+        // Some clients say which transport they use, and this is the only one.
+        Assert.Equal(new Command.Lsp(), Lispish("lsp", "--stdio"));
+        Assert.Equal(new Command.Dap(), Lispish("dap"));
+        Refused(Lispish("lsp", "app"), "lispish", "lsp takes no arguments");
+        Refused(Lispish("dap", "main.lsp"), "lispish", "dap takes no arguments");
+        Refused(Web("lsp"), "lispish-web", "lsp is a command of lispish: run lispish lsp");
+        Refused(Web("help", "dap"), "lispish-web", "dap is a command of lispish: run lispish dap");
+        // A file of the name is run as any path is.
+        Assert.IsType<Command.Run>(Lispish("./lsp"));
+        Assert.IsType<Command.Run>(Lispish("dap.lsp"));
     }
 
     [Fact]

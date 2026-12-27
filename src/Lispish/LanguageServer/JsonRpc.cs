@@ -8,6 +8,18 @@ internal sealed class JsonRpc(Stream input, Stream output)
 {
     private readonly object _writing = new();
 
+    /// <summary>
+    /// Takes standard input and output for the protocol. Anything else that reads the console afterwards finds it
+    /// empty, and what it writes goes to standard error.
+    /// </summary>
+    public static JsonRpc OnStandardStreams()
+    {
+        var rpc = new JsonRpc(Console.OpenStandardInput(), Console.OpenStandardOutput());
+        Console.SetIn(TextReader.Null);
+        Console.SetOut(Console.Error);
+        return rpc;
+    }
+
     /// <summary>The next message, or null when the input has ended.</summary>
     public JsonNode? Read()
     {

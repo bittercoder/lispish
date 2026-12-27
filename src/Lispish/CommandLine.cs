@@ -39,6 +39,12 @@ internal abstract record Command
 
     public sealed record Format(string[] Arguments) : Command;
 
+    /// <summary>The language server, on standard input and output.</summary>
+    public sealed record Lsp : Command;
+
+    /// <summary>The debug adapter, on standard input and output.</summary>
+    public sealed record Dap : Command;
+
     /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
     public sealed record Say(string Text, int Status) : Command;
 }
@@ -66,6 +72,8 @@ internal static class CommandLine
                lispish test [folder|project.lsp|file.lsp]  run a project's or a library's tests, or a file's
                lispish fmt [--width columns] [--check] [file or folder ...]
                                                            format files, or standard input
+               lispish lsp                                 start the language server, which an editor runs
+               lispish dap                                 start the debug adapter, which an editor runs
                lispish help [command]                      show this, or what one command takes
         """;
 
@@ -166,13 +174,14 @@ internal static class CommandLine
 
         string[] commands = web
             ? ["publish", "check", "test", "repl", "help"]
-            : ["new", "restore", "upgrade", "publish", "pack", "check", "test", "fmt", "repl", "help"];
+            : ["new", "restore", "upgrade", "publish", "pack", "check", "test", "fmt", "lsp", "dap", "repl", "help"];
 
         // The lines of the usage that are about one command.
         Command HelpFor(string command)
         {
             // What lispish-web says of a command that only lispish has, when it is run.
-            if (web && command is "restore" or "upgrade" or "new" or "pack" or "fmt") return OnlyLispish(command);
+            if (web && command is "restore" or "upgrade" or "new" or "pack" or "fmt" or "lsp" or "dap")
+                return OnlyLispish(command);
             if (!commands.Contains(command)) return Wrong($"there is no {command} command");
             var lines = usage.ReplaceLineEndings("\n").Split('\n');
             var said = new List<string>();
@@ -204,8 +213,8 @@ internal static class CommandLine
                 : Wrong(message + (near is null ? "" : $". {near}"));
         }
 
-        Command OnlyLispish(string command) => command == "fmt"
-            ? Wrong("fmt is a command of lispish: run lispish fmt")
+        Command OnlyLispish(string command) => command is "fmt" or "lsp" or "dap"
+            ? Wrong($"{command} is a command of lispish: run lispish {command}")
             : Wrong($"{command} is a command of lispish, which is run where the .NET SDK is");
 
         if (args is [var asked, .. var after] && commands.Contains(asked) && asked != "help"
@@ -222,6 +231,11 @@ internal static class CommandLine
             ["test", .. var given] => OnePath("test", given, path => new Command.Test(path)),
             ["fmt", .. var given] when !web => new Command.Format(given),
             ["fmt", ..] => OnlyLispish("fmt"),
+            ["lsp" or "dap", ..] when web => OnlyLispish(args[0]),
+            // Some clients name the transport, and standard input and output is the only one.
+            ["lsp"] or ["lsp", "--stdio"] => new Command.Lsp(),
+            ["dap"] => new Command.Dap(),
+            ["lsp" or "dap", ..] => Wrong($"{args[0]} takes no arguments"),
             ["restore", .. var given] => Restore(given),
             ["new", .. var given] => New(given),
             ["publish", .. var given] => Publish(given),

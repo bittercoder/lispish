@@ -41,6 +41,16 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private readonly Dictionary<string, int> _referenceOf = [];
     private readonly List<string> _referenced = [];
 
+    /// <summary>Serves a debugger on standard input and output, and ends the process when it disconnects.</summary>
+    public static void RunOnStandardStreams()
+    {
+        var adapter = new Adapter(JsonRpc.OnStandardStreams());
+        Console.SetOut(adapter.ProgramOutput("stdout"));
+        Console.SetError(adapter.ProgramOutput("stderr"));
+        // Exiting the process stops a program that is still running from keeping the adapter alive.
+        System.Environment.Exit(adapter.Run());
+    }
+
     /// <summary>Handles requests until the client disconnects. Returns the exit code.</summary>
     public int Run()
     {
@@ -85,7 +95,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
                     ["supportsHitConditionalBreakpoints"] = true,
                 };
             case "launch": Launch(a); return null;
-            case "attach": throw new InvalidOperationException("lispish-dap launches the program itself, so it cannot attach to one");
+            case "attach": throw new InvalidOperationException("lispish dap launches the program itself, so it cannot attach to one");
             case "setBreakpoints": return SetBreakpoints(a);
             case "setFunctionBreakpoints": return SetFunctionBreakpoints(a);
             case "setExceptionBreakpoints": return new JsonObject();
