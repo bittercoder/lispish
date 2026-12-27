@@ -18,6 +18,20 @@ internal static class ReaderFunction
         _ => null
     };
 
+    /// <summary>A name split before the members it goes on to, as %.Length is % and .Length.</summary>
+    public static (string Argument, string Members) Split(string name)
+    {
+        var dot = name.IndexOf('.');
+        if (dot <= 0 || dot + 1 == name.Length || !char.IsLetter(name[dot + 1]) && name[dot + 1] != '_') return (name, "");
+        if (name[dot - 1] == '?') dot--;
+        return (name[..dot], name[dot..]);
+    }
+
+    /// <summary>Whether something written is a value that cannot be called.</summary>
+    public static bool IsLiteral(SExprBase code) => code
+        is IntValue or BigIntValue or ByteValue or RatioValue or DecimalValue or FloatValue or DoubleValue
+        or StringValue or CharacterValue or BooleanValue or NilValue;
+
     /// <summary>The parameters for the arguments written, each under the name it is written with.</summary>
     public static SExprBase[] Parameters(IReadOnlyDictionary<int, string> written)
     {
@@ -79,6 +93,8 @@ internal static class ReaderFunction
 
     private static string? Shorthand(VectorValue parameters, List body)
     {
+        if (!body.IsEmpty && IsLiteral(body.First)) return null;
+
         var written = new Dictionary<int, string>();
         var oneName = true;
         var nested = false;
@@ -86,15 +102,18 @@ internal static class ReaderFunction
         {
             if (symbol.Package is not null) return;
             if (symbol.Name == Head) nested = true;
-            else if (ArgumentNumber(symbol.Name) is { } number)
-                oneName &= FirstSpelling(written, number, symbol.Name) == symbol.Name;
+            else if (Split(symbol.Name).Argument is var argument && ArgumentNumber(argument) is { } number)
+                oneName &= FirstSpelling(written, number, argument) == argument;
         });
         if (nested || !oneName) return null;
 
         var expected = Parameters(written);
-        return parameters.Items.Length == expected.Length
-               && parameters.Items.Zip(expected).All(pair => pair.First is Symbol { Package: null } a && a.Name == ((Symbol)pair.Second).Name)
-            ? "#" + body.ToSyntax()
-            : null;
+        if (parameters.Items.Length != expected.Length
+            || !parameters.Items.Zip(expected).All(pair => pair.First is Symbol { Package: null } a && a.Name == ((Symbol)pair.Second).Name))
+            return null;
+
+        // (quote x) is printed 'x, and #'x reads as x.
+        var printed = body.ToSyntax();
+        return printed.StartsWith('(') ? "#" + printed : null;
     }
 }

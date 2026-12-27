@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Immutable;
 
 namespace Lispish;
 
@@ -82,6 +83,8 @@ internal static class FixEdits
                 new Symbol(reader.UnquoteSplicing + Write(list[1], reader)),
             List list => new List(list.Select(Inner).ToArray()),
             VectorValue vector => VectorValue.Of(vector.Items.Select(Inner).ToArray()),
+            SetValue set => new SetValue(set.Items.Select(Inner).ToImmutableHashSet()),
+            MapValue map => new MapValue(map.Items.ToImmutableDictionary(e => Inner(e.Key), e => Inner(e.Value))),
             _ => code
         };
     }

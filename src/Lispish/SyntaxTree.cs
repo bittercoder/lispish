@@ -65,19 +65,20 @@ internal sealed class SyntaxNode
     private static SyntaxNode? ReadNode(string text, SourceReaders readers, ref int position, out string commasHere)
     {
         var (start, breaks) = (position, 0);
-        var (first, last) = (0, 0); // commas before the first line break, and after the last
+        var (first, last, all) = (0, 0, 0); // commas before the first line break, after the last, and in all
         for (; position < text.Length && readers.At(position).IsBlank(text[position]); position++)
         {
             if (text[position] == '\n') (breaks, last) = (breaks + 1, 0);
             else if (text[position] == ',')
             {
+                all++;
                 if (breaks == 0) first++;
                 else last++;
             }
         }
 
         var gap = breaks > 0 || first > 0 ? "" : text[start..position];
-        commasHere = new string(',', first + last);
+        commasHere = new string(',', all);
         if (position >= text.Length) return null;
         var (after, before) = (new string(',', first), new string(',', last));
 

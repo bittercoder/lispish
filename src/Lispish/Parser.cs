@@ -352,14 +352,14 @@ public static partial class Parser
         private SExprBase ReadFunction()
         {
             var (line, column) = (_line, _column);
-            if (_arguments is not null) throw new ParseException("#() cannot be written inside another #()", line, column);
+            if (_arguments is not null) throw NestedFunction(line, column);
 
             _arguments = [];
             SkipTo(_pos + 1);
             var body = (List)ReadList();
             var arguments = _arguments;
             _arguments = null;
-            if (body is { IsEmpty: false, First: var head } && Evaluator.IsValue(head))
+            if (body is { IsEmpty: false, First: var head } && ReaderFunction.IsLiteral(head))
                 throw new ParseException($"#(...) is a function, and {head.ToSyntax()} cannot be called",
                     head.Position.Line, head.Position.Column);
 
@@ -371,43 +371,40 @@ public static partial class Parser
             return List.Cons(fn, List.Cons(parameters, List.Cons(body, List.Empty)), position);
         }
 
+        private static ParseException NestedFunction(int line, int column) =>
+            new("#() cannot be written inside another #()", line, column);
+
         private SExprBase Argument(Symbol symbol)
         {
-            var number = ReaderFunction.ArgumentNumber(symbol.Name) ?? throw new ParseException(
-                $"{symbol.Name} is not an argument of #()", symbol.Position.Line, symbol.Position.Column);
-            var first = ReaderFunction.FirstSpelling(_arguments!, number, symbol.Name);
-            return first == symbol.Name ? symbol : symbol with { Name = first };
+            var (written, members) = ReaderFunction.Split(symbol.Name);
+            var number = ReaderFunction.ArgumentNumber(written) ?? throw new ParseException(
+                $"{written} is not an argument of #()", symbol.Position.Line, symbol.Position.Column);
+            var first = ReaderFunction.FirstSpelling(_arguments!, number, written);
+            return first == written ? symbol : symbol with { Name = first + members };
         }
 
         // What a $ string has in its braces is not read until it runs, so its arguments are looked for here.
-        private readonly void AddArgumentsInStrings(SExprBase body, Dictionary<int, string> arguments) =>
+        private static void AddArgumentsInStrings(SExprBase body, Dictionary<int, string> arguments) =>
             ReaderFunction.Each(body, code =>
             {
-                if (code is not List { Count: >= 2, First: Symbol { Package: null, Name: "$" } } list
-                    || list[1] is not StringValue template)
-                    return;
-
-                List<SExprBase> expressions;
-                try
-                {
-                    expressions = ParseInterpolation(template.Value).Expressions;
-                }
-                catch (FormatException)
-                {
-                    return; // running the $ says what is wrong with it
-                }
-
+                if (TemplateOfString(code) is not { } template) return;
                 var at = template.Position;
-                foreach (var expression in expressions)
+                foreach (var expression in ExpressionsIn(template))
+                {
                     ReaderFunction.EachSymbol(expression, symbol =>
                     {
-                        if (symbol.Package is not null || ReaderFunction.ArgumentNumber(symbol.Name) is not { } number) return;
-                        var first = ReaderFunction.FirstSpelling(arguments, number, symbol.Name);
-                        if (first != symbol.Name)
+                        if (symbol.Package is not null) return;
+                        if (symbol.Name == ReaderFunction.Head) throw NestedFunction(at.Line, at.Column);
+                        var written = ReaderFunction.Split(symbol.Name).Argument;
+                        if (ReaderFunction.ArgumentNumber(written) is not { } number) return;
+                        var first = ReaderFunction.FirstSpelling(arguments, number, written);
+                        if (first != written)
                             throw new ParseException(
-                                $"{first} and {symbol.Name} are one argument of #(), so a $ string has to write it the same way",
+                                $"{first} and {written} are one argument of #(), so a $ string has to write it the same way",
                                 at.Line, at.Column);
                     });
+                    AddArgumentsInStrings(expression, arguments);
+                }
             });
 
         // #(1 2 3) is the Common Lisp way to write [1 2 3].

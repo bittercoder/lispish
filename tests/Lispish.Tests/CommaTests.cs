@@ -61,4 +61,11 @@ public class CommaTests
         var fix = Assert.Single(error.Diagnostic.Fixes);
         Assert.Equal(require + corrected, Fix.Apply(require + source, fix.Edits));
     }
+
+    [Theory]
+    [InlineData("{:a ~x}", "{:a ,x}")]
+    [InlineData("#{~@y}", "#{,@y}")]
+    [InlineData("[{~k (~a)} #{~b}]", "[{,k (,a)} #{,b}]")]
+    public void CodeInMapsAndSetsIsWrittenWithCommasForCommonLisp(string code, string written) =>
+        Assert.Equal(written, FixEdits.Write(Parser.Parse(code), Readers.CommonLisp));
 }

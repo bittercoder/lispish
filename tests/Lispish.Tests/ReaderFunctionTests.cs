@@ -113,4 +113,49 @@ public class ReaderFunctionTests
     [InlineData("#(identity #{($ \"{%}\")})")]
     public void AnArgumentInAStringCountsWhereverTheStringIs(string source) =>
         Assert.Equal("[%]", ((List)Parser.Parse(source))[1].ToSyntax());
+
+    [Theory]
+    [InlineData("(defmacro m [] `(map #($ \"n={%}\") [1 2])) (m)", "(\"n=1\" \"n=2\")")]
+    [InlineData("(defmacro m [x] `(map #($ [~'y ~x] \"{%1}+{y}\") [1])) (#(apply vector (m %)) 10)", "[\"1+10\"]")]
+    [InlineData("(defmacro m [] `(map #($ \"{%.Length}{(+ %2 0)}\") [\"ab\"] [3])) (m)", "(\"23\")")]
+    public void AStringInATemplatesFunctionSeesItsArguments(string source, string result) => Assert.Equal(result, Eval(source));
+
+    [Theory]
+    [InlineData("(#($ :culture System.Globalization.CultureInfo:InvariantCulture \"<{%}>\") 1)", "\"<1>\"")]
+    [InlineData("(#(lisp/$ \"<{%}>\") 1)", "\"<1>\"")]
+    [InlineData("(#($ [n 2] \"<{%}{n}>\") 1)", "\"<12>\"")]
+    public void TheTemplateOfAStringIsTheLastThingGivenToIt(string source, string result) => Assert.Equal(result, Eval(source));
+
+    [Theory]
+    [InlineData("(#(str %.Length) \"ab\")", "\"2\"")]
+    [InlineData("(#(str %1.Length %) \"ab\")", "\"2ab\"")]
+    [InlineData("(#(str %?.Length) nil)", "\"\"")]
+    [InlineData("(#(str %2.Length) 1 \"abc\")", "\"3\"")]
+    [InlineData("(#(%.ToUpper) \"ab\")", "\"AB\"")]
+    [InlineData("(#($ \"{%.Length}\") \"ab\")", "\"2\"")]
+    [InlineData("(defmacro m [] `(map #(str %.Length) [\"ab\"])) (m)", "(\"2\")")]
+    public void AnArgumentCanStartAChain(string source, string result) => Assert.Equal(result, Eval(source));
+
+    [Theory]
+    [InlineData("#(quote x)")]
+    [InlineData("#(quasiquote x)")]
+    [InlineData("#(unquote x)")]
+    [InlineData("#(~n %)")]
+    public void WhatReadsAsAFunctionIsPrintedToReadBackTheSame(string source)
+    {
+        var read = Parser.Parse(source);
+
+        Assert.Equal(read.ToSyntax(), Parser.Parse(read.ToSyntax()).ToSyntax());
+        Assert.Equal(read, Parser.Parse(read.ToSyntax()));
+    }
+
+    [Theory]
+    [InlineData("(list 'lisp/fn ['%] (list 1 '%))", "(lisp/fn [%] (1 %))")]
+    [InlineData("(list 'lisp/fn [] (list 'quote 'x))", "(lisp/fn [] 'x)")]
+    public void AListThatNoShorthandReadsAsIsPrintedInFull(string source, string printed) =>
+        Assert.Equal(printed, Eval(source));
+
+    [Fact]
+    public void AFunctionInAStringInAFunctionIsNested() =>
+        Assert.Equal("#() cannot be written inside another #()", Fails("#($ \"{(#(inc %) 1)}\")").Detail);
 }

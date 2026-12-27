@@ -31,7 +31,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
         public SExprBase Fill(SExprBase expr, int depth) => expr switch
         {
             Symbol { Package: null } symbol when symbol.Name.Length > 1 && symbol.Name[^1] == '#' => Fresh(symbol),
-            Symbol { Package: null, Home: null } symbol when _arguments?.GetValueOrDefault(symbol.Name) is { } argument =>
+            Symbol { Package: null, Home: null } symbol when Renamed(symbol) is { } argument =>
                 argument with { Position = Placed(symbol.Position) },
             Symbol { Home: null } symbol when symbol.Name != "&" =>
                 symbol.WithHome(_home) with { Position = Placed(symbol.Position) },
@@ -47,6 +47,32 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             AtomBase atom when Evaluator.ExpandingAt is not null => atom with { Position = Placed(atom.Position) },
             _ => expr
         };
+
+        private Symbol? Renamed(Symbol symbol)
+        {
+            if (_arguments is null) return null;
+            var (written, members) = ReaderFunction.Split(symbol.Name);
+            return _arguments.GetValueOrDefault(written) is { } argument
+                ? argument with { Name = argument.Name + members }
+                : null;
+        }
+
+        // A $ string's braces are read when it runs, by the names as written, so it is given a last binding of those to
+        // the fresh ones. What was unquoted into the bindings before it still sees the caller's.
+        private List BindArgumentsOfString(List filled)
+        {
+            if (_arguments is null || Parser.TemplateOfString(filled) is not { } template) return filled;
+            var named = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            foreach (var expression in Parser.ExpressionsIn(template))
+                ReaderFunction.EachSymbol(expression, symbol => named.Add(ReaderFunction.Split(symbol.Name).Argument));
+            var bindings = _arguments.Where(a => named.Contains(a.Key))
+                .SelectMany(a => new SExprBase[] { new Symbol(a.Key), a.Value }).ToArray();
+            if (bindings.Length == 0) return filled;
+
+            var items = filled.ToList();
+            items.Insert(items.Count - 1, VectorValue.Of(bindings));
+            return Build(items, filled.Position);
+        }
 
         private Symbol Fresh(Symbol symbol)
         {
@@ -110,6 +136,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             }
 
             var built = Build(items, Placed(list.Position));
+            if (depth == 1) built = BindArgumentsOfString(built);
             // Whether what follows the head is the template's own, and not what it unquotes.
             var literal = list.Count > 1 && (list[1] is not List { IsEmpty: false } part || Marker(part) is null);
             if (depth != 1 || evaluator.ResolvePath(built, list.Position, literal, env) is var resolved && ReferenceEquals(resolved, built))

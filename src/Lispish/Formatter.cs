@@ -63,6 +63,7 @@ public static class Formatter
 
                 AppendCommas(commas);
                 Write(node, Context.Code, 0);
+                if (node.Type == SyntaxNode.Kind.LineComment && node.CommasAtEndOfText.Length > 0) NewLine(1, 0);
                 Append(node.CommasAtEndOfText);
             }
 

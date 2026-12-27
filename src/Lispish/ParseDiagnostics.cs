@@ -38,7 +38,7 @@ internal static class ParseDiagnostics
                     : "Block comments nest, so each #| needs a |# of its own.",
                 Fixes = FirstThatReads(source, ClosingComment(text))
             },
-            "#() cannot be written inside another #()" => NestedFunction(plain),
+            "#() cannot be written inside another #()" => NestedFunction(plain, source, offset),
             var detail when detail.EndsWith(" is not an argument of #()", StringComparison.Ordinal) => UnknownArgument(plain),
             var detail when detail.EndsWith(" has to write it the same way", StringComparison.Ordinal) => TwoNames(plain),
             var detail when detail.StartsWith("#(...) is a function, and ", StringComparison.Ordinal) => CallsAValue(plain, source, offset),
@@ -47,12 +47,19 @@ internal static class ParseDiagnostics
         };
     }
 
-    private static Diagnostic NestedFunction(Diagnostic plain) => plain with
+    private static Diagnostic NestedFunction(Diagnostic plain, SourceText source, int offset)
     {
-        Title = "Nested anonymous function",
-        Primary = new Label(plain.Primary!.At, "this #() is inside another, so % could mean either's argument") { Length = 2 },
-        Hint = "Write one of them with fn, which names its arguments, as in (fn [x] ...)."
-    };
+        var at = plain.Primary!.At;
+        // One inside a $ string is reported where the string starts.
+        if (source.Text[offset] == '"' && source.Text.IndexOf("#(", offset, StringComparison.Ordinal) is var inner and > 0)
+            at = PositionOf(source.Text, inner);
+        return plain with
+        {
+            Title = "Nested anonymous function",
+            Primary = new Label(at, "this #() is inside another, so % could mean either's argument") { Length = 2 },
+            Hint = "Write one of them with fn, which names its arguments, as in (fn [x] ...)."
+        };
+    }
 
     private static Diagnostic UnknownArgument(Diagnostic plain)
     {

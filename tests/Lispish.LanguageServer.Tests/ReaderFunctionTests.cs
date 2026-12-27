@@ -20,6 +20,8 @@ public class ReaderFunctionTests
     [InlineData("(map #(list %&) [1])")]
     [InlineData("(map #($ \"<{%}>\") [1])")]
     [InlineData("(defmacro m [] `(map #(inc %) [1]))\n(m)")]
+    [InlineData("(map #(str %.Length %?.Length) [\"a\"])")]
+    [InlineData("(map #($ \"{%.Length}\") [\"a\"])")]
     public void NothingIsSaidOfAGoodFunction(string text) => Assert.Empty(Of(text));
 
     [Theory]

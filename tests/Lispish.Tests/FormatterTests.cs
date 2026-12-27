@@ -205,4 +205,17 @@ public class FormatterTests
 
         Assert.True(count > 100);
     }
+
+    [Theory]
+    [InlineData("a ; note\n,")]
+    [InlineData("[a ; note\n,]")]
+    [InlineData("(f a ; note\n ,)")]
+    public void ACommaIsNotMovedIntoALineComment(string source)
+    {
+        var formatted = Formatter.Format(source);
+
+        Assert.DoesNotContain("note,", formatted);
+        Assert.Contains(",", formatted);
+        Assert.Equal(formatted, Formatter.Format(formatted));
+    }
 }
