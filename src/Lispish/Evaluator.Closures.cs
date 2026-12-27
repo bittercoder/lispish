@@ -53,7 +53,8 @@ public sealed partial class Evaluator
             }
 
             if (written is not Symbol { Package: null } symbol)
-                throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
+                throw TypedParameter(parameter, env)
+                    ?? new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
                 throw DuplicateParameter($"Duplicate parameter: {symbol.Name}", symbol, parameters);
             RequireBindable(symbol, env);

@@ -158,7 +158,6 @@ src/Lispish/Evaluator.Closures.cs | throw new EvalException("A function needs at
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("A parameter with a default must be (name default)", pair.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("Duplicate &key", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("Duplicate &optional", marker.Position)
-src/Lispish/Evaluator.Closures.cs | throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"Unknown parameter marker: {marker.Name}", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{marker.Name} must be followed by a parameter", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at)
