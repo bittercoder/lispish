@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ for-nonseq.lsp:1:18
+  │
+1 │ (println (for [x 5] x))
+  │                  ^ this is an Integer
+
+The for form expects this argument to be of this type:
+
+    a collection
+
+But this argument has this value:
+
+    5

@@ -1,0 +1,7 @@
+error: Wrong binding
+  ┌─ for-let-shape.lsp:1:6
+  │
+1 │ (for [x [1] :let y] x)
+  │      ^^^^^^^^^^^^^^ :let takes a vector of names and values
+
+Write it in square brackets, as in (for [x items :let [y (inc x)]] y).

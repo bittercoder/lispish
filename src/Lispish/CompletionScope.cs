@@ -157,6 +157,20 @@ internal static class CompletionScope
             else if (parentHead is "property" or "event" or ":implements" or ":extends" or "definterface" or "extend")
                 Parameters(at(1), "parameter");
 
+            // for, doseq and loop bind one name after another, which the shapes they declare cannot say.
+            if (head is "for" or "doseq" or "loop" && !seen.IsOwn(written) && at(1) is { IsSequence: true } bindings)
+            {
+                var parts = bindings.Children;
+                for (var i = 0; i + 1 < parts.Count; i += 2)
+                {
+                    if (parts[i].Kind == NodeKind.Atom && Word(parts[i]) == ":let")
+                        for (var j = 0; j < parts[i + 1].Children.Count; j += 2) AddAll(parts[i + 1].Children[j], "bound name");
+                    else AddAll(parts[i], "bound name");
+                }
+
+                continue;
+            }
+
             // What a macro or a host's form says of its own parts is all that there is to go by.
             var special = seen.Find(written);
             if (special is { ByPartsOnly: true })

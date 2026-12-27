@@ -1,11 +1,7 @@
-error: Missing part
+error: Wrong binding
   ┌─ doseq-empty-binding.lsp:1:8
   │
 1 │ (doseq [] 1)
-  │        ^^ x is missing from [x coll]
+  │        ^^ there is nothing to go through
 
-doseq is written:
-
-    (doseq [x coll] [body...])
-
-For example: (doseq [x items] (println x))
+Give a name and a collection, as in (doseq [x items] x).

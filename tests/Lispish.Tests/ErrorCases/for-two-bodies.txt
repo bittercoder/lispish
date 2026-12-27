@@ -1,0 +1,11 @@
+error: Too many parts
+  ┌─ for-two-bodies.lsp:1:16
+  │
+1 │ (for [x [1]] x x)
+  │                ^ this is one more than for takes
+
+for is written:
+
+    (for bindings body)
+
+For example: (for [x items :when (pos? x)] (* x x))

@@ -146,7 +146,7 @@ public class MacroShapeTests
             checked_++;
         }
 
-        Assert.Equal(9, checked_);
+        Assert.Equal(10, checked_);
     }
 
     [Theory]

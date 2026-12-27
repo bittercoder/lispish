@@ -1,0 +1,7 @@
+error: Wrong binding
+  ┌─ for-not-vector.lsp:1:6
+  │
+1 │ (for x x)
+  │      ^ the bindings are written in a vector
+
+Write them in square brackets, as in (for [x items] x).

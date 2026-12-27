@@ -1,0 +1,7 @@
+error: Wrong binding
+  ┌─ for-modifier-first.lsp:1:6
+  │
+1 │ (for [:when true x [1]] x)
+  │      ^^^^^^^^^^^^^^^^^^ :when has no name and collection before it
+
+Start with a name and a collection, as in (for [x items :when (pos? x)] x).

@@ -1,0 +1,7 @@
+error: Wrong binding
+  ┌─ for-unknown-modifier.lsp:1:6
+  │
+1 │ (for [x [1] :unless true] x)
+  │      ^^^^^^^^^^^^^^^^^^^^ :unless is not a modifier
+
+The modifiers are :when, :while and :let.

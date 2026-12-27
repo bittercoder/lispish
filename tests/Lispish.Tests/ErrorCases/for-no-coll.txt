@@ -1,0 +1,7 @@
+error: Wrong binding
+  ┌─ for-no-coll.lsp:1:6
+  │
+1 │ (for [x] x)
+  │      ^^^ x has no collection after it
+
+Give each name a collection, as in (for [x items] x).

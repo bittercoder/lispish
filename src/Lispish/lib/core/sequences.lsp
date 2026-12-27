@@ -209,7 +209,27 @@
   (check-arg f (%callable? f) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (%check-each colls c (%seqable? c) "a collection" :hint (%collection-hint c))
-  (%concat (apply map (fn [& items] (%mapcat-part f (apply f items))) coll colls)))
+  (%for-each (fn [items] (%mapcat-part f (apply f items)))
+             (apply map (fn [& items] items) coll colls)))
+
+; The items of what f gives for each item, one after another. Each item costs one link, however many parts there have
+; been, and a part that is :%stop ends the sequence, as for's :while asks.
+(defn %for-each [f items]
+  (lazy-seq (%for-from f items)))
+
+(defn %for-from [f items]
+  (if (empty? items)
+      '()
+      (let [part (f (first items))]
+        (cond (equals part :%stop) '()
+              (empty? part) (%for-from f (rest items))
+              :else (%for-emit (cached-seq part) f (rest items))))))
+
+(defn %for-emit [part f items]
+  (cons (first part)
+        (lazy-seq (if (empty? (rest part))
+                      (%for-from f items)
+                      (%for-emit (rest part) f items)))))
 
 (defn %mapcat-part [f part]
   (if (%seqable? part)

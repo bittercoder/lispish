@@ -22,7 +22,7 @@ internal sealed partial class Server
     // A macro with a body belongs here, or nothing wrong in the body is reported. SymbolResolver says what it binds.
     private static readonly HashSet<string> UnderstoodMacros =
     [
-        "when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "defn-async", "if-let", "when-let", "doseq",
+        "when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "defn-async", "if-let", "when-let", "doseq", "for", "loop",
         "while", "go", "<!", ">!", "delay-async", "doseq-chan", "select", "receive", "defserver", "match", "defpattern",
         "check-arg", "flow", "pipeline", "defstage",
         // The web host's, which are described as macros once it has been used.
