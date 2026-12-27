@@ -224,7 +224,7 @@ jobs:
               --title "$TAG" --generate-notes --prerelease="$PRERELEASE"
           fi
 
-  # After everything that can be run again, as a version that is on NuGet.org cannot be taken back.
+  # Late, as a version that is on NuGet.org cannot be taken back.
   nuget:
     needs: release
     runs-on: ubuntu-latest
