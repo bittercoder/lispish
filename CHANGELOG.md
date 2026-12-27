@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- The VS Code extension is published to the Marketplace, as `bittercoder.lispish`. It needs `lispish` 0.6.0 or later.
+- Looking at variables while debugging no longer hangs the debugger. A lazy sequence that hasn't been read is shown as
+  `(...)`, so looking at it doesn't run your code.
+- Evaluating an expression that needs a sequence the stopped code is still producing now says so, where it used to hang.
+
 ## 0.6.0
 
 Lispish code is now written much as Clojure is: `def`, `defn` and `fn`, names bound in `[ ]`, and `~` to unquote.
