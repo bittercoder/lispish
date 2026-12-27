@@ -45,10 +45,22 @@
         (empty? (rest items)) items
         :else (cons (first items) (cons (%match-expand (second items)) (%match-expand-pairs (rest (rest items)))))))
 
+;  #(a b) was a vector pattern, and is now read as a function, which prints as it was written.
+(defn %match-old-vector? [pattern]
+  (and (%match-head pattern) (.StartsWith (pr-str pattern) "#(")))
+
+(defn %match-old-vector [pattern]
+  (let [written (pr-str (apply vector (nth 2 pattern)))]
+    (%syntax-error pattern "Unknown pattern"
+                   (str "match: " (pr-str pattern) " is a function, not a pattern, as in " written)
+                   "#() makes a function"
+                   (str "A vector pattern is written in square brackets: " written))))
+
 ; The pattern as the ones that the compiler knows.
 (defn %match-expand [pattern]
   (let [head (%match-head pattern)]
-    (cond (vector? pattern) (%match-list-pattern (%list-items pattern))
+    (cond (%match-old-vector? pattern) (%match-old-vector pattern)
+          (vector? pattern) (%match-list-pattern (%list-items pattern))
           (not head) pattern
           (get %pattern-expanders head)
           (%match-expand (apply (get %pattern-expanders head) (rest pattern)))
