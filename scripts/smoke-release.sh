@@ -23,9 +23,9 @@ cat > "$app/project.lsp" <<EOF
   (:main "app.lsp"))
 EOF
 cat > "$app/app.lsp" <<'EOF'
-(define connection (new Microsoft.Data.Sqlite.SqliteConnection "Data Source=:memory:"))
+(def connection (new Microsoft.Data.Sqlite.SqliteConnection "Data Source=:memory:"))
 (.Open connection)
-(define query (.CreateCommand connection))
+(def query (.CreateCommand connection))
 (set! (.CommandText query) "select 6 * 7")
 (System.Console:WriteLine (.ExecuteScalar query))
 EOF
