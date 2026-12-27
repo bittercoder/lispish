@@ -1,6 +1,7 @@
 # Installing a release
 
-A release of Lispish is two .NET tools and two container images. `lispish` is the REPL, script runner and formatter.
+A release of Lispish is two .NET tools and two container images. `lispish` is the REPL, script runner and formatter. After 0.5.2 it also has the
+[language server](editor-setup.md) and the [debugger](debugging.md).
 `lispish-web` runs programs that [serve HTTP](web.md). Releases from 0.4.0 also publish `lispish.abstractions`, the
 library that [an extension](extensions.md#the-package) references.
 
@@ -29,7 +30,8 @@ To install a particular release, add `--version 0.5.2` to each command. A prerel
 
 `lispish hello.lsp Ada` runs a file, and `lispish repl` starts the REPL. `lispish-web server.lsp` runs a program that
 serves HTTP. In a folder with a [`project.lsp`](projects.md), either command with no arguments runs the project.
-`lispish --version` prints the version you have.
+`lispish --version` prints the version you have. Your editor runs `lispish lsp` and
+`lispish dap`.
 
 To run Lispish without a release, [run it from its source](getting-started.md#installing).
 

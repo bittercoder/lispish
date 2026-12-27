@@ -2,11 +2,19 @@
 
 ## Unreleased
 
+### Changed
+
+- The language server and the debug adapter are part of the `lispish` tool, as `lispish lsp` and `lispish dap`. You no
+  longer build them from a source checkout. The `lispish-lsp` and `lispish-dap` projects are gone: if your editor runs
+  one of them, run `lispish` with `lsp` or `dap` instead. The VS Code extension does this by default.
+
 ### Fixed
 
 - In a library's folder, the editor no longer reports the names that the library's C# adds as undefined. It reads them
   from the last build, and reports no undefined names until there is one.
 - The editor completes the names that an extension lists.
+- A debugged program's last line is shown when it has no line end.
+- A debugged program that reads standard input no longer breaks the debug session. Its standard input is empty.
 
 ## 0.5.2
 

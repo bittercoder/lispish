@@ -1,24 +1,22 @@
 # Editor setup
 
-`lispish-lsp` is a language server for Lispish. It speaks the
+`lispish lsp` starts the Lispish language server. It speaks the
 [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) over standard input and output, so
 any editor or coding agent that can start such a server can use it. See
 [what it does](editor-features.md).
 
 ## Installing the server
 
-You build it from a [source checkout](getting-started.md) with the same .NET SDK. Publish it to a folder and put that
-folder on your `PATH`:
+The server is part of the `lispish` tool, which needs the .NET 11 SDK to install:
 
 ```sh
-dotnet publish src/Lispish.LanguageServer -c Release -o ~/.local/bin/lispish-lsp-dist
-export PATH="$HOME/.local/bin/lispish-lsp-dist:$PATH"
+dotnet tool install --global lispish
 ```
 
-Add the second line to your shell's profile to keep it. Publish again after you update the checkout.
+Releases up to 0.5.2 don't have `lispish lsp`. If you have one of those, run `dotnet tool update --global lispish`.
 
-You can also run it without publishing, with `dotnet run --project src/Lispish.LanguageServer`. It then waits for an
-editor to talk to it.
+To run the server from a [source checkout](getting-started.md#installing), use
+`dotnet run --project src/Lispish -- lsp`. It then waits for an editor to talk to it.
 
 ## VS Code
 
@@ -32,13 +30,14 @@ npm install
 code --extensionDevelopmentPath="$PWD"
 ```
 
-The extension starts `lispish-lsp`. An editor that wasn't started from a shell may not have your `PATH`. In that case,
-give the full path in the `lispish.server.command` setting. To run the server from the checkout instead:
+The extension starts `lispish lsp`. If `lispish` isn't on the editor's `PATH`, the extension looks in
+`~/.dotnet/tools`. If you installed it elsewhere, give the full path in the `lispish.server.command` setting. To run the
+server from the checkout instead:
 
 ```json
 {
   "lispish.server.command": "dotnet",
-  "lispish.server.args": ["run", "--project", "/path/to/lispish/src/Lispish.LanguageServer", "--no-launch-profile"]
+  "lispish.server.args": ["run", "--project", "/path/to/lispish/src/Lispish", "--no-launch-profile", "--", "lsp"]
 }
 ```
 
@@ -46,11 +45,11 @@ After you change either setting, run **Lispish: Restart Language Server** from t
 
 ## Other editors and coding agents
 
-Point your client at the `lispish-lsp` command, with `.lsp` files as language `lispish`. For Neovim 0.11 or later:
+Point your client at the command `lispish` with the argument `lsp`, with `.lsp` files as language `lispish`. For Neovim 0.11 or later:
 
 ```lua
 vim.lsp.config("lispish", {
-  cmd = { "lispish-lsp" },
+  cmd = { "lispish", "lsp" },
   filetypes = { "lispish" },
   root_markers = { ".git" },
 })
