@@ -1,15 +1,6 @@
 # Changelog
 
-## 0.5.3
-
-The `lispish` tool now has what an editor needs: the language server and the debugger. Editors also know the names that a
-library's C# adds. Programs behave as they did on 0.5.2.
-
-### Changed
-
-- The language server and the debug adapter are part of the `lispish` tool, as `lispish lsp` and `lispish dap`. You no
-  longer build them from a source checkout. The `lispish-lsp` and `lispish-dap` projects are gone: if your editor runs
-  one of them, run `lispish` with `lsp` or `dap` instead. The VS Code extension does this by default.
+## Unreleased
 
 ### Added
 
@@ -60,6 +51,20 @@ library's C# adds. Programs behave as they did on 0.5.2.
 - Parinfer no longer moves the `]` of an array type such as `System.Byte[]` to a later line.
 - The language server keeps a macro template's `@` when it expands a call, and reports a flow clause written with
   `[ ]` or as anything else that isn't a list.
+
+## 0.5.3
+
+The `lispish` tool now has what an editor needs: the language server and the debugger. Editors also know the names that a
+library's C# adds. Programs behave as they did on 0.5.2.
+
+### Changed
+
+- The language server and the debug adapter are part of the `lispish` tool, as `lispish lsp` and `lispish dap`. You no
+  longer build them from a source checkout. The `lispish-lsp` and `lispish-dap` projects are gone: if your editor runs
+  one of them, run `lispish` with `lsp` or `dap` instead. The VS Code extension does this by default.
+
+### Fixed
+
 - In a library's folder, the editor no longer reports the names that the library's C# adds as undefined. It reads them
   from the last build, and reports no undefined names until there is one.
 - The editor completes the names that an extension lists.
