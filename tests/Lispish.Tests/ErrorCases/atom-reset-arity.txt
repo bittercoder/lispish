@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ atom-reset-arity.lsp:1:1
+  │
+1 │ (reset! (atom 1))
+  │ ^^^^^^^^^^^^^^^^^ reset! needs a value too
+
+reset! is written:
+
+    (reset! atom value)

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ agent-await-for-arity.lsp:1:1
+  │
+1 │ (await-for 10)
+  │ ^^^^^^^^^^^^^^ await-for needs an agent too
+
+await-for is written:
+
+    (await-for milliseconds agent & agents)

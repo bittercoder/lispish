@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ watch-remove-arity.lsp:1:1
+  │
+1 │ (remove-watch (atom 1))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^ remove-watch needs a key too
+
+remove-watch is written:
+
+    (remove-watch ref key)

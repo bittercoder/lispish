@@ -1,9 +1,13 @@
-error: Too many parts
-  ┌─ shape-await-arity.lsp:1:27
+error: Type mismatch
+  ┌─ shape-await-arity.lsp:1:25
   │
 1 │ (defn-async f [] (await 1 2))
-  │                           ^ this is one more than await takes
+  │                         ^ this is an Integer
 
-await is written:
+The await function expects this argument to be of this type:
 
-    (await task)
+    an agent
+
+But this argument has this value:
+
+    1

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ atom-cas-arity.lsp:1:1
+  │
+1 │ (compare-and-set! (atom 1) 1)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ compare-and-set! needs a value too
+
+compare-and-set! is written:
+
+    (compare-and-set! atom expected value)

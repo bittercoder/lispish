@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ agent-handler-arity.lsp:1:1
+  │
+1 │ (set-error-handler! (agent 1))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ set-error-handler! needs its f argument too
+
+set-error-handler! is written:
+
+    (set-error-handler! agent f)

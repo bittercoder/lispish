@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ agent-restart-arity.lsp:1:1
+  │
+1 │ (restart-agent (agent 1))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^ restart-agent needs a value too
+
+restart-agent is written:
+
+    (restart-agent agent value)

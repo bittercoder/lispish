@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ atom-validator-arity.lsp:1:1
+  │
+1 │ (set-validator! (atom 1))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^ set-validator! needs its f argument too
+
+set-validator! is written:
+
+    (set-validator! ref f)

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ watch-arity.lsp:1:1
+  │
+1 │ (add-watch (atom 1) :w)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^ add-watch needs its f argument too
+
+add-watch is written:
+
+    (add-watch ref key f)

@@ -1,0 +1,1 @@
+(reset! (atom 1))

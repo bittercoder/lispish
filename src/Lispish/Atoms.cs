@@ -15,6 +15,8 @@ public sealed record AtomCell : AtomBase
 
     public AtomCell(SExprBase value) => _value = value;
 
+    internal Watching Watching { get; } = new();
+
     public SExprBase Value => Volatile.Read(ref _value);
 
     /// <summary>Puts <paramref name="value"/> in the cell if it still holds <paramref name="expected"/> (the very object).</summary>
@@ -52,7 +54,7 @@ public sealed partial class Evaluator
     {
         IntValue or BigIntValue or RatioValue or DecimalValue or StringValue or FloatValue or DoubleValue or ByteValue
             or CharacterValue or Symbol or KeywordValue or NilValue or BooleanValue or PidValue or RefValue
-            or BuiltinFunction or AtomCell or ChanValue => true,
+            or BuiltinFunction or AtomCell or AgentCell or ChanValue => true,
         // A function made at the top level holds only what every process shares; one made inside another holds its variables.
         ClosureValue closure => closure.Environment.IsTop,
         List list => list.All(IsImmutable),
@@ -72,22 +74,39 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("immutable?", args => Boolean(One("immutable?", args) is var value && IsImmutable(value)),
             signature: "x", doc: "True if x can be shared between processes, because nothing in it can be changed.");
-        DefineBuiltin("atom", args => new AtomCell(One("atom", args)),
-            signature: "value", doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable.");
+        DefineBuiltin("atom", (args, at) =>
+        {
+            var options = Options("atom", args, "validator", "meta");
+            var cell = new AtomCell(args[0]);
+            if (options.TryGetValue("validator", out var validator)) SetValidator("atom", cell.Watching, cell.Value, validator, at);
+            return cell;
+        },
+            signature: "value &key validator meta", doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable. A validator is asked before each change.");
         DefineBuiltin("atom?", args => Boolean(One("atom?", args) is AtomCell),
             signature: "x", doc: "True if x is an atom.");
-        DefineBuiltin("deref", args => Cell("deref", One("deref", args), 0).Value,
-            signature: "atom", doc: "The value an atom holds.");
-        DefineBuiltin("reset!", args => args.Count == 2
-            ? Reset(Cell("reset!", args[0], 0), args[1])
-            : throw new EvalException("reset! takes an atom and a value", default),
-            signature: "atom value", doc: "Puts the value in the atom, and gives it.");
-        DefineBuiltin("compare-and-set!", args =>
+        DefineBuiltin("deref", args => Deref(One("deref", args)),
+            signature: "atom-or-agent", doc: "The value an atom or an agent holds.");
+        DefineBuiltin("reset!", (args, at) =>
         {
-            if (args.Count != 3) throw new EvalException("compare-and-set! takes an atom, the value it should hold, and a new one", default);
+            if (args.Count != 2) throw EvalException.Misused("reset! takes an atom and a value");
+            var cell = Cell("reset!", args[0], 0);
+            Validate("reset!", cell.Watching, args[1], at);
+            var old = cell.Value;
+            while (!cell.CompareAndSet(old, args[1])) old = cell.Value;
+            Notify(cell, cell.Watching, old, args[1], at);
+            return args[1];
+        },
+            signature: "atom value", doc: "Puts the value in the atom, and gives it.");
+        DefineBuiltin("compare-and-set!", (args, at) =>
+        {
+            if (args.Count != 3) throw EvalException.Misused("compare-and-set! takes an atom, the value it should hold, and a new one");
             var cell = Cell("compare-and-set!", args[0], 0);
             var current = cell.Value;
-            return Boolean(current.Equals(args[1]) && cell.CompareAndSet(current, args[2]));
+            if (!current.Equals(args[1])) return Boolean(false);
+            Validate("compare-and-set!", cell.Watching, args[2], at);
+            if (!cell.CompareAndSet(current, args[2])) return Boolean(false);
+            Notify(cell, cell.Watching, current, args[2], at);
+            return Boolean(true);
         },
             signature: "atom expected value", doc: "Puts the value in the atom if it holds the expected one, and says whether it did.");
 
@@ -111,15 +130,108 @@ public sealed partial class Evaluator
                 call[0] = old;
                 for (var i = 2; i < args.Count; i++) call[i - 1] = args[i];
                 var value = Invoke(args[1], call, at);
-                if (cell.CompareAndSet(old, value)) return value;
+                Validate("swap!", cell.Watching, value, at);
+                if (!cell.CompareAndSet(old, value)) continue;
+                Notify(cell, cell.Watching, old, value, at);
+                return value;
             }
         }) { Signature = "atom f & args", Doc = "Puts (f value args...) in the atom, and gives that. If another process changed the atom while f ran, f is run again on what it holds now, so f should have no effect of its own." });
+
+        DefineBuiltin("add-watch", args =>
+        {
+            if (args.Count != 3) throw EvalException.Misused("add-watch takes an atom or agent, a key and a function");
+            var watching = WatchingOf("add-watch", args[0]);
+            if (!IsCallable(args[2]))
+                throw EvalException.Blaming($"add-watch: expected a function, got {args[2].ToSyntax()}",
+                    new Blame(2, "add-watch", "Function", args[2]));
+            watching.Add(args[1], args[2]);
+            return args[0];
+        },
+            signature: "ref key f", doc: "Calls (f key ref old new) after each change of the atom or agent. A watch added with a key that has one replaces it.");
+        DefineBuiltin("remove-watch", args =>
+        {
+            if (args.Count != 2) throw EvalException.Misused("remove-watch takes an atom or agent and a key");
+            WatchingOf("remove-watch", args[0]).Remove(args[1]);
+            return args[0];
+        },
+            signature: "ref key", doc: "Takes away the watch that was added with the key.");
+        DefineBuiltin("set-validator!", (args, at) =>
+        {
+            if (args.Count != 2) throw EvalException.Misused("set-validator! takes an atom or agent and a function, or nil");
+            SetValidator("set-validator!", WatchingOf("set-validator!", args[0]), Deref(args[0]), args[1], at);
+            return NilValue.Instance;
+        },
+            signature: "ref f", doc: "Asks f before each change from now on, and refuses the change unless it gives true. nil takes it away.");
+        DefineBuiltin("get-validator", args => WatchingOf("get-validator", One("get-validator", args)).Validator ?? NilValue.Instance,
+            signature: "ref", doc: "The validator of an atom or agent, or nil.");
     }
 
-    private static SExprBase Reset(AtomCell cell, SExprBase value)
+    private static SExprBase Deref(SExprBase value) => value switch
     {
-        cell.Set(value);
-        return value;
+        AtomCell atom => atom.Value,
+        AgentCell agent => agent.Value,
+        _ => Cell("deref", value, 0).Value
+    };
+
+    private static Watching WatchingOf(string name, SExprBase value) => value switch
+    {
+        AtomCell atom => atom.Watching,
+        AgentCell agent => agent.Watching,
+        _ => throw EvalException.Blaming($"{name}: expected an atom or an agent, got {value.ToSyntax()}",
+            new Blame(0, name, "an atom or an agent", value))
+    };
+
+    private void SetValidator(string name, Watching watching, SExprBase current, SExprBase validator, SourcePosition at)
+    {
+        if (validator is NilValue)
+        {
+            watching.Validator = null;
+            return;
+        }
+
+        if (!IsCallable(validator))
+            throw Told($"{name}: a validator is a function, got {validator.ToSyntax()}", at,
+                "Not a validator", "a validator is a function of the new value", "Give a function such as even?, or nil for none.");
+        if (!IsTruthy(Invoke(validator, [current], at))) throw Refused(name, current, at);
+        watching.Validator = validator;
+    }
+
+    private void Validate(string name, Watching watching, SExprBase value, SourcePosition at)
+    {
+        if (watching.Validator is { } validator && !IsTruthy(Invoke(validator, [value], at))) throw Refused(name, value, at);
+    }
+
+    private static EvalException Refused(string name, SExprBase value, SourcePosition at) =>
+        Told($"{name}: the validator refused {value.ToSyntax()}", at, "The validator refused a value",
+            "this would have held a value that is not allowed", "The value was left as it was. Give a value that the validator accepts.");
+
+    private static EvalException Told(string message, SourcePosition at, string title, string label, string hint) =>
+        new(message, at)
+        {
+            Explain = _ => new Diagnostic(title) { Primary = new Label(default, label), Hint = hint }
+        };
+
+    private void Notify(SExprBase reference, Watching watching, SExprBase old, SExprBase value, SourcePosition at)
+    {
+        foreach (var (key, function) in watching.Watches) Invoke(function, [key, reference, old, value], at);
+    }
+
+    // The keyword options that follow a function's first argument.
+    private static Dictionary<string, SExprBase> Options(string name, IReadOnlyList<SExprBase> args, params string[] known)
+    {
+        if (args.Count % 2 == 0)
+            throw EvalException.Misused($"{name} takes a value, then options as keywords and values");
+        var options = new Dictionary<string, SExprBase>();
+        for (var i = 1; i < args.Count; i += 2)
+        {
+            if (args[i] is not KeywordValue keyword || !known.Contains(keyword.Name))
+                throw EvalException.Blaming(
+                    $"{name}: unknown option {args[i].ToSyntax()}; it takes {string.Join(", ", known.Select(k => ":" + k))}",
+                    new Blame(i, name, string.Join(" or ", known.Select(k => ":" + k)), args[i]));
+            options[keyword.Name] = args[i + 1];
+        }
+
+        return options;
     }
 
     private static AtomCell Cell(string name, SExprBase value, int argument) => value is AtomCell cell

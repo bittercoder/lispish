@@ -1,0 +1,8 @@
+An action of an agent failed:
+error: An action that waits
+  ┌─ agent-await-inside.lsp:2:23
+  │
+2 │ (send a (fn-async [n] (await a) n))
+  │                       ^^^^^^^^^ this would wait for the action it is in
+
+Wait outside the action, after sending it.

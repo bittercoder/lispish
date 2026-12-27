@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ agent-mode-arity.lsp:1:1
+  │
+1 │ (set-error-mode! (agent 1))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^ set-error-mode! needs a mode too
+
+set-error-mode! is written:
+
+    (set-error-mode! agent mode)

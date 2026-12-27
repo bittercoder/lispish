@@ -39,7 +39,7 @@ internal sealed class AwaitForm() : WaitingForm("await")
 
     private static void Check(List form)
     {
-        if (form.Count != 2) throw Evaluator.Misshapen("await expects (await task)", form);
+        if (form.Count < 2) throw Evaluator.Misshapen("await expects (await task)", form);
     }
 
     // While it waits for the function of a call in tail position, the state is the call.
@@ -61,7 +61,9 @@ internal sealed class AwaitForm() : WaitingForm("await")
     // A call of an async function in tail position needs no task: its body can be run here.
     private static Wait Operand(Evaluator evaluator, List form, bool tail, Environment env, ref Progress progress)
     {
-        var operand = evaluator.ExpandWholeForAsync(form[1], env);
+        // (await agent agent...) waits for them all.
+        var written = form.Count == 2 ? form[1] : BindingList.Build([new Symbol("%agents-done"), .. form.Rest], form.Position);
+        var operand = evaluator.ExpandWholeForAsync(written, env);
         if (operand is List { IsEmpty: false, First: Symbol { Package: null, Name: "recur" } } again)
         {
             var target = evaluator.AsyncFunction(Evaluator.RecurTarget(env, again));

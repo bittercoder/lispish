@@ -6,6 +6,6 @@ error: Wrong number of arguments
 
 send is written:
 
-    (send pid message)
+    (send pid message & args)
 
 For example: (send worker :go)

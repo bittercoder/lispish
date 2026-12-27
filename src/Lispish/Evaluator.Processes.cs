@@ -170,8 +170,9 @@ public sealed partial class Evaluator
                 : throw EvalException.Misused("self expects no arguments"),
             signature: "", doc: "The pid of the process that runs it. It is an error outside a process.");
 
-        DefineBuiltin("send", args =>
+        DefineBuiltin("send", (args, at) =>
         {
+            if (args is [AgentCell agent, _, ..]) return SendToAgent(agent, args, "send", at);
             if (args is not [var to, var message])
                 throw EvalException.Misused("send expects (send pid message), or a name in place of the pid");
             if (to is not (PidValue or KeywordValue))
@@ -182,7 +183,7 @@ public sealed partial class Evaluator
             target?.Mailbox.Post(MessageCopy.Of(message));
             return message;
         },
-            signature: "pid message", doc: "Puts a message in the mailbox of a process, which may be given by its registered name instead of its pid, and gives the message.");
+            signature: "pid message & args", doc: "Puts a message in the mailbox of a process, which may be given by its registered name instead of its pid, and gives the message. With an agent, the message is a function f, and (f value args...) is put in the agent, after the actions sent before, and gives the agent.");
 
         // Names: (register :name pid) lets anything send to :name, until the process ends.
         DefineBuiltin("register", args =>

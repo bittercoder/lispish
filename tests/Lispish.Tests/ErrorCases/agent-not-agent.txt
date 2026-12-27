@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ agent-not-agent.lsp:1:14
+  │
+1 │ (agent-error 5)
+  │              ^ this is an Integer
+
+The agent-error function expects this argument to be of this type:
+
+    an agent
+
+But this argument has this value:
+
+    5

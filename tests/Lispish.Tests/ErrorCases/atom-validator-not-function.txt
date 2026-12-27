@@ -1,0 +1,7 @@
+error: Not a validator
+  ┌─ atom-validator-not-function.lsp:1:1
+  │
+1 │ (atom 1 :validator 5)
+  │ ^^^^^^^^^^^^^^^^^^^^^ a validator is a function of the new value
+
+Give a function such as even?, or nil for none.

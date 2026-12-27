@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ agent-send-not-function.lsp:1:17
+  │
+1 │ (send (agent 1) 5)
+  │                 ^ this is an Integer
+
+The send function expects this argument to be of this type:
+
+    Function
+
+But this argument has this value:
+
+    5

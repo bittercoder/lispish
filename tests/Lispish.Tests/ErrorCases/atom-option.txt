@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ atom-option.lsp:1:9
+  │
+1 │ (atom 1 :validatr even?)
+  │         ^^^^^^^^^ this is a Keyword
+
+The atom function expects this argument to be of this type:
+
+    :validator or :meta
+
+But this argument has this value:
+
+    :validatr

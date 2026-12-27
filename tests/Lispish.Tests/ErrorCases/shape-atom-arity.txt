@@ -6,4 +6,4 @@ error: Wrong number of arguments
 
 atom is written:
 
-    (atom value)
+    (atom value &key validator meta)

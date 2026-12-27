@@ -48,7 +48,7 @@ public sealed partial class Evaluator
         }
 
         // A task stays listed until what failed in it has been noted, which is after it has completed.
-        bool Pending() => !_running.IsEmpty || _processes is { IsBusy: true };
+        bool Pending() => !_running.IsEmpty || Volatile.Read(ref _busyAgents) > 0 || _processes is { IsBusy: true };
     }
 
     private sealed class UnseenFailure(Func<bool> seen, Action tell)

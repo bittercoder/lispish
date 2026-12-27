@@ -23,7 +23,7 @@ public sealed class ShapeErrorTests
 
         send is written:
 
-            (send pid message)
+            (send pid message & args)
 
         For example: (send worker :go)
         """.ReplaceLineEndings("\n"),

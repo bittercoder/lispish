@@ -1,0 +1,9 @@
+error: The agent has failed
+  ┌─ agent-failed.lsp:4:1
+  │
+4 │ (send a inc)
+  │ ^^^^^^^^^^^^ an earlier action of this agent threw
+
+boom (agent-failed.lsp, line 2, column 17)
+
+Start it again with (restart-agent agent value), or make it with :error-mode :continue.

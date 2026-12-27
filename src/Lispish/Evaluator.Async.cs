@@ -546,7 +546,8 @@ public sealed partial class Evaluator
     private async ValueTask<SExprBase> AwaitValue(SExprBase value, List form)
     {
         var at = form.Position;
-        var task = TaskOf(value) ?? throw NotATask(value, form);
+        var task = value is AgentCell agent ? AgentsDone("await", [agent], at)
+            : TaskOf(value) ?? throw NotATask(value, form);
         try
         {
             await Resuming(task);

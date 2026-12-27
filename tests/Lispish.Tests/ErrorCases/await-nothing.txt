@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ await-nothing.lsp:1:18
+  │
+1 │ (defn-async f [] (await))
+  │                  ^^^^^^^ await needs a task
+
+await is written:
+
+    (await task)

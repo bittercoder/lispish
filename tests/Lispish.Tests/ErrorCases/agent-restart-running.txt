@@ -1,0 +1,7 @@
+error: Nothing to restart
+  ┌─ agent-restart-running.lsp:1:1
+  │
+1 │ (restart-agent (agent 1) 2)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this agent is running
+
+Only an agent that has failed is restarted. Send it an action to change its value.

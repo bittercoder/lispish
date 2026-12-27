@@ -145,6 +145,11 @@ public sealed partial class Evaluator
         Func<SExprBase, SExprBase, SExprBase>? binary = null, string? signature = null, string? doc = null) =>
         _core.Define(name, Builtin(name, body, binary, signature, doc));
 
+    // One that needs to know where it was called, to place its errors and those of what it calls.
+    private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body,
+        string? signature = null, string? doc = null) =>
+        _core.Define(name, new BuiltinFunction(name, body) { Signature = signature, Doc = doc });
+
     private static BuiltinFunction Builtin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
         Func<SExprBase, SExprBase, SExprBase>? binary = null, string? signature = null, string? doc = null) =>
         new(name, (args, _) => body(args)) { Binary = binary, Signature = signature, Doc = doc };

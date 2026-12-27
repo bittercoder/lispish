@@ -1,0 +1,7 @@
+error: Not an error mode
+  ┌─ agent-error-mode.lsp:1:1
+  │
+1 │ (set-error-mode! (agent 1) :ignore)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this mode is unknown
+
+Write :fail or :continue.

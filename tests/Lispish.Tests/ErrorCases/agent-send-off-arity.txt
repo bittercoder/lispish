@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ agent-send-off-arity.lsp:1:1
+  │
+1 │ (send-off (agent 1))
+  │ ^^^^^^^^^^^^^^^^^^^^ send-off needs its f argument too
+
+send-off is written:
+
+    (send-off agent f & args)

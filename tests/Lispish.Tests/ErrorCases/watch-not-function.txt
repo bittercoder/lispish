@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ watch-not-function.lsp:1:24
+  │
+1 │ (add-watch (atom 1) :w 5)
+  │                        ^ this is an Integer
+
+The add-watch function expects this argument to be of this type:
+
+    Function
+
+But this argument has this value:
+
+    5
