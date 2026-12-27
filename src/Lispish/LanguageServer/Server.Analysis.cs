@@ -23,7 +23,8 @@ internal sealed partial class Server
     // A macro with a body belongs here or declares a shape, or nothing wrong in the body is reported.
     private static readonly HashSet<string> UnderstoodMacros =
     [
-        "case", "->", "->>", "=>", "doto", "define-async", "defn-async", "go", "<!", ">!", "delay-async", "select", "receive", "defserver", "match", "defpattern",
+        "case", "->", "->>", "=>", "doto", "define-async", "defn-async", "go", "<!", ">!", "delay-async", "select",
+        "receive", "defserver", "match", "defpattern",
         "check-arg", "flow", "pipeline", "defstage",
         // The web host's, which are described as macros once it has been used.
         "defendpoints", "service"

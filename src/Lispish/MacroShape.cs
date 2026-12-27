@@ -290,8 +290,8 @@ internal static class MacroShape
         var items = list.ToArray();
         if (items.Length < 3 || items[1] is not Symbol { Package: null, Name: not ['&', ..] } name
             || items[2] is not Symbol { Package: null, Name: not ['&', ..] } value || name.Name == value.Name)
-            throw Wrong(declaration, list, "Wrong part", ":in-turn takes two names, one for the names and one for the values",
-                "this does not give two different names",
+            throw Wrong(declaration, list, "Wrong part",
+                ":in-turn takes two names, one for the names and one for the values", "this does not give two different names",
                 "Write (:in-turn name value), with any of :when, :let and :while after them.");
 
         var pair = Pair(name.Name, value.Name);
