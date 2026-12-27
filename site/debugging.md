@@ -65,8 +65,10 @@ A program stops at a breakpoint, when you pause it, or at its first line with `s
 - **Look at the call stack.** Each frame is a waiting function and the place it has reached.
 - **Look at Locals:** the function's parameters and `let` bindings. Lists, vectors, maps and sets open into their items.
   .NET objects open into their public fields and properties.
+  A lazy sequence that hasn't been read is shown as `(...)`. Looking at it doesn't read it.
 - **Evaluate** an expression in the debug console or by hovering. It runs in the selected frame's scope, can call your
   functions and never stops at a breakpoint.
+  Type an expression such as `(take 10 xs)` to read a lazy sequence. A name on its own only shows it.
 
 A line stops once, however many forms are on it, so `(print (add 1 2))` is one step. A tail call replaces its caller,
 so a loop written with recursion is one frame. A property that throws is shown as the exception's name.

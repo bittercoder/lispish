@@ -111,8 +111,9 @@ internal sealed partial class Adapter(JsonRpc rpc)
             case "threads": return Threads();
             case "stackTrace": return StackTrace(a);
             case "scopes": return Scopes(a);
-            case "variables": return Variables(a);
-            case "evaluate": return Evaluate(a);
+            // A value's printer is Lispish code, which must not stop while the adapter is waiting for it.
+            case "variables": return Debugger.Quietly(() => Variables(a));
+            case "evaluate": return Debugger.Quietly(() => Evaluate(a));
             case "lispish/flows": return Flows();
             case "lispish/flowGraph": return FlowGraph(a);
             case "lispish/flowControl": return FlowControl(a);
@@ -488,17 +489,13 @@ internal sealed partial class Adapter(JsonRpc rpc)
 
     private JsonObject Variable(string name, SExprBase value)
     {
-        var variable = new JsonObject { ["name"] = name, ["value"] = Show(value), ["type"] = Inspect.TypeOf(value) };
+        var variable = new JsonObject { ["name"] = name, ["value"] = Blame.Shown(value), ["type"] = Inspect.TypeOf(value) };
         if (Inspect.Children(value) is { } children) variable["variablesReference"] = Reference(() => children);
         else variable["variablesReference"] = 0;
         return variable;
     }
 
-    internal static string Show(SExprBase value)
-    {
-        var text = value.ToSyntax();
-        return text.Length <= 300 ? text : text[..300] + "…";
-    }
+    private static string Cut(string text) => text.Length <= 300 ? text : text[..300] + "…";
 
     private JsonObject Evaluate(JsonObject a)
     {
@@ -507,8 +504,10 @@ internal sealed partial class Adapter(JsonRpc rpc)
         var code = (frame?.Reader ?? Readers.Lispish).ReadOne(a["expression"]!.GetValue<string>());
         var result = frame is not null
             ? frame.Evaluate(evaluator, code)
-            : Debugger.Quietly(() => evaluator.Eval(code));
-        var reply = new JsonObject { ["result"] = Show(result) };
+            : evaluator.Eval(code);
+        // A name is only looked at, as a hover does. Reading a lazy sequence that the stopped code is in the middle of
+        // producing would wait for that code for ever.
+        var reply = new JsonObject { ["result"] = code is Symbol ? Blame.Shown(result) : Cut(result.ToSyntax()) };
         reply["variablesReference"] = Inspect.Children(result) is { } children ? Reference(() => children) : 0;
         return reply;
     }

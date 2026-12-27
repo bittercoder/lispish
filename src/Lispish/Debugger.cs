@@ -74,9 +74,12 @@ public sealed class DebugFrame
 
     internal Environment Env { get; }
 
-    /// <summary>The names the function has, its parameters and what it has bound with let, and what they hold as written.</summary>
+    /// <summary>
+    /// The names the function has, its parameters and what it has bound with let, and what they hold as written. A lazy
+    /// sequence is not read: what it has not produced is shown as "...".
+    /// </summary>
     public IReadOnlyList<(string Name, string Value)> Locals() =>
-        [.. Env.Locals().Select(b => (b.Name, b.Value.ToSyntax()))];
+        [.. Env.Locals().Select(b => (b.Name, Debugger.Quietly(() => Blame.Shown(b.Value))))];
 
     /// <summary>The same, as values.</summary>
     public IReadOnlyList<(string Name, SExprBase Value)> LocalValues() => [.. Env.Locals()];

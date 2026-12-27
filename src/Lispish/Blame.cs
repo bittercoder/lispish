@@ -106,7 +106,19 @@ internal static class Blamed
             case List list when ReaderFunction.Written(list) is { } function:
                 text.Append(function);
                 break;
-            case List or ConsSequence or LazySeq:
+            case VectorValue or MapValue or SetValue when nesting >= MaxNesting:
+                text.Append("...");
+                break;
+            case VectorValue vector:
+                WriteEach(text, "[", vector.Items, nesting, ']');
+                break;
+            case SetValue set:
+                WriteEach(text, "#{", set.Items, nesting, '}');
+                break;
+            case MapValue map:
+                WriteEach(text, "{", map.Items.SelectMany(e => new[] { e.Key, e.Value }), nesting, '}');
+                break;
+            case List or ConsSequence or LazySeq or VectorTail:
                 WriteItems(text, (ISequence)value, nesting);
                 break;
             // Whether a record is a sequence, and what is in it, is found out by running its methods.
@@ -127,6 +139,26 @@ internal static class Blamed
                 text.Append(value.ToSyntax());
                 break;
         }
+    }
+
+    private static void WriteEach(StringBuilder text, string open, IEnumerable<SExprBase> items, int nesting, char close)
+    {
+        text.Append(open);
+        var count = 0;
+        foreach (var item in items)
+        {
+            if (text.Length > MaxValue) break;
+            if (count > 0) text.Append(' ');
+            if (count++ == MaxItems)
+            {
+                text.Append("...");
+                break;
+            }
+
+            Write(text, item, nesting + 1);
+        }
+
+        text.Append(close);
     }
 
     private static void WriteItems(StringBuilder text, ISequence sequence, int nesting)
