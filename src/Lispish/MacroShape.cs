@@ -312,7 +312,7 @@ internal static class MacroShape
                 throw Wrong(declaration, item, "Name used twice", $"{written} is listed twice",
                     $"{written} is already listed", $"Write {written} once. A call may give it any number of times.");
             modifiers.Add(written == ":let"
-                ? Named(Bindings(Pair(name.Name, value.Name))) with { Name = written, Placement = PartPlacement.Option, Optional = true }
+                ? Named(Bindings(Pair("name", "value"))) with { Name = written, Placement = PartPlacement.Option, Optional = true }
                 : FormPart.Option(written, PartRole.Code) with { Shown = written == ":when" ? "test" : "while-test" });
         }
 
