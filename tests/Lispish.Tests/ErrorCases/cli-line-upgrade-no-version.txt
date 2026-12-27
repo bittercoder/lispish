@@ -18,4 +18,6 @@ usage: lispish                                     run the project here, or star
        lispish test [folder|project.lsp|file.lsp]  run a project's or a library's tests, or a file's
        lispish fmt [--width columns] [--check] [file or folder ...]
                                                    format files, or standard input
+       lispish lsp                                 start the language server, which an editor runs
+       lispish dap                                 start the debug adapter, which an editor runs
        lispish help [command]                      show this, or what one command takes
