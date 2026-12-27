@@ -6,4 +6,4 @@ error: Wrong part
 
 assoc is written:
 
-    (assoc map & keys-and-values)
+    (assoc coll & keys-and-values)

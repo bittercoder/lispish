@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-nth-first-not-coll.lsp:1:6
+  │
+1 │ (nth :a 0)
+  │      ^^ this is a Keyword
+
+The nth function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    :a

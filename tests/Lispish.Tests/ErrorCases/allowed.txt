@@ -4,9 +4,6 @@ catch-no-type: clr-name: the hint is code that names the .NET type to catch, whi
 class-bad: label: audit D: nothing is written under the caret
 class-bad: next-step: audit D/F: says what is wrong, not what to do now
 class-bad: title: audit D: the whole message is the title, not a short kind
-conj-set: label: audit D: nothing is written under the caret
-conj-set: next-step: audit D/F: says what is wrong, not what to do now
-conj-set: title: audit D: the whole message is the title, not a short kind
 dict-literal-dup: next-step: audit D/F: says what is wrong, not what to do now
 div-zero: next-step: audit D/F: says what is wrong, not what to do now
 exception-bad: clr-name: audit C: constructor signatures are listed with .NET type names

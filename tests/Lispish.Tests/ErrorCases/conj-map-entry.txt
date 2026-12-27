@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ conj-map-entry.lsp:1:14
+  │
+1 │ (conj {:a 1} :b)
+  │              ^^ this is a Keyword
+
+The conj function expects this argument to be of this type:
+
+    a vector of a key and a value, or a map
+
+But this argument has this value:
+
+    :b

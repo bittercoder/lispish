@@ -33,9 +33,7 @@ public class CollectionReviewTests
     public void Works(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    // A set, or a .NET list, is not a dictionary, though Contains finds things in it.
-    [InlineData("get: expected a dictionary, got #{1}", "(get #{1} 1)")]
-    [InlineData("get: expected a dictionary, got #{1}", "(get #{1} 2)")]
+    // A mutable set, or a .NET list, is not a dictionary, though Contains finds things in it.
     [InlineData("get: expected a dictionary, got #<System.Collections.Generic.HashSet<System.Int64>>", "(get (mutable-set 1) 1)")]
     [InlineData("get: expected a dictionary, got #<System.Collections.Generic.HashSet<System.Int64>>", "(get (mutable-set 1) 2)")]
     [InlineData("get: expected a dictionary, got #<System.Collections.Generic.List<System.Int32>>", "(get (new System.Collections.Generic.List<int> (list 5 6)) 6)")]

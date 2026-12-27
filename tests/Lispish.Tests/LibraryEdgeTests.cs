@@ -45,7 +45,7 @@ public class LibraryEdgeTests
     [InlineData("(complement 5)", "5", "complement")]
     [InlineData("(range \"a\")", "\"a\"", "range")]
     [InlineData("(range 1 nil)", "nil", "range")]
-    [InlineData("(nth \"a\" (list 1))", "\"a\"", "nth")]
+    [InlineData("(nth [1] \"a\")", "\"a\"", "nth")]
     [InlineData("(nth 0 5)", "5", "nth")]
     [InlineData("(second 5)", "5", "second")]
     [InlineData("(max \"a\" 1)", "\"a\"", "max")]
@@ -69,11 +69,11 @@ public class LibraryEdgeTests
     }
 
     [Fact]
-    public void Nth_with_the_collection_first_says_which_comes_first()
+    public void Nth_of_two_numbers_says_how_nth_is_written()
     {
-        var (_, shown, _) = Fail("(nth (list 1 2) 0)");
+        var (_, shown, _) = Fail("(nth 0 5)");
 
-        Assert.Contains("nth takes the index first: (nth 0 items).", shown);
+        Assert.Contains("nth takes a collection and an index, as in (nth [10 20] 0).", shown);
     }
 
     [Fact]

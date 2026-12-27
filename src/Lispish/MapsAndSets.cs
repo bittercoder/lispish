@@ -15,8 +15,9 @@ public sealed partial class Evaluator
             return new MapValue(map.ToImmutable());
         },
             signature: "& keys-and-values", doc: "Makes an immutable map from keys and values in pairs, as in (hash-map :a 1 :b 2). It is the same as {:a 1 :b 2}.");
-        DefineBuiltin("set", args => new SetValue(args.ToImmutableHashSet()),
-            signature: "& items", doc: "Makes an immutable set of the items, each held once. It is the same as #{1 2 3}.");
+        DefineBuiltin("set", args => new SetValue(
+                args is [var only] && IsSeqable(only) ? Items(only).ToImmutableHashSet() : args.ToImmutableHashSet()),
+            signature: "& items", doc: "Makes an immutable set. A single collection gives a set of its items; anything else, a set of the arguments.");
         DefineBuiltin("hash-map?", args => Boolean(One("hash-map?", args) is MapValue),
             signature: "x", doc: "True if x is an immutable map.");
         DefineBuiltin("set?", args => Boolean(One("set?", args) is SetValue),
@@ -25,12 +26,15 @@ public sealed partial class Evaluator
         DefineBuiltin("assoc", args =>
         {
             if (args.Count < 3 || args.Count % 2 == 0)
-                throw EvalException.Misused("assoc takes a map, then keys and values in pairs");
-            var map = Map("assoc", args[0], 0).Items.ToBuilder();
-            for (var i = 1; i < args.Count; i += 2) map[args[i]] = args[i + 1];
-            return new MapValue(map.ToImmutable());
+                throw EvalException.Misused("assoc takes a map or vector, then keys and values in pairs");
+            return args[0] switch
+            {
+                VectorValue vector => AssocVector(vector, args),
+                MapValue or NilValue => AssocMap(Map("assoc", args[0], 0), args),
+                var other => throw Unsupported("assoc", "a map or vector", other)
+            };
         },
-            signature: "map & keys-and-values", doc: "Gives another map with the keys given the values, in pairs. The map is left as it is.");
+            signature: "coll & keys-and-values", doc: "Gives another map or vector with the keys, or indexes, given the values. A vector's index may be its count, which adds to it.");
         DefineBuiltin("dissoc", args =>
         {
             if (args.Count < 1) throw EvalException.Misused("dissoc takes a map, then keys");
@@ -39,32 +43,28 @@ public sealed partial class Evaluator
             signature: "map & keys", doc: "Gives another map without the keys. The map is left as it is.");
         DefineBuiltin("conj", args =>
         {
-            if (args.Count < 1) throw EvalException.Misused("conj takes a map or set, then what to add");
-            switch (args[0])
+            if (args.Count < 1) throw EvalException.Misused("conj takes a collection, then what to add");
+            var added = args.Skip(1);
+            return args[0] switch
             {
-                case MapValue map:
-                    var entries = map.Items.ToBuilder();
-                    for (var i = 1; i < args.Count; i++)
-                    {
-                        if (args[i] is not VectorValue { Count: 2 } entry)
-                            throw new EvalException($"conj: a map takes entries of two items, got {args[i].ToSyntax()}", default);
-                        entries[entry[0]] = entry[1];
-                    }
-
-                    return new MapValue(entries.ToImmutable());
-                case SetValue set:
-                    return new SetValue(set.Items.Union(args.Skip(1)));
-                default:
-                    throw new EvalException($"conj: expected a map or set, got {args[0].ToSyntax()}", default);
-            }
+                MapValue map => ConjMap(map, added),
+                SetValue set => new SetValue(set.Items.Union(added)),
+                VectorValue vector => new VectorValue(vector.Items.AddRange(added)),
+                NilValue => Prepend(List.Empty, added),
+                ISequence sequence when Sequences.IsSequence(args[0]) => Prepend(sequence, added),
+                var other => throw Unsupported("conj", "a collection", other)
+            };
         },
-            signature: "coll & items", doc: "Gives a map with entries added, each a vector of a key and a value, or a set with items added. The original is left as it is.");
+            signature: "coll & items", doc: "Gives coll with the items added: at the end of a vector, at the front of a list, or into a map or set. nil counts as an empty list.");
         DefineBuiltin("disj", args =>
         {
             if (args.Count < 1) throw EvalException.Misused("disj takes a set, then what to remove");
-            return args[0] is SetValue set
-                ? new SetValue(set.Items.Except(args.Skip(1)))
-                : throw new EvalException($"disj: expected a set, got {args[0].ToSyntax()}", default);
+            return args[0] switch
+            {
+                SetValue set => new SetValue(set.Items.Except(args.Skip(1))),
+                NilValue nil => nil,
+                var other => throw Unsupported("disj", "a set", other)
+            };
         },
             signature: "set & items", doc: "Gives another set without the items. The set is left as it is.");
         DefineBuiltin("keys", args => new List([.. Map("keys", One("keys", args), 0).Items.Keys]),
@@ -86,6 +86,68 @@ public sealed partial class Evaluator
         }),
             signature: "coll x", doc: "True if an immutable map has the key, or an immutable set the item. It is false for anything else.");
     }
+
+    private static IEnumerable<SExprBase> Items(SExprBase collection)
+    {
+        for (var rest = AsSequence(collection, "set", 0); rest.TryUncons(out var first, out var next); rest = next)
+            yield return first;
+    }
+
+    private static SExprBase Prepend(ISequence onto, IEnumerable<SExprBase> items) =>
+        items.Aggregate((SExprBase)onto, (result, item) => Cons(item, (ISequence)result));
+
+    private static MapValue AssocMap(MapValue map, IReadOnlyList<SExprBase> args)
+    {
+        var entries = map.Items.ToBuilder();
+        for (var i = 1; i < args.Count; i += 2) entries[args[i]] = args[i + 1];
+        return new MapValue(entries.ToImmutable());
+    }
+
+    private static VectorValue AssocVector(VectorValue vector, IReadOnlyList<SExprBase> args)
+    {
+        var items = vector.Items.ToBuilder();
+        for (var i = 1; i < args.Count; i += 2)
+        {
+            var index = WholeNumber(args[i], "assoc");
+            if (index < 0 || index > items.Count)
+                throw EvalException.Blaming(
+                    $"assoc: index {index} is outside the vector, which has {items.Count} items",
+                    new Blame(i, "assoc", $"an index from 0 to {items.Count}", args[i]));
+            if (index == items.Count) items.Add(args[i + 1]);
+            else items[(int)index] = args[i + 1];
+        }
+
+        return new VectorValue(items.ToImmutable());
+    }
+
+    private static MapValue ConjMap(MapValue map, IEnumerable<SExprBase> added)
+    {
+        var entries = map.Items.ToBuilder();
+        var argument = 0;
+        foreach (var item in added)
+        {
+            argument++;
+            switch (item)
+            {
+                case VectorValue { Count: 2 } entry:
+                    entries[entry[0]] = entry[1];
+                    break;
+                case MapValue other:
+                    foreach (var (key, value) in other.Items) entries[key] = value;
+                    break;
+                case NilValue:
+                    break;
+                default:
+                    throw EvalException.Blaming($"conj: a map takes entries of two items, got {item.ToSyntax()}",
+                        new Blame(argument, "conj", "a vector of a key and a value, or a map", item));
+            }
+        }
+
+        return new MapValue(entries.ToImmutable());
+    }
+
+    private static EvalException Unsupported(string name, string expected, SExprBase value) => EvalException.Blaming(
+        $"{name}: expected {expected}, got {value.ToSyntax()}", new Blame(0, name, expected, value));
 
     // ---- evaluating the literals #(...), {...} and #{...}: what they hold is code, as it is in Clojure
 

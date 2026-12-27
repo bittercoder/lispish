@@ -29,10 +29,8 @@ public sealed partial class Evaluator
         DefineArgumentChecks();
         DefineBuiltin("%collection-text", args =>
             args[0] is DotNetObject dotnet && dotnet.CollectionText() is { } text ? new StringValue(text) : NilValue.Instance);
-        DefineBuiltin("pr-str", args => args.Count == 1
-            ? new StringValue(args[0].ToSyntax())
-            : throw EvalException.Misused("pr-str takes exactly one argument"),
-            signature: "x", doc: "Gives x as a string, written as it would be read.");
+        DefineBuiltin("pr-str", args => new StringValue(string.Join(' ', args.Select(value => value.ToSyntax()))),
+            signature: "& values", doc: "Gives the values as a string, each written as it would be read, with a space between.");
 
         DefineBuiltin("list", args => new List(args.ToArray()), signature: "& items", doc: "Makes a list of the arguments.");
         DefineBuiltin("list?", args => args.Count == 1

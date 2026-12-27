@@ -53,8 +53,6 @@ public class CollectionAccessTests
 
     [Theory]
     [InlineData("(get (list 1 2) 0)", "get")]
-    [InlineData("(get [1 2] 0)", "get")]
-    [InlineData("(get \"ab\" 0)", "get")]
     [InlineData("(get (map inc (list 1)) 0)", "get")]
     [InlineData("(has? (list 1 2) 0)", "has?")]
     [InlineData("(has? [1 2] 0)", "has?")]

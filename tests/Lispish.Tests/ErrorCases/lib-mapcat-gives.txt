@@ -1,0 +1,9 @@
+error: Bad argument
+  ┌─ lib-mapcat-gives.lsp:1:1
+  │
+1 │ (println (mapcat inc [1 2]))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the function given to mapcat returned a value that is not a collection
+
+mapcat: the function has to give a collection, and it gave 2
+
+To give one item for each, use map.

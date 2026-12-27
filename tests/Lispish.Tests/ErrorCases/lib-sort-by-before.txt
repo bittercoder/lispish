@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-sort-by-before.lsp:1:16
+  │
+1 │ (sort-by count 5 ["a"])
+  │                ^ this is an Integer
+
+The sort-by function expects this argument to be:
+
+    a function that says whether one key comes before another
+
+But this argument has this value:
+
+    5

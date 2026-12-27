@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-take-while-coll.lsp:1:19
+  │
+1 │ (take-while even? 5)
+  │                   ^ this is an Integer
+
+The take-while function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    5

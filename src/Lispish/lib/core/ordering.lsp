@@ -45,6 +45,21 @@
             (catch System.Exception e (%sort-refused all x e)))
           (apply list (split all))))))
 
+(defn sort-by
+  "The items of coll in order of what key gives for each. (sort-by key before? coll) orders the keys with before?."
+  [key x & more]
+  (unless (or (empty? more) (empty? (rest more))) (%too-many "sort-by" "(sort-by key items) or (sort-by key before? items)"))
+  (check-arg key (%callable? key) "a function")
+  (let [before? (if (empty? more) ordered? x)
+        items (if (empty? more) x (first more))]
+    (if (empty? more)
+        (check-arg x (%seqable? x) "a collection" :hint (%collection-hint x))
+        (do (check-arg x (%function? x) "a function that says whether one key comes before another")
+          (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more)))))
+    (map second
+         (sort (fn [a b] (before? (first a) (first b)))
+               (map (fn [item] [(key item) item]) items)))))
+
 ; What sort's own ordering refuses is the items given, so it is they that are marked.
 (defn %sort-refused [all x e]
   (let [odd (first (filter (fn [item] (not (%comparable? (first all) item))) all))]

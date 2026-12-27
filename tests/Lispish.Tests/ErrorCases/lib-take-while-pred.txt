@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-take-while-pred.lsp:1:13
+  │
+1 │ (take-while 5 [1 2])
+  │             ^ this is an Integer
+
+The take-while function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

@@ -166,11 +166,87 @@
                (if (empty? items) done (loop (rest items) (cons (first items) done))))]
     (loop (cached-seq coll) (list))))
 
+;  Clojure writes (nth coll index). The index may also be written first.
 (defn nth
-  "The item of coll at index n, counting from 0, or nil if there is none."
-  [n coll]
-  (check-arg n (integer? n) "an index, which is an Integer"
-             :hint (when (number? coll) (when (%seqable? n) "nth takes the index first: (nth 0 items).")))
-  (check-arg coll (%seqable? coll) "a collection"
-             :hint (if (number? coll) "nth takes the index first: (nth 0 items)." (%collection-hint coll)))
-  (if (neg? n) nil (first (drop n coll))))
+  "The item of coll at an index, counting from 0, or else not-found, which is nil if not given. The index may also be written before coll."
+  [coll index &optional not-found]
+  (if (integer? coll)
+      (do (check-arg index (%indexable? index) "a collection"
+                     :hint (if (integer? index) "nth takes a collection and an index, as in (nth [10 20] 0)." (%collection-hint index)))
+        (%nth index coll not-found))
+      (do (check-arg coll (%indexable? coll) "a collection" :hint (%collection-hint coll))
+        (check-arg index (integer? index) "an index, which is an Integer")
+        (%nth coll index not-found))))
+
+(defn %indexable? [x] (or (%seqable? x) (%string? x)))
+
+(defn %string? [x] (instance? (typeof System.String) x))
+
+(defn %nth [coll index not-found]
+  (cond (neg? index) not-found
+        (or (vector? coll) (%string? coll)) (%at coll index not-found)
+        :else (let [tail (drop index coll)]
+                (if (empty? tail) not-found (first tail)))))
+
+; An item of a vector or string, whose length is known.
+(defn %at [coll index not-found]
+  (if (and (integer? index) (>= index 0) (< index (count coll)))
+      (if (vector? coll) (coll index) (.Chars coll index))
+      not-found))
+
+(defn %callable? [x] (or (%function? x) (%lookup? x)))
+
+(defn remove
+  "A lazy sequence of the items of coll for which pred is not true."
+  [pred coll]
+  (check-arg pred (%callable? pred) "a function")
+  (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
+  (filter (fn [x] (not (pred x))) coll))
+
+(defn mapcat
+  "The items of the collections that f gives for the items of coll, one after another. With more colls, f is given one item from each."
+  [f coll & colls]
+  (check-arg f (%callable? f) "a function")
+  (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
+  (%check-each colls c (%seqable? c) "a collection" :hint (%collection-hint c))
+  (%concat (apply map (fn [& items] (%mapcat-part f (apply f items))) coll colls)))
+
+(defn %mapcat-part [f part]
+  (if (%seqable? part)
+      part
+      (raise-error (str "mapcat: the function has to give a collection, and it gave " (pr-str part))
+                   :title "Bad argument" :label "the function given to mapcat returned a value that is not a collection"
+                   :hint "To give one item for each, use map.")))
+
+(defn vec
+  "A vector of the items of coll."
+  [coll]
+  (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
+  (if (vector? coll) coll (apply vector coll)))
+
+(defn take-while
+  "A lazy sequence of the items of coll up to the first for which pred is not true."
+  [pred coll]
+  (check-arg pred (%callable? pred) "a function")
+  (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
+  (%take-while pred (cached-seq coll)))
+
+(defn %take-while [pred items]
+  (lazy-seq
+   (when (and (not (empty? items)) (pred (first items)))
+     (cons (first items) (%take-while pred (rest items))))))
+
+(defn distinct
+  "A lazy sequence of the items of coll without the ones that came before."
+  [coll]
+  (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
+  (%distinct #{} (cached-seq coll)))
+
+(defn %distinct [seen items]
+  (lazy-seq (%distinct-from seen items)))
+
+; Passing over an item already seen is a tail call, so a long run of them takes no stack.
+(defn %distinct-from [seen items]
+  (cond (empty? items) '()
+        (%map-has? seen (first items)) (%distinct-from seen (rest items))
+        :else (cons (first items) (%distinct (conj seen (first items)) (rest items)))))

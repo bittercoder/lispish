@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ disj-not-set.lsp:1:7
+  │
+1 │ (disj [1 2] 1)
+  │       ^^^^^ this is a Vector
+
+The disj function expects this argument to be of this type:
+
+    a set
+
+But this argument has this value:
+
+    [1 2]

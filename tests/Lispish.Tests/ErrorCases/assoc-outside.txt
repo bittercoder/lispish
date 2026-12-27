@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ assoc-outside.lsp:1:14
+  │
+1 │ (assoc [1 2] 5 :x)
+  │              ^ this is an Integer
+
+The assoc function expects this argument to be of this type:
+
+    an index from 0 to 2
+
+But this argument has this value:
+
+    5

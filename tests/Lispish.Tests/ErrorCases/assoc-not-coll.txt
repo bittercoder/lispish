@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ assoc-not-coll.lsp:1:8
+  │
+1 │ (assoc 5 :a 1)
+  │        ^ this is an Integer
+
+The assoc function expects this argument to be of this type:
+
+    a map or vector
+
+But this argument has this value:
+
+    5

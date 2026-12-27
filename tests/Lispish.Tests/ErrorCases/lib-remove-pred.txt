@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-remove-pred.lsp:1:9
+  │
+1 │ (remove 5 [1 2])
+  │         ^ this is an Integer
+
+The remove function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

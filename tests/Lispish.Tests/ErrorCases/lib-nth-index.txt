@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-nth-index.lsp:2:21
+  │
+2 │ (println (nth items "a"))
+  │                     ^^^ this is a String
+
+The nth function expects this argument to be:
+
+    an index, which is an Integer
+
+But this argument has this value:
+
+    "a"

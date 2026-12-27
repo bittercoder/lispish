@@ -39,7 +39,7 @@ public class AtomTests
     [InlineData("(immutable? (list 1 (mutable-dict)))", "false")]
     [InlineData("(immutable? (vector (mutable-dict)))", "false")]
     [InlineData("(immutable? (hash-map :a (mutable-set 1)))", "false")]
-    [InlineData("(immutable? (set (mutable-dict)))", "false")]
+    [InlineData("(immutable? (set (mutable-dict) 1))", "false")]
     [InlineData("(immutable? (do (defrecord box [v]) (box (mutable-dict))))", "false")]
     [InlineData("(immutable? (fn [x] x))", "true")] // made at the top level, so it holds only what is shared anyway
     [InlineData("(immutable? (let [n 1] (fn [x] n)))", "false")]

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-mapcat-f.lsp:1:9
+  │
+1 │ (mapcat 5 [1 2])
+  │         ^ this is an Integer
+
+The mapcat function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5
