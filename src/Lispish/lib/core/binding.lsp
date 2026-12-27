@@ -129,7 +129,7 @@
         params (apply vector (second parts))
         lets (apply vector (nth parts 2))
         body (if (empty? body) '(nil) body)]
-    (if (awaits? `(do ~@body))
+    (if (%loop-awaits? `(do ~@body))
         `(let ~lets (await ((fn-async ~params ~@body) ~@temps)))
         `(let ~lets ((fn ~params ~@body) ~@temps)))))
 

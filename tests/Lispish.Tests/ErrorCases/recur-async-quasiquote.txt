@@ -1,0 +1,7 @@
+error: Cannot await here
+  ┌─ recur-async-quasiquote.lsp:1:27
+  │
+1 │ (defn-async f [n] `(next ~(recur (inc n))))
+  │                           ^^^^^^^^^^^^^^^ quasiquote cannot wait for this
+
+Await it before the quasiquote, and use the name of the result: (let [result (await ...)] ...).

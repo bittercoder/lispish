@@ -41,4 +41,22 @@ internal abstract class WaitingForm(string name) : KernelForm(name)
         ExceptionDispatchInfo.Throw(error);
         return default; // not reached
     }
+
+    // Counts a reduction of the process, and says whether that used up its turn, so that it should give way.
+    private protected static bool UsesUpTurn(bool tail, ref Progress progress)
+    {
+        if (ProcessSystem.Current is not { } turn) return false;
+
+        turn.CheckDoom();
+        if (turn.Reduce())
+        {
+            progress.State = new Yielded(turn, tail);
+            return true;
+        }
+
+        turn.CheckDoom();
+        return false;
+    }
+
+    private protected sealed record Yielded(LispishProcess Turn, bool Tail);
 }

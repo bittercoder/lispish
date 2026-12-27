@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace Lispish;
 
 public sealed partial class Evaluator
@@ -22,61 +20,36 @@ public sealed partial class Evaluator
         };
     }
 
-    // An async function has to await its own call, which the engine then runs in place. recur is written out that way
-    // when the function is made, except in the functions written inside it, which have a recur of their own.
-    private static ClosureValue AwaitingRecur(ClosureValue closure)
+    // Set where recur is met in code being looked at for an await, as the answer then depends on the function that the
+    // code is in, and a cached one has to be kept apart by that.
+    [ThreadStatic] private static bool _metRecur;
+
+    // Set while looking at the body of a function that is still to be made, where recur will not mean the function
+    // around it.
+    [ThreadStatic] private static bool _inNewFunction;
+
+    // recur in an async function calls it again, so has to be waited for as an await is.
+    private static bool RecurWaits(Environment env)
     {
-        var changed = false;
-        var body = closure.Body.Select(code =>
-        {
-            var written = AwaitRecur(code);
-            changed |= !ReferenceEquals(written, code);
-            return written;
-        }).ToImmutableArray();
-        return changed ? closure with { Body = body } : closure;
+        if (_inNewFunction) return false;
+        for (var scope = env; scope is not null; scope = scope.Parent)
+            if (scope.Closure is { IsHelper: false } closure)
+                return closure.IsAsync;
+        return false;
     }
 
-    private static SExprBase AwaitRecur(SExprBase code)
+    // (%loop-awaits? code) is awaits? for what is to be the body of a loop.
+    private BooleanValue EvalLoopAwaits(IReadOnlyList<SExprBase> args)
     {
-        switch (code)
+        var outer = _inNewFunction;
+        _inNewFunction = true;
+        try
         {
-            case List { IsEmpty: false, First: Symbol { Package: null, Name: var head } } list:
-                if (head is "quote" or "quasiquote" or "fn" or "fn-async" or "lambda" or "async-lambda" or "defn"
-                    or "defn-async" or "=>" or "loop" or "define" or "define-async" or "defmacro")
-                    return code;
-                if (head == "await" && list is { Count: 2 } && list[1] is List { IsEmpty: false, First: Symbol { Name: "recur" } } awaited)
-                {
-                    var inner = AwaitRecurItems(awaited);
-                    return ReferenceEquals(inner, awaited) ? code : BindingList.Build([list.First, inner], list.Position);
-                }
-
-                var made = AwaitRecurItems(list);
-                return head == "recur"
-                    ? BindingList.Build([new Symbol("await") { Position = list.Position }, made], list.Position)
-                    : made;
-            case List list:
-                return AwaitRecurItems(list);
-            case VectorValue vector:
-                var items = vector.Items.Select(AwaitRecur).ToImmutableArray();
-                return items.Select((item, i) => ReferenceEquals(item, vector.Items[i])).All(same => same)
-                    ? vector
-                    : new VectorValue(items) { Position = vector.Position };
-            default:
-                return code;
+            return EvalAwaits(args);
         }
-    }
-
-    private static SExprBase AwaitRecurItems(List list)
-    {
-        var items = list.ToArray();
-        var changed = false;
-        for (var i = 0; i < items.Length; i++)
+        finally
         {
-            var written = AwaitRecur(items[i]);
-            changed |= !ReferenceEquals(written, items[i]);
-            items[i] = written;
+            _inNewFunction = outer;
         }
-
-        return changed ? BindingList.Build(items, list.Position) : list;
     }
 }

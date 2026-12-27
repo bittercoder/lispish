@@ -7,18 +7,18 @@ namespace Lispish;
 // (async-lambda (parameter...) body...) makes a function that gives a .NET task when it is called, and in whose body
 // (await task) waits for a task without blocking the thread. define-async, in lib/core, names one.
 //
-// There are two ways to evaluate. Code that has an await or a using in it, once its macros are expanded, is evaluated
-// by EvalAsync, which can be suspended. Everything else is evaluated by Eval as anywhere else, so it costs no more here.
+// There are two ways to evaluate. Code that may have to wait once its macros are expanded, for an await, a using or a
+// recur in an async function, is evaluated by EvalAsync, which can be suspended. Everything else is evaluated by Eval as anywhere else, so it costs no more here.
 public sealed partial class Evaluator
 {
     // Whether a list has an await in it, which means expanding its macros to find out, so is remembered. A macro that
     // is defined later may change the answer.
     private int _macroGeneration;
 
-    private sealed record Awaiting(bool Value, int Generation);
+    private sealed record Awaiting(bool Value, int Generation, bool? RecurWaits);
 
     // The await that a form cannot wait for, if it has one, which is remembered for the same reason.
-    private sealed record Refusing(SExprBase? Await, int Generation);
+    private sealed record Refusing(SExprBase? Await, int Generation, bool? RecurWaits);
 
     /// <summary>
     /// What is told of an error in an async function given to a delegate that returns nothing, as there is no task for
@@ -28,9 +28,9 @@ public sealed partial class Evaluator
         error => Console.Error.WriteLine($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
 
     // It is a built-in as far as the rest of the evaluator is concerned: calling it starts the closure.
-    internal BuiltinFunction AsyncFunction(ClosureValue written, bool awaitsResult = false, bool rewritten = false)
+    internal BuiltinFunction AsyncFunction(ClosureValue written, bool awaitsResult = false)
     {
-        var closure = rewritten ? written : AwaitingRecur(written);
+        var closure = written.IsAsync ? written : written with { IsAsync = true };
         return new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at, null, awaitsResult))
         {
             Async = closure,
@@ -289,13 +289,17 @@ public sealed partial class Evaluator
         if (!descriptor.MayRefuseAwait) return;
 
         var generation = Generation;
-        if (!PerEvaluator<List, Refusing>.TryGet(form, this, out var known) || known.Generation != generation)
+        if (!PerEvaluator<List, Refusing>.TryGet(form, this, out var known) || known.Generation != generation
+            || known.RecurWaits is { } waited && waited != RecurWaits(env))
         {
+            var outer = _metRecur;
+            _metRecur = false;
             ImmutableHashSet<string>? bound = null;
             var refused = Expanded(form, env, orUsing: false) is List code
                 ? PartsAwait(PartWalk.Of(code, descriptor), env, orUsing: false, exceptValues: true, ref bound)
                 : null;
-            known = new Refusing(refused, generation);
+            known = new Refusing(refused, generation, _metRecur ? RecurWaits(env) : null);
+            _metRecur |= outer;
             PerEvaluator<List, Refusing>.Set(form, this, known);
         }
 
@@ -684,10 +688,16 @@ public sealed partial class Evaluator
     private bool Awaits(SExprBase code, Environment env)
     {
         var generation = Generation;
-        if (PerEvaluator<SExprBase, Awaiting>.TryGet(code, this, out var known) && known.Generation == generation) return known.Value;
+        if (PerEvaluator<SExprBase, Awaiting>.TryGet(code, this, out var known) && known.Generation == generation
+            && (known.RecurWaits is not { } waited || waited == RecurWaits(env)))
+            return known.Value;
 
+        var outer = _metRecur;
+        _metRecur = false;
         var found = MentionsAwaitExpanded(code, env, orUsing: true);
-        PerEvaluator<SExprBase, Awaiting>.Set(code, this, new Awaiting(found, generation));
+        PerEvaluator<SExprBase, Awaiting>.Set(code, this,
+            new Awaiting(found, generation, _metRecur ? RecurWaits(env) : null));
+        _metRecur |= outer;
         return found;
     }
 
@@ -771,6 +781,12 @@ public sealed partial class Evaluator
             if (Meaning(head, env, bound) is { } form)
             {
                 if (orUsing && form.MayWait) return list;
+                if (form.Waiter is RecurForm)
+                {
+                    _metRecur = true;
+                    if (RecurWaits(env)) return list;
+                }
+
                 var inside = bound;
                 return PartsAwait(PartWalk.Of(list, form), env, orUsing, exceptValues: false, ref inside);
             }

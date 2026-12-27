@@ -22,17 +22,7 @@ internal sealed class AwaitForm() : WaitingForm("await")
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
     {
         Check(form);
-        if (ProcessSystem.Current is { } turn)
-        {
-            turn.CheckDoom();
-            if (turn.Reduce())
-            {
-                progress.State = new Yielded(turn, tail);
-                return Wait.Yield();
-            }
-
-            turn.CheckDoom();
-        }
+        if (UsesUpTurn(tail, ref progress)) return Wait.Yield();
 
         return Operand(evaluator, form, tail, env, ref progress);
     }
@@ -64,17 +54,11 @@ internal sealed class AwaitForm() : WaitingForm("await")
         // (await agent agent...) waits for them all.
         var written = form.Count == 2 ? form[1] : BindingList.Build([new Symbol("%agents-done"), .. form.Rest], form.Position);
         var operand = evaluator.ExpandWholeForAsync(written, env);
-        if (operand is List { IsEmpty: false, First: Symbol { Package: null, Name: "recur" } } again)
+        // (await (recur ...)) is (recur ...), which waits by itself, and is one reduction.
+        if (operand is List { IsEmpty: false } again && evaluator.Meaning(again.First, env)?.Waiter is RecurForm)
         {
-            var target = evaluator.AsyncFunction(Evaluator.RecurTarget(env, again), rewritten: true);
-            if (!tail)
-            {
-                progress.State = null;
-                return Wait.For(BindingList.Build([target, .. again.Rest], again.Position), env);
-            }
-
-            progress.State = again;
-            return Wait.For(target, env);
+            progress.State = null;
+            return RecurForm.GoRound(evaluator, again, tail, env);
         }
 
         if (tail && operand is List { IsEmpty: false } call && evaluator.Meaning(call.First, env) is null)
@@ -86,6 +70,4 @@ internal sealed class AwaitForm() : WaitingForm("await")
         progress.State = null;
         return Wait.For(operand, env);
     }
-
-    private sealed record Yielded(LispishProcess Turn, bool Tail);
 }

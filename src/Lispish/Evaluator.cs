@@ -78,6 +78,7 @@ public sealed partial class Evaluator
         _boundForms = _core.BoundForms;
         DefineBuiltin("awaits?", EvalAwaits, signature: "x",
             doc: "Says whether code has an await in it once its macros are expanded. A macro uses it to choose what to expand to.");
+        DefineBuiltin("%loop-awaits?", EvalLoopAwaits, signature: "x");
         DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add, "& numbers",
             "Adds numbers, giving 0 for none. An integer that overflows becomes a big integer, and the broadest kind of number given decides the kind of the result.");
         DefineBuiltin("*", args => Fold(args, "*", 1, Multiply), Multiply, "& numbers",

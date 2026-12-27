@@ -58,4 +58,72 @@ public class LoopRecurTests
 
         Assert.Equal("20000", result.ToSyntax());
     }
+
+    private const string Again = "(defmacro again [& values] `(recur ~@values))\n";
+
+    private const string Twice = Again + "(defmacro once-more [n] `(again ~n))\n";
+
+    [Theory]
+    [InlineData(Again + "(defn-async f [n] (if (< n 100000) (again (inc n)) n))\n(await (f 0))", "100000")]
+    [InlineData(Again + "(defn-async f [n] (if (< n 20000) (do (await (go 1)) (again (inc n))) n))\n(await (f 0))", "20000")]
+    [InlineData(Twice + "(defn-async f [n] (if (< n 20000) (do (await (go 1)) (once-more (inc n))) n))\n(await (f 0))", "20000")]
+    [InlineData(Twice + "(defn-async f [n] (if (< n 100000) (once-more (inc n)) n))\n(await (f 0))", "100000")]
+    [InlineData(Again + "(await ((fn-async [n] (if (< n 3) (do (await (go 1)) (again (inc n))) n)) 0))", "3")]
+    [InlineData(Again + "(defn-async f [] (loop [i 0] (if (< i 3) (do (await (go 1)) (again (inc i))) i)))\n(await (f))", "3")]
+    [InlineData(Again + "(defn-async f [n] (when (< n 3) (await (go 1)) (await (again (inc n)))))\n(await (f 0))", "nil")]
+    public void Recur_from_a_macro_goes_round_an_async_function(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    private const string Scoped = "(defmacro scoped [& body] `((fn [] ~@body)))\n";
+
+    // recur in the fn that the macro makes calls that fn again, not the async function around it.
+    [Theory]
+    [InlineData("(defn-async f [] (await (go 1)) (let [i (atom 0)] (scoped (if (< (swap! i inc) 3) (recur) @i))))\n(await (f))", "3")]
+    [InlineData("(defn-async f [n] (scoped (if (< n 3) n (recur))))\n(await (f 0))", "0")]
+    [InlineData("(defn-async f [] (let [i (atom 0)] (scoped (match (swap! i inc) 3 @i _ (recur)))))\n(await (f))", "3")]
+    public void Recur_in_a_function_that_a_macro_makes_goes_round_it(string source, string expected) =>
+        Assert.Equal(expected, Eval(Scoped + source));
+
+    [Theory]
+    [InlineData("(defn-async f [n] (if (< n 3) (+ 10 (recur (inc n))) n))\n(await (f 0))", "33")]
+    [InlineData(Again + "(defn-async f [n] (if (< n 3) (+ 10 (again (inc n))) n))\n(await (f 0))", "33")]
+    [InlineData(Again + "(defn-async f [n] (if (< n 3) (let [x (again (inc n))] (await (go 1)) (+ 10 x)) n))\n(await (f 0))", "33")]
+    public void Recur_that_is_not_in_tail_position_gives_what_the_call_gives(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(loop [i 0] (if (< i 3) (match i 1 (recur (+ i 1)) n (recur (inc n))) i))")]
+    [InlineData("(loop [i 0] (if (< i 3) (do (await (go 1)) (match i n (recur (inc n)))) i))")]
+    public void A_match_in_a_loop_in_an_async_function_goes_round_the_loop(string loop) =>
+        Assert.Equal("3", Eval($"(defn-async f [] {loop})\n(await (f))"));
+
+    [Fact]
+    public void A_loop_in_an_async_function_that_has_nothing_to_await_is_not_made_async()
+    {
+        const string source = "(defn-async f [] (await (go 1)) (macroexpand-1 '(loop [i 0] (recur i))))\n(await (f))";
+
+        Assert.DoesNotContain("fn-async", Eval(source));
+    }
+
+    [Theory]
+    [InlineData("n (again (+ total n))")]
+    [InlineData("n (recur (+ total n))")]
+    public void Recur_in_a_receive_clause_of_an_async_function_goes_round_it(string clause)
+    {
+        using var evaluator = new Evaluator();
+        var result = evaluator.EvalAll(
+            Again + $$"""
+            (defn-async total-of [total]
+              (receive :stop total
+                       {{clause}}))
+            (def answer (atom nil))
+            (def p (spawn (fn-async [] (reset! answer (await (total-of 0))))))
+            (doseq [i (range 20000)] (send p 1))
+            (send p :stop)
+            (await (wait-exit p))
+            @answer
+            """);
+
+        Assert.Equal("20000", result.ToSyntax());
+    }
 }
