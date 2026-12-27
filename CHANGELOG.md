@@ -62,6 +62,7 @@ library's C# adds. Programs behave as they did on 0.5.2.
 - The language server and the debug adapter are part of the `lispish` tool, as `lispish lsp` and `lispish dap`. You no
   longer build them from a source checkout. The `lispish-lsp` and `lispish-dap` projects are gone: if your editor runs
   one of them, run `lispish` with `lsp` or `dap` instead. The VS Code extension does this by default.
+- On Windows, `lispish` installs as `lispish.cmd`, which the VS Code extension starts.
 
 ### Fixed
 
@@ -71,6 +72,8 @@ library's C# adds. Programs behave as they did on 0.5.2.
 - A debugged program's last line is shown when it has no line end.
 - A debugged program that reads standard input, or that starts a program that does, no longer breaks the debug session.
   Both find it empty.
+- The VS Code extension's live flow panel draws a flow under the debugger. The debugger cut the diagram at 300
+  characters, so the panel said it could not draw the graph. Node labels and error messages are no longer cut either.
 
 ## 0.5.2
 

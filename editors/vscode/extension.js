@@ -6,7 +6,8 @@ const debugFlows = require("./debugFlows");
 const { createHub } = require("./flowHub");
 const { debugSource, httpSource } = require("./flowSources");
 const flowInlays = require("./flowInlays");
-const { resolveCommand, notFoundMessage } = require("./toolCommand");
+const { resolveCommand, commandLine, notFoundMessage } = require("./toolCommand");
+const { outdatedMessage } = require("./toolVersion");
 const { pathToFileURL } = require("url");
 
 let client;
@@ -16,15 +17,49 @@ const flowEvents = debugFlows.createFlowEvents();
 const lispishSessions = new Set(); // the Lispish debug sessions that are running
 let liveFlows; // the live panel's controller, once activated
 
-async function start() {
+let lastStep = Promise.resolve();
+
+// Start, restart and deactivate take turns, so that none finds a server that another is part way through starting.
+function inTurn(step) {
+  const done = lastStep.then(step);
+  lastStep = done.catch(() => {});
+  return done;
+}
+
+async function stop() {
+  const running = client;
   client = undefined;
+  try {
+    await running?.stop();
+  } catch (error) {
+    // The client has given up on the server by now, and the next one can start.
+    console.warn(`Lispish: the language server did not stop: ${error.message ?? error}`);
+  }
+}
+
+// Only a command that passed is remembered: an old lispish may be updated while the editor is open.
+const newEnough = new Set();
+
+async function tooOld(command) {
+  if (newEnough.has(command)) return null;
+  const message = await outdatedMessage(command);
+  if (!message) newEnough.add(command);
+  return message;
+}
+
+async function start() {
   const config = vscode.workspace.getConfiguration("lispish.server");
   const command = resolveCommand(config.get("command"));
   if (command === null) {
     vscode.window.showErrorMessage(notFoundMessage("lispish.server.command"));
     return;
   }
-  const server = { command, args: config.get("args") };
+  const outdated = await tooOld(command);
+  if (outdated) {
+    vscode.window.showErrorMessage(outdated);
+    return;
+  }
+  const server = commandLine(command, config.get("args"));
   client = new LanguageClient(
     "lispish",
     "Lispish",
@@ -53,10 +88,12 @@ async function start() {
 
 async function activate(context) {
   context.subscriptions.push(
-    vscode.commands.registerCommand("lispish.restartServer", async () => {
-      if (client) await client.stop();
-      await start();
-    })
+    vscode.commands.registerCommand("lispish.restartServer", () =>
+      inTurn(async () => {
+        await stop();
+        await start();
+      })
+    )
   );
   // The reference-count code lenses ask for their references to be shown in the peek view.
   context.subscriptions.push(
@@ -72,7 +109,7 @@ async function activate(context) {
   registerFlowGraph(context);
   registerDebugging(context);
   registerLiveFlows(context);
-  await start();
+  await inTurn(start);
   return {
     flows: {
       onFlowState: flowEvents.onFlowState,
@@ -183,11 +220,14 @@ async function onFlowMessage(state, message) {
 function registerDebugging(context) {
   context.subscriptions.push(
     vscode.debug.registerDebugAdapterDescriptorFactory("lispish", {
-      createDebugAdapterDescriptor() {
+      async createDebugAdapterDescriptor() {
         const config = vscode.workspace.getConfiguration("lispish.debug");
         const command = resolveCommand(config.get("command"));
         if (command === null) throw new Error(notFoundMessage("lispish.debug.command"));
-        return new vscode.DebugAdapterExecutable(command, config.get("args"));
+        const outdated = await tooOld(command);
+        if (outdated) throw new Error(outdated);
+        const adapter = commandLine(command, config.get("args"));
+        return new vscode.DebugAdapterExecutable(adapter.command, adapter.args);
       },
     }),
     // The flowState events of a running flow are passed on to flowEvents.
@@ -240,7 +280,7 @@ async function showRunningFlows() {
 
 function deactivate() {
   liveFlows?.dispose();
-  return client ? client.stop() : undefined;
+  return inTurn(stop);
 }
 
 // ---- the live flow panel

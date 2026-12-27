@@ -10,7 +10,7 @@ const pattern = new RegExp(`^v${number}\\.${number}\\.${number}(-${part}(?:\\.${
 // An image tag can't be longer.
 const longest = 128;
 
-function parse(tag) {
+export function parse(tag) {
     const match = pattern.exec(tag);
     if (!match || tag.length > longest) return null;
     const [, major, minor, patch, prerelease] = match;

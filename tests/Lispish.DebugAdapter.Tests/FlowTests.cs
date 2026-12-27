@@ -139,6 +139,48 @@ public sealed partial class AdapterTests
     }
 
     [Fact]
+    public void TheDiagramIsSentWholeHoweverLongItIs()
+    {
+        Stopped();
+        var id = Body("lispish/flows")["flows"]![0]!["id"]!.GetValue<long>();
+        var mermaid = Body("lispish/flowGraph", new JsonObject { ["id"] = id })["mermaid"]!.GetValue<string>();
+        Assert.True(mermaid.Length > 300, mermaid);
+        Assert.DoesNotContain("…", mermaid);
+        Finish();
+    }
+
+    // A flow whose one item is long, and is refused with a long message by a stage with a long name. Line 6 is the
+    // println, by which time the flow has ended.
+    private static readonly string LongName = new('n', 320);
+
+    private static readonly string RefusingFlow = $$"""
+        (define long (new System.String #\x 400))
+        (define (refuse x) (raise-error (str "refused " x)))
+        (define g (flow f (in (flow/source (list long))) ({{LongName}} (flow/sink refuse :on-error :skip) :in in)))
+        (define fl (flow/start g))
+        (await (flow/wait fl))
+        (println "ended")
+        """;
+
+    [Fact]
+    public void WhatTheLivePanelShowsIsSentWhole_ButTheProgramsItemIsCut()
+    {
+        var path = Program(RefusingFlow);
+        Start(path, new JsonObject { ["flowStateIntervalMs"] = 20 }, (path, [6]));
+        _client.Event("stopped");
+        var id = Body("lispish/flows")["flows"]![0]!["id"]!.GetValue<long>();
+        var graph = Body("lispish/flowGraph", new JsonObject { ["id"] = id });
+        Assert.Contains(graph["nodes"]!.AsArray(), n => n!["label"]!.GetValue<string>() == LongName);
+
+        var state = _client.Event("lispish/flowState")["body"]!;
+        while (!state["final"]!.GetValue<bool>()) state = _client.Event("lispish/flowState")["body"]!;
+        var error = state["nodes"]![LongName]!["lastError"]!;
+        Assert.Contains("refused " + new string('x', 400), error["message"]!.GetValue<string>());
+        Assert.Equal(new string('x', 300) + "…", error["item"]!.GetValue<string>());
+        Finish();
+    }
+
+    [Fact]
     public void AnUnknownFlowIsAnError()
     {
         Stopped();

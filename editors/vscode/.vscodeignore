@@ -1,2 +1,12 @@
-.vscode/**
-*.vsix
+# Only what runs is shipped, so everything is left out unless named here. extension.js and its modules are in dist/.
+**
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!ThirdPartyNotices.txt
+!icon.png
+!language-configuration.json
+!syntaxes/**
+!media/**
+!dist/**

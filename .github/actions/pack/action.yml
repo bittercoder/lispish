@@ -1,7 +1,9 @@
 # The packages, made and tried as a release does, so that a push to a branch shows what a release would find. The
 # repository has to be checked out and the SDK set up first.
 name: Pack
-description: Packs every package into artifacts/packages, then installs the tools from there and runs them.
+description: >-
+  Packs every package into artifacts/packages, then installs the tools from there and runs them. Packages the VS Code
+  extension too, and uploads it.
 
 inputs:
   version:
@@ -28,3 +30,20 @@ runs:
           dotnet tool install "$tool" --tool-path "$RUNNER_TEMP/tools" --source "$PWD/artifacts/packages" --version "$VERSION"
         done
         scripts/smoke-release.sh "$VERSION" tools "$RUNNER_TEMP/tools"
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - name: Package the VS Code extension
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        npm ci --prefix editors/vscode
+        npm run package --prefix editors/vscode -- "$VERSION"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: vscode-extension
+        path: editors/vscode/*.vsix
+        if-no-files-found: error
+        overwrite: true

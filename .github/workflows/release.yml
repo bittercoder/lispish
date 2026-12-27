@@ -109,9 +109,14 @@ jobs:
       - name: Start the language server
         shell: bash
         run: |
-          scripts/lsp-handshake.sh | tools/lispish lsp 2>lsp-errors.txt |
-            grep -ao '"serverInfo":{[^}]*}' | grep -F "\"version\":\"$VERSION\""
+          # On Windows, a tool with a package for each platform is installed as a .cmd.
+          tool=tools/lispish
+          if [ -f tools/lispish.cmd ]; then tool=tools/lispish.cmd; fi
+          status=0
+          scripts/lsp-handshake.sh | "$tool" lsp >lsp-said.txt 2>lsp-errors.txt || status=$?
           cat lsp-errors.txt
+          test "$status" = 0
+          grep -ao '"serverInfo":{[^}]*}' lsp-said.txt | grep -F "\"version\":\"$VERSION\""
           ! grep -F 'are shared' lsp-errors.txt
 
   # The images job builds for both processors but can only run its own, so the other's are built and run here.
