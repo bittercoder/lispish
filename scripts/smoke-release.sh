@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs a release as someone who had it would, and fails unless each command says it is that version, and a project that
-# uses a package from nuget.org runs after lispish restore with no .NET SDK.
+# Runs a release as someone who had it would, and fails unless each command says it is that version, a project that
+# uses a package from nuget.org runs after lispish restore with no .NET SDK, and the language server answers.
 #   scripts/smoke-release.sh VERSION tools FOLDER    the tools installed in FOLDER with --tool-path
 #   scripts/smoke-release.sh VERSION images PREFIX   the images PREFIX/lispish and PREFIX/lispish-web
 set -euo pipefail
@@ -43,7 +43,7 @@ case $2 in
         ;;
     images)
         prefix=$3
-        lispish() { docker run --rm -v "$work:/app:ro" "$prefix/lispish" "$@"; }
+        lispish() { docker run --rm -i -v "$work:/app:ro" "$prefix/lispish" "$@"; }
         web() { docker run --rm -v "$work:/app:ro" "$prefix/lispish-web" "$@"; }
         # As site/installing.md has it: restored in the image with the SDK, and run in the one without.
         restored() {
@@ -79,8 +79,12 @@ expect() {
     echo "ok: $*"
 }
 
+handshake=$(cd "$(dirname "$0")" && pwd)/lsp-handshake.sh
+editor() { "$handshake" | lispish lsp | grep -ao '"serverInfo":{[^}]*}'; }
+
 cd "$work"
 expect "lispish $version" lispish --version
 expect "$version" lispish version.lsp
 expect "$version" web version.lsp
 expect 42 restored
+expect "\"serverInfo\":{\"name\":\"lispish\",\"version\":\"$version\"}" editor

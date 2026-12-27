@@ -39,6 +39,12 @@ internal abstract record Command
 
     public sealed record Format(string[] Arguments) : Command;
 
+    /// <summary>The language server, on standard input and output.</summary>
+    public sealed record Lsp : Command;
+
+    /// <summary>The debug adapter, on standard input and output.</summary>
+    public sealed record Dap : Command;
+
     /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
     public sealed record Say(string Text, int Status) : Command;
 }
@@ -66,6 +72,8 @@ internal static class CommandLine
                lispish test [folder|project.lsp|file.lsp]  run a project's or a library's tests, or a file's
                lispish fmt [--width columns] [--check] [file or folder ...]
                                                            format files, or standard input
+               lispish lsp                                 start the language server, which an editor runs
+               lispish dap                                 start the debug adapter, which an editor runs
                lispish help [command]                      show this, or what one command takes
         """;
 
@@ -88,6 +96,7 @@ internal static class CommandLine
     public static Command Read(Tool tool, string[] args, string folder)
     {
         var web = tool == Tool.LispishWeb;
+        string[] onlyLispish = ["new", "restore", "upgrade", "pack", "fmt", "lsp", "dap"];
         var (name, usage) = web ? ("lispish-web", WebUsage) : ("lispish", Usage);
         Command Wrong(string reason) => new Command.Say($"{name}: {reason}\n{usage}", 2);
         const string ErrorsUse = "--errors is json or text, and comes before a file or project to run";
@@ -102,7 +111,6 @@ internal static class CommandLine
 
         Command Restore(string[] given)
         {
-            if (web) return OnlyLispish("restore");
             if (given.FirstOrDefault(a => a.StartsWith('-') && a != "--locked") is { } unknown)
                 return Wrong($"restore has no {unknown} option");
             string[] paths = [.. given.Where(a => a != "--locked")];
@@ -113,7 +121,6 @@ internal static class CommandLine
 
         Command Upgrade(string[] given)
         {
-            if (web) return OnlyLispish("upgrade");
             return TakeValue("--to", given, out var to, out var rest)
                 ? OnePath("upgrade", rest, path => new Command.Upgrade(path, to))
                 : Wrong("--to takes a version, as in --to 0.2");
@@ -121,7 +128,6 @@ internal static class CommandLine
 
         Command New(string[] given)
         {
-            if (web) return OnlyLispish("new");
             if (given.FirstOrDefault(a => a.StartsWith('-')) is { } unknown) return Wrong($"new has no {unknown} option");
             return given is [var kind, var path]
                 ? new Command.New(kind, path)
@@ -137,7 +143,6 @@ internal static class CommandLine
 
         Command Pack(string[] given)
         {
-            if (web) return OnlyLispish("pack");
             return TakeValue("-o", given, out var to, out var rest)
                 ? OnePath("pack", rest, path => new Command.Pack(path, to))
                 : Wrong("-o takes a folder, as in -o out");
@@ -166,13 +171,13 @@ internal static class CommandLine
 
         string[] commands = web
             ? ["publish", "check", "test", "repl", "help"]
-            : ["new", "restore", "upgrade", "publish", "pack", "check", "test", "fmt", "repl", "help"];
+            : ["new", "restore", "upgrade", "publish", "pack", "check", "test", "fmt", "lsp", "dap", "repl", "help"];
 
         // The lines of the usage that are about one command.
         Command HelpFor(string command)
         {
             // What lispish-web says of a command that only lispish has, when it is run.
-            if (web && command is "restore" or "upgrade" or "new" or "pack" or "fmt") return OnlyLispish(command);
+            if (web && onlyLispish.Contains(command)) return OnlyLispish(command);
             if (!commands.Contains(command)) return Wrong($"there is no {command} command");
             var lines = usage.ReplaceLineEndings("\n").Split('\n');
             var said = new List<string>();
@@ -204,8 +209,8 @@ internal static class CommandLine
                 : Wrong(message + (near is null ? "" : $". {near}"));
         }
 
-        Command OnlyLispish(string command) => command == "fmt"
-            ? Wrong("fmt is a command of lispish: run lispish fmt")
+        Command OnlyLispish(string command) => command is "fmt" or "lsp" or "dap"
+            ? Wrong($"{command} is a command of lispish: run lispish {command}")
             : Wrong($"{command} is a command of lispish, which is run where the .NET SDK is");
 
         if (args is [var asked, .. var after] && commands.Contains(asked) && asked != "help"
@@ -217,11 +222,15 @@ internal static class CommandLine
             ["help"] => new Command.Say(usage, 0),
             ["help", var about] => HelpFor(about),
             ["help", ..] => Wrong("help takes one command"),
+            [var word, ..] when web && onlyLispish.Contains(word) => OnlyLispish(word),
             ["upgrade", .. var given] => Upgrade(given),
             ["check", .. var given] => OnePath("check", given, path => new Command.Check(path)),
             ["test", .. var given] => OnePath("test", given, path => new Command.Test(path)),
-            ["fmt", .. var given] when !web => new Command.Format(given),
-            ["fmt", ..] => OnlyLispish("fmt"),
+            ["fmt", .. var given] => new Command.Format(given),
+            // Some clients name the transport, and standard input and output is the only one.
+            ["lsp"] or ["lsp", "--stdio"] => new Command.Lsp(),
+            ["dap"] => new Command.Dap(),
+            ["lsp" or "dap", ..] => Wrong($"{args[0]} takes no arguments"),
             ["restore", .. var given] => Restore(given),
             ["new", .. var given] => New(given),
             ["publish", .. var given] => Publish(given),

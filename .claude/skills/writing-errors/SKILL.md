@@ -322,7 +322,7 @@ first so the reader sees Lispish terms.
 | --- | --- | --- |
 | Script, REPL | `DiagnosticRenderer.Render` | Both catch only some exception types, so anything else kills the process |
 | Browser | `DiagnosticRenderer.Style` (`PlaygroundSession.Fail`) | No files, no packages: say what to run locally (`Unavailable.cs`) |
-| Editor | `Lispish.LanguageServer/Diagnostics.cs`: the label and hint, with each fix as a quick fix | So the label must read alone. Add a warning in `Server.BadForms.cs` or `Server.Analysis.cs` if it can be found without running |
+| Editor | `src/Lispish/LanguageServer/Diagnostics.cs`: the label and hint, with each fix as a quick fix | So the label must read alone. Add a warning in `Server.BadForms.cs` or `Server.Analysis.cs` if it can be found without running |
 | `--errors=json` | `DiagnosticJson.cs`: every part of the diagnostic | A new part of `Diagnostic` is added there and in `site/errors-as-json.md` |
 | `catch`, exit reasons | the message and `.Detail` | One line, no library names |
 | A host program | `EvalException.Diagnostic` | See `site/embedding-errors.md` |

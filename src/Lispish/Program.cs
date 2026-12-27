@@ -1,4 +1,6 @@
 using Lispish;
+using Lispish.DebugAdapter;
+using Lispish.LanguageServer;
 
 // The evaluator recurses on the host stack, so run it on a thread with room for deep (but bounded) recursion.
 var status = 0;
@@ -40,6 +42,12 @@ var main = new Thread(() =>
         case Command.Format format:
             status = FormatCommand.Run(format.Arguments, Console.In, Console.Out, Console.Error,
                 terminal: !Console.IsInputRedirected);
+            break;
+        case Command.Lsp:
+            status = new Server(JsonRpc.OnStandardStreams()).Run();
+            break;
+        case Command.Dap:
+            Adapter.RunOnStandardStreams();
             break;
         case Command.Say say:
             (say.Status == 0 ? Console.Out : Console.Error).WriteLine(say.Text);

@@ -85,6 +85,9 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: packages
@@ -102,6 +105,14 @@ jobs:
               $got = & "./tools/$tool" version.lsp
               if ($got -ne $env:VERSION) { throw "$tool printed '$got', not '$env:VERSION'" }
           }
+      # A warning that standard input and output are shared means the server could not take them for itself.
+      - name: Start the language server
+        shell: bash
+        run: |
+          scripts/lsp-handshake.sh | tools/lispish lsp 2>lsp-errors.txt |
+            grep -ao '"serverInfo":{[^}]*}' | grep -F "\"version\":\"$VERSION\""
+          cat lsp-errors.txt
+          ! grep -F 'are shared' lsp-errors.txt
 
   # The images job builds for both processors but can only run its own, so the other's are built and run here.
   arm-images:

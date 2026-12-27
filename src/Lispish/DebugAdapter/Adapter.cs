@@ -41,6 +41,16 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private readonly Dictionary<string, int> _referenceOf = [];
     private readonly List<string> _referenced = [];
 
+    /// <summary>Serves a debugger on standard input and output, and ends the process when it disconnects.</summary>
+    public static void RunOnStandardStreams()
+    {
+        var adapter = new Adapter(JsonRpc.OnStandardStreams());
+        Console.SetOut(adapter.ProgramOut);
+        Console.SetError(adapter.ProgramError);
+        // Exiting the process stops a program that is still running from keeping the adapter alive.
+        System.Environment.Exit(adapter.Run());
+    }
+
     /// <summary>Handles requests until the client disconnects. Returns the exit code.</summary>
     public int Run()
     {
@@ -66,8 +76,16 @@ internal sealed partial class Adapter(JsonRpc rpc)
         return 0;
     }
 
-    /// <summary>A writer for what the program prints, which is sent as output events.</summary>
-    public TextWriter ProgramOutput(string category) => new EventWriter(this, category);
+    // Writers for what the program prints, which is sent as output events. They are kept here because the program can
+    // replace the console's writers, and a last line with no line end is still in these.
+    private TextWriter ProgramOut => field ??= TextWriter.Synchronized(new EventWriter(this, "stdout"));
+    private TextWriter ProgramError => field ??= TextWriter.Synchronized(new EventWriter(this, "stderr"));
+
+    private void FlushProgramOutput()
+    {
+        ProgramOut.Flush();
+        ProgramError.Flush();
+    }
 
     private JsonObject? Handle(string command, JsonObject a, out bool done)
     {
@@ -85,7 +103,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
                     ["supportsHitConditionalBreakpoints"] = true,
                 };
             case "launch": Launch(a); return null;
-            case "attach": throw new InvalidOperationException("lispish-dap launches the program itself, so it cannot attach to one");
+            case "attach": throw new InvalidOperationException("lispish dap launches the program itself, so it cannot attach to one");
             case "setBreakpoints": return SetBreakpoints(a);
             case "setFunctionBreakpoints": return SetFunctionBreakpoints(a);
             case "setExceptionBreakpoints": return new JsonObject();
@@ -206,13 +224,16 @@ internal sealed partial class Adapter(JsonRpc rpc)
             var main = _project is null ? null : Project.Open(_project, _evaluator).Main;
             // A main file that was launched by name is run by that name, which is what the editor's breakpoints have.
             _evaluator.EvalFile(main is null || _launchedMain ? _program : main);
+            FlushProgramOutput();
             _evaluator.ReportUnseenFailures();
         }
         catch (Exception e) // or the adapter would end with the program, and the editor lose the session
         {
+            FlushProgramOutput();
             Output("stderr", DiagnosticRenderer.Render(e, false) + "\n");
             code = 1;
         }
+        FlushProgramOutput();
         _watcher?.Tick(); // a flow that ended with the program is told of before the program is
         Send("exited", new JsonObject { ["exitCode"] = code });
         Send("terminated");

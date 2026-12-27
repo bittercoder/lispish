@@ -50,16 +50,16 @@
       "properties": {
         "lispish.server.command": {
           "type": "string",
-          "default": "lispish-lsp",
-          "description": "The language server's executable. To run it from a source checkout use dotnet, with the project in lispish.server.args."
+          "default": "lispish",
+          "description": "The program that runs the language server. To run it from a source checkout use dotnet, with the project in lispish.server.args."
         },
         "lispish.server.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "default": [],
-          "description": "Arguments for the language server, such as [\"run\", \"--project\", \"src/Lispish.LanguageServer\", \"--no-launch-profile\"] for dotnet."
+          "default": ["lsp"],
+          "description": "Arguments for the language server, such as [\"run\", \"--project\", \"src/Lispish\", \"--no-launch-profile\", \"--\", \"lsp\"] for dotnet."
         },
         "lispish.inlayHints.enabled": {
           "type": "boolean",
@@ -208,16 +208,16 @@
         },
         "lispish.debug.command": {
           "type": "string",
-          "default": "lispish-dap",
-          "description": "The debug adapter's executable. To run it from a source checkout use dotnet, with the project in lispish.debug.args."
+          "default": "lispish",
+          "description": "The program that runs the debug adapter. To run it from a source checkout use dotnet, with the project in lispish.debug.args."
         },
         "lispish.debug.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "default": [],
-          "description": "Arguments for the debug adapter, such as [\"run\", \"--project\", \"src/Lispish.DebugAdapter\", \"--no-launch-profile\"] for dotnet."
+          "default": ["dap"],
+          "description": "Arguments for the debug adapter, such as [\"run\", \"--project\", \"src/Lispish\", \"--no-launch-profile\", \"--\", \"dap\"] for dotnet."
         },
         "lispish.flow.live": {
           "type": "boolean",

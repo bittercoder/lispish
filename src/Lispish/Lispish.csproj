@@ -10,15 +10,13 @@
     <PackAsTool>true</PackAsTool>
     <PackageId>lispish</PackageId>
     <ToolCommandName>lispish</ToolCommandName>
-    <Description>Lispish, a Lisp on .NET: a REPL, a script runner and a formatter.</Description>
+    <Description>Lispish, a Lisp on .NET: a REPL, a script runner, a formatter, a language server and a debugger.</Description>
     <PackageTags>lisp;repl;scripting</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Lispish.Playground" />
-    <InternalsVisibleTo Include="lispish-lsp" />
-    <InternalsVisibleTo Include="lispish-dap" />
     <InternalsVisibleTo Include="lispish-web" />
     <InternalsVisibleTo Include="Lispish.LanguageServer.Tests" />
     <InternalsVisibleTo Include="Lispish.Tests" />

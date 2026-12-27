@@ -1,6 +1,6 @@
 # Debugging
 
-`lispish-dap` is a debugger for Lispish. With it you set breakpoints, step through a program and look at what its
+`lispish dap` starts the Lispish debugger. With it you set breakpoints, step through a program and look at what its
 functions hold. It speaks the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/), so VS Code
 and other editors that can start a debug adapter can use it.
 
@@ -9,16 +9,15 @@ There's more on [processes and async code](debugging-processes.md), [the standar
 
 ## Installing the adapter
 
-You build it from a [source checkout](getting-started.md), like the [language server](editor-setup.md). Publish it to a
-folder and put that folder on your `PATH`:
+The adapter is part of the `lispish` tool, so [installing the tool](installing.md#installing-the-tools) installs it.
+Releases up to 0.5.2 don't have `lispish dap`.
 
-```sh
-dotnet publish src/Lispish.DebugAdapter -c Release -o ~/.local/bin/lispish-dap-dist
-export PATH="$HOME/.local/bin/lispish-dap-dist:$PATH"
-```
+To run it from a [source checkout](getting-started.md#installing), use
+`dotnet run --project src/Lispish --no-launch-profile -- dap`. It then waits for an editor to talk to it.
 
-You can also run it without publishing, with
-`dotnet run --project src/Lispish.DebugAdapter --no-launch-profile`. It then waits for an editor to talk to it.
+The program you debug can't read from the keyboard: its standard input is empty. What it writes to `Console` is shown in
+the debug console. The programs it starts have an empty input too. What they print goes to the adapter's standard
+error, not to the debug console.
 
 ## VS Code
 
@@ -52,9 +51,9 @@ breakpoint and press F5. Without a `launch.json`, the open file runs. To choose 
 | `flowStateIntervalMs` | How often a [running flow](tool-protocol.md#the-flow-state-event) is sampled. 250 by default. |
 | `lispishSourceRoot` | A checkout's `src/Lispish` folder, to [show the library from](debugging-library.md) |
 
-If your editor wasn't started from a shell, it may not have your `PATH`. Give the adapter's path in the
-`lispish.debug.command` setting. To run it from the checkout, set `lispish.debug.command` to `dotnet` and
-`lispish.debug.args` to `["run", "--project", "/path/to/lispish/src/Lispish.DebugAdapter", "--no-launch-profile"]`.
+The extension finds `lispish` as it does for the [language server](editor-setup.md#vs-code). Its setting here is
+`lispish.debug.command`. To run the adapter from the checkout, set that to `dotnet` and `lispish.debug.args` to
+`["run", "--project", "/path/to/lispish/src/Lispish", "--no-launch-profile", "--", "dap"]`.
 
 ## Stopping and stepping
 

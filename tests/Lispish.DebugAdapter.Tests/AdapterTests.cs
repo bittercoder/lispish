@@ -137,6 +137,16 @@ public sealed partial class AdapterTests : IDisposable
     private const string Add = "(defn add [a b]\n  (+ a b))\n(def x (add 1 2))\n(println x)\n";
 
     [Fact]
+    public void AttachingIsRefused()
+    {
+        var response = _client.Request("attach");
+
+        Assert.False(response["success"]!.GetValue<bool>());
+        Assert.Equal("lispish dap launches the program itself, so it cannot attach to one",
+            response["message"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void AStoppedProgramShowsItsFramesAndLocals()
     {
         var path = Program(Add);
