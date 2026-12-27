@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Lispish.Extension.Example\Lispish.Extension.Example.csproj" />
-    <ProjectReference Include="..\..\src\Lispish.LanguageServer\Lispish.LanguageServer.csproj" />
+    <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
   </ItemGroup>
 
 </Project>

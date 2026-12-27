@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Lispish.DebugAdapter\Lispish.DebugAdapter.csproj" />
+    <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
   </ItemGroup>
 
 </Project>
