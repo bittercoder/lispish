@@ -22,7 +22,8 @@ public class RaiseSiteTests
     }
 
 #if NET11_0_OR_GREATER
-    [Fact]
+    [Fact(Skip = RaiseSites.NeedsExactLines,
+        SkipUnless = nameof(RaiseSites.LinesAreExact), SkipType = typeof(RaiseSites))]
     public void Every_raise_site_is_reached_by_a_case_or_listed()
     {
         var sites = RaiseSites.All();

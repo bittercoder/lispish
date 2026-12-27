@@ -76,6 +76,9 @@ internal sealed class TestClient : IDisposable
         }
     }
 
+    /// <summary>Whether one of a kind has come and has not been taken. A request first brings in those sent before.</summary>
+    public bool HasNotification(string method) => _notifications.Any(n => (string?)n["method"] == method);
+
     /// <summary>The next request that the server sent, waiting for it if it has not come.</summary>
     public JsonNode ServerRequest(string method)
     {

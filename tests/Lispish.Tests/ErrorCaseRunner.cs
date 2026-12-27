@@ -161,7 +161,11 @@ public static partial class ErrorCaseRunner
             }
 
             Exception? escaped = null;
-            using var evaluator = new Evaluator();
+            // An optimized build can reach the call limit before the stack is full, which recur-depth is there to show.
+            using var evaluator = new Evaluator
+            {
+                MaxCallDepth = @case.Name == "recur-depth" ? int.MaxValue : 10_000
+            };
             // The forms that an extension has given, written with the public surface alone.
             if (@case.Name.StartsWith("native-", StringComparison.Ordinal)) NativeFormsOf(evaluator);
             if (@case.Name.StartsWith("extension-", StringComparison.Ordinal)) ExtensionsOf(evaluator);

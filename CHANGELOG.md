@@ -45,6 +45,9 @@
 - Parinfer no longer moves the `]` of an array type such as `System.Byte[]` to a later line.
 - The language server keeps a macro template's `@` when it expands a call, and reports a flow clause written with
   `[ ]` or as anything else that isn't a list.
+- In a library's folder, the editor no longer reports the names that the library's C# adds as undefined. It reads them
+  from the last build, and reports no undefined names until there is one.
+- The editor completes the names that an extension lists.
 
 ## 0.5.2
 

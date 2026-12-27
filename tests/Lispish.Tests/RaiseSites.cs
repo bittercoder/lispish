@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -22,6 +24,13 @@ public sealed record RaiseSite(string Key, string File, int Line, int Column, in
 public static partial class RaiseSites
 {
     private const int KeyLength = 160;
+
+    public const string NeedsExactLines =
+        "Needs an unoptimized build of Lispish: an optimized one does not keep the line a throw is on. The Debug run checks it.";
+
+    // An optimized frame can give the method's first line or none, so a case that does reach a site looks as if it did not.
+    public static bool LinesAreExact =>
+        typeof(Evaluator).Assembly.GetCustomAttribute<DebuggableAttribute>() is { IsJITOptimizerDisabled: true };
 
     // The projects whose errors a program's author sees.
     private static readonly string[] Projects = 

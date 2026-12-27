@@ -101,8 +101,14 @@ forms written in C#. `Shouting.cs` adds a function, `shout`, and names its class
 [assembly: LispishExtension(typeof(Acme.Strings.Shouting), "shout")]
 ```
 
-The names after the class are the ones it adds, for editors. Editors don't build a library, so they warn about these
-names in the library's own folder. Neither the names nor the extension's own `Name` can start `lispish.`.
+The names after the class are the ones it adds, for editors. Neither the names nor the extension's own `Name` can
+start `lispish.`.
+
+In the library's own folder, your editor reads the names from the last build. It doesn't build or run your code. Run
+`dotnet build` or `lispish test` after you change the list.
+
+Until the library is built, the editor doesn't warn about undefined names there. The same is true if an extension lists
+no names.
 
 A project gets the extensions of the packages that it references: those it lists, and those that they depend on. Their
 functions are available to the whole program, without a `require`. The class needs a public constructor with no

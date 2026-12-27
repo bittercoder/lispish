@@ -45,14 +45,21 @@ internal sealed partial class Server
     /// <returns>The process's exit code: 0 if the client shut the server down first, as the protocol asks.</returns>
     public int Run()
     {
+        ReadBuiltLibraries();
         while (!_exit && _rpc.Read() is { } message) Handle(message);
         return _shutdown ? 0 : 1;
     }
 
-    private void Handle(JsonNode message)
+    // What is asked for once in each message is asked for again in the next.
+    internal void BeginMessage()
     {
         _formsFor.Clear();
         _workspace.ForgetLibraries();
+    }
+
+    private void Handle(JsonNode message)
+    {
+        BeginMessage();
         var method = (string?)message["method"];
         var id = message["id"];
         if (method is null)
