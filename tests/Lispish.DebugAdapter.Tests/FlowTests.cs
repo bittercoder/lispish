@@ -154,10 +154,10 @@ public sealed partial class AdapterTests
     private static readonly string LongName = new('n', 320);
 
     private static readonly string RefusingFlow = $$"""
-        (define long (new System.String #\x 400))
-        (define (refuse x) (raise-error (str "refused " x)))
-        (define g (flow f (in (flow/source (list long))) ({{LongName}} (flow/sink refuse :on-error :skip) :in in)))
-        (define fl (flow/start g))
+        (def long (new System.String \x 400))
+        (defn refuse [x] (raise-error (str "refused " x)))
+        (def g (flow f (in (flow/source (list long))) ({{LongName}} (flow/sink refuse :on-error :skip) :in in)))
+        (def fl (flow/start g))
         (await (flow/wait fl))
         (println "ended")
         """;
