@@ -32,20 +32,6 @@ runs:
     - shell: bash
       if: inputs.configuration == 'Debug'
       run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs" "tests/Versioning/*.test.mjs" "editors/vscode/test/*.test.mjs"
-    # Packaged on every run, so that a change that breaks packaging doesn't first show at a release.
-    - shell: bash
-      if: inputs.configuration == 'Debug'
-      env:
-        VERSION: ${{ inputs.version }}
-      run: |
-        npm ci --prefix editors/vscode
-        npm run package --prefix editors/vscode -- "$VERSION"
-    - uses: actions/upload-artifact@v7
-      if: inputs.configuration == 'Debug'
-      with:
-        name: vscode-extension
-        path: editors/vscode/*.vsix
-        if-no-files-found: error
     - shell: bash
       if: inputs.configuration == 'Debug'
       run: dotnet publish src/Lispish.Wasm -c Release

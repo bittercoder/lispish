@@ -74,5 +74,6 @@ editors/vscode/media/lispish-visuals.js
 
 # Made by packaging the VS Code extension
 editors/vscode/dist/
+editors/vscode/LICENSE
 editors/vscode/ThirdPartyNotices.txt
 *.vsix

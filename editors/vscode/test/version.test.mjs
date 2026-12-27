@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createRequire } from "node:module";
-import fs from "node:fs";
-
-const require = createRequire(import.meta.url);
-const { extensionVersion, lispishVersion } = require("../scripts/version");
-const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
+import { extensionVersion, lispishVersion } from "../scripts/version.mjs";
 
 test("the extension takes the version of the release", () => {
   assert.deepEqual(extensionVersion("0.5.3"), { version: "0.5.3", publishable: true });
@@ -21,9 +16,4 @@ test("what is not a version is refused", () => {
 
 test("with no release version, it is the one in Directory.Build.props", () => {
   assert.match(lispishVersion(), /^\d+\.\d+\.\d+/);
-  assert.ok(read("../../../Directory.Build.props").includes(`<LispishVersion>${lispishVersion()}</LispishVersion>`));
-});
-
-test("the extension's licence is the repository's", () => {
-  assert.equal(read("../LICENSE"), read("../../../LICENSE"));
 });

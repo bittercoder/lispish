@@ -395,8 +395,8 @@
     "vscode-languageclient": "^9.0.1"
   },
   "scripts": {
-    "package": "node scripts/package.js",
-    "vscode:prepublish": "node scripts/vendor-media.js && node scripts/bundle.js"
+    "package": "node scripts/package.mjs",
+    "vscode:prepublish": "node scripts/copy-licence.js && node scripts/vendor-media.js && node scripts/bundle.js"
   },
   "devDependencies": {
     "@vscode/vsce": "4.1.1",
