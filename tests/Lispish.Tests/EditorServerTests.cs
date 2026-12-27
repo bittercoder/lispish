@@ -44,6 +44,7 @@ public sealed class EditorServerTests : IDisposable
             (System.Console:WriteLine "from .NET")
             (System.Console:Error.WriteLine "to standard error")
             (println (nil? (System.Console:ReadLine)))
+            (System.Console:Write "with no line end")
             """);
         using var adapter = new ServerProcess("dap");
 
@@ -62,7 +63,7 @@ public sealed class EditorServerTests : IDisposable
         adapter.Send("""{"seq":4,"type":"request","command":"disconnect"}""");
         adapter.Until(m => (int?)m["request_seq"] == 4);
 
-        Assert.Equal("from println\nfrom .NET\nto standard error\ntrue\n", said.ToString().ReplaceLineEndings("\n"));
+        Assert.Equal("from println\nfrom .NET\nto standard error\ntrue\nwith no line end", said.ToString().ReplaceLineEndings("\n"));
         Assert.Equal(0, adapter.ExitCode());
     }
 

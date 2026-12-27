@@ -223,6 +223,9 @@ internal sealed partial class Adapter(JsonRpc rpc)
             Output("stderr", DiagnosticRenderer.Render(e, false) + "\n");
             code = 1;
         }
+        // A last line with no line end is still held by the writer that sends output.
+        Console.Out.Flush();
+        Console.Error.Flush();
         _watcher?.Tick(); // a flow that ended with the program is told of before the program is
         Send("exited", new JsonObject { ["exitCode"] = code });
         Send("terminated");
