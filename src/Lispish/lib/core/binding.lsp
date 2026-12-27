@@ -39,53 +39,24 @@
     `(let [~value ~x] ~(build clauses))))
 
 ; for and doseq take [pattern coll modifier...], any number of times. Each pattern and coll is a level of its own, and
-; the :when, :let and :while after it are read for each of its items.
-
-(defn %comprehension-fail [form at message hint]
-  (%syntax-error at "Wrong binding" (str form ": " message) message hint))
+; the :when, :let and :while after it are read for each of its items. Their shape has checked the bindings.
 
 ; The bindings as a list of (pattern coll modifiers) levels.
-(defn %levels [bindings form]
-  ; A list here is refused as one is anywhere names are bound, with the vector it should be.
-  (when (list? bindings) (%binding-list bindings form))
-  (unless (vector? bindings)
-    (%comprehension-fail form bindings "the bindings are written in a vector"
-                         (str "Write them in square brackets, as in (" form " [x items] x).")))
-  (let [items (%list-items bindings)]
-    (when (empty? items)
-      (%comprehension-fail form bindings "there is nothing to go through"
-                           (str "Give a name and a collection, as in (" form " [x items] x).")))
-    (when (keyword? (first items))
-      (%comprehension-fail form bindings (str (pr-str (first items)) " has no name and collection before it")
-                           (str "Start with a name and a collection, as in (" form " [x items :when (pos? x)] x).")))
-    (%read-levels items bindings form)))
+(defn %levels [bindings] (%read-levels (%list-items bindings)))
 
-(defn %read-levels [items bindings form]
+(defn %read-levels [items]
   (if (empty? items)
       (list)
-      (do (when (empty? (rest items))
-            (%comprehension-fail form bindings (str (pr-str (first items)) " has no collection after it")
-                                 (str "Give each name a collection, as in (" form " [x items] x).")))
-        (let [read (%read-modifiers (rest (rest items)) bindings form)]
-          (cons (list (first items) (second items) (first read))
-                (%read-levels (second read) bindings form))))))
+      (let [read (%read-modifiers (rest (rest items)))]
+        (cons (list (first items) (second items) (first read))
+              (%read-levels (second read))))))
 
 ; The modifiers at the front of the items, and what is left.
-(defn %read-modifiers [items bindings form]
+(defn %read-modifiers [items]
   (if (or (empty? items) (not (keyword? (first items))))
       (list (list) items)
-      (let [kind (first items)]
-        (unless (or (equals kind :when) (equals kind :while) (equals kind :let))
-          (%comprehension-fail form bindings (str (pr-str kind) " is not a modifier")
-                               "The modifiers are :when, :while and :let."))
-        (when (empty? (rest items))
-          (%comprehension-fail form bindings (str (pr-str kind) " has nothing after it")
-                               (str "Write what goes with it, as in (" form " [x items :when (pos? x)] x).")))
-        (when (and (equals kind :let) (not (vector? (second items))))
-          (%comprehension-fail form bindings ":let takes a vector of names and values"
-                               (str "Write it in square brackets, as in (" form " [x items :let [y (inc x)]] y).")))
-        (let [more (%read-modifiers (rest (rest items)) bindings form)]
-          (list (cons (list kind (second items)) (first more)) (second more))))))
+      (let [more (%read-modifiers (rest (rest items)))]
+        (list (cons (list (first items) (second items)) (first more)) (second more)))))
 
 ; The code of the modifiers around inner. A :while that fails gives stopped, and a :when that fails gives skipped.
 (defn %modified [modifiers inner skipped stopped]
@@ -126,9 +97,9 @@
 
 (defmacro doseq [bindings & body]
   "Evaluates the body for each item of a collection, with a name or pattern bound to it. More names and collections nest, and :when, :let and :while work as in for. Gives nil."
-  (declare (shape (:data bindings) & body
+  (declare (shape (:in-turn name collection :when :while :let) & body
                   (:example (doseq [x items] (println x)))))
-  (let [levels (%levels bindings "doseq")]
+  (let [levels (%levels bindings)]
     `(do ~(%doseq-level levels body (%levels-await? levels body)) nil)))
 
 (defn %for-level [levels body]
@@ -143,15 +114,15 @@
 
 (defmacro for [bindings body]
   "A lazy sequence of the body for each item of a collection. More names and collections nest, the last changing fastest. :when keeps items, :let binds names and :while stops a collection."
-  (declare (shape (:data bindings) body
+  (declare (shape (:in-turn name collection :when :while :let) body
                   (:example (for [x items :when (pos? x)] (* x x)))))
-  (%for-level (%levels bindings "for") body))
+  (%for-level (%levels bindings) body))
 
 ; A loop is a function called straight away, so recur in its body goes round it. The names are bound one after another,
 ; each able to use the ones before it, and each is held under a name of its own to give to the function.
 (defmacro loop [bindings & body]
   "Binds the names to the values, one after another, and evaluates the body. (recur value...) in tail position goes round again with new values."
-  (declare (shape (:each (:binding name) (:outside value)) & body
+  (declare (shape (:in-turn name value) & body
                   (:example (loop [i 0] (when (< i 3) (recur (inc i)))))))
   (let [parts (%loop-parts (%list-items bindings))
         temps (first parts)

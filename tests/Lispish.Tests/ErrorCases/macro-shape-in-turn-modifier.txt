@@ -1,0 +1,7 @@
+error: Wrong binding
+  ┌─ macro-shape-in-turn-modifier.lsp:4:9
+  │
+4 │ (across [x (list 1) :while true] x)
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^ :while is not a modifier
+
+The modifiers are :when and :let.

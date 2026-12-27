@@ -1,0 +1,7 @@
+error: Name used twice
+  ┌─ declare-in-turn-twice.lsp:1:70
+  │
+1 │ (defmacro pick [bindings] (declare (shape (:in-turn name value :when :when))) bindings)
+  │                                                                      ^^^^^ :when is already listed
+
+Write :when once. A call may give it any number of times.

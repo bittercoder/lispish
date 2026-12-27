@@ -31,13 +31,6 @@ internal static class CompletionScope
             if (word.Length > 0 && word[0] is not (':' or '&' or '#' or '\'' or '"') && !char.IsAsciiDigit(word[0])) found.Add((word, detail));
         }
 
-        // A name, or the names of a pattern that takes something apart.
-        void AddAll(Node pattern, string detail)
-        {
-            if (pattern.IsSequence) foreach (var inner in pattern.Children) AddAll(inner, detail);
-            else Add(pattern, detail);
-        }
-
         void Parameters(Node? parameters, string detail, int skip = 0)
         {
             if (parameters is not { IsSequence: true } || cursor < parameters.End && parameters.Closed || cursor <= parameters.End && !parameters.Closed) return;
@@ -156,20 +149,6 @@ internal static class CompletionScope
             }
             else if (parentHead is "property" or "event" or ":implements" or ":extends" or "definterface" or "extend")
                 Parameters(at(1), "parameter");
-
-            // for, doseq and loop bind one name after another, which the shapes they declare cannot say.
-            if (head is "for" or "doseq" or "loop" && !seen.IsOwn(written) && at(1) is { IsSequence: true } bindings)
-            {
-                var parts = bindings.Children;
-                for (var i = 0; i + 1 < parts.Count; i += 2)
-                {
-                    if (parts[i].Kind == NodeKind.Atom && Word(parts[i]) == ":let")
-                        for (var j = 0; j < parts[i + 1].Children.Count; j += 2) AddAll(parts[i + 1].Children[j], "bound name");
-                    else AddAll(parts[i], "bound name");
-                }
-
-                continue;
-            }
 
             // What a macro or a host's form says of its own parts is all that there is to go by.
             var special = seen.Find(written);

@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ macro-shape-in-turn-not-name.lsp:4:10
+  │
+4 │ (across [1 (list 1 2)] 1)
+  │          ^ this is not a name
+
+across is written:
+
+    (across [name source [:when test] [:let [name value...]]...] body)

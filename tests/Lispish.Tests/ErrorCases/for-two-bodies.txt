@@ -6,6 +6,6 @@ error: Too many parts
 
 for is written:
 
-    (for bindings body)
+    (for [name collection [:when test] [:while test] [:let [name value...]]...] body)
 
 For example: (for [x items :when (pos? x)] (* x x))

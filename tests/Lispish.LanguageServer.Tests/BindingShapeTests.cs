@@ -68,4 +68,43 @@ public class BindingShapeTests
         Assert.Equal(["3:11", "3:17", "3:27"], changes
             .Select(c => $"{c!["range"]!["start"]!["line"]}:{c["range"]!["start"]!["character"]}").Order());
     }
+
+    private const string Across =
+        """
+        (defmacro across [bindings body]
+          (declare (shape (:in-turn name source :when :while :let) body))
+          (list 'for bindings body))
+
+        """;
+
+    [Fact]
+    public void ModifiersSeeTheNamesBeforeThemAndLetBindsMore()
+    {
+        Found(Across, "(across [§^x xs :when (pos? §x) :let [y §x] z [§x y]] (list §x y z))");
+        Found(Across, "(across [x xs :let [[§^a b] x] :while (pos? §a)] (+ §a b))");
+        Assert.Contains("total", Offered(Across, "(across [x xs :let [total x] :when tot^] 1)"));
+        Assert.Contains("total", Offered(Across, "(across [x xs :let [total x other tot^]] 1)"));
+        Assert.DoesNotContain("other", Offered(Across, "(across [x xs :let [total x other oth^]] 1)"));
+    }
+
+    [Fact]
+    public void CompletionOffersTheModifiers()
+    {
+        var offered = Offered(Across, "(across [x xs :^] x)");
+        Assert.Contains(":when", offered);
+        Assert.Contains(":let", offered);
+    }
+
+    [Theory]
+    [InlineData(Across, "(across [x] x)", "x has no source after it")]
+    [InlineData("", "(for [x] x)", "x has no collection after it")]
+    [InlineData("", "(doseq [x [1] :unless x] x)", ":unless is not a modifier")]
+    public void BindingsWrittenWronglyAreReportedWithoutRunning(string macro, string code, string message)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, macro + "(defn f [] " + code + ")\n");
+        var problem = Assert.Single(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray())!;
+        Assert.StartsWith(message, (string)problem["message"]!);
+    }
 }

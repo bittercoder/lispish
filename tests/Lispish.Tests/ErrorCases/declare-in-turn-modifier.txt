@@ -1,0 +1,9 @@
+error: Unknown modifier
+  ┌─ declare-in-turn-modifier.lsp:1:64
+  │
+1 │ (defmacro pick [bindings] (declare (shape (:in-turn name value :wen))) bindings)
+  │                                                                ^^^^ this is not a modifier
+
+Did you mean :when?
+
+    (defmacro pick [bindings] (declare (shape (:in-turn name value :when))) bindings)

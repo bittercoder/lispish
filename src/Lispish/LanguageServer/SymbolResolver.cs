@@ -486,14 +486,6 @@ internal sealed class SymbolResolver
                     return;
                 }
 
-                // for, doseq and loop bind one name after another, which the shapes they declare cannot say.
-                if (items.Length >= 2 && !seen.IsOwn(head.Name) && Evaluator.Unprefixed(head.Name) is "for" or "doseq" or "loop")
-                {
-                    Reference(items[0], scope);
-                    WalkBody(items, 2, Comprehension(items[1], scope));
-                    return;
-                }
-
                 // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
                 var form = seen.Find(head.Name);
                 if (form is { ByPartsOnly: true })
@@ -961,38 +953,6 @@ internal sealed class SymbolResolver
             // A value is evaluated before the form is run, where it is written, but for those the language evaluates as
             // it comes to them.
             else if (part.Role == PartRole.Value) Walk(item, part.ByForm ? scope : form.Around, top: false);
-            return scope;
-        }
-
-        // The scope that the bindings of for, doseq and loop make: each pattern is bound after its collection, and what :when,
-        // :let and :while say sees the patterns before it.
-        private Scope Comprehension(SExprBase bindings, Scope scope)
-        {
-            if (BindingList.Items(bindings) is not { } list)
-            {
-                Walk(bindings, scope, top: false);
-                return scope;
-            }
-
-            var items = list.ToArray();
-            for (var i = 0; i + 1 < items.Length; i += 2)
-            {
-                if (items[i] is KeywordValue { Name: "let" } && BindingList.Items(items[i + 1]) is { } lets)
-                {
-                    var names = lets.ToArray();
-                    for (var j = 0; j + 1 < names.Length; j += 2)
-                    {
-                        Walk(names[j + 1], scope, top: false);
-                        scope = Bound(names[j], scope);
-                    }
-                }
-                else
-                {
-                    Walk(items[i + 1], scope, top: false);
-                    if (items[i] is not KeywordValue) scope = Bound(items[i], scope);
-                }
-            }
-
             return scope;
         }
 

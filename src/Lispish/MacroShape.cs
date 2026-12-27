@@ -313,7 +313,7 @@ internal static class MacroShape
                     $"{written} is already listed", $"Write {written} once. A call may give it any number of times.");
             modifiers.Add(written == ":let"
                 ? Named(Bindings(Pair("name", "value"))) with { Name = written, Placement = PartPlacement.Option, Optional = true }
-                : FormPart.Option(written, PartRole.Code) with { Shown = written == ":when" ? "test" : "while-test" });
+                : FormPart.Option(written, PartRole.Code) with { Shown = "test" });
         }
 
         var group = Bindings([.. pair, .. modifiers]);
