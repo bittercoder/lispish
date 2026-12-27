@@ -1,6 +1,6 @@
 # The tests, as a push to a branch and a release both run them. The repository has to be checked out first.
 name: Test
-description: Runs every test, and publishes the browser runtime to test it too.
+description: Runs the tests. A Debug run, the default, runs them all and publishes the browser runtime to test it too.
 
 inputs:
   version:

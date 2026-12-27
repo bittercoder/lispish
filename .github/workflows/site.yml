@@ -11,6 +11,17 @@ permissions:
   contents: read
 
 jobs:
+  # Optimized code can fail where unoptimized code does not. The build job tests Debug.
+  release-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test
+        with:
+          configuration: Release
+
   build:
     runs-on: ubuntu-latest
     steps:
