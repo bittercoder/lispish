@@ -242,11 +242,11 @@ left and Lispish on the right:
 ```compare csharp
 var total = price * 3;
 ---
-(define total (* price 3))
+(def total (* price 3))
 ===
 x => x * 2
 ---
-(=> x (* x 2))
+(fn [x] (* x 2))
 ```
 ````
 
@@ -374,7 +374,7 @@ Before, from `channels.md`:
 >
 > `(chan)` makes a channel with no buffer, so a put waits for a take, and the value is handed over directly. `(<! ch)`
 > takes a value and `(>! ch value)` puts one. Both wait without blocking the thread, so they are used where
-> [`await`](async.md) is: in `define-async`, `async-lambda`, a `go` block or a process.
+> [`await`](async.md) is: in `defn-async`, `fn-async`, a `go` block or a process.
 
 After:
 
@@ -385,7 +385,7 @@ After:
 > buffer, so a put waits until something takes the value.
 >
 > `>!` and `<!` wait without blocking the thread. You can use them wherever you can use [`await`](async.md): at the top
-> level, and in `define-async`, `async-lambda` or a `go` block. Inside a `lambda` they're an error.
+> level, and in `defn-async`, `fn-async` or a `go` block. Inside an `fn` they're an error.
 >
 > Several tasks and processes can share one channel. A channel is a value, so you can pass it to a function or capture
 > it.

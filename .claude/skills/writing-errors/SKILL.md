@@ -174,8 +174,8 @@ Functions, lambdas, records, macros and generics get this free from `Evaluator.A
 error: Wrong number of arguments
   ┌─ input:2:1
   │
-1 │ (define (add a b) (+ a b))
-  │         --------- add is defined here
+1 │ (defn add [a b] (+ a b))
+  │       --- add is defined here
 2 │ (add 1 2 3)
   │ ^^^^^^^^^^^ 3 arguments given
 
@@ -220,8 +220,8 @@ Good:
 error: Unknown keyword
   ┌─ input:2:4
   │
-1 │ (define (f &key width) width)
-  │                 ----- f takes :width
+1 │ (defn f [&key width] width)
+  │               ----- f takes :width
 2 │ (f :widht 2)
   │    ^^^^^^ f has no :widht keyword
 
@@ -296,10 +296,10 @@ Good:
 error: Type mismatch
   ┌─ input:1:27
   │
-1 │ (define (handle n) (first n))
-  │                           ^ this is an Integer
-2 │ (define p (spawn (async-lambda () (handle 5))))
-  │           ------------------------------------ in the process started here
+1 │ (defn handle [n] (first n))
+  │                         ^ this is an Integer
+2 │ (def p (spawn (fn-async [] (handle 5))))
+  │        -------------------------------- in the process started here
 
 The first function expects this argument to be of this type:
 
