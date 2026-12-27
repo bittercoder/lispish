@@ -1,13 +1,20 @@
 <Project>
 
-  <!-- What a release passes -p:LispishReadyToRun=true for: a tool package compiled ahead of time for each platform,
-       which starts in about half the time, and one with no compiled code that any other platform installs. Left off
-       otherwise, so that a build restores nothing for platforms it is not on. -->
+  <PropertyGroup Condition="'$(LispishReadyToRun)' != 'true'">
+    <TargetFramework>$(LispishFramework)</TargetFramework>
+  </PropertyGroup>
+
+  <!-- A release passes -p:LispishReadyToRun=true. Each tool is then built for .NET 10 and .NET 11, compiled ahead of
+       time for each platform, which starts in about half the time, with an IL-only package for any other platform.
+       Ordinary builds leave it off, so they build one framework and restore nothing for other platforms. -->
   <PropertyGroup Condition="'$(LispishReadyToRun)' == 'true'">
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <ToolPackageRuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;osx-x64;osx-arm64;any</ToolPackageRuntimeIdentifiers>
     <RuntimeIdentifiers>$(ToolPackageRuntimeIdentifiers)</RuntimeIdentifiers>
     <PublishReadyToRun>true</PublishReadyToRun>
     <SelfContained>false</SelfContained>
+    <!-- The package that names the others gets the same settings file from each framework's build. -->
+    <NoWarn>$(NoWarn);NU5118</NoWarn>
   </PropertyGroup>
 
 </Project>

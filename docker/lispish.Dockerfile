@@ -9,9 +9,10 @@ ARG VERSION
 ARG TARGETARCH
 COPY lispish.linux-x64.${VERSION}.nupkg /amd64.nupkg
 COPY lispish.linux-arm64.${VERSION}.nupkg /arm64.nupkg
-# A tool package for one platform holds what it runs in tools/<framework>/<platform>, compiled ahead of time for it.
-RUN unzip -q "/$TARGETARCH.nupkg" 'tools/*' -d /package \
-    && mv /package/tools/*/linux-* /lispish \
+# A tool package for one platform holds a build for each framework in tools/<framework>/<platform>. The image has
+# .NET 11.
+RUN unzip -q "/$TARGETARCH.nupkg" 'tools/net11.0/*' -d /package \
+    && mv /package/tools/net11.0/linux-* /lispish \
     && chmod -R a+rX /lispish
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0

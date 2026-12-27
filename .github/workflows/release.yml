@@ -37,13 +37,17 @@ jobs:
         run: node scripts/release-tags.mjs "$TAG" >> "$GITHUB_OUTPUT"
 
   # Release as well as Debug, as optimized code can fail where unoptimized code does not. Debug has the checks that
-  # need an unoptimized build.
+  # need an unoptimized build. The tools are released for .NET 10 as well, so it is tested too.
   test:
     needs: version
     strategy:
       fail-fast: false
       matrix:
         configuration: [Debug, Release]
+        framework: [net11.0]
+        include:
+          - configuration: Release
+            framework: net10.0
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -53,6 +57,7 @@ jobs:
         with:
           version: ${{ needs.version.outputs.version }}
           configuration: ${{ matrix.configuration }}
+          framework: ${{ matrix.framework }}
 
   pack:
     needs: version
@@ -65,7 +70,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 11.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - uses: ./.github/actions/pack
         with:
           version: ${{ needs.version.outputs.version }}
@@ -95,24 +102,39 @@ jobs:
           path: packages
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 11.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Install the packed tools and run them
         shell: pwsh
         run: |
-          Set-Content version.lsp '(System.Console:WriteLine (lispish-version))'
-          foreach ($tool in 'lispish', 'lispish-web') {
-              dotnet tool install $tool --tool-path tools --source packages --version $env:VERSION
-              if ($LASTEXITCODE -ne 0) { throw "$tool did not install" }
-              $got = & "./tools/$tool" version.lsp
-              if ($got -ne $env:VERSION) { throw "$tool printed '$got', not '$env:VERSION'" }
+          $packages = Join-Path $PWD packages
+          $version = Join-Path $PWD version.lsp
+          $framework = Join-Path $PWD framework.lsp
+          Set-Content $version '(System.Console:WriteLine (lispish-version))'
+          Set-Content $framework '(System.Console:WriteLine System.Runtime.InteropServices.RuntimeInformation:FrameworkDescription)'
+          # Each SDK installs the build for its own framework.
+          foreach ($sdk in '10', '11') {
+              New-Item -ItemType Directory "sdk$sdk" | Out-Null
+              Push-Location "sdk$sdk"
+              Set-Content global.json "{""sdk"":{""version"":""$sdk.0.100"",""rollForward"":""latestFeature""}}"
+              foreach ($tool in 'lispish', 'lispish-web') {
+                  dotnet tool install $tool --tool-path tools --source $packages --version $env:VERSION
+                  if ($LASTEXITCODE -ne 0) { throw "$tool did not install with SDK $sdk" }
+                  $got = & "./tools/$tool" $version
+                  if ($got -ne $env:VERSION) { throw "$tool printed '$got', not '$env:VERSION'" }
+                  $got = & "./tools/$tool" $framework
+                  if ($got -notlike ".NET $sdk.*") { throw "$tool from SDK $sdk runs on '$got'" }
+              }
+              Pop-Location
           }
       # A warning that standard input and output are shared means the server could not take them for itself.
       - name: Start the language server
         shell: bash
         run: |
           # On Windows, a tool with a package for each platform is installed as a .cmd.
-          tool=tools/lispish
-          if [ -f tools/lispish.cmd ]; then tool=tools/lispish.cmd; fi
+          tool=sdk11/tools/lispish
+          if [ -f "$tool.cmd" ]; then tool="$tool.cmd"; fi
           status=0
           scripts/lsp-handshake.sh | "$tool" lsp >lsp-said.txt 2>lsp-errors.txt || status=$?
           cat lsp-errors.txt

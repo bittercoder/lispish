@@ -9,6 +9,9 @@ inputs:
   configuration:
     description: Debug runs everything. Release runs only the .NET tests, with optimized builds.
     default: Debug
+  framework:
+    description: What the .NET projects are built for, in place of the default in Directory.Build.props.
+    default: ''
 
 runs:
   using: composite
@@ -28,7 +31,10 @@ runs:
       env:
         VERSION: ${{ inputs.version }}
         CONFIGURATION: ${{ inputs.configuration }}
-      run: dotnet test -c "$CONFIGURATION" ${VERSION:+"-p:LispishVersion=$VERSION"}
+        FRAMEWORK: ${{ inputs.framework }}
+      run: |
+        dotnet test -c "$CONFIGURATION" ${VERSION:+"-p:LispishVersion=$VERSION"} \
+          ${FRAMEWORK:+"-p:LispishFramework=$FRAMEWORK"}
     - shell: bash
       if: inputs.configuration == 'Debug'
       run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs" "tests/Versioning/*.test.mjs" "editors/vscode/test/*.test.mjs"
