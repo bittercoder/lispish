@@ -4,8 +4,8 @@
 
 ### Fixed
 
-- The VS Code extension's live flow panel draws a flow under the debugger however large it is. The debugger cut the
-  diagram at 300 characters, so the panel said it could not draw the graph.
+- The VS Code extension's live flow panel draws a flow under the debugger. The debugger cut the diagram at 300
+  characters, so the panel said it could not draw the graph. Node labels and error messages are no longer cut either.
 
 ## 0.5.3
 

@@ -50,7 +50,7 @@ The body is a [snapshot](flow-snapshots.md) without the graph:
 
 - `id`, `name`, `status`, `order`, `diagnosis`, `final`, and `at` in milliseconds since the Unix epoch.
 - `nodes`, keyed by node id: `kind`, `op`, `state`, `workers` as `[busy, total]`, `in`, `out`, `dropped`, `errors`,
-  `lastError` and `rate` as `{ in, out }`.
+  `lastError` and `rate` as `{ in, out }`. The `item` of a `lastError` has its strings cut at 300 characters.
 - `edges`: `from`, `to`, `port`, `into`, `buffer`, `overflow`, `depth`, `cap`, `pendingPuts`, `pendingTakes`, `closed`,
   `error`, `in`, `out` and `dropped`.
 

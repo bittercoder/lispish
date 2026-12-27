@@ -162,10 +162,7 @@ internal sealed partial class Adapter
     private JsonObject FlowGraph(JsonObject a)
     {
         var flow = FlowById(a);
-        var info = Debugger.Quietly(() => CallGlobal("flow/graph-info", flow));
-        var graph = (JsonObject)Json.Of(info)!;
-        // Json cuts long strings, and a diagram with its end cut off cannot be drawn.
-        graph["mermaid"] = Word(Field(info, "mermaid"));
+        var graph = (JsonObject)Json.Of(Debugger.Quietly(() => CallGlobal("flow/graph-info", flow)))!;
         graph["id"] = IdOf(flow);
         return graph;
     }
@@ -368,7 +365,9 @@ internal static class Json
     // A map from ids, as the nodes of a snapshot are, keeps its keys as they are: they are data, and are what other fields name.
     private static readonly string[] KeyedById = ["nodes", "mermaidIds"];
 
-    public static JsonNode? Of(SExprBase? value, int depth = 0, bool dataKeys = false)
+    // ofProgram marks a value of the program's, which can be any size, so its strings are cut. The language's own strings,
+    // such as a diagram, a label or an error message, are what the panel draws and shows, and are sent whole.
+    public static JsonNode? Of(SExprBase? value, int depth = 0, bool dataKeys = false, bool ofProgram = false)
     {
         switch (value)
         {
@@ -379,17 +378,17 @@ internal static class Json
             case FloatValue f when float.IsFinite(f.Value): return f.Value;
             case KeywordValue k: return k.Name;
             case Symbol s: return s.Name;
-            case StringValue s: return Cut(s.Value);
+            case StringValue s: return ofProgram ? Cut(s.Value) : s.Value;
             case MapValue m when depth < MaxDepth:
                 var o = new JsonObject();
                 foreach (var (key, v) in m.Items.OrderBy(p => Key(p.Key), StringComparer.Ordinal))
                 {
                     var name = dataKeys ? Plain(key) : Key(key);
-                    o[name] = Of(v, depth + 1, !dataKeys && KeyedById.Contains(name));
+                    o[name] = Of(v, depth + 1, !dataKeys && KeyedById.Contains(name), ofProgram || name == "item");
                 }
                 return o;
-            case VectorValue v when depth < MaxDepth: return new JsonArray([..v.Items.Select(x => Of(x, depth + 1))]);
-            case List l when depth < MaxDepth: return new JsonArray([..l.Select(x => Of(x, depth + 1))]);
+            case VectorValue v when depth < MaxDepth: return new JsonArray([..v.Items.Select(x => Of(x, depth + 1, ofProgram: ofProgram))]);
+            case List l when depth < MaxDepth: return new JsonArray([..l.Select(x => Of(x, depth + 1, ofProgram: ofProgram))]);
             default: return Cut(value.ToSyntax());
         }
     }
