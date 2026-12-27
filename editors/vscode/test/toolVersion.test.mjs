@@ -44,3 +44,11 @@ test("a tool that cannot be asked is left to fail when it is started", async () 
   assert.equal(await outdatedMessage("lispish", { run: prints("something else") }), null);
   assert.equal(await outdatedMessage("lispish", { run: async () => Promise.reject(new Error("no .NET")) }), null);
 });
+
+test("a lispish.cmd is asked its version through cmd.exe", async () => {
+  let ran;
+  const execFile = (command, args, options, done) => ((ran = [command, args]), done(null, "lispish 0.5.2"));
+  const command = "C:\\Users\\John Smith\\.dotnet\\tools\\lispish.cmd";
+  assert.match(await outdatedMessage(command, { platform: "win32", env: {}, execFile }), /0\.5\.2 is too old/);
+  assert.deepEqual(ran, ["cmd.exe", ["/d", "/c", "call", command, "--version"]]);
+});

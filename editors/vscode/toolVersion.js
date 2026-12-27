@@ -1,21 +1,23 @@
 // An old lispish takes "lsp" and "dap" for file names, so the editor would only see it exit.
-const { execFile } = require("child_process");
+const childProcess = require("child_process");
+const { commandLine } = require("./toolCommand");
 
 const MINIMUM = [0, 5, 3];
 
-function printedVersion(command) {
+function printedVersion(file, { platform, env, execFile = childProcess.execFile }) {
+  const { command, args } = commandLine(file, ["--version"], { platform, env });
   return new Promise((resolve, reject) => {
-    execFile(command, ["--version"], { timeout: 10000 }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+    execFile(command, args, { timeout: 10000 }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
   });
 }
 
 // Returns what to tell the user if command is a lispish that is too old, and otherwise null.
-async function outdatedMessage(command, { run = printedVersion } = {}) {
+async function outdatedMessage(command, { run, ...how } = {}) {
   // Another command, such as dotnet running a checkout, prints its own version.
-  if (!/(^|[\\/])lispish(\.exe)?$/i.test(command ?? "")) return null;
+  if (!/(^|[\\/])lispish(\.(exe|cmd|bat))?$/i.test(command ?? "")) return null;
   let output;
   try {
-    output = await run(command);
+    output = await (run ? run(command) : printedVersion(command, how));
   } catch {
     return null;
   }

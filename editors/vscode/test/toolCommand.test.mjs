@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const { resolveCommand, notFoundMessage } = require("../toolCommand.js");
+const { resolveCommand, commandLine, notFoundMessage } = require("../toolCommand.js");
 const manifest = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url)));
 
 const unix = { platform: "linux", home: "/home/ada", env: { PATH: "/usr/bin:/opt/tools" } };
@@ -46,11 +46,48 @@ test("a folder or a file that cannot be run, called lispish on PATH, is passed o
   }
 });
 
-test("Windows looks for the .exe, and reads Path", () => {
-  const options = { platform: "win32", home: "C:\\Users\\ada", env: { Path: "C:\\bin" } };
-  const tool = "C:\\Users\\ada\\.dotnet\\tools\\lispish.exe";
-  assert.equal(resolveCommand("lispish", { ...options, ...found(tool) }), tool);
-  assert.equal(resolveCommand("lispish", { ...options, ...found("C:\\bin\\lispish.exe", tool) }), "lispish");
+// A tool with a package for each platform installs on Windows as lispish.cmd, any other as lispish.exe.
+const windows = { platform: "win32", home: "C:\\Users\\John Smith", env: { Path: 'C:\\bin;"C:\\Program Files\\tools"' } };
+const globalTools = "C:\\Users\\John Smith\\.dotnet\\tools\\";
+
+test("Windows finds lispish.exe or lispish.cmd on Path and among the global tools, and gives the full path", () => {
+  for (const file of ["C:\\bin\\lispish.exe", "C:\\bin\\lispish.cmd", "C:\\Program Files\\tools\\lispish.cmd", `${globalTools}lispish.cmd`, `${globalTools}lispish.exe`]) {
+    assert.equal(resolveCommand("lispish", { ...windows, ...found(file) }), file);
+  }
+});
+
+test("Windows takes the first folder of Path, and the .exe over the .cmd within one", () => {
+  const all = found("C:\\bin\\lispish.cmd", "C:\\Program Files\\tools\\lispish.exe", `${globalTools}lispish.exe`);
+  assert.equal(resolveCommand("lispish", { ...windows, ...all }), "C:\\bin\\lispish.cmd");
+  assert.equal(resolveCommand("lispish", { ...windows, ...found("C:\\bin\\lispish.cmd", "C:\\bin\\lispish.exe") }), "C:\\bin\\lispish.exe");
+});
+
+test("Windows resolves a configured lispish.cmd or lispish.exe with no folder, which cmd would look for in the workspace", () => {
+  for (const command of ["lispish.cmd", "lispish.exe", "Lispish"]) {
+    assert.equal(resolveCommand(command, { ...windows, ...found(`${globalTools}lispish.cmd`) }), `${globalTools}lispish.cmd`, command);
+  }
+});
+
+test("Windows leaves a configured path alone", () => {
+  const command = "D:\\my tools\\lispish.cmd";
+  assert.equal(resolveCommand(command, { ...windows, ...found() }), command);
+});
+
+test("a .cmd or .bat is run through cmd.exe, with call so that a path with spaces and parentheses stays whole", () => {
+  const env = { ComSpec: "C:\\Windows\\system32\\cmd.exe" };
+  for (const file of [`${globalTools}lispish.cmd`, "C:\\Program Files (x86)\\lispish.BAT"]) {
+    assert.deepEqual(commandLine(file, ["lsp"], { platform: "win32", env }), {
+      command: env.ComSpec,
+      args: ["/d", "/c", "call", file, "lsp"],
+    });
+  }
+  assert.equal(commandLine("x.cmd", [], { platform: "win32", env: {} }).command, "cmd.exe");
+});
+
+test("anything else is run as it is", () => {
+  for (const [file, platform] of [[`${globalTools}lispish.exe`, "win32"], ["dotnet", "win32"], ["/opt/lispish.cmd", "linux"]]) {
+    assert.deepEqual(commandLine(file, ["dap"], { platform, env: {} }), { command: file, args: ["dap"] });
+  }
 });
 
 test("lispish that is nowhere is null", () => {

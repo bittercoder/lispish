@@ -18,17 +18,31 @@ function isProgramOn(platform) {
 
 // Returns the command to run for the configured one, or null if it is "lispish" and no such program is found.
 function resolveCommand(command, { platform = process.platform, env = process.env, home = os.homedir(), isProgram = isProgramOn(platform) } = {}) {
-  if (command !== "lispish") return command;
-  const paths = platform === "win32" ? path.win32 : path.posix;
-  const file = platform === "win32" ? "lispish.exe" : "lispish";
-  const folders = (env.PATH ?? env.Path ?? "").split(paths.delimiter).filter(Boolean);
-  if (folders.some((folder) => isProgram(paths.join(folder, file)))) return command;
-  const installed = paths.join(home, ".dotnet", "tools", file);
-  return isProgram(installed) ? installed : null;
+  const windows = platform === "win32";
+  if (!(windows ? /^lispish(\.exe|\.cmd)?$/i : /^lispish$/).test(command)) return command;
+  const paths = windows ? path.win32 : path.posix;
+  // dotnet installs a tool that has a package for each platform as a .cmd, and any other as an .exe.
+  const files = windows ? ["lispish.exe", "lispish.cmd"] : ["lispish"];
+  const within = (folder) => files.map((file) => paths.join(folder, file)).find(isProgram);
+  const folders = (env.PATH ?? env.Path ?? "")
+    .split(paths.delimiter)
+    .map((folder) => folder.replace(/^"(.*)"$/, "$1"))
+    .filter((folder) => paths.isAbsolute(folder));
+  const onPath = folders.map(within).find(Boolean);
+  // Windows is given the full path: cmd.exe would look for a bare name in the workspace first.
+  if (onPath) return windows ? onPath : command;
+  return within(paths.join(home, ".dotnet", "tools")) ?? null;
+}
+
+// Returns { command, args } that start the file. Node can't start a .cmd or .bat itself.
+function commandLine(file, args, { platform = process.platform, env = process.env } = {}) {
+  if (platform !== "win32" || !/\.(cmd|bat)$/i.test(file)) return { command: file, args };
+  // Without "call", cmd.exe strips the quotes from around a path that has parentheses or an ampersand.
+  return { command: env.ComSpec || "cmd.exe", args: ["/d", "/c", "call", file, ...args] };
 }
 
 function notFoundMessage(setting) {
   return `The lispish tool was not found. Install it with "dotnet tool install --global lispish", or set ${setting} to its full path.`;
 }
 
-module.exports = { resolveCommand, notFoundMessage };
+module.exports = { resolveCommand, commandLine, notFoundMessage };

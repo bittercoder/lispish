@@ -6,7 +6,7 @@ const debugFlows = require("./debugFlows");
 const { createHub } = require("./flowHub");
 const { debugSource, httpSource } = require("./flowSources");
 const flowInlays = require("./flowInlays");
-const { resolveCommand, notFoundMessage } = require("./toolCommand");
+const { resolveCommand, commandLine, notFoundMessage } = require("./toolCommand");
 const { outdatedMessage } = require("./toolVersion");
 const { pathToFileURL } = require("url");
 
@@ -59,7 +59,7 @@ async function start() {
     vscode.window.showErrorMessage(outdated);
     return;
   }
-  const server = { command, args: config.get("args") };
+  const server = commandLine(command, config.get("args"));
   client = new LanguageClient(
     "lispish",
     "Lispish",
@@ -226,7 +226,8 @@ function registerDebugging(context) {
         if (command === null) throw new Error(notFoundMessage("lispish.debug.command"));
         const outdated = await tooOld(command);
         if (outdated) throw new Error(outdated);
-        return new vscode.DebugAdapterExecutable(command, config.get("args"));
+        const adapter = commandLine(command, config.get("args"));
+        return new vscode.DebugAdapterExecutable(adapter.command, adapter.args);
       },
     }),
     // The flowState events of a running flow are passed on to flowEvents.

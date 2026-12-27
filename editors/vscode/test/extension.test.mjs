@@ -189,3 +189,35 @@ test("the debugger asks an old lispish again, as it may have been updated", unix
     assert.equal(timesAsked(), 3, "once for the server, and once for each launch");
     await ext.deactivate();
   }));
+
+test("on Windows both servers of a .cmd are started through cmd.exe", async () => {
+  const command = "C:\\Users\\John Smith\\.dotnet\\tools\\lispish.cmd";
+  const vscode = fakeVscode();
+  vscode.workspace.getConfiguration = (section) => ({ get: (key) => (key === "command" ? command : key === "args" ? [section] : undefined) });
+  vscode.DebugAdapterExecutable = class { constructor(command, args) { Object.assign(this, { command, args }); } };
+  let debugAdapter, server;
+  vscode.debug.registerDebugAdapterDescriptorFactory = (_, factory) => ((debugAdapter = factory), { dispose() {} });
+  const load = Module._load;
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  const comSpec = process.env.ComSpec;
+  Module._load = function (request, ...rest) {
+    if (request === "vscode") return vscode;
+    if (request === "vscode-languageclient/node") return { LanguageClient: class { constructor(id, name, options) { server = options.run; } async start() {} async stop() {} } };
+    return load.call(this, request, ...rest);
+  };
+  Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+  delete process.env.ComSpec;
+  try {
+    delete require.cache[require.resolve("../extension.js")];
+    const ext = require("../extension.js");
+    await ext.activate({ subscriptions: [], extensionPath: os.tmpdir(), secrets: {}, globalState: {} });
+    assert.deepEqual(server, { command: "cmd.exe", args: ["/d", "/c", "call", command, "lispish.server"] });
+    const adapter = await debugAdapter.createDebugAdapterDescriptor();
+    assert.deepEqual({ ...adapter }, { command: "cmd.exe", args: ["/d", "/c", "call", command, "lispish.debug"] });
+    await ext.deactivate();
+  } finally {
+    Module._load = load;
+    Object.defineProperty(process, "platform", platform);
+    if (comSpec !== undefined) process.env.ComSpec = comSpec;
+  }
+});
