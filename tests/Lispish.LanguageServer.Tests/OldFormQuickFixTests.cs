@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer.Tests;
 
-/// <summary>What the editor says of the forms and literals from before 0.5.0, and the rewrite it offers.</summary>
+/// <summary>What the editor says of the forms and literals from before 0.6.0, and the rewrite it offers.</summary>
 public class OldFormQuickFixTests
 {
     private const string Uri = "file:///a.lsp";

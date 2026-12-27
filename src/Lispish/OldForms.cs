@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
-// The forms and the lists of names that code was written with before 0.5.0, which are refused with what to write.
+// The forms and the lists of names that code was written with before 0.6.0, which are refused with what to write.
 internal static class OldForms
 {
     private static readonly Dictionary<string, string> Heads = new(StringComparer.Ordinal)

@@ -1,6 +1,6 @@
 namespace Lispish.Tests;
 
-/// <summary>The forms from before 0.5.0 are refused, with what to write, but where the code keeps them.</summary>
+/// <summary>The forms from before 0.6.0 are refused, with what to write, but where the code keeps them.</summary>
 [TestClass(DisableParallelization = true)]
 public class RefusedOldFormTests
 {

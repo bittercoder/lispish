@@ -21,7 +21,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>Whether the message already says which macro made the code that failed.</summary>
     internal bool InExpansion { get; init; }
 
-    /// <summary>Whether this refuses a form from before 0.5.0, which leaves the code around it readable.</summary>
+    /// <summary>Whether this refuses a form from before 0.6.0, which leaves the code around it readable.</summary>
     internal bool OldFormRefusal { get; init; }
 
     /// <summary>Whether raise-error or throw raised this, to say something about what the code was given.</summary>

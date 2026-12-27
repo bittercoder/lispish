@@ -11,7 +11,7 @@ public class SpecialFormCoverageTests
 {
     private const string Uri = "file:///a.lsp";
 
-    // The forms from before 0.5.0 are still there for Common Lisp, and are not offered to Lispish.
+    // The forms from before 0.6.0 are still there for Common Lisp, and are not offered to Lispish.
     private static IEnumerable<string> Offered => Evaluator.SpecialForms.Except(["define", "lambda", "async-lambda"]);
 
     private static JsonNode? Request(TestClient client, string method, string text)
