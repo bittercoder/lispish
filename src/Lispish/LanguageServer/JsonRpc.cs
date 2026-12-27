@@ -9,15 +9,15 @@ internal sealed class JsonRpc(Stream input, Stream output)
     private readonly object _writing = new();
 
     /// <summary>
-    /// Takes standard input and output for the protocol. Anything else that reads the console afterwards finds it
-    /// empty, and what it writes goes to standard error.
+    /// Takes standard input and output for the protocol. Anything else that reads them afterwards finds nothing, and
+    /// what it writes goes to standard error.
     /// </summary>
     public static JsonRpc OnStandardStreams()
     {
-        var rpc = new JsonRpc(Console.OpenStandardInput(), Console.OpenStandardOutput());
+        var (input, output) = StandardStreams.Take();
         Console.SetIn(TextReader.Null);
         Console.SetOut(Console.Error);
-        return rpc;
+        return new JsonRpc(input, output);
     }
 
     /// <summary>The next message, or null when the input has ended.</summary>
@@ -55,9 +55,16 @@ internal sealed class JsonRpc(Stream input, Stream output)
         var body = Encoding.UTF8.GetBytes(message.ToJsonString());
         lock (_writing)
         {
-            output.Write(Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n"));
-            output.Write(body);
-            output.Flush();
+            try
+            {
+                output.Write(Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n"));
+                output.Write(body);
+                output.Flush();
+            }
+            catch (IOException)
+            {
+                // The client has gone, and reading from it will find that the input has ended.
+            }
         }
     }
 

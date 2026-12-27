@@ -16,7 +16,8 @@ To run it from a [source checkout](getting-started.md#installing), use
 `dotnet run --project src/Lispish --no-launch-profile -- dap`. It then waits for an editor to talk to it.
 
 The program you debug can't read from the keyboard: its standard input is empty. What it writes to `Console` is shown in
-the debug console.
+the debug console. The programs it starts have an empty input too. What they print goes to the adapter's standard
+error, not to the debug console.
 
 ## VS Code
 

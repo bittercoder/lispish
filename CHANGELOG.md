@@ -14,7 +14,8 @@
   from the last build, and reports no undefined names until there is one.
 - The editor completes the names that an extension lists.
 - A debugged program's last line is shown when it has no line end.
-- A debugged program that reads standard input no longer breaks the debug session. Its standard input is empty.
+- A debugged program that reads standard input, or that starts a program that does, no longer breaks the debug session.
+  Both find it empty.
 
 ## 0.5.2
 

@@ -244,13 +244,10 @@ public sealed class Feed : IDisposable
 
     private static Process Command(string folder, string[] arguments, (string Name, string Value)[] environment)
     {
-        var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
-        var start = new ProcessStartInfo(host, [System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), .. arguments])
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = folder
-        };
+        var start = BuiltLispish.StartInfo(arguments);
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.WorkingDirectory = folder;
         foreach (var (name, value) in environment) start.Environment[name] = value;
         return Process.Start(start)!;
     }

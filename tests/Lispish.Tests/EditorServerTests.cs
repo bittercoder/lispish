@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -37,15 +38,90 @@ public sealed class EditorServerTests : IDisposable
     }
 
     [Fact]
-    public void A_debugged_program_cannot_read_or_write_the_protocol()
+    public void A_debugged_program_has_an_empty_input_and_its_output_is_shown()
     {
-        var program = _folder.Write("main.lsp", """
+        var (said, _) = Debug("""
             (println "from println")
             (System.Console:WriteLine "from .NET")
             (System.Console:Error.WriteLine "to standard error")
             (println (nil? (System.Console:ReadLine)))
             (System.Console:Write "with no line end")
             """);
+
+        Assert.Equal("from println\nfrom .NET\nto standard error\ntrue\nwith no line end", said);
+    }
+
+    [Fact]
+    public void A_debugged_program_cannot_reach_the_protocol_through_the_process()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The programs that are started are Unix's");
+
+        var (said, errors) = Debug("""
+            (define (run name argument)
+              (define process (System.Diagnostics.Process:Start name argument))
+              (.WaitForExit process))
+            (run "cat" "-")
+            (run "echo" "from a child")
+            (System.Diagnostics.Process:Start "sleep" "30")
+            (define input (System.Console:OpenStandardInput))
+            (println (.ReadByte input))
+            (define output (System.Console:OpenStandardOutput))
+            (define bytes (.GetBytes System.Text.Encoding:UTF8 "from the stream\n"))
+            (.Write output bytes 0 (.Length bytes))
+            (.Flush output)
+            """);
+
+        Assert.Equal("-1\n", said);
+        Assert.Contains("from a child", errors);
+        Assert.Contains("from the stream", errors);
+    }
+
+    [Fact]
+    public void A_program_that_replaces_the_console_writers_keeps_what_it_wrote_before()
+    {
+        var (said, _) = Debug("""
+            (define closed (new System.IO.StreamWriter (new System.IO.MemoryStream)))
+            (.Dispose closed)
+            (System.Console:Write "before")
+            (System.Console:SetOut closed)
+            (System.Console:SetError closed)
+            """);
+
+        Assert.Equal("before", said);
+    }
+
+    [Fact]
+    public void What_a_program_printed_comes_before_the_error_that_ends_it()
+    {
+        var (said, _) = Debug("""
+            (System.Console:Write "Loading... ")
+            (raise-error "the file is missing")
+            """);
+
+        Assert.StartsWith("Loading... error", said);
+        Assert.Contains("the file is missing", said);
+    }
+
+    [Fact]
+    public void A_server_whose_client_stops_reading_still_exits()
+    {
+        using var server = new ServerProcess("lsp");
+
+        server.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+        server.Until(m => (int?)m["id"] == 1);
+        server.StopReading();
+        server.Send("""{"jsonrpc":"2.0","id":2,"method":"shutdown"}""");
+        server.Send("""{"jsonrpc":"2.0","method":"exit"}""");
+
+        Assert.Equal(0, server.WaitForExit());
+    }
+
+    /// <summary>
+    /// Runs a program under lispish dap to its end. Gives what was sent as output, and what reached standard error.
+    /// </summary>
+    private (string Said, string Errors) Debug(string source)
+    {
+        var program = _folder.Write("main.lsp", source);
         using var adapter = new ServerProcess("dap");
 
         adapter.Send("""{"seq":1,"type":"request","command":"initialize","arguments":{}}""");
@@ -63,33 +139,44 @@ public sealed class EditorServerTests : IDisposable
         adapter.Send("""{"seq":4,"type":"request","command":"disconnect"}""");
         adapter.Until(m => (int?)m["request_seq"] == 4);
 
-        Assert.Equal("from println\nfrom .NET\nto standard error\ntrue\nwith no line end", said.ToString().ReplaceLineEndings("\n"));
         Assert.Equal(0, adapter.ExitCode());
+        return (said.ToString().ReplaceLineEndings("\n"), string.Join('\n', adapter.Errors));
     }
 
-    /// <summary>A server started from the build of lispish beside these tests.</summary>
     private sealed class ServerProcess : IDisposable
     {
         private readonly Process _process;
         private readonly JsonRpc _rpc;
+        private readonly ConcurrentQueue<string> _errors = new();
+
+        public IEnumerable<string> Errors => _errors;
+
+        /// <summary>Stops reading what the server writes, as a client that has gone does.</summary>
+        public void StopReading() => _process.StandardOutput.Close();
+
+        public int WaitForExit()
+        {
+            Assert.True(_process.WaitForExit(TimeSpan.FromSeconds(30)), "The server did not exit");
+            return _process.ExitCode;
+        }
 
         public ServerProcess(string command)
         {
-            var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path
-                ? path
-                : "dotnet";
-            _process = Process.Start(new ProcessStartInfo(host,
-                [Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), command])
+            var start = BuiltLispish.StartInfo(command);
+            start.RedirectStandardInput = true;
+            start.RedirectStandardOutput = true;
+            start.RedirectStandardError = true;
+            _process = Process.Start(start)!;
+            _process.ErrorDataReceived += (_, line) =>
             {
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true
-            })!;
+                if (line.Data is not null) _errors.Enqueue(line.Data);
+            };
+            _process.BeginErrorReadLine();
             _rpc = new JsonRpc(_process.StandardOutput.BaseStream, _process.StandardInput.BaseStream);
         }
 
         public void Send(string message) => _rpc.Write(JsonNode.Parse(message)!);
 
-        // JsonRpc skips what is not a header, so what else was written is looked for by the test of each header.
         public JsonNode Until(Predicate<JsonNode> wanted)
         {
             while (true)
@@ -121,9 +208,12 @@ public sealed class EditorServerTests : IDisposable
 
         public int ExitCode()
         {
-            Assert.True(_process.WaitForExit(TimeSpan.FromSeconds(30)), "The server did not exit");
-            Assert.Equal(-1, _process.StandardOutput.BaseStream.ReadByte());
-            return _process.ExitCode;
+            var code = WaitForExit();
+            // The output does not end while a process that the program started still holds it.
+            var after = Task.Run(_process.StandardOutput.BaseStream.ReadByte);
+            Assert.True(after.Wait(TimeSpan.FromSeconds(10)), "Standard output was left open");
+            Assert.Equal(-1, after.Result);
+            return code;
         }
 
         public void Dispose()
