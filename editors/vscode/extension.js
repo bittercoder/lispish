@@ -7,6 +7,7 @@ const { createHub } = require("./flowHub");
 const { debugSource, httpSource } = require("./flowSources");
 const flowInlays = require("./flowInlays");
 const { resolveCommand, notFoundMessage } = require("./toolCommand");
+const { outdatedMessage } = require("./toolVersion");
 const { pathToFileURL } = require("url");
 
 let client;
@@ -22,6 +23,11 @@ async function start() {
   const command = resolveCommand(config.get("command"));
   if (command === null) {
     vscode.window.showErrorMessage(notFoundMessage("lispish.server.command"));
+    return;
+  }
+  const outdated = await outdatedMessage(command);
+  if (outdated) {
+    vscode.window.showErrorMessage(outdated);
     return;
   }
   const server = { command, args: config.get("args") };
@@ -183,10 +189,12 @@ async function onFlowMessage(state, message) {
 function registerDebugging(context) {
   context.subscriptions.push(
     vscode.debug.registerDebugAdapterDescriptorFactory("lispish", {
-      createDebugAdapterDescriptor() {
+      async createDebugAdapterDescriptor() {
         const config = vscode.workspace.getConfiguration("lispish.debug");
         const command = resolveCommand(config.get("command"));
         if (command === null) throw new Error(notFoundMessage("lispish.debug.command"));
+        const outdated = await outdatedMessage(command);
+        if (outdated) throw new Error(outdated);
         return new vscode.DebugAdapterExecutable(command, config.get("args"));
       },
     }),
