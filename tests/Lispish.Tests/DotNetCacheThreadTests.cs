@@ -109,6 +109,21 @@ public class DotNetCacheThreadTests
                 context.Unload();
             }
         });
+        CollectTheCopies();
+    }
+
+    // Until the contexts are collected, a later test finds two of each type here, and calls them ambiguous.
+    private static void CollectTheCopies()
+    {
+        var name = typeof(DotNetCacheThreadTests).Assembly.FullName;
+        bool Copies() => AppDomain.CurrentDomain.GetAssemblies().Count(a => a.FullName == name) > 1;
+        for (var i = 0; i < 50 && Copies(); i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(Copies());
     }
 
     // Classes defined at the same time, each by its own evaluator, are each their own type.
