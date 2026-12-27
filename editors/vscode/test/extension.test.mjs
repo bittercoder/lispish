@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { createRequire } from "node:module";
 import Module from "node:module";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 const require = createRequire(import.meta.url);
 const manifest = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url)));
@@ -64,3 +66,116 @@ test("activating registers the live panel's commands and inlay hints, and opens 
     Module._load = load;
   }
 });
+
+// Loads the extension afresh, over a client whose starts finish only when the test says, and a lispish that is a script.
+async function withExtension(version, body) {
+  const vscode = fakeVscode();
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "lispish-"));
+  const command = path.join(folder, "lispish");
+  const asked = path.join(folder, "asked");
+  fs.writeFileSync(command, `#!/bin/sh\necho asked >> "${asked}"\necho lispish ${version}\n`, { mode: 0o755 });
+  const errors = [];
+  let debugAdapter;
+  vscode.workspace.getConfiguration = (section) => ({ get: (key) => (key === "command" ? command : key === "args" ? [section] : undefined) });
+  vscode.window.showErrorMessage = (message) => errors.push(message);
+  vscode.debug.registerDebugAdapterDescriptorFactory = (_, factory) => ((debugAdapter = factory), { dispose() {} });
+  const clients = [];
+  class LanguageClient {
+    constructor() { this.running = false; clients.push(this); }
+    start() {
+      return new Promise((resolve, reject) => {
+        this.started = () => ((this.running = true), resolve());
+        this.failed = () => reject(new Error("connection closed"));
+      });
+    }
+    async stop() { this.running = false; }
+  }
+  const load = Module._load;
+  Module._load = function (request, ...rest) {
+    if (request === "vscode") return vscode;
+    if (request === "vscode-languageclient/node") return { LanguageClient };
+    return load.call(this, request, ...rest);
+  };
+  try {
+    delete require.cache[require.resolve("../extension.js")];
+    const ext = require("../extension.js");
+    const context = { subscriptions: [], extensionPath: folder, secrets: {}, globalState: {} };
+    const timesAsked = () => (fs.existsSync(asked) ? fs.readFileSync(asked, "utf8").trim().split("\n").length : 0);
+    await body({ ext, context, clients, errors, timesAsked, debugAdapter: () => debugAdapter, run: (id) => vscode.registered.commands.get(id)() });
+  } finally {
+    Module._load = load;
+  }
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+const unixOnly = { skip: process.platform === "win32" };
+
+test("restarting while the server is starting leaves one server", unixOnly, () =>
+  withExtension("0.5.3", async ({ ext, context, clients, run }) => {
+    const activated = ext.activate(context);
+    await tick();
+    const restarted = run("lispish.restartServer");
+    await tick();
+    assert.equal(clients.length, 1, "the second server waits for the first to have started");
+    clients[0].started();
+    await tick();
+    clients[1].started();
+    await Promise.all([activated, restarted]);
+    assert.deepEqual(clients.map((c) => c.running), [false, true]);
+    await ext.deactivate();
+  }));
+
+test("deactivating while the server is starting stops it", unixOnly, () =>
+  withExtension("0.5.3", async ({ ext, context, clients }) => {
+    const activated = ext.activate(context);
+    await tick();
+    const deactivated = ext.deactivate();
+    await tick();
+    clients[0].started();
+    await Promise.all([activated, deactivated]);
+    assert.equal(clients[0].running, false);
+  }));
+
+test("a server that starts is not asked its version first", unixOnly, () =>
+  withExtension("0.5.3", async ({ ext, context, clients, timesAsked }) => {
+    const activated = ext.activate(context);
+    await tick();
+    clients[0].started();
+    await activated;
+    assert.equal(timesAsked(), 0);
+    await ext.deactivate();
+  }));
+
+test("a server that does not start because lispish is old says to update it", unixOnly, () =>
+  withExtension("0.5.2", async ({ ext, context, clients, errors }) => {
+    const activated = ext.activate(context);
+    await tick();
+    clients[0].failed();
+    await activated;
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /lispish 0\.5\.2 is too old: run "dotnet tool update --global lispish"/);
+  }));
+
+test("the debugger asks a new enough lispish its version once", unixOnly, () =>
+  withExtension("0.5.3", async ({ ext, context, clients, timesAsked, debugAdapter }) => {
+    const activated = ext.activate(context);
+    await tick();
+    clients[0].started();
+    await activated;
+    await debugAdapter().createDebugAdapterDescriptor();
+    await debugAdapter().createDebugAdapterDescriptor();
+    assert.equal(timesAsked(), 1);
+    await ext.deactivate();
+  }));
+
+test("the debugger asks an old lispish again, as it may have been updated", unixOnly, () =>
+  withExtension("0.5.2", async ({ ext, context, clients, timesAsked, debugAdapter }) => {
+    const activated = ext.activate(context);
+    await tick();
+    clients[0].started();
+    await activated;
+    await assert.rejects(debugAdapter().createDebugAdapterDescriptor(), /too old/);
+    await assert.rejects(debugAdapter().createDebugAdapterDescriptor(), /too old/);
+    assert.equal(timesAsked(), 2);
+    await ext.deactivate();
+  }));

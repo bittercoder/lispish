@@ -17,17 +17,26 @@ const flowEvents = debugFlows.createFlowEvents();
 const lispishSessions = new Set(); // the Lispish debug sessions that are running
 let liveFlows; // the live panel's controller, once activated
 
-async function start() {
+let lastStep = Promise.resolve();
+
+// Start, restart and deactivate take turns, so that none finds a server that another is part way through starting.
+function inTurn(step) {
+  const done = lastStep.then(step);
+  lastStep = done.catch(() => {});
+  return done;
+}
+
+async function stop() {
+  const running = client;
   client = undefined;
+  await running?.stop();
+}
+
+async function start() {
   const config = vscode.workspace.getConfiguration("lispish.server");
   const command = resolveCommand(config.get("command"));
   if (command === null) {
     vscode.window.showErrorMessage(notFoundMessage("lispish.server.command"));
-    return;
-  }
-  const outdated = await outdatedMessage(command);
-  if (outdated) {
-    vscode.window.showErrorMessage(outdated);
     return;
   }
   const server = { command, args: config.get("args") };
@@ -52,17 +61,20 @@ async function start() {
     // A client that did not start cannot be stopped, so restarting makes a new one.
     client = undefined;
     vscode.window.showErrorMessage(
-      `The Lispish language server did not start: ${error.message ?? error}. Check lispish.server.command, or update the tool with "dotnet tool update --global lispish".`
+      (await outdatedMessage(command)) ??
+        `The Lispish language server did not start: ${error.message ?? error}. Check lispish.server.command, or update the tool with "dotnet tool update --global lispish".`
     );
   }
 }
 
 async function activate(context) {
   context.subscriptions.push(
-    vscode.commands.registerCommand("lispish.restartServer", async () => {
-      if (client) await client.stop();
-      await start();
-    })
+    vscode.commands.registerCommand("lispish.restartServer", () =>
+      inTurn(async () => {
+        await stop();
+        await start();
+      })
+    )
   );
   // The reference-count code lenses ask for their references to be shown in the peek view.
   context.subscriptions.push(
@@ -78,7 +90,7 @@ async function activate(context) {
   registerFlowGraph(context);
   registerDebugging(context);
   registerLiveFlows(context);
-  await start();
+  await inTurn(start);
   return {
     flows: {
       onFlowState: flowEvents.onFlowState,
@@ -187,14 +199,19 @@ async function onFlowMessage(state, message) {
 
 // The debug adapter, lispish dap, is run as a program that VS Code speaks to over standard input and output.
 function registerDebugging(context) {
+  // Only a command that passed is remembered: an old lispish may be updated while the editor is open.
+  const newEnough = new Set();
   context.subscriptions.push(
     vscode.debug.registerDebugAdapterDescriptorFactory("lispish", {
       async createDebugAdapterDescriptor() {
         const config = vscode.workspace.getConfiguration("lispish.debug");
         const command = resolveCommand(config.get("command"));
         if (command === null) throw new Error(notFoundMessage("lispish.debug.command"));
-        const outdated = await outdatedMessage(command);
-        if (outdated) throw new Error(outdated);
+        if (!newEnough.has(command)) {
+          const outdated = await outdatedMessage(command);
+          if (outdated) throw new Error(outdated);
+          newEnough.add(command);
+        }
         return new vscode.DebugAdapterExecutable(command, config.get("args"));
       },
     }),
@@ -248,7 +265,7 @@ async function showRunningFlows() {
 
 function deactivate() {
   liveFlows?.dispose();
-  return client ? client.stop() : undefined;
+  return inTurn(stop);
 }
 
 // ---- the live flow panel
