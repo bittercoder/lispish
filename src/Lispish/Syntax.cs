@@ -47,9 +47,15 @@ internal sealed class Syntax
         {
             var c = text[i];
             var start = i;
-            if (char.IsWhiteSpace(c))
+            if (readers.At(i).IsBlank(c))
             {
                 i++;
+            }
+            // The # of a Common Lisp vector is left as it was, and any other marker is no form of its own.
+            else if (c == '#' && readers.At(i).ListMarkerAt(text, i) is var (marker, isData) && marker > 0
+                     && !(isData && marker == 1))
+            {
+                i += marker;
             }
             else if (readers.At(i).PrefixLength(text, i) is var written and > 0)
             {

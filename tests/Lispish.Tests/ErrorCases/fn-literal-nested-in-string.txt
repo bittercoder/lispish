@@ -1,0 +1,7 @@
+error: Nested anonymous function
+  ┌─ fn-literal-nested-in-string.lsp:1:8
+  │
+1 │ #($ "{(#(inc %) 1)}")
+  │        ^^ this #() is inside another, so % could mean either's argument
+
+Write one of them with fn, which names its arguments, as in (fn [x] ...).

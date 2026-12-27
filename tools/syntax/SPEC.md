@@ -12,7 +12,7 @@ when 0.5.0 is merged.
 | `@x` | `(deref x)` | 3 |
 | `\a` `\(` `\space` `\newline` `\tab` `\return` `\nul` `\u03BB` `\x41` | the characters that `#\...` reads today | 3 |
 | `,` | whitespace | 10 |
-| `#(f % %2 %&)` | `(fn [p1 p2 & rest] (f p1 p2 rest))` | 10 |
+| `#(f % %2 %&)` | `(lisp/fn [% %2 & %&] (f % %2 %&))` | 10 |
 
 Unchanged: `'` `` ` `` `#'f` `{}` `#{}` `#C(re im)` `##Inf` `;` `#| |#`, numbers, keywords, `pkg:name`.
 
@@ -20,6 +20,17 @@ Unchanged: `'` `` ` `` `#'f` `{}` `#{}` `#C(re im)` `##Inf` `;` `#| |#`, numbers
   `String[][]`, `Int32[,]`, `List<Int32[]>`.
 - `~`, `@` and `\` are special only at the start of a token.
 - A generic type's commas stay part of its name (`Dictionary<String,Int32>`), before and after step 10.
+
+### `#(...)`
+
+- The parameters keep the names written. `%` and `%1` are one argument, named as first written. An argument below the
+  highest that isn't written is named `%n`. The highest is `%20`.
+- The names can't collide with a program's, as only `#()` reads a name that way. `lisp/fn` can't be redefined.
+- A `#()` in a template has its arguments renamed to fresh names each time, so code unquoted into it may use the
+  arguments of a `#()` around the call.
+- `%` is replaced everywhere inside, quoted or not, and in the braces of a `$` string.
+- Errors at read time: a `#()` inside another, any other name that starts `%`, and a literal at the head.
+- The list prints back as `#(...)`.
 
 ## Forms
 

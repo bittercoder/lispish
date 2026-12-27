@@ -26,6 +26,8 @@ public class SourceReadersTests : IClassFixture<SourceReadersTests.Registered>
         public SExprBase ReadOne(string text) => Readers.Lispish.ReadOne(text);
 
         public int? EndOfExpression(string text, int start) => Readers.Lispish.EndOfExpression(text, start);
+
+        public bool IsBlank(char c) => Readers.Lispish.IsBlank(c);
     }
 
     [Fact]
@@ -54,11 +56,11 @@ public class SourceReadersTests : IClassFixture<SourceReadersTests.Registered>
 
     [Theory]
     [InlineData("~@x", "~@")]
-    [InlineData(",@x", ",@")]
+    [InlineData(",@x", null)]
     [InlineData("~x", "~")]
-    [InlineData(",x", ",")]
+    [InlineData(",x", null)]
     [InlineData("[x]", "[")]
-    [InlineData("#(x)", null)]
+    [InlineData("#(x)", "#(")]
     [InlineData("x", null)]
     public void TheReaderSaysHowAFormWasWritten(string text, string? spelling) =>
         Assert.Equal(spelling, ((ILispReader)Readers.Lispish).Spelling(text, 0));

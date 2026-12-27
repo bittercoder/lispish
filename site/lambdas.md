@@ -14,6 +14,35 @@ are none.
 
 Parameters and scope work as they do for [named functions](functions.md).
 
+## Short functions
+
+`#(...)` is a short way to write a function that makes one call, as in Clojure. `%` is its argument.
+
+```lisp
+(map #(* % 10) [1 2 3])
+;=> (10 20 30)
+(#(list %1 %2) "tea" "cake")
+;=> ("tea" "cake")
+```
+
+`%2`, `%3` and so on are the later arguments, up to `%20`. The highest one you write is the number of arguments. `%&` is
+a list of the rest.
+
+```lisp
+(#(list % %&) 1 2 3)
+;=> (1 (2 3))
+```
+
+The whole body is one call, so `#(vector % 1)` returns a vector and `#(1 2)` is an error. Write a vector as `[1 2]`.
+You can't write a `#()` inside another. Use `fn` for one of them.
+
+A map or set written as `{...}` or `#{...}` isn't evaluated, so `%` in it stays a name. Use `hash-map` there.
+
+```lisp
+(map #(hash-map :id %) [1])
+;=> ({:id 1})
+```
+
 ## Building functions from functions
 
 `apply` calls a function with the items of a sequence as its arguments. The sequence comes last, and any arguments

@@ -1,0 +1,11 @@
+error: Nothing to call
+  ┌─ fn-literal-meant-vector.lsp:1:15
+  │
+1 │ (def primes #(2 3 5))
+  │               ^ #() calls this, and it is not a function
+
+#(f x) makes a function that calls f with x.
+
+A vector is written in square brackets:
+
+    (def primes [2 3 5])

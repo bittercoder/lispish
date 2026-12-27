@@ -47,7 +47,7 @@ public class FormatterTests
     [Theory]
     [InlineData("  (  +   1\t2  )  ", "(+ 1 2)\n")]
     [InlineData("(list 0xFF 1.50 \\( \"a  ;b\" ##NaN)", "(list 0xFF 1.50 \\( \"a  ;b\" ##NaN)\n")]
-    [InlineData("' (a ,@ b `c)", "'(a ,@b `c)\n")]
+    [InlineData("' (a ~@ b `c)", "'(a ~@b `c)\n")]
     [InlineData("(f Dictionary<string,int>)", "(f Dictionary<string,int>)\n")]
     [InlineData("", "")]
     public void TidiesSpacingAndKeepsSpelling(string source, string expected) => Formats(source, expected);
@@ -204,5 +204,18 @@ public class FormatterTests
         }
 
         Assert.True(count > 100);
+    }
+
+    [Theory]
+    [InlineData("a ; note\n,")]
+    [InlineData("[a ; note\n,]")]
+    [InlineData("(f a ; note\n ,)")]
+    public void ACommaIsNotMovedIntoALineComment(string source)
+    {
+        var formatted = Formatter.Format(source);
+
+        Assert.DoesNotContain("note,", formatted);
+        Assert.Contains(",", formatted);
+        Assert.Equal(formatted, Formatter.Format(formatted));
     }
 }

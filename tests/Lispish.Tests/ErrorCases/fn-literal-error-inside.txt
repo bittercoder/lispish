@@ -1,0 +1,17 @@
+error: Type mismatch
+  ┌─ fn-literal-error-inside.lsp:1:19
+  │
+1 │ (println (map #(+ % 1) [1 "two"]))
+  │                   ^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "two"
+
+Called from:
+
+    fn-literal-error-inside.lsp:1:1, calling println

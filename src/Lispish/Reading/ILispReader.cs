@@ -46,11 +46,26 @@ internal interface ILispReader
     /// <summary>Where the expression that starts at an index ends, or null if there is none to read there.</summary>
     int? EndOfExpression(string text, int start);
 
+    /// <summary>Whether a character only separates what is around it, as whitespace does.</summary>
+    bool IsBlank(char c);
+
+    /// <summary>How an unquote is written.</summary>
+    string Unquote => "~";
+
+    /// <summary>How an unquote-splicing is written.</summary>
+    string UnquoteSplicing => "~@";
+
     /// <summary>
-    /// How long the prefix of a form is that starts at an offset, where a token may start, as 1 for ' and 2 for ,@. It is
+    /// The marker before a list that starts at an offset, as #( or #C(: how long it is before the bracket, 0 where
+    /// there is none, and whether the list is then a value rather than a call.
+    /// </summary>
+    (int Length, bool IsData) ListMarkerAt(string text, int offset) => default;
+
+    /// <summary>
+    /// How long the prefix of a form is that starts at an offset, where a token may start, as 1 for ' and 2 for ~@. It is
     /// 0 where none is written.
     /// </summary>
-    int PrefixLength(string text, int offset) => Scanning.PrefixLength(text.AsSpan(offset), tildeAndAt: false);
+    int PrefixLength(string text, int offset) => Scanning.PrefixLength(text.AsSpan(offset), lispish: false);
 
     /// <summary>
     /// The prefix or bracket that the form at an offset was written with, where that may be one of several ways to

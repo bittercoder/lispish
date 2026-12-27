@@ -23,7 +23,7 @@ public class MacroExpandTests
     [InlineData("(macroexpand-1 '(list (inc2 1)))", "(list (inc2 1))")] // only the whole form
     [InlineData("(macroexpand 5)", "5")]
     [InlineData("(macroexpand-all '(list (inc2 1) '(inc2 2) `(inc2 ~(inc2 3))))",
-        "(list (+ 1 1) '(inc2 2) `(inc2 ,(+ 3 1)))")]
+        "(list (+ 1 1) '(inc2 2) `(inc2 ~(+ 3 1)))")]
     // names being bound are not calls
     [InlineData("(macroexpand-all '(let [inc2 (inc2 1)] inc2))", "(let [inc2 (+ 1 1)] inc2)")]
     [InlineData("(macroexpand-all '(fn [inc2 x] (inc2 x)))", "(fn [inc2 x] (inc2 x))")]

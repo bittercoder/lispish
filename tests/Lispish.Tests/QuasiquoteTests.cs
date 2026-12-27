@@ -24,8 +24,8 @@ public class QuasiquoteTests
     [InlineData("`(a ~@nil ~@() b)", "(a b)")]
     [InlineData("`(~@(map (fn [n] (* n n)) '(1 2 3)))", "(1 4 9)")]
     [InlineData("(let [x 1] `'(~x))", "'(1)")]
-    [InlineData("(let [x 1] `(a `(b ~x ~(c ~x))))", "(a `(b ,x ,(c 1)))")] // one unquote is the inner template's, two reach ours
-    [InlineData("(let [x 1] `(a `(b ~~x)))", "(a `(b ,1))")]          // likewise
+    [InlineData("(let [x 1] `(a `(b ~x ~(c ~x))))", "(a `(b ~x ~(c 1)))")] // one unquote is the inner template's, two reach ours
+    [InlineData("(let [x 1] `(a `(b ~~x)))", "(a `(b ~1))")]          // likewise
     public void FillsInTemplates(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
@@ -63,10 +63,10 @@ public class QuasiquoteTests
         Assert.Equal(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
 
     [Theory]
-    [InlineData(",x", "unquote (,) can only be used inside a quasiquote (`)")]
-    [InlineData(",@x", "unquote-splicing (,@) can only be used inside a quasiquote (`)")]
-    [InlineData("`~@(list 1)", "unquote-splicing (,@) needs a list to splice into")]
-    [InlineData("`(~@1)", "unquote-splicing (,@): expected a list or sequence, got 1")]
+    [InlineData("~x", "unquote (~) can only be used inside a quasiquote (`)")]
+    [InlineData("~@x", "unquote-splicing (~@) can only be used inside a quasiquote (`)")]
+    [InlineData("`~@(list 1)", "unquote-splicing (~@) needs a list to splice into")]
+    [InlineData("`(~@1)", "unquote-splicing (~@): expected a list or sequence, got 1")]
     public void ReportsMistakes(string source, string message) =>
         Assert.Equal(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
 }

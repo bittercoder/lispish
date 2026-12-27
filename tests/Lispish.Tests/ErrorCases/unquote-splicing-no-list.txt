@@ -1,0 +1,7 @@
+error: Nothing to splice into
+  ┌─ unquote-splicing-no-list.lsp:2:9
+  │
+2 │ (def x `~@parts)
+  │         ^^^^^^^ a list's items are put into the list around this, and there is none
+
+Write ~ to put in the value itself, or `(~@...) for a list of its items.

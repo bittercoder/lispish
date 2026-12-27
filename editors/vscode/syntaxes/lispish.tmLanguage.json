@@ -10,8 +10,9 @@
     "common-lisp": {
       "begin": "(?=^\\s*\\(require\\s+lispish\\.common-lisp(?![^\\s()\\[\\]{}\\\"';`,]))",
       "end": "(?!)",
-      "patterns": [{ "include": "#code" }]
+      "patterns": [{ "include": "#common-lisp-unquote" }, { "include": "#code" }]
     },
+    "common-lisp-unquote": { "name": "keyword.operator.quote.lispish", "match": ",@|," },
     "code": {
       "patterns": [
         { "include": "#comment" },
@@ -52,7 +53,7 @@
       "match": "(?<=\\()(?:quote|quasiquote|unquote|unquote-splicing|fn|fn-async|lambda|async-lambda|await|if|let|cond|and|or|do|try|throw|using|import|require|module|new|set!|cast|as|extend|reify|lazy-seq|raise-error)(?![^\\s()\\[\\]{}\\\"';`,])",
       "name": "keyword.control.lispish"
     },
-    "quote": { "name": "keyword.operator.quote.lispish", "match": ",@|['`,]" },
+    "quote": { "name": "keyword.operator.quote.lispish", "match": "['`]" },
     "prefix": { "name": "keyword.operator.quote.lispish", "match": "(?<![^\\s()\\[\\]{}'`,~@])(?:~@|[~@])" }
   }
 }

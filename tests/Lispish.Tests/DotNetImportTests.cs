@@ -126,7 +126,7 @@ public sealed class DotNetTemplateAliasTests : IDisposable
 public sealed class DotNetExpansionAliasTests : IDisposable
 {
     private const string Import = "(import System.Text.StringBuilder :as SB)";
-    private const string Class = "(defclass ,'Thing (property A string))";
+    private const string Class = "(defclass ~'Thing (property A string))";
     private readonly ScriptFolder _folder = new();
 
     public void Dispose() => _folder.Dispose();
@@ -162,7 +162,7 @@ public sealed class DotNetExpansionAliasTests : IDisposable
     [InlineData(Import, "(System.String:Concat (cast SB (new SB \"z\")) \"!\")")]
     [InlineData(Lower, "(new builder)")]
     [InlineData(Class, "(.A (new Thing \"a\"))")]
-    [InlineData(Class, "(.A (cast Thing (new ,'Thing \"a\")))")]
+    [InlineData(Class, "(.A (cast Thing (new ~'Thing \"a\")))")]
     [InlineData(Class, "(as Thing 1)")]
     [InlineData(Class, "(typeof Thing)")]
     [InlineData(Class, "(System.Object:ReferenceEquals (cast Thing nil) nil)")]
@@ -305,9 +305,9 @@ public sealed class DotNetExpansionAliasTests : IDisposable
     [InlineData(Number, "(.OfType<N> (list 1 2))")]
     [InlineData(Number, "(def e# System.Linq.Enumerable:Empty<N>) (e#)")]
     [InlineData("(import System.Linq)", "(.First (System.Linq.Enumerable:Range 0 3))")]
-    [InlineData("(definterface ,'IG (Get [this] int))", "(defclass C# (:implements IG (method Get [this] int 1)))")]
-    [InlineData("(defrecord ,'rec [a])", "(defgeneric ,'g [,'x]) (defmethod ,'g [(,'x rec)] 1) (,'g (,'rec 1))")]
-    [InlineData("(defrecord ,'rec [a])", "(match (,'rec 1) (rec a#) a#)")]
+    [InlineData("(definterface ~'IG (Get [this] int))", "(defclass C# (:implements IG (method Get [this] int 1)))")]
+    [InlineData("(defrecord ~'rec [a])", "(defgeneric ~'g [~'x]) (defmethod ~'g [(~'x rec)] 1) (~'g (~'rec 1))")]
+    [InlineData("(defrecord ~'rec [a])", "(match (~'rec 1) (rec a#) a#)")]
     public void EveryPlaceThatNamesATypeFindsOneTheExpansionDefines(string defines, string uses) =>
         ATypeTheExpansionDefinesCanBeMade(defines, uses);
 

@@ -17,16 +17,17 @@ cover [data](clojure-data.md), [abstractions](clojure-abstractions.md) and [.NET
 
 Forms have Clojure's shapes, with parameters and bindings in square brackets. A vector is written `[1 2 3]`.
 
-There's no `#(...)` shorthand for an anonymous function. Write `fn`.
+`#(...)` is a [short function](lambdas.md#short-functions), with `%`, `%2` and `%&` as in Clojure. A map or set literal
+isn't evaluated, so `%` in one stays a name.
 
 ```compare clojure
 [1 2 3]
 ---
 [1 2 3]
 ===
-#(* % 2)
+(map #(* % 2) [1 2])
 ---
-(fn [x] (* x 2))
+(map #(* % 2) [1 2])
 ```
 
 ## Definitions
@@ -80,7 +81,7 @@ where Clojure returns `nil`.
 
 ## Reader syntax
 
-A backquote template takes Clojure's `~x` and `~@xs`. A comma isn't whitespace: it unquotes, like `~`.
+A backquote template takes Clojure's `~x` and `~@xs`, and a comma is whitespace.
 
 ```compare clojure
 `(+ 1 ~n ~@more)
@@ -91,7 +92,7 @@ A backquote template takes Clojure's `~x` and `~@xs`. A comma isn't whitespace: 
 `x#` makes a fresh name, as in Clojure. A template doesn't qualify symbols with a namespace, but a plain name in it
 still means what it meant where the macro was written. See [Templates](templates.md#names-in-templates).
 
-`[1 2]`, `\a` and `@a` read as they do in Clojure.
+`[1 2]`, `\a`, `@a` and `#(...)` read as they do in Clojure.
 
 `nil` and `false` are the only false values, and `nil` isn't the empty list, as in Clojure. `nil` is .NET's `null`. See
 [True, false, nil and equality](truth.md).

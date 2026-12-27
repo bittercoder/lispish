@@ -39,7 +39,7 @@ public static class Highlighter
         {
             var c = text[i];
             var start = i;
-            if (char.IsWhiteSpace(c))
+            if (readers.At(i).IsBlank(c))
             {
                 i++;
             }
@@ -55,10 +55,11 @@ public static class Highlighter
             }
             else if (c == '(')
             {
-                var literal = i > 0 && (text[i - 1] == '#' || i > 1 && text[i - 2] == '#' && text[i - 1] is 'C' or 'c'); // #(..) and #C(..)
+                var (marker, literal) = MarkerBefore(text, i, readers);
                 styles[i] = Bracket(depth++);
                 untilNames = 0;
-                atHead = !namesNext && !literal && (i == 0 || text[i - 1] is not ('\'' or '`')); // quoted data is not a call
+                var before = i - marker - 1;
+                atHead = !namesNext && !literal && (before < 0 || text[before] is not ('\'' or '`')); // quoted data is not a call
                 namesNext = false;
                 i++;
             }
@@ -97,6 +98,8 @@ public static class Highlighter
                 // The character itself may be a bracket or quote.
                 if (character) i = Math.Min(i + prefix + 1, text.Length);
                 while (i < text.Length && !EndsName(text, i)) i++;
+                // A comma is a delimiter that is not whitespace everywhere, so is stepped over where nothing else was.
+                if (i == start) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (text.AsSpan(start, i - start) is "nil" or "true" or "false")
                     Array.Fill(styles, Style.Constant, start, i - start);
@@ -195,5 +198,15 @@ public static class Highlighter
         while (open >= 0 && text[open] == ',') open--;
         return open > 0 && text[open] == '[' && (!IsDelimiter(text[open - 1]) || text[open - 1] == ']')
             && Parser.ArraySuffix(text.AsSpan(open)) > i - open;
+    }
+
+    // The marker, such as the # of #(, of the list whose bracket is at an offset.
+    internal static (int Length, bool IsData) MarkerBefore(string text, int bracket, SourceReaders readers)
+    {
+        for (var length = 1; length <= 2; length++)
+            if (bracket >= length && readers.At(bracket).ListMarkerAt(text, bracket - length) is var marker
+                && marker.Length == length)
+                return marker;
+        return default;
     }
 }

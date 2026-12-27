@@ -1,2 +1,2 @@
 (def parts (list 2 3))
-`(sum ~(list 1 ,@parts))
+`(sum ~(list 1 ~@parts))

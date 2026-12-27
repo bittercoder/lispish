@@ -99,9 +99,12 @@ internal static class Blamed
                 break;
             case List { Count: 2, First: Symbol { Package: null } head } quoted
                 when List.QuotePrefix(head.Name) is { } prefix
-                     && !(prefix == "," && quoted[1] is Symbol { Name: ['@', ..] }):
+                     && !(prefix == "~" && quoted[1] is Symbol { Name: ['@', ..] }):
                 text.Append(prefix);
                 Write(text, quoted[1], nesting + 1);
+                break;
+            case List list when ReaderFunction.Written(list) is { } function:
+                text.Append(function);
                 break;
             case List or ConsSequence or LazySeq:
                 WriteItems(text, (ISequence)value, nesting);

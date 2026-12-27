@@ -9,9 +9,7 @@ public sealed partial class Evaluator
     private const int MaxCorrection = 80; // characters of a corrected form that is worth showing
 
     // A value that is written as itself.
-    private static bool IsValue(SExprBase code) => code
-        is IntValue or BigIntValue or ByteValue or RatioValue or DecimalValue or FloatValue or DoubleValue
-        or StringValue or CharacterValue or BooleanValue or NilValue;
+    private static bool IsValue(SExprBase code) => ReaderFunction.IsLiteral(code);
 
     // (5), which was most likely meant as 5.
     private static SExprBase Unwrapped(SExprBase code) =>
@@ -26,7 +24,7 @@ public sealed partial class Evaluator
         if (FixEdits.Rewrite(at, written, corrected, title, confidence) is { } fix)
             return diagnostic with { Hint = intro, Fixes = [fix] };
 
-        var code = corrected.ToSyntax();
+        var code = FixEdits.Write(corrected, SourceReading.ReaderOf(at));
         if (code.Length > MaxClauses) return diagnostic;
         return diagnostic with { Hint = $"{intro}\n\n    {code}" };
     }

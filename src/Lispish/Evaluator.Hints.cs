@@ -172,7 +172,10 @@ public sealed partial class Evaluator
                 []);
 
         if (name.StartsWith('~') && name.Length > 1)
-            return ("Lispish unquotes with , and ,@ inside a ` template, not with ~.", []);
+            return ("Common Lisp code unquotes with , and ,@ inside a ` template, not with ~.", []);
+
+        if (name.StartsWith('%') && ReaderFunction.ArgumentNumber(name) is not null)
+            return ($"{name} is an argument of #(...), and means nothing outside one.", []);
 
         if (WebHint(name, at) is { } web) return (web, []);
 

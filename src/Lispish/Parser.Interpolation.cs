@@ -108,6 +108,25 @@ public static partial class Parser
         };
     }
 
+    /// <summary>The template of a call of <c>$</c>, which is the last thing given to it, or null for other code.</summary>
+    internal static StringValue? TemplateOfString(SExprBase code) =>
+        code is List { Count: >= 2, First: Symbol { Package: null } head } call && Evaluator.Unprefixed(head.Name) == "$"
+            ? call.Last() as StringValue
+            : null;
+
+    /// <summary>What a template has in its braces, or nothing if running the $ would refuse it.</summary>
+    internal static List<SExprBase> ExpressionsIn(StringValue template)
+    {
+        try
+        {
+            return ParseInterpolation(template.Value).Expressions;
+        }
+        catch (FormatException)
+        {
+            return [];
+        }
+    }
+
     // Reads the one expression that starts at the given index, and leaves the index after it.
     private static SExprBase ReadAt(string text, ref int at, ILispReader written)
     {

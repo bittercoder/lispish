@@ -1,0 +1,7 @@
+error: Nested anonymous function
+  ┌─ fn-literal-nested.lsp:1:12
+  │
+1 │ (map #(map #(+ % 1) %) [[1 2]])
+  │            ^^ this #() is inside another, so % could mean either's argument
+
+Write one of them with fn, which names its arguments, as in (fn [x] ...).

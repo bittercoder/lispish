@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ fn-literal-used-as-vector.lsp:4:8
+  │
+4 │ (first names)
+  │        ^^^^^ this is a Function
+
+The first function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    #<function names>
+
+#(...) is a function. A vector is written in square brackets, as in [1 2 3].

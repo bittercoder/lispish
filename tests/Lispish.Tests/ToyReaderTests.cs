@@ -22,6 +22,8 @@ public class ToyReaderTests : IClassFixture<ToyReaderTests.Registered>, IDisposa
     {
         public ReaderCapabilities Capabilities => ReaderCapabilities.None;
 
+        public bool IsBlank(char c) => char.IsWhiteSpace(c);
+
         public SExprBase? Read(string text, ref TextPoint at, int file, int entry)
         {
             var (start, line, column) = at;

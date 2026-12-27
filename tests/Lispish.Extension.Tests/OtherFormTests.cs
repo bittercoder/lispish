@@ -64,7 +64,7 @@ public class OtherFormTests
     [Fact]
     public void AValueIsExpandedWhereTheNamesAreNotYetBound() => Assert.Equal(
         "(with-all [m 1 y (list 2)] (m y))",
-        Run("(defmacro m [x] `(list ,x))\n(macroexpand-all '(with-all [m 1 y (m 2)] (m y)))"));
+        Run("(defmacro m [x] `(list ~x))\n(macroexpand-all '(with-all [m 1 y (m 2)] (m y)))"));
 
     [Fact]
     public void TheValuesOfTuplesAreAwaited() => Assert.Equal("3", Run(

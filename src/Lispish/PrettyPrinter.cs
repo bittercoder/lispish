@@ -17,7 +17,7 @@ internal static class PrettyPrinter
     private static void Write(StringBuilder text, SExprBase code, int indent, FormRegistry forms)
     {
         var flat = code.ToSyntax();
-        if (code is not List { Count: > 1 } list || list.First is not Symbol head)
+        if (code is not List { Count: > 1 } list || list.First is not Symbol head || ReaderFunction.Written(list) is not null)
         {
             text.Append(flat);
             return;

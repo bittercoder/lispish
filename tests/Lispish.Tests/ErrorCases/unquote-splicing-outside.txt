@@ -1,9 +1,9 @@
 error: Nothing to splice into
   ┌─ unquote-splicing-outside.lsp:2:9
   │
-2 │ (list 1 ,@parts)
+2 │ (list 1 ~@parts)
   │         ^^^^^^^ this is in code that is run, not in a ` template
 
-unquote-splicing (,@) can only be used inside a quasiquote (`).
+unquote-splicing (~@) can only be used inside a quasiquote (`).
 
-Write ` before the list that it splices into, as in `(1 ,@parts).
+Write ` before the list that it splices into, as in `(1 ~@parts).

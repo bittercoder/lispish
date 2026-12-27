@@ -28,6 +28,12 @@ internal static class SourceReading
     /// <summary>The reader in force at an offset in a source.</summary>
     public static ILispReader At(SourceText source, int offset) => SourceReaders.Of(source).At(offset);
 
+    /// <summary>The reader for code at a position, whether or not its source is to be had.</summary>
+    public static ILispReader ReaderOf(SourcePosition at) =>
+        SourceStore.TextFrom(at) is var (source, offset) ? At(source, offset)
+        : at.KeepsOldForms ? Readers.CommonLisp
+        : Readers.Lispish;
+
     /// <summary>Whether a fix may write s-expressions at an offset in a source.</summary>
     public static bool TakesFixes(SourceText source, int offset) =>
         At(source, offset).Capabilities.HasFlag(ReaderCapabilities.SourceFixes);

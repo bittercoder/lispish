@@ -113,6 +113,20 @@ Test for an empty list with `empty?`. Case is kept, so `Foo` and `foo` are diffe
 
 `car` and `cdr` work, and `first` and `rest` are the usual names. There are no dotted pairs without the module.
 
+### Commas and `#(...)`
+
+A comma is whitespace, and `#(...)` is a [short function](lambdas.md#short-functions). A template unquotes with `~` and
+`~@`, and a vector is written `[1 2 3]`. Files that require `lispish.common-lisp` keep `,`, `,@` and `#(...)` as in
+Common Lisp.
+
+```compare commonlisp
+`(a ,x ,@more)
+#(1 2 3)
+---
+`(a ~x ~@more)
+[1 2 3]
+```
+
 ## Errors and cleanup
 
 Errors are .NET exceptions, caught with [`try`](exceptions.md).

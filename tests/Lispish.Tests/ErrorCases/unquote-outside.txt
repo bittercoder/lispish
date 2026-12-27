@@ -1,11 +1,11 @@
 error: Nothing to unquote
   ┌─ unquote-outside.lsp:1:8
   │
-1 │ (def x ,y)
+1 │ (def x ~y)
   │        ^^ this is in code that is run, not in a ` template
 
-A , marks a part of a ` template that is to be evaluated.
+A ~ marks a part of a ` template that is to be evaluated.
 
-Leave out the , to use the value. To build code, write ` before the template, as in `(println ,x).
+Leave out the ~ to use the value. To build code, write ` before the template, as in `(println ~x).
 
     (def x y)

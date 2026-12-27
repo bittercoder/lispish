@@ -153,8 +153,8 @@ internal sealed partial class Server
         return Plain(text, body.Children, names, rest) ? new MacroTemplate(text, names, rest, body) : null;
     }
 
-    // The sort of unquote that an atom of a template is: ,x is written with a comma before it and ,@x with ,@, which the
-    // brackets-only syntax reads as one atom that starts with @.
+    // The sort of unquote that an atom of a template is: ~x is written with ~ before it and ~@x with ~@, which the
+    // brackets-only syntax reads as one atom that starts with @. Common Lisp code writes commas for them.
     private enum Unquote { None, Value, Splice }
 
     private static Unquote UnquoteOf(string text, Node node)
@@ -184,11 +184,15 @@ internal sealed partial class Server
 
             if (node.Kind == NodeKind.Atom && Word(text, node) is var atom && (atom.StartsWith('@') || atom.StartsWith('#') && !atom.StartsWith("#\\")))
                 return false;
-            if (node.IsContainer && !Plain(text, node.Children, names, rest)) return false;
+            if (node.IsContainer && (AfterHash(text, node) || !Plain(text, node.Children, names, rest))) return false;
         }
 
         return true;
     }
+
+    // Whether a list is one such as #(...), whose # is not part of the node.
+    private static bool AfterHash(string text, Node node) =>
+        node.Kind == NodeKind.List && Highlighter.MarkerBefore(text, node.Start, SourceReaders.Of(text)).Length > 0;
 
     // Whether the call gives the macro the arguments it takes, each written plainly.
     private static bool Fits(string text, Node call, MacroTemplate template)

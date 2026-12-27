@@ -1,0 +1,7 @@
+error: Name written in a template (in expansion of m)
+  ┌─ macro-binds-template-name.lsp:2:1
+  │
+2 │ (m)
+  │ ^^^ this binds x, a name the template wrote
+
+Write x# for a fresh name, or ~'x to bind x itself.

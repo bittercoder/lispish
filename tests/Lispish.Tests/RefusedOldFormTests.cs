@@ -149,8 +149,6 @@ public class RefusedOldFormTests
         Assert.Equal(result, Eval(CommonLisp + source));
 
     [Theory]
-    [InlineData("(def v #(1 (2)))", "(def v [1 (2)])", "Old vector")]
-    [InlineData("(def v #())", "(def v [])", "Old vector")]
     [InlineData("(def c #\\a)", "(def c \\a)", "Old character")]
     [InlineData("(def c #\\space)", "(def c \\space)", "Old character")]
     [InlineData("(def c #\\()", "(def c \\()", "Old character")]
@@ -167,7 +165,6 @@ public class RefusedOldFormTests
     public void OldLiteralsReadAsCommonLisp() => Assert.Equal("[1 \\a]", Eval(CommonLisp + "#(1 #\\a)"));
 
     [Theory]
-    [InlineData("($ \"{#(1 2)}\")")]
     [InlineData("($ \"{#\\\\a}\")")]
     public void OldLiteralsInAStringSayWhatToWrite(string source) =>
         Assert.Contains("is written", Fails(source).Message);

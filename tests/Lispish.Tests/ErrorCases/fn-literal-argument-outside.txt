@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ fn-literal-argument-outside.lsp:2:10
+  │
+2 │ (println %)
+  │          ^ nothing is named %
+
+% is an argument of #(...), and means nothing outside one.

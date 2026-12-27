@@ -1,0 +1,7 @@
+error: Unknown argument
+  ┌─ fn-literal-bad-argument.lsp:1:10
+  │
+1 │ (map #(+ %x 1) [1 2])
+  │          ^^ #() has no argument called %x
+
+Write % or %1 for the first argument, %2 for the second, and %& for the rest of them.

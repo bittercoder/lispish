@@ -14,6 +14,8 @@
 - The formatter, Parinfer, completion, signature help, highlighting, the language server and the VS Code grammar
   understand the new syntax. The language server indents new lines and formats on a closing bracket in vectors and maps
   too.
+- `#(f % %2 %&)` is a function, as in Clojure: it's short for `(fn [a b & more] (f a b more))`. `%` and `%1` are the
+  first argument. See [Short functions](https://bittercoder.github.io/lispish/lambdas.html#short-functions).
 
 ### Changed
 
@@ -22,11 +24,15 @@
   for `async-lambda`.
 - **Breaking:** names are bound in a vector, as in `(let [x 1] x)` and `(defn add [a b] (+ a b))`. A list there is an
   error, and so is a `(name value)` pair in a list of its own.
-- **Breaking:** `#(1 2)` is written `[1 2]`, and `#\a` is written `\a`.
+- **Breaking:** a comma is whitespace, as in Clojure. `~` and `~@` unquote, so a template written with `,x` now holds
+  the name `x` and no error is raised. Change them before upgrading. Generic type names such as
+  `Dictionary<String,Int32>` keep their commas.
+- **Breaking:** `#(1 2)` is no longer a vector: it's a function. Write `[1 2]`. `#\a` is written `\a`.
 - Files that require `lispish.common-lisp` keep all of the old ways. A list of names that's built with `list` or `cons`
   is still taken. An old name that's quoted in the code, as in `(list 'define 'x 1)`, is refused.
 - A native form of an extension shows the groups that bind names with `[ ]`, and takes a vector there. An extension
   built for an earlier version still loads.
+- Unquoted forms print as `~x` and `~@x`.
 - Vectors print as `[1 2 3]` and characters as `\a`, everywhere a value is shown, including in Common Lisp files.
 - Errors, hints, signatures, the library's definitions and what `macroexpand` shows of it are written with the new
   forms. A macro whose shape is written with vectors says that an argument is not a vector, rather than not a list.

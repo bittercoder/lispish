@@ -4,4 +4,4 @@ error: Nothing to splice
 1 │ `(a ~@5)
   │     ^^^ this is an Integer, not a list
 
-To put in one value, write , rather than ,@.
+To put in one value, write ~ rather than ~@.

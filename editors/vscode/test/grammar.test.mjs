@@ -57,7 +57,12 @@ test("characters may be written with a backslash, even of a bracket or quote", (
 });
 
 test("~ ~@ and @ are prefixes at the start of a token only", () => {
-  assert.deepEqual(of("`(a ~b ~@c @d e~f g@h ,@i)", "keyword.operator"), ["`", "~", "~@", "@", ",@"]);
+  assert.deepEqual(of("`(a ~b ~@c @d e~f g@h)", "keyword.operator"), ["`", "~", "~@", "@"]);
+});
+
+test("a comma is whitespace, so is not an operator", () => {
+  assert.deepEqual(of("[a, b,] {:a 1, :b ~c} #(f %, %2)", "keyword.operator"), ["~"]);
+  assert.deepEqual(of("{:a 1, :b true}", "constant.other.keyword"), [":a", ":b"]);
 });
 
 test("after requiring lispish.common-lisp, ~ and @ are part of names", () => {

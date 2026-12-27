@@ -1,6 +1,7 @@
 namespace Lispish.Rewrite.Tests;
 
-// Finds [ ] vectors, the ~ ~@ and @ prefixes and \a characters, which the rewrite tool's reader does not know.
+// Finds [ ] vectors, the ~ ~@ and @ prefixes, \a characters and #() functions, which the rewrite tool's reader does
+// not know.
 internal static class NewerSyntax
 {
     public static bool IsIn(string text)
@@ -16,6 +17,8 @@ internal static class NewerSyntax
                 atStart = true;
             }
             else if (c == '#' && next == '|') (i, atStart) = (Scanning.EndOfBlockComment(text, i) - 1, true);
+            // In Common Lisp code #() is a vector, which the reader does know.
+            else if (c == '#' && next == '(' && !text.Contains("lispish.common-lisp", StringComparison.Ordinal)) return true;
             else if (c == '"')
             {
                 for (i++; i < text.Length && text[i] != '"'; i++)
