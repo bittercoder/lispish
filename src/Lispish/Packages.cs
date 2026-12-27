@@ -30,6 +30,8 @@ internal static class Packages
     // Lispish has its own copy of this assembly, so a package's is never loaded.
     private const string Abstractions = "lispish.abstractions";
 
+    public static bool IsAbstractions(string id) => id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase);
+
     private static readonly Lock Loading = new();
     // What has been asked for, as it was written, such as 1.*.
     private static readonly Dictionary<string, string> References = new(StringComparer.OrdinalIgnoreCase);
@@ -206,7 +208,7 @@ internal static class Packages
     private static IEnumerable<PackageLibrary> LibrariesIn(
         string main, Resolved[] resolved, Func<string, PackageLibrary?> read) =>
         resolved
-            .Where(p => !p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsAbstractions(p.Id))
             .Select(p => read(p.Id) is { } had && had.Version == p.Version
                 ? had
                 : PackageLibrary.Read(p.Id, p.Version, p.DependsOn,
@@ -526,7 +528,7 @@ internal static class Packages
         var resolved = PackagesIn(Path.ChangeExtension(main, ".deps.json"));
         RefuseLaterAbstractions(resolved);
         var loading = resolved
-            .Where(p => p.HasAssets && !p.Id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase))
+            .Where(p => p.HasAssets && !IsAbstractions(p.Id))
             .ToArray();
         foreach (var (id, version, _, _, _) in loading)
         {

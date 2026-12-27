@@ -11,8 +11,6 @@ namespace Lispish;
 /// </summary>
 internal sealed partial class Library
 {
-    private const string Abstractions = "lispish.abstractions";
-
     private Library(string csproj) => Csproj = csproj;
 
     public string Csproj { get; }
@@ -83,7 +81,7 @@ internal sealed partial class Library
             || LibraryCheck.Elements(project, "PackageReference").Any(AddsNames)));
 
     private static bool AddsNames(XElement reference) =>
-        Abstractions.Equals((string?)reference.Attribute("Include"), StringComparison.OrdinalIgnoreCase)
+        Packages.IsAbstractions((string?)reference.Attribute("Include") ?? "")
         || !"all".Equals(((string?)reference.Attribute("PrivateAssets")
                           ?? reference.Elements().FirstOrDefault(x => x.Name.LocalName == "PrivateAssets")?.Value)?.Trim(),
             StringComparison.OrdinalIgnoreCase);
@@ -204,12 +202,10 @@ internal sealed partial class Library
         var all = Dependencies(metadata, chosen.Key);
         // The host has lispish.abstractions loaded, so it is not restored, only held to the version that is running.
         Packages.RefuseLaterAbstractions(
-            all.FirstOrDefault(d => IsAbstractions(d.Id)).Version, $"{id} {version}", id);
-        var dependencies = all.Where(d => !IsAbstractions(d.Id)).ToArray();
+            all.FirstOrDefault(d => Packages.IsAbstractions(d.Id)).Version, $"{id} {version}", id);
+        var dependencies = all.Where(d => !Packages.IsAbstractions(d.Id)).ToArray();
         var library = PackageLibrary.Read(id, version, [.. dependencies.Select(d => d.Id)], assemblies);
         return (library, assemblies, dependencies);
-
-        static bool IsAbstractions(string id) => id.Equals(Abstractions, StringComparison.OrdinalIgnoreCase);
     }
 
     // How well a folder of a package suits the .NET that is running, or null if it does not.

@@ -148,24 +148,24 @@ internal sealed record PackageLibrary(
         $"rename {ResourceFolder}{file} to {ResourceFolder}{instead}"
         + (IsDotted(file, instead) ? "" : $", and its module to {ModuleNames.OfFile(instead)}");
 
-    /// <summary>The extensions that one assembly names, read from its metadata.</summary>
+    // Of an assembly whose .lsp files are not wanted, such as a library's own, which are read from its folder.
     public static IReadOnlyList<PackageExtension> ExtensionsOf(string assembly)
     {
         var extensions = new List<PackageExtension>();
         string? requires = null;
-        ReadAssembly(assembly, new SortedDictionary<string, string>(StringComparer.Ordinal), extensions, ref requires);
+        ReadAssembly(assembly, files: null, extensions, ref requires);
         return extensions;
     }
 
     private static void ReadAssembly(
-        string path, SortedDictionary<string, string> files, List<PackageExtension> extensions, ref string? requires)
+        string path, SortedDictionary<string, string>? files, List<PackageExtension> extensions, ref string? requires)
     {
         using var image = new PEReader(File.OpenRead(path));
         if (!image.HasMetadata) return;
         var metadata = image.GetMetadataReader();
         if (!metadata.IsAssembly) return;
 
-        foreach (var handle in metadata.ManifestResources)
+        foreach (var handle in files is null ? default : metadata.ManifestResources)
         {
             var resource = metadata.GetManifestResource(handle);
             if (!resource.Implementation.IsNil) continue;
@@ -178,7 +178,7 @@ internal sealed record PackageLibrary(
                 image.PEHeaders.CorHeader!.ResourcesDirectory.RelativeVirtualAddress + (int)resource.Offset).GetReader();
             var bytes = data.ReadBytes(data.ReadInt32());
             using var text = new StreamReader(new MemoryStream(bytes), Encoding.UTF8);
-            files[name[ResourceFolder.Length..]] = text.ReadToEnd();
+            files![name[ResourceFolder.Length..]] = text.ReadToEnd();
         }
 
         var own = metadata.GetString(metadata.GetAssemblyDefinition().Name);
