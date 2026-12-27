@@ -82,6 +82,28 @@ public class MacroShapeTests
             Fails(macro + "(with-all [a 1 b] a)").Message);
     }
 
+    private const string InOrder =
+        """
+        (defmacro in-order [bindings & body]
+          (declare (shape (:in-turn name value) & body))
+          (cons 'let (cons bindings body)))
+
+        """;
+
+    [Fact]
+    public void Names_bound_in_turn_may_be_patterns()
+    {
+        Assert.Equal("6", Run(InOrder + "(in-order [a 1 [b c] [2 (+ a 2)]] (+ a b c))"));
+        Assert.Equal("nil", Run(InOrder + "(in-order [])"));
+    }
+
+    [Theory]
+    [InlineData("(in-order [a] a)", "in-order: value is missing from the last of [name value...]")]
+    [InlineData("(in-order 5 1)", "in-order: [name value...] is a vector, not 5")]
+    [InlineData("(in-order [5 1] 1)", "in-order: expected a name to bind, got 5")]
+    public void Names_bound_in_turn_that_are_written_wrongly_are_refused(string call, string message) =>
+        Assert.StartsWith(message, Fails(InOrder + call).Message);
+
     [Fact]
     public void A_macro_without_a_declaration_is_as_before() =>
         Assert.Equal("(1 2)", Run("(defmacro m [& xs] `(list ~@xs)) (m 1 2)"));

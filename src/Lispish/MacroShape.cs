@@ -11,16 +11,18 @@ internal static class MacroShape
 
     private const string PartWays =
         "A part is a name, a :keyword or 'word written as it is, a vector of parts, or one of (:name x), (:binding x), (:names x), "
-        + "(:define x), (:outside x), (:data x), (:type x), (:clause word part...) and (:each part...).";
+        + "(:define x), (:outside x), (:data x), (:type x), (:clause word part...), (:each part...) and (:in-turn name value).";
 
     private static readonly string[] Directives =
-        [":name", ":binding", ":names", ":define", ":outside", ":data", ":type", ":clause", ":each", ":example"];
+        [":name", ":binding", ":names", ":define", ":outside", ":data", ":type", ":clause", ":each", ":in-turn", ":example"];
 
     private static readonly Dictionary<string, DefinitionKind> Kinds = new(StringComparer.Ordinal)
     {
         ["value"] = DefinitionKind.Value, ["function"] = DefinitionKind.Function, ["macro"] = DefinitionKind.Macro,
         ["record"] = DefinitionKind.Record, ["class"] = DefinitionKind.Class,
     };
+
+    private static readonly string[] Modifiers = [":when", ":let", ":while"];
 
     private static readonly ConditionalWeakTable<List, Lazy<Evaluator.SpecialForm>> OfLibraries = [];
 
@@ -246,6 +248,9 @@ internal static class MacroShape
                         "Write (:clause word part...), as in (:clause else & body).");
                 return FormPart.Clause(word.Name, [.. Parts(list.Skip(2), declaration)]);
 
+            case "in-turn":
+                return InTurn(list, declaration);
+
             case "each":
                 var each = Parts(list.Rest, declaration);
                 if (each.Count == 0 || !each.All(p => p is { Positional: true, Optional: false, Repeats: false }))
@@ -276,6 +281,51 @@ internal static class MacroShape
                     "this is not a kind of part", Suggest.DidYouMean(meant) ?? PartWays,
                     FixEdits.Renames(list.First.Position, written, meant));
         }
+    }
+
+    // (:in-turn name value modifier...): a vector of names and values as in let, among which a modifier and what goes
+    // with it may be written.
+    private static FormPart InTurn(List list, List declaration)
+    {
+        var items = list.ToArray();
+        if (items.Length < 3 || items[1] is not Symbol { Package: null, Name: not ['&', ..] } name
+            || items[2] is not Symbol { Package: null, Name: not ['&', ..] } value || name.Name == value.Name)
+            throw Wrong(declaration, list, "Wrong part", ":in-turn takes a name for each name and one for each value",
+                "this does not give two names",
+                "Write (:in-turn name value), with any of :when, :let and :while after them.");
+
+        var pair = Pair(name.Name, value.Name);
+        var modifiers = new System.Collections.Generic.List<FormPart>();
+        foreach (var item in items.Skip(3))
+        {
+            var written = item is KeywordValue keyword ? ":" + keyword.Name : null;
+            if (written is null || !Modifiers.Contains(written))
+            {
+                var meant = written is null ? [] : Suggest.Similar(written, Modifiers);
+                throw Wrong(declaration, item, "Unknown modifier", $"{item.ToSyntax()} is not a modifier",
+                    "this is not a modifier",
+                    Suggest.DidYouMean(meant) ?? "The modifiers are :when, :let and :while.",
+                    FixEdits.Renames(item.Position, written ?? "", meant));
+            }
+
+            if (modifiers.Any(m => m.Name == written))
+                throw Wrong(declaration, item, "Name used twice", $"{written} is listed twice",
+                    $"{written} is already listed", $"Write {written} once. A call may give it any number of times.");
+            modifiers.Add(written == ":let"
+                ? Named(Bindings(Pair(name.Name, value.Name))) with { Name = written, Placement = PartPlacement.Option, Optional = true }
+                : FormPart.Option(written, PartRole.Code) with { Shown = written == ":when" ? "test" : "while-test" });
+        }
+
+        var group = Bindings([.. pair, .. modifiers]);
+        return Named(modifiers.Count == 0 ? group : group with { Special = PartSpecial.Modified });
+
+        static FormPart Bindings(params FormPart[] parts) => FormPart.Tuples("list", parts) with { PassesOnBinds = true };
+
+        static FormPart[] Pair(string name, string value) =>
+        [
+            new FormPart(name) { Role = PartRole.Binds, Special = PartSpecial.Pattern, BoundAfterNext = true },
+            new FormPart(value)
+        ];
     }
 
     private static FormPart Kind(FormPart part, string kind) => kind switch

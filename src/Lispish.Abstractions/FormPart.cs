@@ -77,7 +77,10 @@ internal enum PartSpecial
     Literal,
 
     /// A string that may be left out though parts that must be written follow it, as the doc of defn.
-    Docstring
+    Docstring,
+
+    /// Names and values bound in turn, with modifiers among them, as in the bindings of for.
+    Modified
 }
 
 // How a part is found among what is written.
