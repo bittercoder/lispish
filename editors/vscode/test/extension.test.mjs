@@ -136,46 +136,50 @@ test("deactivating while the server is starting stops it", unixOnly, () =>
     assert.equal(clients[0].running, false);
   }));
 
-test("a server that starts is not asked its version first", unixOnly, () =>
-  withExtension("0.5.3", async ({ ext, context, clients, timesAsked }) => {
+test("a new enough lispish is asked its version once, however often the server is restarted", unixOnly, () =>
+  withExtension("0.5.3", async ({ ext, context, clients, run, timesAsked, debugAdapter }) => {
     const activated = ext.activate(context);
     await tick();
     clients[0].started();
     await activated;
-    assert.equal(timesAsked(), 0);
-    await ext.deactivate();
-  }));
-
-test("a server that does not start because lispish is old says to update it", unixOnly, () =>
-  withExtension("0.5.2", async ({ ext, context, clients, errors }) => {
-    const activated = ext.activate(context);
+    const restarted = run("lispish.restartServer");
     await tick();
-    clients[0].failed();
-    await activated;
-    assert.equal(errors.length, 1);
-    assert.match(errors[0], /lispish 0\.5\.2 is too old: run "dotnet tool update --global lispish"/);
-  }));
-
-test("the debugger asks a new enough lispish its version once", unixOnly, () =>
-  withExtension("0.5.3", async ({ ext, context, clients, timesAsked, debugAdapter }) => {
-    const activated = ext.activate(context);
-    await tick();
-    clients[0].started();
-    await activated;
-    await debugAdapter().createDebugAdapterDescriptor();
+    clients[1].started();
+    await restarted;
     await debugAdapter().createDebugAdapterDescriptor();
     assert.equal(timesAsked(), 1);
     await ext.deactivate();
   }));
 
-test("the debugger asks an old lispish again, as it may have been updated", unixOnly, () =>
-  withExtension("0.5.2", async ({ ext, context, clients, timesAsked, debugAdapter }) => {
+// The client library answers a server that exits with several errors of its own, which would bury this one.
+test("an old lispish is not started, and the message says to update it", unixOnly, () =>
+  withExtension("0.5.2", async ({ ext, context, clients, errors }) => {
+    await ext.activate(context);
+    assert.equal(clients.length, 0);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /lispish 0\.5\.2 is too old: run "dotnet tool update --global lispish"/);
+  }));
+
+test("a server that does not stop in time does not keep the next one from starting", unixOnly, () =>
+  withExtension("0.5.3", async ({ ext, context, clients, run }) => {
     const activated = ext.activate(context);
     await tick();
     clients[0].started();
     await activated;
+    clients[0].stop = async () => Promise.reject(new Error("Stopping the server timed out"));
+    const restarted = run("lispish.restartServer");
+    await tick();
+    clients[1].started();
+    await restarted;
+    assert.equal(clients[1].running, true);
+    await ext.deactivate();
+  }));
+
+test("the debugger asks an old lispish again, as it may have been updated", unixOnly, () =>
+  withExtension("0.5.2", async ({ ext, context, clients, timesAsked, debugAdapter }) => {
+    await ext.activate(context);
     await assert.rejects(debugAdapter().createDebugAdapterDescriptor(), /too old/);
     await assert.rejects(debugAdapter().createDebugAdapterDescriptor(), /too old/);
-    assert.equal(timesAsked(), 2);
+    assert.equal(timesAsked(), 3, "once for the server, and once for each launch");
     await ext.deactivate();
   }));

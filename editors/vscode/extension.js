@@ -29,7 +29,22 @@ function inTurn(step) {
 async function stop() {
   const running = client;
   client = undefined;
-  await running?.stop();
+  try {
+    await running?.stop();
+  } catch (error) {
+    // The client has given up on the server by now, and the next one can start.
+    console.warn(`Lispish: the language server did not stop: ${error.message ?? error}`);
+  }
+}
+
+// Only a command that passed is remembered: an old lispish may be updated while the editor is open.
+const newEnough = new Set();
+
+async function tooOld(command) {
+  if (newEnough.has(command)) return null;
+  const message = await outdatedMessage(command);
+  if (!message) newEnough.add(command);
+  return message;
 }
 
 async function start() {
@@ -37,6 +52,11 @@ async function start() {
   const command = resolveCommand(config.get("command"));
   if (command === null) {
     vscode.window.showErrorMessage(notFoundMessage("lispish.server.command"));
+    return;
+  }
+  const outdated = await tooOld(command);
+  if (outdated) {
+    vscode.window.showErrorMessage(outdated);
     return;
   }
   const server = { command, args: config.get("args") };
@@ -61,8 +81,7 @@ async function start() {
     // A client that did not start cannot be stopped, so restarting makes a new one.
     client = undefined;
     vscode.window.showErrorMessage(
-      (await outdatedMessage(command)) ??
-        `The Lispish language server did not start: ${error.message ?? error}. Check lispish.server.command, or update the tool with "dotnet tool update --global lispish".`
+      `The Lispish language server did not start: ${error.message ?? error}. Check lispish.server.command, or update the tool with "dotnet tool update --global lispish".`
     );
   }
 }
@@ -199,19 +218,14 @@ async function onFlowMessage(state, message) {
 
 // The debug adapter, lispish dap, is run as a program that VS Code speaks to over standard input and output.
 function registerDebugging(context) {
-  // Only a command that passed is remembered: an old lispish may be updated while the editor is open.
-  const newEnough = new Set();
   context.subscriptions.push(
     vscode.debug.registerDebugAdapterDescriptorFactory("lispish", {
       async createDebugAdapterDescriptor() {
         const config = vscode.workspace.getConfiguration("lispish.debug");
         const command = resolveCommand(config.get("command"));
         if (command === null) throw new Error(notFoundMessage("lispish.debug.command"));
-        if (!newEnough.has(command)) {
-          const outdated = await outdatedMessage(command);
-          if (outdated) throw new Error(outdated);
-          newEnough.add(command);
-        }
+        const outdated = await tooOld(command);
+        if (outdated) throw new Error(outdated);
         return new vscode.DebugAdapterExecutable(command, config.get("args"));
       },
     }),
