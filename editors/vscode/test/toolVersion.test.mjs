@@ -8,11 +8,11 @@ const { outdatedMessage } = require("../toolVersion");
 // Stands in for running "<command> --version".
 const prints = (output) => async () => output;
 
-test("a lispish older than 0.5.3 is reported with its version and how to update it", async () => {
-  const message = await outdatedMessage("lispish", { run: prints("lispish 0.5.2\n") });
+test("a lispish older than 0.6.0 is reported with its version and how to update it", async () => {
+  const message = await outdatedMessage("lispish", { run: prints("lispish 0.5.3\n") });
   assert.equal(
     message,
-    'lispish 0.5.2 is too old: run "dotnet tool update --global lispish". This extension needs 0.5.3 or later, and ran lispish.'
+    'lispish 0.5.3 is too old: run "dotnet tool update --global lispish". This extension needs 0.6.0 or later, and ran lispish.'
   );
 });
 
@@ -21,8 +21,8 @@ test("versions are compared by number, not by text", async () => {
   assert.equal(await outdatedMessage("lispish", { run: prints("lispish 0.10.0") }), null);
 });
 
-test("0.5.3, later versions and their prereleases are new enough", async () => {
-  for (const version of ["0.5.3", "0.5.4", "1.0.0", "0.5.3-rc.1"]) {
+test("0.6.0, later versions and their prereleases are new enough", async () => {
+  for (const version of ["0.6.0", "0.6.1", "1.0.0", "0.6.0-rc.1"]) {
     assert.equal(await outdatedMessage("lispish", { run: prints(`lispish ${version}\n`) }), null, version);
   }
 });

@@ -116,7 +116,7 @@ async function made(clients, count) {
 const unixOnly = { skip: process.platform === "win32" };
 
 test("restarting while the server is starting leaves one server", unixOnly, () =>
-  withExtension("0.5.3", async ({ ext, context, clients, run }) => {
+  withExtension("0.6.0", async ({ ext, context, clients, run }) => {
     const activated = ext.activate(context);
     await tick();
     await made(clients, 1);
@@ -132,7 +132,7 @@ test("restarting while the server is starting leaves one server", unixOnly, () =
   }));
 
 test("deactivating while the server is starting stops it", unixOnly, () =>
-  withExtension("0.5.3", async ({ ext, context, clients }) => {
+  withExtension("0.6.0", async ({ ext, context, clients }) => {
     const activated = ext.activate(context);
     await tick();
     const deactivated = ext.deactivate();
@@ -143,7 +143,7 @@ test("deactivating while the server is starting stops it", unixOnly, () =>
   }));
 
 test("a new enough lispish is asked its version once, however often the server is restarted", unixOnly, () =>
-  withExtension("0.5.3", async ({ ext, context, clients, run, timesAsked, debugAdapter }) => {
+  withExtension("0.6.0", async ({ ext, context, clients, run, timesAsked, debugAdapter }) => {
     const activated = ext.activate(context);
     await made(clients, 1);
     clients[0].started();
@@ -167,7 +167,7 @@ test("an old lispish is not started, and the message says to update it", unixOnl
   }));
 
 test("a server that does not stop in time does not keep the next one from starting", unixOnly, () =>
-  withExtension("0.5.3", async ({ ext, context, clients, run }) => {
+  withExtension("0.6.0", async ({ ext, context, clients, run }) => {
     const activated = ext.activate(context);
     await made(clients, 1);
     clients[0].started();

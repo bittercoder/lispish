@@ -1,8 +1,8 @@
-// An old lispish takes "lsp" and "dap" for file names, so the editor would only see it exit.
+// Before 0.5.3 "lsp" and "dap" are taken for file names, and before 0.6.0 the server reads another syntax.
 const childProcess = require("child_process");
 const { commandLine } = require("./toolCommand");
 
-const MINIMUM = [0, 5, 3];
+const MINIMUM = [0, 6, 0];
 
 function printedVersion(file, { platform, env, execFile = childProcess.execFile }) {
   const { command, args } = commandLine(file, ["--version"], { platform, env });

@@ -1,9 +1,10 @@
 # A tag such as v0.2.0, or v0.2.0-rc.1 for a prerelease, releases that version: it is tested and packed, the container
-# images are pushed to ghcr.io, a GitHub release is made with the packages, and they are pushed to NuGet.org. A run
-# that fails part way can be run again.
+# images are pushed to ghcr.io, a GitHub release is made with the packages, they are pushed to NuGet.org, and the VS
+# Code extension is published to the Marketplace, unless it is a prerelease. A run that fails part way can be run again.
 #
 # NuGet.org takes the packages by Trusted Publishing, so no key is kept here: its policy names this repository, this
-# file and the `nuget` environment, and the last job asks for a key that lasts an hour.
+# file and the `nuget` environment, and the nuget job asks for a key that lasts an hour. The Marketplace does the same,
+# with a policy that names the `marketplace` environment.
 name: Release
 
 on:
@@ -223,7 +224,7 @@ jobs:
               --title "$TAG" --generate-notes --prerelease="$PRERELEASE"
           fi
 
-  # Last, as a version that is on NuGet.org cannot be taken back.
+  # After everything that can be run again, as a version that is on NuGet.org cannot be taken back.
   nuget:
     needs: release
     runs-on: ubuntu-latest
@@ -253,3 +254,29 @@ jobs:
             dotnet nuget push "$folder/*.nupkg" --api-key "$NUGET_API_KEY" \
               --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
+
+  # The extension starts the tool, so it is published once that version of the tool can be installed. The Marketplace
+  # takes three numbers only, so a prerelease has nothing to publish.
+  marketplace:
+    needs: [version, nuget]
+    if: needs.version.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-extension
+          path: vsix
+      # Only vsce is wanted, and no package's install script runs in a job that can ask for a token.
+      - run: npm ci --ignore-scripts --prefix editors/vscode
+      - run: editors/vscode/node_modules/.bin/vsce publish --oidc --skip-duplicate --packagePath vsix/*.vsix
