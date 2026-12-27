@@ -50,7 +50,7 @@
       }
     },
     "special-form": {
-      "match": "(?<=\\()(?:quote|quasiquote|unquote|unquote-splicing|fn|fn-async|lambda|async-lambda|await|if|let|cond|and|or|do|try|throw|using|import|require|module|new|set!|cast|as|extend|reify|lazy-seq|raise-error)(?![^\\s()\\[\\]{}\\\"';`,])",
+      "match": "(?<=\\()(?:quote|quasiquote|unquote|unquote-splicing|fn|fn-async|lambda|async-lambda|await|if|let|cond|and|or|do|try|throw|using|import|require|module|new|set!|cast|as|extend|reify|lazy-seq|raise-error|recur)(?![^\\s()\\[\\]{}\\\"';`,])",
       "name": "keyword.control.lispish"
     },
     "quote": { "name": "keyword.operator.quote.lispish", "match": "['`]" },

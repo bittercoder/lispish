@@ -33,9 +33,8 @@ internal static class ForeignNames
         Add("(dec x) gives one less than x.", "--", "1-", "sub1");
 
         Add("doseq runs its body for each item, as in (doseq [x items] (println x)).",
-            "for", "foreach", "for-each", "dolist");
-        Add("Lispish has no while loop. Use doseq, dotimes, or a function that calls itself: "
-            + "(defn count-up [i] (when (< i 3) (println i) (count-up (inc i)))).", "while", "until");
+            "foreach", "for-each", "dolist");
+        Add("(while test body...) repeats its body while the test is true, as in (while (not done) (step)).", "until");
         Add("Lispish calls it map, as in (map inc items).", "mapcar", "mapv", "mapl");
         Add("Lispish calls it unless, as in (unless done (println \"not yet\")).", "when-not", "if-not");
 
