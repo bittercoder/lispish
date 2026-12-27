@@ -5,7 +5,8 @@ A release of Lispish is two .NET tools and two container images. `lispish` is th
 `lispish-web` runs programs that [serve HTTP](web.md). Releases from 0.4.0 also publish `lispish.abstractions`, the
 library that [an extension](extensions.md#the-package) references.
 
-To install the tools, you need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). Both are on
+To install the tools, you need the SDK for [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) or
+[.NET 11](https://dotnet.microsoft.com/download/dotnet/11.0). Releases up to 0.6.2 need .NET 11. Both tools are on
 NuGet.org, as [`lispish`](https://www.nuget.org/packages/lispish) and
 [`lispish-web`](https://www.nuget.org/packages/lispish-web). To run them without an SDK, use the
 [container images](#container-images).
@@ -21,7 +22,11 @@ Releases after 0.5.0 have a package of each tool for each platform, such as `lis
 compiled ahead of time, so the tool starts faster. The install picks the one for your machine, so copy those packages
 too if you keep a feed of your own.
 
-With the .NET 10 SDK, the install fails with `Settings file 'DotnetToolSettings.xml' was not found in the package`.
+The SDK installs the build for its own version of .NET. The .NET 10 build can't define a
+[union of .NET types](union-types.md) or a [closed class](closed-classes.md).
+
+With the .NET 10 SDK, installing 0.6.2 or earlier fails with
+`Settings file 'DotnetToolSettings.xml' was not found in the package`.
 
 To install a particular release, add `--version` and its number to each command. A prerelease needs `--version` or
 `--prerelease`.

@@ -5,7 +5,8 @@ Editing and debugging for [Lispish](https://bittercoder.github.io/lispish/), a L
 
 ## Requirements
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then the `lispish` tool, 0.6.0 or later:
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then the `lispish` tool, 0.6.0 or later.
+From 0.6.3, the .NET 10 SDK works too:
 
 ```sh
 dotnet tool install --global lispish

@@ -23,7 +23,7 @@
 <div><h3>Use Lispish for you.</h3><p>For the side project, the tool, the game, the experiment: nobody to impress and nobody to hand it to. Just the joy of it.</p></div>
 </div>
 
-Lispish runs on .NET 11, and also builds for .NET 10. You can use it from a REPL or write `.lsp` files. Most examples on
+Lispish runs on .NET 10 and .NET 11. You can use it from a REPL or write `.lsp` files. Most examples on
 these pages run in your browser, so change the code and watch the result change.
 
 ```lisp

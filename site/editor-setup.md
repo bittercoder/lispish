@@ -7,7 +7,7 @@ any editor or coding agent that can start such a server can use it. See
 
 ## Installing the server
 
-The server is part of the `lispish` tool, which needs the .NET 11 SDK to install:
+The server is part of the `lispish` tool, which needs the .NET 10 or 11 SDK to install. Releases up to 0.6.2 need .NET 11.
 
 ```sh
 dotnet tool install --global lispish

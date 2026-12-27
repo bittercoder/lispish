@@ -45,8 +45,8 @@ stops the run, so nothing after it happens:
 
 ## Installing
 
-Ready to take it home? With the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), one command installs
-Lispish:
+Ready to take it home? With the [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) or
+[.NET 11](https://dotnet.microsoft.com/download/dotnet/11.0) SDK, one command installs Lispish:
 
 ```sh
 dotnet tool install --global lispish
