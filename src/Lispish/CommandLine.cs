@@ -222,10 +222,10 @@ internal static class CommandLine
             ["help"] => new Command.Say(usage, 0),
             ["help", var about] => HelpFor(about),
             ["help", ..] => Wrong("help takes one command"),
+            [var word, ..] when web && onlyLispish.Contains(word) => OnlyLispish(word),
             ["upgrade", .. var given] => Upgrade(given),
             ["check", .. var given] => OnePath("check", given, path => new Command.Check(path)),
             ["test", .. var given] => OnePath("test", given, path => new Command.Test(path)),
-            [var word, ..] when web && onlyLispish.Contains(word) => OnlyLispish(word),
             ["fmt", .. var given] => new Command.Format(given),
             // Some clients name the transport, and standard input and output is the only one.
             ["lsp"] or ["lsp", "--stdio"] => new Command.Lsp(),
