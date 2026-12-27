@@ -1,118 +1,121 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Xml.Linq;
 
 namespace Lispish.LanguageServer;
 
 /// <summary>
-/// What the last build of a library tells of the names that its C# adds. Nothing is built, restored or loaded, as the
-/// editor runs none of the user's code: the assemblies are read as metadata.
+/// Reads the names that a library's C# adds from its last build. The editor does not run the user's code, so nothing is
+/// built, restored or loaded, and the assemblies are read as metadata.
 /// </summary>
 internal static class BuiltLibrary
 {
-    private static readonly ConcurrentDictionary<string, (string Assembly, DateTime Written, ProjectLibraries Found)>
-        Read = new();
+    private sealed record Output(string Assembly, string Intermediate, string Framework);
 
-    public static ProjectLibraries Of(Library library)
+    public static ProjectLibraries Read(Library library, Stamp read)
     {
         try
         {
-            return LastBuild(library);
+            return LastBuild(library, read);
         }
-        // A build or a clean may be taking the folders away as they are listed.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return ProjectLibraries.Unbuilt;
-        }
-    }
-
-    private static ProjectLibraries LastBuild(Library library)
-    {
-        if (LibraryCheck.Load(library.Csproj) is not { } project) return ProjectLibraries.Unbuilt;
-        var file = Path.GetFileNameWithoutExtension(library.Csproj);
-        var name = Literals(project, "AssemblyName").LastOrDefault() ?? file;
-        var frameworks = Literals(project, "TargetFramework").Concat(Literals(project, "TargetFrameworks"))
-            .SelectMany(list => list.Split(';', StringSplitOptions.TrimEntries)).ToArray();
-        if (Latest(Outputs(library, file, name).ToArray(), frameworks) is not { } assembly)
-            return ProjectLibraries.Unbuilt;
-        var assets = AssetsFor(library, file, assembly);
-        var written = Written(assembly, assets);
-        if (Read.TryGetValue(library.Csproj, out var known) && known.Assembly == assembly && known.Written == written)
-            return known.Found;
-        var found = Names(assembly, name, assets);
-        Read[library.Csproj] = (assembly, written, found);
-        return found;
-    }
-
-    private static string AssetsFor(Library library, string project, string assembly)
-    {
-        var artifacts = Path.DirectorySeparatorChar + Path.Combine("artifacts", "bin", project) + Path.DirectorySeparatorChar;
-        var at = assembly.LastIndexOf(artifacts, StringComparison.Ordinal);
-        var obj = at < 0
-            ? Path.Combine(library.Folder, "obj")
-            : Path.Combine(assembly[..at], "artifacts", "obj", project);
-        return Path.Combine(obj, "project.assets.json");
-    }
-
-    // When any of what is read was last written. A project referred to is copied beside the library's assembly when it
-    // is rebuilt, which may leave that one as it was.
-    private static DateTime Written(string assembly, string assets) =>
-        Directory.GetFiles(Path.GetDirectoryName(assembly)!, "*.dll").Append(assets)
-            .Max(File.GetLastWriteTimeUtc);
-
-    private static IEnumerable<string> Literals(XDocument project, string property) =>
-        LibraryCheck.Elements(project, property).Select(x => x.Value.Trim())
-            .Where(value => value.Length > 0 && !value.Contains("$(", StringComparison.Ordinal));
-
-    // In bin/<configuration>/<framework>, or in an artifacts folder here or above, as UseArtifactsOutput has it.
-    private static IEnumerable<string> Outputs(Library library, string project, string name)
-    {
-        var folders = new List<string> { Path.Combine(library.Folder, "bin") };
-        for (var at = library.Folder; at is not null; at = Path.GetDirectoryName(at))
-        {
-            folders.Add(Path.Combine(at, "artifacts", "bin", project));
-            if (Path.Exists(Path.Combine(at, ".git"))) break;
-        }
-
-        return folders.Where(Directory.Exists)
-            .SelectMany(folder => Directory.EnumerateFiles(folder, name + ".dll", SearchOption.AllDirectories));
-    }
-
-    // Of the frameworks that are built, the one that loading the package would choose, and its latest build. A folder
-    // that is left from a framework no longer targeted is passed over.
-    private static string? Latest(IReadOnlyList<string> assemblies, IReadOnlyList<string> frameworks)
-    {
-        var targeted = assemblies.Where(a => frameworks.Contains(FrameworkOf(a))).ToArray();
-        return (targeted.Length > 0 ? targeted : assemblies)
-            .OrderBy(a => Library.Rank(FrameworkOf(a)) ?? (-1, new Version()))
-            .ThenBy(File.GetLastWriteTimeUtc)
-            .LastOrDefault();
-    }
-
-    // An artifacts folder is named for the configuration and the framework, such as debug_net10.0.
-    private static string FrameworkOf(string assembly) =>
-        Path.GetFileName(Path.GetDirectoryName(assembly)!).Split('_')[^1];
-
-    private static ProjectLibraries Names(string assembly, string name, string assets)
-    {
-        try
-        {
-            if (!File.Exists(assets)
-                || BuiltReferences.Read(assets, FrameworkOf(assembly), Path.GetDirectoryName(assembly)!) is not { } needs)
-                return ProjectLibraries.Unbuilt;
-            var own = new PackageLibrary(name, "0.0.0", needs.Direct, new Dictionary<string, string>(),
-                PackageLibrary.ExtensionsOf(assembly), null);
-            var found = needs.All.ToDictionary(l => l.Id, StringComparer.OrdinalIgnoreCase);
-            var closure = Packages.Closure(needs.Direct, found.GetValueOrDefault);
-            return new ProjectLibraries(
-                PackageScope.Empty.With([.. closure, own], [.. needs.Direct, name]), false, false);
-        }
-        // A build may be writing these as they are read, and what may not be loaded is for check to say.
+        // A build or a clean may be writing or deleting these files now.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException
                                       or JsonException or InvalidOperationException or KeyNotFoundException
                                       or PackageException)
         {
             return ProjectLibraries.Unbuilt;
         }
+    }
+
+    private static ProjectLibraries LastBuild(Library library, Stamp read)
+    {
+        var frameworks = library.ReadBy().Select(file => LibraryCheck.Load(read.Add(file))).OfType<XDocument>()
+            .SelectMany(project => LibraryCheck.Elements(project, "TargetFramework")
+                .Concat(LibraryCheck.Elements(project, "TargetFrameworks")))
+            .SelectMany(x => x.Value.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            .Where(x => !x.Contains("$(", StringComparison.Ordinal))
+            .Distinct().ToArray();
+        if (Latest(Outputs(library, read).ToArray(), frameworks) is not { } latest)
+            return HasAssemblies(library) ? ProjectLibraries.Unidentified : ProjectLibraries.Unbuilt;
+
+        var beside = Path.GetDirectoryName(latest.Assembly)!;
+        // A project referred to is copied here when it is rebuilt, which may leave the library's assembly as it was.
+        foreach (var assembly in Directory.GetFiles(beside, "*.dll")) read.Add(assembly);
+        if (BuiltReferences.Read(
+                read.Add(Path.Combine(latest.Intermediate, "project.assets.json")), latest.Framework, beside, read)
+            is not { } references)
+            return ProjectLibraries.Unbuilt;
+
+        var name = Path.GetFileNameWithoutExtension(latest.Assembly);
+        var own = new PackageLibrary(name, "0.0.0", references.Direct, new Dictionary<string, string>(),
+            PackageLibrary.ExtensionsOf(latest.Assembly), null);
+        var closure = Packages.Closure(references.Direct, references.ById.GetValueOrDefault);
+        return new ProjectLibraries(
+            PackageScope.Empty.With([.. closure, own], [.. references.Direct, name]), false, false);
+    }
+
+    // MSBuild lists what each build wrote in <name>.csproj.FileListAbsolute.txt, in the intermediate folder. The list
+    // gives the assembly's name and path however the project's properties set them.
+    private static IEnumerable<Output> Outputs(Library library, Stamp read)
+    {
+        var separator = Path.DirectorySeparatorChar;
+        var listName = Path.GetFileName(library.Csproj) + ".FileListAbsolute.txt";
+        foreach (var (intermediate, root) in IntermediateFolders(library))
+        foreach (var folder in Within(read.Add(intermediate)))
+        {
+            var list = read.Add(Path.Combine(read.Add(folder), listName));
+            if (!File.Exists(list)) continue;
+
+            // As MSBuild may spell the path to the folder differently, such as through a link, its end is matched.
+            var here = separator + Path.GetRelativePath(root, folder) + separator;
+            var written = File.ReadAllLines(list)
+                .Where(line => line.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).ToArray();
+            var names = written
+                .Where(line => (Path.GetDirectoryName(line) + separator)
+                    .EndsWith(here, StringComparison.OrdinalIgnoreCase))
+                .Select(Path.GetFileName)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var line in written.Where(line => !line.Contains(here, StringComparison.OrdinalIgnoreCase)
+                                                       && names.Contains(Path.GetFileName(line))))
+                if (File.Exists(read.Add(line)))
+                    yield return new Output(line, intermediate, Path.GetFileName(folder).Split('_')[^1]);
+        }
+    }
+
+    // obj, and the folder for this project in each artifacts folder here or above, as UseArtifactsOutput has it.
+    private static IEnumerable<(string Intermediate, string Root)> IntermediateFolders(Library library)
+    {
+        yield return (Path.Combine(library.Folder, "obj"), library.Folder);
+        var project = Path.GetFileNameWithoutExtension(library.Csproj);
+        for (var at = library.Folder; at is not null; at = Path.GetDirectoryName(at))
+        {
+            yield return (Path.Combine(at, "artifacts", "obj", project), at);
+            if (Path.Exists(Path.Combine(at, ".git"))) yield break;
+        }
+    }
+
+    // A folder and the two levels under it, such as obj/Debug/net10.0.
+    private static IEnumerable<string> Within(string folder) =>
+        !Directory.Exists(folder)
+            ? []
+            : Directory.GetDirectories(folder).SelectMany(sub => Directory.GetDirectories(sub).Prepend(sub))
+                .Prepend(folder);
+
+    // Whether something has been built, though no list says what of it is the library's.
+    private static bool HasAssemblies(Library library) =>
+        Within(Path.Combine(library.Folder, "bin")).Any(folder => Directory.EnumerateFiles(folder, "*.dll").Any());
+
+    // Of the frameworks that are built, the one that loading the package would choose, and its latest build. A build
+    // left from a framework no longer targeted is passed over.
+    private static Output? Latest(IReadOnlyList<Output> outputs, IReadOnlyList<string> frameworks)
+    {
+        // A folder such as artifacts' debug names no framework, as the project has only one.
+        var named = outputs.Select(o => Library.Rank(o.Framework) is null && frameworks is [var only]
+            ? o with { Framework = only }
+            : o).ToArray();
+        var targeted = named.Where(o => frameworks.Contains(o.Framework)).ToArray();
+        return (targeted.Length > 0 ? targeted : named)
+            .OrderBy(o => Library.Rank(o.Framework) ?? (-1, new Version()))
+            .ThenBy(o => File.GetLastWriteTimeUtc(o.Assembly))
+            .LastOrDefault();
     }
 }

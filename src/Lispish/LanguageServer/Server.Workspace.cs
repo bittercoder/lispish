@@ -7,6 +7,7 @@ internal sealed partial class Server
 {
     private readonly Workspace _workspace = new();
     private bool _clientWatchesFiles;
+    private readonly EditorLibraries _editorLibraries = new();
     private CrossFile? _crossFileCache;
     private CrossFile _crossFile => _crossFileCache ??= new CrossFile(_workspace);
 
@@ -49,8 +50,12 @@ internal sealed partial class Server
         {
             var changed = parameters!["changes"]!.AsArray().Select(change => (string)change!["uri"]!).ToList();
             foreach (var uri in changed) _workspace.DiskChanged(uri);
+            if (changed.Any(IsReadForLibraries)) _editorLibraries.Forget();
             // A build of a library may have changed which names its C# adds.
-            if (changed.Any(uri => uri.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))) RepublishAll();
+            if (changed.Any(uri => uri.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                                   && Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
+                                   && _editorLibraries.IsOfALibrary(parsed.LocalPath)))
+                RepublishAll();
         };
         _notifications["workspace/didChangeWorkspaceFolders"] = parameters =>
         {
@@ -59,6 +64,16 @@ internal sealed partial class Server
             foreach (var added in change["added"]?.AsArray() ?? []) _workspace.AddFolder((string)added!["uri"]!);
         };
     }
+
+    // For an editor, which reads a library's last build. lispish check builds the library instead.
+    public void ReadBuiltLibraries() => _workspace.LibrariesFor = _editorLibraries.Of;
+
+    private static readonly string[] ReadForLibraries =
+        ["**/bin/**/*.dll", "**/*.csproj", "**/*.props", "**/*.targets", "**/project.assets.json"];
+
+    private static bool IsReadForLibraries(string uri) =>
+        new[] { ".dll", ".csproj", ".props", ".targets", "/project.assets.json", "/project.lsp" }
+            .Any(end => uri.EndsWith(end, StringComparison.OrdinalIgnoreCase));
 
     private void StartWorkspace(JsonNode? parameters)
     {
@@ -85,9 +100,8 @@ internal sealed partial class Server
                     ["method"] = "workspace/didChangeWatchedFiles",
                     ["registerOptions"] = new JsonObject
                     {
-                        ["watchers"] = new JsonArray(
-                            new JsonObject { ["globPattern"] = "**/*.lsp" },
-                            new JsonObject { ["globPattern"] = "**/bin/**/*.dll" })
+                        ["watchers"] = new JsonArray([.. ReadForLibraries.Prepend("**/*.lsp")
+                            .Select(glob => new JsonObject { ["globPattern"] = glob })])
                     }
                 })
             }
@@ -96,7 +110,7 @@ internal sealed partial class Server
 
     private void RepublishAll()
     {
-        foreach (var (uri, text) in _documents) PublishDiagnostics(uri, Diagnose(uri, text));
+        foreach (var (uri, text) in _documents.ToList()) PublishDiagnostics(uri, Diagnose(uri, text));
     }
 
     private JsonNode? WorkspaceSymbol(JsonNode? parameters)

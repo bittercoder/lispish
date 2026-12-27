@@ -64,7 +64,7 @@ internal sealed partial class Server
     {
         var (hints, live) = (_inlayHintsEnabled, _flowLive);
         ApplySettings(settings);
-        foreach (var (uri, text) in _documents.ToList()) PublishDiagnostics(uri, Diagnose(uri, text));
+        RepublishAll();
         if (live != _flowLive && _clientRefreshesLenses) Ask("workspace/codeLens/refresh", null, _ => { });
         if (hints != _inlayHintsEnabled && _clientRefreshesHints) Ask("workspace/inlayHint/refresh", null, _ => { });
     }

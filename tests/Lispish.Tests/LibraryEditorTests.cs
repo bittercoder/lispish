@@ -37,6 +37,7 @@ public class LibraryEditorTests(Feed feed) : IClassFixture<Feed>
     {
         feed.Write($"{folder}/tests/uses.lsp", text);
         var server = Server.ForCheck(() => new Evaluator());
+        server.ReadBuiltLibraries();
         return [.. server.Check(Path.Combine(feed.Path, folder, "tests", "uses.lsp")).Findings.Select(f => f.Message)];
     }
 
@@ -68,5 +69,40 @@ public class LibraryEditorTests(Feed feed) : IClassFixture<Feed>
         Assert.Equal((0, "Checked 0 files: no problems.", ""), feed.Lispish($"{kind}User", ["check"]));
 
         Assert.Equal(["'hmu' is not defined"], Said($"{kind}User", "(tap 1)\n(whistle 1)\n(hmu 1)"));
+    }
+
+    // Each moves what is built, or renames it, in a way that only MSBuild can work out.
+    [PackageTheory]
+    [InlineData("Renamed", "<AssemblyName>Acme.$(MSBuildProjectName)</AssemblyName>")]
+    [InlineData("Artifacts", "<UseArtifactsOutput>true</UseArtifactsOutput>")]
+    [InlineData("Moved", "<OutputPath>out/$(Configuration)/</OutputPath>")]
+    public void The_build_is_found_wherever_the_project_puts_it(string folder, string property)
+    {
+        Extension(folder, $"{feed.Id}.{folder}", "hum");
+        feed.Write($"{folder}/Directory.Build.props", $"<Project><PropertyGroup>{property}</PropertyGroup></Project>");
+
+        Assert.Equal((0, "Checked 0 files: no problems.", ""), feed.Lispish(folder, ["check"]));
+
+        Assert.Equal(["'hmu' is not defined"], Said(folder, "(hum 1)\n(hmu 1)"));
+    }
+
+    // Check builds the library that it is asked about. One that is further down it neither builds nor reads.
+    [Fact]
+    public void Check_of_a_folder_above_a_library_reports_its_unknown_names()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("acme/acme.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <AssemblyMetadata Include="Lispish" Value="0.5" />
+                <PackageReference Include="lispish.abstractions" Version="0.5.0" />
+              </ItemGroup>
+            </Project>
+            """);
+        folder.Write("acme/tests/uses.lsp", "(shout 1)");
+
+        var found = Check.Look(folder.Path, TextWriter.Null);
+
+        Assert.Equal("'shout' is not defined", Assert.Single(found.Messages).Message);
     }
 }

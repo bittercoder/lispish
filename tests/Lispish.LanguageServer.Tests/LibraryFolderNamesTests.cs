@@ -24,12 +24,22 @@ public class LibraryFolderNamesTests
     // What dotnet build leaves of an extension that lists these names.
     private static void Build(TempWorkspace library, string output = "bin/Debug/net10.0", params string[] adds)
     {
-        LibraryFixture.Built(Path.Combine(library.Path, output, "acme.strings.dll"),
-            new TestLibrary("acme.strings", new Dictionary<string, string>())
-            {
-                Extensions = [typeof(object)], Adds = adds
-            });
+        Wrote(library, output, "obj/" + output["bin/".Length..], "acme.strings", adds);
         Assets(library);
+    }
+
+    // The assembly, and the list that MSBuild keeps of what a build of the project wrote.
+    private static void Wrote(TempWorkspace library, string output, string intermediate, string name, string[] adds,
+        string project = "")
+    {
+        var assembly = Path.Combine(library.Path, project, output, name + ".dll");
+        LibraryFixture.Built(assembly, new TestLibrary(name, new Dictionary<string, string>())
+        {
+            Extensions = [typeof(object)], Adds = adds
+        });
+        library.Write(Path.Combine(project, intermediate, "acme.strings.csproj.FileListAbsolute.txt"), string.Join('\n',
+            assembly, Path.Combine(library.Path, project, intermediate, name + ".dll"),
+            Path.Combine(library.Path, project, intermediate, "ref", name + ".dll")));
     }
 
     private static void Assets(TempWorkspace library, string obj = "obj") => library.Write(obj + "/project.assets.json", new JsonObject
@@ -40,12 +50,22 @@ public class LibraryFolderNamesTests
         ["projectFileDependencyGroups"] = new JsonObject { ["net10.0"] = new JsonArray() }
     }.ToJsonString());
 
-    private static string[] Said(TempWorkspace library, string text = Uses, string file = "acme/strings.lsp")
+    private static Server Editor()
+    {
+        var server = Server.ForCheck(() => new Evaluator());
+        server.ReadBuiltLibraries();
+        return server;
+    }
+
+    private static string[] Said(Server server, TempWorkspace library, string text = Uses, string file = "acme/strings.lsp")
     {
         library.Write(file, text);
-        var server = Server.ForCheck(() => new Evaluator());
+        server.BeginMessage();
         return [.. server.Check(Path.Combine(library.Path, file)).Findings.Select(f => f.Message)];
     }
+
+    private static string[] Said(TempWorkspace library, string text = Uses, string file = "acme/strings.lsp") =>
+        Said(Editor(), library, text, file);
 
     [Theory]
     [InlineData("acme/strings.lsp")]
@@ -159,27 +179,55 @@ public class LibraryFolderNamesTests
         Assert.Equal(["'shuot' is not defined"], Said(library));
     }
 
-    [Fact]
-    public void TheAssemblyMayHaveANameOfItsOwn()
+    [Theory]
+    [InlineData("acme.strings.csproj", "<AssemblyName>Other</AssemblyName>")]
+    [InlineData("Directory.Build.props", "<AssemblyName>Acme.$(MSBuildProjectName)</AssemblyName>")]
+    public void TheNameOfTheAssemblyIsTheOneThatTheBuildWrote(string file, string property)
     {
-        using var library = Library(Csproj.Replace("</PropertyGroup>", "<AssemblyName>Other</AssemblyName></PropertyGroup>"));
-        Build(library, adds: "shout");
-        var bin = Path.Combine(library.Path, "bin/Debug/net10.0");
-        File.Move(Path.Combine(bin, "acme.strings.dll"), Path.Combine(bin, "Other.dll"));
+        using var library = Library();
+        if (file.EndsWith(".csproj", StringComparison.Ordinal))
+            library.Write(file, Csproj.Replace("</PropertyGroup>", property + "</PropertyGroup>"));
+        else library.Write(file, $"<Project><PropertyGroup>{property}</PropertyGroup></Project>");
+        Wrote(library, "bin/Debug/net10.0", "obj/Debug/net10.0", "Other", ["shout"]);
+        Assets(library);
 
         Assert.Equal(["'shuot' is not defined"], Said(library));
     }
 
     [Fact]
+    public void ABuildThatCannotBeFoundIsNotAnsweredWithAdviceToBuild()
+    {
+        using var library = Library();
+        library.Write("bin/Debug/net10.0/Elsewhere.dll", "");
+
+        Assert.Equal(["require: there is no module file acme/words.lsp"], Said(library, "(require acme.words)"));
+    }
+
+    private static TempWorkspace WithArtifacts()
+    {
+        var library = new TempWorkspace(("strings/acme.strings.csproj", Csproj));
+        Wrote(library, "../artifacts/bin/acme.strings/debug", "../artifacts/obj/acme.strings/debug", "acme.strings",
+            ["shout"], "strings");
+        Assets(library, "artifacts/obj/acme.strings");
+        return library;
+    }
+
+    [Fact]
     public void ABuildInAnArtifactsFolderIsRead()
     {
-        using var library = new TempWorkspace(("strings/acme.strings.csproj", Csproj));
-        LibraryFixture.Built(Path.Combine(library.Path, "artifacts/bin/acme.strings/debug/acme.strings.dll"),
-            new TestLibrary("acme.strings", new Dictionary<string, string>())
-            {
-                Extensions = [typeof(object)], Adds = ["shout"]
-            });
-        Assets(library, "artifacts/obj/acme.strings");
+        using var library = WithArtifacts();
+
+        Assert.Equal(["'shuot' is not defined"], Said(library, file: "strings/acme/strings.lsp"));
+    }
+
+    [Fact]
+    public void ABuildLeftFromBeforeTheArtifactsFolderIsNotRead()
+    {
+        using var library = WithArtifacts();
+        Wrote(library, "bin/Debug/net10.0", "obj/Debug/net10.0", "acme.strings", ["shuot"], "strings");
+        Assets(library, "strings/obj");
+        File.SetLastWriteTimeUtc(Path.Combine(library.Path, "strings/bin/Debug/net10.0/acme.strings.dll"),
+            DateTime.UtcNow.AddMinutes(-5));
 
         Assert.Equal(["'shuot' is not defined"], Said(library, file: "strings/acme/strings.lsp"));
     }
@@ -195,6 +243,33 @@ public class LibraryFolderNamesTests
         Build(library, adds: "shout");
 
         Assert.Equal(["'shuot' is not defined"], Said(library));
+    }
+
+    [Fact]
+    public void AnEditorThatIsNotToldOfFilesSeesABuild()
+    {
+        using var library = Library();
+        var server = Editor();
+        Assert.Empty(Said(server, library));
+
+        Build(library, adds: "shuot");
+        Assert.Equal(["'shout' is not defined"], Said(server, library));
+
+        Age(library, "bin/Debug/net10.0", 5);
+        Build(library, adds: "shout");
+        Assert.Equal(["'shuot' is not defined"], Said(server, library));
+    }
+
+    [Fact]
+    public void AFolderThatBecomesALibraryIsSeenToBe()
+    {
+        using var library = new TempWorkspace();
+        var server = Editor();
+        Assert.Equal(2, Said(server, library).Length);
+
+        library.Write("acme.strings.csproj", Csproj);
+
+        Assert.Empty(Said(server, library));
     }
 
     // A package that the library refers to, in a packages folder as NuGet leaves it, or a project that it refers to,
@@ -223,14 +298,14 @@ public class LibraryFolderNamesTests
         }.ToJsonString());
     }
 
-    private static readonly TestLibrary Words = new("Acme.Words",
-        new Dictionary<string, string> { ["acme/words.lsp"] = "(module acme.words (export bang)) (define (bang) \"!\")" })
+    private static readonly TestLibrary Words = new("Acme.Whisper",
+        new Dictionary<string, string> { ["acme/whisper.lsp"] = "(module acme.whisper (export bang)) (define (bang) \"!\")" })
     {
         Extensions = [typeof(object)], Adds = ["whisper"]
     };
 
     private const string UsesBoth =
-        "(require acme.words :refer (bang))\n(shout (bang))\n(whisper \"a\")\n(shuot \"a\")";
+        "(require acme.whisper :refer (bang))\n(shout (bang))\n(whisper \"a\")\n(shuot \"a\")";
 
     [Theory]
     [InlineData("package")]
@@ -246,7 +321,7 @@ public class LibraryFolderNamesTests
 
     [Theory]
     [InlineData("obj/project.assets.json")]
-    [InlineData("packages/Acme.Words/1.0.0/lib/net10.0/Acme.Words.dll")]
+    [InlineData("packages/Acme.Whisper/1.0.0/lib/net10.0/Acme.Whisper.dll")]
     public void WithSomeOfWhatItRefersToMissingNoNameIsUnknown(string gone)
     {
         using var library = Library();
@@ -270,18 +345,50 @@ public class LibraryFolderNamesTests
         Assert.Empty(Published(client));
 
         Build(library, adds: "shout");
-        client.Notify("workspace/didChangeWatchedFiles", new JsonObject
-        {
-            ["changes"] = new JsonArray(new JsonObject
-            {
-                ["uri"] = library.UriOf("bin/Debug/net10.0/acme.strings.dll"), ["type"] = 1
-            })
-        });
+        Changed(client, library.UriOf("bin/Debug/net10.0/acme.strings.dll"));
 
         Assert.StartsWith("'shuot' is not defined", Assert.Single(Published(client)));
     }
 
+    private static void Changed(TestClient client, string uri) =>
+        client.Notify("workspace/didChangeWatchedFiles", new JsonObject
+        {
+            ["changes"] = new JsonArray(new JsonObject { ["uri"] = uri, ["type"] = 1 })
+        });
+
     private static string[] Published(TestClient client) =>
         [.. client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
             .Select(d => (string)d!["message"]!)];
+
+    [Fact]
+    public void WhatWasMissingIsLookedForAgain()
+    {
+        using var library = Library();
+        Build(library, adds: "shout");
+        Refers(library, Words, "package");
+        var package = Path.Combine(library.Path, "packages/Acme.Whisper/1.0.0/lib/net10.0/Acme.Whisper.dll");
+        File.Move(package, package + ".away");
+        var server = Editor();
+        Assert.StartsWith("require: there is no module file", Assert.Single(Said(server, library, UsesBoth)));
+
+        File.Move(package + ".away", package);
+
+        Assert.Equal(["'shuot' is not defined"], Said(server, library, UsesBoth));
+    }
+
+    [Fact]
+    public void AnAssemblyOfNoLibraryThatIsOpenIsPassedOver()
+    {
+        using var library = Library();
+        library.Write("acme/strings.lsp", Uses);
+        using var client = new TestClient();
+        client.Initialize(library.RootUri, watching: true);
+        client.Open(library.UriOf("acme/strings.lsp"), Uses);
+        Published(client);
+
+        Changed(client, new Uri(Path.Combine(Path.GetTempPath(), "other/bin/Debug/net10.0/Other.dll")).AbsoluteUri);
+        client.Request("workspace/symbol", new JsonObject { ["query"] = "" });
+
+        Assert.False(client.HasNotification("textDocument/publishDiagnostics"));
+    }
 }

@@ -326,8 +326,8 @@ internal sealed partial class Server
         _ => 3 // function
     };
 
-    // The names that a document's requires bring in, and those that extensions list: alias/name for each export once an alias
-    // and slash are typed, else the :refer names.
+    // The names that a document's requires bring in, and those that extensions list. A module's exports are given as
+    // alias/name once an alias and slash are typed, and otherwise the :refer names are.
     private IEnumerable<string> ImportedNames(string uri, string typed)
     {
         if (_workspace.Find(uri) is not { } file) return [];

@@ -88,7 +88,7 @@ internal static class LibraryFixture
         File.Delete(assembly);
     }
 
-    /// <summary>Writes the assembly that dotnet build would of a library.</summary>
+    // The assembly that dotnet build would make of a library.
     public static void Built(string assembly, TestLibrary library)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(assembly)!);
