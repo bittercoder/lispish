@@ -24,12 +24,16 @@ the arguments.
 
 ## import
 
-`import` gives types short names, so you don't have to write full names. `:as` picks the name.
+`import` gives types short names, so you don't have to write full names. Import one type by its full name, several from
+a namespace in a list, or pick a name with `:as`. The `<>` or `<,>` of a generic type can be left off.
 
 ```lisp
 (import (System.Collections.Generic List HashSet))
 (import System.Text.StringBuilder :as Builder)
+(import System.Collections.Generic.Dictionary<,>)
 
+(.Count (new Dictionary<string,int>))
+;=> 0
 (.Count (new HashSet<int> (list 1 1 2)))
 ;=> 2
 (.ToString (new Builder "hi"))
@@ -37,7 +41,7 @@ the arguments.
 ```
 
 Importing a namespace on its own, as in `(import System.Text.Json)`, adds its
-[extension methods](#collections-and-extension-methods). It doesn't give its types short names: list the types you
+[extension methods](#collections-and-extension-methods). It doesn't give its types short names: import the types you
 want, as above.
 
 ## cast and as

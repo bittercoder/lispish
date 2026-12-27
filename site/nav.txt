@@ -25,6 +25,7 @@ forms.md
 names.md
 naming-conventions.md
 functions.md
+destructuring.md
 quoting.md
 [Values]
 values.md
@@ -97,6 +98,8 @@ web-flows.md
 
 {conc: Concurrency}
 concurrency.md {conc: Overview}
+[State]
+atoms.md
 [Async]
 async.md
 async-dotnet.md

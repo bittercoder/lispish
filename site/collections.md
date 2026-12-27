@@ -33,7 +33,7 @@ A vector is a fixed run of values that you read by position. Write `[...]`, or c
 
 v
 ;=> [1 2 3]
-(nth 1 v)
+(nth v 1)
 ;=> 2
 (count v)
 ;=> 3
@@ -49,6 +49,18 @@ A vector is a [sequence](sequences.md). Functions such as `map` and `filter` tak
 
 A map holds values by key, and a set holds each item once. `assoc` and `dissoc` return a changed copy of a map. `conj`
 and `disj` do the same for a set. The original stays as it was.
+
+`assoc` also replaces the item of a vector at an index. `conj` adds to the end of a vector, the front of a list, and
+entries to a map.
+
+```lisp
+(conj [1 2] 3)
+;=> [1 2 3]
+(conj (list 1 2) 0)
+;=> (0 1 2)
+(assoc [1 2] 0 :a)
+;=> [:a 2]
+```
 
 ```lisp
 (def book {:title "Emma"})
@@ -82,26 +94,23 @@ book
 
 A map, set or vector can also be [called to look something up](keywords.md#looking-things-up).
 
-To read a list, vector or string by position, use `nth` or `.ToCharArray`. `get` only reads dictionaries, and `has?`
-only dictionaries and sets.
+`get` also reads a vector or string by index, and returns a member of a set. It returns `nil`, or your default, for
+anything it doesn't find.
 
 ```lisp
-(get [1 2] 0)
-;error> get: expected a dictionary
+(get [10 20] 1)
+;=> 20
+(get #{1} 2 :none)
+;=> :none
 ```
 
-```lisp
-(get #{1} 1)
-;error> get: expected a dictionary
-```
-
-`hash-map` and `set` build from their arguments. A key can be any value. Writing a key twice in `{...}`, or an item
+`hash-map` builds a map from keys and values. `set` makes a set of the items of one collection. A key can be any value. Writing a key twice in `{...}`, or an item
 twice in `#{...}`, is an error.
 
 ```lisp
 (hash-map :n (+ 1 2))
 ;=> {:n 3}
-(set 1 2 2)
+(set [1 2 2])
 ;=> #{1 2}
 ```
 
@@ -120,45 +129,9 @@ and `vals` return a map's keys and values, and `hash-map?` and `set?` test the t
 [`match`](matching-data.md#dictionaries) has no pattern for a map yet, so read one with `get`. Maps and sets are built
 on `System.Collections.Immutable`, so a changed copy shares most of its storage with the original.
 
-## Atoms
+## Atoms and agents
 
-An atom holds one value that any process can read and change. Put an immutable value in it, such as a number or a map.
-`swap!` replaces the value with what a function returns for it. `(deref counter)` returns the value, and `@counter`
-is short for it.
-
-```lisp
-(def counter (atom 0))
-
-(swap! counter inc)
-;=> 1
-(swap! counter + 10)
-;=> 11
-(deref counter)
-;=> 11
-(reset! counter 0)
-;=> 0
-(compare-and-set! counter 0 5)
-;=> true
-(compare-and-set! counter 0 6)
-;=> false
-```
-
-`swap!` never loses another process's change. If the atom changed while your function ran, it runs the function again
-on the new value. So the function shouldn't have side effects.
-
-`atom?` tests for an atom. `immutable?` returns `true` if a value is safe to share because nothing in it can be changed.
-
-```lisp
-(immutable? {:a [1 2]})
-;=> true
-(immutable? (list 1 (mutable-set 2)))
-;=> false
-(immutable? (pair 1 2))
-;=> false
-```
-
-It returns `false` for .NET objects such as `mutable-dict`, for pairs, for lazy sequences, and for functions made
-inside another function or `let`.
+A collection never changes. To hold state that does, put it in an [atom or an agent](atoms.md).
 
 ## Mutable collections
 

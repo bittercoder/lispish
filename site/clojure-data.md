@@ -7,27 +7,9 @@ familiar names behave differently.
 
 | In Lispish | What to know |
 |---|---|
-| `conj`, `disj` | Work on maps and sets only, not on lists, vectors or `nil` |
-| `assoc` | Works on maps and `nil`, not on vectors |
-| `get` | Doesn't work on a vector. Call the vector: `([10 20] 1)` |
-| `nth` | Takes the index first: `(nth 1 xs)` |
-| `set` | Takes the items: `(set 1 2)`. For a collection, `(apply set xs)` |
 | `seq` | Is a [protocol](protocols.md), not a function. Use `empty?` |
 | `format` | Uses .NET's `{0}`. [`cj-format`](format.md) takes `%d` and `%s` |
-| `pr-str` | Takes one value |
 | `=` | `(= 1 1.0)` is `true` |
-
-```lisp
-(conj [1 2] 3)
-;error> conj: expected a map or set
-```
-
-To add to a vector, build a new one.
-
-```lisp
-(apply vector (concat [1 2] [3]))
-;=> [1 2 3]
-```
 
 A string isn't a sequence. `count` works on it, but use `.ToCharArray` to go through its characters.
 
@@ -42,39 +24,29 @@ returns `nil`.
 ## Sequences
 
 `map`, `filter`, `take` and `drop` are [lazy](lazy.md), and there's `lazy-seq`. Going through a map gives `[key value]`
-vectors, which you read with `nth`.
+vectors, which you can [destructure](destructuring.md).
 
 ```lisp
-(map #(nth 0 %) {:a 1})
+(for [[k v] {:a 1}] k)
 ;=> (:a)
 ```
 
-## What to write instead
+## What's missing
 
-| Clojure | Lispish |
-|---|---|
-| `(remove p xs)` | `(filter (complement p) xs)` |
-| `(mapcat f xs)` | `(apply concat (map f xs))` |
-| `(vec xs)` | `(apply vector xs)` |
-| `(take-while p xs)` | `(.TakeWhile xs p)` |
-| `(distinct xs)` | `(.Distinct xs)` |
-| `(sort-by f xs)` | `(.OrderBy xs f)` |
-
-There's also no `into`, `merge`, `update`, `get-in`, `assoc-in`, `partition`, `group-by`, `frequencies`, `zipmap`,
-`repeat` or `iterate`.
+There's no `into`, `merge`, `update`, `get-in`, `assoc-in`, `partition`, `group-by`, `frequencies`, `zipmap`, `repeat`
+or `iterate`.
 
 Methods that start with a dot are [LINQ](linq.md), which works on any finite sequence. The result is a .NET sequence,
 and the sequence functions read it.
 
 ```lisp
-(map identity (.OrderBy ["ccc" "a" "bb"] count))
-;=> ("a" "bb" "ccc")
+(map identity (.OrderByDescending ["ccc" "a" "bb"] count))
+;=> ("ccc" "bb" "a")
 ```
 
 ## State and numbers
 
-`atom`, `deref`, `@`, `reset!`, `swap!` and `compare-and-set!` work as in Clojure. There are no watches or validators,
-and no refs or agents.
+[Atoms and agents](atoms.md) work as in Clojure, with watches and validators. There are no refs, so there's no `dosync`.
 
 Numbers are .NET's, with ratios and `bigint`. A sum that's too big for a `long` becomes a `bigint`, so you don't need
 `+'`.

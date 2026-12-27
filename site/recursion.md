@@ -28,9 +28,39 @@
 ;out> 1
 ```
 
+## for
+
+`for` makes a [lazy sequence](lazy.md) from other sequences, as in Clojure. With two bindings, the second runs all the
+way through for each item of the first.
+
+```lisp
+(for [x [1 2 3] :when (odd? x)
+      y [:a :b]]
+  [x y])
+;=> ([1 :a] [1 :b] [3 :a] [3 :b])
+```
+
+After a binding, `:when` skips items, `:while` stops at the first item that fails, and `:let` names values. `doseq`
+takes the same bindings, and runs its body for the effect.
+
+## loop and recur
+
+`loop` names values and runs its body. `recur` goes round again with new values. It takes no stack.
+
+```lisp
+(loop [n 5 result 1]
+  (if (= n 0)
+      result
+      (recur (- n 1) (* result n))))
+;=> 120
+```
+
+`recur` also works in a function with no `loop`, and calls that function again. It has to be in tail position to take
+no stack.
+
 ## Tail calls
 
-To compute a value in a loop, write a function that calls itself.
+You can also loop by writing a function that calls itself by name.
 
 A call is in **tail position** when it's the last thing a function does. A tail call takes no stack, so it can repeat
 any number of times.

@@ -66,7 +66,7 @@ The value can be anything, and is turned into text as `str` does it. Text that's
 
 ## Values as they are written
 
-`pr-str` returns the text that would write one value in code. A string keeps its quotes and a character keeps its `\`.
+`pr-str` returns the text that would write a value in code. With several values, it puts a space between them. A string keeps its quotes and a character keeps its `\`.
 
 ```lisp
 (str "Ada")

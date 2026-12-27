@@ -18,12 +18,12 @@ internal sealed partial class Server
 
         var require = $"(require {module} :refer ({name}))";
         return new Advice(
-            (near?.Hint is { } meant ? meant + "\n" : "") + $"The module {module} exports {name}: {require}",
+            $"The module {module} exports {name}: {require}" + (near?.Hint is { } meant ? "\n" + meant : ""),
             (text, range) =>
             {
                 var at = AfterModuleForm(text);
                 var add = new DocumentFix($"Add {require}", Confidence.Likely, [(at, at, require + "\n")]);
-                return [.. near?.Fixes(text, range) ?? [], add];
+                return [add, .. near?.Fixes(text, range) ?? []];
             });
     }
 

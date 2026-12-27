@@ -39,6 +39,7 @@ public class WatchAndAgentTests
     [InlineData("(def a (agent 0 :validator even?))\n(set-error-mode! a :continue)\n(send a inc)\n(await a)\n@a", "0")]
     [InlineData("(defn-async f [] (def a (agent 1)) (send a inc) (await a) @a)\n(await (f))", "2")]
     [InlineData("(def a (agent 1))\n(list (agent? a) (agent? 1) (error-mode a))", "(true false :fail)")]
+    [InlineData("(def a (agent 0 :error-handler (fn [ag e] nil)))\n(def p (spawn (fn-async [] (send a (fn [n] (self))) (await a))))\n(await (wait-exit p))\n@a", "0")]
     public void Agents_run_actions_one_at_a_time(string source, string expected) => Assert.Equal(expected, Eval(Log + source));
 
     [Fact]

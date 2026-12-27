@@ -631,6 +631,9 @@ internal sealed class ProcessSystem
     // The process whose code is running, wherever it has got to: it follows the code across a wait.
     private static readonly AsyncLocal<LispishProcess?> Running = new();
 
+    /// <summary>Makes what runs from here no process's code, though it flowed from one's.</summary>
+    public static void Leave() => Running.Value = null;
+
     private readonly Evaluator _evaluator;
     private ProcessScheduler[] _schedulers;
     private readonly int _threads;

@@ -28,7 +28,8 @@ A string isn't a sequence. Call `.ToCharArray` to read its characters.
 
 ## Reading items
 
-`first` returns the first item and `rest` returns the others. `nth` reads by position, counting from 0.
+`first` returns the first item and `rest` returns the others. `nth` reads by position, counting from 0. It takes a
+default for a position past the end.
 
 ```lisp
 (def letters ["a" "b" "c"])
@@ -39,11 +40,11 @@ A string isn't a sequence. Call `.ToCharArray` to read its characters.
 ;=> ("b" "c")
 (second letters)
 ;=> "b"
-(nth 2 letters)
+(nth letters 2)
 ;=> "c"
 (last letters)
 ;=> "c"
-(nth 9 letters)
+(nth letters 9)
 ;=> nil
 (empty? letters)
 ;=> false
@@ -132,6 +133,18 @@ another. Sets, maps and strings stay whole.
 ;=> (1 2 3 4 5)
 ```
 
+`remove` drops the items that pass a test. `take-while` stops at the first that fails it, and `distinct` drops repeats.
+`mapcat` joins the sequences that a function returns. These are lazy, and `vec` reads a sequence into a vector.
+
+```lisp
+(remove odd? [1 2 3 4])
+;=> (2 4)
+(mapcat (fn [n] [n n]) [1 2])
+;=> (1 1 2 2)
+(vec (distinct (take-while (fn [n] (< n 3)) [1 2 1 3])))
+;=> [1 2]
+```
+
 ## Sorting and reversing
 
 `sort` returns a list in order, smallest first. You can give it a function that returns `true` if its first argument
@@ -156,6 +169,13 @@ Without a function, `sort` uses `ordered?`. It compares numbers of any type by s
 ;=> false
 (sort (list :b :a))
 ;error> cannot order
+```
+
+`sort-by` orders items by what a function returns for them.
+
+```lisp
+(sort-by count ["ccc" "a" "bb"])
+;=> ("a" "bb" "ccc")
 ```
 
 `reverse` returns a list of the items from last to first. It reads the whole sequence, so don't give it an endless one.

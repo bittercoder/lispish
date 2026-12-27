@@ -1,8 +1,8 @@
 # Lispish for Clojure developers
 
 Most Clojure functions read in Lispish as they are. `def`, `defn`, `fn`, `let`, `#(...)`, vector, map and set literals,
-keyword lookup, `->`, atoms and backquote templates with `~` and `~@` all work. The differences are mostly in what's
-missing.
+keyword lookup, `->`, destructuring, `loop` and `recur`, `for`, atoms, agents and backquote templates with `~` and
+`~@` all work. The differences are mostly in what's missing.
 
 ```lisp
 (defn total [order]
@@ -19,36 +19,16 @@ Two more pages cover [collections](clojure-data.md), where most surprises are, a
 
 ## Definitions
 
-Parameter lists and `let` don't destructure. A function has one list of parameters, `fn` takes no name and `def` takes
-no docstring. Use [`match`](pattern-matching.md) to take a value apart.
+A function has one list of parameters, `fn` takes no name and `def` takes no docstring. There's no `letfn`, `declare`
+or `defn-`. A function can call one that's defined further down the file.
 
-```lisp
-(defn greet [person]
-  (match person
-    (list name age) (str name " is " age)))
-
-(greet (list "Ann" 36))
-;=> "Ann is 36"
-```
-
-There's no `letfn`, `declare` or `defn-`. A function can call one that's defined further down the file.
+[Destructuring](destructuring.md) works as in Clojure, without `:syms` and without namespaced keys.
 
 ## Loops
 
-There's no `loop`, `recur` or `for`. A call in tail position takes no stack, so you write a loop as a function. This
-includes [two functions that call each other](recursion.md).
-
-```lisp
-(defn count-down [n]
-  (if (= n 0)
-      :done
-      (count-down (- n 1))))
-
-(count-down 100000)
-;=> :done
-```
-
-`doseq` takes one name and one sequence.
+`loop`, `recur`, `for` and `doseq` work as [in Clojure](recursion.md). A call in tail position takes no stack either, so
+[two functions can call each other](recursion.md#tail-calls) with no `trampoline`. A `recur` that isn't in tail position
+isn't an error, and uses stack like any call.
 
 ## Records and dispatch
 

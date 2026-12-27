@@ -31,7 +31,7 @@ System.Math:PI
 (import 'java.util.ArrayList)
 (ArrayList.)
 ---
-(import (System.Collections.Generic List))
+(import System.Collections.Generic.List<>)
 (new List<int>)
 ```
 
@@ -69,8 +69,8 @@ One difference matters. A `go` block returns a .NET task, not a channel, so you 
 
 ## Processes
 
-There's no `future`, `promise` or `agent`. For work and state that run on their own, use Erlang-style
-[processes](processes.md). Each has a mailbox, and [supervisors](supervisors.md) restart them when they fail.
+There's no `future` or `promise`. [Agents](atoms.md#agents) are there. For work that waits for messages, use
+Erlang-style [processes](processes.md). Each has a mailbox, and [supervisors](supervisors.md) restart them when they fail.
 
 ```lisp
 (def pinger

@@ -32,6 +32,7 @@ see: dotnet-types.md import typeof
 see: delegates.md fn
 see: lazy.md lazy-seq
 see: conditionals.md if cond and or
+see: recursion.md recur
 see: s-expressions.md quote
 see: errors.md try throw
 see: resources.md using
@@ -39,7 +40,7 @@ see: resources.md using
 area: control binding async errors
 guide: conditionals.md pipelines.md recursion.md macros.md async.md errors.md raising-errors.md
 see: pipelines.md -> ->> doto
-see: recursion.md dotimes while doseq
+see: recursion.md dotimes while doseq for loop recur
 see: async.md defn-async delay-async
 see: raising-errors.md check-arg
 [Functions and logic]
@@ -57,8 +58,9 @@ guide: sequences.md lists.md lazy.md linq.md
 names: apply cons conj drop take filter map first rest empty? car cdr list list? pair pair-first pair-second pair? set-pair-first! set-pair-second! seq
 [Collections and state]
 area: collections
-guide: collections.md
-names: assoc dissoc disj hash-map hash-map? immutable? keys vals set set? vector vector? atom atom? compare-and-set! deref reset! swap! ref?
+guide: collections.md atoms.md
+see: atoms.md atom swap! reset! deref agent send-off await-for add-watch set-validator!
+names: agent agent? agent-error restart-agent send-off await-for set-error-handler! set-error-mode! error-mode add-watch remove-watch set-validator! get-validator assoc dissoc disj hash-map hash-map? immutable? keys vals set set? vector vector? atom atom? compare-and-set! deref reset! swap! ref?
 [Strings, output and formatting]
 area: strings output display format-clojure format-dotnet format-cl fstr
 guide: strings.md characters.md interpolation.md format.md fstr.md formatter.md parinfer.md displayables.md displayable-protocol.md media-types.md show-forms.md images.md displayables-browser.md displayables-terminal.md displayables-tutorial.md

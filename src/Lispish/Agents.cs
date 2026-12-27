@@ -40,7 +40,11 @@ public sealed record AgentCell : AtomBase
 }
 
 // An action to run, or else a mark that says when those before it have run.
-internal sealed record AgentAction(SExprBase? Function, SExprBase[] Arguments, SourcePosition At, TaskCompletionSource? Done);
+internal sealed record AgentAction(SExprBase? Function, SExprBase[] Arguments, SourcePosition At, TaskCompletionSource? Done)
+{
+    // What flows with the code that sent it, such as where its output goes.
+    public ExecutionContext? Context { get; } = ExecutionContext.Capture();
+}
 
 public sealed partial class Evaluator
 {
@@ -199,7 +203,6 @@ public sealed partial class Evaluator
     private void Start(AgentCell agent)
     {
         Interlocked.Increment(ref _busyAgents);
-        // Without the sender's context, as the action is not part of the process or go block that sent it.
         ThreadPool.UnsafeQueueUserWorkItem(static run => run.Evaluator.Drain(run.Agent), (Evaluator: this, Agent: agent), false);
     }
 
@@ -222,7 +225,9 @@ public sealed partial class Evaluator
                 }
 
                 if (action.Done is { } done) done.TrySetResult();
-                else Act(agent, action);
+                else if (action.Context is { } context)
+                    ExecutionContext.Run(context, _ => ActOutsideProcess(agent, action), null);
+                else ActOutsideProcess(agent, action);
             }
         }
         finally
@@ -230,6 +235,13 @@ public sealed partial class Evaluator
             Current = outer;
             Interlocked.Decrement(ref _busyAgents);
         }
+    }
+
+    // The action is not part of the process that sent it.
+    private void ActOutsideProcess(AgentCell agent, AgentAction action)
+    {
+        ProcessSystem.Leave();
+        Act(agent, action);
     }
 
     private void Act(AgentCell agent, AgentAction action)
