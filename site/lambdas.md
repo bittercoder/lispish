@@ -36,11 +36,23 @@ a list of the rest.
 The whole body is one call, so `#(vector % 1)` returns a vector and `#(1 2)` is an error. Write a vector as `[1 2]`.
 You can't write a `#()` inside another. Use `fn` for one of them.
 
-A map or set written as `{...}` or `#{...}` isn't evaluated, so `%` in it stays a name. Use `hash-map` there.
+A `%` inside a vector, map or set literal is an argument too.
 
 ```lisp
 (map #(hash-map :id %) [1])
 ;=> ({:id 1})
+(map #(vector {:id %}) [2])
+;=> ([{:id 2}])
+```
+
+`%.Length` reads a .NET member of the argument, and `%2.Length` of the second one. At the head of the body, it calls a
+method, as `(.ToUpper %)` does.
+
+```lisp
+(map #(+ 1 %.Length) ["tea" "cake"])
+;=> (4 5)
+(map #(%.ToUpper) ["tea"])
+;=> ("TEA")
 ```
 
 ## Building functions from functions

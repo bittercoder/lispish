@@ -21,7 +21,11 @@ Lispish, ships with the language and changes nothing for a program that doesn't 
 [ships with Lispish](loading.md#built-in-modules), so a file of your own can't take its place.
 
 A top-level `require` of the module also changes how the rest of the file is read. `~` and `@` become ordinary
-characters in names, `,` and `,@` unquote, and `#(...)` is a vector, as in Common Lisp. In the REPL, this lasts for later entries too.
+characters in names, `,` and `,@` unquote, and `#(...)` is a vector, as in Common Lisp. In the REPL, this lasts for
+later entries too.
+
+Code in such a file can also use `define` and `lambda`, and list names in parentheses as `let` does in Common Lisp.
+Elsewhere these are errors that say what to write.
 
 ## What it gives
 

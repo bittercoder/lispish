@@ -116,15 +116,17 @@ Test for an empty list with `empty?`. Case is kept, so `Foo` and `foo` are diffe
 ### Commas and `#(...)`
 
 A comma is whitespace, and `#(...)` is a [short function](lambdas.md#short-functions). A template unquotes with `~` and
-`~@`, and a vector is written `[1 2 3]`. Files that require `lispish.common-lisp` keep `,`, `,@` and `#(...)` as in
-Common Lisp.
+`~@`, a vector is written `[1 2 3]` and a character `\a`. Files that require `lispish.common-lisp` keep `,`, `,@`,
+`#\a` and `#(...)` as in Common Lisp.
 
 ```compare commonlisp
 `(a ,x ,@more)
 #(1 2 3)
+#\a
 ---
 `(a ~x ~@more)
 [1 2 3]
+\a
 ```
 
 ## Errors and cleanup
