@@ -43,13 +43,13 @@
         (cond (and (equals option :culture) (not (empty? (rest options))))
               (%interpolation-options (rest (rest options)) bindings (list (second options)))
               (vector? option) (do (%interpolation-pairs option)
-                                   (%interpolation-options (rest options) `(~@bindings ~@option) culture))
+                                 (%interpolation-options (rest options) `(~@bindings ~@option) culture))
               ; (name value), which is refused unless code built it or keeps the old forms
               (and (list? option) (equals (.Count (drop 0 option)) 2) (symbol? (first option)))
               (%interpolation-options (rest options) `(~@bindings ~@(%binding-list option "$")) culture)
               :else (%syntax-error option "Bad binding" (str "$: expected [name value...] or :culture, got " (pr-str option))
-                             (if (equals option :culture) "no culture follows this" "this is not a vector of bindings")
-                             "Before the template, write [name value...] or :culture and a culture, as in ($ [n 1] \"{n}\").")))))
+                                   (if (equals option :culture) "no culture follows this" "this is not a vector of bindings")
+                                   "Before the template, write [name value...] or :culture and a culture, as in ($ [n 1] \"{n}\").")))))
 
 ; ($ template) formats the template, with expressions in the braces, as C#'s $"..." has:
 ;   ($ "{name} has {(+ n 1)} new")
