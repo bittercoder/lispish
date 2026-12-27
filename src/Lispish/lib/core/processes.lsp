@@ -63,7 +63,7 @@
     (if (empty? arms)
         `(do (await (receive-message (fn [~each] false) ~milliseconds)) ~@after-body)
         (let [parsed (%match-clauses arms "receive")
-              accept `(fn [~each] (match ~each ~@(%receive-accepting parsed)))
+              accept `(fn [~each] "%helper" (match ~each ~@(%receive-accepting parsed)))
               ; What is accepted is the result of the clause that fits, as a function: the patterns and guards have been run
               ; once, for the message, and what is left is to run it.
               chosen `(await (~message))]

@@ -44,15 +44,18 @@ public class LoopRecurTests
         using var evaluator = new Evaluator();
         var result = evaluator.EvalAll(
             """
+            (def answer (atom nil))
             (def p (spawn (fn-async []
-              (loop [total 0]
-                (receive :stop total
-                         n (recur (+ total n)))))))
+              (reset! answer
+                (loop [total 0]
+                  (receive :stop total
+                           n (recur (+ total n))))))))
             (doseq [i (range 20000)] (send p 1))
             (send p :stop)
             (await (wait-exit p))
+            @answer
             """);
 
-        Assert.Equal(":normal", result.ToSyntax());
+        Assert.Equal("20000", result.ToSyntax());
     }
 }
