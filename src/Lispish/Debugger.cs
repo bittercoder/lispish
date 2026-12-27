@@ -298,14 +298,12 @@ public sealed partial class Debugger : IDisposable
     // A function that no line of a program defines, as the library's own, or one that a macro makes of code written in
     // a program, carries on the line that called it. It is not another time that the line is reached.
     private static Activation Called(ClosureValue function, Activation caller) =>
-        new(function) { Last = IsLibrary(function.DefinedAt) || IsGensym(function.Name) ? caller.Last : default };
+        new(function) { Last = CarriesOn(function) ? caller.Last : default };
 
     private static bool IsLibrary(SourcePosition at) => !at.IsKnown;
 
-    // A name that gensym made, as a macro gives a function it defines, such as message__1.
-    private static bool IsGensym(string? name) =>
-        name is not null && name.LastIndexOf("__", StringComparison.Ordinal) is >= 1 and var at && name.Length > at + 2
-        && name.AsSpan(at + 2).IndexOfAnyExceptInRange('0', '9') < 0;
+    private static bool CarriesOn(ClosureValue function) =>
+        IsLibrary(function.DefinedAt) || function.IsMacroBound || Evaluator.IsGensym(function.Name);
 
     // A tail call: the function takes the place of the one that made it, so there is no more to see of that one.
     internal void Replace(ClosureValue function)
@@ -313,7 +311,7 @@ public sealed partial class Debugger : IDisposable
         if (t_quiet) return;
         var stack = State().Stack;
         var top = stack[^1];
-        var carriesOn = IsLibrary(function.DefinedAt) || IsGensym(function.Name);
+        var carriesOn = CarriesOn(function);
         top.Function = function;
         if (!carriesOn) top.Last = top.LastInLibrary = default;
     }

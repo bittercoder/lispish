@@ -49,6 +49,9 @@ public sealed record ClosureValue(
     /// <summary>Whether it was written as a <c>lambda</c> expression, rather than defined by name.</summary>
     internal bool IsLambda { get; init; }
 
+    /// <summary>Whether it was bound to a name that gensym made, and no other since.</summary>
+    internal bool IsMacroBound { get; init; }
+
     /// <summary>Where its name and parameters, or those of a lambda, were written.</summary>
     internal SourcePosition DefinedAt { get; init; }
 

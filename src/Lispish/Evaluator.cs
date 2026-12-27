@@ -416,13 +416,20 @@ public sealed partial class Evaluator
         return result;
     }
 
-    // A function bound to a name is shown by that name.
-    internal SExprBase Named(SExprBase value, string name) => value switch
+    // A function bound to a name is shown by that name, unless gensym made it, as the program did not write it.
+    internal SExprBase Named(SExprBase value, string name)
     {
-        ClosureValue { Name: null } anonymous => anonymous with { Name = name },
-        BuiltinFunction { Async: { Name: null } anonymous } => AsyncFunction(anonymous with { Name = name }),
-        _ => value
-    };
+        var generated = IsGensym(name);
+        ClosureValue Bound(ClosureValue closure) =>
+            closure with { Name = generated ? null : name, IsMacroBound = generated };
+
+        return value switch
+        {
+            ClosureValue { Name: null } anonymous => Bound(anonymous),
+            BuiltinFunction { Async: { Name: null } anonymous } => AsyncFunction(Bound(anonymous)),
+            _ => value
+        };
+    }
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
     public static bool IsTruthy(SExprBase value) => value?.IsTruthy ?? true;

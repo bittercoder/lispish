@@ -1,0 +1,18 @@
+error: Type mismatch
+  ┌─ match-function-fails.lsp:5:27
+  │
+5 │ (run [:act (fn [n] (first n))])
+  │                           ^ this is an Integer
+
+The first function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    0
+
+Called from:
+
+    match-function-fails.lsp:4:18, calling a function
+    match-function-fails.lsp:5:1, calling run

@@ -1,0 +1,11 @@
+error: Wrong number of arguments
+  ┌─ match-function-arity.lsp:5:1
+  │
+4 │ (def act (second-of [:act (fn [n] n)]))
+  │                               --- act is defined here
+5 │ (act 1 2)
+  │ ^^^^^^^^^ 2 arguments given
+
+The function act takes 1 argument:
+
+    (act n)

@@ -54,7 +54,7 @@ internal static class EvaluationErrors
         {
             // A call inside the core library, or one that a macro of its wrote of a function for its own use.
             if (!at.IsKnown || function?.StartsWith('%') == true) return false;
-            (error.Trace ??= new CallTrace()).Add(function ?? "a function", at);
+            (error.Trace ??= new CallTrace()).Add(function is null || Evaluator.IsGensym(function) ? "a function" : function, at);
             error.Explained = null;
             return false;
         }

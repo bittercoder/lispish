@@ -28,6 +28,11 @@ public sealed partial class Evaluator
     }, signature: "name", doc: "Gives the symbol with the name, which is a string. A macro uses it to make a name from parts.");
 
     // A name that no one has written, as far as can be arranged.
+    // A name that gensym made, such as message__1.
+    internal static bool IsGensym(string? name) =>
+        name is not null && name.LastIndexOf("__", StringComparison.Ordinal) is >= 1 and var at && name.Length > at + 2
+        && name.AsSpan(at + 2).IndexOfAnyExceptInRange('0', '9') < 0;
+
     internal Symbol Gensym(string prefix) => new($"{prefix}__{Interlocked.Increment(ref _gensyms)}");
 
     // A template's names keep their meaning, so binding one would not do what it appears to.
