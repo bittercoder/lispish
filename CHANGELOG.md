@@ -6,6 +6,8 @@
   own .NET. The .NET 10 build can't define a union of .NET types or a closed class. The container images stay on
   .NET 11.
 - Giving a parameter of `defn` or `fn` a type, as in `(x int)`, now reports an error that shows how to check the type instead.
+- A function held in a generated name, such as one that `match` takes from a list, is no longer shown as `item__29` in
+  errors, traces and printed values.
 
 ## 0.6.2
 
