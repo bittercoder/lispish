@@ -1,5 +1,5 @@
 # The packages, made and tried as a release does, so that a push to a branch shows what a release would find. The
-# repository has to be checked out and the SDK set up first.
+# repository has to be checked out and the .NET 10 and 11 SDKs set up first.
 name: Pack
 description: >-
   Packs every package into artifacts/packages, then installs the tools from there and runs them. Packages the VS Code
@@ -26,10 +26,20 @@ runs:
       env:
         VERSION: ${{ inputs.version }}
       run: |
-        for tool in lispish lispish-web; do
-          dotnet tool install "$tool" --tool-path "$RUNNER_TEMP/tools" --source "$PWD/artifacts/packages" --version "$VERSION"
+        packages=$PWD/artifacts/packages
+        smoke=$PWD/scripts/smoke-release.sh
+        # Each SDK installs the build for its own framework.
+        for sdk in 10 11; do
+          mkdir "$RUNNER_TEMP/sdk$sdk"
+          cd "$RUNNER_TEMP/sdk$sdk"
+          echo "{\"sdk\":{\"version\":\"$sdk.0.100\",\"rollForward\":\"latestFeature\"}}" > global.json
+          echo '(System.Console:WriteLine System.Runtime.InteropServices.RuntimeInformation:FrameworkDescription)' > framework.lsp
+          for tool in lispish lispish-web; do
+            dotnet tool install "$tool" --tool-path tools --source "$packages" --version "$VERSION"
+            "tools/$tool" framework.lsp | grep "^\.NET $sdk\."
+          done
+          "$smoke" "$VERSION" tools tools
         done
-        scripts/smoke-release.sh "$VERSION" tools "$RUNNER_TEMP/tools"
     - uses: actions/setup-node@v7
       with:
         node-version: 24

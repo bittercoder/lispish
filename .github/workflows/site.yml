@@ -13,6 +13,10 @@ permissions:
 jobs:
   # Optimized code can fail where unoptimized code does not. The build job tests Debug.
   release-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [net10.0, net11.0]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -21,6 +25,7 @@ jobs:
       - uses: ./.github/actions/test
         with:
           configuration: Release
+          framework: ${{ matrix.framework }}
 
   build:
     runs-on: ubuntu-latest
@@ -45,7 +50,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 11.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - id: current
         run: echo "version=$(dotnet msbuild src/Lispish -getProperty:Version)" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/pack
