@@ -53,5 +53,5 @@ Gives a lazy sequence of f called with each item of coll. With more colls, f is 
 nil
 ```
 
-Leave with `(exit)`. The [other keys and commands](getting-started.md#using-the-terminal-repl) are worth a look. Next,
+Leave with `(exit)`. The [other keys and commands](getting-started.md#chat-with-the-repl) are worth a look. Next,
 [values and names](tutorial-values.md).

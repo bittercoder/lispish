@@ -1,57 +1,60 @@
 # Getting started
 
-You can run Lispish in your browser, in a terminal REPL or from a file.
+Welcome! You can try Lispish right here in your browser, chat with it in a terminal, or point it at a file. Start with
+whichever sounds fun.
 
-## Running examples here
+## Play with the examples
 
-Each example on this site is an editor. It runs when you first scroll to it, and again when you edit it and pause.
-Code with a bracket still open waits until you close it, or press **Ctrl+]** to add the missing brackets.
-
-A run that starts because you typed is stopped if it takes too many steps, such as in a loop you haven't finished
-writing. **Ctrl+Enter** (**Cmd+Enter** on a Mac) runs the code without that limit. **Stop** appears after two seconds,
-and **Reset** puts the original code back.
-
-The first visit downloads the runtime, which is about 10 MB. Each example starts from nothing, so it can't see what
-another one defined. To build something up a step at a time, use the [REPL](repl.md).
-
-The output shows the value of each expression and anything printed. In the code, `;=>` marks an expected value, `;out>`
-a printed line and `;error>` part of an error message.
+Every example on this site is a little editor, so go ahead and poke at it. It runs when you first scroll to it, and
+again each time you change it and pause. **Reset** puts the original back, so you can't break anything.
 
 ```lisp
 (def greeting "Hello")
 ;=> greeting
 
-(System.Console:WriteLine greeting)
-;out> Hello
+(println greeting "tea lovers")
+;out> Hello tea lovers
 
 (+ 1 2 3)
 ;=> 6
 ```
 
-`println` prints its arguments with spaces between them. .NET's `System.Console:WriteLine` works too. Both return `nil`.
+Try changing the greeting, or add a few more numbers to the sum.
 
-An error stops the run, so nothing after it is evaluated.
+You don't have to count brackets. [Parinfer](parinfer.md) adds the closing ones for you as you type, working from your
+indentation. It starts helping once Lispish has loaded, and you can switch it off on the [REPL page](repl.md). With it
+off, **Ctrl+]** adds any missing brackets.
+
+In the code, `;=>` shows the value to expect, `;out>` a printed line and `;error>` part of an error message. An error
+stops the run, so nothing after it happens:
 
 ```lisp
 (/ 1 0)
 ;error> Division by zero
 ```
 
-### What the browser can't do
+### Good to know
 
-The browser runs the same interpreter, compiled to WebAssembly. It has no NuGet packages (`package`), new threads or
-web servers, and it can't read your files. Code that needs these doesn't run here, so run it on your own machine.
-
-[Recursion](recursion.md#recursion-that-is-too-deep) that isn't a tail call goes only a couple of hundred calls deep at
-most, and less in async functions. [Browser limitations](browser.md) has the full list.
+- The first visit downloads Lispish itself, about 10 MB.
+- Each example starts fresh and can't see the others. To build something up step by step, use the [REPL](repl.md).
+- Written a loop that never ends? A run started by typing gives up after a while. **Ctrl+Enter** (**Cmd+Enter** on a
+  Mac) runs without that limit, and **Stop** appears after two seconds.
+- The browser has no packages, new threads, web servers or access to your disk, and deep
+  [recursion](recursion.md#recursion-that-is-too-deep) runs out of room sooner. See
+  [browser limitations](browser.md).
 
 ## Installing
 
-You can [install a release](installing.md) as a .NET tool or a container image. To run Lispish from its source, you need
-Git and the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
+Ready to take it home? With the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), one command installs
+Lispish:
 
-It also builds for .NET 10 if you add `-p:LispishFramework=net10.0` to each `dotnet` command. That build can't define a
-[union of .NET types](unions.md).
+```sh
+dotnet tool install --global lispish
+```
+
+Then `lispish repl` starts a REPL. [Installing a release](installing.md) also covers the web tool and container images.
+
+Like to tinker? You can run it from source instead, which needs Git too:
 
 ```sh
 git clone https://github.com/bittercoder/lispish.git
@@ -59,7 +62,12 @@ cd lispish
 dotnet run --project src/Lispish
 ```
 
-That starts a REPL. In a folder with a [`project.lsp`](projects.md), add `-- repl`.
+On .NET 10, add `-p:LispishFramework=net10.0` to each `dotnet` command. That build can't define a
+[union of .NET types](union-types.md).
+
+## Chat with the REPL
+
+The *REPL* reads what you type, runs it and prints the answer. It's a great place to try out an idea.
 
 ```repl
 lispish> (defn square [x] (* x x))
@@ -69,41 +77,40 @@ lispish> (square 12)
 lispish> (exit)
 ```
 
-## Using the terminal REPL
+It has a few tricks to save you typing:
 
-- Input that stops inside a list or string carries on to the next line.
-- [Parinfer](parinfer.md) puts in closing brackets from your indentation. Set `LISPISH_PARINFER=off` to turn it off.
-- **Up** and **Down** recall earlier lines.
-- Suggestions appear as you type. Choose one with **Up** and **Down**, take it with **Tab** and close the list with
-  **Esc**.
-- A long list is shown 50 items at a time. Type `(more)` for the next page.
-- After an error that offers a fix, `(fix)` shows the corrected entry and runs it. With several fixes, write
-  `(fix 1)` or `(fix 2)`.
-- `(clear)` clears the screen. `(exit)`, `(quit)` or **Ctrl+D** on an empty line leaves.
-- Set the `NO_COLOR` environment variable to turn colour off.
+- Unfinished input carries on to the next line, and [Parinfer](parinfer.md) fills in closing brackets here too. Set
+  `LISPISH_PARINFER=off` if you'd rather do it yourself.
+- Suggestions pop up as you type. Choose with **Up** and **Down**, take one with **Tab**, or press **Esc** to close
+  the list.
+- **Up** and **Down** also bring back earlier input.
+- Made a typo? When an error offers a fix, `(fix)` applies it and runs the code again. With several fixes, pick one
+  with `(fix 1)` or `(fix 2)`.
+- Long lists arrive 50 items at a time, and `(more)` shows the next batch.
+- `(clear)` tidies the screen. `(exit)`, `(quit)` or **Ctrl+D** on an empty line says goodbye.
+- Set the `NO_COLOR` environment variable if you prefer it without colour.
 
-## Running a file
+## Run a file
 
-Put code in a file, say `hello.lsp`:
+Time to write a program. Save this as `hello.lsp`:
 
 ```lisp no-run
 (def name (if (empty? *args*) "world" (first *args*)))
 
-(System.Console:WriteLine (System.String:Concat "Hello, " name))
+(println "Hello," name)
 ```
 
-Then give its path and any arguments. The program reads the arguments as strings in `*args*`.
+Run it, and pass it a name. The program finds its arguments, as strings, in `*args*`.
 
 ```sh
-dotnet run --project src/Lispish -- hello.lsp Ada
+lispish hello.lsp Ada
 ```
 
-Running a file prints only what the code prints. The values of its expressions aren't shown. An error makes it exit
-with status 1.
+It greets Ada. Leave the name off and it greets the world. From source, the command is
+`dotnet run --project src/Lispish -- hello.lsp Ada`.
 
-`dotnet run --project src/Lispish -- --help` lists what else the command takes.
+A file prints only what your code prints, not the value of each expression. If something goes wrong, you get the error
+and exit status 1. `lispish --help` lists what else the command can do, and `lispish --version` (or `(lispish-version)`
+in code) says which version you have.
 
-`--version` prints the version of Lispish. A program can read the same string with `(lispish-version)`. A build is
-version 0.5.0 unless you give it another, as in `dotnet publish src/Lispish -p:LispishVersion=0.6.0`.
-
-Next, [start a REPL session](tutorial-repl.md) on your own machine.
+Next stop: [your first REPL session](tutorial-repl.md).
