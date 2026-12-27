@@ -52,13 +52,18 @@ public static class Formatter
             for (var i = 0; i < nodes.Count; i++)
             {
                 var node = nodes[i];
+                var commas = node.CommasBefore;
                 if (i > 0)
                 {
+                    commas = TrailingCommas(nodes[i - 1], node);
                     if (node.Breaks > 0 || nodes[i - 1].Type == SyntaxNode.Kind.LineComment) NewLine(node.Breaks, 0);
                     else Append(SpaceBefore(node));
                 }
+                else commas = node.CommasAfterPrevious + commas;
 
+                AppendCommas(commas);
                 Write(node, Context.Code, 0);
+                Append(node.CommasAtEndOfText);
             }
 
             if (nodes.Count > 0) _out.Append('\n');
@@ -75,6 +80,21 @@ public static class Formatter
         {
             _out.Append('\n', Math.Clamp(breaks, 1, 2)).Append(' ', indent);
             _column = indent;
+        }
+
+        // Writes the commas that stay at the end of what was written, and gives those that go before the next node. None
+        // can be written at the end of a line comment.
+        private string TrailingCommas(SyntaxNode previous, SyntaxNode next)
+        {
+            if (previous.Type == SyntaxNode.Kind.LineComment) return next.CommasAfterPrevious + next.CommasBefore;
+            Append(next.CommasAfterPrevious);
+            return next.CommasBefore;
+        }
+
+        // Commas that start a line, or follow the opening bracket, keep a space after them.
+        private void AppendCommas(string commas)
+        {
+            if (commas.Length > 0) Append(commas + " ");
         }
 
         // Comments at the end of a line may have been lined up by hand, so keep their spacing.
@@ -97,6 +117,7 @@ public static class Formatter
             {
                 var child = node.Children[i];
                 if (i > 0 && child.Breaks > 0) return (total, false);
+                total += child.CommasAfterPrevious.Length + child.CommasBefore.Length;
                 if (i > 0) total += SpaceBefore(child).Length;
                 var (size, whole) = Measure(child, limit);
                 total += size;
@@ -115,6 +136,7 @@ public static class Formatter
             {
                 if (i > from && items[i].Breaks > 0) return column > width;
                 if (items[i].Type == SyntaxNode.Kind.LineComment) return column > width; // comments may overhang
+                column += items[i].CommasAfterPrevious.Length + items[i].CommasBefore.Length;
                 if (i > from) column++;
                 var (size, whole) = Measure(items[i], width);
                 column += size;
@@ -139,6 +161,7 @@ public static class Formatter
                     foreach (var child in node.Children)
                     {
                         if (child.Breaks > 0 && child != node.Children[0]) NewLine(1, start);
+                        AppendCommas(child.CommasAfterPrevious + child.CommasBefore);
                         Write(child, inner, trailing);
                         if (child.Type == SyntaxNode.Kind.LineComment) NewLine(1, start + node.Text.Length);
                     }
@@ -195,8 +218,10 @@ public static class Formatter
                 var added = i > 0 && !fromSource && tooLong && !isComment && !FollowsMarker(items, i)
                     && (style.CanBreakBefore(index) || index == 1 && style.CanMoveFirstArgument && !CanLineUp(items, i));
                 var broken = fromSource || added;
+                var commas = i > 0 ? TrailingCommas(items[i - 1], item) : item.CommasAfterPrevious + item.CommasBefore;
                 if (broken) NewLine(item.Breaks, indent);
                 else if (i > 0) Append(SpaceBefore(item));
+                AppendCommas(commas);
 
                 // Arguments line up under the first, if it is on the line of the head.
                 if (index == 1 && !isComment && !broken) firstArgument = _column;
@@ -208,6 +233,7 @@ public static class Formatter
             }
 
             if (items.Count > 0 && items[^1].Type == SyntaxNode.Kind.LineComment) NewLine(1, indent);
+            Append(list.CommasAtEnd);
             Append(list.Closer);
         }
     }

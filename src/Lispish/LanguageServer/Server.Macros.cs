@@ -184,11 +184,16 @@ internal sealed partial class Server
 
             if (node.Kind == NodeKind.Atom && Word(text, node) is var atom && (atom.StartsWith('@') || atom.StartsWith('#') && !atom.StartsWith("#\\")))
                 return false;
-            if (node.IsContainer && !Plain(text, node.Children, names, rest)) return false;
+            if (node.IsContainer && (AfterHash(text, node) || !Plain(text, node.Children, names, rest))) return false;
         }
 
         return true;
     }
+
+    // Whether a list is that of #(...) or #C(...), whose # is not part of the node.
+    private static bool AfterHash(string text, Node node) =>
+        node.Kind == NodeKind.List && node.Start > 0
+        && (text[node.Start - 1] == '#' || node.Start > 1 && text[node.Start - 2] == '#' && text[node.Start - 1] is 'C' or 'c');
 
     // Whether the call gives the macro the arguments it takes, each written plainly.
     private static bool Fits(string text, Node call, MacroTemplate template)

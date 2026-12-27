@@ -58,7 +58,7 @@ public static partial class Parser
 
         public int? EndOfExpression(string text, int start)
         {
-            if (start >= text.Length || char.IsWhiteSpace(text[start])) return null;
+            if (start >= text.Length || IsBlank(text[start])) return null;
             var stack = RentStack();
             try
             {
@@ -74,19 +74,22 @@ public static partial class Parser
             }
         }
 
+        public bool IsBlank(char c) => char.IsWhiteSpace(c) || c == ',' && dialect == Dialect.Lispish;
+
         public int PrefixLength(string text, int offset) =>
-            Scanning.PrefixLength(text.AsSpan(offset), tildeAndAt: dialect == Dialect.Lispish);
+            Scanning.PrefixLength(text.AsSpan(offset), lispish: dialect == Dialect.Lispish);
 
         public string? Spelling(string text, int offset)
         {
             var rest = text.AsSpan(offset);
             return rest switch
             {
-                [',', '@', ..] => ",@",
+                [',', '@', ..] when dialect == Dialect.CommonLisp => ",@",
                 ['~', '@', ..] when dialect == Dialect.Lispish => "~@",
-                [',', ..] => ",",
+                [',', ..] when dialect == Dialect.CommonLisp => ",",
                 ['~', ..] when dialect == Dialect.Lispish => "~",
                 ['[', ..] => "[",
+                ['#', '(', ..] when dialect == Dialect.Lispish => "#(",
                 _ => null
             };
         }

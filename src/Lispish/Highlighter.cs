@@ -39,7 +39,7 @@ public static class Highlighter
         {
             var c = text[i];
             var start = i;
-            if (char.IsWhiteSpace(c))
+            if (readers.At(i).IsBlank(c))
             {
                 i++;
             }
@@ -55,10 +55,13 @@ public static class Highlighter
             }
             else if (c == '(')
             {
-                var literal = i > 0 && (text[i - 1] == '#' || i > 1 && text[i - 2] == '#' && text[i - 1] is 'C' or 'c'); // #(..) and #C(..)
+                // #C(..) and the vector #(..) of Common Lisp hold values, where Lispish's #(..) is a call.
+                var literal = i > 0 && (text[i - 1] == '#' && readers.At(i) == Readers.CommonLisp
+                                        || i > 1 && text[i - 2] == '#' && text[i - 1] is 'C' or 'c');
                 styles[i] = Bracket(depth++);
                 untilNames = 0;
-                atHead = !namesNext && !literal && (i == 0 || text[i - 1] is not ('\'' or '`')); // quoted data is not a call
+                var before = i > 1 && text[i - 1] == '#' ? i - 2 : i - 1;
+                atHead = !namesNext && !literal && (before < 0 || text[before] is not ('\'' or '`')); // quoted data is not a call
                 namesNext = false;
                 i++;
             }
@@ -97,6 +100,8 @@ public static class Highlighter
                 // The character itself may be a bracket or quote.
                 if (character) i = Math.Min(i + prefix + 1, text.Length);
                 while (i < text.Length && !EndsName(text, i)) i++;
+                // A comma is a delimiter that is not whitespace everywhere, so is stepped over where nothing else was.
+                if (i == start) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (text.AsSpan(start, i - start) is "nil" or "true" or "false")
                     Array.Fill(styles, Style.Constant, start, i - start);

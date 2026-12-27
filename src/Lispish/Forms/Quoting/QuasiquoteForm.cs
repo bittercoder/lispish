@@ -24,14 +24,19 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
     private sealed class Template(Evaluator evaluator, Environment env)
     {
         private Dictionary<string, Symbol>? _fresh;
+        private Dictionary<string, Symbol>? _arguments; // the fresh names of the arguments of the template's #()
         private readonly Environment _home = env.DefinitionScope();
 
         // The depth counts the quasiquotes around an expression, less the unquotes: only at 1 is an unquote ours.
         public SExprBase Fill(SExprBase expr, int depth) => expr switch
         {
             Symbol { Package: null } symbol when symbol.Name.Length > 1 && symbol.Name[^1] == '#' => Fresh(symbol),
+            Symbol { Package: null, Home: null } symbol when _arguments?.GetValueOrDefault(symbol.Name) is { } argument =>
+                argument with { Position = Placed(symbol.Position) },
             Symbol { Home: null } symbol when symbol.Name != "&" =>
                 symbol.WithHome(_home) with { Position = Placed(symbol.Position) },
+            List { Count: 3, First: Symbol { Package: null, Name: ReaderFunction.Head } } function when depth == 1 =>
+                FillFunction(function),
             List { IsEmpty: false } list => FillList(list, depth),
             // () as the template has it is written where the call is, as a list with items is.
             List { IsEmpty: true, Position.HasLocation: true } empty => Build([], Placed(empty.Position)),
@@ -49,6 +54,24 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             if (!_fresh.TryGetValue(symbol.Name, out var fresh))
                 _fresh[symbol.Name] = fresh = evaluator.Gensym(symbol.Name[..^1]);
             return fresh;
+        }
+
+        // The arguments of a #() in a template are its own, so take fresh names. What is unquoted into it may use the
+        // arguments of a #() that the caller wrote around the call.
+        private SExprBase FillFunction(List function)
+        {
+            var outer = _arguments;
+            if (function[1] is VectorValue parameters)
+                _arguments = parameters.Items.OfType<Symbol>().Where(p => ReaderFunction.ArgumentNumber(p.Name) is not null)
+                    .ToDictionary(p => p.Name, p => evaluator.Gensym(p.Name), StringComparer.Ordinal);
+            try
+            {
+                return FillList(function, 1);
+            }
+            finally
+            {
+                _arguments = outer;
+            }
         }
 
         private SExprBase FillList(List list, int depth)

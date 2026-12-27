@@ -53,10 +53,10 @@ public class ParseException(string message, int line, int column)
 /// <item>characters <c>\a</c> or <c>#\a</c>, <c>#\😀</c>, <c>#\space</c>, <c>#\x41</c>; strings <c>"a\n"</c></item>
 /// <item><c>nil</c>, <c>true</c>, <c>false</c>; keywords <c>:a</c></item>
 /// <item>symbols <c>foo</c>, <c>+</c> (case-sensitive), package-qualified <c>pkg:name</c> and <c>pkg::name</c></item>
-/// <item>lists <c>(a b)</c> and vectors <c>[a b]</c> or <c>#(a b)</c></item>
-/// <item>quoting <c>'x</c>, <c>`x</c>, <c>,x</c>, <c>,@x</c>, which read as <c>(quote x)</c>, <c>(quasiquote x)</c>,
-/// <c>(unquote x)</c> and <c>(unquote-splicing x)</c>; <c>~x</c> and <c>~@x</c> are the same, and <c>@x</c> reads
-/// as <c>(deref x)</c></item>
+/// <item>lists <c>(a b)</c> and vectors <c>[a b]</c>; commas are whitespace</item>
+/// <item>quoting <c>'x</c>, <c>`x</c>, <c>~x</c>, <c>~@x</c>, which read as <c>(quote x)</c>, <c>(quasiquote x)</c>,
+/// <c>(unquote x)</c> and <c>(unquote-splicing x)</c>, and <c>@x</c> reads as <c>(deref x)</c></item>
+/// <item>functions <c>#(f % %2 %&amp;)</c>, which read as <c>(lisp/fn [% %2 &amp; %&amp;] (f % %2 %&amp;))</c></item>
 /// <item><c>;</c> line comments and nestable <c>#| ... |#</c> block comments</item>
 /// <item>string escapes <c>\\ \" \n \r \t</c>, <c>\uXXXX</c> (a UTF-16 unit) and <c>\u{X...}</c> (a code point)</item>
 /// </list>
@@ -185,6 +185,9 @@ public static partial class Parser
         private int _line = start.Line;
         private int _column = start.Column;
         private int _nesting;
+        private Dictionary<int, string>? _arguments; // those of the #() being read, by number
+
+        private readonly bool IsLispish => reader.Dialect == Dialect.Lispish;
 
         // Far past what anyone writes, and little enough to be read and evaluated on a host's own threads.
         private const int MaxNesting = 1000;
@@ -218,7 +221,7 @@ public static partial class Parser
             while (!AtEnd)
             {
                 var c = _text[_pos];
-                if (char.IsWhiteSpace(c)) SkipTo(_pos + 1);
+                if (char.IsWhiteSpace(c) || c == ',' && IsLispish) SkipTo(_pos + 1);
                 else if (c == ';')
                 {
                     var end = _text[_pos..].IndexOf('\n');
@@ -245,7 +248,7 @@ public static partial class Parser
             SkipTo(i);
         }
 
-        // 'x  `x  ,x  ,@x  ~x  ~@x  @x become (quote x), (quasiquote x), (unquote x), (unquote-splicing x) and (deref x).
+        // 'x  `x  ,x  ,@x (in Common Lisp)  ~x  ~@x  @x become (quote x), (quasiquote x), (unquote x), (unquote-splicing x) and (deref x).
         private SExprBase ReadQuoted()
         {
             var (line, column) = (_line, _column);
@@ -306,13 +309,14 @@ public static partial class Parser
                 case ']': throw Error("Unexpected ']'", ParseErrorKind.Unexpected);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
-                case '\'' or '`' or ',': return ReadQuoted();
+                case '\'' or '`': return ReadQuoted();
+                case ',' when !IsLispish: return ReadQuoted();
                 case '~' or '@' when reader.Dialect == Dialect.Lispish: return ReadQuoted();
                 case '\\': return ReadCharacter(prefix: 1);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\':
                     return reader.Dialect == Dialect.CommonLisp ? ReadCharacter(prefix: 2) : throw HashCharacter();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(':
-                    return reader.Dialect == Dialect.CommonLisp ? ReadVector() : throw HashParenthesis();
+                    return IsLispish ? ReadFunction() : ReadVector();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
                     return ReadComplex();
                 // #'f is f: Lispish is a Lisp-1, so a function is named by its symbol, as it is in Common Lisp's #'.
@@ -344,8 +348,75 @@ public static partial class Parser
             return new ParseException($"#\\ and {what} is written \\{name}", line, column);
         }
 
-        private readonly ParseException HashParenthesis() =>
-            new("#(...) is written [...]", _line, _column);
+        // #(f % %2) is (lisp/fn [% %2] (f % %2)).
+        private SExprBase ReadFunction()
+        {
+            var (line, column) = (_line, _column);
+            if (_arguments is not null) throw new ParseException("#() cannot be written inside another #()", line, column);
+
+            _arguments = [];
+            SkipTo(_pos + 1);
+            var body = (List)ReadList();
+            var arguments = _arguments;
+            _arguments = null;
+            if (body is { IsEmpty: false, First: var head and (IntValue or BigIntValue or RatioValue or FloatValue
+                    or DoubleValue or DecimalValue or ByteValue or StringValue or CharacterValue or BooleanValue
+                    or NilValue or DotNetObject) })
+                throw new ParseException($"#(...) is a function, and {head.ToSyntax()} cannot be called",
+                    head.Position.Line, head.Position.Column);
+
+            var position = Pos(line, column);
+            AddArgumentsInStrings(body, arguments);
+            // The parameters have no positions, being written nowhere; only the vector is placed, at the #.
+            var parameters = new VectorValue([.. ReaderFunction.Parameters(arguments)]) { Position = position };
+            var fn = new Symbol(InternName(ReaderFunction.Head)) { Position = position };
+            return List.Cons(fn, List.Cons(parameters, List.Cons(body, List.Empty)), position);
+        }
+
+        private SExprBase Argument(Symbol symbol)
+        {
+            var number = ReaderFunction.ArgumentNumber(symbol.Name) ?? throw new ParseException(
+                $"{symbol.Name} is not an argument of #()", symbol.Position.Line, symbol.Position.Column);
+            if (_arguments!.TryAdd(number, symbol.Name)) return symbol;
+            var first = _arguments[number];
+            return first == symbol.Name ? symbol : symbol with { Name = first };
+        }
+
+        // What a $ string has in its braces is not read until it runs, so its arguments are looked for here.
+        private readonly void AddArgumentsInStrings(SExprBase code, Dictionary<int, string> arguments)
+        {
+            if (code is VectorValue vector)
+            {
+                foreach (var item in vector.Items) AddArgumentsInStrings(item, arguments);
+                return;
+            }
+
+            if (code is not List { IsEmpty: false } list) return;
+            foreach (var item in list) AddArgumentsInStrings(item, arguments);
+            if (list is not { Count: >= 2, First: Symbol { Package: null, Name: "$" } } || list[1] is not StringValue template)
+                return;
+
+            List<SExprBase> expressions;
+            try
+            {
+                expressions = ParseInterpolation(template.Value).Expressions;
+            }
+            catch (FormatException)
+            {
+                return; // running the $ says what is wrong with it
+            }
+
+            var at = template.Position;
+            foreach (var expression in expressions)
+                ReaderFunction.EachSymbol(expression, symbol =>
+                {
+                    if (symbol.Package is not null || ReaderFunction.ArgumentNumber(symbol.Name) is not { } number) return;
+                    if (!arguments.TryAdd(number, symbol.Name) && arguments[number] != symbol.Name)
+                        throw new ParseException(
+                            $"{arguments[number]} and {symbol.Name} are one argument of #(), so a $ string has to write it the same way",
+                            at.Line, at.Column);
+                });
+        }
 
         // #(1 2 3) is the Common Lisp way to write [1 2 3].
         private SExprBase ReadVector()
@@ -675,7 +746,10 @@ public static partial class Parser
                         ? new ByteValue(b) { Position = position }
                         : throw new ParseException($"Byte '{token}' is out of range (0-255)", line, column);
                 default:
-                    return ReadNameOrConstant(token, position, line, column);
+                    var read = ReadNameOrConstant(token, position, line, column);
+                    return _arguments is not null && read is Symbol { Package: null, Name: ['%', ..] } argument
+                        ? Argument(argument)
+                        : read;
             }
         }
 

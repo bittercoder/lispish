@@ -47,9 +47,14 @@ internal sealed class Syntax
         {
             var c = text[i];
             var start = i;
-            if (char.IsWhiteSpace(c))
+            if (readers.At(i).IsBlank(c))
             {
                 i++;
+            }
+            else if (c == '#' && HashPrefix(text, i, readers.At(i)) is var hash and > 0)
+            {
+                // The list after it is read as a call, so the # is no form of its own.
+                i += hash;
             }
             else if (readers.At(i).PrefixLength(text, i) is var written and > 0)
             {
@@ -116,6 +121,14 @@ internal sealed class Syntax
 
         return syntax;
     }
+
+    // The length of the # of #(...) or the #C of #C(...), or 0. In Common Lisp #( starts a vector, which is left as it was.
+    private static int HashPrefix(string text, int i, ILispReader reader) => text.AsSpan(i) switch
+    {
+        ['#', '(', ..] when reader != Readers.CommonLisp => 1,
+        ['#', 'C' or 'c', '(', ..] => 2,
+        _ => 0
+    };
 
     /// <summary>The innermost list, vector, map or set that has the offset between its brackets, or null at the top level.</summary>
     public Node? Around(int offset)

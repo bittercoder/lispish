@@ -10,7 +10,7 @@ namespace Lispish;
 /// </summary>
 internal static class ParseDiagnostics
 {
-    private static readonly SearchValues<char> AfterToken = SearchValues.Create("()[]{}\";");
+    private static readonly SearchValues<char> AfterToken = SearchValues.Create("()[]{}\";,");
 
     public static Diagnostic Describe(ParseException e)
     {
@@ -38,35 +38,85 @@ internal static class ParseDiagnostics
                     : "Block comments nest, so each #| needs a |# of its own.",
                 Fixes = FirstThatReads(source, ClosingComment(text))
             },
-            "#(...) is written [...]" => HashParenthesis(plain, source, offset),
+            "#() cannot be written inside another #()" => NestedFunction(plain),
+            var detail when detail.EndsWith(" is not an argument of #()", StringComparison.Ordinal) => UnknownArgument(plain),
+            var detail when detail.EndsWith(" has to write it the same way", StringComparison.Ordinal) => TwoNames(plain),
+            var detail when detail.StartsWith("#(...) is a function, and ", StringComparison.Ordinal) => CallsAValue(plain, source, offset),
             var detail when detail.StartsWith("#\\", StringComparison.Ordinal) => HashCharacter(plain, source, offset),
             var detail => BadLiteral(plain, source, offset, detail)
         };
     }
 
-    // The fixes are made though the text may not read yet, as there may be more of these further on.
-    private static Diagnostic HashParenthesis(Diagnostic plain, SourceText source, int offset)
+    private static Diagnostic NestedFunction(Diagnostic plain) => plain with
     {
-        var at = plain.Primary!.At;
-        var end = Readers.CommonLisp.EndOfExpression(source.Text, offset);
+        Title = "Nested anonymous function",
+        Primary = new Label(plain.Primary!.At, "this #() is inside another, so % could mean either's argument") { Length = 2 },
+        Hint = "Write one of them with fn, which names its arguments, as in (fn [x] ...)."
+    };
+
+    private static Diagnostic UnknownArgument(Diagnostic plain)
+    {
+        var text = plain.Primary!.Text!;
+        var written = text[..text.IndexOf(' ')];
+        var number = written.AsSpan(1);
         return plain with
         {
-            Title = "Old vector",
-            Primary = new Label(at, "a vector is written in square brackets") { Length = 2 },
-            Hint = end is null ? "Write [...], with square brackets." : "Write it as:",
-            Fixes = end is not { } past
-                ? []
-                :
-                [
-                    new Fix("Write it as [...]",
-                        [
-                            new Edit(at, 2, "["),
-                            new Edit(PositionOf(source.Text, past - 1), 1, "]")
-                        ], Confidence.Certain)
-                ]
+            Title = "Unknown argument",
+            Primary = new Label(plain.Primary.At, $"#() has no argument called {written}") { Length = written.Length },
+            Hint = number is "0" ? "Arguments are counted from 1: write %1, or % for short."
+                : number.Length > 0 && !number.ContainsAnyExceptInRange('0', '9')
+                    ? $"#() takes up to {ReaderFunction.MostArguments} arguments. For more, write (fn [...] ...)."
+                    : "Write % or %1 for the first argument, %2 for the second, and %& for the rest of them."
         };
     }
 
+    private static Diagnostic TwoNames(Diagnostic plain) => plain with
+    {
+        Title = "Two names for one argument",
+        Primary = new Label(plain.Primary!.At, "this string writes the argument another way"),
+        Hint = "Write % both in the code and in the string, or %1 in both."
+    };
+
+    // #(1 2 3), most likely written to be the vector [1 2 3]. The text may not read yet, so its end is found by
+    // matching brackets.
+    private static Diagnostic CallsAValue(Diagnostic plain, SourceText source, int offset)
+    {
+        var text = source.Text;
+        var at = plain.Primary!.At;
+        var called = plain with
+        {
+            Title = "Nothing to call",
+            Primary = new Label(at, "#() calls this, and it is not a function"),
+            Text = "#(f x) makes a function that calls f with x.",
+            Hint = "A vector is written in square brackets, as in [1 2 3]."
+        };
+
+        var hash = text.LastIndexOf("#(", offset, StringComparison.Ordinal);
+        if (hash < 0 || Syntax.Of(text).Around(offset) is not { Closed: true } list || list.Start != hash + 1) return called;
+
+        if (text.AsSpan(hash, list.End - hash).Contains('%'))
+            return called with
+            {
+                Hint = "To have the function give back a vector, put vector first:",
+                Fixes =
+                [
+                    new Fix("Call vector with these", [new Edit(PositionOf(text, hash + 2), 0, "vector ")], Confidence.Likely)
+                ]
+            };
+
+        return called with
+        {
+            Hint = "A vector is written in square brackets:",
+            Fixes =
+            [
+                new Fix("Write it as [...]",
+                    [new Edit(PositionOf(text, hash), 2, "["), new Edit(PositionOf(text, list.End - 1), 1, "]")],
+                    Confidence.Likely)
+            ]
+        };
+    }
+
+    // The fixes are made though the text may not read yet, as there may be more of these further on.
     private static Diagnostic HashCharacter(Diagnostic plain, SourceText source, int offset)
     {
         var at = plain.Primary!.At;
@@ -477,7 +527,7 @@ internal static class ParseDiagnostics
         {
             var c = text[i];
             var next = i + 1 < text.Length ? text[i + 1] : '\0';
-            if (char.IsWhiteSpace(c)) MoveTo(i + 1);
+            if (readers.At(i).IsBlank(c)) MoveTo(i + 1);
             else if (c == ';')
             {
                 var newline = text.IndexOf('\n', i);

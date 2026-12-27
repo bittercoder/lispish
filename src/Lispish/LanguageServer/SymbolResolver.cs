@@ -321,6 +321,9 @@ internal sealed class SymbolResolver
 
         private void Declare(SExprBase node, Scope scope, bool parameter = false)
         {
+            // The arguments of #() are bound where no name is written.
+            if (node is Symbol { Position.IsKnown: false, Name: ['%', ..] } argument)
+                scope.Add(new Binding(argument.Name, default) { IsParameter = true });
             if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
             var binding = new Binding(symbol.Name, range) { IsParameter = parameter };
             scope.Add(binding);

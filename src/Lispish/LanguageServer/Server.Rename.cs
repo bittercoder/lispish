@@ -15,6 +15,9 @@ internal sealed partial class Server
         var resolution = ResolverOf(uri, text)?.Resolve(offset)
             ?? throw new RpcException(RpcException.RequestFailed, "There is no name here to rename");
         var at = resolution.Occurrences.First(o => o.Range.Start <= offset && offset <= o.Range.End);
+        if (resolution is { IsLocal: true, Name: ['%', ..], Declaration: null })
+            throw new RpcException(RpcException.RequestFailed,
+                $"'{resolution.Name}' is an argument of #(), which cannot be renamed; write (fn [name] ...) to give it a name");
         var packaged = _workspace.Find(uri) is { IsPackaged: true } copy ? copy
             : !resolution.IsLocal && NameOriginAt(uri, offset) is { File.IsPackaged: true } there ? there.File
             : null;

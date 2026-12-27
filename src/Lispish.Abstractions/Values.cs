@@ -348,12 +348,14 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
 
     public override string ToSyntax()
     {
+        if (ReaderFunction.Written(this) is { } function) return function;
+
         // (quote x) is written 'x, and so on, which reads back as the same list.
         if (Count == 2 && First is Symbol { Package: null } head && QuotePrefix(head.Name) is { } prefix)
         {
             var inner = this[1].ToSyntax();
-            // ",@x" would read back as unquote-splicing, so (unquote @x) keeps its long form.
-            if (!(prefix == "," && inner.StartsWith('@')))
+            // "~@x" would read back as unquote-splicing, so (unquote @x) keeps its long form.
+            if (!(prefix == "~" && inner.StartsWith('@')))
                 return prefix + inner;
         }
 
@@ -371,8 +373,8 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
     {
         "quote" => "'",
         "quasiquote" => "`",
-        "unquote" => ",",
-        "unquote-splicing" => ",@",
+        "unquote" => "~",
+        "unquote-splicing" => "~@",
         _ => null
     };
 }

@@ -29,7 +29,7 @@ internal static class FixEdits
         if (SourceStore.TextFrom(at) is not var (source, offset) || !SourceReading.TakesFixes(source, offset))
             return null;
         var text = source.Text;
-        while (offset < text.Length && (text[offset] is '(' or '[' || char.IsWhiteSpace(text[offset]))) offset++;
+        while (offset < text.Length && (text[offset] is '(' or '[' or ',' || char.IsWhiteSpace(text[offset]))) offset++;
 
         var end = Scanning.EndOfName(text, offset, offset, AfterName);
         var index = text[offset..end].LastIndexOf(written, StringComparison.Ordinal);
@@ -256,8 +256,8 @@ internal static class FixEdits
     private static bool Unwrap(string text, int start, int end, System.Collections.Generic.List<(int, int, string)> changes)
     {
         if (text[start] != '(' || text[end - 1] != ')') return false;
-        var openSpaced = start == 0 || char.IsWhiteSpace(text[start - 1]) || text[start - 1] == '(';
-        var closeSpaced = end == text.Length || char.IsWhiteSpace(text[end]) || text[end] is ')' or '(';
+        var openSpaced = start == 0 || char.IsWhiteSpace(text[start - 1]) || text[start - 1] is '(' or ',';
+        var closeSpaced = end == text.Length || char.IsWhiteSpace(text[end]) || text[end] is ')' or '(' or ',';
         changes.Add((start, 1, openSpaced ? "" : " "));
         changes.Add((end - 1, 1, closeSpaced ? "" : " "));
         return true;
