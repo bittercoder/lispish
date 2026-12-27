@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-lambda.lsp:1:7
+  │
+1 │ (map (lambda (x) (* x x)) (list 1 2))
+  │       ^^^^^^ this is written fn
+
+Write it as:
+
+    (map (fn [x] (* x x)) (list 1 2))

@@ -50,7 +50,7 @@ public sealed partial class Evaluator
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name);
 
         var fields = new System.Collections.Generic.List<(string Name, Type Type)>();
-        foreach (var field in BindingList.Of(form[form.Count - 1]) ?? List.Empty)
+        foreach (var field in BindingList.Of(form[form.Count - 1], "defexception") ?? List.Empty)
         {
             var (written, typeName) = field switch
             {

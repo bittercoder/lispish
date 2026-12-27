@@ -333,7 +333,7 @@ public class CompleterTests
     {
         var (replaced, items) = Complete("(def");
         Assert.Equal("def", replaced);
-        Assert.Equal(["def", "defclass", "defexception", "defgeneric", "define", "define-async", "definterface", "defmacro", "defmethod", "defn", "defn-async", "defpattern", "defprotocol", "defrecord", "defserver", "defstage", "defunion", "defunion-types"], items);
+        Assert.Equal(["def", "defclass", "defexception", "defgeneric", "definterface", "defmacro", "defmethod", "defn", "defn-async", "defpattern", "defprotocol", "defrecord", "defserver", "defstage", "defunion", "defunion-types"], items);
     }
 
     [Fact]
@@ -346,19 +346,31 @@ public class CompleterTests
         ["point", "point-x", "point?"], Complete("(poi", "(defrecord point [x])").Items);
 
     [Theory]
-    [InlineData("(define-a", "define-async")]
-    [InlineData("(async-l", "async-lambda")]
+    [InlineData("(defn-a", "defn-async")]
+    [InlineData("(fn-a", "fn-async")]
     [InlineData("(list (awa", "await")]
     public void SuggestsTheAsyncForms(string source, string name) => Assert.Contains(name, Complete(source).Items);
+
+    [Theory]
+    [InlineData("(define-a")]
+    [InlineData("(lam")]
+    [InlineData("(async-l")]
+    public void DoesNotSuggestARemovedName(string source) => Assert.Empty(Complete(source).Items);
+
+    [Theory]
+    [InlineData("(define-a", "define-async")]
+    [InlineData("(lam", "lambda")]
+    public void SuggestsTheOldNamesToCommonLisp(string source, string name) =>
+        Assert.Contains(name, Complete("(require lispish.common-lisp)\n" + source).Items);
 
     [Fact]
     public void SuggestsBuiltInTypes() => Assert.Contains("bigint", Complete("(defmethod area [(x big").Items);
 
     [Fact]
-    public void IgnoresCase() => Assert.Contains("lambda", Complete("(LAM").Items);
+    public void IgnoresCase() => Assert.Contains("defmacro", Complete("(DEFM").Items);
 
     [Fact]
-    public void ReplacesOnlyWhatIsBeforeTheCursor() => Assert.Equal("lam", Complete("(lam|xyz)").Replaced);
+    public void ReplacesOnlyWhatIsBeforeTheCursor() => Assert.Equal("fn-", Complete("(fn-|xyz)").Replaced);
 
     [Theory]
     [InlineData("(ex", "exit")]
@@ -380,7 +392,7 @@ public class CompleterTests
     [InlineData(":def")]
     [InlineData("12")]
     [InlineData("\\d")]
-    [InlineData("(lambda")] // the only suggestion would be what is already there
+    [InlineData("(defmacro")] // the only suggestion would be what is already there
     [InlineData("(zzz")]
     public void SuggestsNothing(string source) => Assert.Empty(Complete(source).Items);
 

@@ -15,17 +15,17 @@ values are shown. Write `{{` or `}}` for a brace.
 
 ## Bindings and culture
 
-You can bind names before the template. Each one can use the names before it.
+You can bind names before the template, in a vector of names and values. Each one can use the names before it.
 
 ```lisp
-($ (name "Ann") (total 1234.5) "{name} owes {total,10:N2}|")
+($ [name "Ann" total 1234.5] "{name} owes {total,10:N2}|")
 ;=> "Ann owes   1,234.50|"
 ```
 
 `$` uses the invariant culture unless you pass `:culture`. The expression after it can use the bindings.
 
 ```lisp
-($ (total 1234.5) :culture (System.Globalization.CultureInfo:GetCultureInfo "de-DE") "{total:N2}")
+($ [total 1234.5] :culture (System.Globalization.CultureInfo:GetCultureInfo "de-DE") "{total:N2}")
 ;=> "1.234,50"
 ```
 

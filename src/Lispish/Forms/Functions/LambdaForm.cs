@@ -9,6 +9,7 @@ internal sealed class LambdaForm() : KernelForm("lambda")
 {
     protected override Evaluator.SpecialForm Describe() => new("(lambda [parameter...] [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc.")
     {
+        Check = static (context, form) => OldForms.RefuseHead(form, context),
         CheckStatically = static (context, form) => Lambdas.Make(form, context.WrittenIn),
         Example = "(lambda [x] (+ x 1))",
         WrittenParts = ["parameter", "parameters", "body"],

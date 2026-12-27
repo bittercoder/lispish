@@ -96,9 +96,9 @@ A hash table is a dictionary. `gethash` returns its default for a missing key.
 list or vector, which is slow for a long one. An index past the end throws an error. A fill pointer is the length of the list, and an array with several
 dimensions prints as a .NET object.
 
-The reader takes Common Lisp's [number](numbers.md), character and [vector](collections.md#vectors) syntax with or
-without the module, such as `#x1F`, `#\u03BB` and `#(1 2 3)`. A `#(...)` vector is immutable and its items are
-evaluated.
+Common Lisp's [numbers](numbers.md), such as `#x1F`, read with or without the module. Its characters and vectors,
+such as `#\u03BB` and `#(1 2 3)`, read only in a file that requires it. Elsewhere, write `\u03BB` and `[1 2 3]`. A
+`#(...)` vector is immutable and its items are evaluated.
 
 ## Values and types
 

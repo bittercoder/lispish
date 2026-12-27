@@ -151,7 +151,6 @@ public class QuickFixTests
     [InlineData("(flow f\n  [a (flow/source (range 3))])", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
     [InlineData("(flow f\n  {:a 1})", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
     [InlineData("(flow f\n  \"doc\" \"more\")", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
-    [InlineData("(flow f\n  #(a (flow/source (range 3))))", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
     [InlineData("(defn-async f [] (receive))", "there is nothing to wait for")]
     [InlineData("(defn-async f [] (select))", "select has no operation here")]
     public void WhatFailsEveryTimeItRunsIsWarnedOf(string text, string message) =>

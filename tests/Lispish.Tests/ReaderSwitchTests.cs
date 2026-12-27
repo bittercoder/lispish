@@ -23,7 +23,7 @@ public class ReaderSwitchTests
     [InlineData("#(a b)", "#(a b)")]
     [InlineData("[a b]", "#(a b)")]
     public void TheCommonLispReaderKeepsTheRest(string written, string read) =>
-        Assert.Equal(Parser.Parse(read), Last(Require + written));
+        Assert.Equal(Readers.CommonLisp.ReadOne(read), Last(Require + written));
 
     [Fact]
     public void WhatIsBeforeTheRequireIsReadAsLispish() =>

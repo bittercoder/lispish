@@ -158,7 +158,6 @@ public class DefineTests
     public void Define_ValueCanBeAFunction() => Assert.Equal(["add", "6"], Run("(def add +)", "(add 1 2 3)"));
 
     [Theory]
-    [InlineData("(define)", "expects")]
     [InlineData("(def () 1)", "expected a symbol")]
     [InlineData("(def x)", "expects")]
     [InlineData("(def x 1 2)", "expects")]
@@ -170,6 +169,15 @@ public class DefineTests
         using var own = new Evaluator();
         var e = Assert.Throws<EvalException>(() => own.Eval(Parser.Parse(source)));
         Assert.Contains(message, e.Message);
+    }
+
+    // Common Lisp code still calls define, so it keeps its own errors.
+    [Fact]
+    public void Define_WithNothingToDefineInCommonLisp()
+    {
+        using var own = new Evaluator();
+        var e = Assert.Throws<EvalException>(() => own.Eval(Readers.CommonLisp.ReadOne("(define)")));
+        Assert.Contains("expects", e.Message);
     }
 
     [Fact]
@@ -267,6 +275,13 @@ public class LambdaTests
         Assert.Contains(message, e.Message);
     }
 
+    private static void CommonLispFails(string message, string source)
+    {
+        using var evaluator = new Evaluator();
+        var e = Assert.Throws<EvalException>(() => evaluator.Eval(Readers.CommonLisp.ReadOne(source)));
+        Assert.Contains(message, e.Message);
+    }
+
     [Fact]
     public void Lambda_IsAFunctionValue() => Assert.Equal("#<function>", Last("(fn [x] x)"));
 
@@ -350,12 +365,12 @@ public class LambdaTests
 
     [Fact] public void WrongArgumentCount_TooFew() => Fails("takes 2 argument(s) but was given 1", "(defn f [a b] a)", "(f 1)");
     [Fact] public void WrongArgumentCount_TooMany() => Fails("takes 0 argument(s) but was given 1", "((fn [] 1) 2)");
-    [Fact] public void Lambda_NeedsAParameterList() => Fails("lambda expects", "(lambda x x)");
-    [Fact] public void Lambda_NeedsABody() => Fails("lambda expects", "(lambda (x))");
+    [Fact] public void Lambda_NeedsAParameterList() => CommonLispFails("lambda expects", "(lambda x x)");
+    [Fact] public void Lambda_NeedsABody() => CommonLispFails("lambda expects", "(lambda (x))");
     [Fact] public void Lambda_ParametersMustBeSymbols() => Fails("must be symbols", "(fn [1] 1)");
     [Fact] public void Lambda_ParametersMustBeUnique() => Fails("Duplicate parameter: x", "(fn [x x] x)");
-    [Fact] public void Define_FunctionNeedsAName() => Fails("expected a function name", "(define (1 x) x)");
-    [Fact] public void Define_FunctionNeedsABody() => Fails("at least one body", "(define (f x))");
+    [Fact] public void Define_FunctionNeedsAName() => CommonLispFails("expected a function name", "(define (1 x) x)");
+    [Fact] public void Define_FunctionNeedsABody() => CommonLispFails("at least one body", "(define (f x))");
     [Fact] public void CallingANonFunction_Errors() => Fails("Not a function", "(def x 1)", "(x 2)");
 
     [Fact]

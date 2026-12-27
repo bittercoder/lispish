@@ -21,7 +21,7 @@ public class BackslashCharacterTests
     [InlineData(@"\u03BB")]
     [InlineData(@"\x41")]
     public void ABackslashReadsTheCharacterThatHashBackslashDoes(string text) =>
-        Assert.Equal(Parser.Parse("#" + text), Parser.Parse(text));
+        Assert.Equal(Readers.CommonLisp.ReadOne("#" + text), Parser.Parse(text));
 
     [Theory]
     [InlineData("a", @"\a")]
@@ -56,7 +56,7 @@ public class BackslashCharacterTests
     }
 
     [Fact]
-    public void ACharacterEndsAtADelimiter() => Assert.Equal(Parser.Parse("#(#\\a #\\space)"), Parser.Parse(@"[\a \space]"));
+    public void ACharacterEndsAtADelimiter() => Assert.Equal(Readers.CommonLisp.ReadOne("#(#\\a #\\space)"), Parser.Parse(@"[\a \space]"));
 
     [Theory]
     [InlineData(@"a\b")]
@@ -65,10 +65,14 @@ public class BackslashCharacterTests
 
     [Theory]
     [InlineData(@"\spce", @"Unknown character name '\spce'")]
-    [InlineData(@"#\spce", @"Unknown character name '#\spce'")]
     [InlineData(@"\u{1F600}", @"Unknown character name '\u{1F600}'")]
     [InlineData(@"\", "Incomplete character literal")]
     [InlineData(@"\ a", "Incomplete character literal")]
     public void ABadCharacterIsReportedAsItWasWritten(string text, string message) =>
         Assert.Equal(message, Assert.Throws<ParseException>(() => Parser.Parse(text)).Detail);
+
+    [Fact]
+    public void ABadCommonLispCharacterIsReportedAsItWasWritten() => Assert.Equal(
+        @"Unknown character name '#\spce'",
+        Assert.Throws<ParseException>(() => Readers.CommonLisp.ReadOne(@"#\spce")).Detail);
 }

@@ -36,12 +36,26 @@ public sealed partial class Evaluator
     {
         var options = ReadOptions(list.Rest, env, "names", Kinds);
         var found = NamesIn(env)
+            .Where(n => !IsRemovedName(n.Name))
             .Where(n => options.Flags.Count == 0 || options.Flags.Contains(n.Kind))
             // A record type and its constructor share a name, and the type is listed first.
             .OrderBy(n => n.Name, StringComparer.Ordinal)
             .ThenBy(n => n.Kind is "record-type" ? 0 : 1)
             .Select(n => new RecordValue(_nameType, [new Symbol(n.Name), new KeywordValue(n.Kind)]));
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
+    }
+
+    // A name that has had another take its place is still there for code that keeps the old forms, but nothing that
+    // lists or suggests names tells of it, unless a program has given it a meaning of its own.
+    internal bool IsRemovedName(string name) => OldForms.IsOldHead(name) && !TakenInSession(name);
+
+    /// <summary>
+    /// Says which names are not to be offered at an offset of the text: none, where the old forms are kept.
+    /// </summary>
+    internal Func<string, bool> RemovedAt(string text, int offset)
+    {
+        bool? keeps = null;
+        return name => IsRemovedName(name) && !(keeps ??= SourceReading.At(text, offset).KeepsOldForms);
     }
 
     /// <summary>What a name at the top level is bound to, if it is bound.</summary>
@@ -69,6 +83,11 @@ public sealed partial class Evaluator
     // Whether the session has given a name to something of its own, whatever the library has by it.
     private bool TakenInSession(string name) =>
         TryGlobalValue(name, out var value)
+        && !(_core.TryLookup(name, out var library) && ReferenceEquals(library, value));
+
+    // Whether a name means something of a program's where code is written, rather than what the language has by it.
+    internal bool HidesBuiltIn(string name, Environment env) =>
+        env.TryLookup(name, out var value)
         && !(_core.TryLookup(name, out var library) && ReferenceEquals(library, value));
 
     // What a macro of the session declares. Those of the library are known without asking.

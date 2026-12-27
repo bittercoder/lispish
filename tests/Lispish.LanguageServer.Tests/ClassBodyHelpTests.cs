@@ -117,9 +117,9 @@ public class ClassBodyHelpTests
     [Fact]
     public void AFormWithTwoWaysToWriteItShowsTheOneThatFits()
     {
-        var plain = Help("(define x |")!;
+        var plain = Help("(require lispish.common-lisp)\n(define x |")!;
         Assert.Equal(0, (int?)plain["activeSignature"]);
-        var function = Help("(define (f a) |")!;
+        var function = Help("(require lispish.common-lisp)\n(define (f a) |")!;
         Assert.Equal(1, (int?)function["activeSignature"]);
         Assert.Equal(2, function["signatures"]!.AsArray().Count);
     }

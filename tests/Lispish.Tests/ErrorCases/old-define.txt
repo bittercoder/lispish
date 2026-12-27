@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-define.lsp:1:2
+  │
+1 │ (define limit 10)
+  │  ^^^^^^ this is written def
+
+Write it as:
+
+    (def limit 10)

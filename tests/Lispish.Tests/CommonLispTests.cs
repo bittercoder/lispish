@@ -88,7 +88,7 @@ public class CommonLispTests
 
     [Fact]
     public void WithoutTheModuleLetAndCondAreLispishs() =>
-        Assert.Equal("(3 2)", Eval("(list (let (a 1 b 2) (+ a b)) (cond false 1 :else 2))"));
+        Assert.Equal("(3 2)", Eval("(list (let [a 1 b 2] (+ a b)) (cond false 1 :else 2))"));
 
     // A template means what its names did where it was written, which here is Common Lisp's let.
     [Theory]
@@ -210,13 +210,13 @@ public class CommonLispTests
         Assert.Equal(expected, Cl(source, Types));
 
     [Theory]
-    [InlineData("(defmacro m (a &body b) `(list ,a ,@b)) (m 1 2 3)", "(1 2 3)")]
-    [InlineData("(define (f a &body b) (list a b)) (f 1 2 3)", "(1 (2 3))")]
+    [InlineData("(defmacro m [a &body b] `(list ,a ,@b)) (m 1 2 3)", "(1 2 3)")]
+    [InlineData("(defn f [a &body b] (list a b)) (f 1 2 3)", "(1 (2 3))")]
     public void BodyIsASynonymForTheRestMarker(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("(define (f & items) (count items)) (f nil false)", "2")]
-    [InlineData("(define (f & items) (count items)) (f nil)", "1")]
+    [InlineData("(defn f [& items] (count items)) (f nil false)", "2")]
+    [InlineData("(defn f [& items] (count items)) (f nil)", "1")]
     [InlineData("(count (list nil false))", "2")]
     [InlineData("(count (list nil))", "1")]
     public void CountOfAListHoldingNilAndFalse(string source, string expected) => Assert.Equal(expected, Eval(source));

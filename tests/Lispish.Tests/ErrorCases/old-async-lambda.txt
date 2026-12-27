@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-async-lambda.lsp:1:9
+  │
+1 │ (def f (async-lambda (x) (await x)))
+  │         ^^^^^^^^^^^^ this is written fn-async
+
+Write it as:
+
+    (def f (fn-async [x] (await x)))

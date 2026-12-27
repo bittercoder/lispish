@@ -116,7 +116,7 @@ public class MacroShapeTests
     {
         using var folder = new ScriptFolder();
         folder.Write("loops.lsp", "(module loops (export for-range))\n" + ForRange);
-        folder.Write("main.lsp", "(require \"loops.lsp\" :as l)\n(l/for-range (i 2) i)");
+        folder.Write("main.lsp", "(require \"loops.lsp\" :as l)\n(l/for-range [i 2] i)");
         var (code, _, errors) = folder.Run("main.lsp");
         Assert.NotEqual(0, code);
         Assert.Contains("(l/for-range [name from to] [body...])", errors);
@@ -150,13 +150,13 @@ public class MacroShapeTests
     }
 
     [Theory]
-    [InlineData("((a b c))", "((:name a) b)", false)]
-    [InlineData("((a b) c)", "((:name a) b d) c", false)]
-    [InlineData("((a (b c)))", "((:name a) (b c d))", false)]
-    [InlineData("((a & more))", "((:name a) &optional b)", true)]
-    [InlineData("((a b))", "((:name a) &optional b)", false)]
-    [InlineData("((a (b c)) d)", "((:name a) ((:name b) c)) d", true)]
-    [InlineData("(x)", "((:name a) b)", true)]
+    [InlineData("[[a b c]]", "((:name a) b)", false)]
+    [InlineData("[[a b] c]", "((:name a) b d) c", false)]
+    [InlineData("[[a [b c]]]", "((:name a) (b c d))", false)]
+    [InlineData("[[a & more]]", "((:name a) &optional b)", true)]
+    [InlineData("[[a b]]", "((:name a) &optional b)", false)]
+    [InlineData("[[a [b c]] d]", "((:name a) ((:name b) c)) d", true)]
+    [InlineData("[x]", "((:name a) b)", true)]
     public void A_group_takes_what_the_pattern_in_its_place_takes(string parameters, string shape, bool agrees)
     {
         var declaration = $"(defmacro m {parameters} (declare (shape {shape})) nil) 1";

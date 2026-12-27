@@ -1,0 +1,13 @@
+error: Old form
+  ┌─ old-lambda-name-taken.lsp:1:30
+  │
+1 │ (defn apply-it [fn xs] (map (lambda (y) (fn y)) xs))
+  │                              ^^^^^^ this is written lisp/fn
+
+Write it as:
+
+    (defn apply-it [fn xs] (map (lisp/fn [y] (fn y)) xs))
+
+Called from:
+
+    old-lambda-name-taken.lsp:2:1, calling apply-it

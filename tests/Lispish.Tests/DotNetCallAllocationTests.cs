@@ -21,10 +21,10 @@ public class DotNetCallAllocationTests
     {
         using var evaluator = new Evaluator();
         evaluator.EvalAll("""
-            (define set (new System.Collections.Generic.HashSet<long>))
-            (define text (new System.Text.StringBuilder))
-            (define n 3000)
-            (define s "")
+            (def set (new System.Collections.Generic.HashSet<long>))
+            (def text (new System.Text.StringBuilder))
+            (def n 3000)
+            (def s "")
             """);
         var call = Parser.ParseAll(code)[0];
 

@@ -33,6 +33,8 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             Symbol { Home: null } symbol when symbol.Name != "&" =>
                 symbol.WithHome(_home) with { Position = Placed(symbol.Position) },
             List { IsEmpty: false } list => FillList(list, depth),
+            // () as the template has it is written where the call is, as a list with items is.
+            List { IsEmpty: true, Position.HasLocation: true } empty => Build([], Placed(empty.Position)),
             VectorValue vector => FillVector(vector, depth),
             SetValue set => FillSet(set, depth),
             MapValue map => FillMap(map, depth),
@@ -152,7 +154,8 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
 
         private static List Build(IReadOnlyList<SExprBase> items, SourcePosition at)
         {
-            if (items.Count == 0) return List.Empty;
+            // In a macro, an empty list is written where the call is, though ,@ is what left it empty.
+            if (items.Count == 0) return Evaluator.ExpandingAt is null ? List.Empty : new List { Position = at };
             var rest = List.Empty;
             for (var i = items.Count - 1; i > 0; i--) rest = List.Cons(items[i], rest);
             return List.Cons(items[0], rest, at);

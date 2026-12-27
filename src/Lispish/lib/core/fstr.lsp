@@ -22,8 +22,9 @@
           (%format-fail "fstr: unknown directive " (first part))))
       part))
 
-(defn %fstr-each [binding parts]
-  (let [name (first binding)
+(defn %fstr-each [written parts]
+  (let [binding (%binding-list written "fstr :each")
+        name (first binding)
         coll (second binding)
         options (rest (rest binding))
         separator (if (empty? options) "" (second options))]

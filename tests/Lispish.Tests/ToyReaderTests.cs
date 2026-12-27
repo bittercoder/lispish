@@ -58,7 +58,7 @@ public class ToyReaderTests : IClassFixture<ToyReaderTests.Registered>, IDisposa
     public void AProgramInItRunsFromAFile()
     {
         _folder.Write("toy/lines.lsp", "(module toy.lines)");
-        var main = _folder.Write("main.lsp", "(require toy.lines)\ndefine width 6\n* width 7\n");
+        var main = _folder.Write("main.lsp", "(require toy.lines)\ndef width 6\n* width 7\n");
         using var evaluator = new Evaluator();
 
         Assert.Equal("42", evaluator.EvalFile(main).ToSyntax());

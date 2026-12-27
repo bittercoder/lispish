@@ -1,0 +1,7 @@
+error: Bad binding
+  ┌─ interpolation-option.lsp:1:4
+  │
+1 │ ($ x "a")
+  │    ^ this is not a vector of bindings
+
+Before the template, write [name value...] or :culture and a culture, as in ($ [n 1] "{n}").

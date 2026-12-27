@@ -141,7 +141,7 @@ internal sealed class UsingForm() : WaitingForm("using")
         return Wait.Value(used.Result);
     }
 
-    private static List Bindings(List form, Environment env) => form.Count >= 2 && BindingList.Of(form[1]) is { } bindings
+    private static List Bindings(List form, Environment env) => form.Count >= 2 && BindingList.Of(form[1], "using") is { } bindings
         ? bindings
         : throw Evaluator.BadForm("using expects (using [name value...] body...)", form, env,
             form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a vector of names and values" : null);

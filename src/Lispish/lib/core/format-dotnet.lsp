@@ -28,6 +28,13 @@
   (unless (%format-provider? culture) (%format-fail "$: :culture needs a culture, got " (pr-str culture)))
   (%format-with culture control args))
 
+(defn %interpolation-pairs [bindings]
+  (let [items (%list-items bindings)]
+    (when (= (mod (count items) 2) 1)
+      (let [name (pr-str (first (reverse items)))]
+        (%syntax-error bindings "Missing value" (str "$: " name " has no value") (str name " is the last, with no value")
+                       "Write a value after each name, as in ($ [name \"sam\"] \"Hello {name}\").")))))
+
 ; What comes before the template: (bindings culture), where culture is a list of one expression or of none.
 (defn %interpolation-options [options bindings culture]
   (if (empty? options)
@@ -35,13 +42,18 @@
       (let [option (first options)]
         (cond (and (equals option :culture) (not (empty? (rest options))))
               (%interpolation-options (rest (rest options)) bindings (list (second options)))
+              (vector? option) (do (%interpolation-pairs option)
+                                 (%interpolation-options (rest options) `(~@bindings ~@option) culture))
+              ; (name value), which is refused unless code built it or keeps the old forms
               (and (list? option) (equals (.Count (drop 0 option)) 2) (symbol? (first option)))
-              (%interpolation-options (rest options) `(~@bindings ~@option) culture)
-              :else (%format-fail "$: expected (name value) or :culture, got " (pr-str option))))))
+              (%interpolation-options (rest options) `(~@bindings ~@(%binding-list option "$")) culture)
+              :else (%syntax-error option "Bad binding" (str "$: expected [name value...] or :culture, got " (pr-str option))
+                                   (if (equals option :culture) "no culture follows this" "this is not a vector of bindings")
+                                   "Before the template, write [name value...] or :culture and a culture, as in ($ [n 1] \"{n}\").")))))
 
 ; ($ template) formats the template, with expressions in the braces, as C#'s $"..." has:
 ;   ($ "{name} has {(+ n 1)} new")
-;   ($ (name "sam") (total 1234.5) "{name} owes {total,10:N2}")
+;   ($ [name "sam" total 1234.5] "{name} owes {total,10:N2}")
 ;   ($ :culture culture "{total:N2}")
 ; The bindings are made in order, as by let. The template has to be written out, as the expressions in it are read
 ; when the code is expanded. A name followed by a colon is a name and a format, so write (do Math:PI) for a member.
@@ -56,4 +68,4 @@
           call (if (empty? (second options))
                    `(format ~@read)
                    `(%format-in ~@(second options) ~@read))]
-      (if (empty? (first options)) call `(let ~(first options) ~call)))))
+      (if (empty? (first options)) call `(let [~@(first options)] ~call)))))

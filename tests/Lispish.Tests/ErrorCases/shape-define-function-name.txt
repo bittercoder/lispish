@@ -1,7 +1,7 @@
 error: Wrong part
-  ┌─ shape-define-function-name.lsp:1:10
+  ┌─ shape-define-function-name.lsp:2:10
   │
-1 │ (define (5 x) x)
+2 │ (define (5 x) x)
   │          ^ this is not a name
 
 define is written:

@@ -116,12 +116,12 @@ public class UnionBodyTests
 {
     private const string Body = """
         (:members
-          (method Describe (this) string
+          (method Describe [this] string
             (match this (long n) (str "n" n) (string s) s))
-          (method Plus (this (by long)) long
+          (method Plus [this (by long)] long
             (match this (long n) (+ n by) (string s) by))
-          (property Label string (get (this) (str "<" (.Describe this) ">")))
-          (static Of ((n long)) Num (new Num n)))
+          (property Label string (get [this] (str "<" (.Describe this) ">")))
+          (static Of [(n long)] Num (new Num n)))
         """;
 
     private static string Num(string shape) => $"(defunion Num {shape} System.Int64 System.String {Body}) ";
@@ -154,7 +154,7 @@ public class UnionBodyTests
 
     [Theory]
     [InlineData("(property Name string)", "a union holds no fields")]
-    [InlineData("(constructor (this) 1)", "a union's constructors are its cases")]
+    [InlineData("(constructor [this] 1)", "a union's constructors are its cases")]
     [InlineData("(event Changed System.EventHandler)", "a union holds no fields")]
     [InlineData("(field Name string)", "a union holds no fields")]
     [InlineData("(field Name string :static)", "a union holds no fields")]

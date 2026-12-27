@@ -11,6 +11,9 @@ public class SpecialFormCoverageTests
 {
     private const string Uri = "file:///a.lsp";
 
+    // The forms from before 0.5.0 are still there for Common Lisp, and are not offered to Lispish.
+    private static IEnumerable<string> Offered => Evaluator.SpecialForms.Except(["define", "lambda", "async-lambda"]);
+
     private static JsonNode? Request(TestClient client, string method, string text)
     {
         client.Open(Uri, text);
@@ -26,7 +29,7 @@ public class SpecialFormCoverageTests
     {
         using var client = new TestClient();
         client.Initialize();
-        foreach (var name in Evaluator.SpecialForms)
+        foreach (var name in Offered)
         {
             var items = Request(client, "textDocument/completion", "(" + name[..^1])!["items"]!.AsArray();
             var item = items.FirstOrDefault(i => (string?)i!["label"] == name);
@@ -40,7 +43,7 @@ public class SpecialFormCoverageTests
     {
         using var client = new TestClient();
         client.Initialize();
-        foreach (var name in Evaluator.SpecialForms)
+        foreach (var name in Offered)
         {
             var help = Request(client, "textDocument/signatureHelp", $"({name} ");
             Assert.True(help is not null, $"There is no signature help inside a call of '{name}'");
@@ -61,6 +64,29 @@ public class SpecialFormCoverageTests
             var labels = Request(client, "textDocument/completion", $"({name} :")!["items"]!.AsArray().Select(i => (string)i!["label"]!).ToList();
             Assert.All(keywords, keyword => Assert.True(labels.Contains(keyword), $"'{keyword}' is not offered in a call of '{name}'"));
         }
+    }
+
+    [Theory]
+    [InlineData("define", "(define ")]
+    [InlineData("lambda", "(lambda ")]
+    [InlineData("async-lambda", "(async-lambda ")]
+    public void AFormThatCommonLispKeepsIsStillHelpedThere(string name, string call)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        const string require = "(require lispish.common-lisp)\n";
+        client.Open(Uri, require + call);
+        JsonNode? Ask(string method, int character) => client.Request(method, new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["position"] = TestClient.Position(1, character)
+        })["result"];
+
+        var help = Ask("textDocument/signatureHelp", call.Length);
+        Assert.StartsWith($"({name}", (string)help!["signatures"]![0]!["label"]!);
+        Assert.Contains(name, (string)Ask("textDocument/hover", 2)!["contents"]!["value"]!);
+        Assert.Contains(Ask("textDocument/completion", call.Length - 2)!["items"]!.AsArray(),
+            item => (string?)item!["label"] == name);
     }
 
     [Fact]

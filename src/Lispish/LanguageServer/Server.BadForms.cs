@@ -37,8 +37,9 @@ internal sealed partial class Server
             if (check(list) is not { } found || SeverityOf("bad-form", Warning) is not (> 0 and var severity)) return false;
             var error = lists.At(index.Offset(list.Position)) is { } same ? check(same) ?? found : found;
             findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
-            // What is in a form of the wrong shape may not be what it looks to be, so nothing more is said of it.
-            if (hides) Hide(RangeOf(list));
+            // What is in a form of the wrong shape may not be what it looks to be, so nothing more is said of it. An old
+            // one means what it did, so what is in it is still looked at.
+            if (hides && !found.OldFormRefusal) Hide(RangeOf(list));
             return true;
         }
 
@@ -80,7 +81,8 @@ internal sealed partial class Server
                 continue;
 
             // Where not every name the program has can be told, only a reserved name is sure to mean the form.
-            if (macro is null && !own && (names.Complete || Evaluator.IsReserved(head.Name)))
+            if (macro is null && !own
+                && (names.Complete || Evaluator.IsReserved(head.Name) || OldForms.IsOldHead(head.Name)))
                 Report(list => Evaluator.ShapeError(list, Scope(), own: false), written);
         }
 

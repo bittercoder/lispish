@@ -25,9 +25,9 @@ public class OtherFormTests
     }
 
     [Theory]
-    [InlineData("(with-all (x 1 y 2) (+ x y))", "3")]
-    [InlineData("(with-all () 1)", "1")]
-    [InlineData("(def x 10) (with-all (x 1 y x) y)", "10")]
+    [InlineData("(with-all [x 1 y 2] (+ x y))", "3")]
+    [InlineData("(with-all [] 1)", "1")]
+    [InlineData("(def x 10) (with-all [x 1 y x] y)", "10")]
     [InlineData("(twice-over (fn [n] (* n n)) 3)", "81")]
     [InlineData("(twice-over inc 1)", "3")]
     [InlineData("(def-twice width 21) (+ width 1)", "43")]
@@ -55,27 +55,27 @@ public class OtherFormTests
     public void CompletionAndSignatureHelpReadTheParts()
     {
         using var evaluator = Make();
-        const string source = "(for-range (index 0 3) (print ind";
+        const string source = "(for-range [index 0 3] (print ind";
         Assert.Contains("index", new Completer(evaluator).Complete(source, source.Length).Items);
-        var line = new SignatureHelper(evaluator).At("(for-range (i 0 3) ", 19)!;
+        var line = new SignatureHelper(evaluator).At("(for-range [i 0 3] ", 19)!;
         Assert.Equal(2, line.Active);
     }
 
     [Fact]
     public void AValueIsExpandedWhereTheNamesAreNotYetBound() => Assert.Equal(
-        "(with-all (m 1 y (list 2)) (m y))",
-        Run("(defmacro m (x) `(list ,x))\n(macroexpand-all '(with-all (m 1 y (m 2)) (m y)))"));
+        "(with-all [m 1 y (list 2)] (m y))",
+        Run("(defmacro m [x] `(list ,x))\n(macroexpand-all '(with-all [m 1 y (m 2)] (m y)))"));
 
     [Fact]
     public void TheValuesOfTuplesAreAwaited() => Assert.Equal("3", Run(
         "(defn-async later [x] (delay-async 1) x)\n"
-        + "(defn-async f [] (with-all (a (await (later 1)) b (await (later 2))) (+ a b)))\n(await (f))"));
+        + "(defn-async f [] (with-all [a (await (later 1)) b (await (later 2))] (+ a b)))\n(await (f))"));
 
     [Theory]
-    [InlineData("(with-all (x 1 y) x)", "with-all: value is missing from the last of pairs", "value is missing after this")]
-    [InlineData("(with-all x x)", "with-all: pairs is a list, not x", "this is not a list, as (name value...) is")]
-    [InlineData("(with-all (1 2) 3)", "with-all: expected a name to bind, got 1", "this is not a name")]
-    [InlineData("(with-all (x 1))", "with-all: body is missing from with-all", "body is missing from with-all")]
+    [InlineData("(with-all [x 1 y] x)", "with-all: value is missing from the last of pairs", "value is missing after this")]
+    [InlineData("(with-all x x)", "with-all: pairs is a vector, not x", "this is not a vector, as [name value...] is")]
+    [InlineData("(with-all [1 2] 3)", "with-all: expected a name to bind, got 1", "this is not a name")]
+    [InlineData("(with-all [x 1])", "with-all: body is missing from with-all", "body is missing from with-all")]
     public void TuplesWrittenWronglyAreReported(string source, string message, string label)
     {
         var error = Failing(source);
@@ -107,8 +107,8 @@ public class OtherFormTests
     }
 
     [Theory]
-    [InlineData("(for-range (i 0 100000000000000000000) i)", "this is too large")]
-    [InlineData("(for-range (i -100000000000000000000 0) i)", "this is too small")]
+    [InlineData("(for-range [i 0 100000000000000000000] i)", "this is too large")]
+    [InlineData("(for-range [i -100000000000000000000 0] i)", "this is too small")]
     public void ABigIntegerIsSaidToBeOutOfRange(string source, string label)
     {
         var error = Failing(source);
@@ -117,8 +117,8 @@ public class OtherFormTests
     }
 
     [Theory]
-    [InlineData("(for-range (i 0 3) (thne i))", "thne", "then")]
-    [InlineData("(for-range (i 0 3) (untill (= i 1)) i)", "untill", "until")]
+    [InlineData("(for-range [i 0 3] (thne i))", "thne", "then")]
+    [InlineData("(for-range [i 0 3] (untill (= i 1)) i)", "untill", "until")]
     public void AMisspelledClauseIsReported(string source, string written, string meant)
     {
         var error = Failing(source);
@@ -128,13 +128,13 @@ public class OtherFormTests
     }
 
     [Theory]
-    [InlineData("(defn thne [x] x) (for-range (i 0 1) (thne i))")]
-    [InlineData("(for-range (i 0 1) (defn thne [x] x) (thne i))")]
-    [InlineData("(for-range (i 0 1) (let [thne inc] (thne i)))")]
+    [InlineData("(defn thne [x] x) (for-range [i 0 1] (thne i))")]
+    [InlineData("(for-range [i 0 1] (defn thne [x] x) (thne i))")]
+    [InlineData("(for-range [i 0 1] (let [thne inc] (thne i)))")]
     public void AFunctionWhoseNameIsNearAClauseIsStillCalled(string source) => Assert.Equal("nil", Run(source));
 
     [Fact]
     public void TheHintForAnAwaitInCodeDoesNotSayToHoistWhatChanges() => Assert.StartsWith(
         "for-range decides when this runs",
-        Failing("(defn-async f [] (for-range (i 0 3) (await (later i))))\n(await (f))").Diagnostic.Hint);
+        Failing("(defn-async f [] (for-range [i 0 3] (await (later i))))\n(await (f))").Diagnostic.Hint);
 }

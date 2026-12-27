@@ -1,0 +1,7 @@
+error: List where a vector goes
+  ┌─ old-interpolation.lsp:1:4
+  │
+1 │ ($ "{(let (x 1) x)}")
+  │    ^^^^^^^^^^^^^^^^^ names are bound in a vector, in square brackets
+
+Write it as [x 1].

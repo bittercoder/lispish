@@ -9,7 +9,7 @@ and loops. They're ordinary forms rather than syntax inside a string, so you can
 
 (fstr name " owes " (:fmt "N2" total))
 ;=> "Ann owes 1,234.50"
-(fstr "cart: " (:each (item (list "tea" "jam") :sep ", ") item))
+(fstr "cart: " (:each [item (list "tea" "jam") :sep ", "] item))
 ;=> "cart: tea, jam"
 (fstr "3 file" (:when (> 3 1) "s"))
 ;=> "3 files"
@@ -22,7 +22,7 @@ and loops. They're ordinary forms rather than syntax inside a string, so you can
 | `(:left 8 part...)` | the parts, padded to 8 characters; also `:right` and `:center` |
 | `(:when test part...)` | the parts, if the test is true |
 | `(:if test then else)` | one part or the other |
-| `(:each (x coll) part...)` | the parts for each item; `(x coll :sep ", ")` puts something between items |
+| `(:each [x coll] part...)` | the parts for each item; `[x coll :sep ", "]` puts something between items |
 | `(:lines part...)` | the parts, each on its own line |
 
 Anything else is shown as `str` shows it. A list that starts with any other keyword throws `fstr: unknown directive`.
@@ -35,7 +35,7 @@ Nest directives to line up columns.
 (def stock (list (list "tea" 4) (list "coffee" 12)))
 
 (System.Console:WriteLine
-  (fstr (:each (row stock :sep "\n")
+  (fstr (:each [row stock :sep "\n"]
           (:left 8 (first row)) (:right 3 (second row)))))
 ;out> tea       4
 ;out> coffee   12

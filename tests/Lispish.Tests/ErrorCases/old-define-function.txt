@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-define-function.lsp:1:2
+  │
+1 │ (define (add a b) (+ a b))
+  │  ^^^^^^ this is written defn
+
+Write it as:
+
+    (defn add [a b] (+ a b))

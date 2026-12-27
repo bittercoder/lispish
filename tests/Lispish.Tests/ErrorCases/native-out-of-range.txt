@@ -4,4 +4,4 @@ error: Number out of range
 1 │ (for-range [i 0 100000000000000000000] (print i))
   │                 ^^^^^^^^^^^^^^^^^^^^^ this is too large: for-range takes an Integer from -9223372036854775808 to 9223372036854775807
 
-A range counts in whole numbers, as in (for-range (i 0 10) ...).
+A range counts in whole numbers, as in (for-range [i 0 10] ...).

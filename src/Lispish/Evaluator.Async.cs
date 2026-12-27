@@ -410,14 +410,20 @@ public sealed partial class Evaluator
     // The code to put in place of an item that MayBeResolved.
     private ValueTask<SExprBase> ResolveAsync(SExprBase item, FormPart part, SourcePosition at, Environment env)
     {
-        if (BindingList.Group(part, item) is { } group)
-        {
-            var (matcher, from) = PartMatcher.ForGroup(part);
-            return ResolveValuesAsync(group, matcher, from, env, at);
-        }
+        if (BindingList.Group(part, item) is { } group) return ResolveGroupAsync(item, group, part, at, env);
 
         if (part.Special == PartSpecial.Place) return ResolvePlaceAsync((List)item, part, at, env);
         return part.GivenToMember ? EvalArgumentAsync(item, env) : EvalAsync(item, env, tail: false);
+    }
+
+    // What was written as a vector is given back as one, as the form refuses a list where it binds names.
+    private async ValueTask<SExprBase> ResolveGroupAsync(
+        SExprBase written, List group, FormPart part, SourcePosition at, Environment env)
+    {
+        var (matcher, from) = PartMatcher.ForGroup(part);
+        var resolved = await Carry(ResolveValuesAsync(group, matcher, from, env, at));
+        if (ReferenceEquals(resolved, group)) return written;
+        return written is VectorValue ? BindingList.Vector((List)resolved, written.Position) : resolved;
     }
 
     // For the place of set!, add! and remove!, which may have an object and arguments of its own, which come first.

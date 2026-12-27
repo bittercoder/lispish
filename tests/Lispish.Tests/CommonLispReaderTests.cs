@@ -50,7 +50,7 @@ public class CommonLispReaderTests
     [InlineData(@"#\x3bb", 0x3bb)]
     [InlineData(@"#\u0041", 0x41)]
     public void ACharacterIsReadFromFourHexDigits(string text, int codePoint) =>
-        Assert.Equal(new CharacterValue(new System.Text.Rune(codePoint)), Parser.Parse(text));
+        Assert.Equal(new CharacterValue(new System.Text.Rune(codePoint)), Readers.CommonLisp.ReadOne(text));
 
     [Theory]
     [InlineData(@"#\u03B")]
@@ -60,7 +60,7 @@ public class CommonLispReaderTests
 
     [Fact]
     public void AnUnnamedLetterUStillReadsAsTheLetter() =>
-        Assert.Equal(new CharacterValue(new System.Text.Rune('u')), Parser.Parse(@"#\u"));
+        Assert.Equal(new CharacterValue(new System.Text.Rune('u')), Readers.CommonLisp.ReadOne(@"#\u"));
 
     private static string Eval(string source)
     {

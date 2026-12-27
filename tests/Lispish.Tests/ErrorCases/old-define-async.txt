@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-define-async.lsp:1:2
+  │
+1 │ (define-async (load id) (await id))
+  │  ^^^^^^^^^^^^ this is written defn-async
+
+Write it as:
+
+    (defn-async load [id] (await id))

@@ -40,4 +40,14 @@ public sealed class WebFormErrorTests
         Assert.DoesNotContain("endpoint-name", shown);
         Assert.DoesNotContain("defclass", shown);
     }
+
+    [Fact]
+    public void AListOfParametersIsAnErrorOfDefendpoints()
+    {
+        using var evaluator = LispishWeb.NewEvaluator();
+        var error = Assert.ThrowsAny<EvalException>(
+            () => evaluator.EvalAll("(defendpoints E (get \"/a\" (x) string \"x\"))"));
+
+        Assert.StartsWith("defendpoints: names are bound in a vector", error.Message);
+    }
 }

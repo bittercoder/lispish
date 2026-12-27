@@ -23,6 +23,8 @@ public sealed partial class Evaluator
             var context = new EvalContext(this, env);
             special?.Check?.Invoke(context, form);
             special?.CheckStatically?.Invoke(context, form);
+            // The old names that are macros have no descriptor to refuse them.
+            if (!own && OldForms.IsOldHead(head.Name)) OldForms.RefuseHead(form, context);
             // Those that are macros of the core library, which have no descriptor to say it.
             switch (own ? null : Unprefixed(head.Name))
             {
@@ -32,9 +34,54 @@ public sealed partial class Evaluator
                         label: "there is nothing to wait for",
                         hint: "Give a pattern and its result, as in (receive (list :done x) x).");
                 case "select" when form.Count == 1: throw NothingToWaitFor("select", "select needs at least one operation");
-                case "define-async": CheckSignature(form, env); break;
+                case "define-async":
+                    CheckSignature(form, env);
+                    break;
+                case { } word: CheckNamesBound(word, form); break;
             }
         });
+    }
+
+    // Whether the macro is the library's own of an old name, not something of a program's that shares it.
+    private bool IsReplacedMacro(MacroValue macro) =>
+        OldForms.IsOldHead(macro.Name) && _core.TryLookup(macro.Name, out var own) && ReferenceEquals(own, macro);
+
+    // The names that the library's macros bind without a shape to say so, which only expanding them would refuse.
+    private static void CheckNamesBound(string macro, List form)
+    {
+        switch (macro)
+        {
+            case "fstr": CheckEach(form); break;
+            case "$":
+                var culture = false;
+                foreach (var option in form.Rest)
+                {
+                    if (!culture && option is List { Count: 2, First: Symbol } pair) BindingList.Of(pair, macro);
+                    culture = option is KeywordValue { Name: "culture" };
+                }
+                break;
+            case "defpattern" when form.Count > 2: BindingList.Of(form[2], macro); break;
+            case "select":
+                foreach (var clause in form.Rest)
+                    if (clause is List { Count: > 2 } tested && tested.First is not KeywordValue)
+                        BindingList.Of(tested.Rest.First, macro);
+                break;
+            case "defserver" or "defendpoints":
+                var (word, at) = macro == "defserver" ? ("init", 1) : ((string?)null, 2);
+                foreach (var clause in form.Rest)
+                    if (clause is List list && list.Count > at && list.First is Symbol head && (word is null || head.Name == word))
+                        BindingList.Of(list[at], macro);
+                break;
+        }
+
+        static void CheckEach(List part)
+        {
+            foreach (var inner in part.OfType<List>())
+            {
+                if (inner is { Count: > 1, First: KeywordValue { Name: "each" } }) BindingList.Of(inner.Rest.First, "fstr :each");
+                CheckEach(inner);
+            }
+        }
     }
 
     /// <summary>The error that expanding a call of a macro would raise for how it is written, or null.</summary>

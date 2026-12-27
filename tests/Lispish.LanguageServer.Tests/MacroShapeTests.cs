@@ -62,26 +62,26 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void ACallThatDoesNotFitIsReportedAtTheWrongPart()
     {
-        var problem = Assert.Single(Problems(Require + "(defn f [] (l/for-range (i 0 3 9) i))\n"))!;
+        var problem = Assert.Single(Problems(Require + "(defn f [] (l/for-range [i 0 3 9] i))\n"))!;
         Assert.Contains("this is one more than [name from to] takes", (string)problem["message"]!);
         Assert.Equal(31, (int)problem["range"]!["start"]!["character"]!);
     }
 
     [Fact]
     public void WhatFitsHasNoProblem() => Assert.Empty(Problems(
-        Require + "(l/deftable users id name)\n(defn f [] (l/for-range (i 0 3) (list i users)))\n"));
+        Require + "(l/deftable users id name)\n(defn f [] (l/for-range [i 0 3] (list i users)))\n"));
 
     [Fact]
     public void ACompletionOffersWhatTheMacroBinds()
     {
-        var items = Ask("textDocument/completion", Require + "(l/for-range (index 0 3) ind^)")!["items"]!.AsArray();
+        var items = Ask("textDocument/completion", Require + "(l/for-range [index 0 3] ind^)")!["items"]!.AsArray();
         Assert.Contains("index", items.Select(i => (string)i!["label"]!));
     }
 
     [Fact]
     public void SignatureHelpShowsTheShape()
     {
-        var help = Ask("textDocument/signatureHelp", Require + "(l/for-range (i 0 3) ^)")!;
+        var help = Ask("textDocument/signatureHelp", Require + "(l/for-range [i 0 3] ^)")!;
         Assert.Equal("(l/for-range [name from to] [body...])", (string)help["signatures"]![0]!["label"]!);
         Assert.Equal(1, (int)help["activeParameter"]!);
     }
@@ -96,7 +96,7 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void GoToDefinitionFindsWhatTheMacroBindsAndDefines()
     {
-        var bound = Ask("textDocument/definition", Require + "(l/for-range (i 0 3) (print ^i))")!;
+        var bound = Ask("textDocument/definition", Require + "(l/for-range [i 0 3] (print ^i))")!;
         Assert.Equal(14, (int)bound["range"]!["start"]!["character"]!);
         var defined = Ask("textDocument/definition", Require + "(l/deftable users id)\n(print us^ers)")!;
         Assert.Equal(1, (int)defined["range"]!["start"]!["line"]!);
@@ -105,7 +105,7 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void RenameFollowsWhatTheMacroBinds()
     {
-        var (client, at, uri) = Open(Require + "(def i 9)\n(l/for-range (^i 0 i) (print i))\n(print i)\n");
+        var (client, at, uri) = Open(Require + "(def i 9)\n(l/for-range [^i 0 i] (print i))\n(print i)\n");
         using (client)
         {
             var changes = client.Request("textDocument/rename", new JsonObject
@@ -140,7 +140,7 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void AnAwaitInALambdaWrittenInAShapedMacrosArgumentIsReported()
     {
-        var problems = Problems(Require + "(defn-async f [] (l/for-range (i 0 3) (fn [] (await (timeout i)))))\n");
+        var problems = Problems(Require + "(defn-async f [] (l/for-range [i 0 3] (fn [] (await (timeout i)))))\n");
         Assert.StartsWith("this waits, and the function around it cannot", (string)Assert.Single(problems)!["message"]!);
     }
 
@@ -188,7 +188,7 @@ public sealed class MacroShapeTests : IDisposable
     [Fact]
     public void FormattingIndentsTheBodyUnderTheMacro()
     {
-        var edits = Ask("textDocument/formatting", Require + "(l/for-range (i 0 3)\n(print i))\n^")!.AsArray();
+        var edits = Ask("textDocument/formatting", Require + "(l/for-range [i 0 3]\n(print i))\n^")!.AsArray();
         Assert.Contains("\n  (print i)", (string)Assert.Single(edits)!["newText"]!);
     }
 }

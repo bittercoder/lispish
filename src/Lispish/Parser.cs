@@ -309,8 +309,10 @@ public static partial class Parser
                 case '\'' or '`' or ',': return ReadQuoted();
                 case '~' or '@' when reader.Dialect == Dialect.Lispish: return ReadQuoted();
                 case '\\': return ReadCharacter(prefix: 1);
-                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter(prefix: 2);
-                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\':
+                    return reader.Dialect == Dialect.CommonLisp ? ReadCharacter(prefix: 2) : throw HashCharacter();
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(':
+                    return reader.Dialect == Dialect.CommonLisp ? ReadVector() : throw HashParenthesis();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
                     return ReadComplex();
                 // #'f is f: Lispish is a Lisp-1, so a function is named by its symbol, as it is in Common Lisp's #'.
@@ -321,7 +323,31 @@ public static partial class Parser
             }
         }
 
-        // #(1 2 3) is a literal vector: its items are not evaluated.
+        private ParseException HashCharacter()
+        {
+            var (start, line, column) = (_pos, _line, _column);
+            ReadCharacter(prefix: 2);
+            var written = _text[start.._pos];
+            var character = written[2..];
+            if (character.Length != 1 || !char.IsWhiteSpace(character[0]))
+                return new ParseException($"{written} is written {written[1..]}", line, column);
+
+            // Only a name says which whitespace is meant, as \ before it alone does not read.
+            var (what, name) = character[0] switch
+            {
+                ' ' => ("a space", "space"),
+                '\n' => ("a newline", "newline"),
+                '\t' => ("a tab", "tab"),
+                '\r' => ("a return", "return"),
+                var other => ("whitespace", $"u{(int)other:X4}")
+            };
+            return new ParseException($"#\\ and {what} is written \\{name}", line, column);
+        }
+
+        private readonly ParseException HashParenthesis() =>
+            new("#(...) is written [...]", _line, _column);
+
+        // #(1 2 3) is the Common Lisp way to write [1 2 3].
         private SExprBase ReadVector()
         {
             var (line, column) = (_line, _column);

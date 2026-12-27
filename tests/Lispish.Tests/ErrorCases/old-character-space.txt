@@ -1,0 +1,9 @@
+error: Old character
+  ┌─ old-character-space.lsp:1:7
+  │
+1 │ (list #\ )
+  │       ^^ this is written \space
+
+Write it as:
+
+    (list \space)
