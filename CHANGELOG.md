@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.3
+
+The `lispish` tool now has what an editor needs: the language server and the debugger. Editors also know the names that a
+library's C# adds. Programs behave as they did on 0.5.2.
 
 ### Changed
 
