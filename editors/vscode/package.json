@@ -2,16 +2,42 @@
   "name": "lispish",
   "displayName": "Lispish",
   "description": "Language support for Lispish: diagnostics, formatting, symbols, hover, go to definition and completion.",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "publisher": "bittercoder",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bittercoder/lispish.git",
+    "directory": "editors/vscode"
+  },
+  "homepage": "https://bittercoder.github.io/lispish/",
+  "bugs": {
+    "url": "https://github.com/bittercoder/lispish/issues"
+  },
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#1C2340",
+    "theme": "dark"
+  },
+  "keywords": [
+    "lispish",
+    "lisp",
+    "dotnet",
+    "repl",
+    "debugger",
+    "language server"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Linters",
+    "Formatters",
+    "Debuggers"
   ],
-  "main": "./extension.js",
+  "main": "./dist/extension.js",
   "activationEvents": [
     "onLanguage:lispish",
     "onDebugResolve:lispish",
@@ -55,7 +81,9 @@
           "items": {
             "type": "string"
           },
-          "default": ["lsp"],
+          "default": [
+            "lsp"
+          ],
           "description": "Arguments for the language server, such as [\"run\", \"--project\", \"src/Lispish\", \"--no-launch-profile\", \"--\", \"lsp\"] for dotnet."
         },
         "lispish.inlayHints.enabled": {
@@ -213,7 +241,9 @@
           "items": {
             "type": "string"
           },
-          "default": ["dap"],
+          "default": [
+            "dap"
+          ],
           "description": "Arguments for the debug adapter, such as [\"run\", \"--project\", \"src/Lispish\", \"--no-launch-profile\", \"--\", \"dap\"] for dotnet."
         },
         "lispish.flow.live": {
@@ -229,7 +259,7 @@
         "lispish.flow.liveHints": {
           "type": "boolean",
           "default": true,
-          "description": "While a flow is shown in the Lispish Flows panel, show its count, rate and queue beside each stage in the code, such as in 12.4k \u00b7 410/s \u00b7 q 47/50."
+          "description": "While a flow is shown in the Lispish Flows panel, show its count, rate and queue beside each stage in the code, such as in 12.4k · 410/s · q 47/50."
         }
       }
     },
@@ -365,6 +395,11 @@
     "vscode-languageclient": "^9.0.1"
   },
   "scripts": {
-    "vscode:prepublish": "node scripts/vendor-media.js"
+    "package": "node scripts/package.js",
+    "vscode:prepublish": "node scripts/vendor-media.js && node scripts/bundle.js"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2"
   }
 }
