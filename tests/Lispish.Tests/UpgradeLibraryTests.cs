@@ -34,10 +34,10 @@ public sealed class UpgradeLibraryTests : IDisposable
 
         Assert.Equal((0, ""), (code, errors));
         Assert.Equal(before
-            .Replace("Value=\"0.1\"", $"Value=\"0.5\"")
-            .Replace("Version=\"0.1.0\" Include=\"Lispish", $"Version=\"0.5.0\" Include=\"Lispish"), Csproj);
+            .Replace("Value=\"0.1\"", "Value=\"0.5\"")
+            .Replace("Version=\"0.1.0\" Include=\"Lispish", "Version=\"0.5.0\" Include=\"Lispish"), Csproj);
         Assert.Equal(
-            $"""
+            """
             Acme.Words.csproj: Lispish 0.1 is now 0.5.
             Acme.Words.csproj: lispish.abstractions 0.1.0 is now 0.5.0.
             Next: lispish test, then lispish pack.
@@ -55,6 +55,20 @@ public sealed class UpgradeLibraryTests : IDisposable
         var output = Upgrade(running: running).Output;
 
         Assert.Equal(said, output.Contains("The syntax changed in Lispish 0.6"));
+    }
+
+    // The library's own file may already be right, and a file above it still name the old one.
+    [Fact]
+    public void Says_that_the_syntax_changed_for_a_version_it_only_lists()
+    {
+        Library("    <AssemblyMetadata Include=\"Lispish\" Value=\"0.6\" />");
+        _folder.Write("Directory.Packages.props",
+            "<Project><ItemGroup><PackageVersion Include=\"lispish.abstractions\" Version=\"0.5.0\" /></ItemGroup></Project>");
+
+        var output = Upgrade(running: "0.6.0").Output;
+
+        Assert.Contains("Directory.Packages.props: lispish.abstractions 0.5.0", output);
+        Assert.Contains("The syntax changed in Lispish 0.6", output);
     }
 
     private const string Marker = "    <AssemblyMetadata Include=\"Lispish\" Value=\"0.4\" />\n";

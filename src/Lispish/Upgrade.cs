@@ -92,11 +92,16 @@ internal static partial class Upgrade
                 else if (text.Substring(from, length) is var old && old.Contains('$'))
                     others.Add($"{name}: {what} is written {old}");
                 else if (old == to) continue;
-                // Only the library's own file is written, as the others may say it for more than this library.
-                else if (file != library.Csproj) others.Add($"{name}: {what} {old}");
                 else
                 {
                     syntaxChanged |= CrossesSyntaxChange(old, to);
+                    // Only the library's own file is written, as the others may say it for more than this library.
+                    if (file != library.Csproj)
+                    {
+                        others.Add($"{name}: {what} {old}");
+                        continue;
+                    }
+
                     edits.Add((from, length, to));
                     changes.Add($"{name}: {what} {old} is now {to}.");
                 }
