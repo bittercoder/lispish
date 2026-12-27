@@ -1,59 +1,42 @@
 # Lispish for Clojure developers
 
-Lispish writes code much as Clojure does, but it isn't Clojure. This page compares the syntax. Three more pages
-cover [data](clojure-data.md), [abstractions](clojure-abstractions.md) and [.NET and concurrency](clojure-dotnet.md).
-
-```compare clojure
-(let [x 1
-      y 2]
-  (+ x y))
----
-(let [x 1
-      y 2]
-  (+ x y))
-```
-
-## Vectors and functions
-
-Forms have Clojure's shapes, with parameters and bindings in square brackets. A vector is written `[1 2 3]`. The items
-of vector, map and set literals are evaluated.
-
-`#(...)` is a [short function](lambdas.md#short-functions), with `%`, `%2` and `%&` as in Clojure. You can also write
-`%.Length` to read a .NET member of an argument.
-
-```compare clojure
-[1 2 3]
----
-[1 2 3]
-===
-(map #(* % 2) [1 2])
----
-(map #(* % 2) [1 2])
-```
+Most Clojure functions read in Lispish as they are. `def`, `defn`, `fn`, `let`, `#(...)`, vector, map and set literals,
+keyword lookup, `->`, atoms and backquote templates with `~` and `~@` all work. The differences are mostly in what's
+missing.
 
 ```lisp
-(map #(* 2 %.Length) ["tea" "cake"]) ;=> (6 8)
+(defn total [order]
+  (->> (:lines order)
+       (map #(* (:price %) (:quantity %)))
+       (reduce +)))
+
+(total {:lines [{:price 3 :quantity 2} {:price 5 :quantity 1}]})
+;=> 11
 ```
+
+Two more pages cover [collections](clojure-data.md), where most surprises are, and
+[.NET and concurrency](clojure-dotnet.md).
 
 ## Definitions
 
-`def`, `defn` and `fn` are written as in Clojure. A function can't have more than one list of parameters, and `fn`
-takes no name. `def` takes no docstring, and there's no `defn-`: a [module](modules.md) exports what others can use.
+Parameter lists and `let` don't destructure. A function has one list of parameters, `fn` takes no name and `def` takes
+no docstring. Use [`match`](pattern-matching.md) to take a value apart.
 
 ```lisp
-(def pi 3.14)
-(defn area "The area of a circle." [r] (* pi r r))
-(area 2) ;=> 12.56
-(map (fn [x] (* x 2)) (list 1 2)) ;=> (2 4)
+(defn greet [person]
+  (match person
+    (list name age) (str name " is " age)))
+
+(greet (list "Ann" 36))
+;=> "Ann is 36"
 ```
 
-`let` and parameter lists don't destructure, and there's no `letfn`. Use [`match`](pattern-matching.md) to take a value apart.
+There's no `letfn`, `declare` or `defn-`. A function can call one that's defined further down the file.
 
 ## Loops
 
-There's no `loop`, `recur` or `for`. `doseq` takes one name and one sequence. A function that calls itself in tail position takes no stack, so you write a loop as a
-function. So do two functions that call each other. [Loops and recursion](recursion.md) says which calls are in tail
-position.
+There's no `loop`, `recur` or `for`. A call in tail position takes no stack, so you write a loop as a function. This
+includes [two functions that call each other](recursion.md).
 
 ```lisp
 (defn count-down [n]
@@ -65,40 +48,44 @@ position.
 ;=> :done
 ```
 
-## Looking things up
+`doseq` takes one name and one sequence.
 
-Keywords, maps, sets and vectors are [functions](keywords.md#looking-things-up), as in Clojure. Use `has?` where you'd
-use `contains?`.
+## Records and dispatch
 
-```compare clojure
-(contains? #{1 2} 1)
----
-(has? #{1 2} 1)
-```
-
-A keyword looks itself up only in a map, a .NET dictionary or `nil`. Calling it with anything else throws an error,
-where Clojure returns `nil`.
-
-```lisp
-(:name #{:name})
-;error> :name: expected a map
-```
-
-## Reader syntax
-
-A backquote template takes Clojure's `~x` and `~@xs`, and a comma is whitespace.
+A record's constructor has the record's own name, and each field gets a function to read it. A record isn't a map, so
+`(:title b)` doesn't work on it.
 
 ```compare clojure
-`(+ 1 ~n ~@more)
+(defrecord Book [title])
+(:title (->Book "Dune"))
 ---
-`(+ 1 ~n ~@more)
+(defrecord book [title])
+(book-title (book "Dune"))
+;=> "Dune"
 ```
 
-`x#` makes a fresh name, as in Clojure. A template doesn't qualify symbols with a namespace, but a plain name in it
-still means what it meant where the macro was written. See [Templates](templates.md#names-in-templates).
+`defprotocol`, `extend` and `satisfies?` are [there](protocols.md). Instead of `defmulti`, use
+[`defgeneric`](generics.md), which chooses a method by the types of the arguments. It can't dispatch on the result of a
+function.
 
-`[1 2]`, `\a`, `@a` and `#(...)` read as they do in Clojure. There's no `#_`, no `#"..."` regular expression and
-no `^` metadata.
+[Unions](unions.md) are new to you: a type with a fixed set of cases, taken apart with `match`.
 
-`nil` and `false` are the only false values, and `nil` isn't the empty list, as in Clojure. `nil` is .NET's `null`. See
-[True, false, nil and equality](truth.md).
+## Modules and macros
+
+There's no `ns`. A file that starts with `(module name (export ...))` is a [module](modules.md), and only what it
+exports is visible outside it. `require` takes `:as` and `:refer`.
+
+```compare clojure
+(ns acme.app
+  (:require [acme.strings :as s]))
+(s/shout "hi")
+---
+(require acme.strings :as s)
+(s/shout "hi")
+```
+
+[Templates](templates.md) have `x#` for fresh names. They don't add a namespace to symbols. Of the threading macros,
+only `->` and `->>` are built in.
+
+The reader has no `#_`, no `#"..."` regular expressions and no `^` metadata. There's no `comment` form either. Start a
+comment with `;`, or wrap it in `#|` and `|#`.

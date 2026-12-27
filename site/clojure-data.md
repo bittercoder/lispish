@@ -1,77 +1,88 @@
-# Data, in Clojure's terms
+# Collections for Clojure developers
 
-Vectors, maps and sets have literals, and as in Clojure they never change. Their items are evaluated. A list is written
-`(list 1 2 3)` or with a quote.
+Vectors, maps and sets are written as in Clojure and never change. The library around them is smaller, and a few
+familiar names behave differently.
 
-```compare clojure
-[1 2 3]
----
-[1 2 3]
-===
-{:a 1}
----
-{:a 1}
-===
-#{1 2}
----
-#{1 2}
-===
-'(1 2)
----
-'(1 2)
-```
+## Same name, different behaviour
 
-## Collection functions
-
-`assoc`, `dissoc`, `conj` and `disj` work on maps and sets. `conj` and `assoc` don't work on a vector.
-
-`nth` takes the index first, and `get` doesn't work on a vector.
+| In Lispish | What to know |
+|---|---|
+| `conj`, `disj` | Work on maps and sets only, not on lists, vectors or `nil` |
+| `assoc` | Works on maps and `nil`, not on vectors |
+| `get` | Doesn't work on a vector. Call the vector: `([10 20] 1)` |
+| `nth` | Takes the index first: `(nth 1 xs)` |
+| `set` | Takes the items: `(set 1 2)`. For a collection, `(apply set xs)` |
+| `seq` | Is a [protocol](protocols.md), not a function. Use `empty?` |
+| `format` | Uses .NET's `{0}`. [`cj-format`](format.md) takes `%d` and `%s` |
+| `pr-str` | Takes one value |
+| `=` | `(= 1 1.0)` is `true` |
 
 ```lisp
-(nth 1 ["a" "b" "c"])
-;=> "b"
-(count (assoc {:a 1} :b 2))
-;=> 2
+(conj [1 2] 3)
+;error> conj: expected a map or set
 ```
 
-There's no `update`, `get-in`, `assoc-in`, `merge` or `into`. See [Collections](collections.md).
-
-## State
-
-An atom works as it does in Clojure, with `atom`, `deref`, `reset!`, `swap!` and `compare-and-set!`.
+To add to a vector, build a new one.
 
 ```lisp
-(def counter (atom 0))
-(swap! counter + 5)
-;=> 5
-(deref counter)
-;=> 5
+(apply vector (concat [1 2] [3]))
+;=> [1 2 3]
 ```
 
-For state that needs more than that, use a [process](processes.md).
+A string isn't a sequence. `count` works on it, but use `.ToCharArray` to go through its characters.
 
-## Changeable collections
+```lisp
+(map identity (.ToCharArray "tea"))
+;=> (\t \e \a)
+```
 
-`mutable-dict` and `mutable-set` make .NET's `Dictionary` and `HashSet`, which are changed in place. `immutable?`
-returns `true` if a value is safe to share. See [Mutable dictionaries](collections.md#mutable-dictionaries).
+A keyword looks itself up in a map, a .NET dictionary or `nil`. With anything else it throws an error, where Clojure
+returns `nil`.
 
-## Numbers
+## Sequences
 
-Numbers are .NET's, including `int`, `long`, `double` and `decimal`. Write `1.15M` for a decimal. There are ratios, as
-in Clojure.
+`map`, `filter`, `take` and `drop` are [lazy](lazy.md), and there's `lazy-seq`. Going through a map gives `[key value]`
+vectors, which you read with `nth`.
 
-A sum that overflows a `long` becomes a `bigint` and doesn't wrap, so there's no `+'` to remember. See
-[Numbers](numbers.md).
+```lisp
+(map #(nth 0 %) {:a 1})
+;=> (:a)
+```
+
+## What to write instead
+
+| Clojure | Lispish |
+|---|---|
+| `(remove p xs)` | `(filter (complement p) xs)` |
+| `(mapcat f xs)` | `(apply concat (map f xs))` |
+| `(vec xs)` | `(apply vector xs)` |
+| `(take-while p xs)` | `(.TakeWhile xs p)` |
+| `(distinct xs)` | `(.Distinct xs)` |
+| `(sort-by f xs)` | `(.OrderBy xs f)` |
+
+There's also no `into`, `merge`, `update`, `get-in`, `assoc-in`, `partition`, `group-by`, `frequencies`, `zipmap`,
+`repeat` or `iterate`.
+
+Methods that start with a dot are [LINQ](linq.md), which works on any finite sequence. The result is a .NET sequence,
+and the sequence functions read it.
+
+```lisp
+(map identity (.OrderBy ["ccc" "a" "bb"] count))
+;=> ("a" "bb" "ccc")
+```
+
+## State and numbers
+
+`atom`, `deref`, `@`, `reset!`, `swap!` and `compare-and-set!` work as in Clojure. There are no watches or validators,
+and no refs or agents.
+
+Numbers are .NET's, with ratios and `bigint`. A sum that's too big for a `long` becomes a `bigint`, so you don't need
+`+'`.
 
 ```lisp
 (+ 9223372036854775807 1)
 ;=> 9223372036854775808N
 ```
 
-## Sequences
-
-`map`, `filter`, `take` and `drop` are lazy, as in Clojure. They work on any sequence, including a .NET `IEnumerable`
-and `nil`. You can write your own lazy sequences with `lazy-seq`. See [Sequences](sequences.md) and
-[Lazy sequences](lazy.md).
-
-`seq` is a [protocol](protocols.md), not a function. Use `empty?` to test for an empty sequence.
+For changeable collections, use [`mutable-dict` and `mutable-set`](collections.md#mutable-dictionaries), which are
+.NET's `Dictionary` and `HashSet`.

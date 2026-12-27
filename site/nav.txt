@@ -203,7 +203,6 @@ csharp-quoting.md {from: Quoting}
 [Lispish for Clojure developers]
 clojure.md
 clojure-data.md
-clojure-abstractions.md
 clojure-dotnet.md
 [Lispish for Common Lisp developers]
 common-lisp.md
