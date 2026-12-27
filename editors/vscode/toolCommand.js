@@ -37,7 +37,7 @@ function resolveCommand(command, { platform = process.platform, env = process.en
 // Returns { command, args } that start the file. Node can't start a .cmd or .bat itself.
 function commandLine(file, args, { platform = process.platform, env = process.env } = {}) {
   if (platform !== "win32" || !/\.(cmd|bat)$/i.test(file)) return { command: file, args };
-  // Without "call", cmd.exe strips the quotes from around a path that has parentheses or an ampersand.
+  // Without "call", cmd.exe strips the quotes from around a path with spaces that also has parentheses.
   return { command: env.ComSpec || "cmd.exe", args: ["/d", "/c", "call", file, ...args] };
 }
 
