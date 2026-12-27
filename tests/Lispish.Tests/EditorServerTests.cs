@@ -57,16 +57,16 @@ public sealed class EditorServerTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The programs that are started are Unix's");
 
         var (said, errors) = Debug("""
-            (define (run name argument)
-              (define process (System.Diagnostics.Process:Start name argument))
+            (defn run [name argument]
+              (def process (System.Diagnostics.Process:Start name argument))
               (.WaitForExit process))
             (run "cat" "-")
             (run "echo" "from a child")
             (System.Diagnostics.Process:Start "sleep" "30")
-            (define input (System.Console:OpenStandardInput))
+            (def input (System.Console:OpenStandardInput))
             (println (.ReadByte input))
-            (define output (System.Console:OpenStandardOutput))
-            (define bytes (.GetBytes System.Text.Encoding:UTF8 "from the stream\n"))
+            (def output (System.Console:OpenStandardOutput))
+            (def bytes (.GetBytes System.Text.Encoding:UTF8 "from the stream\n"))
             (.Write output bytes 0 (.Length bytes))
             (.Flush output)
             """);
@@ -80,7 +80,7 @@ public sealed class EditorServerTests : IDisposable
     public void A_program_that_replaces_the_console_writers_keeps_what_it_wrote_before()
     {
         var (said, _) = Debug("""
-            (define closed (new System.IO.StreamWriter (new System.IO.MemoryStream)))
+            (def closed (new System.IO.StreamWriter (new System.IO.MemoryStream)))
             (.Dispose closed)
             (System.Console:Write "before")
             (System.Console:SetOut closed)

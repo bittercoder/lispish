@@ -102,7 +102,7 @@ already draw but no code produces yet, so check before you claim it works.
 ### Wrong type of argument
 
 ```lisp
-(define (set-volume level)
+(defn set-volume [level]
   (check-arg level (<= level 10) "a number from 0 to 10" :hint "Did you mean (set-volume 10)?")
   level)
 (set-volume 11)
@@ -424,7 +424,7 @@ Test the whole rendered text. A test of `.Message` alone misses the caret, the h
 public void An_unbound_symbol_suggests_a_similar_name()
 {
     using var own = new Evaluator();
-    var error = Assert.Throws<EvalException>(() => own.EvalAll("(define total 1)\n(+ totl 1)"));
+    var error = Assert.Throws<EvalException>(() => own.EvalAll("(def total 1)\n(+ totl 1)"));
     Assert.Equal("Unbound symbol: totl (line 2, column 4)", error.Message);
     Assert.Equal(
         """
