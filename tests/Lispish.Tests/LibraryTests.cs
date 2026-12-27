@@ -247,7 +247,10 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("0.1", null)]
+    [InlineData("0.6", null)]
+    [InlineData("0.6.0-rc.1", null)]
+    [InlineData("0.5", "was made for Lispish 0.5, and Lispish 0.6 changed how code is written")]
+    [InlineData("0.1.2", "was made for Lispish 0.1.2, and Lispish 0.6 changed how code is written")]
     [InlineData("99.0", "needs Lispish 99.0, and this is Lispish")]
     [InlineData("soon", "says that it needs Lispish \"soon\", which is not a version")]
     public void A_library_says_the_earliest_lispish_it_runs_on(string version, string? said)
@@ -255,6 +258,14 @@ public sealed class LibraryTests : IDisposable
         var run = Run("(say 1)", [Library("Needs", ("acme/needs.lsp", "(module acme.needs (export))")) with { Lispish = version }]);
         Assert.Equal(said is null ? 0 : 1, run.Code);
         if (said is not null) Assert.Contains(said, run.Errors);
+    }
+
+    // What the package holds in C# is compiled, and runs as it did.
+    [Fact]
+    public void A_package_with_no_modules_loads_whatever_Lispish_it_was_made_for()
+    {
+        var run = Run("(System.Console:WriteLine 1)", [Library("Compiled") with { Lispish = "0.5" }]);
+        Assert.Equal((0, ""), (run.Code, run.Errors));
     }
 
     [Fact]

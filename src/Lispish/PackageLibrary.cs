@@ -100,6 +100,14 @@ internal sealed record PackageLibrary(
             {
                 Hint = fix
             };
+        // Its author alone can change the source, where an old form fails and a comma that unquoted is silently ignored.
+        if (Files.Count > 0 && needed.IsBefore(0, 6))
+            throw new PackageException(
+                $"{Named} was made for Lispish {Requires}, and Lispish 0.6 changed how code is written")
+            {
+                Hint = $"Ask for a version of {Id} made for Lispish 0.6. Its author runs lispish upgrade, changes what "
+                       + "lispish check shows, and runs lispish pack."
+            };
         if (needed.IsAfter(LispishVersion.Current))
             throw new PackageException($"{Named} needs Lispish {Requires}, and this is Lispish {LispishVersion.Current}")
             {

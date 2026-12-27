@@ -19,7 +19,7 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
               <ItemGroup>
                 <EmbeddedResource Include="{Prefix}\**\*.lsp" WithCulture="false"
                                   LogicalName="lispish/{Prefix}/%(RecursiveDir)%(Filename).lsp" />
-                <AssemblyMetadata Include="Lispish" Value="0.4" />
+                <AssemblyMetadata Include="Lispish" Value="0.6" />
                 {references}
               </ItemGroup>
             </Project>

@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Before" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Acme.Before 1.0.0 was made for Lispish 0.5, and Lispish 0.6 changed how code is written
+
+Ask for a version of Acme.Before made for Lispish 0.6. Its author runs lispish upgrade, changes what lispish check shows, and runs lispish pack.

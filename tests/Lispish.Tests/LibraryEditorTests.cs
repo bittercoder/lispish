@@ -14,7 +14,7 @@ public class LibraryEditorTests(Feed feed) : IClassFixture<Feed>
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup><TargetFramework>{Framework}</TargetFramework><Version>1.0.0</Version></PropertyGroup>
               <ItemGroup>
-                <AssemblyMetadata Include="Lispish" Value="0.4" />
+                <AssemblyMetadata Include="Lispish" Value="0.6" />
                 <PackageReference Include="lispish.abstractions" Version="{LispishVersion.Current}" />
                 {references}
               </ItemGroup>
@@ -94,8 +94,8 @@ public class LibraryEditorTests(Feed feed) : IClassFixture<Feed>
         folder.Write("acme/acme.csproj", """
             <Project Sdk="Microsoft.NET.Sdk">
               <ItemGroup>
-                <AssemblyMetadata Include="Lispish" Value="0.5" />
-                <PackageReference Include="lispish.abstractions" Version="0.5.0" />
+                <AssemblyMetadata Include="Lispish" Value="0.6" />
+                <PackageReference Include="lispish.abstractions" Version="0.6.0" />
               </ItemGroup>
             </Project>
             """);
