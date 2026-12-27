@@ -174,6 +174,7 @@ internal static class MacroShape
                     "For a vector written over and over, give one part after &, such as [name value].");
             if (part.Placement != PartPlacement.Option)
                 part = part with { Optional = section != Section.Required, Repeats = section == Section.Rest };
+            if (part.Name == "body") part = part with { IsBody = true };
             if (parts.Any(p => p.Name == part.Name))
                 throw Wrong(declaration, item, "Name used twice", $"two parts are named {part.Name}",
                     $"{part.Name} is already a part", "Give each part of a vector its own name.");
@@ -323,7 +324,7 @@ internal static class MacroShape
 
         static FormPart[] Pair(string name, string value) =>
         [
-            new FormPart(name) { Role = PartRole.Binds, Special = PartSpecial.Pattern, BoundAfterNext = true },
+            new FormPart(name) { Role = PartRole.Binds, Special = PartSpecial.Pattern, BoundAfterNext = true, HiddenFromOwnValue = true },
             new FormPart(value)
         ];
     }

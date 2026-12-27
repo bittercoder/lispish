@@ -141,6 +141,12 @@ public sealed class MacroShapeToolTests : IDisposable
         """,
         Formatter.Format("(defmacro around [x & body] (declare (shape x & forms)) `(do ~x ~@body))\n(around 1\n(println 2))\n"));
 
+    [Fact]
+    public void A_single_part_named_body_is_indented_as_a_body() => Assert.Equal(
+        "(defmacro across [bindings x] (declare (shape (:in-turn name value) body)) x)\n(across [a 1]\n  a)\n",
+        Formatter.Format(
+            "(defmacro across [bindings x] (declare (shape (:in-turn name value) body)) x)\n(across [a 1]\na)\n"));
+
     [Theory]
     [InlineData("when")]
     [InlineData("unless")]

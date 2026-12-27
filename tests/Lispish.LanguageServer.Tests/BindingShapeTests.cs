@@ -52,6 +52,19 @@ public class BindingShapeTests
         Found(InOrder, "(in-order [{:keys [a] :as §^m} {}] (list a §m))");
     }
 
+    [Theory]
+    [InlineData(InOrder, "(in-order [walk (fn [] (walk))] walk)")]
+    [InlineData("", "(loop [walk (fn [] (walk))] walk)")]
+    [InlineData("", "(for [walk (fn [] (walk))] walk)")]
+    public void AFunctionDoesNotSeeTheNameItIsBoundTo(string macro, string code)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, macro + "(defn f [] " + code + ")\n");
+        var problem = Assert.Single(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray())!;
+        Assert.Equal("'walk' is not defined", (string)problem["message"]!);
+    }
+
     [Fact]
     public void CompletionOffersTheNamesBoundSoFar()
     {

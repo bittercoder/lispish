@@ -185,6 +185,9 @@ public sealed record FormPart
     // For the name in (let (name value) ...), which the value does not see, unless it is a function.
     internal bool BoundAfterNext { get; init; }
 
+    // For a BoundAfterNext name that a function written as its value cannot call, as in the bindings of loop.
+    internal bool HiddenFromOwnValue { get; init; }
+
     // For the place of set!: writing to a member of a struct that was read from a member would change nothing.
     internal bool MemberIsWritten { get; init; }
 

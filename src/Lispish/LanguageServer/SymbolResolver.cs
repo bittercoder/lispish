@@ -872,6 +872,7 @@ internal sealed class SymbolResolver
         private Scope Items(SExprBase[] items, int from, PartMatcher matcher, Walked form, Scope scope)
         {
             SExprBase? waiting = null; // a name that the next item does not see, unless it makes a function
+            var canCallItself = false; // whether such a function sees it
             for (var i = from; i < items.Length; i++)
             {
                 var item = items[i];
@@ -879,13 +880,13 @@ internal sealed class SymbolResolver
                 if (part == PartMatcher.Beyond) continue;
                 if (part.BoundAfterNext)
                 {
-                    waiting = item;
+                    (waiting, canCallItself) = (item, !part.HiddenFromOwnValue);
                     continue;
                 }
 
                 var name = waiting;
                 waiting = null;
-                if (name is not null && MakesFunction(item, scope)) (scope, name) = (Bound(name, scope), null);
+                if (name is not null && canCallItself && MakesFunction(item, scope)) (scope, name) = (Bound(name, scope), null);
 
                 // Consecutive items of a part that repeats are a body, in which a define can be used from anywhere.
                 if (part is { Repeats: true, Role: PartRole.Code, Parts: null, Special: PartSpecial.None })

@@ -54,7 +54,7 @@ A shape lists what comes after the macro's name, in order. A name on its own is 
 | `(:clause else & body)` | a list that starts with `else`, found by that word |
 
 The markers work as they do among parameters. Parts after `&optional` may be left out. The part after `&` may be
-written any number of times. A clause follows the same two rules. A repeating part named `body` is indented as a body.
+written any number of times. A clause follows the same two rules. A part named `body` is indented as a body.
 After `&key`, `step` is the option `:step` and the value written after it. The markers go in that order, and `&key`
 comes last.
 
@@ -73,7 +73,8 @@ A shape only checks and describes a call. The macro's parameters still receive t
 ## Names bound in turn
 
 `(:in-turn name value)` is a vector of names and values, such as `[a 1 b (inc a)]`. Each name is seen by the values
-after it and by the parts that follow the vector. A name can be a [pattern](destructuring.md). The two words in the
+after it and by the parts that follow the vector. The editor and `lispish check` assume that an `fn` written as a value can't call its own
+name, as in `loop`. A name can be a [pattern](destructuring.md). The two words in the
 part, here `name` and `value`, are what signature help and errors call each half.
 
 List `:when`, `:let` or `:while` after the two words to allow them among the names, as `for` and `doseq` do. The shape
