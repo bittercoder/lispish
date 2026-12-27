@@ -16,5 +16,5 @@ lispish lsp          # the language server, which an editor runs
 lispish dap          # the debug adapter, which an editor runs
 ```
 
-The [documentation](https://bittercoder.github.io/lispish/) has the language and its libraries. To serve HTTP, install
+The [documentation](https://lispish.bittercoder.net/) has the language and its libraries. To serve HTTP, install
 `lispish-web`.

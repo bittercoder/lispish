@@ -9,4 +9,4 @@ lispish-web server.lsp
 lispish-web          # run the project.lsp here
 ```
 
-[Serving HTTP](https://bittercoder.github.io/lispish/web.html) shows how to write `server.lsp`.
+[Serving HTTP](https://lispish.bittercoder.net/web.html) shows how to write `server.lsp`.
