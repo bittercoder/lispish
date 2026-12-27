@@ -106,4 +106,11 @@ public class ReaderFunctionTests
 
     [Fact]
     public void APercentNameIsAnOrdinaryNameOutside() => Assert.Equal("1", Eval("(def %1 1) %1"));
+
+    [Theory]
+    [InlineData("#(identity {:a ($ \"{%}\")})")]
+    [InlineData("#(identity {($ \"{%}\") 1})")]
+    [InlineData("#(identity #{($ \"{%}\")})")]
+    public void AnArgumentInAStringCountsWhereverTheStringIs(string source) =>
+        Assert.Equal("[%]", ((List)Parser.Parse(source))[1].ToSyntax());
 }

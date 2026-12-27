@@ -684,7 +684,7 @@ internal sealed partial class Server
                 && ParametersOfDefinition(file.Text, d) is { } record && record.Parameters.Contains(name[(d.Name.Length + 1)..])));
 
     private static bool HasSplice(string text, Node call) =>
-        call.Children.Skip(1).Any(c => c.Start >= 2 && text[c.Start - 1] == '@' && text[c.Start - 2] is ',' or '~' || c.Kind == NodeKind.Atom && text[c.Start] == '@');
+        call.Children.Skip(1).Any(c => UnquoteOf(text, c) == Unquote.Splice);
 
     // What a name calls, where it is known and written out with its parameters, which there is one list of for each
     // definition that the name has. Kind is the form that defined it, or null where no one form says how it is called,

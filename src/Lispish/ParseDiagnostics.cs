@@ -91,8 +91,11 @@ internal static class ParseDiagnostics
             Hint = "A vector is written in square brackets, as in [1 2 3]."
         };
 
-        var hash = text.LastIndexOf("#(", offset, StringComparison.Ordinal);
-        if (hash < 0 || Syntax.Of(text).Around(offset) is not { Closed: true } list || list.Start != hash + 1) return called;
+        if (Syntax.Of(text).Around(offset) is not { Closed: true } list
+            || Highlighter.MarkerBefore(text, list.Start, SourceReaders.Of(source)) is not (1, false))
+            return called;
+
+        var hash = list.Start - 1;
 
         if (text.AsSpan(hash, list.End - hash).Contains('%'))
             return called with

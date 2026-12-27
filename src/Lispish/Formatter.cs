@@ -86,7 +86,7 @@ public static class Formatter
         // can be written at the end of a line comment.
         private string TrailingCommas(SyntaxNode previous, SyntaxNode next)
         {
-            if (previous.Type == SyntaxNode.Kind.LineComment) return next.CommasAfterPrevious + next.CommasBefore;
+            if (previous.Type == SyntaxNode.Kind.LineComment) return next.Commas;
             Append(next.CommasAfterPrevious);
             return next.CommasBefore;
         }
@@ -117,7 +117,7 @@ public static class Formatter
             {
                 var child = node.Children[i];
                 if (i > 0 && child.Breaks > 0) return (total, false);
-                total += child.CommasAfterPrevious.Length + child.CommasBefore.Length;
+                total += child.Commas.Length;
                 if (i > 0) total += SpaceBefore(child).Length;
                 var (size, whole) = Measure(child, limit);
                 total += size;
@@ -136,7 +136,7 @@ public static class Formatter
             {
                 if (i > from && items[i].Breaks > 0) return column > width;
                 if (items[i].Type == SyntaxNode.Kind.LineComment) return column > width; // comments may overhang
-                column += items[i].CommasAfterPrevious.Length + items[i].CommasBefore.Length;
+                column += items[i].Commas.Length;
                 if (i > from) column++;
                 var (size, whole) = Measure(items[i], width);
                 column += size;
@@ -161,7 +161,7 @@ public static class Formatter
                     foreach (var child in node.Children)
                     {
                         if (child.Breaks > 0 && child != node.Children[0]) NewLine(1, start);
-                        AppendCommas(child.CommasAfterPrevious + child.CommasBefore);
+                        AppendCommas(child.Commas);
                         Write(child, inner, trailing);
                         if (child.Type == SyntaxNode.Kind.LineComment) NewLine(1, start + node.Text.Length);
                     }
@@ -218,7 +218,7 @@ public static class Formatter
                 var added = i > 0 && !fromSource && tooLong && !isComment && !FollowsMarker(items, i)
                     && (style.CanBreakBefore(index) || index == 1 && style.CanMoveFirstArgument && !CanLineUp(items, i));
                 var broken = fromSource || added;
-                var commas = i > 0 ? TrailingCommas(items[i - 1], item) : item.CommasAfterPrevious + item.CommasBefore;
+                var commas = i > 0 ? TrailingCommas(items[i - 1], item) : item.Commas;
                 if (broken) NewLine(item.Breaks, indent);
                 else if (i > 0) Append(SpaceBefore(item));
                 AppendCommas(commas);

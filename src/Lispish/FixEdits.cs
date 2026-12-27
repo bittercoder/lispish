@@ -29,7 +29,8 @@ internal static class FixEdits
         if (SourceStore.TextFrom(at) is not var (source, offset) || !SourceReading.TakesFixes(source, offset))
             return null;
         var text = source.Text;
-        while (offset < text.Length && (text[offset] is '(' or '[' or ',' || char.IsWhiteSpace(text[offset]))) offset++;
+        var reader = SourceReading.At(source, offset);
+        while (offset < text.Length && (text[offset] is '(' or '[' || reader.IsBlank(text[offset]))) offset++;
 
         var end = Scanning.EndOfName(text, offset, offset, AfterName);
         var index = text[offset..end].LastIndexOf(written, StringComparison.Ordinal);
@@ -55,26 +56,34 @@ internal static class FixEdits
         SourcePosition at, SExprBase written, SExprBase corrected, string title, Confidence confidence)
     {
         if (WrittenAt(at, written) is not var (source, start, form, reader, read)) return null;
-        // Common Lisp code unquotes with commas, so what would be printed here with ~ would not mean that there.
-        if (reader.KeepsOldForms && Unquotes(corrected)) return null;
-
         var wanted = corrected.ToSyntax();
         var changes = new System.Collections.Generic.List<(int At, int Length, string Text)>();
         if (!Changes(reader, form, read, corrected, changes) || Read(Made(form, changes), reader)?.ToSyntax() != wanted)
         {
             // Writing it all again loses the layout, so it is only done to what is on one line.
             if (form.Contains('\n')) return null;
-            changes = [(0, form.Length, corrected.ToSyntax())];
+            changes = [(0, form.Length, Write(corrected, reader))];
         }
 
         return Made(at, source, start, changes, title, confidence);
     }
 
-    private static bool Unquotes(SExprBase code)
+    /// <summary>Code as it is written where a reader reads it, which may spell an unquote its own way.</summary>
+    public static string Write(SExprBase code, ILispReader reader) => Spelled(code, reader).ToSyntax();
+
+    private static SExprBase Spelled(SExprBase code, ILispReader reader)
     {
-        var found = false;
-        ReaderFunction.EachSymbol(code, symbol => found |= symbol.Name is "unquote" or "unquote-splicing");
-        return found;
+        SExprBase Inner(SExprBase item) => Spelled(item, reader);
+        return code switch
+        {
+            List { Count: 2, First: Symbol { Package: null, Name: "unquote" } } list =>
+                new Symbol(reader.Unquote + Write(list[1], reader)),
+            List { Count: 2, First: Symbol { Package: null, Name: "unquote-splicing" } } list =>
+                new Symbol(reader.UnquoteSplicing + Write(list[1], reader)),
+            List list => new List(list.Select(Inner).ToArray()),
+            VectorValue vector => VectorValue.Of(vector.Items.Select(Inner).ToArray()),
+            _ => code
+        };
     }
 
     /// <summary>
@@ -186,11 +195,11 @@ internal static class FixEdits
         if (Where(reader, text, from) is not var (start, end)) return false;
 
         if (from is List { Count: 1 } only && only.First.ToSyntax() == to.ToSyntax())
-            return Unwrap(text, start, end, changes);
+            return Unwrap(reader, text, start, end, changes);
 
         if (from is not List list || BindingList.Items(to) is not { } wanted || text[start] != '(')
         {
-            changes.Add((start, end - start, to.ToSyntax()));
+            changes.Add((start, end - start, Write(to, reader)));
             return true;
         }
 
@@ -241,7 +250,7 @@ internal static class FixEdits
             }
             else if (taken == 1 && given > 1)
             {
-                Unwrap(text, spans[i]!.Value.Start, spans[i]!.Value.End, changes);
+                Unwrap(reader, text, spans[i]!.Value.Start, spans[i]!.Value.End, changes);
             }
             else if (taken == 1)
             {
@@ -251,7 +260,8 @@ internal static class FixEdits
             else
             {
                 var at = i > 0 ? spans[i - 1]!.Value.End : start + 1;
-                changes.Add((at, 0, i > 0 ? " " + made[j].ToSyntax() : made[j].ToSyntax() + " "));
+                var added = Write(made[j], reader);
+                changes.Add((at, 0, i > 0 ? " " + added : added + " "));
             }
 
             i += taken;
@@ -262,11 +272,11 @@ internal static class FixEdits
     }
 
     // Takes off the brackets around an expression, leaving a space where one of them held two words apart.
-    private static bool Unwrap(string text, int start, int end, System.Collections.Generic.List<(int, int, string)> changes)
+    private static bool Unwrap(ILispReader reader, string text, int start, int end, System.Collections.Generic.List<(int, int, string)> changes)
     {
         if (text[start] != '(' || text[end - 1] != ')') return false;
-        var openSpaced = start == 0 || char.IsWhiteSpace(text[start - 1]) || text[start - 1] is '(' or ',';
-        var closeSpaced = end == text.Length || char.IsWhiteSpace(text[end]) || text[end] is ')' or '(' or ',';
+        var openSpaced = start == 0 || reader.IsBlank(text[start - 1]) || text[start - 1] == '(';
+        var closeSpaced = end == text.Length || reader.IsBlank(text[end]) || text[end] is ')' or '(';
         changes.Add((start, 1, openSpaced ? "" : " "));
         changes.Add((end - 1, 1, closeSpaced ? "" : " "));
         return true;

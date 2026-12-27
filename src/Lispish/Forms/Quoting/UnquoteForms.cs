@@ -14,7 +14,7 @@ internal sealed class UnquoteForm() : KernelForm("unquote")
 
     private static EvalException Outside(List form)
     {
-        var prefix = UnquotePrefix.WrittenAt(form.Position, "~");
+        var prefix = UnquotePrefix.One(form.Position);
         return new($"unquote ({prefix}) can only be used inside a quasiquote (`)", form.Position)
         {
             Explain = _ => new Diagnostic("Nothing to unquote")
@@ -45,7 +45,7 @@ internal sealed class UnquoteSplicingForm() : KernelForm("unquote-splicing")
     // It is run where no template takes it: with none around it, or in the code of a ~ or ~@ within one.
     private static EvalException Outside(List form)
     {
-        var prefix = UnquotePrefix.WrittenAt(form.Position, "~@");
+        var prefix = UnquotePrefix.Splicing(form.Position);
         var message = $"unquote-splicing ({prefix}) can only be used inside a quasiquote (`)";
         return new(message, form.Position)
         {
@@ -59,11 +59,12 @@ internal sealed class UnquoteSplicingForm() : KernelForm("unquote-splicing")
     }
 }
 
+// What an error calls an unquote, which is as the code at its position writes one.
 internal static class UnquotePrefix
 {
-    // Common Lisp code writes , and ,@ for ~ and ~@, so an error there names the comma.
-    public static string WrittenAt(SourcePosition at, string tilde) =>
-        SourceReading.SpellingAt(at) is [',', ..] ? tilde.Replace('~', ',') : tilde;
+    public static string One(SourcePosition at) => SourceReading.ReaderOf(at).Unquote;
+
+    public static string Splicing(SourcePosition at) => SourceReading.ReaderOf(at).UnquoteSplicing;
 
     public static IReadOnlyList<Fix> Removal(SourcePosition at, string prefix) =>
         SourceReading.SpellingAt(at) == prefix

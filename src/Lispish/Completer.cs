@@ -84,7 +84,7 @@ public sealed partial class Completer(Evaluator evaluator)
                 name => members.First(m => m.Head == name).Signature, _ => "member-form") with { Exclusive = true };
 
         // Where a member of a class could be written, with no bracket typed yet, each form is offered with its bracket.
-        if (start == cursor && cursor > 0 && (char.IsWhiteSpace(text[cursor - 1]) || text[cursor - 1] == ',') && BodyAround(text, Read(text), cursor) is { Count: > 0 } body)
+        if (start == cursor && cursor > 0 && SourceReading.At(text, cursor - 1).IsBlank(text[cursor - 1]) && BodyAround(text, Read(text), cursor) is { Count: > 0 } body)
             return Matching(start, "", body.Select(m => "(" + m.Head), name => body.First(m => "(" + m.Head == name).Signature, _ => "member-form") with { Exclusive = true };
 
         // Numbers and characters are not names.

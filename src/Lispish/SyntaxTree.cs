@@ -16,6 +16,9 @@ internal sealed class SyntaxNode
     /// <summary>The commas before this node on its own line.</summary>
     public string CommasBefore { get; private set; } = "";
 
+    /// <summary>All the commas before this node.</summary>
+    public string Commas => CommasAfterPrevious + CommasBefore;
+
     /// <summary>The commas after a list's last item, before what closes it.</summary>
     public string CommasAtEnd { get; private set; } = "";
 
@@ -43,14 +46,19 @@ internal sealed class SyntaxNode
     {
         var position = 0;
         var nodes = new List<SyntaxNode>();
-        while (ReadNode(text, readers, ref position, out var last) is var node)
+        while (true)
         {
-            if (node is not null) nodes.Add(node);
-            else if (nodes.Count > 0) nodes[^1].CommasAtEndOfText += last;
-            if (node is null && position >= text.Length) break;
-        }
+            var node = ReadNode(text, readers, ref position, out var commas);
+            if (node is not null)
+            {
+                nodes.Add(node);
+                continue;
+            }
 
-        return nodes;
+            // Without a node, this was a closing bracket that nothing opened, or the end.
+            if (nodes.Count > 0) nodes[^1].CommasAtEndOfText += commas;
+            if (position >= text.Length) return nodes;
+        }
     }
 
     // The next node, or null at a closing bracket (which is consumed) or the end, with the commas before that.
@@ -148,12 +156,10 @@ internal sealed class SyntaxNode
         };
     }
 
-    // #'f reads as f, #(1 2) is a vector and #C(1 2) a complex number.
+    // #'f reads as f, and a list may start with a marker, as #( does.
     private static int PrefixLength(string text, int position, ILispReader reader) => text.AsSpan(position) switch
     {
         ['#', '\'', ..] => 2,
-        ['#', '(', ..] => 1,
-        ['#', 'C' or 'c', '(', ..] => 2,
-        _ => reader.PrefixLength(text, position)
+        _ => reader.ListMarkerAt(text, position) is { Length: > 0 } marker ? marker.Length : reader.PrefixLength(text, position)
     };
 }

@@ -39,7 +39,7 @@ public sealed partial class Evaluator
 
         if (name.Home is not null)
         {
-            var mean = $"{UnquotePrefix.WrittenAt(name.Position, "~")}'{name.Name}";
+            var mean = $"{UnquotePrefix.One(name.Position)}'{name.Name}";
             throw new EvalException(
                 $"Cannot bind {name.Name}, which is written in a template: use {name.Name}# for a fresh name, or {mean} to mean it",
                 name.Position)

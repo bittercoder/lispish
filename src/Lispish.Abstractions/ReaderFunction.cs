@@ -34,41 +34,51 @@ internal static class ReaderFunction
         return [.. parameters];
     }
 
-    /// <summary>Calls <paramref name="found"/> with every name written in some code, quoted or not.</summary>
-    public static void EachSymbol(SExprBase code, Action<Symbol> found)
+    /// <summary>Notes how an argument is written, and gives how it was first written.</summary>
+    public static string FirstSpelling(Dictionary<int, string> written, int number, string name) =>
+        written.TryAdd(number, name) ? name : written[number];
+
+    /// <summary>Calls <paramref name="found"/> with some code and everything written in it, quoted or not.</summary>
+    public static void Each(SExprBase code, Action<SExprBase> found)
     {
+        found(code);
         switch (code)
         {
-            case Symbol symbol:
-                found(symbol);
-                break;
             case List list:
-                foreach (var item in list) EachSymbol(item, found);
+                foreach (var item in list) Each(item, found);
                 break;
             case VectorValue vector:
-                foreach (var item in vector.Items) EachSymbol(item, found);
+                foreach (var item in vector.Items) Each(item, found);
                 break;
             case SetValue set:
-                foreach (var item in set.Items) EachSymbol(item, found);
+                foreach (var item in set.Items) Each(item, found);
                 break;
             case MapValue map:
                 foreach (var (key, value) in map.Items)
                 {
-                    EachSymbol(key, found);
-                    EachSymbol(value, found);
+                    Each(key, found);
+                    Each(value, found);
                 }
 
                 break;
         }
     }
 
-    /// <summary>The #() that reads back as the list, or null if no #() does.</summary>
-    public static string? Written(List list)
+    /// <summary>Calls <paramref name="found"/> with every name written in some code, quoted or not.</summary>
+    public static void EachSymbol(SExprBase code, Action<Symbol> found) => Each(code, item =>
     {
-        if (list is not { Count: 3, First: Symbol { Package: null, Name: Head } } || list[1] is not VectorValue parameters
-            || list[2] is not List body)
-            return null;
+        if (item is Symbol symbol) found(symbol);
+    });
 
+    /// <summary>The #() that reads back as the list, or null if no #() does.</summary>
+    public static string? Written(List list) =>
+        list is { Count: 3, First: Symbol { Package: null, Name: Head } } && list[1] is VectorValue parameters
+            && list[2] is List body
+            ? Shorthand(parameters, body)
+            : null;
+
+    private static string? Shorthand(VectorValue parameters, List body)
+    {
         var written = new Dictionary<int, string>();
         var oneName = true;
         var nested = false;
@@ -76,8 +86,8 @@ internal static class ReaderFunction
         {
             if (symbol.Package is not null) return;
             if (symbol.Name == Head) nested = true;
-            else if (ArgumentNumber(symbol.Name) is { } number && !written.TryAdd(number, symbol.Name))
-                oneName &= written[number] == symbol.Name;
+            else if (ArgumentNumber(symbol.Name) is { } number)
+                oneName &= FirstSpelling(written, number, symbol.Name) == symbol.Name;
         });
         if (nested || !oneName) return null;
 

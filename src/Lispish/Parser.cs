@@ -221,7 +221,7 @@ public static partial class Parser
             while (!AtEnd)
             {
                 var c = _text[_pos];
-                if (char.IsWhiteSpace(c) || c == ',' && IsLispish) SkipTo(_pos + 1);
+                if (reader.IsBlank(c)) SkipTo(_pos + 1);
                 else if (c == ';')
                 {
                     var end = _text[_pos..].IndexOf('\n');
@@ -248,7 +248,7 @@ public static partial class Parser
             SkipTo(i);
         }
 
-        // 'x  `x  ,x  ,@x (in Common Lisp)  ~x  ~@x  @x become (quote x), (quasiquote x), (unquote x), (unquote-splicing x) and (deref x).
+        // A prefix and a form, such as 'x, which is (quote x).
         private SExprBase ReadQuoted()
         {
             var (line, column) = (_line, _column);
@@ -311,10 +311,10 @@ public static partial class Parser
                 case '"': return ReadString();
                 case '\'' or '`': return ReadQuoted();
                 case ',' when !IsLispish: return ReadQuoted();
-                case '~' or '@' when reader.Dialect == Dialect.Lispish: return ReadQuoted();
+                case '~' or '@' when IsLispish: return ReadQuoted();
                 case '\\': return ReadCharacter(prefix: 1);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\':
-                    return reader.Dialect == Dialect.CommonLisp ? ReadCharacter(prefix: 2) : throw HashCharacter();
+                    return !IsLispish ? ReadCharacter(prefix: 2) : throw HashCharacter();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(':
                     return IsLispish ? ReadFunction() : ReadVector();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
@@ -359,9 +359,7 @@ public static partial class Parser
             var body = (List)ReadList();
             var arguments = _arguments;
             _arguments = null;
-            if (body is { IsEmpty: false, First: var head and (IntValue or BigIntValue or RatioValue or FloatValue
-                    or DoubleValue or DecimalValue or ByteValue or StringValue or CharacterValue or BooleanValue
-                    or NilValue or DotNetObject) })
+            if (body is { IsEmpty: false, First: var head } && Evaluator.IsValue(head))
                 throw new ParseException($"#(...) is a function, and {head.ToSyntax()} cannot be called",
                     head.Position.Line, head.Position.Column);
 
@@ -377,46 +375,40 @@ public static partial class Parser
         {
             var number = ReaderFunction.ArgumentNumber(symbol.Name) ?? throw new ParseException(
                 $"{symbol.Name} is not an argument of #()", symbol.Position.Line, symbol.Position.Column);
-            if (_arguments!.TryAdd(number, symbol.Name)) return symbol;
-            var first = _arguments[number];
+            var first = ReaderFunction.FirstSpelling(_arguments!, number, symbol.Name);
             return first == symbol.Name ? symbol : symbol with { Name = first };
         }
 
         // What a $ string has in its braces is not read until it runs, so its arguments are looked for here.
-        private readonly void AddArgumentsInStrings(SExprBase code, Dictionary<int, string> arguments)
-        {
-            if (code is VectorValue vector)
+        private readonly void AddArgumentsInStrings(SExprBase body, Dictionary<int, string> arguments) =>
+            ReaderFunction.Each(body, code =>
             {
-                foreach (var item in vector.Items) AddArgumentsInStrings(item, arguments);
-                return;
-            }
+                if (code is not List { Count: >= 2, First: Symbol { Package: null, Name: "$" } } list
+                    || list[1] is not StringValue template)
+                    return;
 
-            if (code is not List { IsEmpty: false } list) return;
-            foreach (var item in list) AddArgumentsInStrings(item, arguments);
-            if (list is not { Count: >= 2, First: Symbol { Package: null, Name: "$" } } || list[1] is not StringValue template)
-                return;
-
-            List<SExprBase> expressions;
-            try
-            {
-                expressions = ParseInterpolation(template.Value).Expressions;
-            }
-            catch (FormatException)
-            {
-                return; // running the $ says what is wrong with it
-            }
-
-            var at = template.Position;
-            foreach (var expression in expressions)
-                ReaderFunction.EachSymbol(expression, symbol =>
+                List<SExprBase> expressions;
+                try
                 {
-                    if (symbol.Package is not null || ReaderFunction.ArgumentNumber(symbol.Name) is not { } number) return;
-                    if (!arguments.TryAdd(number, symbol.Name) && arguments[number] != symbol.Name)
-                        throw new ParseException(
-                            $"{arguments[number]} and {symbol.Name} are one argument of #(), so a $ string has to write it the same way",
-                            at.Line, at.Column);
-                });
-        }
+                    expressions = ParseInterpolation(template.Value).Expressions;
+                }
+                catch (FormatException)
+                {
+                    return; // running the $ says what is wrong with it
+                }
+
+                var at = template.Position;
+                foreach (var expression in expressions)
+                    ReaderFunction.EachSymbol(expression, symbol =>
+                    {
+                        if (symbol.Package is not null || ReaderFunction.ArgumentNumber(symbol.Name) is not { } number) return;
+                        var first = ReaderFunction.FirstSpelling(arguments, number, symbol.Name);
+                        if (first != symbol.Name)
+                            throw new ParseException(
+                                $"{first} and {symbol.Name} are one argument of #(), so a $ string has to write it the same way",
+                                at.Line, at.Column);
+                    });
+            });
 
         // #(1 2 3) is the Common Lisp way to write [1 2 3].
         private SExprBase ReadVector()

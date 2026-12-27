@@ -58,8 +58,8 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
 
         private static EvalException NoListToSpliceInto(List splice)
         {
-            var written = UnquotePrefix.WrittenAt(splice.Position, "~@");
-            var one = UnquotePrefix.WrittenAt(splice.Position, "~");
+            var written = UnquotePrefix.Splicing(splice.Position);
+            var one = UnquotePrefix.One(splice.Position);
             return new EvalException($"unquote-splicing ({written}) needs a list to splice into", splice.Position)
             {
                 Explain = _ => new Diagnostic("Nothing to splice into")
@@ -167,14 +167,14 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             if (value is NilValue) return;
             if (!Sequences.IsSequence(value))
                 throw new EvalException(
-                    $"unquote-splicing ({UnquotePrefix.WrittenAt(splice.Position, "~@")}): expected a list or sequence, got {value.ToSyntax()}",
+                    $"unquote-splicing ({UnquotePrefix.Splicing(splice.Position)}): expected a list or sequence, got {value.ToSyntax()}",
                     splice.Position)
                 {
                     Explain = _ => new Diagnostic("Nothing to splice")
                     {
                         Primary = new Label(default, $"this is {Blame.Describe(value)}, not a list"),
-                        Hint = $"To put in one value, write {UnquotePrefix.WrittenAt(splice.Position, "~")} rather than "
-                            + $"{UnquotePrefix.WrittenAt(splice.Position, "~@")}."
+                        Hint = $"To put in one value, write {UnquotePrefix.One(splice.Position)} rather than "
+                            + $"{UnquotePrefix.Splicing(splice.Position)}."
                     }
                 };
             for (var rest = (ISequence)value; rest.TryUncons(out var first, out var next); rest = next)

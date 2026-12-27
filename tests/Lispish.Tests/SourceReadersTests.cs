@@ -26,6 +26,8 @@ public class SourceReadersTests : IClassFixture<SourceReadersTests.Registered>
         public SExprBase ReadOne(string text) => Readers.Lispish.ReadOne(text);
 
         public int? EndOfExpression(string text, int start) => Readers.Lispish.EndOfExpression(text, start);
+
+        public bool IsBlank(char c) => Readers.Lispish.IsBlank(c);
     }
 
     [Fact]

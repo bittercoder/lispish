@@ -190,10 +190,9 @@ internal sealed partial class Server
         return true;
     }
 
-    // Whether a list is that of #(...) or #C(...), whose # is not part of the node.
+    // Whether a list is one such as #(...), whose # is not part of the node.
     private static bool AfterHash(string text, Node node) =>
-        node.Kind == NodeKind.List && node.Start > 0
-        && (text[node.Start - 1] == '#' || node.Start > 1 && text[node.Start - 2] == '#' && text[node.Start - 1] is 'C' or 'c');
+        node.Kind == NodeKind.List && Highlighter.MarkerBefore(text, node.Start, SourceReaders.Of(text)).Length > 0;
 
     // Whether the call gives the macro the arguments it takes, each written plainly.
     private static bool Fits(string text, Node call, MacroTemplate template)

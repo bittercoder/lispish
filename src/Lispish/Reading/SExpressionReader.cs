@@ -76,6 +76,18 @@ public static partial class Parser
 
         public bool IsBlank(char c) => char.IsWhiteSpace(c) || c == ',' && dialect == Dialect.Lispish;
 
+        public string Unquote => dialect == Dialect.Lispish ? "~" : ",";
+
+        public string UnquoteSplicing => Unquote + "@";
+
+        // #(f %) is a function, where Common Lisp's #(1 2) is a vector, and #C(1 2) is a complex number.
+        public (int Length, bool IsData) ListMarkerAt(string text, int offset) => text.AsSpan(offset) switch
+        {
+            ['#', '(', ..] => (1, dialect == Dialect.CommonLisp),
+            ['#', 'C' or 'c', '(', ..] => (2, true),
+            _ => default
+        };
+
         public int PrefixLength(string text, int offset) =>
             Scanning.PrefixLength(text.AsSpan(offset), lispish: dialect == Dialect.Lispish);
 

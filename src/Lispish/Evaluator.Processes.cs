@@ -77,17 +77,8 @@ public sealed partial class Evaluator
     }
 
     // Every name written in a form, whether or not it is a variable there: enough to leave out what a function cannot use.
-    internal static void NamesIn(SExprBase form, HashSet<string> names)
-    {
-        switch (form)
-        {
-            case Symbol symbol: names.Add(symbol.Name); break;
-            case List list: foreach (var item in list) NamesIn(item, names); break;
-            case VectorValue vector: foreach (var item in vector.Items) NamesIn(item, names); break;
-            case SetValue set: foreach (var item in set.Items) NamesIn(item, names); break;
-            case MapValue map: foreach (var (key, value) in map.Items) { NamesIn(key, names); NamesIn(value, names); } break;
-        }
-    }
+    internal static void NamesIn(SExprBase form, HashSet<string> names) =>
+        ReaderFunction.EachSymbol(form, symbol => names.Add(symbol.Name));
 
     /// <summary>How many threads run the processes, which is one per core unless this says. Set it before the first process starts.</summary>
     public int ProcessThreads

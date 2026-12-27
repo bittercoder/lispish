@@ -55,12 +55,10 @@ public static class Highlighter
             }
             else if (c == '(')
             {
-                // #C(..) and the vector #(..) of Common Lisp hold values, where Lispish's #(..) is a call.
-                var literal = i > 0 && (text[i - 1] == '#' && readers.At(i) == Readers.CommonLisp
-                                        || i > 1 && text[i - 2] == '#' && text[i - 1] is 'C' or 'c');
+                var (marker, literal) = MarkerBefore(text, i, readers);
                 styles[i] = Bracket(depth++);
                 untilNames = 0;
-                var before = i > 1 && text[i - 1] == '#' ? i - 2 : i - 1;
+                var before = i - marker - 1;
                 atHead = !namesNext && !literal && (before < 0 || text[before] is not ('\'' or '`')); // quoted data is not a call
                 namesNext = false;
                 i++;
@@ -200,5 +198,15 @@ public static class Highlighter
         while (open >= 0 && text[open] == ',') open--;
         return open > 0 && text[open] == '[' && (!IsDelimiter(text[open - 1]) || text[open - 1] == ']')
             && Parser.ArraySuffix(text.AsSpan(open)) > i - open;
+    }
+
+    // The marker, such as the # of #(, of the list whose bracket is at an offset.
+    internal static (int Length, bool IsData) MarkerBefore(string text, int bracket, SourceReaders readers)
+    {
+        for (var length = 1; length <= 2; length++)
+            if (bracket >= length && readers.At(bracket).ListMarkerAt(text, bracket - length) is var marker
+                && marker.Length == length)
+                return marker;
+        return default;
     }
 }

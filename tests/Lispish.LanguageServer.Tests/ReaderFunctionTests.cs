@@ -49,4 +49,8 @@ public class ReaderFunctionTests
 
         Assert.Contains("cannot be renamed", answer.ToJsonString());
     }
+
+    [Fact]
+    public void ADerefAfterACommaIsOneArgument() =>
+        Assert.Single(Of("(defn f [a b] [a b])\n(def x (atom 1))\n(f ,@x)"), d => ((string?)d["code"])!.Contains("arity"));
 }
