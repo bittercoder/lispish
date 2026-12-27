@@ -113,7 +113,7 @@ internal sealed class NativeShape(
         }
     }
 
-    // Names and values bound in turn, at least one pair, each of which modifiers may follow.
+    // Checks the bindings of an :in-turn part with modifiers: one pair or more, each of which modifiers may follow.
     private void Modified(List written, SExprBase item, FormPart part, NativeWriting writing)
     {
         var inside = part.Parts!;
@@ -142,11 +142,8 @@ internal sealed class NativeShape(
         {
             var next = items[i];
             var keyword = next is KeywordValue said ? said.ToSyntax() : null;
-            if (keyword is not null && !modifiers.Contains(keyword))
-                throw Unbound(written, item, $"{keyword} is not a modifier",
-                    modifiers is [var only]
-                        ? $"The modifier is {only}."
-                        : $"The modifiers are {string.Join(", ", modifiers[..^1])} and {modifiers[^1]}.");
+            if (next is KeywordValue unknown && !modifiers.Contains(keyword!))
+                throw UnknownModifier(written, item, unknown, modifiers);
             if (i + 1 == items.Length)
                 throw keyword is not null
                     ? Unbound(written, item, $"{keyword} has nothing after it",
@@ -165,6 +162,18 @@ internal sealed class NativeShape(
         }
     }
 
+    private EvalException UnknownModifier(
+        List written, SExprBase bindings, KeywordValue unknown, System.Collections.Generic.List<string> modifiers)
+    {
+        var word = unknown.ToSyntax();
+        var near = Suggest.Similar(word, modifiers);
+        var hint = Suggest.DidYouMean(near) ?? (modifiers is [var only]
+            ? $"The modifier is {only}."
+            : $"The modifiers are {string.Join(", ", modifiers[..^1])} and {modifiers[^1]}.");
+        return Unbound(written, bindings, $"{word} is not a modifier", hint,
+            () => FixEdits.Renames(unknown.Position, word, near));
+    }
+
     // A name, or a pattern that takes a value apart. Code that was built rather than written may give a list for one.
     private void Bound(List written, SExprBase item, NativeWriting writing)
     {
@@ -175,12 +184,16 @@ internal sealed class NativeShape(
                 "this is not a name");
     }
 
-    private EvalException Unbound(List written, SExprBase at, string message, string hint)
+    private EvalException Unbound(
+        List written, SExprBase at, string message, string hint, Func<IReadOnlyList<Fix>>? fixes = null)
     {
         var position = at.Position.IsKnown ? at.Position : written.Position;
         return new EvalException($"{name}: {message}", position)
         {
-            Explain = _ => new Diagnostic("Wrong binding") { Primary = new Label(default, message), Hint = hint }
+            Explain = _ => new Diagnostic("Wrong binding")
+            {
+                Primary = new Label(default, message), Hint = hint, Fixes = fixes?.Invoke() ?? []
+            }
         };
     }
 

@@ -2,6 +2,6 @@ error: Wrong part
   ┌─ declare-in-turn-one-name.lsp:1:48
   │
 1 │ (defmacro each-pair [bindings] (declare (shape (:in-turn name))) bindings)
-  │                                                ^^^^^^^^^^^^^^^ this does not give two names
+  │                                                ^^^^^^^^^^^^^^^ this does not give two different names
 
 Write (:in-turn name value), with any of :when, :let and :while after them.

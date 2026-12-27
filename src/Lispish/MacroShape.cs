@@ -283,15 +283,15 @@ internal static class MacroShape
         }
     }
 
-    // (:in-turn name value modifier...): a vector of names and values as in let, among which a modifier and what goes
-    // with it may be written.
+    // (:in-turn name value modifier...) is a vector of names and values, as in let, where the listed modifiers may also
+    // be written.
     private static FormPart InTurn(List list, List declaration)
     {
         var items = list.ToArray();
         if (items.Length < 3 || items[1] is not Symbol { Package: null, Name: not ['&', ..] } name
             || items[2] is not Symbol { Package: null, Name: not ['&', ..] } value || name.Name == value.Name)
-            throw Wrong(declaration, list, "Wrong part", ":in-turn takes a name for each name and one for each value",
-                "this does not give two names",
+            throw Wrong(declaration, list, "Wrong part", ":in-turn takes two names, one for the names and one for the values",
+                "this does not give two different names",
                 "Write (:in-turn name value), with any of :when, :let and :while after them.");
 
         var pair = Pair(name.Name, value.Name);

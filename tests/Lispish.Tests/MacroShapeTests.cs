@@ -131,8 +131,8 @@ public class MacroShapeTests
         Assert.StartsWith(message, Fails(Across + call).Message);
 
     [Theory]
-    [InlineData("(:in-turn name)", "declare: :in-turn takes a name for each name and one for each value")]
-    [InlineData("(:in-turn name name)", "declare: :in-turn takes a name for each name and one for each value")]
+    [InlineData("(:in-turn name)", "declare: :in-turn takes two names")]
+    [InlineData("(:in-turn name name)", "declare: :in-turn takes two names")]
     [InlineData("(:in-turn name value :unless)", "declare: :unless is not a modifier")]
     [InlineData("(:in-turn name value :when :when)", "declare: :when is listed twice")]
     public void A_shape_that_binds_in_turn_wrongly_is_refused(string part, string message) =>

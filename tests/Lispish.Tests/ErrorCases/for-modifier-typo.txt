@@ -1,0 +1,9 @@
+error: Wrong binding
+  ┌─ for-modifier-typo.lsp:1:15
+  │
+1 │ (println (for [x [1 2 3] :whle (< x 3)] x))
+  │               ^^^^^^^^^^^^^^^^^^^^^^^^^ :whle is not a modifier
+
+Did you mean :while?
+
+    (println (for [x [1 2 3] :while (< x 3)] x))
