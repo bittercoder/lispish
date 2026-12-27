@@ -37,11 +37,11 @@ npm install
 npm run package
 ```
 
-This makes a `.vsix` file, such as `lispish-0.6.3.vsix`, numbered with the checkout's version of Lispish. Install it
+This makes a `.vsix` file, such as `lispish-0.6.4.vsix`, numbered with the checkout's version of Lispish. Install it
 with `code`, or with **Extensions: Install from VSIX...** in the command palette:
 
 ```sh
-code --install-extension lispish-0.6.3.vsix
+code --install-extension lispish-0.6.4.vsix
 ```
 
 To try changes to the extension without installing it, build it and run VS Code with it from the folder:
