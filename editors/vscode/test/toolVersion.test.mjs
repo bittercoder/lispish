@@ -12,7 +12,7 @@ test("a lispish older than 0.5.3 is reported with its version and how to update 
   const message = await outdatedMessage("lispish", { run: prints("lispish 0.5.2\n") });
   assert.equal(
     message,
-    'lispish is version 0.5.2, and this extension needs 0.5.3 or later. Run "dotnet tool update --global lispish".'
+    'lispish 0.5.2 is too old: run "dotnet tool update --global lispish". This extension needs 0.5.3 or later, and ran lispish.'
   );
 });
 

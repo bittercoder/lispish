@@ -24,7 +24,8 @@ async function outdatedMessage(command, { run = printedVersion } = {}) {
   const found = match.slice(1).map(Number);
   const difference = found.map((n, i) => n - MINIMUM[i]).find((d) => d !== 0) ?? 0;
   if (difference >= 0) return null;
-  return `${command} is version ${found.join(".")}, and this extension needs ${MINIMUM.join(".")} or later. Run "dotnet tool update --global lispish".`;
+  // A collapsed notification shows only its start, so what to do comes before the path.
+  return `lispish ${found.join(".")} is too old: run "dotnet tool update --global lispish". This extension needs ${MINIMUM.join(".")} or later, and ran ${command}.`;
 }
 
 module.exports = { outdatedMessage };
