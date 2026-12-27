@@ -40,6 +40,7 @@ A shape lists what comes after the macro's name, in order. A name on its own is 
 |---|---|
 | `test` | an expression |
 | `(:name x)` | a name that the macro binds, seen by the parts after it |
+| `(:binding x)` | a name, or a [pattern](destructuring.md) that takes a value apart |
 | `(:names params)` | a name, or a vector of names, that the macro binds |
 | `(:define x :function)` | a name that the macro defines. The kind can be `:value`, `:function`, `:macro`, `:record` or `:class` |
 | `(:outside x)` | an expression that doesn't see the names the call binds |

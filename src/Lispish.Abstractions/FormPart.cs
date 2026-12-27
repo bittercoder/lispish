@@ -64,6 +64,9 @@ internal enum PartSpecial
     /// A list of names, such as parameters, rather than one name.
     NameList,
 
+    /// A name, or a vector or map pattern that takes a value apart.
+    Pattern,
+
     /// Data that names a type.
     TypeName,
 

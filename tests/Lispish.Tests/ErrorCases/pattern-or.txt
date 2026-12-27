@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-or.lsp:1:22
+  │
+1 │ (let [{:keys [a] :or [a 1]} {}] a)
+  │                      ^^^^^ this is not a map
+
+Give each default by the name, as in {:keys [a] :or {a 1}}.

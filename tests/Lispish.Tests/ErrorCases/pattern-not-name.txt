@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-not-name.lsp:1:10
+  │
+1 │ (let [[a 1] [1 2]] a)
+  │          ^ this cannot be bound
+
+Write a name, a vector pattern such as [a b], or a map pattern such as {:keys [a b]}.

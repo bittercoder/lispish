@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Lispish;
@@ -10,6 +11,7 @@ public sealed partial class Evaluator
     {
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
         var doc = TakeDoc(ref body);
+        (parameters, body) = DestructureParameters(parameters, body, at);
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
         var defaults = ImmutableArray.CreateBuilder<SExprBase?>(parameters.Count);
@@ -68,6 +70,58 @@ public sealed partial class Evaluator
         {
             IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = doc
         };
+    }
+
+    private static readonly ConditionalWeakTable<List, Tuple<List, List, List>> Destructured = [];
+
+    // A parameter written as a pattern is replaced by a name, and the body by a let that takes its value apart.
+    private static (List Parameters, List Body) DestructureParameters(List parameters, List body, SourcePosition at)
+    {
+        // Only a parameter before &optional and &key can be a pattern.
+        var any = false;
+        for (var rest = parameters; !rest.IsEmpty && rest.First is not Symbol { Name: "&optional" or "&key" }; rest = rest.Rest)
+            any |= Destructuring.IsPattern(rest.First);
+        if (!any) return (parameters, body);
+
+        // The same parameters are written out once. A body that was rebuilt is wrapped again.
+        if (Destructured.TryGetValue(parameters, out var known) && ReferenceEquals(known.Item1, body))
+            return (known.Item2, known.Item3);
+
+        var names = new System.Collections.Generic.List<SExprBase>(parameters.Count);
+        var bindings = new System.Collections.Generic.List<SExprBase>();
+        var bound = new HashSet<string>();
+        var (previous, index, patterns) = (default(SExprBase), 0, true);
+        foreach (var parameter in parameters)
+        {
+            patterns &= parameter is not Symbol { Name: "&optional" or "&key" };
+            foreach (var name in Destructuring.Names(parameter))
+                if (name.Name != "_" && !bound.Add(name.Name))
+                    throw Destructuring.BoundTwice(name);
+
+            if (!patterns || !Destructuring.IsPattern(parameter))
+            {
+                names.Add(parameter);
+            }
+            else
+            {
+                // The index tells apart two patterns that are written the same.
+                var whole = new Symbol($"{parameter.ToSyntax()}{new string(' ', index)}") { Position = parameter.Position };
+                names.Add(whole);
+                bindings.Add(parameter);
+                bindings.Add(parameter is MapValue && previous is not null && IsRestMarker(previous)
+                    ? BindingList.Build([new Symbol("%pattern-options"), whole], parameter.Position)
+                    : whole);
+            }
+
+            (previous, index) = (parameter, index + 1);
+        }
+
+        var let = BindingList.Build(
+            [new Symbol("let"), VectorValue.Of(bindings) with { Position = parameters.Position }, .. body], at);
+        var made = Tuple.Create(body, BindingList.Build(CollectionsMarshal.AsSpan(names), parameters.Position),
+            BindingList.Build([let], let.Position));
+        Destructured.AddOrUpdate(parameters, made);
+        return (made.Item2, made.Item3);
     }
 
     /// <summary>

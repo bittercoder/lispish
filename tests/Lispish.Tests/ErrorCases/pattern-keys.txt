@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-keys.lsp:1:14
+  │
+1 │ (let [{:keys a} {}] a)
+  │              ^ this is not a vector
+
+Put the names in square brackets, as in {:keys [a b]}.

@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-rest.lsp:1:10
+  │
+1 │ (let [[a & b c] [1 2]] a)
+  │          ^ one pattern goes after this
+
+Write the rest pattern, as in [a & more] or [a & more :as all].

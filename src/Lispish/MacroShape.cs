@@ -10,11 +10,11 @@ internal static class MacroShape
     private const string Written = "A declaration is written (declare (shape part...)).";
 
     private const string PartWays =
-        "A part is a name, a :keyword or 'word written as it is, a vector of parts, or one of (:name x), (:names x), "
+        "A part is a name, a :keyword or 'word written as it is, a vector of parts, or one of (:name x), (:binding x), (:names x), "
         + "(:define x), (:outside x), (:data x), (:type x), (:clause word part...) and (:each part...).";
 
     private static readonly string[] Directives =
-        [":name", ":names", ":define", ":outside", ":data", ":type", ":clause", ":each", ":example"];
+        [":name", ":binding", ":names", ":define", ":outside", ":data", ":type", ":clause", ":each", ":example"];
 
     private static readonly Dictionary<string, DefinitionKind> Kinds = new(StringComparer.Ordinal)
     {
@@ -203,7 +203,7 @@ internal static class MacroShape
         var part = item switch
         {
             Symbol { Package: null } => Part(item, declaration),
-            List { IsEmpty: false, First: KeywordValue { Name: "name" or "names" or "define" or "outside" or "data" or "type" } } =>
+            List { IsEmpty: false, First: KeywordValue { Name: "name" or "binding" or "names" or "define" or "outside" or "data" or "type" } } =>
                 Part(item, declaration),
             _ => throw Wrong(declaration, item, "Wrong part", $"expected the name of an option, got {item.ToSyntax()}",
                 "this does not name an option",
@@ -255,7 +255,7 @@ internal static class MacroShape
                 var tuples = FormPart.Tuples("list", [.. each]);
                 return Named(tuples);
 
-            case "name" or "names" or "define" or "outside" or "data" or "type":
+            case "name" or "binding" or "names" or "define" or "outside" or "data" or "type":
                 var most = directive.Name == "define" ? 3 : 2;
                 if (list.Count < 2 || list.Count > most || list[1] is not Symbol { Package: null, Name: not ['&', ..] } name)
                     throw Wrong(declaration, list, "Wrong part", $"{written} takes the name of the part",
@@ -281,6 +281,7 @@ internal static class MacroShape
     private static FormPart Kind(FormPart part, string kind) => kind switch
     {
         "name" => part with { Role = PartRole.Binds },
+        "binding" => part with { Role = PartRole.Binds, Special = PartSpecial.Pattern },
         "names" => part with { Role = PartRole.Binds, Special = PartSpecial.NameList },
         "outside" => part with { Role = PartRole.Value },
         "data" => part with { Role = PartRole.Data, Special = PartSpecial.Quoted },

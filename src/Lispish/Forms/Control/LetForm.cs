@@ -75,7 +75,7 @@ internal sealed class LetForm() : WaitingForm("let")
     }
 
     private static List Bindings(List form, Environment env) => form.Count >= 2 && BindingList.Of(form[1], "let") is { } bindings
-        ? bindings
+        ? Destructuring.Bindings(bindings)
         : throw Evaluator.BadForm("let expects (let [name value...] body...)", form, env,
             form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a vector of names and values" : null);
 
@@ -84,7 +84,7 @@ internal sealed class LetForm() : WaitingForm("let")
     {
         if (rest.First is not Symbol { Package: null } name)
         {
-            var message = $"let: expected a name to bind, got {rest.First.ToSyntax()}";
+            var message = $"let: expected a name or a pattern to bind, got {rest.First.ToSyntax()}";
             throw new EvalException(message, rest.First.Position)
             {
                 Explain = form is null ? null : Explainer(form, message)

@@ -39,7 +39,7 @@ public class LetTests
     [InlineData("(let)", "let expects (let [name value...] body...)")]
     [InlineData("(let x 1)", "let expects (let [name value...] body...)")]
     [InlineData("(let [x] x)", "let: x has no value")]
-    [InlineData("(let [1 2] 3)", "let: expected a name to bind, got 1")]
+    [InlineData("(let [1 2] 3)", "let: expected a name or a pattern to bind, got 1")]
     public void ReportsMistakes(string source, string message) =>
         Assert.Equal(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
 

@@ -123,7 +123,13 @@ internal static class CompletionScope
             }
         }
 
-        static void AddBound(List<(Node, string)> bound, Node name, string detail) => bound.Add((name, detail));
+        // A pattern binds the names in it.
+        static void AddBound(List<(Node, string)> bound, Node name, string detail)
+        {
+            if (name.Kind == NodeKind.Atom) bound.Add((name, detail));
+            else
+                foreach (var each in name.Children) AddBound(bound, each, detail);
+        }
 
         for (var depth = chain.Count - 1; depth >= 0; depth--)
         {

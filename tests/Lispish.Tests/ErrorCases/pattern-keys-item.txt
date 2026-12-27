@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-keys-item.lsp:1:17
+  │
+1 │ (let [{:keys [a :b]} {}] a)
+  │                 ^^ this is not a name
+
+Write the name without a colon or quotes, as in {:keys [a b]}.

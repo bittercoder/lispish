@@ -136,7 +136,7 @@ internal sealed class NativeShape(
                 $"{part.Name} goes here");
 
         if (part.Special == PartSpecial.NameList) Names(written, item, writing);
-        else if (part.Role == PartRole.Binds)
+        else if (part.Role == PartRole.Binds && !(part.Special == PartSpecial.Pattern && Destructuring.IsPattern(item)))
         {
             if (item is not Symbol { Package: null } bound)
                 throw Wrong(written, item, "Wrong part", $"expected a name to bind, got {item.ToSyntax()}",

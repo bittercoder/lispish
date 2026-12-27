@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-twice.lsp:1:20
+  │
+1 │ (defn f [a {:keys [a]}] a)
+  │                    ^ a is already bound
+
+Give one of them another name.

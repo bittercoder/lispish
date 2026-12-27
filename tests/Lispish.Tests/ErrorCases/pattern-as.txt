@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-as.lsp:1:10
+  │
+1 │ (let [[a :as] [1]] a)
+  │          ^^^ no name follows this
+
+Write a name for the whole value, as in [a b :as all].

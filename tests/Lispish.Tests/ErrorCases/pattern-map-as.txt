@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-map-as.lsp:1:12
+  │
+1 │ (let [{:as 1} {}] 1)
+  │            ^ this is not a name
+
+Write a name for the whole map, as in {:keys [a] :as m}.

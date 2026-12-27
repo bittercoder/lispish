@@ -1,0 +1,13 @@
+error: Value that does not fit the pattern
+  ┌─ pattern-not-map.lsp:1:10
+  │
+1 │ (defn f [{:keys [a]}] a)
+  │          ^^^^^^^^^^^ this pattern takes a map apart
+
+cannot take apart 5 as a map
+
+A map pattern takes a map, a .NET dictionary or nil.
+
+Called from:
+
+    pattern-not-map.lsp:2:1, calling f

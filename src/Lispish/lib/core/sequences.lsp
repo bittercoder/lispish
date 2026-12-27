@@ -250,3 +250,36 @@
   (cond (empty? items) '()
         (%map-has? seen (first items)) (%distinct-from seen (rest items))
         :else (cons (first items) (%distinct (conj seen (first items)) (rest items)))))
+
+; What the patterns of let and of parameters are written out as.
+(defn %pattern-sequence [value]
+  (if (or (%seqable? value) (%string? value))
+      (if (or (vector? value) (%string? value)) value (cached-seq value))
+      (raise-error (str "cannot take apart " (pr-str value) " as a sequence")
+                   :title "Value that does not fit the pattern" :label "this pattern takes a sequence apart"
+                   :hint "A vector pattern takes a list, a vector, another sequence, a string or nil.")))
+
+(defn %pattern-map [value]
+  (if (or (equals value nil) (hash-map? value) (%lookup-source? value))
+      value
+      (raise-error (str "cannot take apart " (pr-str value) " as a map")
+                   :title "Value that does not fit the pattern" :label "this pattern takes a map apart"
+                   :hint "A map pattern takes a map, a .NET dictionary or nil.")))
+
+(defn %lookup-source? [value]
+  (and (as System.Collections.IEnumerable value) (.GetMethod (.GetType value) "ContainsKey")))
+
+(defn %pattern-item [value index] (%nth value index nil))
+
+(defn %pattern-rest [value from]
+  (let [left (drop from value)]
+    (if (empty? left) nil left)))
+
+; The arguments after & as a map, for a function that takes :name value pairs.
+(defn %pattern-options [pairs]
+  (if (equals pairs nil) {} (apply hash-map pairs)))
+
+(defn %pattern-get [value key fallback]
+  (cond (equals value nil) fallback
+        (hash-map? value) (%map-get value key fallback)
+        :else (if (.ContainsKey value key) (.Item value key) fallback)))

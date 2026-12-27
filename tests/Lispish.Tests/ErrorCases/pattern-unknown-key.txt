@@ -1,0 +1,7 @@
+error: Wrong pattern
+  ┌─ pattern-unknown-key.lsp:1:8
+  │
+1 │ (let [{:kys [a]} {}] a)
+  │        ^^^^ a map pattern has no :kys
+
+Did you mean :keys?

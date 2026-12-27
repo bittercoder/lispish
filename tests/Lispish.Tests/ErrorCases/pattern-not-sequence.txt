@@ -1,0 +1,9 @@
+error: Value that does not fit the pattern
+  ┌─ pattern-not-sequence.lsp:1:7
+  │
+1 │ (let [[a b] 5] a)
+  │       ^^^^^ this pattern takes a sequence apart
+
+cannot take apart 5 as a sequence
+
+A vector pattern takes a list, a vector, another sequence, a string or nil.

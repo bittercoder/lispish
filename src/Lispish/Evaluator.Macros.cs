@@ -197,6 +197,7 @@ public sealed partial class Evaluator
         Symbol symbol => [symbol.Name],
         List list => list.SelectMany(NamesIn),
         VectorValue vector => vector.Items.SelectMany(NamesIn),
+        MapValue map => Destructuring.Names(map).Select(name => name.Name),
         _ => []
     };
 

@@ -349,6 +349,9 @@ internal sealed class SymbolResolver
                 case VectorValue vector:
                     foreach (var item in vector.Items) DeclareAll(item, scope);
                     break;
+                case MapValue map:
+                    foreach (var name in Destructuring.Names(map)) Declare(name, scope, parameter: true);
+                    break;
             }
         }
 
@@ -957,7 +960,12 @@ internal sealed class SymbolResolver
         private Scope Bound(SExprBase name, Scope scope)
         {
             var inner = new Scope(scope);
-            Declare(name, inner);
+            if (Destructuring.IsPattern(name))
+            {
+                foreach (var written in Destructuring.Names(name)) Declare(written, inner);
+                foreach (var fallback in Destructuring.Defaults(name)) Walk(fallback, scope, top: false);
+            }
+            else Declare(name, inner);
             return inner;
         }
 
