@@ -177,7 +177,7 @@ public sealed class CommandLineTests
         Refused(Lispish("dap", "main.lsp"), "lispish", "dap takes no arguments");
         Refused(Web("lsp"), "lispish-web", "lsp is a command of lispish: run lispish lsp");
         Refused(Web("help", "dap"), "lispish-web", "dap is a command of lispish: run lispish dap");
-        // A file of the name is run as any path is.
+        // A path to a file called lsp or dap still runs the file.
         Assert.IsType<Command.Run>(Lispish("./lsp"));
         Assert.IsType<Command.Run>(Lispish("dap.lsp"));
     }
