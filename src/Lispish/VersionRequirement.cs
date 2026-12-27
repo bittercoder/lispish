@@ -60,6 +60,8 @@ internal sealed partial class VersionRequirement
         return within && Compare(running, this) >= 0;
     }
 
+    public bool IsBefore(int major, int minor) => (_number.Major, _number.Minor).CompareTo((major, minor)) < 0;
+
     /// <summary>Whether this version is later than the runtime's.</summary>
     public bool IsAfter(string runtime) => Compare(this, Parse(runtime)!) > 0;
 

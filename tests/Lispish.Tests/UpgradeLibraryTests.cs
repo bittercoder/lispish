@@ -30,18 +30,31 @@ public sealed class UpgradeLibraryTests : IDisposable
             """);
         var before = Csproj;
 
-        var (code, output, errors) = Upgrade();
+        var (code, output, errors) = Upgrade(running: "0.5.3");
 
         Assert.Equal((0, ""), (code, errors));
         Assert.Equal(before
-            .Replace("Value=\"0.1\"", $"Value=\"{Today}\"")
-            .Replace("Version=\"0.1.0\" Include=\"Lispish", $"Version=\"{VersionRequirement.AsPackage(Today)}\" Include=\"Lispish"), Csproj);
+            .Replace("Value=\"0.1\"", $"Value=\"0.5\"")
+            .Replace("Version=\"0.1.0\" Include=\"Lispish", $"Version=\"0.5.0\" Include=\"Lispish"), Csproj);
         Assert.Equal(
             $"""
-            Acme.Words.csproj: Lispish 0.1 is now {Today}.
-            Acme.Words.csproj: lispish.abstractions 0.1.0 is now {VersionRequirement.AsPackage(Today)}.
+            Acme.Words.csproj: Lispish 0.1 is now 0.5.
+            Acme.Words.csproj: lispish.abstractions 0.1.0 is now 0.5.0.
             Next: lispish test, then lispish pack.
             """.ReplaceLineEndings("\n"), output);
+    }
+
+    [Theory]
+    [InlineData("0.5", "0.6.0", true)]
+    [InlineData("0.5", "0.5.3", false)]
+    [InlineData("0.6", "0.7.0", false)]
+    public void Says_that_the_syntax_changed_on_the_way_to_0_6(string from, string running, bool said)
+    {
+        Library($"    <AssemblyMetadata Include=\"Lispish\" Value=\"{from}\" />");
+
+        var output = Upgrade(running: running).Output;
+
+        Assert.Equal(said, output.Contains("The syntax changed in Lispish 0.6"));
     }
 
     private const string Marker = "    <AssemblyMetadata Include=\"Lispish\" Value=\"0.4\" />\n";

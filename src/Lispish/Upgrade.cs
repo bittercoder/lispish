@@ -58,6 +58,8 @@ internal static partial class Upgrade
                 foreach (var other in others) output.WriteLine("  " + other);
             }
 
+            if (CrossesSyntaxChange(written.Value, target)) output.WriteLine(SyntaxChange);
+
             // Version 0.1 had no lispish test, so what a project from then keeps in tests/ is often a script.
             if (Testing.FilesIn(Path.GetDirectoryName(file)!) is { Count: > 0 } sources
                 && !sources.Any(Testing.HasTest))
@@ -76,6 +78,7 @@ internal static partial class Upgrade
     private static int UpgradeLibrary(Library library, string target, TextWriter output)
     {
         var (changes, others) = (new List<string>(), new List<string>());
+        var syntaxChanged = false;
         foreach (var file in library.ReadBy())
         {
             var text = File.ReadAllText(file);
@@ -93,6 +96,7 @@ internal static partial class Upgrade
                 else if (file != library.Csproj) others.Add($"{name}: {what} {old}");
                 else
                 {
+                    syntaxChanged |= CrossesSyntaxChange(old, to);
                     edits.Add((from, length, to));
                     changes.Add($"{name}: {what} {old} is now {to}.");
                 }
@@ -112,9 +116,22 @@ internal static partial class Upgrade
             foreach (var other in others) output.WriteLine("  " + other);
         }
 
+        if (syntaxChanged) output.WriteLine(SyntaxChange);
         output.WriteLine("Next: lispish test, then lispish pack.");
         return 0;
     }
+
+    // What check cannot find is said here, as it would change what a program does without an error.
+    private const string SyntaxChange =
+        """
+        The syntax changed in Lispish 0.6: def, defn and fn replace define and lambda, and names are bound in [ ].
+        lispish check shows what to write, but it can't find every change. A comma is now whitespace, so unquote with ~
+        and ~@. #(...) is now a function, so write a vector as [...].
+        See https://bittercoder.github.io/lispish/upgrading.html#from-05
+        """;
+
+    private static bool CrossesSyntaxChange(string from, string to) =>
+        VersionRequirement.Parse(from)?.IsBefore(0, 6) == true && VersionRequirement.Parse(to)?.IsBefore(0, 6) == false;
 
     private static XDocument? Parsed(string text)
     {

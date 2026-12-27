@@ -49,6 +49,33 @@ public sealed class UpgradeTests : IDisposable
         Assert.Equal("project.lsp: (:lispish \"0.2\") is now (:lispish \"0.3\").\nNext: lispish check, then lispish test.", output);
     }
 
+    [Theory]
+    [InlineData("0.5", "0.6.0")]
+    [InlineData("0.2", "0.6.0")]
+    [InlineData("0.5.2", "0.6.0-rc.1")]
+    public void Says_that_the_syntax_changed_on_the_way_to_0_6(string from, string running)
+    {
+        LispishVersion.Pretend(running);
+        Project(Written.Replace("0.2", from));
+
+        var output = Upgrade().Output;
+
+        Assert.Contains("The syntax changed in Lispish 0.6", output);
+        Assert.EndsWith("upgrading.html#from-05\nNext: lispish check, then lispish test.", output);
+    }
+
+    [Theory]
+    [InlineData("0.2", "0.3.1")]
+    [InlineData("0.6", "0.6.1")]
+    [InlineData("0.6", "0.7.0")]
+    public void Says_nothing_of_the_syntax_otherwise(string from, string running)
+    {
+        LispishVersion.Pretend(running);
+        Project(Written.Replace("0.2", from));
+
+        Assert.DoesNotContain("syntax", Upgrade().Output);
+    }
+
     [Fact]
     public void Says_when_lispish_test_will_find_no_tests()
     {
