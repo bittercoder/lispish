@@ -42,7 +42,7 @@ internal sealed class UnquoteSplicingForm() : KernelForm("unquote-splicing")
 
     public override Step Evaluate(EvalContext context, List form) => throw Outside(form);
 
-    // It is run where no template takes it: with none around it, or in the code of a , or ,@ within one.
+    // It is run where no template takes it: with none around it, or in the code of a ~ or ~@ within one.
     private static EvalException Outside(List form)
     {
         var prefix = UnquotePrefix.WrittenAt(form.Position, "~@");

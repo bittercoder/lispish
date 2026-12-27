@@ -153,8 +153,8 @@ internal sealed partial class Server
         return Plain(text, body.Children, names, rest) ? new MacroTemplate(text, names, rest, body) : null;
     }
 
-    // The sort of unquote that an atom of a template is: ,x is written with a comma before it and ,@x with ,@, which the
-    // brackets-only syntax reads as one atom that starts with @.
+    // The sort of unquote that an atom of a template is: ~x is written with ~ before it and ~@x with ~@, which the
+    // brackets-only syntax reads as one atom that starts with @. Common Lisp code writes commas for them.
     private enum Unquote { None, Value, Splice }
 
     private static Unquote UnquoteOf(string text, Node node)

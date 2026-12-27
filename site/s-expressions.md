@@ -43,6 +43,19 @@ editor can match the parentheses for you.
 ;=> 15
 ```
 
+## Commas
+
+A comma is whitespace. You can use one to group the parts of a long line.
+
+```lisp
+(def prices {:tea 3, :cake 5})
+
+(+ (:tea prices), (:cake prices))
+;=> 8
+```
+
+The commas in a .NET type name such as `Dictionary<String,Int32>` are part of the name. Write it without spaces.
+
 ## Names
 
 A name can use characters such as `-`, `?`, `!`, `*` and `>`. `add-tax`, `empty?` and `->`

@@ -55,6 +55,8 @@ internal static class FixEdits
         SourcePosition at, SExprBase written, SExprBase corrected, string title, Confidence confidence)
     {
         if (WrittenAt(at, written) is not var (source, start, form, reader, read)) return null;
+        // Common Lisp code unquotes with commas, so what would be printed here with ~ would not mean that there.
+        if (reader.KeepsOldForms && Unquotes(corrected)) return null;
 
         var wanted = corrected.ToSyntax();
         var changes = new System.Collections.Generic.List<(int At, int Length, string Text)>();
@@ -66,6 +68,13 @@ internal static class FixEdits
         }
 
         return Made(at, source, start, changes, title, confidence);
+    }
+
+    private static bool Unquotes(SExprBase code)
+    {
+        var found = false;
+        ReaderFunction.EachSymbol(code, symbol => found |= symbol.Name is "unquote" or "unquote-splicing");
+        return found;
     }
 
     /// <summary>

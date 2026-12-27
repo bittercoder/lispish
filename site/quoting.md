@@ -74,4 +74,5 @@ A backquote, `` ` ``, quotes like `'` but lets you fill in parts. `~x` puts in t
 ;=> (hello "Ada")
 ```
 
-Macros use this to write code. See [Templates](templates.md).
+Macros use this to write code. See [Templates](templates.md). A comma doesn't unquote. It's
+[whitespace](s-expressions.md#commas).
