@@ -162,14 +162,14 @@ public class SExprTests
     [Theory]
     [InlineData("quote", "'x")]
     [InlineData("quasiquote", "`x")]
-    [InlineData("unquote", ",x")]
-    [InlineData("unquote-splicing", ",@x")]
+    [InlineData("unquote", "~x")]
+    [InlineData("unquote-splicing", "~@x")]
     public void QuoteForms_PrintWithPrefixSyntax(string head, string expected) =>
         Assert.Equal(expected, new List(new Symbol(head), new Symbol("x")).ToSyntax());
 
     [Fact]
     public void QuoteForms_Nest() =>
-        Assert.Equal("'(a ,b)",
+        Assert.Equal("'(a ~b)",
             new List(new Symbol("quote"), new List(new Symbol("a"), new List(new Symbol("unquote"), new Symbol("b")))).ToSyntax());
 
     [Fact]

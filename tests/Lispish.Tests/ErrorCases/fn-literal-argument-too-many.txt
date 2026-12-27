@@ -1,0 +1,7 @@
+error: Unknown argument
+  ┌─ fn-literal-argument-too-many.lsp:1:15
+  │
+1 │ (def f #(list %21))
+  │               ^^^ #() has no argument called %21
+
+#() takes up to 20 arguments. For more, write (fn [...] ...).

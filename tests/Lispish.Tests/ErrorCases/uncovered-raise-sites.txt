@@ -269,7 +269,6 @@ src/Lispish/Evaluator.Records.cs | throw new EvalException($"defrecord: {name.Na
 src/Lispish/Evaluator.SequenceProtocol.cs | throw new EvalException( $"rest: a method must return a sequence or nil, got {value.ToSyntax()}", method)
 src/Lispish/Evaluator.ShapeCheck.cs | throw Misshapen("receive: needs a pattern to wait for, or an after", form, label: "there is nothing to wait for", hint: "Give a pattern and its result, as in (r
 src/Lispish/Evaluator.ShapeCheck.cs | throw NothingToWaitFor("select", "select needs at least one operation")
-src/Lispish/Evaluator.Symbols.cs | throw new EvalException( $"Cannot bind {name.Name}, which is written in a template: " + $"use {name.Name}# for a fresh name, or ,'{name.Name} to mean it", name.
 src/Lispish/Evaluator.Symbols.cs | throw new EvalException( $"symbol: a name cannot hold spaces, brackets, quotes or semicolons, got {name.ToSyntax()}", default)
 src/Lispish/Evaluator.Symbols.cs | throw new EvalException("symbol: a name cannot be empty", default)
 src/Lispish/Evaluator.Symbols.cs | throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default)
@@ -351,7 +350,6 @@ src/Lispish/Forms/Modules/RequireForm.cs | throw new EvalException($"require: {u
 src/Lispish/Forms/Modules/RequireForm.cs | throw new EvalException($"require: {written} is not a module", form.Position)
 src/Lispish/Forms/Quoting/QuasiquoteForm.cs | throw Evaluator.Duplicate("map", name, name)
 src/Lispish/Forms/Quoting/QuasiquoteForm.cs | throw Evaluator.Duplicate("set", item, item)
-src/Lispish/Forms/Quoting/QuasiquoteForm.cs | throw new EvalException("unquote-splicing (,@) needs a list to splice into", list.Position)
 src/Lispish/Forms/Reflection/ModulesForm.cs | throw new EvalException("modules expects (modules)", form.Position)
 src/Lispish/Forms/Resources/UsingForm.cs | throw CannotDispose(value, name)
 src/Lispish/Forms/Resources/UsingForm.cs | throw DisposeFailed(e, name)

@@ -1,0 +1,9 @@
+error: Nothing to splice into
+  ┌─ unquote-splicing-as-value.lsp:2:12
+  │
+2 │ (def total ~@parts)
+  │            ^^^^^^^ this is in code that is run, not in a ` template
+
+unquote-splicing (~@) can only be used inside a quasiquote (`).
+
+Write ` before the list that it splices into, as in `(1 ~@parts).

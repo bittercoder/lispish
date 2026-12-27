@@ -260,7 +260,7 @@ public class AnalysisDiagnosticsTests
     [InlineData("(defn add [a b] (+ a b))\n'(add 1)")]
     [InlineData("(defn f [a] a)\n(defn f [a b] b)\n(f 1 2)")] // defined twice: unknown which
     [InlineData("(defn add [a b] (+ a b))\n(cond (add 1) 2 :else 3)")]
-    [InlineData("(defn add [a b] (+ a b))\n(defn g [xs] (add ,@xs))")]
+    [InlineData("(defn add [a b] (+ a b))\n(defn g [xs] (add ~@xs))")]
     public void CorrectOrUnknowableCallsAreNotFlagged(string text) => Assert.Empty(Of(text, "wrong-arity"));
 
     [Fact]

@@ -1,0 +1,11 @@
+error: Nothing to call
+  ┌─ fn-literal-meant-vector-of-arguments.lsp:1:8
+  │
+1 │ (map #(1 %) [2 3])
+  │        ^ #() calls this, and it is not a function
+
+#(f x) makes a function that calls f with x.
+
+To have the function give back a vector, put vector first:
+
+    (map #(vector 1 %) [2 3])

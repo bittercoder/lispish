@@ -44,11 +44,11 @@ public class MacroHygieneTests
     [InlineData("(fn [x] 2)", "x")]
     [InlineData("(def x 2)", "x")]
     [InlineData("(defn x [] 2)", "x")]
-    [InlineData("(defn ,'f [x] 2)", "x")]
+    [InlineData("(defn ~'f [x] 2)", "x")]
     [InlineData("(defmacro x [] 2)", "x")]
-    [InlineData("(defmacro ,'f [[x]] 2)", "x")]
+    [InlineData("(defmacro ~'f [[x]] 2)", "x")]
     public void ATemplateCannotBindAPlainName(string template, string name) => Assert.StartsWith(
-        $"Cannot bind {name}, which is written in a template: use {name}# for a fresh name, or ,'{name} to mean it",
+        $"Cannot bind {name}, which is written in a template: use {name}# for a fresh name, or ~'{name} to mean it",
         Assert.Throws<EvalException>(() => Eval($"(defmacro m [] `{template}) (m)")).Detail);
 
     [Theory]
@@ -65,7 +65,7 @@ public class MacroHygieneTests
     [InlineData("(defrecord pt [x])", "pt")]
     [InlineData("(defgeneric g [a])", "g")]
     [InlineData("(defprotocol p (g [a]))", "p")]
-    [InlineData("(defprotocol ,'p (g [a]))", "g")]
+    [InlineData("(defprotocol ~'p (g [a]))", "g")]
     public void NorCanARecordGenericOrProtocolBeNamed(string template, string name) => Assert.StartsWith(
         $"Cannot bind {name},",
         Assert.Throws<EvalException>(() => Eval($"(defmacro m [] `{template}) (m)")).Detail);

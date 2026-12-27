@@ -1,0 +1,14 @@
+error: Wrong number of arguments
+  ┌─ fn-literal-arity.lsp:1:10
+  │
+1 │ (println (map #(+ %1 %2) [1 2]))
+  │          ^^^^^^^^^^^^^^^^^^^^^^ 1 argument given
+  │               ---------- the function is defined here
+
+This function takes 2 arguments:
+
+    (fn [%1 %2] ...)
+
+Called from:
+
+    fn-literal-arity.lsp:1:1, calling println

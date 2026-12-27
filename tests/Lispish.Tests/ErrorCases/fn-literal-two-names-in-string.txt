@@ -1,0 +1,7 @@
+error: Two names for one argument
+  ┌─ fn-literal-two-names-in-string.lsp:1:10
+  │
+1 │ (map #($ "{%1} of {%}") [1 2])
+  │          ^^^^^^^^^^^^^ this string writes the argument another way
+
+Write % both in the code and in the string, or %1 in both.

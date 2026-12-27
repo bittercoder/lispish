@@ -1,9 +1,0 @@
-error: Old vector
-  ┌─ old-vector-literal.lsp:1:8
-  │
-1 │ (count #(1 2 3))
-  │        ^^ a vector is written in square brackets
-
-Write it as:
-
-    (count [1 2 3])

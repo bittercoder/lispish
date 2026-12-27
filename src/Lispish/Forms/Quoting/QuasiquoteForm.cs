@@ -4,12 +4,12 @@ using P = Lispish.CoreFormParts;
 namespace Lispish;
 
 /// <summary>
-/// `x is x as written, except that ,y is replaced by the value of y, ,@y has the items of y spliced in, and each name
+/// `x is x as written, except that ~y is replaced by the value of y, ~@y has the items of y spliced in, and each name
 /// ending in # is replaced by a fresh one.
 /// </summary>
 internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.")
+    protected override Evaluator.SpecialForm Describe() => new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (~x) and splices what is marked by unquote-splicing (~@x). `template is short for it.")
     {
         Check = FormErrors.OneArgument("quasiquote"),
         Parts = [P.Template("template")]
@@ -56,6 +56,20 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             return fresh;
         }
 
+        private static EvalException NoListToSpliceInto(List splice)
+        {
+            var written = UnquotePrefix.WrittenAt(splice.Position, "~@");
+            var one = UnquotePrefix.WrittenAt(splice.Position, "~");
+            return new EvalException($"unquote-splicing ({written}) needs a list to splice into", splice.Position)
+            {
+                Explain = _ => new Diagnostic("Nothing to splice into")
+                {
+                    Primary = new Label(default, "a list's items are put into the list around this, and there is none"),
+                    Hint = $"Write {one} to put in the value itself, or `({written}...) for a list of its items."
+                }
+            };
+        }
+
         // The arguments of a #() in a template are its own, so take fresh names. What is unquoted into it may use the
         // arguments of a #() that the caller wrote around the call.
         private SExprBase FillFunction(List function)
@@ -82,7 +96,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
                 if (inner == 0)
                     return marker == "unquote"
                         ? evaluator.Eval(list[1], env)
-                        : throw new EvalException("unquote-splicing (,@) needs a list to splice into", list.Position);
+                        : throw NoListToSpliceInto(list);
                 return Build([list.First, Fill(list[1], inner)], Placed(list.Position));
             }
 
@@ -111,7 +125,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             return new VectorValue([.. items]) { Position = items.Count == 0 ? default : Placed(vector.Position) };
         }
 
-        // The items of a vector or set in a template, with any ,@ spliced in.
+        // The items of a vector or set in a template, with any ~@ spliced in.
         private List<SExprBase> FillItems(IEnumerable<SExprBase> source, int depth)
         {
             var items = new List<SExprBase>();
@@ -153,12 +167,14 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
             if (value is NilValue) return;
             if (!Sequences.IsSequence(value))
                 throw new EvalException(
-                    $"unquote-splicing (,@): expected a list or sequence, got {value.ToSyntax()}", splice.Position)
+                    $"unquote-splicing ({UnquotePrefix.WrittenAt(splice.Position, "~@")}): expected a list or sequence, got {value.ToSyntax()}",
+                    splice.Position)
                 {
                     Explain = _ => new Diagnostic("Nothing to splice")
                     {
                         Primary = new Label(default, $"this is {Blame.Describe(value)}, not a list"),
-                        Hint = "To put in one value, write , rather than ,@."
+                        Hint = $"To put in one value, write {UnquotePrefix.WrittenAt(splice.Position, "~")} rather than "
+                            + $"{UnquotePrefix.WrittenAt(splice.Position, "~@")}."
                     }
                 };
             for (var rest = (ISequence)value; rest.TryUncons(out var first, out var next); rest = next)
@@ -177,7 +193,7 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
 
         private static List Build(IReadOnlyList<SExprBase> items, SourcePosition at)
         {
-            // In a macro, an empty list is written where the call is, though ,@ is what left it empty.
+            // In a macro, an empty list is written where the call is, though ~@ is what left it empty.
             if (items.Count == 0) return Evaluator.ExpandingAt is null ? List.Empty : new List { Position = at };
             var rest = List.Empty;
             for (var i = items.Count - 1; i > 0; i--) rest = List.Cons(items[i], rest);

@@ -227,7 +227,11 @@ public sealed partial class Evaluator
         var beside = other is { Position.IsKnown: true } && other.Position != at ? other.Position : default;
         // With nowhere to put it, it is left to explain itself, which says in words what would be under the call.
         if (!mapped && !at.IsKnown) return error;
-        return error.Placed(mapped ? written!.Position : at, blame.Explain(mapped, beside));
+        var shown = blame.Explain(mapped, beside);
+        // A function given where a value is wanted may have been written to be a vector, as #(1 2) is in Common Lisp.
+        if (shown.Hint is null && blame.Actual is ClosureValue function && SourceReading.SpellingAt(function.DefinedAt) == "#(")
+            shown = shown with { Hint = "#(...) is a function. A vector is written in square brackets, as in [1 2 3]." };
+        return error.Placed(mapped ? written!.Position : at, shown);
     }
 
     private static SExprBase CallBuiltin(

@@ -30,7 +30,7 @@ public class WrongArgumentSweepTests
     [
         "nil", "5", "\"x\"", ":k", "x", "()", "(x)", "(x 1)", "((x 1))", "((x))", "(1 x)", "[1]",
         "[x]", "{:a 1}", "'x", "(f)", "(catch)", "(finally)", "(init)", "(:k)", "(nil nil)", "(x (y))", "((f (x)))",
-        "&", ":when", "(x :k 1)", "(throw 1)", ",x", "`x", "x:y", ".Length"
+        "&", ":when", "(x :k 1)", "(throw 1)", "~x", "`x", "x:y", ".Length"
     ];
 
     private const string Setup = """

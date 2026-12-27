@@ -210,7 +210,7 @@ public class CommonLispTests
         Assert.Equal(expected, Cl(source, Types));
 
     [Theory]
-    [InlineData("(defmacro m [a &body b] `(list ,a ,@b)) (m 1 2 3)", "(1 2 3)")]
+    [InlineData("(defmacro m [a &body b] `(list ~a ~@b)) (m 1 2 3)", "(1 2 3)")]
     [InlineData("(defn f [a &body b] (list a b)) (f 1 2 3)", "(1 (2 3))")]
     public void BodyIsASynonymForTheRestMarker(string source, string expected) => Assert.Equal(expected, Eval(source));
 

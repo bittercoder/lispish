@@ -13,7 +13,7 @@ public class DotNetTypeNameTests
         Assert.Equal(new Symbol(text), Assert.Single(Parser.ParseAll(text)));
 
     [Fact]
-    public void UnquoteAfterLessThanIsUnchanged() => Assert.Equal("(< ,x)", Parser.ParseAll("(<,x)")[0].ToSyntax());
+    public void ACommaAfterLessThanEndsTheName() => Assert.Equal("(< x)", Parser.ParseAll("(<,x)")[0].ToSyntax());
 
     [Theory]
     [InlineData("(reflect System.Collections.Generic.List<> :instance)")]

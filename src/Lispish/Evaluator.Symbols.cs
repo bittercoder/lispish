@@ -38,8 +38,18 @@ public sealed partial class Evaluator
         scope.NoteBinding(FormRegistry.IdOf(name));
 
         if (name.Home is not null)
+        {
+            var mean = $"{UnquotePrefix.WrittenAt(name.Position, "~")}'{name.Name}";
             throw new EvalException(
-                $"Cannot bind {name.Name}, which is written in a template: "
-                + $"use {name.Name}# for a fresh name, or ,'{name.Name} to mean it", name.Position);
+                $"Cannot bind {name.Name}, which is written in a template: use {name.Name}# for a fresh name, or {mean} to mean it",
+                name.Position)
+            {
+                Explain = _ => new Diagnostic("Name written in a template")
+                {
+                    Primary = new Label(default, $"this binds {name.Name}, a name the template wrote"),
+                    Hint = $"Write {name.Name}# for a fresh name, or {mean} to bind {name.Name} itself."
+                }
+            };
+        }
     }
 }

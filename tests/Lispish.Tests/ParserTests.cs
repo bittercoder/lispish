@@ -557,11 +557,11 @@ public class ParserTests
 
     [Fact]
     public void Parses_Unquote() =>
-        Assert.Equal(Form("unquote", new Symbol("x")), Parser.Parse(",x"));
+        Assert.Equal(Form("unquote", new Symbol("x")), Parser.Parse("~x"));
 
     [Fact]
     public void Parses_UnquoteSplicing() =>
-        Assert.Equal(Form("unquote-splicing", new Symbol("x")), Parser.Parse(",@x"));
+        Assert.Equal(Form("unquote-splicing", new Symbol("x")), Parser.Parse("~@x"));
 
     [Fact]
     public void Parses_QuotedList() =>
@@ -586,7 +586,7 @@ public class ParserTests
         Assert.Equal(
             Form("quasiquote",
                 new List(new Symbol("a"), Form("unquote", new Symbol("b")), Form("unquote-splicing", new Symbol("c")))),
-            Parser.Parse("`(a ,b ,@c)"));
+            Parser.Parse("`(a ~b ~@c)"));
 
     [Fact]
     public void Quote_AllowsWhitespaceAndCommentsBeforeTheForm() =>
@@ -605,14 +605,13 @@ public class ParserTests
             new SExprBase[] { new Symbol("a"), Form("quote", new Symbol("b")) },
             Parser.ParseAll("a'b"));
         Assert.Equal(
-            new SExprBase[] { new Symbol("a"), Form("unquote", new Symbol("b")) },
+            new SExprBase[] { new Symbol("a"), new Symbol("b") },
             Parser.ParseAll("a,b"));
         Assert.Equal(new List(new Symbol("a"), Form("quote", new Symbol("b"))), Parser.Parse("(a'b)"));
     }
 
     [Fact]
-    public void CommaFollowedBySpaceThenAt_IsUnquoteOfAnAtSymbol() =>
-        Assert.Equal(Form("unquote", Form("deref", new Symbol("x"))), Parser.Parse(", @x"));
+    public void ACommaBeforeAtIsStillWhitespace() => Assert.Equal(Form("deref", new Symbol("x")), Parser.Parse(",@x"));
 
     [Fact]
     public void QuoteCharacterLiterals_AreNotQuotes() =>
@@ -627,10 +626,10 @@ public class ParserTests
     [Theory]
     [InlineData("'")]
     [InlineData("`")]
-    [InlineData(",")]
-    [InlineData(",@")]
+    [InlineData("~")]
+    [InlineData("~@")]
     [InlineData("(')")]
-    [InlineData("(a ,)")]
+    [InlineData("(a ~)")]
     [InlineData("' ; only a comment")]
     [InlineData("'#| nothing |#")]
     public void Parse_QuoteWithoutAForm_Throws(string text) =>
@@ -785,14 +784,14 @@ public class ParserTests
     [InlineData("pkg:name")]
     [InlineData("pkg::name")]
     [InlineData("'x")]
-    [InlineData("`(a ,b ,@c)")]
+    [InlineData("`(a ~b ~@c)")]
     [InlineData("''x")]
     [InlineData("'()")]
     [InlineData("(quote)")]
     [InlineData("(quote a b)")]
     [InlineData("(unquote @x)")]
     [InlineData("(unquote-splicing @x)")]
-    [InlineData("(a 'b `c ,d ,@e)")]
+    [InlineData("(a 'b `c ~d ~@e)")]
     [InlineData("\"\\u0007 bell\"")]
     [InlineData("\"\\ud800 lone\"")]
     [InlineData("\"😀 emoji\"")]
@@ -818,8 +817,8 @@ public class ParserTests
     [InlineData("3.", "3.0")]
     [InlineData("1.5M", "1.5M")]
     [InlineData("(quote x)", "'x")]
-    [InlineData("(quasiquote (a (unquote b) (unquote-splicing c)))", "`(a ,b ,@c)")]
-    [InlineData("(unquote @x)", ",(deref x)")]
+    [InlineData("(quasiquote (a (unquote b) (unquote-splicing c)))", "`(a ~b ~@c)")]
+    [InlineData("(unquote @x)", "~(deref x)")]
     [InlineData("'(quote x)", "''x")]
     [InlineData("#| c |# 'x ; d", "'x")]
     [InlineData("\"\\u0041\"", "\"A\"")]
