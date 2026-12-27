@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.2
 
 - `flatten` now looks inside vectors, as it does in Clojure. `(flatten [[1] [2]])` returns `(1 2)`. It used to return
   `([1] [2])`.
