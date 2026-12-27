@@ -1,0 +1,7 @@
+error: Unknown name
+  ┌─ net-import-open-unknown.lsp:1:9
+  │
+1 │ (import System.Math<>)
+  │         ^^^^^^^^^^^^^ nothing in .NET has this name
+
+Write the whole name of a namespace or type, as in (import System.Linq) or (import System.Text.StringBuilder).

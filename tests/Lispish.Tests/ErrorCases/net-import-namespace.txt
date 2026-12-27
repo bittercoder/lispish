@@ -1,7 +1,7 @@
-error: Unknown namespace
+error: Unknown name
   ┌─ net-import-namespace.lsp:1:9
   │
 1 │ (import System.Linqq)
-  │         ^^^^^^^^^^^^ no namespace has this name
+  │         ^^^^^^^^^^^^ nothing in .NET has this name
 
-Write the whole name of a namespace, such as (import System.Linq).
+Write the whole name of a namespace or type, as in (import System.Linq) or (import System.Text.StringBuilder).

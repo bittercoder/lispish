@@ -18,7 +18,7 @@ public class ImportGroupTests
     [Theory]
     [InlineData("(import (System.Collections.Generic Nothing))", "Unknown .NET type: System.Collections.Generic.Nothing")]
     [InlineData("(import (System.Nowhere List))", "Unknown .NET type: System.Nowhere.List")]
-    [InlineData("(import (System.Collections.Generic 5))", "import expects (import Type :as Name), (import Namespace) or (import (Namespace Type...))")]
-    [InlineData("(import ())", "import expects (import Type :as Name), (import Namespace) or (import (Namespace Type...))")]
+    [InlineData("(import (System.Collections.Generic 5))", "import expects (import Type :as Name), (import Type), (import Namespace) or (import (Namespace Type...))")]
+    [InlineData("(import ())", "import expects (import Type :as Name), (import Type), (import Namespace) or (import (Namespace Type...))")]
     public void Mistakes(string source, string message) => Fails(message, source);
 }

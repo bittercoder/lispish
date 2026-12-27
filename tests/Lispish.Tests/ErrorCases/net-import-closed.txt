@@ -1,0 +1,7 @@
+error: A type with its arguments
+  ┌─ net-import-closed.lsp:1:9
+  │
+1 │ (import System.Collections.Generic.List<int>)
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this has type arguments
+
+Import System.Collections.Generic.List<> and write List<...>, or name this one, as in (import System.Collections.Generic.List<int> :as Lists).

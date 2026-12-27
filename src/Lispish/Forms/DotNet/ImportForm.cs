@@ -1,11 +1,11 @@
 namespace Lispish;
 
 /// <summary>
-/// (import Type :as Name) lets Name be written for the .NET type. (import Namespace) lets .Name call the extension methods in the namespace.
+/// (import Type :as Name) lets Name be written for the .NET type, and (import Namespace.Type) its own name. (import Namespace) lets .Name call the extension methods in the namespace.
 /// </summary>
 internal sealed class ImportForm() : BuiltInForm("import")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type")
+    protected override Evaluator.SpecialForm Describe() => new("(import Type :as Name), (import Type), (import Namespace) or (import (Namespace Type...))", "Lets a .NET type be written by its own name or another, or the extension methods of a namespace be called.", "Type")
     {
         Parts = [FormPart.Data("[type or namespace...]")],
         Arity = new(1, int.MaxValue, "type or namespace")
@@ -13,15 +13,20 @@ internal sealed class ImportForm() : BuiltInForm("import")
 
     public override Step Evaluate(EvalContext context, List list)
     {
-        const string usage = "import expects (import Type :as Name), (import Namespace) or (import (Namespace Type...))";
+        const string usage = "import expects (import Type :as Name), (import Type), (import Namespace) or (import (Namespace Type...))";
         if (list.Count == 2 && list[1] is List { Count: >= 2, First: Symbol { Package: null } group } members)
             return Step.Value(ImportTypes(context, group, members.Rest, usage));
 
         if (list.Count == 2 && list[1] is Symbol { Package: null } space)
         {
-            if (DotNet.Children(space.Name).Count == 0) throw NotANamespace(context, space, list, usage);
-            context.ImportNamespace(space.Name);
-            return Step.Value(space);
+            var full = context.ExpandAliases(space);
+            if (!full.Contains('<') && DotNet.Children(space.Name).Count > 0)
+            {
+                context.ImportNamespace(space.Name);
+                return Step.Value(space);
+            }
+
+            return Step.Value(ImportType(context, space, full));
         }
 
         if (list.Count != 4 || list[1] is not Symbol { Package: null } type
@@ -35,24 +40,28 @@ internal sealed class ImportForm() : BuiltInForm("import")
         return Step.Value(alias);
     }
 
-    // (import X), where X is not a namespace.
-    private static EvalException NotANamespace(EvalContext context, Symbol written, List form, string usage)
+    // (import Namespace.Type), with or without the <> or <,> of a generic type, lets the type be written by its name.
+    private static Symbol ImportType(EvalContext context, Symbol written, string full)
     {
-        var full = context.ExpandAliases(written);
-        var isType = DotNet.TryFindType(full, out _);
-        return new EvalException(isType ? usage : $"Unknown .NET namespace: {written.Name}", form.Position)
+        if (TypeAliases.OfType(full) is var (name, type))
         {
-            Explain = _ =>
+            context.DefineAlias(name, type);
+            return new Symbol(name) { Position = written.Position };
+        }
+
+        var closed = full.Contains('<') && DotNet.TryFindType(full, out _);
+        var message = closed
+            ? $"import takes a generic type without its type arguments; to name {written.Name} use :as"
+            : full.Contains('<') ? $"Unknown .NET type: {written.Name}" : $"Unknown .NET namespace or type: {written.Name}";
+        var short_ = TypeAliases.ShortName(full);
+        throw new EvalException(message, written.Position)
+        {
+            Explain = _ => new Diagnostic(closed ? "A type with its arguments" : "Unknown name")
             {
-                var label = new Label(FormErrors.PartOrForm(written, form), isType ? "this is a type" : "no namespace has this name");
-                var shortName = full.Split('<')[0].Split('.')[^1];
-                return new Diagnostic(isType ? "Not a namespace" : "Unknown namespace")
-                {
-                    Primary = label,
-                    Hint = isType
-                        ? $"To write a short name for the type, use :as, as in (import {full} :as {shortName})."
-                        : "Write the whole name of a namespace, such as (import System.Linq)."
-                };
+                Primary = new Label(default, closed ? "this has type arguments" : "nothing in .NET has this name"),
+                Hint = closed
+                    ? $"Import {full.Split('<')[0]}<> and write {short_}<...>, or name this one, as in (import {full} :as {short_}s)."
+                    : "Write the whole name of a namespace or type, as in (import System.Linq) or (import System.Text.StringBuilder)."
             }
         };
     }

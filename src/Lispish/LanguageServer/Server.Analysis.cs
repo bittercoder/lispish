@@ -480,7 +480,7 @@ internal sealed partial class Server
         return found;
     }
 
-    // The names that (import Type :as name) and (import (Namespace Type...)) give to types, wherever they are written.
+    // The names that (import Namespace.Type), (import Type :as name) and (import (Namespace Type...)) give to types, wherever they are written.
     // (import Namespace) brings in no name, only extension methods.
     private static IEnumerable<string> ImportedNames(string text, List<Node> nodes)
     {
@@ -490,6 +490,8 @@ internal sealed partial class Server
             {
                 if (node.Children is [_, _, { Kind: NodeKind.Atom } key, { Kind: NodeKind.Atom } alias] && Word(text, key) == ":as")
                     yield return Word(text, alias);
+                else if (node.Children is [_, { Kind: NodeKind.Atom } whole] && TypeAliases.OfType(Word(text, whole)) is var (name, _))
+                    yield return name;
                 else if (node.Children is [_, { Kind: NodeKind.List } group])
                     foreach (var type in group.Children.Skip(1).Where(c => c.Kind == NodeKind.Atom)) yield return Word(text, type);
             }

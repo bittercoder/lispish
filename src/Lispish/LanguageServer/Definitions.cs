@@ -77,7 +77,7 @@ internal static class Definitions
                 found.Add(new Definition(name.Name, ((Symbol)list.First).Name, SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end)
                 {
                     Aliased = kind == DefinitionKind.TypeAlias
-                        ? TypeAliases.In(list).First(a => ReferenceEquals(a.Name, name)).Type
+                        ? TypeAliases.In(list).First(a => a.Name.Name == name.Name).Type
                         : null
                 });
             }
