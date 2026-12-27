@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 // The forms and the lists of names that code was written with before 0.5.0, which are refused with what to write.
@@ -21,17 +23,21 @@ internal static class OldForms
     public static bool AreRefused(SourcePosition at) => at.HasLocation && !at.KeepsOldForms;
 
     /// <summary>Refuses a form that starts with one of the old names.</summary>
-    public static void RefuseHead(List form)
+    /// <param name="context">Where the form is written, which says what the program has by the new names.</param>
+    public static void RefuseHead(List form, EvalContext context)
     {
-        if (form is { IsEmpty: false, First: Symbol head } && AreRefused(head.Position)) throw OldHead(form, head);
+        if (form is { IsEmpty: false, First: Symbol head } && AreRefused(head.Position)) throw OldHead(form, head, context);
     }
 
-    private static EvalException OldHead(List form, Symbol head)
+    private static EvalException OldHead(List form, Symbol head, EvalContext context)
     {
         var name = Evaluator.Unprefixed(head.Name);
         var prefix = head.Name[..^name.Length];
         var function = name == "define-async" || name == "define" && !form.Rest.IsEmpty && form.Rest.First is List;
-        var written = prefix + (name == "define" && function ? "defn" : Heads[name]);
+        var replacement = name == "define" && function ? "defn" : Heads[name];
+        // lisp/ is the built-in one, whatever else has the name.
+        if (prefix.Length == 0 && (context.Hides(replacement) || NamedInText(head.Position, replacement))) prefix = "lisp/";
+        var written = prefix + replacement;
         var shape = name switch
         {
             "define" or "define-async" when function => $"({written} name [parameter...] body...)",
@@ -52,6 +58,44 @@ internal static class OldForms
                 };
             }
         };
+    }
+
+    // The names that each text has other than as what is called, so is read once for all its refusals.
+    private static readonly ConditionalWeakTable<SourceText, HashSet<string>> Named = [];
+
+    // Whether the text that code was read from may bind a name, which a check that runs nothing cannot otherwise tell
+    // of a parameter or a local.
+    private static bool NamedInText(SourcePosition at, string name) =>
+        SourceStore.TextFrom(at) is var (source, _) && Named.GetValue(source, NamesIn).Contains(name);
+
+    private static HashSet<string> NamesIn(SourceText source)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var form in SourceReading.ReadAll(source.Text, start: SourceReading.StartOf(source)).Forms) Add(form);
+        }
+        catch (ParseException)
+        {
+            // What does not read is not offered a fix either.
+        }
+
+        return names;
+
+        void Add(SExprBase code)
+        {
+            switch (code)
+            {
+                case Symbol symbol: names.Add(symbol.Name); break;
+                case List { IsEmpty: false } list:
+                    // A head alone is a list of one name, as in (lambda (fn) ...).
+                    foreach (var item in list.First is Symbol && !list.Rest.IsEmpty ? list.Rest : list) Add(item);
+                    break;
+                case VectorValue vector: foreach (var item in vector.Items) Add(item); break;
+                case MapValue map: foreach (var (key, value) in map.Items) { Add(key); Add(value); } break;
+                case SetValue set: foreach (var item in set.Items) Add(item); break;
+            }
+        }
     }
 
     // Null unless the form is written where it is said to be, and has the parts to be put in their new places.
@@ -88,6 +132,9 @@ internal static class OldForms
     public static bool ArePairs(List list) =>
         !list.IsEmpty && list.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null });
 
+    private static SExprBase Vectorised(SExprBase pattern) =>
+        BindingList.Items(pattern) is { } items ? VectorValue.Of(items.Select(Vectorised)) : pattern;
+
     /// <summary>The error for a list where names are bound.</summary>
     /// <param name="form">What the form that binds them is called, or null where that is not known.</param>
     public static EvalException ListOfNames(List list, string? form)
@@ -95,7 +142,8 @@ internal static class OldForms
         // let and using as Scheme writes them, with each name and its value in a list of their own.
         var paired = form is "let" or "lisp/let" or "using" or "lisp/using" && ArePairs(list);
         var items = paired ? list.SelectMany(pair => (List)pair).ToArray() : list.ToArray();
-        var vector = VectorValue.Of(items);
+        // Every list of a macro's parameters takes an argument apart, however deep, so all are written again.
+        var vector = VectorValue.Of(form == "defmacro" ? items.Select(Vectorised) : items);
         var says = $"{(form is null ? "N" : form + ": n")}ames are bound in a vector, not the list {list.ToSyntax()}";
         return new EvalException(says, list.Position)
         {

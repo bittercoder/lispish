@@ -1,0 +1,9 @@
+error: List where a vector goes
+  ┌─ old-macro-nested-list.lsp:1:17
+  │
+1 │ (defmacro m [[a (b c)]] a)
+  │                 ^^^^^ names are bound in a vector, in square brackets
+
+Write it as:
+
+    (defmacro m [[a [b c]]] a)

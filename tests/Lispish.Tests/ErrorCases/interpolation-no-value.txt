@@ -1,0 +1,7 @@
+error: Missing value
+  ┌─ interpolation-no-value.lsp:1:4
+  │
+1 │ ($ [name "sam" total] "{name}")
+  │    ^^^^^^^^^^^^^^^^^^ total is the last, with no value
+
+Write a value after each name, as in ($ [name "sam"] "Hello {name}").

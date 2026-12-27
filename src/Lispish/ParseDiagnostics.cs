@@ -70,13 +70,19 @@ internal static class ParseDiagnostics
     private static Diagnostic HashCharacter(Diagnostic plain, SourceText source, int offset)
     {
         var at = plain.Primary!.At;
-        var written = plain.Primary.Text![..plain.Primary.Text!.IndexOf(" is written", StringComparison.Ordinal)];
+        const string says = " is written ";
+        var text = plain.Primary.Text!;
+        var split = text.LastIndexOf(says, StringComparison.Ordinal);
+        var (old, replacement) = (text[..split], text[(split + says.Length)..]);
+        // Whitespace is described, being nothing to show: #\ and it are three characters.
+        var named = old.StartsWith("#\\ and ", StringComparison.Ordinal);
+        var length = named ? 3 : old.Length;
         return plain with
         {
             Title = "Old character",
-            Primary = new Label(at, $"this is written {written[1..]}") { Length = written.Length },
+            Primary = new Label(at, $"this is written {replacement}") { Length = named ? 2 : length },
             Hint = "Write it as:",
-            Fixes = [new Fix($"Write {written[1..]}", [new Edit(at, 1, "")], Confidence.Certain)]
+            Fixes = [new Fix($"Write {replacement}", [new Edit(at, length, replacement)], Confidence.Certain)]
         };
     }
 

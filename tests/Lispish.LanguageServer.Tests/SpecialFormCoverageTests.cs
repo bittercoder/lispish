@@ -66,6 +66,29 @@ public class SpecialFormCoverageTests
         }
     }
 
+    [Theory]
+    [InlineData("define", "(define ")]
+    [InlineData("lambda", "(lambda ")]
+    [InlineData("async-lambda", "(async-lambda ")]
+    public void AFormThatCommonLispKeepsIsStillHelpedThere(string name, string call)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        const string require = "(require lispish.common-lisp)\n";
+        client.Open(Uri, require + call);
+        JsonNode? Ask(string method, int character) => client.Request(method, new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["position"] = TestClient.Position(1, character)
+        })["result"];
+
+        var help = Ask("textDocument/signatureHelp", call.Length);
+        Assert.StartsWith($"({name}", (string)help!["signatures"]![0]!["label"]!);
+        Assert.Contains(name, (string)Ask("textDocument/hover", 2)!["contents"]!["value"]!);
+        Assert.Contains(Ask("textDocument/completion", call.Length - 2)!["items"]!.AsArray(),
+            item => (string?)item!["label"] == name);
+    }
+
     [Fact]
     public void EveryMemberFormIsOfferedInItsBody()
     {

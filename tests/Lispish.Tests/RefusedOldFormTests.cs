@@ -218,4 +218,64 @@ public class RefusedOldFormTests
 
         Assert.Equal(result, evaluator.EvalAll(source).ToSyntax());
     }
+
+    // Writing the new name would call what the program has by it, so the built-in one is named in full.
+    [Theory]
+    [InlineData("(defn apply-it [fn xs] (map (lambda (y) (fn y)) xs)) (apply-it inc [1])",
+        "(defn apply-it [fn xs] (map (lisp/fn [y] (fn y)) xs)) (apply-it inc [1])")]
+    [InlineData("(def def 1) (define x def)", "(def def 1) (lisp/def x def)")]
+    [InlineData("(defn defn [] 1) (define (f) (defn))", "(defn defn [] 1) (lisp/defn f [] (defn))")]
+    [InlineData("(let [fn inc] (map (=> x (fn x)) [1]))", "(let [fn inc] (map (lisp/fn [x] (fn x)) [1]))")]
+    [InlineData("(def fn-async 1) (async-lambda (x) x)", "(def fn-async 1) (lisp/fn-async [x] x)")]
+    public void TheFixNamesTheBuiltInFormWhereTheProgramHasTakenItsName(string source, string corrected)
+    {
+        Assert.Equal(corrected, Fixed(source));
+        Assert.Contains(": write lisp/", Fails(source).Message);
+    }
+
+    // What an earlier evaluation defined is not in the text of this one.
+    [Fact]
+    public void TheFixKnowsWhatTheSessionHasDefined()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(def fn 1)");
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(lambda (x) x)"));
+
+        Assert.Equal("(lisp/fn [x] x)", Fix.Apply("(lambda (x) x)", Assert.Single(error.Diagnostic.Fixes).Edits));
+    }
+
+    [Theory]
+    [InlineData("(def c #\\ )", "(def c \\space)")]
+    [InlineData("(def c #\\\n)", "(def c \\newline)")]
+    [InlineData("(def c #\\\t)", "(def c \\tab)")]
+    [InlineData("(def c #\\\r)", "(def c \\return)")]
+    public void AnOldCharacterThatIsWhitespaceIsWrittenWithItsName(string source, string corrected)
+    {
+        var error = Assert.Throws<ParseException>(() => Parser.ParseAll(source));
+        error.Code = new SourceText(null, source);
+
+        var fixedText = Fix.Apply(source, Assert.Single(error.Diagnostic.Fixes).Edits);
+
+        Assert.Equal(corrected, fixedText);
+        Assert.Contains(corrected[7..^1], error.Message);
+        Parser.ParseAll(fixedText);
+    }
+
+    [Theory]
+    [InlineData("(defmacro m [[a (b c)]] a)", "(defmacro m [[a [b c]]] a)")]
+    [InlineData("(defmacro m [[[a (b)]]] a)", "(defmacro m [[[a [b]]]] a)")]
+    [InlineData("(defmacro m (a (b (c d))) a)", "(defmacro m [a [b [c d]]] a)")]
+    [InlineData("(defmacro m [x & (y z)] x)", "(defmacro m [x & [y z]] x)")]
+    public void AListAtAnyDepthOfAMacrosParametersIsRefused(string source, string corrected)
+    {
+        Assert.Equal("List where a vector goes", Fails(source).Diagnostic.Title);
+        Assert.Equal(corrected, Fixed(source));
+    }
+
+    [Theory]
+    [InlineData("($ [a] \"{a}\")", "$: a has no value")]
+    [InlineData("($ [a 1 b] \"{a}\")", "$: b has no value")]
+    public void InterpolationNeedsAValueForEachName(string source, string message) =>
+        Assert.StartsWith(message, Fails(source).Message);
 }

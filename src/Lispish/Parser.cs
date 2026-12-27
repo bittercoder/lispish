@@ -328,7 +328,20 @@ public static partial class Parser
             var (start, line, column) = (_pos, _line, _column);
             ReadCharacter(prefix: 2);
             var written = _text[start.._pos];
-            return new ParseException($"{written} is written {written[1..]}", line, column);
+            var character = written[2..];
+            if (character.Length != 1 || !char.IsWhiteSpace(character[0]))
+                return new ParseException($"{written} is written {written[1..]}", line, column);
+
+            // Only a name says which whitespace is meant, as \ before it alone does not read.
+            var (what, name) = character[0] switch
+            {
+                ' ' => ("a space", "space"),
+                '\n' => ("a newline", "newline"),
+                '\t' => ("a tab", "tab"),
+                '\r' => ("a return", "return"),
+                var other => ("whitespace", $"u{(int)other:X4}")
+            };
+            return new ParseException($"#\\ and {what} is written \\{name}", line, column);
         }
 
         private readonly ParseException HashParenthesis() =>

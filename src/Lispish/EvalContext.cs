@@ -37,6 +37,8 @@ internal static partial class CoreEvalContext
         /// </summary>
         internal void Bind(Symbol name, SExprBase value) => context.Evaluator.BindIn(name, value, context.Scope);
 
+        internal bool Hides(string name) => context.Evaluator.HidesBuiltIn(name, context.WrittenIn);
+
         // Whether a name stands for something where it is written, which for one from a macro's template is the macro's
         // scope: a binding, or a form.
         internal bool Means(Symbol name) =>

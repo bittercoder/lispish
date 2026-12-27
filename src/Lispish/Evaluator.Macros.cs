@@ -223,7 +223,7 @@ public sealed partial class Evaluator
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))
             return known.Code;
         // What was refused was never cached.
-        if (IsReplacedMacro(macro)) OldForms.RefuseHead(call);
+        if (IsReplacedMacro(macro)) OldForms.RefuseHead(call, new EvalContext(this, env));
 
         // Once for each call that is expanded, so it costs nothing where the expansion is what is run. A shape that
         // only counts the arguments is asked only where the parameters do not take them, to say so in its words.

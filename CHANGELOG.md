@@ -23,7 +23,8 @@
 - **Breaking:** names are bound in a vector, as in `(let [x 1] x)` and `(defn add [a b] (+ a b))`. A list there is an
   error, and so is a `(name value)` pair in a list of its own.
 - **Breaking:** `#(1 2)` is written `[1 2]`, and `#\a` is written `\a`.
-- Files that require `lispish.common-lisp` keep all of the old ways. So does code that's built with `list` or `cons`.
+- Files that require `lispish.common-lisp` keep all of the old ways. A list of names that's built with `list` or `cons`
+  is still taken. An old name that's quoted in the code, as in `(list 'define 'x 1)`, is refused.
 - A native form of an extension shows the groups that bind names with `[ ]`, and takes a vector there. An extension
   built for an earlier version still loads.
 - Vectors print as `[1 2 3]` and characters as `\a`, everywhere a value is shown, including in Common Lisp files.

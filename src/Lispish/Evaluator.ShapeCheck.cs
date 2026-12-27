@@ -24,7 +24,7 @@ public sealed partial class Evaluator
             special?.Check?.Invoke(context, form);
             special?.CheckStatically?.Invoke(context, form);
             // The old names that are macros have no descriptor to refuse them.
-            if (!own && OldForms.IsOldHead(head.Name)) OldForms.RefuseHead(form);
+            if (!own && OldForms.IsOldHead(head.Name)) OldForms.RefuseHead(form, context);
             // Those that are macros of the core library, which have no descriptor to say it.
             switch (own ? null : Unprefixed(head.Name))
             {

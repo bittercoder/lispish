@@ -126,8 +126,6 @@ internal sealed partial class Server
         return null;
     }
 
-    // Whether nothing is to be said of a name, as it is one that what is written at the offset may not use.
-
     // Parameters as words, with "&" joined to the name after it.
     private static List<string> Join(IEnumerable<string> words)
     {

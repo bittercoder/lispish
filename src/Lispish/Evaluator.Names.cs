@@ -85,6 +85,11 @@ public sealed partial class Evaluator
         TryGlobalValue(name, out var value)
         && !(_core.TryLookup(name, out var library) && ReferenceEquals(library, value));
 
+    // Whether a name means something of a program's where code is written, rather than what the language has by it.
+    internal bool HidesBuiltIn(string name, Environment env) =>
+        env.TryLookup(name, out var value)
+        && !(_core.TryLookup(name, out var library) && ReferenceEquals(library, value));
+
     // What a macro of the session declares. Those of the library are known without asking.
     private SpecialForm? ShapeInSession(string name) =>
         TryGlobalValue(name, out var value) && value is MacroValue macro && macro.Environment != _core && macro.Shape is { } shape
