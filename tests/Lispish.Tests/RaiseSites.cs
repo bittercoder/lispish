@@ -58,8 +58,8 @@ public static partial class RaiseSites
             .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, project), "*.*", SearchOption.AllDirectories))
             .Select(path => (Path: path, Name: Path.GetRelativePath(root, path).Replace('\\', '/')))
             .Where(f => !f.Name.Contains("/bin/") && !f.Name.Contains("/obj/"))
-            // What the language server says it says to an editor, over the protocol.
-            .Where(f => !f.Name.Contains("/LanguageServer/"))
+            // The language server and the debug adapter report to an editor, over their protocols.
+            .Where(f => !f.Name.Contains("/LanguageServer/") && !f.Name.Contains("/DebugAdapter/"))
             .OrderBy(f => f.Name, StringComparer.Ordinal)
             .SelectMany(f => f.Name.EndsWith(".cs", StringComparison.Ordinal) ? InCSharp(f.Name, File.ReadAllText(f.Path))
                 : f.Name.EndsWith(".lsp", StringComparison.Ordinal) ? InLispish(f.Name, File.ReadAllText(f.Path))
