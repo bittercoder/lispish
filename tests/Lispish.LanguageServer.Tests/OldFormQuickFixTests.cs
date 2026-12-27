@@ -49,7 +49,8 @@ public class OldFormQuickFixTests
     {
         var (diagnostics, actions) = Open(text);
 
-        Assert.Single(diagnostics);
+        // As running it does.
+        Assert.Equal(1, (int)Assert.Single(diagnostics)!["severity"]!);
         Assert.Equal(corrected, Apply(text, Assert.Single(actions)!));
     }
 

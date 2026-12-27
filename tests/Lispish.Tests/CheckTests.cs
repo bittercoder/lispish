@@ -197,6 +197,20 @@ public sealed class CheckTests : IDisposable
     }
 
     [Theory]
+    [InlineData("(define x 1)")]
+    [InlineData("(defn f (a) a)")]
+    [InlineData("(let ((x 1)) x)")]
+    public void An_old_form_is_an_error_as_it_is_when_run(string source)
+    {
+        _folder.Write("a.lsp", source);
+
+        var (code, output, problems) = Check("a.lsp");
+
+        Assert.Equal((1, "Checked 1 file: 1 error."), (code, output));
+        Assert.StartsWith("error:", problems);
+    }
+
+    [Theory]
     [InlineData("nowhere.lsp", "there is no file or folder")]
     [InlineData("", "there is no .lsp file")]
     public void Nothing_to_check_is_an_error(string path, string message)

@@ -47,6 +47,7 @@ internal static class OldForms
         return new EvalException($"{head.Name}: write {written} instead, as in {shape}", head.Position)
         {
             OldFormRefusal = true,
+            IsOldForm = true,
             Explain = _ =>
             {
                 var fix = FixFor(form, name, written, function);
@@ -149,6 +150,7 @@ internal static class OldForms
         {
             // Not for pairs, as what reads code cannot tell the names in such a list.
             OldFormRefusal = !paired,
+            IsOldForm = true,
             Explain = _ =>
             {
                 var fix = FixEdits.Rewrite(list.Position, list, vector, "Write it as a vector", Confidence.Certain);

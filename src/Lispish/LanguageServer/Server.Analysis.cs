@@ -10,7 +10,7 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private const int Warning = 2, Hint = 4;
+    private const int Error = 1, Warning = 2, Hint = 4;
 
     // Forms whose insides are not ordinary code: their names are members, fields, clauses or data.
     private static readonly HashSet<string> OpaqueHeads =

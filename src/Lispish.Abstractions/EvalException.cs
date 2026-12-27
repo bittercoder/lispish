@@ -24,6 +24,9 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>Whether this refuses a form from before 0.6.0, which leaves the code around it readable.</summary>
     internal bool OldFormRefusal { get; init; }
 
+    /// <summary>Whether this refuses the old way of writing something, which running the code does too.</summary>
+    internal bool IsOldForm { get; init; }
+
     /// <summary>Whether raise-error or throw raised this, to say something about what the code was given.</summary>
     internal bool Deliberate { get; set; }
 
