@@ -11,8 +11,8 @@ public class LibraryFolderNamesTests
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
           <ItemGroup>
-            <AssemblyMetadata Include="Lispish" Value="0.5" />
-            <PackageReference Include="lispish.abstractions" Version="0.5.0" />
+            <AssemblyMetadata Include="Lispish" Value="0.6" />
+            <PackageReference Include="lispish.abstractions" Version="0.6.0" />
           </ItemGroup>
         </Project>
         """;
@@ -135,7 +135,7 @@ public class LibraryFolderNamesTests
     [Fact]
     public void ALibraryThatRefersToNothingHasEveryUnknownNameReported()
     {
-        using var library = Library(Csproj.Replace("<PackageReference Include=\"lispish.abstractions\" Version=\"0.5.0\" />", ""));
+        using var library = Library(Csproj.Replace("<PackageReference Include=\"lispish.abstractions\" Version=\"0.6.0\" />", ""));
 
         Assert.Equal(["'shout' is not defined", "'shuot' is not defined"], Said(library));
     }

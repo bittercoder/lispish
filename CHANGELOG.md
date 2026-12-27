@@ -1,6 +1,43 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+Lispish code is now written much as Clojure is: `def`, `defn` and `fn`, names bound in `[ ]`, and `~` to unquote.
+It's a clean break. Code written for 0.5 has to be changed before it runs.
+
+### Upgrading from 0.5
+
+A project that says `(:lispish "0.5")` doesn't run on 0.6. Install the 0.6.0 tools, run `lispish upgrade` in the
+project, then `lispish check` and `lispish test`. Change the image tags in your Dockerfiles from `:0.5` to `:0.6`;
+`lispish upgrade` lists them. See [Upgrading](https://bittercoder.github.io/lispish/upgrading.html#from-05).
+
+| In 0.5 | In 0.6 |
+| --- | --- |
+| `(define x 1)` | `(def x 1)` |
+| `(define (add a b) (+ a b))` | `(defn add [a b] (+ a b))` |
+| `(define-async (f a) ...)` | `(defn-async f [a] ...)` |
+| `(lambda (x) x)`, `(=> x x)` | `(fn [x] x)` |
+| `(async-lambda (x) x)` | `(fn-async [x] x)` |
+| `(let (x 1) x)`, `(let ((x 1)) x)` | `(let [x 1] x)` |
+| `(defmacro m (x) ...)`, `(doseq (x items) ...)` | `(defmacro m [x] ...)`, `(doseq [x items] ...)` |
+| a list of names, parameters or fields in any other form | the same names in `[ ]` |
+| `,x` and `,@xs` in a template | `~x` and `~@xs` |
+| `#(1 2)` | `[1 2]` |
+| `#\a` | `\a` |
+
+`lispish check` shows most of these, with what to write. An old literal, such as `#\a`, stops the reading of its
+file, so run it again after you fix one. It can't find every change:
+
+- A comma is now whitespace, so `` `(f ,x) `` holds the name `x`. Change `,` to `~` before you upgrade.
+- `#(...)` is now a function. Look for any that were vectors.
+- Vectors print as `[1 2 3]` and characters as `\a`. Change code or tests that compare printed values.
+
+A library package that holds modules and was made for a Lispish before 0.6 doesn't load. If you wrote it, run
+`lispish upgrade` in its folder, change what `lispish check` shows and run `lispish pack`. If you didn't, ask for a
+version made for 0.6.
+
+A file that requires `lispish.common-lisp` keeps the old ways. C# that passes code to the evaluator has to use the new
+ones too.
 
 ### Added
 
@@ -15,7 +52,9 @@
   understand the new syntax. The language server indents new lines and formats on a closing bracket in vectors and maps
   too.
 - `#(f % %2 %&)` is a function, as in Clojure: it's short for `(fn [a b & more] (f a b more))`. `%` and `%1` are the
-  first argument. See [Short functions](https://bittercoder.github.io/lispish/lambdas.html#short-functions).
+  first argument, and `%.Length` reads a .NET member of it. See
+  [Short functions](https://bittercoder.github.io/lispish/lambdas.html#short-functions).
+- `lispish upgrade` says that the syntax changed when it moves a project or library from before 0.6.
 
 ### Changed
 
@@ -32,6 +71,8 @@
   is still taken. An old name that's quoted in the code, as in `(list 'define 'x 1)`, is refused.
 - A native form of an extension shows the groups that bind names with `[ ]`, and takes a vector there. An extension
   built for an earlier version still loads.
+- **Breaking:** a library package that holds `.lsp` modules and says it was made for a Lispish before 0.6 is refused.
+- `lispish check` and editors report the old ways of writing as errors.
 - Unquoted forms print as `~x` and `~@x`.
 - Vectors print as `[1 2 3]` and characters as `\a`, everywhere a value is shown, including in Common Lisp files.
 - Errors, hints, signatures, the library's definitions and what `macroexpand` shows of it are written with the new

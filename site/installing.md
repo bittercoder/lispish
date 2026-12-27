@@ -47,7 +47,7 @@ Both images are on GitHub's container registry, for x64 and Arm.
 Both start in `/app`, and their arguments go to the tool. To run a file in the current folder:
 
 ```sh
-docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.5 hello.lsp
+docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.6 hello.lsp
 ```
 
 A release `1.2.3` is tagged `1.2.3`, `1.2` and `1`. The shorter tags move to newer releases. A prerelease only has its
@@ -58,12 +58,12 @@ own tag, and there's no `latest` tag.
 [`lispish new web`](projects.md#starting-a-project) writes these files for you. To do it by hand, make your program a [project](projects.md), restore it in the `lispish` image and copy it into `lispish-web`:
 
 ```dockerfile
-FROM ghcr.io/bittercoder/lispish:0.5 AS build
+FROM ghcr.io/bittercoder/lispish:0.6 AS build
 COPY project.lsp lispish.lock.jso[n] ./
 RUN lispish restore --locked
 COPY . .
 
-FROM ghcr.io/bittercoder/lispish-web:0.5
+FROM ghcr.io/bittercoder/lispish-web:0.6
 COPY --from=build /app .
 ```
 
