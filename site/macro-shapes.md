@@ -50,6 +50,7 @@ A shape lists what comes after the macro's name, in order. A name on its own is 
 | `[a b]` | a vector made of these parts |
 | `(a b)` | a list made of these parts, such as a clause, which may also be a vector |
 | `(:each name value)` | one list with these parts over and over, such as `(a 1 b 2)` |
+| `(:in-turn name value)` | [names bound one after another](#names-bound-in-turn), as in `let` |
 | `(:clause else & body)` | a list that starts with `else`, found by that word |
 
 The markers work as they do among parameters. Parts after `&optional` may be left out. The part after `&` may be
@@ -69,6 +70,39 @@ comes last.
 A shape only checks and describes a call. The macro's parameters still receive the arguments, so take options out of a
 `&` parameter yourself. The shape has to take a number of arguments that the parameters accept.
 
+## Names bound in turn
+
+`(:in-turn name value)` is a vector of names and values, such as `[a 1 b (inc a)]`. Each name is seen by the values
+after it and by the parts that follow the vector. A name can be a [pattern](destructuring.md). The two words in the
+part, here `name` and `value`, are what signature help and errors call each half.
+
+List `:when`, `:let` or `:while` after the two words to allow them among the names, as `for` and `doseq` do. The shape
+only checks them, so the macro has to give them their meaning. This one passes its bindings on to `doseq`.
+
+```lisp
+(defmacro each-of [bindings & body]
+  "Evaluates the body for each item, as doseq does, without :while."
+  (declare (shape (:in-turn name items :when :let) & body))
+  (cons 'doseq (cons bindings body)))
+
+(each-of [x [1 2 3] :when (odd? x) :let [y (* x 10)]]
+  (println y))
+;out> 10
+;out> 30
+```
+
+A vector with modifiers needs at least one name and value before the first modifier. A modifier that isn't listed is an
+error.
+
+```lisp
+(defmacro each-of [bindings & body]
+  (declare (shape (:in-turn name items :when :let) & body))
+  (cons 'doseq (cons bindings body)))
+
+(each-of [x [1 2 3] :while (< x 2)] (println x))
+;error> :while is not a modifier
+```
+
 ## What uses the shape
 
 - Running the program checks each call when it's expanded, once.
@@ -76,10 +110,12 @@ A shape only checks and describes a call. The macro's parameters still receive t
   `require` with `:as` or `:refer`.
 - Completion offers the names that the call binds, and the words of its clauses.
 - Signature help and `doc` show the shape.
-- The editor's outline, go to definition and rename follow `(:name x)` and `(:define x)`.
+- The editor's go to definition, references and rename follow the names that the call binds. The outline lists what
+  `(:define x)` defines.
 - The formatter indents the body.
 
-`when`, `unless`, `while`, `dotimes`, `doseq`, `doseq-chan`, `if-let` and `when-let` declare their shapes this way.
+`when`, `unless`, `while`, `dotimes`, `for`, `doseq`, `doseq-chan`, `loop`, `if-let` and `when-let` declare their
+shapes this way.
 
 ## Limits
 
