@@ -102,6 +102,15 @@ jobs:
               $got = & "./tools/$tool" version.lsp
               if ($got -ne $env:VERSION) { throw "$tool printed '$got', not '$env:VERSION'" }
           }
+      - name: Start the language server
+        shell: bash
+        run: |
+          message() { printf 'Content-Length: %d\r\n\r\n%s' "${#1}" "$1"; }
+          {
+            message '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+            message '{"jsonrpc":"2.0","id":2,"method":"shutdown"}'
+            message '{"jsonrpc":"2.0","method":"exit"}'
+          } | tools/lispish lsp | grep -a "\"version\":\"$VERSION\""
 
   # The images job builds for both processors but can only run its own, so the other's are built and run here.
   arm-images:
