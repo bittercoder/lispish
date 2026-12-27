@@ -153,8 +153,9 @@ public static partial class ErrorCaseRunner
                 text = text.ReplaceLineEndings("\n").TrimEnd('\n')
                     .Replace("/private" + folder + Path.DirectorySeparatorChar, "")
                     .Replace(folder + Path.DirectorySeparatorChar, "")
-                    .Replace(folder, ".")
-                    .Replace(Packages.Framework, "net11.0");
+                    .Replace(folder, ".");
+                // A hint names net10.0 whichever .NET is running, so it is left as it is.
+                text = Regex.Replace(text, $"(?<!Target ){Regex.Escape(Packages.Framework)}", "net11.0");
                 // How deep the stack goes depends on the machine that runs it.
             text = Times().Replace(Depth().Replace(text, "after N nested calls"), "(N times)");
             return Redefined().Replace(Pid().Replace(text, "#<pid N>"), "$1");
