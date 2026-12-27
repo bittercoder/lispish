@@ -104,6 +104,40 @@ public class MacroShapeTests
     public void Names_bound_in_turn_that_are_written_wrongly_are_refused(string call, string message) =>
         Assert.StartsWith(message, Fails(InOrder + call).Message);
 
+    private const string Across =
+        """
+        (defmacro across [bindings body]
+          (declare (shape (:in-turn name source :when :while :let) body))
+          (list 'for bindings body))
+
+        """;
+
+    [Fact]
+    public void Modifiers_may_be_written_among_names_bound_in_turn() =>
+        Assert.Equal("(20 30)", Run(Across + "(across [x [1 2 3 4] :when (> x 1) :while (< x 4) :let [y (* x 10)]] y)"));
+
+    [Theory]
+    [InlineData("(across x x)", "across: the bindings are written in a vector")]
+    [InlineData("(across [] 1)", "across: there is nothing to go through")]
+    [InlineData("(across [:when true x [1]] x)", "across: :when has no name and source before it")]
+    [InlineData("(across [x] x)", "across: x has no source after it")]
+    [InlineData("(across [x [1] y] x)", "across: y has no source after it")]
+    [InlineData("(across [x [1] :unless true] x)", "across: :unless is not a modifier")]
+    [InlineData("(across [x [1] :when] x)", "across: :when has nothing after it")]
+    [InlineData("(across [x [1] :let y] x)", "across: :let takes a vector of names and values")]
+    [InlineData("(across [x [1] :let [y]] x)", "across: value is missing from the last of :let")]
+    [InlineData("(across [5 [1]] 1)", "across: expected a name to bind, got 5")]
+    public void Modified_bindings_that_are_written_wrongly_are_refused(string call, string message) =>
+        Assert.StartsWith(message, Fails(Across + call).Message);
+
+    [Theory]
+    [InlineData("(:in-turn name)", "declare: :in-turn takes a name for each name and one for each value")]
+    [InlineData("(:in-turn name name)", "declare: :in-turn takes a name for each name and one for each value")]
+    [InlineData("(:in-turn name value :unless)", "declare: :unless is not a modifier")]
+    [InlineData("(:in-turn name value :when :when)", "declare: :when is listed twice")]
+    public void A_shape_that_binds_in_turn_wrongly_is_refused(string part, string message) =>
+        Assert.StartsWith(message, Fails($"(defmacro m [b] (declare (shape {part})) b)\n(m [])").Message);
+
     [Fact]
     public void A_macro_without_a_declaration_is_as_before() =>
         Assert.Equal("(1 2)", Run("(defmacro m [& xs] `(list ~@xs)) (m 1 2)"));

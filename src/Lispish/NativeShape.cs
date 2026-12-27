@@ -72,7 +72,8 @@ internal sealed class NativeShape(
 
             if (part.Positional && part.Role == PartRole.Code) Suspect(written, item, parts, writing);
             seen.Add(part);
-            if (part.StartsAgain) Tuples(written, item, part, found[part.Name].Nodes, writing);
+            if (part.Special == PartSpecial.Modified) Modified(written, item, part, writing);
+            else if (part.StartsAgain) Tuples(written, item, part, found[part.Name].Nodes, writing);
             else found[part.Name].Nodes.Add(Node(written, item, part, writing));
         }
 
@@ -110,6 +111,77 @@ internal sealed class NativeShape(
             nodes.Add(new NativeNode(part, each, new NativeMatch(found), -1));
             found = Nothing(inside);
         }
+    }
+
+    // Names and values bound in turn, at least one pair, each of which modifiers may follow.
+    private void Modified(List written, SExprBase item, FormPart part, NativeWriting writing)
+    {
+        var inside = part.Parts!;
+        var value = inside[1].Name;
+        var a = "aeiou".Contains(value[0]) ? "an" : "a";
+        var modifiers = inside.Skip(2).Select(p => p.Name).ToList();
+        var first = modifiers[0] == ":let" ? ":let [y x]" : $"{modifiers[0]} (pos? x)";
+
+        // A list that was written is refused as one is anywhere names are bound, with the vector it should be.
+        if (item is not VectorValue vector)
+        {
+            BindingList.Of(item, name);
+            throw Unbound(written, item, "the bindings are written in a vector",
+                $"Write them in square brackets, as in ({name} [x items] x).");
+        }
+
+        var items = vector.Items;
+        if (items.Length == 0)
+            throw Unbound(written, item, "there is nothing to go through",
+                $"Give a name and {a} {value}, as in ({name} [x items] x).");
+        if (items[0] is KeywordValue early)
+            throw Unbound(written, item, $"{early.ToSyntax()} has no name and {value} before it",
+                $"Start with a name and {a} {value}, as in ({name} [x items {first}] x).");
+
+        for (var i = 0; i < items.Length; i += 2)
+        {
+            var next = items[i];
+            var keyword = next is KeywordValue said ? said.ToSyntax() : null;
+            if (keyword is not null && !modifiers.Contains(keyword))
+                throw Unbound(written, item, $"{keyword} is not a modifier",
+                    modifiers is [var only]
+                        ? $"The modifier is {only}."
+                        : $"The modifiers are {string.Join(", ", modifiers[..^1])} and {modifiers[^1]}.");
+            if (i + 1 == items.Length)
+                throw keyword is not null
+                    ? Unbound(written, item, $"{keyword} has nothing after it",
+                        $"Write what goes with it, as in ({name} [x items {first}] x).")
+                    : Unbound(written, item, $"{next.ToSyntax()} has no {value} after it",
+                        $"Give each name {a} {value}, as in ({name} [x items] x).");
+
+            if (keyword is null) Bound(written, next, writing);
+            else if (keyword == ":let")
+            {
+                if (items[i + 1] is not VectorValue lets)
+                    throw Unbound(written, item, ":let takes a vector of names and values",
+                        $"Write it in square brackets, as in ({name} [x items :let [y (inc x)]] y).");
+                Tuples(written, lets, inside.First(p => p.Name == keyword), [], writing);
+            }
+        }
+    }
+
+    // A name, or a pattern that takes a value apart. Code that was built rather than written may give a list for one.
+    private void Bound(List written, SExprBase item, NativeWriting writing)
+    {
+        if (item is List) BindingList.Of(item, name);
+        else if (item is Symbol { Package: null } bound) Evaluator.RequireBindable(bound, writing.Scope);
+        else if (!Destructuring.IsPattern(item))
+            throw Wrong(written, item, "Wrong part", $"expected a name to bind, got {item.ToSyntax()}",
+                "this is not a name");
+    }
+
+    private EvalException Unbound(List written, SExprBase at, string message, string hint)
+    {
+        var position = at.Position.IsKnown ? at.Position : written.Position;
+        return new EvalException($"{name}: {message}", position)
+        {
+            Explain = _ => new Diagnostic("Wrong binding") { Primary = new Label(default, message), Hint = hint }
+        };
     }
 
     private List AsList(List written, SExprBase item, FormPart part) =>
