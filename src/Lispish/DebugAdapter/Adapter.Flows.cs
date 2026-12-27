@@ -162,7 +162,10 @@ internal sealed partial class Adapter
     private JsonObject FlowGraph(JsonObject a)
     {
         var flow = FlowById(a);
-        var graph = (JsonObject)Json.Of(Debugger.Quietly(() => CallGlobal("flow/graph-info", flow)))!;
+        var info = Debugger.Quietly(() => CallGlobal("flow/graph-info", flow));
+        var graph = (JsonObject)Json.Of(info)!;
+        // Json cuts long strings, and a diagram with its end cut off cannot be drawn.
+        graph["mermaid"] = Word(Field(info, "mermaid"));
         graph["id"] = IdOf(flow);
         return graph;
     }

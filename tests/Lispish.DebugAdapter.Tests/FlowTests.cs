@@ -139,6 +139,17 @@ public sealed partial class AdapterTests
     }
 
     [Fact]
+    public void TheDiagramIsSentWholeHoweverLongItIs()
+    {
+        Stopped();
+        var id = Body("lispish/flows")["flows"]![0]!["id"]!.GetValue<long>();
+        var mermaid = Body("lispish/flowGraph", new JsonObject { ["id"] = id })["mermaid"]!.GetValue<string>();
+        Assert.True(mermaid.Length > 300, mermaid);
+        Assert.DoesNotContain("…", mermaid);
+        Finish();
+    }
+
+    [Fact]
     public void AnUnknownFlowIsAnError()
     {
         Stopped();

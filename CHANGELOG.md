@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The VS Code extension's live flow panel draws a flow under the debugger however large it is. The debugger cut the
+  diagram at 300 characters, so the panel said it could not draw the graph.
+
 ## 0.5.3
 
 The `lispish` tool now has what an editor needs: the language server and the debugger. Editors also know the names that a
