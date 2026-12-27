@@ -21,17 +21,31 @@ To run the server from a [source checkout](getting-started.md#installing), use
 ## VS Code
 
 The extension in `editors/vscode` colors code, matches brackets, starts the server,
-[debugs](debugging.md) and [shows running flows](live-flows.md). It isn't in the Marketplace, so run VS Code with it
-from the checkout:
+[debugs](debugging.md) and [shows running flows](live-flows.md). It isn't in the Marketplace, so you build it from a
+checkout. You need Node 22 or later.
 
 ```sh
 cd editors/vscode
 npm install
+npm run package
+```
+
+This makes a `.vsix` file, such as `lispish-0.5.3.vsix`, numbered with the checkout's version of Lispish. Install it
+with VS Code's `code` command, or with **Extensions: Install from VSIX...** in the command palette:
+
+```sh
+code --install-extension lispish-0.5.3.vsix
+```
+
+To try changes to the extension without installing it, build it and run VS Code with it from the folder:
+
+```sh
+npm run vscode:prepublish
 code --extensionDevelopmentPath="$PWD"
 ```
 
 The extension starts `lispish lsp`. If `lispish` isn't on the editor's `PATH`, the extension looks in
-`~/.dotnet/tools`. If you installed it elsewhere, give the full path in the `lispish.server.command` setting. To run the
+`~/.dotnet/tools`. It tells you to update a `lispish` older than 0.5.3. If you installed it elsewhere, give the full path in the `lispish.server.command` setting. To run the
 server from the checkout instead:
 
 ```json
