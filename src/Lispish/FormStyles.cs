@@ -59,7 +59,7 @@ internal readonly record struct FormStyle(string? Head, int? Body, Context Conte
             switch (Head)
             {
                 case "if-let" or "when-let": return Context.Pairs;
-                case "define-async" or "doseq" or "for" or "loop" or "dotimes" or "=>" or "fn" or "fn-async": return Context.Binding;
+                case "define-async" or "dotimes" or "=>" or "fn" or "fn-async": return Context.Binding;
             }
 
         // A list of names, or of names and values, is told by the part.

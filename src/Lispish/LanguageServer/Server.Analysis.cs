@@ -18,12 +18,12 @@ internal sealed partial class Server
         "$", "fstr", "import", "load", "reflect", "require", "module", "needs"
     ];
 
-    // Macros that the resolver understands, so what is inside them is ordinary code.
-    // A macro with a body belongs here, or nothing wrong in the body is reported. SymbolResolver says what it binds.
+    // Macros that the resolver understands, so what is inside them is ordinary code, besides those of the library that
+    // declare a shape.
+    // A macro with a body belongs here or declares a shape, or nothing wrong in the body is reported.
     private static readonly HashSet<string> UnderstoodMacros =
     [
-        "when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "defn-async", "if-let", "when-let", "doseq", "for", "loop",
-        "while", "go", "<!", ">!", "delay-async", "doseq-chan", "select", "receive", "defserver", "match", "defpattern",
+        "case", "->", "->>", "=>", "doto", "define-async", "defn-async", "go", "<!", ">!", "delay-async", "select", "receive", "defserver", "match", "defpattern",
         "check-arg", "flow", "pipeline", "defstage",
         // The web host's, which are described as macros once it has been used.
         "defendpoints", "service"
@@ -382,7 +382,7 @@ internal sealed partial class Server
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.
         if (_crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin && origin.File.Definitions.Any(d => d.Name == origin.Name && d.Form == "defmacro"))
             return true;
-        return Evaluator.Describe(name) is ("macro", _) && !UnderstoodMacros.Contains(name);
+        return Evaluator.Describe(name) is ("macro", _) && !UnderstoodMacros.Contains(name) && MacroShapes.OfLibrary(name) is null;
     }
 
     // The names that the program has at its top level, and whether that is all of them: a file that cannot be read, or
