@@ -81,6 +81,8 @@ public class CoreLibraryTests
     [InlineData("(count (mutable-dict))", "0")]
     [InlineData("(flatten '(1 (2 (3 4)) () 5))", "(1 2 3 4 5)")]
     [InlineData("(flatten nil)", "()")]
+    [InlineData("(flatten [1 [2 [3]] (list 4 [5])])", "(1 2 3 4 5)")]
+    [InlineData("(flatten (list 1 [] #{2}))", "(1 #{2})")]
     [InlineData("(sort '(3 1 2))", "(1 2 3)")]
     [InlineData("(sort '(\"b\" \"a\"))", "(\"a\" \"b\")")]
     [InlineData("(sort > '(3 1 2))", "(3 2 1)")]

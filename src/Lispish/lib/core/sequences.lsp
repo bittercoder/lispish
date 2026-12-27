@@ -131,9 +131,8 @@
 
 (defmethod count [(x enumerable)] (.Count x))
 
-; Whether flatten goes into a value: only lists and lazy sequences, not strings or .NET collections.
 (defgeneric nested? [x]
-  "Whether flatten goes into x, which it does for lists and lazy sequences, but not strings or .NET collections.")
+  "Whether flatten goes into x, which it does for lists, vectors and lazy sequences, but not sets, maps, strings or .NET collections.")
 
 (defmethod nested? [x] false)
 
@@ -141,9 +140,10 @@
 
 (defmethod nested? [(x lazy-seq)] true)
 
-; The items of the lists inside lists, at any depth, in order.
+(defmethod nested? [(x vector)] true)
+
 (defn flatten
-  "The items of the lists inside lists, at any depth, in order. Strings and .NET collections are not looked into."
+  "The items of the lists and vectors inside coll, at any depth, in order. Sets, maps, strings and .NET collections are not looked into."
   [coll]
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (%flatten coll))

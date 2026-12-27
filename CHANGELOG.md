@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `flatten` now looks inside vectors, as it does in Clojure. `(flatten [[1] [2]])` returns `(1 2)`. It used to return
+  `([1] [2])`.
+
 ## 0.6.1
 
 - The VS Code extension is published to the Marketplace, as `bittercoder.lispish`. It needs `lispish` 0.6.0 or later.

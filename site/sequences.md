@@ -122,14 +122,14 @@ starting value, the first item is the start, and an empty sequence returns `nil`
 ;=> (0 1 2)
 ```
 
-`concat`, also called `append`, joins sequences. `flatten` returns the items of lists nested inside lists. It doesn't
-look inside vectors.
+`concat`, also called `append`, joins sequences. `flatten` returns the items of lists and vectors nested inside one
+another. Sets, maps and strings stay whole.
 
 ```lisp
 (concat (list 1 2) [3] nil (list 4))
 ;=> (1 2 3 4)
-(flatten (list 1 (list 2 (list 3 4)) [5]))
-;=> (1 2 3 4 [5])
+(flatten (list 1 (list 2 [3 4]) [5]))
+;=> (1 2 3 4 5)
 ```
 
 ## Sorting and reversing
