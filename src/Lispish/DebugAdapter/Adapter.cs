@@ -54,6 +54,21 @@ internal sealed partial class Adapter(JsonRpc rpc)
     /// <summary>Handles requests until the client disconnects. Returns the exit code.</summary>
     public int Run()
     {
+        // A stopped program goes on only when a request says so, so no request may wait for it.
+        var outer = Debugger.MustNotWait;
+        Debugger.MustNotWait = true;
+        try
+        {
+            return Serve();
+        }
+        finally
+        {
+            Debugger.MustNotWait = outer;
+        }
+    }
+
+    private int Serve()
+    {
         while (rpc.Read() is { } message)
         {
             if (message["type"]?.GetValue<string>() != "request") continue;

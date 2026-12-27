@@ -152,6 +152,9 @@ public sealed partial class Debugger : IDisposable
     [ThreadStatic] private static Flow? t_flow;
     [ThreadStatic] private static bool t_quiet;
 
+    // Set on a thread that a stopped program is waiting for, so that it can't wait for the program in turn.
+    [ThreadStatic] internal static bool MustNotWait;
+
     public Debugger(Evaluator evaluator)
     {
         _evaluator = evaluator;

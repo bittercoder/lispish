@@ -106,8 +106,11 @@ internal static class Blamed
             case List list when ReaderFunction.Written(list) is { } function:
                 text.Append(function);
                 break;
-            case VectorValue or MapValue or SetValue when nesting >= MaxNesting:
+            case VectorValue or MapValue or SetValue or PairValue when nesting >= MaxNesting:
                 text.Append("...");
+                break;
+            case PairValue pair:
+                WriteEach(text, "#<pair ", [pair.First, pair.Second], nesting, '>');
                 break;
             case VectorValue vector:
                 WriteEach(text, "[", vector.Items, nesting, ']');

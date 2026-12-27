@@ -70,4 +70,35 @@ public sealed partial class AdapterTests
         Assert.Equal("(16 25)", Evaluated("(map area [4 5])"));
         Assert.Empty(_client.Events("stopped"));
     }
+
+    [Fact]
+    public void MapKeysAndPairsAreShownWithoutReadingThem()
+    {
+        var path = Program(
+            "(defn lazy [] (map (fn [x] (println \"forced\" x) x) [1 2]))\n(let [m {(lazy) 1}\n      p (pair (lazy) 0)]\n  (println \"here\"))\n");
+        Start(path, null, (path, [4]));
+        _client.Event("stopped");
+
+        var locals = Locals();
+
+        Assert.Equal("{(...) 1}", locals["m"]);
+        Assert.Contains("(...)", locals["p"]);
+        Assert.DoesNotContain(_client.Output(), line => line.Contains("forced"));
+    }
+
+    [Fact]
+    public void ReadingASequenceThatTheStoppedCodeIsProducingIsAnError()
+    {
+        var path = Program(Areas);
+        Start(path, null, (path, [2]));
+        _client.Event("stopped");
+        var id = _client.Request("stackTrace")["body"]!["stackFrames"]!.AsArray()[1]!["id"]!.GetValue<int>();
+
+        var reply = _client.Request("evaluate", new JsonObject { ["expression"] = "(take 10 areas)", ["frameId"] = id });
+        if (reply["success"]!.GetValue<bool>())
+            reply = _client.Request("evaluate", new JsonObject { ["expression"] = "[areas]", ["frameId"] = id });
+
+        Assert.False(reply["success"]!.GetValue<bool>());
+        Assert.Contains("is being produced by code that hasn't finished", reply["message"]!.GetValue<string>());
+    }
 }

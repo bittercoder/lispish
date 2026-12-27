@@ -426,6 +426,7 @@ src/Lispish/Records.cs | throw new EvalException("Records are nested too deeply 
 src/Lispish/Repl.cs | throw new IOException("Expected (fmt), (fmt width), (fmt \"file\") or (fmt \"file\" width)")
 src/Lispish/Repl.cs | throw new IOException("Nothing to format yet")
 src/Lispish/Restore.cs | throw new PackageException($"{FolderName} could not be replaced: {e.Message}", e)
+src/Lispish/Sequences.cs | throw new EvalException( "This lazy sequence is being produced by code that hasn't finished, so it can't be read. " + "Continue the program, or type its name al
 src/Lispish/Sequences.cs | throw new EvalException("lazy-seq depends on itself", Position)
 src/Lispish/Sequences.cs | throw new EvalException("lazy-seq depends on itself", Position) #2
 src/Lispish/Terminal/SvgRasterizer.cs | throw new FormatException("path")

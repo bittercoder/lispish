@@ -28,7 +28,7 @@ internal static class Inspect
             case VectorValue { Items.Length: > 0 } vector:
                 return [..vector.Items.Select((item, i) => ($"[{i}]", item))];
             case MapValue { Items.Count: > 0 } map:
-                return [..map.Items.Select(pair => (pair.Key.ToSyntax(), pair.Value))];
+                return [..map.Items.Select(pair => (Blame.Shown(pair.Key), pair.Value))];
             case SetValue { Items.Count: > 0 } set:
                 return [..set.Items.Select((item, i) => ($"[{i}]", item))];
             case DotNetObject { Value: var o } when o is not string and not null && !o.GetType().IsPrimitive:

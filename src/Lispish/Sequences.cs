@@ -53,7 +53,7 @@ public sealed record LazySeq : SExprBase, ISequence
     {
         if (_value is { } known and not LazySeq) return known;
 
-        lock (this)
+        using (Locked())
         {
             if (_value is { } produced and not LazySeq) return produced;
             if (_realizing) throw new EvalException("lazy-seq depends on itself", Position);
@@ -77,10 +77,25 @@ public sealed record LazySeq : SExprBase, ISequence
         }
     }
 
+    private Held Locked()
+    {
+        if (!Debugger.MustNotWait) Monitor.Enter(this);
+        else if (!Monitor.TryEnter(this, TimeSpan.FromSeconds(2)))
+            throw new EvalException(
+                "This lazy sequence is being produced by code that hasn't finished, so it can't be read. "
+                + "Continue the program, or type its name alone to see what it has so far.", Position);
+        return new Held(this);
+    }
+
+    private readonly ref struct Held(object held)
+    {
+        public void Dispose() => Monitor.Exit(held);
+    }
+
     // What this one link produces, for the sequence being realized.
     private ISequence Step(LazySeq realizing)
     {
-        lock (this)
+        using (Locked())
         {
             if (_value is null)
             {
