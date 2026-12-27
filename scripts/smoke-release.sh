@@ -79,15 +79,8 @@ expect() {
     echo "ok: $*"
 }
 
-# The language server, given what an editor first says to it and then told to stop.
-message() { printf 'Content-Length: %d\r\n\r\n%s' "${#1}" "$1"; }
-editor() {
-    {
-        message '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
-        message '{"jsonrpc":"2.0","id":2,"method":"shutdown"}'
-        message '{"jsonrpc":"2.0","method":"exit"}'
-    } | lispish lsp | grep -ao '"serverInfo":{[^}]*}'
-}
+handshake=$(cd "$(dirname "$0")" && pwd)/lsp-handshake.sh
+editor() { "$handshake" | lispish lsp | grep -ao '"serverInfo":{[^}]*}'; }
 
 cd "$work"
 expect "lispish $version" lispish --version
