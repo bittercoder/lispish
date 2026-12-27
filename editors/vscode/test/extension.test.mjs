@@ -108,17 +108,23 @@ async function withExtension(version, body) {
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+// The version is asked of a real process, so how long a client takes to be made depends on the machine.
+async function made(clients, count) {
+  while (clients.length < count) await tick();
+}
 const unixOnly = { skip: process.platform === "win32" };
 
 test("restarting while the server is starting leaves one server", unixOnly, () =>
   withExtension("0.5.3", async ({ ext, context, clients, run }) => {
     const activated = ext.activate(context);
     await tick();
+    await made(clients, 1);
     const restarted = run("lispish.restartServer");
     await tick();
     assert.equal(clients.length, 1, "the second server waits for the first to have started");
     clients[0].started();
-    await tick();
+    await made(clients, 2);
     clients[1].started();
     await Promise.all([activated, restarted]);
     assert.deepEqual(clients.map((c) => c.running), [false, true]);
@@ -130,7 +136,7 @@ test("deactivating while the server is starting stops it", unixOnly, () =>
     const activated = ext.activate(context);
     await tick();
     const deactivated = ext.deactivate();
-    await tick();
+    await made(clients, 1);
     clients[0].started();
     await Promise.all([activated, deactivated]);
     assert.equal(clients[0].running, false);
@@ -139,11 +145,11 @@ test("deactivating while the server is starting stops it", unixOnly, () =>
 test("a new enough lispish is asked its version once, however often the server is restarted", unixOnly, () =>
   withExtension("0.5.3", async ({ ext, context, clients, run, timesAsked, debugAdapter }) => {
     const activated = ext.activate(context);
-    await tick();
+    await made(clients, 1);
     clients[0].started();
     await activated;
     const restarted = run("lispish.restartServer");
-    await tick();
+    await made(clients, 2);
     clients[1].started();
     await restarted;
     await debugAdapter().createDebugAdapterDescriptor();
@@ -163,12 +169,12 @@ test("an old lispish is not started, and the message says to update it", unixOnl
 test("a server that does not stop in time does not keep the next one from starting", unixOnly, () =>
   withExtension("0.5.3", async ({ ext, context, clients, run }) => {
     const activated = ext.activate(context);
-    await tick();
+    await made(clients, 1);
     clients[0].started();
     await activated;
     clients[0].stop = async () => Promise.reject(new Error("Stopping the server timed out"));
     const restarted = run("lispish.restartServer");
-    await tick();
+    await made(clients, 2);
     clients[1].started();
     await restarted;
     assert.equal(clients[1].running, true);
