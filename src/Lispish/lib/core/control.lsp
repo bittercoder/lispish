@@ -68,12 +68,12 @@
         finish (if (empty? result) nil `((let [~i ~limit#] ~@result)))]
     `(let [~limit# (%count-of ~n "dotimes")]
        ~(if async?
-            `(let [loop# (fn-async [~i]
+            `(let [loop# (fn-async [~i] "%helper"
                            (when (< ~i ~limit#)
                              ~@body
                              (await (loop# (+ ~i 1)))))]
                (await (loop# 0)))
-            `(let [loop# (fn [~i]
+            `(let [loop# (fn [~i] "%helper"
                            (when (< ~i ~limit#)
                              ~@body
                              (loop# (+ ~i 1))))]
@@ -87,13 +87,13 @@
   (declare (shape test & forms
                   (:example (while (< i 3) (set! i (+ i 1))))))
   (if (awaits? `(do ~test ~@body))
-      `(let [loop# (fn-async []
+      `(let [loop# (fn-async [] "%helper"
                      (when ~test
                        ~@body
                        (await (loop#))))]
          (await (loop#))
          nil)
-      `(let [loop# (fn []
+      `(let [loop# (fn [] "%helper"
                      (when ~test
                        ~@body
                        (loop#)))]

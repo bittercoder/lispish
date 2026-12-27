@@ -62,6 +62,19 @@ internal sealed class AwaitForm() : WaitingForm("await")
     private static Wait Operand(Evaluator evaluator, List form, bool tail, Environment env, ref Progress progress)
     {
         var operand = evaluator.ExpandWholeForAsync(form[1], env);
+        if (operand is List { IsEmpty: false, First: Symbol { Package: null, Name: "recur" } } again)
+        {
+            var target = evaluator.AsyncFunction(Evaluator.RecurTarget(env, again));
+            if (!tail)
+            {
+                progress.State = null;
+                return Wait.For(BindingList.Build([target, .. again.Rest], again.Position), env);
+            }
+
+            progress.State = again;
+            return Wait.For(target, env);
+        }
+
         if (tail && operand is List { IsEmpty: false } call && evaluator.Meaning(call.First, env) is null)
         {
             progress.State = call;

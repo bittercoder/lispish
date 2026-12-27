@@ -44,13 +44,39 @@
   (declare (shape [(:binding x) (:outside coll)] & body
                   (:example (doseq [x items] (println x)))))
   (if (awaits? `(let [~x nil] ~@body))
-      `(let [loop# (fn-async [items#]
+      `(let [loop# (fn-async [items#] "%helper"
                      (unless (empty? items#)
                        (let [~x (first items#)] ~@body)
                        (await (loop# (rest items#)))))]
          (await (loop# (cached-seq (%walkable ~coll "doseq")))))
-      `(let [loop# (fn [items#]
+      `(let [loop# (fn [items#] "%helper"
                      (unless (empty? items#)
                        (let [~x (first items#)] ~@body)
                        (loop# (rest items#))))]
          (loop# (cached-seq (%walkable ~coll "doseq"))))))
+
+; A loop is a function called straight away, so recur in its body goes round it. The names are bound one after another,
+; each able to use the ones before it, and each is held under a name of its own to give to the function.
+(defmacro loop [bindings & body]
+  "Binds the names to the values, one after another, and evaluates the body. (recur value...) in tail position goes round again with new values."
+  (declare (shape (:each (:binding name) (:outside value)) & body
+                  (:example (loop [i 0] (when (< i 3) (recur (inc i)))))))
+  (let [parts (%loop-parts (%list-items bindings))
+        temps (first parts)
+        params (apply vector (second parts))
+        lets (apply vector (nth parts 2))
+        body (if (empty? body) '(nil) body)]
+    (if (awaits? `(do ~@body))
+        `(let ~lets (await ((fn-async ~params ~@body) ~@temps)))
+        `(let ~lets ((fn ~params ~@body) ~@temps)))))
+
+; The names that hold the values, the names and patterns that were written, and the bindings that give them both.
+(defn %loop-parts [bindings]
+  (if (empty? bindings)
+      (list (list) (list) (list))
+      (let [temp (gensym "loop")
+            name (first bindings)
+            more (%loop-parts (rest (rest bindings)))]
+        (list (cons temp (first more))
+              (cons name (second more))
+              `(~temp ~(second bindings) ~name ~temp ~@(nth more 2))))))

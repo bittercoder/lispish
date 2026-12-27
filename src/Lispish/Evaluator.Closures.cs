@@ -11,6 +11,9 @@ public sealed partial class Evaluator
     {
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
         var doc = TakeDoc(ref body);
+        // The macros of the language mark a function that they wrap the program's code in, which recur passes over.
+        var isHelper = doc == HelperMark;
+        if (isHelper) doc = null;
         (parameters, body) = DestructureParameters(parameters, body, at);
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
@@ -68,7 +71,7 @@ public sealed partial class Evaluator
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
-            IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = doc
+            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = doc
         };
     }
 
@@ -123,6 +126,8 @@ public sealed partial class Evaluator
         Destructured.AddOrUpdate(parameters, made);
         return (made.Item2, made.Item3);
     }
+
+    private const string HelperMark = "%helper";
 
     /// <summary>
     /// A string at the start of a body is its doc if more follows it, as in Clojure; a body of the string alone

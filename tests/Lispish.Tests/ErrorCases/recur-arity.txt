@@ -1,0 +1,13 @@
+error: Wrong number of arguments
+  ┌─ recur-arity.lsp:1:13
+  │
+1 │ (loop [i 0] (recur i 2))
+  │             ^^^^^^^^^^^ 2 arguments given
+
+This function takes 1 argument:
+
+    (fn [i] ...)
+
+Called from:
+
+    recur-arity.lsp:1:1, calling a function

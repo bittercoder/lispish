@@ -9,6 +9,9 @@ public sealed record ClosureValue(
 {
     internal override string KindName => "Function";
 
+    // A function that a macro of the language wraps the program's code in, which recur passes over.
+    internal bool IsHelper { get; init; }
+
     // Told where it is applied, once it has been deprecated.
     internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
 

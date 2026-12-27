@@ -97,9 +97,9 @@
                     (if (empty? rest-alternatives)
                         (%match-test alternative v '() pass fail)
                         (let [next (gensym "next")]
-                          `(let [~next (fn [] ~(attempt rest-alternatives))]
+                          `(let [~next (fn [] "%helper" ~(attempt rest-alternatives))]
                              ~(%match-test alternative v '() pass `(~next)))))))]
-    `(let [~done (fn [~@params] ~(k (append (map (fn [n p] (list (symbol n) p)) names params) bound)))]
+    `(let [~done (fn [~@params] "%helper" ~(k (append (map (fn [n p] (list (symbol n) p)) names params) bound)))]
        ~(attempt (rest pattern)))))
 
 ; The code of a clause, which falls to the code of the clauses after it where its pattern or its guard does not fit.
@@ -113,16 +113,16 @@
         code (fn [fail-code]
                (%match-test (first clause) v '()
                             (fn [bound]
-                              (let [result (call `((~function [~@(map first bound)] ~(second clause)) ~@(map second bound)))]
+                              (let [result (call `((~function [~@(map first bound)] "%helper" ~(second clause)) ~@(map second bound)))]
                                 (if (%match-guarded? clause)
-                                    `(if ~(call `((~function [~@(map first bound)] ~(first (nth 2 clause))) ~@(map second bound)))
+                                    `(if ~(call `((~function [~@(map first bound)] "%helper" ~(first (nth 2 clause))) ~@(map second bound)))
                                          ~result
                                          ~fail-code)
                                     result)))
                             fail-code))]
     (if flat?
         (code after)
-        `(let [~fail (~function [] ~after)] ~(code (call `(~fail)))))))
+        `(let [~fail (~function [] "%helper" ~after)] ~(code (call `(~fail)))))))
 
 (defn %match-nothing [value]
   (let [message (str "match: no clause matches " (pr-str value))]

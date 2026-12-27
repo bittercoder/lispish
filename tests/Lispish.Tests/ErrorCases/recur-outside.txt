@@ -1,0 +1,7 @@
+error: recur outside a function
+  ┌─ recur-outside.lsp:1:1
+  │
+1 │ (recur 1)
+  │ ^^^^^^^^^ this is not inside a function or a loop
+
+Write recur in the body of a loop, fn or defn, as in (loop [i 0] (when (< i 3) (recur (inc i)))).

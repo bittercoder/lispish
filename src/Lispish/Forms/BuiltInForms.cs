@@ -16,6 +16,6 @@ internal static class BuiltInForms
         new AddHandlerForm(), new RemoveHandlerForm(), new CastForm(), new AsForm(), new TypeOfForm(),
         new DefunionTypesForm(), new TryForm(), new ThrowForm(), new RaiseErrorForm(), new CheckOnErrorForm(),
         new UsingForm(), new ImportForm(), new RequireForm(), new ModuleForm(), new NeedsForm(), new IfForm(),
-        new LetForm(), new CondForm(), new AndForm(), new OrForm(), new DoForm()
+        new LetForm(), new CondForm(), new AndForm(), new OrForm(), new DoForm(), new RecurForm()
     ];
 }

@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ loop-odd.lsp:1:8
+  │
+1 │ (loop [i] i)
+  │        ^ value is missing after this
+
+loop is written:
+
+    (loop [name value...] [body...])
+
+For example: (loop [i 0] (when (< i 3) (recur (inc i))))

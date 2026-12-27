@@ -26,6 +26,7 @@ public partial class FormPositionTests
         "(and «1» «2»)",
         "(or «nil» «2»)",
         "(do «1» «2»)",
+        "(if (= x 1) (recur «2») x)",
         "(let [a «1» b a] «b»)",
         "(def y «3») y",
         "(await (A:Ready «1»))",

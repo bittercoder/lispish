@@ -1,0 +1,9 @@
+error: List where a vector goes
+  ┌─ loop-not-vector.lsp:1:7
+  │
+1 │ (loop (i 0) i)
+  │       ^^^^^ names are bound in a vector, in square brackets
+
+Write it as:
+
+    (loop [i 0] i)
