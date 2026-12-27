@@ -45,8 +45,10 @@ code --extensionDevelopmentPath="$PWD"
 ```
 
 The extension starts `lispish lsp`. If `lispish` isn't on the editor's `PATH`, the extension looks in
-`~/.dotnet/tools`. If you installed it elsewhere, give the full path in the `lispish.server.command` setting. To run the
-server from the checkout instead: It tells you to update a `lispish` older than 0.5.3.
+`~/.dotnet/tools`. If you installed it elsewhere, give the full path in the `lispish.server.command` setting. It tells
+you to update a `lispish` older than 0.5.3.
+
+To run the server from the checkout instead:
 
 ```json
 {
