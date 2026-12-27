@@ -20,9 +20,16 @@ To run the server from a [source checkout](getting-started.md#installing), use
 
 ## VS Code
 
-The extension in `editors/vscode` colors code, matches brackets, starts the server,
-[debugs](debugging.md) and [shows running flows](live-flows.md). It isn't in the Marketplace, so you build it from a
-checkout. You need Node 22 or later.
+The Lispish extension colors code, matches brackets, starts the server, [debugs](debugging.md) and
+[shows running flows](live-flows.md). Install it from the
+[Marketplace](https://marketplace.visualstudio.com/items?itemName=bittercoder.lispish), from the Extensions view or
+with the `code` command:
+
+```sh
+code --install-extension bittercoder.lispish
+```
+
+To build it from a checkout instead, you need Node 22 or later. The source is in `editors/vscode`.
 
 ```sh
 cd editors/vscode
@@ -31,7 +38,7 @@ npm run package
 ```
 
 This makes a `.vsix` file, such as `lispish-0.6.2.vsix`, numbered with the checkout's version of Lispish. Install it
-with VS Code's `code` command, or with **Extensions: Install from VSIX...** in the command palette:
+with `code`, or with **Extensions: Install from VSIX...** in the command palette:
 
 ```sh
 code --install-extension lispish-0.6.2.vsix
