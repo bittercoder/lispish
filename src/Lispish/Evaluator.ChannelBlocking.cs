@@ -24,7 +24,8 @@ public sealed partial class Evaluator
             signature: "ch value", doc: "Puts the value on the channel, blocking the thread while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. It works in any function, without await. In a go block, an async function or a process prefer >!, which waits without holding a thread.");
     }
 
-    private static SExprBase Blocked<T>(string name, string whyItWaits, Func<CancellationToken, Task<T>> start)
+    private static SExprBase Blocked<T>(string name, string whyItWaits, Func<CancellationToken, Task<T>> start,
+        string? instead = null)
     {
         // A host with one thread must never be blocked, so what cannot be done at once is withdrawn.
         using var withdraw = new CancellationTokenSource();
@@ -56,7 +57,7 @@ public sealed partial class Evaluator
                 new Blame(0, name, "", NilValue.Instance)
                 {
                     Fault = ("Cannot block here", whyItWaits),
-                    Hint = $"Use {name[..^1]} in an async function or a go block, which waits without blocking."
+                    Hint = $"Use {instead ?? name[..^1]} in an async function or a go block, which waits without blocking."
                 });
         var blame = new Blame(0, name, "", NilValue.Instance)
         {

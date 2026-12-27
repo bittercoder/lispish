@@ -119,8 +119,14 @@ public sealed partial class Evaluator
         {
             if (args.Count < 2) throw EvalException.Misused("await-for takes a number of milliseconds, then agents");
             var milliseconds = WholeNumber(args[0], "await-for");
+            var limit = TimeSpan.FromMilliseconds(Math.Clamp(milliseconds, 0, int.MaxValue));
             var done = AgentsDone("await-for", [.. args.Skip(1)], at);
-            return Boolean(done.Wait(TimeSpan.FromMilliseconds(Math.Clamp(milliseconds, 0, int.MaxValue))));
+            return Blocked("await-for", "an agent still has actions to run", async token =>
+            {
+                var first = await Task.WhenAny(done, Task.Delay(limit, token));
+                token.ThrowIfCancellationRequested();
+                return first == done;
+            }, "await");
         },
             signature: "milliseconds agent & agents", doc: "Waits, at most that long, for the actions sent to the agents so far, and says whether they all ran.");
         DefineBuiltin("%agents-done", (args, at) => new DotNetObject(AgentsDone("await", args, at)));
