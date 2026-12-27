@@ -4,4 +4,6 @@ error: Nothing to restart
 1 │ (restart-agent (agent 1) 2)
   │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this agent is running
 
+restart-agent: the agent has not failed
+
 Only an agent that has failed is restarted. Send it an action to change its value.

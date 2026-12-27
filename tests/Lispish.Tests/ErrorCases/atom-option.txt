@@ -1,13 +1,11 @@
-error: Type mismatch
+error: Unknown option
   ┌─ atom-option.lsp:1:9
   │
 1 │ (atom 1 :validatr even?)
-  │         ^^^^^^^^^ this is a Keyword
+  │         ^^^^^^^^^ atom has no :validatr option
 
-The atom function expects this argument to be of this type:
+atom: there is no option :validatr; the options are :validator :meta
 
-    :validator or :meta
+Did you mean :validator?
 
-But this argument has this value:
-
-    :validatr
+    (atom 1 :validator even?)

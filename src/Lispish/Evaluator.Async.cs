@@ -28,9 +28,9 @@ public sealed partial class Evaluator
         error => Console.Error.WriteLine($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
 
     // It is a built-in as far as the rest of the evaluator is concerned: calling it starts the closure.
-    internal BuiltinFunction AsyncFunction(ClosureValue written, bool awaitsResult = false)
+    internal BuiltinFunction AsyncFunction(ClosureValue written, bool awaitsResult = false, bool rewritten = false)
     {
-        var closure = AwaitingRecur(written);
+        var closure = rewritten ? written : AwaitingRecur(written);
         return new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at, null, awaitsResult))
         {
             Async = closure,

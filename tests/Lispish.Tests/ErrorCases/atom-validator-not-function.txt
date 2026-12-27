@@ -4,4 +4,6 @@ error: Not a validator
 1 │ (atom 1 :validator 5)
   │ ^^^^^^^^^^^^^^^^^^^^^ a validator is a function of the new value
 
+atom: a validator is a function, got 5
+
 Give a function such as even?, or nil for none.

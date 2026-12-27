@@ -20,7 +20,7 @@ internal sealed class ImportForm() : BuiltInForm("import")
         if (list.Count == 2 && list[1] is Symbol { Package: null } space)
         {
             var full = context.ExpandAliases(space);
-            if (!full.Contains('<') && DotNet.Children(space.Name).Count > 0)
+            if (!TypeAliases.IsType(full))
             {
                 context.ImportNamespace(space.Name);
                 return Step.Value(space);
@@ -49,10 +49,11 @@ internal sealed class ImportForm() : BuiltInForm("import")
             return new Symbol(name) { Position = written.Position };
         }
 
-        var closed = full.Contains('<') && DotNet.TryFindType(full, out _);
+        var generic = full.Contains('<');
+        var closed = generic && DotNet.TryFindType(full, out _);
         var message = closed
             ? $"import takes a generic type without its type arguments; to name {written.Name} use :as"
-            : full.Contains('<') ? $"Unknown .NET type: {written.Name}" : $"Unknown .NET namespace or type: {written.Name}";
+            : generic ? $"Unknown .NET type: {written.Name}" : $"Unknown .NET namespace or type: {written.Name}";
         var short_ = TypeAliases.ShortName(full);
         throw new EvalException(message, written.Position)
         {

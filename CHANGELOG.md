@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.4
+
+This release closes gaps for people who know Clojure.
+
+- **Destructuring.** `let`, the parameters of `defn`, `fn` and their async forms, `for`, `doseq` and `loop` take vector
+  and map patterns, with `&`, `:as`, `:keys`, `:strs` and `:or`. See
+  [Destructuring](https://bittercoder.github.io/lispish/destructuring.html).
+- **Loops.** `loop`, `recur` and `for` are new. `doseq` takes several bindings, and `:when`, `:let` and `:while`.
+- **Collections.** `conj` adds to vectors, lists, maps, sets and `nil`. `assoc` replaces an item of a vector. `get`
+  reads vectors and strings by index. `nth` takes the collection first, as `(nth xs 1)`, and still accepts the index
+  first. `remove`, `mapcat`, `vec`, `take-while`, `distinct` and `sort-by` are new.
+- `pr-str` takes any number of values.
+- **Import.** `(import System.Collections.Generic.List<>)` lets you write `(new List<int>)`.
+- **State.** Atoms take watches and validators. Agents are new, with `agent`, `send`, `send-off`, `await`, `await-for`
+  and error handling. See [Atoms and agents](https://bittercoder.github.io/lispish/atoms.html).
+
+### Changed
+
+`set` now takes one collection, as in Clojure: `(set [1 2])` is `#{1 2}`. It used to take the items. Where you wrote
+`(set 1 2)`, write `#{1 2}` or `(set [1 2])`.
+
 ## 0.6.3
 
 - `lispish` and `lispish-web` now install with the .NET 10 SDK as well as the .NET 11 SDK. Each installs a build for its

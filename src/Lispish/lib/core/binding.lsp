@@ -104,7 +104,7 @@
   (awaits? `(let ~(apply vector (apply concat (map (fn [level] (list (first level) nil)) levels)))
               ~@body
               ~@(map second (rest levels))
-              ~@(apply concat (map (fn [level] (map (fn [modifier] (second modifier)) (nth level 2))) levels)))))
+              ~@(apply concat (map (fn [level] (map second (nth level 2))) levels)))))
 
 ; Each level is a loop whose next turn is a call in tail position. A level that is over gives true, so that a :while
 ; ends its own level only. The body is evaluated as it is in a do, not in the test of an if, to keep the stack shallow.

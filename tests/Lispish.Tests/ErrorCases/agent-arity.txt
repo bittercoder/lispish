@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ agent-arity.lsp:1:1
+  │
+1 │ (agent)
+  │ ^^^^^^^ agent needs a value
+
+agent is written:
+
+    (agent value &key validator error-handler error-mode meta)

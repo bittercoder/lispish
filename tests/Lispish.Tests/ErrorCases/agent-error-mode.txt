@@ -4,4 +4,6 @@ error: Not an error mode
 1 │ (set-error-mode! (agent 1) :ignore)
   │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this mode is unknown
 
+set-error-mode!: the error mode is :fail or :continue, got :ignore
+
 Write :fail or :continue.

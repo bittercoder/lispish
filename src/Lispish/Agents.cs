@@ -57,13 +57,14 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("agent", (args, at) =>
         {
-            var options = Options("agent", args, "validator", "error-handler", "error-mode", "meta");
+            if (args.Count == 0) throw EvalException.Misused("agent takes a value, then options");
+            var options = Options("agent", new List([.. args.Skip(1)]), 1, "validator", "error-handler", "error-mode", "meta");
             var agent = new AgentCell(args[0]);
             if (options.TryGetValue("validator", out var validator))
-                SetValidator("agent", agent.Watching, agent.Value, validator, at);
+                SetValidator("agent", agent.Watching, agent.Value, validator.Value, at);
             if (options.TryGetValue("error-handler", out var handler))
-                (agent.ErrorHandler, agent.ContinuesAfterError) = (Handler("agent", handler, 2), true);
-            if (options.TryGetValue("error-mode", out var mode)) agent.ContinuesAfterError = Continues("agent", mode);
+                (agent.ErrorHandler, agent.ContinuesAfterError) = (Function(handler.Value, "agent", handler.Argument), true);
+            if (options.TryGetValue("error-mode", out var mode)) agent.ContinuesAfterError = Continues("agent", mode.Value);
             return agent;
         },
             signature: "value &key validator error-handler error-mode meta", doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @.");
@@ -82,7 +83,7 @@ public sealed partial class Evaluator
             if (args.Count != 2) throw EvalException.Misused("restart-agent takes an agent and the value to go on from");
             var agent = AgentOf("restart-agent", args[0]);
             if (agent.Error is null)
-                throw Told("restart-agent: the agent has not failed", at, "Nothing to restart",
+                throw Wrong("restart-agent: the agent has not failed", at, "Nothing to restart",
                     "this agent is running", "Only an agent that has failed is restarted. Send it an action to change its value.");
             Validate("restart-agent", agent.Watching, args[1], at);
             agent.Value = args[1];
@@ -101,7 +102,7 @@ public sealed partial class Evaluator
         DefineBuiltin("set-error-handler!", args =>
         {
             if (args.Count != 2) throw EvalException.Misused("set-error-handler! takes an agent and a function");
-            AgentOf("set-error-handler!", args[0]).ErrorHandler = Handler("set-error-handler!", args[1], 1);
+            AgentOf("set-error-handler!", args[0]).ErrorHandler = Function(args[1], "set-error-handler!", 1);
             return NilValue.Instance;
         },
             signature: "agent f", doc: "Calls (f agent exception) when an action of the agent fails.");
@@ -123,9 +124,15 @@ public sealed partial class Evaluator
             var done = AgentsDone("await-for", [.. args.Skip(1)], at);
             return Blocked("await-for", "an agent still has actions to run", async token =>
             {
-                var first = await Task.WhenAny(done, Task.Delay(limit, token));
-                token.ThrowIfCancellationRequested();
-                return first == done;
+                try
+                {
+                    await done.WaitAsync(limit, token);
+                    return true;
+                }
+                catch (TimeoutException)
+                {
+                    return false;
+                }
             }, "await");
         },
             signature: "milliseconds agent & agents", doc: "Waits, at most that long, for the actions sent to the agents so far, and says whether they all ran.");
@@ -136,24 +143,17 @@ public sealed partial class Evaluator
         ?? throw EvalException.Blaming($"{name}: expected an agent, got {value.ToSyntax()}",
             new Blame(0, name, "an agent", value));
 
-    private static SExprBase Handler(string name, SExprBase handler, int argument) => IsCallable(handler)
-        ? handler
-        : throw EvalException.Blaming($"{name}: expected a function, got {handler.ToSyntax()}",
-            new Blame(argument, name, "Function", handler));
-
     private static bool Continues(string name, SExprBase mode) => mode switch
     {
         KeywordValue { Name: "continue" } => true,
         KeywordValue { Name: "fail" } => false,
-        _ => throw Told($"{name}: the error mode is :fail or :continue, got {mode.ToSyntax()}", default,
+        _ => throw Wrong($"{name}: the error mode is :fail or :continue, got {mode.ToSyntax()}", default,
             "Not an error mode", "this mode is unknown", "Write :fail or :continue.")
     };
 
     private SExprBase SendToAgent(AgentCell agent, IReadOnlyList<SExprBase> args, string name, SourcePosition at)
     {
-        if (!IsCallable(args[1]))
-            throw EvalException.Blaming($"{name}: expected a function, got {args[1].ToSyntax()}",
-                new Blame(1, name, "Function", args[1]));
+        Function(args[1], name, 1);
         if (agent.Error is { } error) throw HasFailed(name, error, at);
 
         var action = new AgentAction(args[1], [.. args.Skip(2)], at, null);
@@ -177,7 +177,7 @@ public sealed partial class Evaluator
     private Task AgentsDone(string name, IReadOnlyList<SExprBase> agents, SourcePosition at)
     {
         if (HeldSends.Value is not null)
-            throw Told($"{name}: an action cannot wait for agents", at, "An action that waits",
+            throw Wrong($"{name}: an action cannot wait for agents", at, "An action that waits",
                 "this would wait for the action it is in", "Wait outside the action, after sending it.");
 
         var marks = new System.Collections.Generic.List<Task>();
@@ -232,8 +232,8 @@ public sealed partial class Evaluator
 
                 if (action.Done is { } done) done.TrySetResult();
                 else if (action.Context is { } context)
-                    ExecutionContext.Run(context, _ => ActOutsideProcess(agent, action), null);
-                else ActOutsideProcess(agent, action);
+                    ExecutionContext.Run(context, _ => Act(agent, action), null);
+                else Act(agent, action);
             }
         }
         finally
@@ -243,15 +243,10 @@ public sealed partial class Evaluator
         }
     }
 
-    // The action is not part of the process that sent it.
-    private void ActOutsideProcess(AgentCell agent, AgentAction action)
-    {
-        ProcessSystem.Leave();
-        Act(agent, action);
-    }
-
     private void Act(AgentCell agent, AgentAction action)
     {
+        // The action is not part of the process that sent it.
+        ProcessSystem.Leave();
         var sends = new System.Collections.Generic.List<(AgentCell, AgentAction)>();
         HeldSends.Value = sends;
         try
@@ -267,7 +262,6 @@ public sealed partial class Evaluator
             Validate("send", agent.Watching, value, action.At);
             agent.Value = value;
             Notify(agent, agent.Watching, old, value, action.At);
-            HeldSends.Value = null;
             foreach (var (to, sent) in sends) Enqueue(to, sent);
         }
         catch (Exception error)

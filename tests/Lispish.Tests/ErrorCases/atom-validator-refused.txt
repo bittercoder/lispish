@@ -4,4 +4,6 @@ error: The validator refused a value
 2 │ (reset! a 3)
   │ ^^^^^^^^^^^^ this would have held a value that is not allowed
 
+reset!: the validator refused 3
+
 The value was left as it was. Give a value that the validator accepts.

@@ -40,6 +40,7 @@ public sealed partial class Evaluator
         DefineSequenceProtocol();
 
         DefineBuiltin("%seqable?", args => Boolean(IsSeqable(args[0])));
+        DefineBuiltin("%string?", args => Boolean(args[0] is StringValue));
         DefineSequenceFunction("take", WholeNumber, Take, "n coll", "Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.");
         DefineSequenceFunction("drop", WholeNumber, Drop, "n coll", "Gives a lazy sequence of coll without its first n items.");
         DefineMap();
@@ -233,10 +234,12 @@ public sealed partial class Evaluator
         return IsUserRestMethod(generic, method) ? CheckRest(result, method.Position) : result;
     }
 
-    private static SExprBase Function(SExprBase value, string name) => IsCallable(value)
+    private static SExprBase Function(SExprBase value, string name) => Function(value, name, 0);
+
+    private static SExprBase Function(SExprBase value, string name, int argument) => IsCallable(value)
         ? value
         : throw EvalException.Blaming($"{name}: expected a function, got {value.ToSyntax()}",
-            new Blame(0, name, "Function", value));
+            new Blame(argument, name, "Function", value));
 
     // Counts beyond long's range are as good as endless.
     private static long WholeNumber(SExprBase value, string name) => value switch

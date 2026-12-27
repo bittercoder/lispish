@@ -8,7 +8,7 @@
   (concat (apply concat (map (fn [clause]
                                (concat (list (first clause))
                                        (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 clause))))
-                                       (list `(fn-async [] ~(second clause)))))
+                                       (list `(fn-async [] "%helper" ~(second clause)))))
                              parsed))
           (if (some %match-else? parsed) '() (list :else false))))
 

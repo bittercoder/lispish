@@ -66,7 +66,7 @@ internal sealed class AwaitForm() : WaitingForm("await")
         var operand = evaluator.ExpandWholeForAsync(written, env);
         if (operand is List { IsEmpty: false, First: Symbol { Package: null, Name: "recur" } } again)
         {
-            var target = evaluator.AsyncFunction(Evaluator.RecurTarget(env, again));
+            var target = evaluator.AsyncFunction(Evaluator.RecurTarget(env, again), rewritten: true);
             if (!tail)
             {
                 progress.State = null;

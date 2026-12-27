@@ -76,9 +76,10 @@ public sealed partial class Evaluator
             signature: "x", doc: "True if x can be shared between processes, because nothing in it can be changed.");
         DefineBuiltin("atom", (args, at) =>
         {
-            var options = Options("atom", args, "validator", "meta");
+            if (args.Count == 0) throw EvalException.Misused("atom takes a value, then options");
+            var options = Options("atom", new List([.. args.Skip(1)]), 1, "validator", "meta");
             var cell = new AtomCell(args[0]);
-            if (options.TryGetValue("validator", out var validator)) SetValidator("atom", cell.Watching, cell.Value, validator, at);
+            if (options.TryGetValue("validator", out var validator)) SetValidator("atom", cell.Watching, cell.Value, validator.Value, at);
             return cell;
         },
             signature: "value &key validator meta", doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable. A validator is asked before each change.");
@@ -141,9 +142,7 @@ public sealed partial class Evaluator
         {
             if (args.Count != 3) throw EvalException.Misused("add-watch takes an atom or agent, a key and a function");
             var watching = WatchingOf("add-watch", args[0]);
-            if (!IsCallable(args[2]))
-                throw EvalException.Blaming($"add-watch: expected a function, got {args[2].ToSyntax()}",
-                    new Blame(2, "add-watch", "Function", args[2]));
+            Function(args[2], "add-watch", 2);
             watching.Add(args[1], args[2]);
             return args[0];
         },
@@ -190,7 +189,7 @@ public sealed partial class Evaluator
         }
 
         if (!IsCallable(validator))
-            throw Told($"{name}: a validator is a function, got {validator.ToSyntax()}", at,
+            throw Wrong($"{name}: a validator is a function, got {validator.ToSyntax()}", at,
                 "Not a validator", "a validator is a function of the new value", "Give a function such as even?, or nil for none.");
         if (!IsTruthy(Invoke(validator, [current], at))) throw Refused(name, current, at);
         watching.Validator = validator;
@@ -202,36 +201,12 @@ public sealed partial class Evaluator
     }
 
     private static EvalException Refused(string name, SExprBase value, SourcePosition at) =>
-        Told($"{name}: the validator refused {value.ToSyntax()}", at, "The validator refused a value",
+        Wrong($"{name}: the validator refused {value.ToSyntax()}", at, "The validator refused a value",
             "this would have held a value that is not allowed", "The value was left as it was. Give a value that the validator accepts.");
-
-    private static EvalException Told(string message, SourcePosition at, string title, string label, string hint) =>
-        new(message, at)
-        {
-            Explain = _ => new Diagnostic(title) { Primary = new Label(default, label), Hint = hint }
-        };
 
     private void Notify(SExprBase reference, Watching watching, SExprBase old, SExprBase value, SourcePosition at)
     {
         foreach (var (key, function) in watching.Watches) Invoke(function, [key, reference, old, value], at);
-    }
-
-    // The keyword options that follow a function's first argument.
-    private static Dictionary<string, SExprBase> Options(string name, IReadOnlyList<SExprBase> args, params string[] known)
-    {
-        if (args.Count % 2 == 0)
-            throw EvalException.Misused($"{name} takes a value, then options as keywords and values");
-        var options = new Dictionary<string, SExprBase>();
-        for (var i = 1; i < args.Count; i += 2)
-        {
-            if (args[i] is not KeywordValue keyword || !known.Contains(keyword.Name))
-                throw EvalException.Blaming(
-                    $"{name}: unknown option {args[i].ToSyntax()}; it takes {string.Join(", ", known.Select(k => ":" + k))}",
-                    new Blame(i, name, string.Join(" or ", known.Select(k => ":" + k)), args[i]));
-            options[keyword.Name] = args[i + 1];
-        }
-
-        return options;
     }
 
     private static AtomCell Cell(string name, SExprBase value, int argument) => value is AtomCell cell

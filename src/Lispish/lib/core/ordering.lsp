@@ -49,7 +49,7 @@
   "The items of coll in order of what key gives for each. (sort-by key before? coll) orders the keys with before?."
   [key x & more]
   (unless (or (empty? more) (empty? (rest more))) (%too-many "sort-by" "(sort-by key items) or (sort-by key before? items)"))
-  (check-arg key (%callable? key) "a function")
+  (check-arg key (%function? key) "a function")
   (let [before? (if (empty? more) ordered? x)
         items (if (empty? more) x (first more))]
     (if (empty? more)

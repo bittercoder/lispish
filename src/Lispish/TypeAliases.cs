@@ -73,7 +73,7 @@ internal static class TypeAliases
     private static int Offset(string full) => full.Split('<')[0].LastIndexOfAny(['.', '+']) + 1;
 
     // A name that is a namespace and a type is taken as the namespace.
-    private static bool IsType(string name) => name.Contains('<') || DotNet.Children(name).Count == 0;
+    internal static bool IsType(string name) => name.Contains('<') || DotNet.Children(name).Count == 0;
 
     /// <summary>
     /// The .NET type that a name in a list of a namespace's types stands for, open if it is generic; null if there is none.

@@ -180,8 +180,6 @@
 
 (defn %indexable? [x] (or (%seqable? x) (%string? x)))
 
-(defn %string? [x] (instance? (typeof System.String) x))
-
 (defn %nth [coll index not-found]
   (cond (neg? index) not-found
         (or (vector? coll) (%string? coll)) (%at coll index not-found)
@@ -194,19 +192,17 @@
       (if (vector? coll) (coll index) (.Chars coll index))
       not-found))
 
-(defn %callable? [x] (or (%function? x) (%lookup? x)))
-
 (defn remove
   "A lazy sequence of the items of coll for which pred is not true."
   [pred coll]
-  (check-arg pred (%callable? pred) "a function")
+  (check-arg pred (%function? pred) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (filter (fn [x] (not (pred x))) coll))
 
 (defn mapcat
   "The items of the collections that f gives for the items of coll, one after another. With more colls, f is given one item from each."
   [f coll & colls]
-  (check-arg f (%callable? f) "a function")
+  (check-arg f (%function? f) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (%check-each colls c (%seqable? c) "a collection" :hint (%collection-hint c))
   (%for-each (fn [items] (%mapcat-part f (apply f items)))
@@ -247,7 +243,7 @@
 (defn take-while
   "A lazy sequence of the items of coll up to the first for which pred is not true."
   [pred coll]
-  (check-arg pred (%callable? pred) "a function")
+  (check-arg pred (%function? pred) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (%take-while pred (cached-seq coll)))
 
@@ -273,21 +269,18 @@
 
 ; What the patterns of let and of parameters are written out as.
 (defn %pattern-sequence [value]
-  (if (or (%seqable? value) (%string? value))
+  (if (%indexable? value)
       (if (or (vector? value) (%string? value)) value (cached-seq value))
       (raise-error (str "cannot take apart " (pr-str value) " as a sequence")
                    :title "Value that does not fit the pattern" :label "this pattern takes a sequence apart"
                    :hint "A vector pattern takes a list, a vector, another sequence, a string or nil.")))
 
 (defn %pattern-map [value]
-  (if (or (equals value nil) (hash-map? value) (%lookup-source? value))
+  (if (or (equals value nil) (hash-map? value) (%dictionary? value))
       value
       (raise-error (str "cannot take apart " (pr-str value) " as a map")
                    :title "Value that does not fit the pattern" :label "this pattern takes a map apart"
                    :hint "A map pattern takes a map, a .NET dictionary or nil.")))
-
-(defn %lookup-source? [value]
-  (and (as System.Collections.IEnumerable value) (.GetMethod (.GetType value) "ContainsKey")))
 
 (defn %pattern-item [value index] (%nth value index nil))
 
@@ -300,6 +293,4 @@
   (if (equals pairs nil) {} (apply hash-map pairs)))
 
 (defn %pattern-get [value key fallback]
-  (cond (equals value nil) fallback
-        (hash-map? value) (%map-get value key fallback)
-        :else (if (.ContainsKey value key) (.Item value key) fallback)))
+  (if (equals value nil) fallback (get value key fallback)))

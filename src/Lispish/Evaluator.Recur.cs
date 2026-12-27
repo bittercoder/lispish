@@ -41,8 +41,8 @@ public sealed partial class Evaluator
         switch (code)
         {
             case List { IsEmpty: false, First: Symbol { Package: null, Name: var head } } list:
-                if (head is "quote" or "quasiquote" or "fn" or "fn-async" or "defn" or "defn-async" or "=>" or "loop"
-                    or "define" or "defmacro")
+                if (head is "quote" or "quasiquote" or "fn" or "fn-async" or "lambda" or "async-lambda" or "defn"
+                    or "defn-async" or "=>" or "loop" or "define" or "define-async" or "defmacro")
                     return code;
                 if (head == "await" && list is { Count: 2 } && list[1] is List { IsEmpty: false, First: Symbol { Name: "recur" } } awaited)
                 {

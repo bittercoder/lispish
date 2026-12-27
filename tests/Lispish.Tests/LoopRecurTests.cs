@@ -37,4 +37,22 @@ public class LoopRecurTests
     [InlineData("(loop [i 0] (recur 1 2))", "argument")]
     public void Mistakes_are_reported(string source, string expected) =>
         Assert.Contains(expected, Assert.Throws<EvalException>(() => Eval(source)).Message);
+
+    [Fact]
+    public void Recur_in_a_receive_clause_goes_round_the_loop_around_it()
+    {
+        using var evaluator = new Evaluator();
+        var result = evaluator.EvalAll(
+            """
+            (def p (spawn (fn-async []
+              (loop [total 0]
+                (receive :stop total
+                         n (recur (+ total n)))))))
+            (doseq [i (range 20000)] (send p 1))
+            (send p :stop)
+            (await (wait-exit p))
+            """);
+
+        Assert.Equal(":normal", result.ToSyntax());
+    }
 }
