@@ -31,7 +31,7 @@ runs:
       run: dotnet test -c "$CONFIGURATION" ${VERSION:+"-p:LispishVersion=$VERSION"}
     - shell: bash
       if: inputs.configuration == 'Debug'
-      run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs" "tests/Versioning/*.test.mjs"
+      run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs" "tests/Versioning/*.test.mjs" "editors/vscode/test/*.test.mjs"
     - shell: bash
       if: inputs.configuration == 'Debug'
       run: dotnet publish src/Lispish.Wasm -c Release
