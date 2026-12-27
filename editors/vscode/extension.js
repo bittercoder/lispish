@@ -6,6 +6,7 @@ const debugFlows = require("./debugFlows");
 const { createHub } = require("./flowHub");
 const { debugSource, httpSource } = require("./flowSources");
 const flowInlays = require("./flowInlays");
+const { resolveCommand, notFoundMessage } = require("./toolCommand");
 const { pathToFileURL } = require("url");
 
 let client;
@@ -15,9 +16,15 @@ const flowEvents = debugFlows.createFlowEvents();
 const lispishSessions = new Set(); // the Lispish debug sessions that are running
 let liveFlows; // the live panel's controller, once activated
 
-function start() {
+async function start() {
+  client = undefined;
   const config = vscode.workspace.getConfiguration("lispish.server");
-  const server = { command: config.get("command"), args: config.get("args") };
+  const command = resolveCommand(config.get("command"));
+  if (command === null) {
+    vscode.window.showErrorMessage(notFoundMessage("lispish.server.command"));
+    return;
+  }
+  const server = { command, args: config.get("args") };
   client = new LanguageClient(
     "lispish",
     "Lispish",
@@ -33,7 +40,15 @@ function start() {
       synchronize: { configurationSection: "lispish" },
     }
   );
-  return client.start();
+  try {
+    await client.start();
+  } catch (error) {
+    // A client that did not start cannot be stopped, so restarting makes a new one.
+    client = undefined;
+    vscode.window.showErrorMessage(
+      `The Lispish language server did not start: ${error.message ?? error}. Check lispish.server.command, or update the tool with "dotnet tool update --global lispish".`
+    );
+  }
 }
 
 async function activate(context) {
@@ -164,13 +179,15 @@ async function onFlowMessage(state, message) {
   }
 }
 
-// The debug adapter, lispish-dap, is run as a program that VS Code speaks to over standard input and output.
+// The debug adapter, lispish dap, is run as a program that VS Code speaks to over standard input and output.
 function registerDebugging(context) {
   context.subscriptions.push(
     vscode.debug.registerDebugAdapterDescriptorFactory("lispish", {
       createDebugAdapterDescriptor() {
         const config = vscode.workspace.getConfiguration("lispish.debug");
-        return new vscode.DebugAdapterExecutable(config.get("command"), config.get("args"));
+        const command = resolveCommand(config.get("command"));
+        if (command === null) throw new Error(notFoundMessage("lispish.debug.command"));
+        return new vscode.DebugAdapterExecutable(command, config.get("args"));
       },
     }),
     // The flowState events of a running flow are passed on to flowEvents.
