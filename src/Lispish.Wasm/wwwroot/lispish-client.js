@@ -183,6 +183,19 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         /** Runs an example on its own. */
         run: (source, onOutput, steps = 0) => execute('RunAsync', [source, steps], onOutput),
         replRun: (source, onOutput) => execute('ReplRunAsync', [source], onOutput),
+        /**
+         * Runs a program on its own and records it, step by step. Gives a run as run does, whose done resolves to
+         * {steps, output, flow, truncated}.
+         */
+        record(source, watches = []) {
+            const run = execute('RecordAsync', [source, JSON.stringify(watches)], () => { });
+            const done = run.done.then(recording => {
+                const parsed = JSON.parse(recording);
+                for (const shown of parsed.output) shown.spans = shown.spans ? JSON.parse(shown.spans) : undefined;
+                return parsed;
+            });
+            return { done, stop: run.stop, dispose: run.dispose };
+        },
         replReset: () => call('ReplReset'),
         replModuleName: () => call('ReplModuleName'),
         /** isIncomplete for the REPL's next input, which is read as what it has run left it. */

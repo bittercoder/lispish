@@ -5,11 +5,12 @@
   "scripts": {
     "build": "dotnet build Lispish.slnx",
     "clean": "dotnet clean Lispish.slnx && dotnet clean Lispish.slnx -c Release && node -e \"fs.rmSync('artifacts', { recursive: true, force: true })\"",
-    "test": "pnpm run test:dotnet && pnpm run test:js && pnpm run test:wasm",
+    "test": "pnpm run test:dotnet && pnpm run test:js && pnpm run test:wasm && pnpm run test:browser",
     "test:dotnet": "dotnet test",
     "test:js": "node --test \"tests/Lispish.Wasm.Smoke/*.test.mjs\" \"tests/Versioning/*.test.mjs\" \"editors/vscode/test/*.test.mjs\"",
     "test:panel-dom": "node editors/vscode/scripts/panel-dom-check.mjs",
     "test:wasm": "dotnet publish src/Lispish.Wasm -c Release && node tests/Lispish.Wasm.Smoke/smoke.mjs",
+    "test:browser": "pnpm run site:build && npm ci --prefix tests/Lispish.Browser && node --test \"tests/Lispish.Browser/*.test.mjs\"",
     "bench": "dotnet run -c Release --project benchmarks/Lispish.Benchmarks -- --filter \"*\"",
     "repl": "dotnet run --project src/Lispish",
     "repl:web": "pnpm run site:build && node scripts/serve.mjs --open repl.html",

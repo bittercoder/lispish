@@ -53,8 +53,8 @@ public sealed record Page(
 
     public IReadOnlyList<SearchEntry> Entries { get; init; } = [];
 
-    /// <summary>Whether the page has a place for the REPL, written in it as a div of class lispish-repl.</summary>
-    public bool HasRepl => Body.Contains("<div class=\"lispish-repl\"");
+    /// <summary>Whether the page has a place for the Playground, written in it as a div of class lispish-playground.</summary>
+    public bool HasPlayground => Body.Contains("<div class=\"lispish-playground\"");
 
     /// <summary>Whether the page is the documentation's home, which has a card for each section.</summary>
     public bool HasCards => Body.Contains("<div class=\"cards\"");

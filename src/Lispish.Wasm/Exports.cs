@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Lispish.Playground;
 
 [assembly: SupportedOSPlatform("browser")]
@@ -57,6 +58,28 @@ public static partial class Exports
         _replOutput = output;
         return Repl.RunAsync(source);
     }
+
+    /// <summary>
+    /// Runs a program on its own and gives all of the run as JSON, for the page to step through: {steps, output, flow,
+    /// truncated}. The watches are a JSON array of expressions. Each output is {kind, text, spans}, as a run gives them.
+    /// </summary>
+    [JSExport]
+    public static async Task<string> RecordAsync(string source, string watches)
+    {
+        var recording = await PlaygroundSession.RecordAsync(source, JsonSerializer.Deserialize<string[]>(watches) ?? []);
+        return JsonSerializer.Serialize(
+            new
+            {
+                recording.Steps,
+                output = recording.Output.Select(o => new { kind = Kind(o), text = o.Text, spans = Extra(o) }),
+                recording.Flow,
+                recording.Truncated
+            },
+            Recorded);
+    }
+
+    private static readonly JsonSerializerOptions Recorded =
+        new(JsonSerializerOptions.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 
     [JSExport]
     public static void ReplReset() => Repl.Reset();
@@ -123,11 +146,15 @@ public static partial class Exports
         JsonSerializer.Serialize(Highlighting.Spans(source), JsonSerializerOptions.Web);
 
     private static void Send(Action<string, string, string>? output, PlaygroundOutput shown) =>
-        output?.Invoke(shown.Kind.ToString().ToLowerInvariant(), shown.Text,
-            shown.Kind == OutputKind.Rich
-                ? JsonSerializer.Serialize(
-                    new { mediaType = shown.MediaType, updateId = shown.UpdateId, bundle = shown.Bundle }, JsonSerializerOptions.Web)
-                : shown.Fixes.Count > 0
-                    ? JsonSerializer.Serialize(new { spans = shown.Spans, fixes = shown.Fixes }, JsonSerializerOptions.Web)
-                    : shown.Spans.Count == 0 ? "" : JsonSerializer.Serialize(shown.Spans, JsonSerializerOptions.Web));
+        output?.Invoke(Kind(shown), shown.Text, Extra(shown));
+
+    private static string Kind(PlaygroundOutput shown) => shown.Kind.ToString().ToLowerInvariant();
+
+    private static string Extra(PlaygroundOutput shown) =>
+        shown.Kind == OutputKind.Rich
+            ? JsonSerializer.Serialize(
+                new { mediaType = shown.MediaType, updateId = shown.UpdateId, bundle = shown.Bundle }, JsonSerializerOptions.Web)
+            : shown.Fixes.Count > 0
+                ? JsonSerializer.Serialize(new { spans = shown.Spans, fixes = shown.Fixes }, JsonSerializerOptions.Web)
+                : shown.Spans.Count == 0 ? "" : JsonSerializer.Serialize(shown.Spans, JsonSerializerOptions.Web);
 }

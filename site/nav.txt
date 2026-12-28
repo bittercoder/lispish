@@ -181,6 +181,7 @@ upgrading.md
 [Editors and formatting]
 formatter.md
 parinfer.md
+repl-editing.md
 editor-setup.md
 editor-features.md
 editor-warnings.md
@@ -192,6 +193,7 @@ debugging-library.md
 debugging-flows.md
 live-flows.md
 [In the browser]
+playground.md
 browser.md
 
 {from: Coming from…}

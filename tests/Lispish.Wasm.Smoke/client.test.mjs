@@ -246,6 +246,15 @@ test('format asks the runtime to lay code out to a width', async () => {
     assert.equal(await formatted, '(a)');
 });
 
+test('record gives the run as it is, with the colours of its errors read', async () => {
+    const lispish = runtime();
+    const run = lispish.record('(a)', ['x']);
+    const { id, method, args } = worker().sent[0];
+    assert.deepEqual([method, args], ['RecordAsync', ['(a)', '["x"]']]);
+    worker().say({ type: 'done', id, result: JSON.stringify({ steps: [], output: [{ kind: 'error', text: 'no', spans: '[]' }] }) });
+    assert.deepEqual((await run.done).output, [{ kind: 'error', text: 'no', spans: [] }]);
+});
+
 test('the colouring of an error goes with its text', () => {
     const shown = [];
     const output = limitOutput((...sent) => shown.push(sent));

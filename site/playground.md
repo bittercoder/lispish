@@ -1,0 +1,36 @@
+# The Playground
+
+The [Playground](repl.md) is a page that runs Lispish in your browser, where you can step through a program and see what
+it does. Pick one of the examples or write your own, then press **▶ Run**.
+
+The page has two modes. **Playground** runs the whole program each time, starting fresh. **REPL** reads one form at a
+time and keeps what you've defined, like [the REPL in a terminal](getting-started.md#chat-with-the-repl). The **?** button
+lists the keys of the mode you're in.
+
+## Stepping through a program
+
+Click a line number to set a breakpoint, then press **Debug step by step**. The program runs to the end while the page
+records each step. You then move through the recording, forwards or backwards, with the buttons or the slider.
+
+Each step shows:
+
+- the line that's next, and the variables there
+- the *call stack*: the calls that are waiting for a result
+- what a function that calls itself has still to work out, such as `(* 5 (* 4 (factorial 3)))`
+- the value of each watch
+
+To watch an expression, type it in the **Watch** box and press **Enter**. The program is recorded again with it.
+
+A breakpoint doesn't pause the program. **To next breakpoint** moves to the next step on that line.
+
+## Flows
+
+When a program runs a [flow](flows.md), the debugger lists its nodes. Each step where an item enters a node shows the
+item and the node's count. Click a node to set a breakpoint on it.
+
+## Limits
+
+- The first 2,000 steps are recorded. The output is complete even when the recording isn't.
+- A recorded run is stopped after 300,000 evaluation steps.
+- An async function has no step for its return.
+- [Breakpoints in your editor](debugging.md) pause a running program, which the Playground can't do.

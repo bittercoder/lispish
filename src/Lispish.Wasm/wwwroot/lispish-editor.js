@@ -4,25 +4,6 @@ import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
 import { applyCompletion, changeBetween, kindMark, signatureParts, stepSelection } from './repl-logic.js';
 
-const parinferKey = 'lispish-parinfer';
-
-/** Whether closing brackets are worked out from the indentation (Parinfer's Smart Mode, run by the runtime). On unless it was turned off. */
-export function parinferOn() {
-    try {
-        return localStorage.getItem(parinferKey) !== 'off';
-    } catch {
-        return true; // storage is not available: the default
-    }
-}
-
-export function setParinfer(on) {
-    try {
-        localStorage.setItem(parinferKey, on ? 'on' : 'off');
-    } catch {
-        // not remembered
-    }
-}
-
 export function create(tag, attributes = {}, ...children) {
     const element = document.createElement(tag);
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
@@ -120,9 +101,6 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         asking = false;
     }
 
-    // Narrow enough for the code to be seen without scrolling sideways.
-    const width = 60;
-
     function set(value) {
         input.value = value;
         seen = { value, cursor: input.selectionStart };
@@ -135,20 +113,6 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         seen = { value, cursor: 0 };
         spans = coloured;
         paint();
-    }
-
-    // Says whether the code could be formatted. What is typed while the runtime is asked is left as it is.
-    async function format() {
-        const source = input.value;
-        if (!source.trim()) return true;
-        let formatted;
-        try {
-            formatted = await runtime.format(source, width);
-        } catch {
-            return false; // the runtime says for itself why it failed or was stopped
-        }
-        if (input.value === source && formatted !== null && formatted !== source) set(formatted);
-        return formatted !== null;
     }
 
     let signing = 0; // goes up with each request, so that an answer that is no longer wanted is dropped
@@ -347,12 +311,12 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         }
     }
 
-    // A new line, indented as the body of the form that the cursor is in, when Parinfer is on. The line is started at once,
+    // A new line, indented as the body of the form that the cursor is in. The line is started at once,
     // so that a key is never lost to the runtime being asked, and the indentation is added if nothing has been typed since.
     async function newLine() {
         const { selectionStart, selectionEnd } = input;
         edit(selectionStart, selectionEnd, '\n');
-        if (!parinferOn() || !warm) return;
+        if (!warm) return;
         const { value, selectionStart: at } = input;
         let indent = '';
         try {
@@ -377,7 +341,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         const { value, selectionStart, selectionEnd } = input;
         const before = seen;
         seen = { value, cursor: selectionStart };
-        if (editing || event.isComposing || !parinferOn() || !warm || event.inputType?.startsWith('history')
+        if (editing || event.isComposing || !warm || event.inputType?.startsWith('history')
             || selectionStart !== selectionEnd) return;
         let result;
         try {
@@ -408,7 +372,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             return;
         }
         if (indentOnEnter && event.key === 'Enter' && menu.hidden && !event.isComposing && !event.ctrlKey && !event.metaKey
-            && !event.altKey && parinferOn()) {
+            && !event.altKey) {
             event.preventDefault();
             newLine();
             return;
@@ -453,7 +417,6 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         set,
         closeMenu,
         seed,
-        format,
         show() {
             visible = true;
             highlight();

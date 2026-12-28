@@ -25,7 +25,7 @@ Needs the .NET 11 SDK, Node 22 or later, and pnpm. There is nothing to install. 
 | `dotnet run --project src/Lispish -- fmt src` | format `.lsp` files (see [site/formatter.md](site/formatter.md)) |
 | `dotnet run --project src/Lispish -- lsp` | start the language server (see [site/editor-setup.md](site/editor-setup.md)) |
 | `pnpm site` | build the documentation site, serve it at <http://127.0.0.1:8080/lispish/> and open it in Chrome |
-| `pnpm repl:web` | the same, opening the web REPL page |
+| `pnpm repl:web` | the same, opening the Playground page |
 | `pnpm site:build` | build the site, runtime included, into `artifacts/site` |
 | `pnpm site:pages` | build the pages only, to check them quickly (examples won't run until the next full build) |
 | `pnpm site:serve` | serve what is built (`--open` to open it) |
