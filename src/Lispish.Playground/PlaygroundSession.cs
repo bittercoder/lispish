@@ -97,7 +97,7 @@ public sealed partial class PlaygroundSession
         $"Stopped: this took more than {stepLimit} steps without finishing. It is run as you type with a limit; "
         + "press Ctrl+Enter (Cmd+Enter on a Mac) to run it without one.");
 
-    private async Task RunAsync(string source, long? stepLimit, string stopped)
+    private async Task<bool> RunAsync(string source, long? stepLimit, string stopped)
     {
         var state = _state; // a reset part way through does not move the rest to the new one
         state.LimitSteps(stepLimit);
@@ -111,7 +111,7 @@ public sealed partial class PlaygroundSession
         catch (ParseException e)
         {
             state.Fail(e, ran: false);
-            return;
+            return false;
         }
 
         foreach (var expression in expressions)
@@ -123,14 +123,16 @@ public sealed partial class PlaygroundSession
             catch (Exception e) when (StepLimitExceeded.IsIn(e))
             {
                 state.Emit(OutputKind.Error, stopped);
-                return;
+                return false;
             }
             catch (Exception e) // whatever goes wrong, the page is told rather than the host failing
             {
                 state.Fail(e, at: expression.Position);
-                return;
+                return false;
             }
         }
+
+        return true;
     }
 
     // What a reset replaces.

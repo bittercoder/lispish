@@ -51,7 +51,7 @@ public class RecordTests
         var deepest = recording.Steps.Last(s => s.Kind == StepKind.Line && s.Line == 2);
         Assert.Equal(
             ["(factorial 1)", "(factorial 2)", "(factorial 3)", "(factorial 4)", "(factorial 5)", "<top-level>"],
-            deepest.Stack.Select(f => f.Call));
+            deepest.Stack);
         Assert.Equal("n=1", Shown(deepest.Variables));
     }
 
@@ -129,6 +129,27 @@ public class RecordTests
         Assert.Equal(StepKind.End, recording.Steps[^1].Kind);
         Assert.Contains(recording.Output, o => o.Kind == OutputKind.Error);
         Assert.Contains(recording.Steps, s => s.Line == 2);
+        Assert.True(recording.Failed);
+    }
+
+    [Fact]
+    public async Task AVeryDeepStackIsCutShort_ButItsDepthIsKept()
+    {
+        var recording = await PlaygroundSession.RecordAsync(
+            "(defn down [n]\n  (if (> n 0)\n    (+ 1 (down (- n 1)))\n    0))\n(down 80)", []);
+
+        var deepest = recording.Steps.MaxBy(s => s.Depth)!;
+        Assert.Equal(82, deepest.Depth);
+        Assert.Equal(50, deepest.Stack.Count);
+        Assert.False(recording.Failed);
+    }
+
+    [Fact]
+    public async Task AProgramsOwnNamesAreShown_ThoughTheDebuggerUsesThemInAFlow()
+    {
+        var recording = await Record("(defn look [node stats]\n  (str node stats))\n(look 1 2)");
+
+        Assert.Contains(recording.Steps, s => Shown(s.Variables) == "node=1, stats=2");
     }
 
     [Fact]

@@ -5,18 +5,10 @@
 }
 
 .lispish-playground {
-    --lispish-mark: #5c7000;
-    --lispish-note: #b0136a;
     --lispish-now: color-mix(in srgb, var(--amber) 15%, transparent);
     color: var(--lispish-text);
     font-size: 15px;
 }
-
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .lispish-playground { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
-}
-
-:root[data-theme="dark"] .lispish-playground { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
 
 .lispish-playground [hidden] {
     display: none !important;

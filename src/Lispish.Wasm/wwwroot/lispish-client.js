@@ -13,6 +13,11 @@ export class Stopped extends Error {
 // what the editor asks.
 const newWorker = role => new Worker(new URL('./lispish-worker.js', import.meta.url), { type: 'module', name: role });
 
+/** What to say of a runtime while it is not ready, or while something is running in it. */
+export const runtimeStatus = (state, running) =>
+    state === 'failed' ? 'The runtime could not be loaded. Check your connection and reload the page.'
+        : !running ? '' : state === 'loading' ? 'Loading the runtime (about 10 MB)…' : 'Running…';
+
 export function createRuntime({ createWorker = newWorker } = {}) {
     let worker = null;
     let state = 'idle'; // then loading, and ready or failed; crashed if it breaks once ready

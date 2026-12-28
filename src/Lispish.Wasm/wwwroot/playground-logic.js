@@ -1,7 +1,7 @@
 // The parts of the Playground's debugger that need neither a page nor the runtime: moving about a recorded run and
 // saying what a step of it did. A run is what Exports.RecordAsync gives.
 
-const depth = step => step.stack.length;
+const depth = step => step.depth;
 
 export function stepOver(steps, at) {
     const level = depth(steps[at]);
@@ -23,7 +23,7 @@ export const firstStop = (steps, lines, nodes) =>
 
 const startsCall = (steps, at) => steps[at].kind === 'line' && at > 0 && depth(steps[at]) > depth(steps[at - 1]);
 
-export function story(steps, at, output) {
+export function story(steps, at, failed) {
     const step = steps[at];
     switch (step.kind) {
         case 'node':
@@ -31,11 +31,11 @@ export function story(steps, at, output) {
         case 'return':
             return `${step.returned.name} gave back ${step.returned.value}.`;
         case 'end':
-            return output.some(shown => shown.kind === 'error')
+            return failed
                 ? 'The program stopped with an error.'
                 : 'Finished. Drag the slider to go back to any moment.';
         default:
-            return startsCall(steps, at) ? `${step.stack[0].call} starts.` : `Line ${step.line} is next.`;
+            return startsCall(steps, at) ? `${step.stack[0]} starts.` : `Line ${step.line} is next.`;
     }
 }
 
@@ -43,7 +43,7 @@ export function hint(steps, at) {
     const step = steps[at];
     if (step.kind === 'node') return `item = ${step.item}`;
     if (step.kind === 'return') return `→ ${step.returned.value}`;
-    return startsCall(steps, at) ? step.stack[0].call : '';
+    return startsCall(steps, at) ? step.stack[0] : '';
 }
 
 export function changedNames(before, now) {

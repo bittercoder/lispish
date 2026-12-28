@@ -15,12 +15,14 @@ internal static class Blamed
         /// A value as it is shown in an error, cut short if it is very long. A lazy sequence is not read to show it, as
         /// that could go on for ever, or do something: what it has not produced yet is shown as "...".
         /// </summary>
-        internal static string Shown(SExprBase value)
+        internal static string Shown(SExprBase value) => Blame.ShownWithin(value, MaxValue);
+
+        internal static string ShownWithin(SExprBase value, int longest)
         {
             var text = new StringBuilder();
             Write(text, value, 0);
-            if (text.Length <= MaxValue) return text.ToString();
-            return text.ToString(0, char.IsHighSurrogate(text[MaxValue - 1]) ? MaxValue - 1 : MaxValue) + "…";
+            if (text.Length <= longest) return text.ToString();
+            return text.ToString(0, char.IsHighSurrogate(text[longest - 1]) ? longest - 1 : longest) + "…";
         }
 
         /// <summary>The Lispish name for the type of a value.</summary>

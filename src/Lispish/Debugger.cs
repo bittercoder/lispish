@@ -117,6 +117,9 @@ public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFra
     /// <summary>1 for the program's own thread, and 1 more than the pid for a process.</summary>
     public int ThreadId { get; } = threadId;
 
+    // The node of a flow that an item has entered, where that is what stopped the program.
+    internal (string Flow, string Node, SExprBase Item)? FlowEntry { get; init; }
+
     /// <summary>The process that is stopped, if one is.</summary>
     public DebugProcess? Process { get; } = process;
 
@@ -301,8 +304,11 @@ public sealed partial class Debugger : IDisposable
         if (before is not null) SetFlow(before);
     }
 
-    /// <summary>A function that a program defines has returned, on the thread that was running it.</summary>
-    internal event Action<DebugFrame, SExprBase>? Returned;
+    /// <summary>
+    /// A function that a program defines has returned, on the thread that was running it. The frames are those of the
+    /// calls as they wait, innermost first, and the first is the one that returned.
+    /// </summary>
+    internal event Action<IReadOnlyList<DebugFrame>, SExprBase>? Returned;
 
     // A function has been called, from a call written at this place.
     internal void Enter(ClosureValue function, IReadOnlyList<SExprBase> arguments, List? call)
@@ -343,12 +349,9 @@ public sealed partial class Debugger : IDisposable
         var stack = state.Stack;
         if (stack.Count <= 1) return;
         if (result is not null && Returned is { } returned && stack[^1].Function is { } function && !CarriesOn(function))
-            returned(Frames(state, actualTop: false)[0], result);
+            returned(Frames(state, actualTop: false), result);
         stack.RemoveAt(stack.Count - 1);
     }
-
-    // The calls of the line of control that is running, as each is while it waits, innermost first.
-    internal IReadOnlyList<DebugFrame> Waiting() => Frames(State(), actualTop: false);
 
     private static int ThreadIdOf(Flow flow) => flow.Process == 0 ? 1 : (int)(1 + flow.Process);
 

@@ -38,6 +38,12 @@ export const outputLine = (kind, text, shape, apply) => {
         ...fixes.length ? ['\n'] : []); // so that what follows is not beside the buttons
 };
 
+export function button(label, attributes, action) {
+    const element = create('button', { type: 'button', ...attributes }, label);
+    element.addEventListener('click', action);
+    return element;
+}
+
 /** Highlighting is not asked for until show() is called, so that nothing loads the runtime before it is wanted. */
 let editors = 0;
 
@@ -409,6 +415,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
 
     return {
         element,
+        /** The box that the input and its colouring fill, for marks that move with the code. */
+        layers: input.parentElement,
         input,
         sync,
         newLine,

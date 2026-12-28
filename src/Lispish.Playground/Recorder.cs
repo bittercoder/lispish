@@ -15,12 +15,6 @@ public enum StepKind
     End
 }
 
-/// <summary>
-/// A call that is waiting, or running: the function's name, the call with the values it was given, and the line it has
-/// reached.
-/// </summary>
-public sealed record RecordedFrame(string Name, string Call, int Line);
-
 /// <summary>A variable, watch or result as written. <see cref="Failed"/> means the value is why there is none.</summary>
 public sealed record RecordedValue(string Name, string Value, bool Failed = false);
 
@@ -28,13 +22,17 @@ public sealed record RecordedValue(string Name, string Value, bool Failed = fals
 public sealed record RecordedNode(string Id, string Kind, IReadOnlyList<string> Inputs);
 
 /// <summary>A moment of a run.</summary>
-/// <param name="Stack">The calls, innermost first.</param>
+/// <param name="Stack">
+/// The calls that are waiting or running, each with the values it was given, innermost first. A very deep stack is cut
+/// short.
+/// </param>
+/// <param name="Depth">How many calls there were, including any cut from <paramref name="Stack"/>.</param>
 /// <param name="Variables">
 /// The names of the innermost call, or at the top level what the program has defined so far.
 /// </param>
 /// <param name="OutputCount">How much of <see cref="Recording.Output"/> had been shown.</param>
 public sealed record RecordedStep(
-    StepKind Kind, int Line, IReadOnlyList<RecordedFrame> Stack, IReadOnlyList<RecordedValue> Variables,
+    StepKind Kind, int Line, IReadOnlyList<string> Stack, int Depth, IReadOnlyList<RecordedValue> Variables,
     IReadOnlyList<RecordedValue> Watches, int OutputCount)
 {
     public RecordedValue? Returned { get; init; }
@@ -50,6 +48,7 @@ public sealed record RecordedStep(
 /// <summary>A whole run, step by step.</summary>
 /// <param name="Flow">The nodes of the first flow that ran, or none if no flow did.</param>
 /// <param name="Truncated">Whether the run had more steps than were recorded.</param>
+/// <param name="Failed">Whether an error stopped the program.</param>
 public sealed record Recording(
     IReadOnlyList<RecordedStep> Steps, IReadOnlyList<PlaygroundOutput> Output, IReadOnlyList<RecordedNode> Flow,
-    bool Truncated);
+    bool Truncated, bool Failed);

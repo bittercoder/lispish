@@ -1,6 +1,6 @@
 // The REPL: what the terminal's does, in a page, as one of the Playground's two modes. It has a runtime, and so a
 // worker, to itself: what is defined is kept there, and Stop can only end what runs by ending the worker.
-import { createRuntime, Stopped } from './lispish-client.js';
+import { createRuntime, runtimeStatus, Stopped } from './lispish-client.js';
 import { coloured, create, createEditor, outputLine } from './lispish-editor.js';
 import { showRich } from './lispish-visuals.js';
 import { atEndOfInput, createHistory, historyStep, overflow, prompt } from './repl-logic.js';
@@ -31,9 +31,7 @@ export function mountRepl(container, { runtime = createRuntime(), busy = () => {
     function update() {
         promptText.textContent = prompt(module);
         busy(running || deciding);
-        status.textContent = state === 'loading' ? 'Loading the runtime (about 10 MB)…'
-            : state === 'failed' ? 'The runtime could not be loaded. Check your connection and reload the page.'
-                : running ? 'Running…' : '';
+        status.textContent = runtimeStatus(state, running || state === 'loading');
     }
 
     // Keeps the end in view, unless the reader has scrolled back from it.

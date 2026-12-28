@@ -2,8 +2,8 @@
 // page has only
 //   <div class="lispish-playground"><p>The Playground needs JavaScript.</p></div>
 // and mountPlaygrounds() fills it.
-import { createRuntime, Stopped } from './lispish-client.js';
-import { create } from './lispish-editor.js';
+import { createRuntime, runtimeStatus, Stopped } from './lispish-client.js';
+import { button, create } from './lispish-editor.js';
 import { mountRepl } from './lispish-repl.js';
 import { followTheme, registerDefaults } from './lispish-visuals.js';
 import { appendOutput } from './output-view.js';
@@ -19,12 +19,6 @@ export function mountPlaygrounds(root = document) {
     followTheme(root);
     for (const element of root.querySelectorAll('.lispish-playground')) mountPlayground(element);
 }
-
-const button = (label, attributes, action) => {
-    const element = create('button', { type: 'button', ...attributes }, label);
-    element.addEventListener('click', action);
-    return element;
-};
 
 const tasks = { run: 'Run your first program', break: 'Set a breakpoint', step: 'Step through the run', repl: 'Ask the REPL a question' };
 
@@ -59,6 +53,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     let replBusy = false;
     let mode = 'playground';
     let state;
+    let shownCount = 0; // how much of a recording's output the page shows
     const nodes = new Set(); // the flow nodes that have breakpoints
 
     const output = create('pre', { class: 'lispish-output', 'aria-label': 'Output' });
@@ -80,20 +75,29 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         nodes,
         onMove: () => intro.did('step'),
         onClose: () => closeDebugger(),
-        onWatches: next => {
-            watches = next;
+        onAddWatch: expression => {
+            watches = [...watches, expression];
+            record(debug.at);
+        },
+        onRemoveWatch: index => {
+            watches = watches.filter((_, i) => i !== index);
             record(debug.at);
         },
         onStep: (step, words, recording) => {
             code.highlight(step.line, words);
-            showOutput(recording.output.slice(0, step.outputCount));
+            showOutput(recording.output.slice(0, step.outputCount), shownCount);
         },
     });
 
-    function showOutput(shown) {
+    // from is how many of them are on the page already.
+    function showOutput(shown, from = 0) {
         empty.textContent = debug.active ? 'Nothing has been shown yet.' : 'Press Run and see what happens.';
-        output.replaceChildren();
-        for (const { kind, text, spans } of shown) appendOutput(output, kind, text, spans, amend);
+        if (from === 0 || from > shown.length) {
+            output.replaceChildren();
+            from = 0;
+        }
+        for (const { kind, text, spans } of shown.slice(from)) appendOutput(output, kind, text, spans, amend);
+        shownCount = shown.length;
         empty.hidden = shown.length > 0;
     }
 
@@ -162,7 +166,8 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         carryOut(
             () => runtime.record(code.input.value, watches),
             recording => {
-                debug.open(recording, watches, step ?? firstStop(recording.steps, code.breakpoints, nodes));
+                shownCount = 0;
+                debug.open(recording, step ?? firstStop(recording.steps, code.breakpoints, nodes));
                 showLayout();
             });
     }
@@ -177,16 +182,8 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
 
     function reset() {
         if (mode === 'repl') return repl.reset();
-        halt();
-        closeDebugger();
         drafts.delete(sample.id);
-        watches = sample.watches;
-        nodes.clear();
-        code.breakpoints.clear();
-        code.set(sample.code);
-        party.hidden = true;
-        showOutput([]);
-        update();
+        choose(sample);
     }
 
     function choose(next) {
@@ -257,9 +254,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         const busy = mode === 'repl' ? replBusy : running;
         stopButton.disabled = !busy;
         runButton.disabled = debugButton.disabled = running;
-        status.textContent = state === 'loading' && running ? 'Loading the runtime (about 10 MB)…'
-            : state === 'failed' ? 'The runtime could not be loaded. Check your connection and reload the page.'
-                : running ? 'Running…' : '';
+        status.textContent = runtimeStatus(state, running);
     }
 
     function switchTo(next) {

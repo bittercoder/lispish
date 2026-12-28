@@ -15,9 +15,9 @@ public sealed partial class PlaygroundSession
         var output = new List<PlaygroundOutput>();
         var session = new PlaygroundSession(output.Add) { _once = true };
         using var recorder = new Recorder(session._state.Evaluator, source, watches, output, maxSteps);
-        await session.RunAsync(
+        var finished = await session.RunAsync(
             source, RecordedRunLimit,
             "Stopped: this ran for too long without finishing. Look for a loop or a recursion that never ends.");
-        return recorder.Finish();
+        return recorder.Finish(failed: !finished);
     }
 }

@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { changedNames, firstStop, hint, nextBreakpoint, nodeCounts, stepOver, story } from '../../src/Lispish.Wasm/wwwroot/playground-logic.js';
 
-const frame = call => ({ name: call, call, line: 1 });
-const line = (number, ...calls) => ({ kind: 'line', line: number, stack: [...calls, '<top-level>'].map(frame) });
+const line = (number, ...calls) => ({ kind: 'line', line: number, stack: [...calls, '<top-level>'], depth: calls.length + 1 });
 const returned = (call, value, ...calls) => ({ ...line(4, ...calls), kind: 'return', returned: { name: call, value } });
 const node = (name, item) => ({ ...line(3), kind: 'node', node: name, item });
 const end = { ...line(9), kind: 'end' };
@@ -33,13 +32,13 @@ test('a debugger starts at the first breakpoint, or at the start', () => {
 });
 
 test('each step is told in a sentence', () => {
-    assert.equal(story(run, 0, []), 'Line 1 is next.');
-    assert.equal(story(run, 2, []), '(f 2) starts.');
-    assert.equal(story(run, 3, []), 'Line 4 is next.');
-    assert.equal(story(run, 5, []), '(f 1) gave back 1.');
-    assert.equal(story([node('shout', '"fig"')], 0, []), '"fig" enters shout.');
-    assert.equal(story(run, 8, []), 'Finished. Drag the slider to go back to any moment.');
-    assert.equal(story(run, 8, [{ kind: 'error' }]), 'The program stopped with an error.');
+    assert.equal(story(run, 0, false), 'Line 1 is next.');
+    assert.equal(story(run, 2, false), '(f 2) starts.');
+    assert.equal(story(run, 3, false), 'Line 4 is next.');
+    assert.equal(story(run, 5, false), '(f 1) gave back 1.');
+    assert.equal(story([node('shout', '"fig"')], 0, false), '"fig" enters shout.');
+    assert.equal(story(run, 8, false), 'Finished. Drag the slider to go back to any moment.');
+    assert.equal(story(run, 8, true), 'The program stopped with an error.');
 });
 
 test('the note beside the line says what has just happened there', () => {

@@ -1,5 +1,5 @@
 // The Playground's debugger: controls that move through a recorded run, and panels for what the step shown holds.
-import { create } from './lispish-editor.js';
+import { button, create } from './lispish-editor.js';
 import { changedNames, hint, nextBreakpoint, nodeCounts, stepOver, story } from './playground-logic.js';
 
 const card = (title, aside, ...children) => create('section', { class: 'lispish-card' },
@@ -9,16 +9,11 @@ const card = (title, aside, ...children) => create('section', { class: 'lispish-
  * onStep is told of each step shown, with the recording; onWatches of the watches when they change, as the run has to
  * be recorded again for them.
  */
-export function createDebugger({ lines, nodes, onStep, onWatches, onClose, onMove }) {
+export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch, onClose, onMove }) {
     let recording = null;
     let at = 0;
-    let watches = [];
 
-    const control = (label, title, action) => {
-        const button = create('button', { type: 'button', title }, label);
-        button.addEventListener('click', action);
-        return button;
-    };
+    const control = (label, title, action) => button(label, { title }, action);
     const first = control('⏮', 'Back to the start', () => go(0));
     const back = control('◀ Step back', 'Shift+F10', () => go(at - 1));
     const forward = control('Step ▶', 'F11', () => go(at + 1));
@@ -53,7 +48,7 @@ export function createDebugger({ lines, nodes, onStep, onWatches, onClose, onMov
         const expression = watchInput.value.trim();
         if (!expression) return;
         watchInput.value = '';
-        onWatches(watches = [...watches, expression]);
+        onAddWatch(expression);
     });
     const stack = create('ol', { class: 'lispish-stack' });
     const panels = create('div', { class: 'lispish-panels' },
@@ -95,7 +90,7 @@ export function createDebugger({ lines, nodes, onStep, onWatches, onClose, onMov
         slider.max = String(recording.steps.length - 1);
         slider.value = String(at);
         count.textContent = `Step ${at + 1} of ${recording.steps.length}`;
-        told.textContent = story(recording.steps, at, recording.output);
+        told.textContent = story(recording.steps, at, recording.failed);
         truncated.textContent = recording.truncated
             ? `Only the first ${recording.steps.length - 1} steps were recorded. The output is complete.` : '';
         for (const button of [first, back]) button.disabled = at === 0;
@@ -115,13 +110,15 @@ export function createDebugger({ lines, nodes, onStep, onWatches, onClose, onMov
 
         watched.replaceChildren(...step.watches.map((watch, i) => {
             const remove = create('button', { type: 'button', 'aria-label': `Stop watching ${watch.name}` }, '×');
-            remove.addEventListener('click', () => onWatches(watches = watches.filter((_, j) => j !== i)));
+            remove.addEventListener('click', () => onRemoveWatch(i));
             const line = row(watch.name, watch.value, remove);
             if (watch.failed) line.classList.add('lispish-unknown');
             return line;
         }));
 
-        stack.replaceChildren(...step.stack.map(frame => create('li', {}, frame.call)));
+        stack.replaceChildren(...step.stack.map(call => create('li', {}, call)));
+        const hidden = step.depth - step.stack.length;
+        if (hidden > 0) stack.append(create('li', { class: 'lispish-quiet' }, `and ${hidden} more`));
         onStep(step, hint(recording.steps, at), recording);
     }
 
@@ -140,9 +137,8 @@ export function createDebugger({ lines, nodes, onStep, onWatches, onClose, onMov
         get active() {
             return recording !== null;
         },
-        open(next, expressions, start) {
+        open(next, start) {
             recording = next;
-            watches = expressions;
             at = Math.max(0, Math.min(start, recording.steps.length - 1));
             show();
         },

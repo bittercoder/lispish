@@ -5,10 +5,11 @@ internal sealed class Recorder : IDisposable
 {
     private const int LongestValue = 200;
     private const int LongestUnfolding = 400;
+    private const int DeepestStack = 50; // a deep recursion would otherwise make every step enormous
 
     private readonly Evaluator _evaluator;
     private readonly Debugger _debugger;
-    private readonly IReadOnlyList<string> _watches;
+    private readonly IReadOnlyList<(string Text, SExprBase? Code)> _watches;
     private readonly List<PlaygroundOutput> _output;
     private readonly int _maxSteps;
     private readonly IReadOnlyList<Symbol> _defined;
@@ -19,7 +20,8 @@ internal sealed class Recorder : IDisposable
 
     public Recorder(Evaluator evaluator, string source, IReadOnlyList<string> watches, List<PlaygroundOutput> output, int maxSteps)
     {
-        (_evaluator, _watches, _output, _maxSteps) = (evaluator, watches, output, maxSteps);
+        (_evaluator, _output, _maxSteps) = (evaluator, output, maxSteps);
+        _watches = [.. watches.Select(watch => (watch, Read(watch)))];
         _defined = DefinedBy(source);
         _debugger = new Debugger(evaluator);
         _debugger.Stopped += Stopped;
@@ -30,38 +32,33 @@ internal sealed class Recorder : IDisposable
 
     public void Dispose() => _debugger.Dispose();
 
-    public Recording Finish()
+    public Recording Finish(bool failed)
     {
         var top = new DebugFrame("<top-level>", null, _steps.Count > 0 ? _steps[^1].Line : 0, _evaluator.GlobalScope);
         _steps.Add(Step(StepKind.End, [top]));
-        return new Recording(_steps, _output, _flow, _truncated);
+        return new Recording(_steps, _output, _flow, _truncated, failed);
     }
 
     private Resume Stopped(Stop stop)
     {
         if (Full()) return Resume.Continue;
-        var top = stop.Frames[0];
-        if (stop.Reason is StopReason.FunctionBreakpoint)
+        if (stop.FlowEntry is var (flow, node, item))
         {
-            var locals = top.LocalValues().ToDictionary(l => l.Name, l => l.Value);
-            if (_flow.Count == 0) _flow = NodesOf(((StringValue)locals["flow"]).Value);
-            _steps.Add(Step(StepKind.Node, stop.Frames) with
-            {
-                Node = ((StringValue)locals["node"]).Value, Item = Shown(locals["item"]),
-            });
+            if (_flow.Count == 0) _flow = NodesOf(flow);
+            // The frame of the node has names of the debugger's own, of which only the item means anything here.
+            _steps.Add(Step(StepKind.Node, stop.Frames, only: "item") with { Node = node, Item = Shown(item) });
         }
         else _steps.Add(Step(StepKind.Line, stop.Frames) with { Unfolded = Unfold(stop.Frames, result: null) });
 
         return Resume.StepIn;
     }
 
-    private void Returned(DebugFrame frame, SExprBase result)
+    private void Returned(IReadOnlyList<DebugFrame> frames, SExprBase result)
     {
         if (Full()) return;
-        var frames = _debugger.Waiting();
         _steps.Add(Step(StepKind.Return, frames) with
         {
-            Returned = new RecordedValue(CallText(frame), Shown(result)), Unfolded = Unfold(frames, result),
+            Returned = new RecordedValue(CallText(frames[0]), Shown(result)), Unfolded = Unfold(frames, result),
         });
     }
 
@@ -69,17 +66,20 @@ internal sealed class Recorder : IDisposable
     {
         if (_steps.Count < _maxSteps) return false;
         _truncated = true;
+        // The rest of the run goes on unwatched, at full speed.
+        _debugger.Returned -= Returned;
         _debugger.SetFlowBreakpoints([]);
+        _debugger.Dispose();
         return true;
     }
 
-    private RecordedStep Step(StepKind kind, IReadOnlyList<DebugFrame> frames)
+    private RecordedStep Step(StepKind kind, IReadOnlyList<DebugFrame> frames, string? only = null)
     {
         var shown = frames.Where((frame, i) => i == frames.Count - 1 || frame.IsProgramCall || frame.Function is null)
             .ToList();
         var inner = shown[0];
         IEnumerable<(string Name, SExprBase Value)> variables = inner.LocalValues()
-            .Where(l => !Evaluator.IsGensym(l.Name) && l.Name is not ("attempt" or "flow" or "node" or "stats"));
+            .Where(l => !Evaluator.IsGensym(l.Name) && (only is null || l.Name == only));
         if (shown.Count == 1)
         {
             var locals = variables.ToList();
@@ -91,22 +91,31 @@ internal sealed class Recorder : IDisposable
 
         return new RecordedStep(
             kind, inner.Line,
-            [.. shown.Select(f => new RecordedFrame(f.Name, f.Function is null ? f.Name : CallText(f), f.Line))],
+            [.. shown.Take(DeepestStack).Select(f => f.Function is null ? f.Name : CallText(f))],
+            shown.Count,
             [.. variables.Select(v => new RecordedValue(v.Name, Shown(v.Value)))],
-            [.. _watches.Select(watch => Watch(watch, inner))],
+            [.. _watches.Select(watch => Watch(watch.Text, watch.Code, inner))],
             _output.Count);
     }
 
-    private RecordedValue Watch(string watch, DebugFrame frame)
+    private static SExprBase? Read(string watch)
     {
         try
         {
-            var value = frame.Evaluate(_evaluator, Readers.Lispish.ReadOne(watch));
-            return new RecordedValue(watch, Shown(value));
+            return Readers.Lispish.ReadOne(watch);
         }
         catch (ParseException)
         {
-            return new RecordedValue(watch, "not a complete expression", Failed: true);
+            return null;
+        }
+    }
+
+    private RecordedValue Watch(string watch, SExprBase? code, DebugFrame frame)
+    {
+        if (code is null) return new RecordedValue(watch, "not a complete expression", Failed: true);
+        try
+        {
+            return new RecordedValue(watch, Shown(frame.Evaluate(_evaluator, code)));
         }
         catch (Exception e) when (!StepLimitExceeded.IsIn(e))
         {
@@ -114,11 +123,7 @@ internal sealed class Recorder : IDisposable
         }
     }
 
-    private static string Shown(SExprBase value)
-    {
-        var text = Debugger.Quietly(() => Blamed.Shown(value));
-        return text.Length <= LongestValue ? text : text[..LongestValue] + "…";
-    }
+    private static string Shown(SExprBase value) => Debugger.Quietly(() => Blamed.ShownWithin(value, LongestValue));
 
     private static string CallText(DebugFrame frame) =>
         $"({string.Join(' ', [frame.Function?.Name ?? "fn", .. (frame.Arguments ?? []).Select(Shown)])})";
@@ -212,13 +217,14 @@ internal sealed class Recorder : IDisposable
         try
         {
             ILispReader reader = Readers.Lispish;
+            var forms = new FormsInText(Evaluator.CoreForms, static () => []);
             return
             [
                 .. SourceStore.Parse(source, null, ref reader)
                     .OfType<List>()
-                    .Where(list => list.Count > 1 && list.First is Symbol head
-                        && (head.Name.StartsWith("def", StringComparison.Ordinal) || head.Name is "flow" or "pipeline"))
-                    .Select(list => list[1])
+                    .SelectMany(list => list is { Count: > 1, First: Symbol { Name: "flow" or "pipeline" } }
+                        ? [list[1]]
+                        : Defining.In(list, forms).Select(defined => defined.Name))
                     .OfType<Symbol>(),
             ];
         }

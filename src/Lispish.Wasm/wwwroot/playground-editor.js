@@ -9,7 +9,7 @@ export function createCodeView(runtime, { onEdit, onBreakpoint }) {
     const note = create('span', { class: 'lispish-line-note' });
     const mark = create('div', { class: 'lispish-line-mark', 'aria-hidden': 'true' }, note);
     mark.hidden = true;
-    editor.element.querySelector('.lispish-layers').append(mark);
+    editor.layers.append(mark);
     const element = create('div', { class: 'lispish-code' }, gutter, editor.element);
     const breakpoints = new Set();
 
@@ -45,7 +45,6 @@ export function createCodeView(runtime, { onEdit, onBreakpoint }) {
         editor,
         input,
         breakpoints,
-        toggle,
         toggleAtCursor: () => toggle(input.value.slice(0, input.selectionStart).split('\n').length),
         set(code) {
             editor.set(code);

@@ -240,7 +240,7 @@ public sealed partial class Debugger
         locals.Define("node", new StringValue(node));
         locals.Define("flow", new StringValue(flow));
         locals.Define("stats", Quietly(stats));
-        Halt(flow, node, loc, locals, stopAt.Source is null ? StopReason.FunctionBreakpoint : StopReason.Breakpoint, why);
+        Halt(flow, node, loc, locals, stopAt.Source is null ? StopReason.FunctionBreakpoint : StopReason.Breakpoint, why, (flow, node, item));
     }
 
     // A node's function has failed on an item.
@@ -266,13 +266,15 @@ public sealed partial class Debugger
         Halt(flow, node, loc, locals, StopReason.FlowError, message);
     }
 
-    private void Halt(string flow, string node, string? loc, Environment locals, StopReason reason, string? description)
+    private void Halt(
+        string flow, string node, string? loc, Environment locals, StopReason reason, string? description,
+        (string Flow, string Node, SExprBase Item)? entry = null)
     {
         var state = State();
         var (source, line) = SplitLoc(loc);
         var frames = new List<DebugFrame> { new($"flow {flow}/{node}", source, line, locals) };
         frames.AddRange(Frames(state, actualTop: true));
-        StopAt(state, new Stop(reason, ThreadIdOf(state), frames, _evaluator.DebugProcess(), description), default);
+        StopAt(state, new Stop(reason, ThreadIdOf(state), frames, _evaluator.DebugProcess(), description) { FlowEntry = entry }, default);
     }
 
     internal static (string? Source, int Line) SplitLoc(string? loc)

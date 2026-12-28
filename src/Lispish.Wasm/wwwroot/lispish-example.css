@@ -205,11 +205,11 @@
 
 /* A yellow cannot be read on a light ground, so there it is an olive. The page's theme follows the reader's system,
    unless one was chosen. */
-.lispish-example, .lispish-repl { --lispish-mark: #5c7000; --lispish-note: #b0136a; }
+.lispish-example, .lispish-repl, .lispish-playground { --lispish-mark: #5c7000; --lispish-note: #b0136a; }
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) :is(.lispish-example, .lispish-repl) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
+    :root:not([data-theme="light"]) :is(.lispish-example, .lispish-repl, .lispish-playground) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
 }
-:root[data-theme="dark"] :is(.lispish-example, .lispish-repl) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
+:root[data-theme="dark"] :is(.lispish-example, .lispish-repl, .lispish-playground) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
 
 .lispish-field {
     flex: 1;
