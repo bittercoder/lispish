@@ -193,12 +193,7 @@ jobs:
           path: artifacts/packages
       - run: docker buildx create --use
       - name: Build the images and try them
-        run: |
-          for image in lispish lispish-web; do
-            docker buildx build --load -f "docker/$image.Dockerfile" --build-arg VERSION="$VERSION" \
-              -t "try/$image" artifacts/packages
-          done
-          scripts/smoke-release.sh "$VERSION" images try
+        run: scripts/try-images.sh "$VERSION"
 
   # From here the release is public. The merge and the tag are pushed together, or neither is.
   tag:
@@ -258,12 +253,7 @@ jobs:
       # One builder for both steps, so that what is pushed is made from what was tried.
       - run: docker buildx create --use
       - name: Build the images and try them
-        run: |
-          for image in lispish lispish-web; do
-            docker buildx build --load -f "docker/$image.Dockerfile" --build-arg VERSION="$VERSION" \
-              -t "try/$image" artifacts/packages
-          done
-          scripts/smoke-release.sh "$VERSION" images try
+        run: scripts/try-images.sh "$VERSION"
       - name: Push them to ghcr.io
         env:
           TAG: v${{ needs.prepare.outputs.version }}
@@ -276,14 +266,19 @@ jobs:
           IMAGE_TAGS=${released##*image-tags=}
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           # Nothing is run in the images' own stages, so the other processor needs no emulation.
-          for image in lispish lispish-web; do
-            tags=()
-            for tag in $IMAGE_TAGS; do tags+=(-t "ghcr.io/$GITHUB_REPOSITORY_OWNER/$image:$tag"); done
-            docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
-              -f "docker/$image.Dockerfile" --build-arg VERSION="$VERSION" \
-              --label "org.opencontainers.image.version=$VERSION" \
-              --label "org.opencontainers.image.revision=$SHA" \
-              "${tags[@]}" --push artifacts/packages
+          # The images for .NET 11 have the tags as they are, and those for .NET 10 have -net10.0 after each.
+          for dotnet in 11.0 10.0; do
+            suffix=
+            if [ "$dotnet" != 11.0 ]; then suffix=-net$dotnet; fi
+            for image in lispish lispish-web; do
+              tags=()
+              for tag in $IMAGE_TAGS; do tags+=(-t "ghcr.io/$GITHUB_REPOSITORY_OWNER/$image:$tag$suffix"); done
+              docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+                -f "docker/$image.Dockerfile" --build-arg VERSION="$VERSION" --build-arg DOTNET="$dotnet" \
+                --label "org.opencontainers.image.version=$VERSION" \
+                --label "org.opencontainers.image.revision=$SHA" \
+                "${tags[@]}" --push artifacts/packages
+            done
           done
 
   release:

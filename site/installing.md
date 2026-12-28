@@ -58,6 +58,10 @@ docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.6 hello.lsp
 A release `1.2.3` is tagged `1.2.3`, `1.2` and `1`. The shorter tags move to newer releases. A prerelease only has its
 own tag, and there's no `latest` tag.
 
+The images run on .NET 11. New in {{next}}, each tag also has a .NET 10 version that ends in `-net10.0`, such as
+`lispish:0.6-net10.0`. Use the same ending on both images of a Dockerfile. The .NET 10 images can't define a
+[union of .NET types](union-types.md) or a [closed class](closed-classes.md).
+
 ## A web program in a container
 
 [`lispish new web`](projects.md#starting-a-project) writes these files for you. To do it by hand, make your program a [project](projects.md), restore it in the `lispish` image and copy it into `lispish-web`:
