@@ -36,7 +36,7 @@ public sealed record TRefCell : AtomBase
     internal Watching Watching { get; } = new();
 
     /// <summary>The value last committed. Inside a transaction, <c>deref</c> gives what that transaction sees instead.</summary>
-    public SExprBase Value => State.Value;
+    public SExprBase Value => Transaction.Settled(this).Value;
 
     public bool Equals(TRefCell? other) => ReferenceEquals(this, other);
     public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);

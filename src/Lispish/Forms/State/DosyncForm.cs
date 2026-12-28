@@ -6,7 +6,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class DosyncForm() : KernelForm("dosync")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(dosync body...)", "Runs the body as one transaction, which changes trefs all at once or not at all, and runs it again if another changed what it read.")
+    protected override Evaluator.SpecialForm Describe() => new("(dosync body...)", "Runs the body as one transaction, which changes trefs all at once or not at all, and runs it again if another changed what it read. The body has a scope of its own, as let's does.")
     {
         Check = static (_, form) => Check(form),
         Example = "(dosync (reset! (tref 0) 1))",

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ stm-swap-arity.lsp:2:1
+  │
+2 │ (swap! total)
+  │ ^^^^^^^^^^^^^ swap! needs a function to apply
+
+swap! takes an atom or a tref, a function, and any arguments to it
+
+Give the function that makes the new value, as in (swap! total inc).

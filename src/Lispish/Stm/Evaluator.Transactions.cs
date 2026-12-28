@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace Lispish;
 
 public sealed partial class Evaluator
@@ -7,6 +9,7 @@ public sealed partial class Evaluator
 
     private void DefineTransactions()
     {
+        DefineTransactionChecks();
         DefineBuiltin("tref", (args, at) =>
         {
             if (args.Count == 0) throw EvalException.Misused("tref takes a value, then options");
@@ -37,8 +40,8 @@ public sealed partial class Evaluator
         var (result, transaction, changes) = Transaction.Run(body,
             attempt =>
             {
-                // Copied, as a validator may write a tref.
-                foreach (var (cell, value) in attempt.Writes.Where(write => write.Key.Watching.Validator is not null).ToArray())
+                attempt.Validating = true;
+                foreach (var (cell, value) in attempt.Writes)
                     Validate("dosync", cell.Watching, value, at);
             },
             TransactionAttempts,
@@ -46,11 +49,40 @@ public sealed partial class Evaluator
                 "The transaction could not commit", "every attempt at this was overtaken",
                 "Make the body shorter, or look for code in it that waits for another transaction on the same trefs."));
 
-        foreach (var send in transaction.Sends) send();
-        foreach (var (cell, old, value) in changes) Notify(cell, cell.Watching, old, value, at);
-        foreach (var effect in transaction.AfterCommit) effect();
+        RunAll([
+            .. transaction.Sends,
+            .. changes.Select(change => (Action)(() => Notify(change.Cell, change.Cell.Watching, change.Old, change.New, at))),
+            .. transaction.AfterCommit
+        ]);
         return result;
     }
+
+    // The transaction has committed, so one that throws does not stop the rest. The first to throw is what is thrown.
+    private void RunAll(Action[] actions)
+    {
+        ExceptionDispatchInfo? failed = null;
+        foreach (var action in actions)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e) when (failed is null)
+            {
+                failed = ExceptionDispatchInfo.Capture(e);
+            }
+            catch (Exception e) when (e is not ProcessExit)
+            {
+                UnseenFailed($"After a transaction committed, this also failed: {e.Message}");
+            }
+        }
+
+        failed?.Throw();
+    }
+
+    internal static EvalException ValidatorWrote() => Wrong("dosync: a validator cannot change a tref", default,
+        "A validator that writes", "what a validator writes would not be validated",
+        "Have the validator only return true or false, and make the change in the dosync.");
 
     private void ChangeInTransaction(string name, TRefCell cell, SExprBase value, SourcePosition at)
     {
@@ -79,6 +111,21 @@ public sealed partial class Evaluator
             RefuseInTransaction(name, at);
             return body(args);
         }, signature, doc);
+
+    private void DefineTransactionChecks()
+    {
+        // For a function of the core library that starts something async, so that the error names what was called.
+        DefineBuiltin("%outside-transaction", (args, at) =>
+        {
+            RefuseInTransaction(((StringValue)args[0]).Value);
+            return NilValue.Instance;
+        });
+        DefineBuiltin("%outside-transaction-wait", (args, at) =>
+        {
+            RefuseWaitInTransaction(((StringValue)args[0]).Value);
+            return NilValue.Instance;
+        });
+    }
 
     // For what a transaction that is run again would do again.
     internal static void RefuseInTransaction(string name, SourcePosition at = default)

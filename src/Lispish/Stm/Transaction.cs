@@ -20,6 +20,7 @@ internal sealed class Transaction
     private readonly HashSet<TRefCell> _reads = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<TRefCell, SExprBase> _writes = new(ReferenceEqualityComparer.Instance);
     private bool _conflicted;
+    private List<Action>? _undo;
 
     public static Transaction? Current => _current;
 
@@ -42,19 +43,23 @@ internal sealed class Transaction
         {
             var transaction = new Transaction();
             _current = transaction;
+            var committed = false;
             try
             {
                 var result = body();
                 beforeCommit(transaction);
-                if (transaction.TryCommit(out var changes)) return (result, transaction, changes);
+                committed = transaction.TryCommit(out var changes);
+                if (committed) return (result, transaction, changes);
             }
             // The conflict, or whatever code that caught it threw because of it.
-            catch (Exception) when (transaction._conflicted)
+            catch (Exception e) when (transaction._conflicted && e is not ProcessExit and not OperationCanceledException)
             {
             }
             finally
             {
                 _current = null;
+                if (!committed && transaction._undo is { } undo)
+                    foreach (var each in undo) each();
             }
 
             wait.SpinOnce();
@@ -73,10 +78,21 @@ internal sealed class Transaction
         return state.Value;
     }
 
-    public void Write(TRefCell cell, SExprBase value) => _writes[cell] = value;
+    public void Write(TRefCell cell, SExprBase value)
+    {
+        if (Validating)
+            throw Evaluator.ValidatorWrote();
+        _writes[cell] = value;
+    }
 
-    // What the cell holds once no commit is part way through writing it.
-    private static TRefCell.Versioned Settled(TRefCell cell)
+    /// <summary>Set while validators run, as a value they wrote would not be validated.</summary>
+    public bool Validating { get; set; }
+
+    /// <summary>Registers how to forget something kept from what this attempt saw, should it not commit.</summary>
+    public void Forget(Action undo) => (_undo ??= []).Add(undo);
+
+    // What the cell holds once no commit is part way through writing it, so that no reader sees half of a commit.
+    public static TRefCell.Versioned Settled(TRefCell cell)
     {
         var wait = new SpinWait();
         while (true)

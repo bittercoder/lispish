@@ -48,6 +48,9 @@ public class TransactionTests
     [InlineData("(def r (tref 1)) (dosync (reset! r (mutable-set 1)))")]
     [InlineData("(after-commit (println 1))")]
     [InlineData("(dosync (group-join :workers))")]
+    [InlineData("(def c (chan)) (dosync (from-reader (->reader c)))")]
+    [InlineData("(def a (tref 1 :validator (fn [n] true))) (def b (tref 1)) (set-validator! a (fn [n] (when (> n 1) (reset! b -1)) true)) (dosync (swap! a inc))")]
+    [InlineData("(defn f [] (dosync (after-commit (recur)))) (f)")]
     [InlineData("(def a (agent 1)) (dosync (restart-agent a 2))")]
     public void WhatATransactionCannotDoIsAnError(string source) => Assert.Throws<EvalException>(() => Eval(source));
 
@@ -107,6 +110,53 @@ public class TransactionTests
             (dosync (group-send :workers :committed))
             (await (wait-exit member))
             @seen
+            """));
+    }
+
+    [Fact]
+    public void ALazySequenceReadInAFailedTransactionIsProducedAgain()
+    {
+        Assert.Equal("(1 1)", Eval(
+            """
+            (def a (tref 1))
+            (def items (map (fn [x] (+ x @a)) [0]))
+            (try (dosync (reset! a 100) (first items) (throw (new System.Exception "no"))) (catch System.Exception e nil))
+            (list @a (first items))
+            """));
+    }
+
+    [Fact]
+    public void AWatchThatThrowsDoesNotStopWhatElseTheCommitDoes()
+    {
+        Assert.Equal("(1 1 true)", Eval(
+            """
+            (def a (tref 0))
+            (def b (tref 0))
+            (def told (atom 0))
+            (def ran (atom false))
+            (add-watch a :bad (fn [key ref old new] (throw (new System.Exception "watch"))))
+            (add-watch b :good (fn [key ref old new] (swap! told inc)))
+            (def failed (try (dosync (swap! a inc) (swap! b inc) (after-commit (reset! ran true))) (catch System.Exception e e)))
+            (list @a @told @ran)
+            """));
+    }
+
+    // b is read after a, so it can be ahead of a but never behind it, unless half of a commit was seen.
+    [Fact]
+    public void AReadOutsideATransactionSeesNoHalfOfACommit()
+    {
+        Assert.Equal("0", Eval(
+            """
+            (def a (tref 0))
+            (def b (tref 0))
+            (def writer (new System.Threading.Thread (fn [] (doseq [i (range 3000)] (dosync (swap! a inc) (swap! b inc))))))
+            (.Start writer)
+            (def torn (atom 0))
+            (while (.IsAlive writer)
+              (let [first-read @a
+                    second-read @b]
+                (when (< second-read first-read) (swap! torn inc))))
+            @torn
             """));
     }
 

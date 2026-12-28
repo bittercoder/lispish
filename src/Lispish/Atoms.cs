@@ -91,7 +91,7 @@ public sealed partial class Evaluator
             signature: "atom-or-tref value", doc: "Puts the value in the atom or tref, and gives it. A tref can only be changed in dosync, and an atom only outside it.");
         DefineBuiltin("compare-and-set!", (args, at) =>
         {
-            if (args.Count != 3) throw EvalException.Misused("compare-and-set! takes an atom, the value it should hold, and a new one");
+            if (args.Count != 3) throw EvalException.Misused("compare-and-set! takes an atom or a tref, the value it should hold, and a new one");
             if (args[0] is TRefCell tref)
             {
                 if (!CurrentTransaction("compare-and-set!", at).Read(tref).Equals(args[1])) return Boolean(false);
@@ -114,14 +114,16 @@ public sealed partial class Evaluator
         // ran, f is run again on what it holds now, so f should have no effect of its own.
         _core.Define("swap!", new BuiltinFunction("swap!", (args, at) =>
         {
-            if (args.Count < 2) throw new EvalException("swap! takes an atom, a function, and any arguments to it", at);
+            if (args.Count < 2)
+                throw Wrong("swap! takes an atom or a tref, a function, and any arguments to it", at, "Wrong number of arguments",
+                    "swap! needs a function to apply", "Give the function that makes the new value, as in (swap! total inc).");
             var tref = args[0] as TRefCell;
             var cell = tref is null ? Cell("swap!", args[0], 0) : null;
             if (!IsCallable(args[1]))
                 throw EvalException.Blaming($"swap!: expected a function, got {args[1].ToSyntax()}",
                     new Blame(1, "swap!", "Function", args[1])
                     {
-                        Hint = "swap! calls the function with the atom's value. "
+                        Hint = "swap! calls the function with the value it holds. "
                                + $"To set the atom to {Blame.Shown(args[1])}, use reset!."
                     });
             if (tref is not null)
@@ -149,29 +151,29 @@ public sealed partial class Evaluator
 
         DefineBuiltin("add-watch", args =>
         {
-            if (args.Count != 3) throw EvalException.Misused("add-watch takes an atom or agent, a key and a function");
+            if (args.Count != 3) throw EvalException.Misused("add-watch takes an atom, an agent or a tref, a key and a function");
             var watching = WatchingOf("add-watch", args[0]);
             Function(args[2], "add-watch", 2);
             watching.Add(args[1], args[2]);
             return args[0];
         },
-            signature: "ref key f", doc: "Calls (f key ref old new) after each change of the atom or agent. A watch added with a key that has one replaces it.");
+            signature: "ref key f", doc: "Calls (f key ref old new) after each change of the atom, agent or tref. A watch added with a key that has one replaces it.");
         DefineBuiltin("remove-watch", args =>
         {
-            if (args.Count != 2) throw EvalException.Misused("remove-watch takes an atom or agent and a key");
+            if (args.Count != 2) throw EvalException.Misused("remove-watch takes an atom, an agent or a tref, and a key");
             WatchingOf("remove-watch", args[0]).Remove(args[1]);
             return args[0];
         },
             signature: "ref key", doc: "Takes away the watch that was added with the key.");
         DefineBuiltin("set-validator!", (args, at) =>
         {
-            if (args.Count != 2) throw EvalException.Misused("set-validator! takes an atom or agent and a function, or nil");
+            if (args.Count != 2) throw EvalException.Misused("set-validator! takes an atom, an agent or a tref, and a function or nil");
             SetValidator("set-validator!", WatchingOf("set-validator!", args[0]), Deref(args[0]), args[1], at);
             return NilValue.Instance;
         },
             signature: "ref f", doc: "Asks f before each change from now on, and refuses the change unless it gives true. nil takes it away.");
         DefineBuiltin("get-validator", args => WatchingOf("get-validator", One("get-validator", args)).Validator ?? NilValue.Instance,
-            signature: "ref", doc: "The validator of an atom or agent, or nil.");
+            signature: "ref", doc: "The validator of an atom, agent or tref, or nil.");
     }
 
     private static SExprBase Deref(SExprBase value) => value switch
@@ -179,7 +181,8 @@ public sealed partial class Evaluator
         AtomCell atom => atom.Value,
         AgentCell agent => agent.Value,
         TRefCell tref => Transaction.Current is { } transaction ? transaction.Read(tref) : tref.Value,
-        _ => Cell("deref", value, 0).Value
+        _ => throw EvalException.Blaming($"deref: expected an atom, an agent or a tref, got {value.ToSyntax()}",
+            new Blame(0, "deref", "an atom, an agent or a tref", value))
     };
 
     private static Watching WatchingOf(string name, SExprBase value) => value switch
@@ -229,5 +232,6 @@ public sealed partial class Evaluator
 
     private static AtomCell Cell(string name, SExprBase value, int argument) => value is AtomCell cell
         ? cell
-        : throw EvalException.Blaming($"{name}: expected an atom, got {value.ToSyntax()}", new Blame(argument, name, "atom", value));
+        : throw EvalException.Blaming($"{name}: expected an atom or a tref, got {value.ToSyntax()}",
+            new Blame(argument, name, "an atom or a tref", value));
 }

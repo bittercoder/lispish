@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ stm-deref-not-ref.lsp:1:8
+  │
+1 │ (deref 5)
+  │        ^ this is an Integer
+
+The deref function expects this argument to be of this type:
+
+    an atom, an agent or a tref
+
+But this argument has this value:
+
+    5

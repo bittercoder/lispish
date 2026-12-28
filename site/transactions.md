@@ -43,6 +43,8 @@ that each check what the other changes can't both succeed on old values.
 ;=> (false true)
 ```
 
+The body of `dosync` has a scope of its own, as `let`'s does, so a `def` inside it isn't seen outside.
+
 A `dosync` inside another joins it, and both commit together. An exception that leaves the outer `dosync` drops every
 change. A transaction that's overtaken 10,000 times throws.
 

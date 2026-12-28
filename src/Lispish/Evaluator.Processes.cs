@@ -250,6 +250,7 @@ public sealed partial class Evaluator
         // none came in the given milliseconds.
         DefineBuiltin("receive-message", args =>
         {
+            RefuseWaitInTransaction("receive-message");
             if (args is not [var accept, var timeout])
                 throw EvalException.Misused("receive-message expects (receive-message accept milliseconds)");
             if (timeout is not (NilValue or IntValue { Value: >= 0 }))

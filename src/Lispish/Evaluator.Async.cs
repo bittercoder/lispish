@@ -50,7 +50,7 @@ public sealed partial class Evaluator
     private DotNetObject StartAsync(
         ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, List? call, bool awaitsResult)
     {
-        RefuseInTransaction(closure.Name ?? "an async function", at);
+        RefuseInTransaction(closure.Name is { } named && !named.StartsWith('%') ? named : "an async function", at);
         var scope = Bind(closure, [..args], at, call, givesArguments: true);
         var outer = (Current, _evaluatingFile, _loader);
         // Each call is an evaluation of its own, so that two that require a file are not taken for a circle.
@@ -311,7 +311,7 @@ public sealed partial class Evaluator
     {
         var name = ((Symbol)form.First).Name;
         // A transaction cannot be picked up again after a wait, which is not something still to be done.
-        if (name == "dosync") return AwaitInTransaction(form, refused);
+        if (name == "dosync") return IsRecurAt(form, refused) ? RecurInTransaction(refused) : AwaitInTransaction(form, refused);
         return new EvalException($"await is not supported inside {name} yet", form.Position)
         {
             // One that a macro made is not underlined, as it is not written here.
@@ -327,6 +327,16 @@ public sealed partial class Evaluator
                     : $"Await it before the {name}, and use the name of the result: (let [result (await ...)] ...)."
             }
         };
+    }
+
+    // recur in an async function waits, so is found with the awaits.
+    private static bool IsRecurAt(List code, SourcePosition at)
+    {
+        if (code is { IsEmpty: false, First: Symbol { Name: "recur" } } && code.Position == at) return true;
+        foreach (var item in code)
+            if (BindingList.Items(item) is { } list && IsRecurAt(list, at))
+                return true;
+        return false;
     }
 
     private static EvalException AwaitInTransaction(List form, SourcePosition refused) =>
