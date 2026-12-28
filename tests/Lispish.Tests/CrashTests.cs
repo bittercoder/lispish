@@ -111,7 +111,7 @@ public sealed class CrashTests
         var output = new StringWriter();
         Repl.Run(new StringReader("(boom)\n(+ 1 1)\n"), output, own);
         Assert.Contains("error: Internal error", output.ToString());
-        Assert.Contains("lispish> 2", output.ToString());
+        Assert.Contains("> 2", output.ToString());
         Assert.DoesNotContain("   at ", output.ToString());
     }
 

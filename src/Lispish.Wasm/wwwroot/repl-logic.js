@@ -42,19 +42,7 @@ export function overflow(lengths, { entries, characters }) {
     return drop;
 }
 
-export const prompt = module => `${module ?? 'lispish'}> `;
-
-/**
- * Enter puts a new line at a position in the input before it is known whether the input is complete. This gives what
- * has been typed at that new line since, or null if the input has been changed some other way.
- */
-export function typedAfter(before, at, now) {
-    const head = `${before.slice(0, at)}\n`;
-    const tail = before.slice(at);
-    return now.length >= head.length + tail.length && now.startsWith(head) && now.endsWith(tail)
-        ? now.slice(head.length, now.length - tail.length)
-        : null;
-}
+export const prompt = module => module ? `${module}> ` : '> ';
 
 /** The text with a suggestion taken: it replaces what was typed, from where the completion starts to the cursor. */
 export const applyCompletion = (text, start, cursor, item) =>

@@ -5,9 +5,10 @@
 // not loaded until an example comes near the screen or is used.
 import { createRuntime } from './lispish-client.js';
 import { createExampleRunner } from './example-runner.js';
-import { create, createEditor, outputLine } from './lispish-editor.js';
+import { create, createEditor } from './lispish-editor.js';
+import { appendOutput } from './output-view.js';
 import { spansOfParts } from './highlight.js';
-import { followTheme, hydrate, registerDefaults, showRich } from './lispish-visuals.js';
+import { followTheme, hydrate, registerDefaults } from './lispish-visuals.js';
 
 registerDefaults();
 
@@ -42,26 +43,12 @@ export function mountExample(container, runtime = sharedRuntime()) {
         create('div', { class: 'lispish-bar' }, status, stopButton, resetButton));
     container.classList.add('lispish-mounted');
 
-    function show(kind, shown, spans) {
-        if (kind === 'clear') {
-            output.replaceChildren();
-        } else if (kind === 'printed') {
-            // Printed text comes in pieces, which are not lines.
-            const last = output.lastChild;
-            if (last?.className === 'lispish-printed') last.firstChild.appendData(shown);
-            else output.append(create('span', { class: 'lispish-printed' }, shown));
-        } else {
-            const printed = output.lastChild?.className === 'lispish-printed' && output.lastChild.textContent;
-            if (printed && !printed.endsWith('\n')) output.append('\n');
-            if (kind === 'rich') showRich(output, spans, shown, () => outputLine(kind, shown, spans));
-            else output.append(outputLine(kind, shown, spans, source => {
-                editor.set(source);
-                input.focus();
-                changed();
-                runner.edited();
-            }));
-        }
-    }
+    const show = (kind, shown, spans) => appendOutput(output, kind, shown, spans, source => {
+        editor.set(source);
+        input.focus();
+        changed();
+        runner.edited();
+    });
 
     const runner = createExampleRunner(runtime, {
         source: () => input.value,

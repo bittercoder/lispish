@@ -71,8 +71,11 @@
 .lispish-repl .lispish-error { color: var(--lispish-error); }
 .lispish-repl .lispish-truncated { color: var(--lispish-muted); font-style: italic; }
 
-.lispish-parinfer {
-    margin-left: auto;
-    font-size: 0.85em;
-    cursor: pointer;
+.lispish-repl-status:has(.lispish-status:empty) {
+    display: none;
+}
+
+.lispish-repl-status {
+    padding: 4px 12px;
+    border-top: 1px solid var(--lispish-border);
 }

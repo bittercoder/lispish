@@ -13,6 +13,11 @@ export class Stopped extends Error {
 // what the editor asks.
 const newWorker = role => new Worker(new URL('./lispish-worker.js', import.meta.url), { type: 'module', name: role });
 
+/** What to say of a runtime while it is not ready, or while something is running in it. */
+export const runtimeStatus = (state, running) =>
+    state === 'failed' ? 'The runtime could not be loaded. Check your connection and reload the page.'
+        : !running ? '' : state === 'loading' ? 'Loading the runtime (about 10 MB)…' : 'Running…';
+
 export function createRuntime({ createWorker = newWorker } = {}) {
     let worker = null;
     let state = 'idle'; // then loading, and ready or failed; crashed if it breaks once ready
@@ -183,6 +188,19 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         /** Runs an example on its own. */
         run: (source, onOutput, steps = 0) => execute('RunAsync', [source, steps], onOutput),
         replRun: (source, onOutput) => execute('ReplRunAsync', [source], onOutput),
+        /**
+         * Runs a program on its own and records it, step by step. Gives a run as run does, whose done resolves to
+         * {steps, output, flow, truncated}.
+         */
+        record(source, watches = []) {
+            const run = execute('RecordAsync', [source, JSON.stringify(watches)], () => { });
+            const done = run.done.then(recording => {
+                const parsed = JSON.parse(recording);
+                for (const shown of parsed.output) shown.spans = shown.spans ? JSON.parse(shown.spans) : undefined;
+                return parsed;
+            });
+            return { done, stop: run.stop, dispose: run.dispose };
+        },
         replReset: () => call('ReplReset'),
         replModuleName: () => call('ReplModuleName'),
         /** isIncomplete for the REPL's next input, which is read as what it has run left it. */
@@ -196,7 +214,10 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         /** How the call at the cursor is written: {label, parameters: [[start, end]...], active}, or null outside a call. */
         signature: async (source, cursor) => JSON.parse(await help('Signature', source, cursor) || 'null'),
         /** All that is written of a name that completion offered, or an empty string if nothing is known of it. */
-        documentation: (name, source) => help('Documentation', name, source),
+        documentation: async (name, source) => {
+            const written = await help('Documentation', name, source);
+            return written ? JSON.parse(written) : null;
+        },
         /**
          * What Parinfer makes of the text, as {text, cursor, success}. The mode is 'indent', 'paren' or 'smart'; smart is
          * given the text as it was before the edit, and where the cursor was in it, to know what the edit was.

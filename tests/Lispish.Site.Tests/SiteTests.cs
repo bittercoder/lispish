@@ -163,17 +163,18 @@ public sealed class SiteTests : IDisposable
     }
 
     [Fact]
-    public void APageWithTheRepl_LoadsItsScriptAndStyles()
+    public void APageWithThePlayground_LoadsItsScriptAndStyles()
     {
         TwoPages();
-        Put("pages/guide/a.md", "# A\n\n<div class=\"lispish-repl\"></div>\n");
+        Put("pages/guide/a.md", "# A\n\n<div class=\"lispish-playground\"></div>\n");
         SiteBuilder.Build(Source, Output);
 
         var page = Read("guide/a.html");
-        Assert.Contains("<div class=\"lispish-repl\"></div>", page);
-        Assert.Contains("from '../lispish-repl.js'", page);
+        Assert.Contains("<div class=\"lispish-playground\"></div>", page);
+        Assert.Contains("from '../lispish-playground.js'", page);
         Assert.Contains("href=\"../lispish-example.css\"", page);
         Assert.Contains("href=\"../lispish-repl.css\"", page);
+        Assert.Contains("href=\"../lispish-playground.css\"", page);
         Assert.DoesNotContain("lispish-example.js", page);
     }
 

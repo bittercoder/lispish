@@ -4,7 +4,7 @@ namespace Lispish.Playground;
 /// Runs source text and reports what a terminal would show. Nothing here waits on a task, so it can be used where
 /// there is only one thread, as in a browser.
 /// </summary>
-public sealed class PlaygroundSession
+public sealed partial class PlaygroundSession
 {
     private readonly Action<PlaygroundOutput> _output;
     private State _state;
@@ -29,7 +29,7 @@ public sealed class PlaygroundSession
     public SignatureLine? Signature(string text, int cursor) => _state.Signatures.At(text, cursor);
 
     /// <summary>All that is written of a name that completion offered: how it is written, what kind it is and what it does.</summary>
-    public string? Documentation(string name, string text) => _state.Completer.Documentation(name, text);
+    public NameHelp? Help(string name, string text) => _state.Completer.Help(name, text);
 
     /// <summary>Starts again, with nothing defined. What was left running is no longer heard from.</summary>
     public void Reset()
@@ -92,7 +92,12 @@ public sealed class PlaygroundSession
     /// Evaluates each expression in the text in turn, stopping at the first that fails. With a limit of steps, code that
     /// takes more is stopped, as one that never ends would not be otherwise; what it needs to be run again is said.
     /// </summary>
-    public async Task RunAsync(string source, long? stepLimit = null)
+    public Task RunAsync(string source, long? stepLimit = null) => RunAsync(
+        source, stepLimit,
+        $"Stopped: this took more than {stepLimit} steps without finishing. It is run as you type with a limit; "
+        + "press Ctrl+Enter (Cmd+Enter on a Mac) to run it without one.");
+
+    private async Task<bool> RunAsync(string source, long? stepLimit, string stopped)
     {
         var state = _state; // a reset part way through does not move the rest to the new one
         state.LimitSteps(stepLimit);
@@ -106,7 +111,7 @@ public sealed class PlaygroundSession
         catch (ParseException e)
         {
             state.Fail(e, ran: false);
-            return;
+            return false;
         }
 
         foreach (var expression in expressions)
@@ -117,17 +122,17 @@ public sealed class PlaygroundSession
             }
             catch (Exception e) when (StepLimitExceeded.IsIn(e))
             {
-                state.Emit(OutputKind.Error,
-                    $"Stopped: this took more than {stepLimit} steps without finishing. It is run as you type with a limit; "
-                    + "press Ctrl+Enter (Cmd+Enter on a Mac) to run it without one.");
-                return;
+                state.Emit(OutputKind.Error, stopped);
+                return false;
             }
             catch (Exception e) // whatever goes wrong, the page is told rather than the host failing
             {
                 state.Fail(e, at: expression.Position);
-                return;
+                return false;
             }
         }
+
+        return true;
     }
 
     // What a reset replaces.
@@ -164,6 +169,8 @@ public sealed class PlaygroundSession
         }
 
         public string? ModuleName { get; private set; }
+
+        public Evaluator Evaluator => _evaluator;
 
         public void Dispose() => _evaluator.Dispose();
 

@@ -49,3 +49,10 @@ runs:
     - shell: bash
       if: inputs.configuration == 'Debug'
       run: node tests/Lispish.Wasm.Smoke/smoke.mjs
+    # The runners have Chrome, so only the library that drives it is installed.
+    - shell: bash
+      if: inputs.configuration == 'Debug'
+      run: |
+        dotnet run --project src/Lispish.Site
+        npm ci --ignore-scripts --prefix tests/Lispish.Browser
+        node --test "tests/Lispish.Browser/*.test.mjs"

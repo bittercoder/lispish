@@ -31,6 +31,17 @@ public sealed partial class Evaluator
         ["catch"] = "(catch System.Exception e (.Message e))",
     };
 
+    /// <summary>A call that shows how a name is used, one to a line if there are several; null if none is written.</summary>
+    internal string? ExampleOf(string name)
+    {
+        var written = FormOf(name)?.Example
+            ?? (TryGlobalValue(name, out var value) && value is MacroValue { Shape: { } shape }
+                ? MacroShape.Named(shape, name).Example
+                : null)
+            ?? Examples.GetValueOrDefault(name);
+        return written?.Split(", where ")[0].Replace(", or (", "\n(").Replace(") or (", ")\n(");
+    }
+
     internal static IEnumerable<string> OtherShapeNames => Shapes.Keys.Concat(Examples.Keys);
 
     private static Shape? ShapeOf(SpecialForm form) =>

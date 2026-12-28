@@ -1,0 +1,586 @@
+/* The Playground. The editor's colours and layers are those of lispish-example.css, and the REPL's of
+   lispish-repl.css, which are loaded with this. */
+.article:has(.lispish-playground) {
+    max-width: var(--measure-wide);
+}
+
+.lispish-playground {
+    --lispish-now: color-mix(in srgb, var(--amber) 15%, transparent);
+    color: var(--lispish-text);
+    font-size: 15px;
+}
+
+.lispish-playground [hidden] {
+    display: none !important;
+}
+
+.lispish-playground button {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--lispish-border);
+    border-radius: 8px;
+    background: var(--lispish-background);
+    color: var(--lispish-text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.lispish-playground button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.lispish-top,
+.lispish-choose,
+.lispish-run-bar,
+.lispish-buttons,
+.lispish-timeline,
+.lispish-samples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.lispish-top,
+.lispish-choose {
+    margin-bottom: 14px;
+}
+
+.lispish-grow {
+    flex: 1;
+}
+
+.lispish-quiet {
+    color: var(--lispish-muted);
+    font-size: 13px;
+}
+
+.lispish-end {
+    margin-left: auto;
+}
+
+.lispish-playground .lispish-modes {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--lispish-text) 6%, var(--lispish-background));
+}
+
+.lispish-playground .lispish-modes button {
+    border-color: transparent;
+    background: transparent;
+    font-weight: 700;
+    font-size: 14px;
+}
+
+.lispish-playground .lispish-modes button[aria-pressed="true"] {
+    background: var(--lispish-background);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+}
+
+.lispish-playground .lispish-stop {
+    color: var(--lispish-error);
+}
+
+.lispish-playground .lispish-help-button {
+    width: 34px;
+    padding: 0;
+    border-radius: 50%;
+    font-weight: 800;
+}
+
+.lispish-playground .lispish-samples button {
+    min-height: 36px;
+    border-width: 2px;
+    border-radius: 999px;
+    font-size: 14px;
+}
+
+.lispish-playground .lispish-samples button[aria-pressed="true"] {
+    border-color: var(--iris);
+    background: color-mix(in srgb, var(--iris) 11%, var(--lispish-background));
+}
+
+.lispish-columns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.lispish-main-column,
+.lispish-side-column {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.lispish-main-column { flex: 999 1 560px; }
+.lispish-side-column { flex: 1 1 320px; }
+
+.lispish-panels {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.lispish-card {
+    padding: 12px 14px;
+    border: 1px solid var(--lispish-border);
+    border-radius: var(--radius, 12px);
+    background: var(--lispish-background);
+}
+
+.lispish-card h3 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.lispish-card h3 small {
+    color: var(--lispish-muted);
+    font-weight: 400;
+}
+
+.lispish-card p {
+    margin: 0 0 10px;
+}
+
+.lispish-flush {
+    padding: 0;
+    overflow: hidden;
+}
+
+.lispish-flush > h3 {
+    margin: 0;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--lispish-border);
+    color: var(--lispish-muted);
+}
+
+.lispish-run-bar {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--lispish-border);
+}
+
+.lispish-playground .lispish-primary-button {
+    min-height: 36px;
+    padding: 0 20px;
+    border-color: var(--iris);
+    background: var(--iris);
+    color: var(--on-accent, #fff);
+    font-weight: 800;
+    font-size: 14px;
+}
+
+.lispish-playground .lispish-secondary-button {
+    min-height: 36px;
+    border: 2px solid var(--iris);
+    color: var(--iris);
+    font-weight: 800;
+    font-size: 14px;
+}
+
+/* The program and its line numbers, which keep to the same line height. */
+.article .lispish-code .lispish-painted {
+    padding: 0 2ch 0 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+
+.lispish-code {
+    display: flex;
+    align-items: stretch;
+}
+
+.lispish-code .lispish-field {
+    flex: 1;
+}
+
+.lispish-code .lispish-editor {
+    min-height: 220px;
+    padding: 10px 16px 10px 10px;
+}
+
+.lispish-code pre,
+.lispish-code textarea,
+.lispish-line-note {
+    margin: 0;
+    font: 14px/26px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-ligatures: none;
+    letter-spacing: normal;
+    tab-size: 4;
+}
+
+.lispish-gutter {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    padding: 10px 0;
+}
+
+.lispish-playground .lispish-gutter button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    width: 48px;
+    height: 26px;
+    min-height: 0;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--lispish-muted);
+    font: 12px ui-monospace, Menlo, monospace;
+}
+
+.lispish-gutter button::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.lispish-gutter button:hover::before { background: color-mix(in srgb, var(--coral) 40%, transparent); }
+.lispish-gutter button[aria-pressed="true"]::before { background: var(--coral); }
+
+.lispish-code .lispish-layers {
+    position: relative;
+}
+
+.lispish-code .lispish-layers > .lispish-line-mark {
+    position: absolute;
+    top: calc(var(--line) * 26px);
+    right: 0;
+    left: -10px;
+    height: 26px;
+    background: var(--lispish-now);
+    box-shadow: inset 3px 0 0 var(--amber);
+    pointer-events: none;
+}
+
+/* Two columns of the code's own font past the end of the line, and the 10px that the mark starts before it. */
+.lispish-line-note {
+    position: absolute;
+    left: calc(var(--column) * 1ch + 2ch + 10px);
+    color: var(--amber);
+    white-space: nowrap;
+}
+
+.lispish-debug-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--lispish-border);
+    background: color-mix(in srgb, var(--lispish-text) 4%, var(--lispish-background));
+}
+
+.lispish-timeline input {
+    flex: 1;
+    min-width: 8em;
+    accent-color: var(--iris);
+}
+
+.lispish-count {
+    color: var(--lispish-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.lispish-story {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.lispish-debug-controls .lispish-quiet:empty {
+    display: none;
+}
+
+.lispish-playground button.lispish-quiet {
+    margin-left: auto;
+    border: 0;
+    background: none;
+    color: var(--lispish-muted);
+}
+
+.lispish-unfolded,
+.lispish-values,
+.lispish-stack,
+.lispish-watch,
+.lispish-item,
+.lispish-example-line {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.lispish-unfolded {
+    margin: 0;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.lispish-values {
+    margin: 0;
+    font-size: 13px;
+}
+
+.lispish-row {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+
+.lispish-row dt { flex: none; max-width: 50%; overflow-wrap: anywhere; }
+
+.lispish-row dd {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--teal);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.lispish-row.lispish-changed { background: var(--lispish-now); }
+.lispish-row.lispish-unknown dd { color: var(--lispish-muted); font-style: italic; }
+
+.lispish-playground .lispish-row button {
+    min-height: 0;
+    padding: 0 4px;
+    border: 0;
+    color: var(--lispish-muted);
+}
+
+.lispish-watch {
+    width: 100%;
+    height: 32px;
+    margin-top: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--lispish-border);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--lispish-text);
+    font-size: 12px;
+}
+
+.lispish-stack {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    color: var(--lispish-muted);
+}
+
+.lispish-stack li { padding: 2px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+
+.lispish-stack li:first-child {
+    background: color-mix(in srgb, var(--iris) 11%, transparent);
+    color: var(--lispish-text);
+    font-weight: 700;
+}
+
+.lispish-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.lispish-playground .lispish-flow button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    border-width: 2px;
+    text-align: left;
+}
+
+.lispish-flow button + button::before {
+    content: "";
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 50%;
+    width: 2px;
+    height: 12px;
+    background: var(--lispish-border);
+}
+
+.lispish-playground .lispish-flow button[aria-pressed="true"] { box-shadow: inset 5px 0 0 var(--coral); }
+
+.lispish-playground .lispish-flow button[aria-current="true"] {
+    border-color: var(--amber);
+    background: var(--lispish-now);
+}
+
+.lispish-item {
+    max-width: 12em;
+    padding: 0 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--coral);
+    color: var(--on-accent, #fff);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lispish-example-line {
+    font-size: 19px;
+    text-align: center;
+}
+
+.lispish-tasks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lispish-tasks li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+}
+
+.lispish-tasks li::before {
+    content: "";
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--lispish-border);
+    border-radius: 6px;
+    color: var(--lispish-background);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.lispish-tasks li.lispish-done::before {
+    content: "✓";
+    border-color: var(--teal);
+    background: var(--teal);
+}
+
+.lispish-nothing {
+    margin: 0 !important;
+    padding: 14px 16px;
+}
+
+.lispish-playground .lispish-output {
+    margin: 0;
+    border-top: 0;
+    font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.lispish-party {
+    margin: 0 !important;
+    padding: 10px 14px;
+    border-top: 1px solid var(--lispish-border);
+    background: color-mix(in srgb, var(--iris) 11%, var(--lispish-background));
+}
+
+.lispish-party::before {
+    content: "\\(^~^)/  ";
+    color: var(--coral);
+    font: 800 16px ui-monospace, Menlo, monospace;
+    white-space: pre;
+}
+
+.lispish-help {
+    box-sizing: border-box;
+    width: min(36rem, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    padding: 0;
+    border: 1px solid var(--lispish-border);
+    border-radius: var(--radius, 12px);
+    background: var(--lispish-background);
+    color: var(--lispish-text);
+}
+
+.lispish-help[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.lispish-help::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.lispish-help-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--lispish-border);
+}
+
+.article .lispish-help h2,
+.article .lispish-help h3 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    line-height: 1.4;
+}
+
+.article .lispish-help h2 { font-size: 17px; }
+.article .lispish-help h3 { margin-bottom: 4px; font-size: 14px; }
+
+.lispish-help-body {
+    overflow-y: auto;
+    padding: 12px 16px 16px;
+}
+
+.lispish-help-body p {
+    margin: 0 0 10px;
+}
+
+.article .lispish-help pre {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+}
+
+.article .lispish-help table {
+    display: table;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.lispish-help th,
+.lispish-help td {
+    padding: 4px 8px 4px 0;
+    border: 0;
+    border-top: 1px solid var(--lispish-border);
+    background: none;
+    text-align: left;
+    font-weight: 400;
+}
+
+.lispish-help tr:first-child > * { border-top: 0; }
+.lispish-help th { width: 40%; }
+.lispish-help p code { white-space: nowrap; }
+.lispish-help td { color: var(--lispish-muted); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .lispish-party,
+    .lispish-item {
+        animation: lispish-pop 0.25s ease-out;
+    }
+}
+
+@keyframes lispish-pop {
+    from { transform: scale(0.85); opacity: 0; }
+}

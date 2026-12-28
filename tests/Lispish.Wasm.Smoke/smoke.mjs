@@ -218,6 +218,16 @@ const tests = {
         assert.equal(kind, 'error');
         assert.match(text, /startIndex cannot be larger than length of string/);
     },
+    async 'a run is recorded step by step, with its flow and watches'() {
+        const source = `(flow f (a (flow/source (list 1 2))) (b (flow/map inc) :in a) (c (flow/sink println) :in b))
+            (await (flow/wait (flow/start f)))`;
+        const recording = JSON.parse(await lispish.RecordAsync(source, '["(+ 1 1)"]'));
+        assert.deepEqual(recording.output.filter(o => o.kind === 'error'), []);
+        assert.deepEqual(recording.flow.map(node => node.id), ['a', 'b', 'c']);
+        assert.ok(recording.steps.some(step => step.kind === 'node' && step.node === 'c' && step.item === '3'));
+        assert.equal(recording.steps.at(-1).kind, 'end');
+        assert.equal(recording.steps[0].watches[0].value, '2');
+    },
     async 'code is formatted'() {
         assert.equal(lispish.Format('(when a b)', 6), '(when a\n  b)');
         assert.equal(lispish.Format('(when', 60), null);

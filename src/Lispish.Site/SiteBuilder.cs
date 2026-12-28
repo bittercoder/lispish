@@ -297,11 +297,15 @@ public static partial class SiteBuilder
         var styles = new StringBuilder();
         var script = new StringBuilder();
         var examples = page.Examples.Count > 0;
-        if (examples || page.HasRepl)
+        if (examples || page.HasPlayground)
             styles.Append($"<link rel=\"stylesheet\" href=\"{root}lispish-example.css{stamp}\">\n");
-        if (page.HasRepl) styles.Append($"<link rel=\"stylesheet\" href=\"{root}lispish-repl.css{stamp}\">\n");
+        if (page.HasPlayground)
+        {
+            foreach (var sheet in (string[])["lispish-repl.css", "lispish-playground.css"])
+                styles.Append($"<link rel=\"stylesheet\" href=\"{root}{sheet}{stamp}\">\n");
+        }
         if (examples) script.Append(Mount("mountExamples", "lispish-example.js"));
-        if (page.HasRepl) script.Append(Mount("mountRepls", "lispish-repl.js"));
+        if (page.HasPlayground) script.Append(Mount("mountPlaygrounds", "lispish-playground.js"));
 
         var (unlisted, banner) = released is null
             ? ("", "")

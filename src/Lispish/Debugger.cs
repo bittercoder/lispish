@@ -74,6 +74,14 @@ public sealed class DebugFrame
 
     internal Environment Env { get; }
 
+    // The function that this is a call of, what it was given and the code that called it, where those are known.
+    internal ClosureValue? Function { get; init; }
+    internal IReadOnlyList<SExprBase>? Arguments { get; init; }
+    internal List? Call { get; init; }
+
+    // Whether this is a call of a function that the program wrote, rather than one of the language or of a macro.
+    internal bool IsProgramCall => Function is { IsHelper: false } function && !Debugger.CarriesOn(function);
+
     /// <summary>
     /// The names the function has, its parameters and what it has bound with let, and what they hold as written. A lazy
     /// sequence is not read: what it has not produced is shown as "...".
@@ -108,6 +116,9 @@ public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFra
 
     /// <summary>1 for the program's own thread, and 1 more than the pid for a process.</summary>
     public int ThreadId { get; } = threadId;
+
+    // The node of a flow that an item has entered, where that is what stopped the program.
+    internal (string Flow, string Node, SExprBase Item)? FlowEntry { get; init; }
 
     /// <summary>The process that is stopped, if one is.</summary>
     public DebugProcess? Process { get; } = process;
@@ -206,6 +217,8 @@ public sealed partial class Debugger : IDisposable
     internal sealed class Activation(ClosureValue? function)
     {
         public ClosureValue? Function = function;
+        public IReadOnlyList<SExprBase>? Arguments;
+        public List? Call;
         public SourcePosition At, UserAt; // where it last was, and where in a program, rather than in the library
         public Environment? Env, UserEnv;
         // The line last reached, and the last in the language's own library: code it expands to comes between a
@@ -213,7 +226,11 @@ public sealed partial class Debugger : IDisposable
         public (string? Source, int Line) Last, LastInLibrary;
 
         public Activation Copy() =>
-            new(Function) { At = At, Env = Env, UserAt = UserAt, UserEnv = UserEnv, Last = Last, LastInLibrary = LastInLibrary };
+            new(Function)
+            {
+                Arguments = Arguments, Call = Call, At = At, Env = Env, UserAt = UserAt, UserEnv = UserEnv, Last = Last,
+                LastInLibrary = LastInLibrary,
+            };
     }
 
     /// <summary>
@@ -252,20 +269,29 @@ public sealed partial class Debugger : IDisposable
     }
 
     // The code that runs next on this thread is a process. Called as it starts, where nothing of it has been seen.
-    internal void BeginProcess(long pid) => NewFlow(pid, $"process {pid}");
+    internal void BeginProcess(long pid)
+    {
+        var flow = NewFlow(pid, $"process {pid}");
+        if (StepIntoProcesses) flow.Mode = Resume.StepIn;
+    }
+
+    // Set by a handler that steps through everything, as a process has not been told by any stop what to do.
+    internal bool StepIntoProcesses { get; set; }
 
     internal void EndProcess(long pid) => _latest.TryRemove(pid, out _);
 
     // An async function is called. It runs as far as its first wait, on this thread, and then on whichever thread it
     // resumes on, while the code that called it carries on. So it has a line of control of its own, which starts with
     // the calls that were waiting. Gives the one that was running, to be put back when the call has returned.
-    internal object? BeginAsync(ClosureValue function)
+    internal object? BeginAsync(ClosureValue function, IReadOnlyList<SExprBase> arguments, List? call)
     {
         var parent = t_quiet ? null : State();
         if (parent is null) return null;
+        var called = Called(function, parent.Stack[^1]);
+        (called.Arguments, called.Call) = (arguments, call);
         var child = new Flow(this, parent.Process, parent.Label)
         {
-            Stack = [..parent.Stack.Select(a => a.Copy()), Called(function, parent.Stack[^1])],
+            Stack = [..parent.Stack.Select(a => a.Copy()), called],
             Parent = parent, Mode = parent.Mode, OriginDepth = parent.OriginDepth, Origin = parent.Origin,
         };
         SetFlow(child);
@@ -287,12 +313,20 @@ public sealed partial class Debugger : IDisposable
         if (before is not null) SetFlow(before);
     }
 
+    /// <summary>
+    /// A function that a program defines has returned, on the thread that was running it. The frames are those of the
+    /// calls as they wait, innermost first, and the first is the one that returned.
+    /// </summary>
+    internal event Action<IReadOnlyList<DebugFrame>, SExprBase>? Returned;
+
     // A function has been called, from a call written at this place.
-    internal void Enter(ClosureValue function)
+    internal void Enter(ClosureValue function, IReadOnlyList<SExprBase> arguments, List? call)
     {
         if (t_quiet) return;
         var stack = State().Stack;
-        stack.Add(Called(function, stack[^1]));
+        var activation = Called(function, stack[^1]);
+        (activation.Arguments, activation.Call) = (arguments, call);
+        stack.Add(activation);
     }
 
     // A function that no line of a program defines, as the library's own, or one that a macro makes of code written in
@@ -302,25 +336,32 @@ public sealed partial class Debugger : IDisposable
 
     private static bool IsLibrary(SourcePosition at) => !at.IsKnown;
 
-    private static bool CarriesOn(ClosureValue function) =>
+    internal static bool CarriesOn(ClosureValue function) =>
         IsLibrary(function.DefinedAt) || function.IsMacroBound || Evaluator.IsGensym(function.Name);
 
     // A tail call: the function takes the place of the one that made it, so there is no more to see of that one.
-    internal void Replace(ClosureValue function)
+    internal void Replace(ClosureValue function, IReadOnlyList<SExprBase> arguments)
     {
         if (t_quiet) return;
         var stack = State().Stack;
         var top = stack[^1];
         var carriesOn = CarriesOn(function);
-        top.Function = function;
+        // A program's function that ends in a call of the library's is still the one to be seen, and to return.
+        if (!(carriesOn && !StepIntoLibrary && top.Function is { } current && !CarriesOn(current)))
+            (top.Function, top.Arguments) = (function, arguments);
         if (!carriesOn) top.Last = top.LastInLibrary = default;
     }
 
-    internal void Leave()
+    // result is null where the function is left by an exception.
+    internal void Leave(SExprBase? result)
     {
         if (t_quiet) return;
-        var stack = State().Stack;
-        if (stack.Count > 1) stack.RemoveAt(stack.Count - 1);
+        var state = State();
+        var stack = state.Stack;
+        if (stack.Count <= 1) return;
+        if (result is not null && Returned is { } returned && stack[^1].Function is { IsHelper: false } function && !CarriesOn(function))
+            returned(Frames(state, actualTop: false), result);
+        stack.RemoveAt(stack.Count - 1);
     }
 
     private static int ThreadIdOf(Flow flow) => flow.Process == 0 ? 1 : (int)(1 + flow.Process);
@@ -418,7 +459,10 @@ public sealed partial class Debugger : IDisposable
             var actual = actualTop && i == state.Stack.Count - 1 || !activation.UserAt.HasLocation;
             var (at, env) = actual ? (activation.At, activation.Env) : (activation.UserAt, activation.UserEnv);
             var name = activation.Function is { } f ? f.Name ?? "<lambda>" : state.Label;
-            frames.Add(new DebugFrame(name, at, env ?? new Environment(), EmbeddedSources.IsEmbedded(SourceOf(at))));
+            frames.Add(new DebugFrame(name, at, env ?? new Environment(), EmbeddedSources.IsEmbedded(SourceOf(at)))
+            {
+                Function = activation.Function, Arguments = activation.Arguments, Call = activation.Call,
+            });
         }
         return frames;
     }

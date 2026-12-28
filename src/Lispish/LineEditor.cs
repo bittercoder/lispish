@@ -19,7 +19,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     Func<string, int, Completions>? complete = null, Func<bool>? keyWaiting = null,
     Func<string, int, Completions>? completeAll = null, Func<string, string, string?>? document = null,
     Func<string, int, SignatureLine?>? signature = null, bool parinfer = false,
-    Func<string, bool>? incomplete = null, string continuation = "......> ")
+    Func<string, bool>? incomplete = null, string continuation = Repl.ContinuationPrompt)
 {
     // The forms that what is typed is coloured by, with the macros of the session; null for the language's own.
     internal Func<FormRegistry>? Forms { get; init; }

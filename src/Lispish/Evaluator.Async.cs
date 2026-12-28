@@ -59,7 +59,7 @@ public sealed partial class Evaluator
             // The depth is that of the thread's stack, so the call only counts until it first has to wait.
             EnterCall(at);
             // The function has a line of control of its own, which carries on after this call has returned.
-            var caller = Debugger?.BeginAsync(closure);
+            var caller = Debugger?.BeginAsync(closure, args, call);
             try
             {
                 return new DotNetObject(RunAsync(closure, scope, awaitsResult));
@@ -519,7 +519,7 @@ public sealed partial class Evaluator
         ClosureValue closure, SExprBase[] args, SourcePosition at, List? call)
     {
         var scope = Bind(closure, args, at, call, givesArguments: true);
-        Debugger?.Replace(closure);
+        Debugger?.Replace(closure, args);
         return (await Carry(EvalAllButLastAsync(closure.Body, scope)), scope);
     }
 

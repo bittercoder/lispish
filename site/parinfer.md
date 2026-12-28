@@ -26,14 +26,13 @@ A mode decides whether the brackets or the indentation wins.
 
 ## While you type
 
-Parinfer is on by default in the editable examples on these pages, in the [REPL page](repl.md) and in the terminal
+Parinfer is on by default in the editable examples on these pages, in the [Playground](repl.md) and in the terminal
 REPL. The VS Code extension and the language server don't have it.
 
-In the page, the box under the REPL's input turns it on and off, and the page remembers your choice. The closing
-brackets appear after the cursor, and a new line starts indented to the body of the form you're in.
+In the page, it's always on. The closing brackets appear after the cursor, and a new line starts indented to the body of
+the form you're in.
 
-In the terminal, set `LISPISH_PARINFER=off` to turn it off. **Up** and **Down** move between the lines of your input,
-and **Alt+Enter** or **Ctrl+J** starts an indented line anywhere in it. The [REPL page](repl.md) lists the keys.
+In the terminal, set `LISPISH_PARINFER=off` to turn it off. [Editing at the REPL](repl-editing.md) lists the keys.
 
 ## From Lispish
 

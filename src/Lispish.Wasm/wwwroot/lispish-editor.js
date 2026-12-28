@@ -1,27 +1,9 @@
 // The editor that examples and the REPL type into: a textarea lying over a coloured copy of its text. The copy is
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
+import { previewOf } from './completion-preview.js';
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
 import { applyCompletion, changeBetween, kindMark, signatureParts, stepSelection } from './repl-logic.js';
-
-const parinferKey = 'lispish-parinfer';
-
-/** Whether closing brackets are worked out from the indentation (Parinfer's Smart Mode, run by the runtime). On unless it was turned off. */
-export function parinferOn() {
-    try {
-        return localStorage.getItem(parinferKey) !== 'off';
-    } catch {
-        return true; // storage is not available: the default
-    }
-}
-
-export function setParinfer(on) {
-    try {
-        localStorage.setItem(parinferKey, on ? 'on' : 'off');
-    } catch {
-        // not remembered
-    }
-}
 
 export function create(tag, attributes = {}, ...children) {
     const element = document.createElement(tag);
@@ -57,6 +39,12 @@ export const outputLine = (kind, text, shape, apply) => {
         ...fixes.length ? ['\n'] : []); // so that what follows is not beside the buttons
 };
 
+export function button(label, attributes, action) {
+    const element = create('button', { type: 'button', ...attributes }, label);
+    element.addEventListener('click', action);
+    return element;
+}
+
 /** Highlighting is not asked for until show() is called, so that nothing loads the runtime before it is wanted. */
 let editors = 0;
 
@@ -75,6 +63,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     // What the chosen suggestion is and does, beside the list.
     const docs = create('div', { class: 'lispish-completion-docs', role: 'note' });
     docs.hidden = true;
+    // So that it can be scrolled without the input losing its focus, which would close the list.
+    docs.addEventListener('mousedown', event => event.preventDefault());
     // How the call that the cursor is in is written, under the input, with the next parameter marked.
     const signatureLine = create('div', { class: 'lispish-signature', 'aria-live': 'off' });
     signatureLine.hidden = true;
@@ -120,9 +110,6 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         asking = false;
     }
 
-    // Narrow enough for the code to be seen without scrolling sideways.
-    const width = 60;
-
     function set(value) {
         input.value = value;
         seen = { value, cursor: input.selectionStart };
@@ -135,20 +122,6 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         seen = { value, cursor: 0 };
         spans = coloured;
         paint();
-    }
-
-    // Says whether the code could be formatted. What is typed while the runtime is asked is left as it is.
-    async function format() {
-        const source = input.value;
-        if (!source.trim()) return true;
-        let formatted;
-        try {
-            formatted = await runtime.format(source, width);
-        } catch {
-            return false; // the runtime says for itself why it failed or was stopped
-        }
-        if (input.value === source && formatted !== null && formatted !== source) set(formatted);
-        return formatted !== null;
     }
 
     let signing = 0; // goes up with each request, so that an answer that is no longer wanted is dropped
@@ -203,7 +176,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         const mine = ++documented;
         const name = suggestions.items[selected];
         if (!name || !runtime.documentation) return void (docs.hidden = true);
-        let written = '';
+        let written = null;
         try {
             written = await runtime.documentation(name, input.value);
         } catch {
@@ -211,7 +184,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         }
         if (mine !== documented || suggestions.items[selected] !== name) return;
         docs.hidden = !written;
-        docs.textContent = written;
+        docs.replaceChildren(...written ? previewOf(written, runtime.highlight) : []);
+        docs.scrollTop = 0;
         place();
     }
 
@@ -256,13 +230,20 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             menu.style.bottom = `${innerHeight - line.top + 2}px`;
             menu.style.top = 'auto';
         }
-        // The documentation goes on the right of the list, level with its top, or under it if there is no room.
+        // The documentation goes on the right of the list, level with its top and moved up if it would leave the page. With
+        // no room there it goes under the list or over it, whichever side has more, and is cut to fit.
         const list = menu.getBoundingClientRect();
         const room = innerWidth - list.right - 8;
-        const beside = room >= 240;
+        const beside = room >= 280;
+        const spaceBelow = innerHeight - list.bottom - 12;
+        const spaceAbove = list.top - 12;
         docs.style.left = `${beside ? list.right + 4 : list.left}px`;
-        docs.style.top = `${beside ? list.top : list.bottom + 4}px`;
-        docs.style.maxWidth = `${beside ? room : list.width}px`;
+        docs.style.width = `${Math.min(520, beside ? room : list.width)}px`;
+        docs.style.maxHeight = `${Math.min(440, beside ? innerHeight - 16 : Math.max(spaceBelow, spaceAbove))}px`;
+        const top = beside ? Math.min(list.top, innerHeight - docs.offsetHeight - 8)
+            : spaceBelow >= spaceAbove ? list.bottom + 4
+            : list.top - docs.offsetHeight - 4;
+        docs.style.top = `${Math.max(8, top)}px`;
     }
 
     function openMenu(found) {
@@ -347,12 +328,12 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         }
     }
 
-    // A new line, indented as the body of the form that the cursor is in, when Parinfer is on. The line is started at once,
+    // A new line, indented as the body of the form that the cursor is in. The line is started at once,
     // so that a key is never lost to the runtime being asked, and the indentation is added if nothing has been typed since.
     async function newLine() {
         const { selectionStart, selectionEnd } = input;
         edit(selectionStart, selectionEnd, '\n');
-        if (!parinferOn() || !warm) return;
+        if (!warm) return;
         const { value, selectionStart: at } = input;
         let indent = '';
         try {
@@ -377,7 +358,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         const { value, selectionStart, selectionEnd } = input;
         const before = seen;
         seen = { value, cursor: selectionStart };
-        if (editing || event.isComposing || !parinferOn() || !warm || event.inputType?.startsWith('history')
+        if (editing || event.isComposing || !warm || event.inputType?.startsWith('history')
             || selectionStart !== selectionEnd) return;
         let result;
         try {
@@ -408,7 +389,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             return;
         }
         if (indentOnEnter && event.key === 'Enter' && menu.hidden && !event.isComposing && !event.ctrlKey && !event.metaKey
-            && !event.altKey && parinferOn()) {
+            && !event.altKey) {
             event.preventDefault();
             newLine();
             return;
@@ -445,6 +426,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
 
     return {
         element,
+        /** The box that the input and its colouring fill, for marks that move with the code. */
+        layers: input.parentElement,
         input,
         sync,
         newLine,
@@ -453,7 +436,6 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         set,
         closeMenu,
         seed,
-        format,
         show() {
             visible = true;
             highlight();

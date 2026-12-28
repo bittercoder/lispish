@@ -88,8 +88,11 @@ test('the documentation of a name is asked for with the text it may be defined i
     const asked = lispish.documentation('map', '(ma');
     const { method, args } = worker().sent[0];
     assert.deepEqual([method, args], ['Documentation', ['map', '(ma']]);
-    worker().say({ type: 'done', id: worker().sent[0].id, result: '(map f coll)\nfunction' });
-    assert.equal(await asked, '(map f coll)\nfunction');
+    worker().say({ type: 'done', id: worker().sent[0].id, result: '{"signature":"(map f coll)","kind":"function"}' });
+    assert.deepEqual(await asked, { signature: '(map f coll)', kind: 'function' });
+    const unknown = lispish.documentation('nothing', '');
+    worker().say({ type: 'done', id: worker().sent[1].id, result: '' });
+    assert.equal(await unknown, null);
 });
 
 test('how the call at the cursor is written is asked for, and is nothing outside a call', async () => {
@@ -244,6 +247,15 @@ test('format asks the runtime to lay code out to a width', async () => {
     assert.deepEqual([method, args], ['Format', ['(a )', 60]]);
     worker().say({ type: 'done', id, result: '(a)' });
     assert.equal(await formatted, '(a)');
+});
+
+test('record gives the run as it is, with the colours of its errors read', async () => {
+    const lispish = runtime();
+    const run = lispish.record('(a)', ['x']);
+    const { id, method, args } = worker().sent[0];
+    assert.deepEqual([method, args], ['RecordAsync', ['(a)', '["x"]']]);
+    worker().say({ type: 'done', id, result: JSON.stringify({ steps: [], output: [{ kind: 'error', text: 'no', spans: '[]' }] }) });
+    assert.deepEqual((await run.done).output, [{ kind: 'error', text: 'no', spans: [] }]);
 });
 
 test('the colouring of an error goes with its text', () => {

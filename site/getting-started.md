@@ -22,8 +22,7 @@ again each time you change it and pause. **Reset** puts the original back, so yo
 Try changing the greeting, or add a few more numbers to the sum.
 
 You don't have to count brackets. [Parinfer](parinfer.md) adds the closing ones for you as you type, working from your
-indentation. It starts helping once Lispish has loaded, and you can switch it off on the [REPL page](repl.md). With it
-off, **Ctrl+]** adds any missing brackets.
+indentation. It starts helping once Lispish has loaded. **Ctrl+]** adds any missing brackets.
 
 In the code, `;=>` shows the value to expect, `;out>` a printed line and `;error>` part of an error message. An error
 stops the run, so nothing after it happens:
@@ -36,7 +35,8 @@ stops the run, so nothing after it happens:
 ### Good to know
 
 - The first visit downloads Lispish itself, about 10 MB.
-- Each example starts fresh and can't see the others. To build something up step by step, use the [REPL](repl.md).
+- Each example starts fresh and can't see the others. To build something up step by step, use the
+  [Playground](repl.md)'s REPL mode.
 - Written a loop that never ends? A run started by typing gives up after a while. **Ctrl+Enter** (**Cmd+Enter** on a
   Mac) runs without that limit, and **Stop** appears after two seconds.
 - The browser has no packages, new threads, web servers or access to your disk, and deep
@@ -70,11 +70,11 @@ On .NET 10, add `-p:LispishFramework=net10.0` to each `dotnet` command. That bui
 The *REPL* reads what you type, runs it and prints the answer. It's a great place to try out an idea.
 
 ```repl
-lispish> (defn square [x] (* x x))
+> (defn square [x] (* x x))
 square
-lispish> (square 12)
+> (square 12)
 144
-lispish> (exit)
+> (exit)
 ```
 
 It has a few tricks to save you typing:
@@ -89,6 +89,8 @@ It has a few tricks to save you typing:
 - Long lists arrive 50 items at a time, and `(more)` shows the next batch.
 - `(clear)` tidies the screen. `(exit)`, `(quit)` or **Ctrl+D** on an empty line says goodbye.
 - Set the `NO_COLOR` environment variable if you prefer it without colour.
+
+[Editing at the REPL](repl-editing.md) has all the keys and commands.
 
 ## Run a file
 

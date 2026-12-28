@@ -136,6 +136,25 @@ public class CompleterTests
     }
 
     [Fact]
+    public void HelpForAName_HasEachPartOfIt()
+    {
+        var completer = new Completer(new Evaluator());
+
+        var loop = completer.Help("for")!;
+        var condition = completer.Help("if")!;
+        var send = completer.Help("spawn")!;
+
+        Assert.Equal("macro", loop.Kind);
+        Assert.StartsWith("(for [", loop.Signature);
+        Assert.StartsWith("A lazy sequence", loop.Doc);
+        Assert.Equal("(for [x items :when (pos? x)] (* x x))", loop.Example);
+        Assert.Equal("special-form", condition.Kind);
+        Assert.Equal("(if (> x 0) \"more\" \"none\")", condition.Example);
+        Assert.Equal("(spawn worker 5)", send.Example);
+        Assert.Null(completer.Help("not-a-name"));
+    }
+
+    [Fact]
     public void ANameCanBeDocumentedInFull()
     {
         using var evaluator = new Evaluator();

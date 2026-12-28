@@ -14,9 +14,9 @@ To run from the source instead, see [getting started](getting-started.md#install
 The operator comes first, inside the parentheses. Define a name and use it:
 
 ```repl
-lispish> (def price 3)
+> (def price 3)
 price
-lispish> (* price 4)
+> (* price 4)
 12
 ```
 
@@ -25,7 +25,7 @@ lispish> (* price 4)
 Spell a name wrongly and the error shows where. When there's an obvious correction, `(fix)` runs it.
 
 ```repl
-lispish> (* prise 4)
+> (* prise 4)
 error: Unbound symbol
   ┌─ input:1:4
   │
@@ -37,7 +37,7 @@ Did you mean price?
     (* price 4)
 
 (fix) makes that change and runs it.
-lispish> (fix)
+> (fix)
     (* price 4)
 12
 ```
@@ -47,7 +47,7 @@ lispish> (fix)
 `(doc name)` shows how a function is written and what it does. Press **Tab** to take a suggested name as you type.
 
 ```repl
-lispish> (doc map)
+> (doc map)
 (map f coll & colls)
 Gives a lazy sequence of f called with each item of coll. With more colls, f is given one item from each, until the shortest runs out.
 nil

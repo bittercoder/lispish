@@ -64,9 +64,9 @@ public class HighlightTests
     [Fact]
     public void ARepl_ColoursItsPrompt_ItsInputAsLisp_AndItsOutputPlain()
     {
-        var html = Highlight.Html("repl", "lispish> (square 12)\n144");
+        var html = Highlight.Html("repl", "> (square 12)\n144");
 
-        Assert.StartsWith("<span class=\"tok-prompt\">lispish&gt;</span> ", html);
+        Assert.StartsWith("<span class=\"tok-prompt\">&gt;</span> ", html);
         Assert.Contains("<span class=\"lispish-head\">square</span>", html);
         Assert.EndsWith("\n<span class=\"tok-output\">144</span>", html);
     }
@@ -80,7 +80,7 @@ public class HighlightTests
 
     [Fact]
     public void AReplFence_IsShownInTheFrameOfCode() => Assert.Contains("<div class=\"lispish-code\"><pre><code",
-        Page.Parse("index.md", "# T\n\n```repl\nlispish> 1\n1\n```\n", _ => null).Body);
+        Page.Parse("index.md", "# T\n\n```repl\n> 1\n1\n```\n", _ => null).Body);
 
     [Theory]
     [InlineData("{\"a\": \"b\"}", "{<span class=\"tok-head\">&quot;a&quot;</span>: <span class=\"tok-string\">&quot;b&quot;</span>}")]
