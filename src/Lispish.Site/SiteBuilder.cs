@@ -74,7 +74,7 @@ public static partial class SiteBuilder
 
         // A folder of pages with no reference.txt has no reference.
         var pages = listed
-            .Select(entry => Page.Parse(entry.Path, File.ReadAllText(Path.Combine(source, entry.Path)), run) with
+            .Select(entry => Page.Parse(entry.Path, Read(source, entry.Path), run) with
             {
                 Area = entry.Area, Chapter = entry.Chapter, Icon = entry.Icon, Label = entry.Label, InTopBar = entry.InTopBar
             })
@@ -97,6 +97,12 @@ public static partial class SiteBuilder
         }
 
         return pages.Select(page => Filled(page, pages)).ToList();
+    }
+
+    private static string Read(string source, string path)
+    {
+        var markdown = File.ReadAllText(Path.Combine(source, path));
+        return markdown.Contains(Releases.Marker) ? Releases.Fill(markdown, Path.GetDirectoryName(Path.GetFullPath(source))!) : markdown;
     }
 
     private sealed record Listed(string Path)

@@ -213,4 +213,5 @@ common-lisp-module.md
 common-lisp-forms.md
 common-lisp-classes.md
 
+@releases.md
 @repl.md

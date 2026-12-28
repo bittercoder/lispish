@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.4
+## 0.6.4 - 2026-12-28
 
 This release closes gaps for people who know Clojure.
 
@@ -21,7 +21,7 @@ This release closes gaps for people who know Clojure.
 `set` now takes one collection, as in Clojure: `(set [1 2])` is `#{1 2}`. It used to take the items. Where you wrote
 `(set 1 2)`, write `#{1 2}` or `(set [1 2])`.
 
-## 0.6.3
+## 0.6.3 - 2026-12-27
 
 - `lispish` and `lispish-web` now install with the .NET 10 SDK as well as the .NET 11 SDK. Each installs a build for its
   own .NET. The .NET 10 build can't define a union of .NET types or a closed class. The container images stay on
@@ -30,19 +30,19 @@ This release closes gaps for people who know Clojure.
 - A function held in a generated name, such as one that `match` takes from a list, is no longer shown as `item__29` in
   errors, traces and printed values.
 
-## 0.6.2
+## 0.6.2 - 2026-12-27
 
 - `flatten` now looks inside vectors, as it does in Clojure. `(flatten [[1] [2]])` returns `(1 2)`. It used to return
   `([1] [2])`.
 
-## 0.6.1
+## 0.6.1 - 2026-12-27
 
 - The VS Code extension is published to the Marketplace, as `bittercoder.lispish`. It needs `lispish` 0.6.0 or later.
 - Looking at variables while debugging no longer hangs the debugger. A lazy sequence that hasn't been read is shown as
   `(...)`, so looking at it doesn't run your code.
 - Evaluating an expression that needs a sequence the stopped code is still producing now says so, where it used to hang.
 
-## 0.6.0
+## 0.6.0 - 2026-12-27
 
 Lispish code is now written much as Clojure is: `def`, `defn` and `fn`, names bound in `[ ]`, and `~` to unquote.
 It's a clean break. Code written for 0.5 has to be changed before it runs.
@@ -135,7 +135,7 @@ ones too.
 - The language server keeps a macro template's `@` when it expands a call, and reports a flow clause written with
   `[ ]` or as anything else that isn't a list.
 
-## 0.5.3
+## 0.5.3 - 2026-12-27
 
 The `lispish` tool now has what an editor needs: the language server and the debugger. Editors also know the names that a
 library's C# adds. Programs behave as they did on 0.5.2.
@@ -158,7 +158,7 @@ library's C# adds. Programs behave as they did on 0.5.2.
 - The VS Code extension's live flow panel draws a flow under the debugger. The debugger cut the diagram at 300
   characters, so the panel said it could not draw the graph. Node labels and error messages are no longer cut either.
 
-## 0.5.2
+## 0.5.2 - 2026-12-27
 
 Calls to .NET are faster. Programs behave as they did on 0.5.1, and there is nothing to change in your projects.
 
@@ -167,7 +167,7 @@ Calls to .NET are faster. Programs behave as they did on 0.5.1, and there is not
 - Calling .NET members is faster. A program that does little else takes about a quarter less time and allocates a third
   less.
 
-## 0.5.1
+## 0.5.1 - 2026-12-27
 
 `lispish` starts faster and programs allocate less. Programs behave as they did on 0.5.0, and there is nothing to
 change in your projects.
@@ -185,7 +185,7 @@ change in your projects.
 - Function calls and `let` allocate less. Programs that make many of them allocate up to 55% less and run a little
   faster.
 
-## 0.5.0
+## 0.5.0 - 2026-12-27
 
 Lispish libraries can be NuGet packages: `lispish new library` makes one and `lispish pack` packs it. `lispish check`
 and the editor report more mistakes before a program runs.
@@ -226,7 +226,7 @@ project, then `lispish check` and `lispish test`. Change the image tags in your 
   reports the words of `project.lsp` as undefined names. Neither reports what is written for a name that may be a macro
   from a file or a package that can't be read.
 
-## 0.4.0
+## 0.4.0 - 2026-12-26
 
 Macros can declare their shape, and .NET libraries can extend Lispish through the new `lispish.abstractions` package.
 
@@ -266,7 +266,7 @@ A `(declare ...)` at the start of a macro's body is now read as a declaration, u
   named one and left out another before it, as `Fix.Replace(at, code, confidence: c)` did, now gives each in order. `Symbol`, `Label`, `Diagnostic` and `FormPart`
   no longer deconstruct.
 
-## 0.3.0
+## 0.3.0 - 2026-12-26
 
 Most special forms are now ordinary names, which a program can define for itself. See **Changed**.
 
@@ -326,7 +326,7 @@ project, then `lispish check` and `lispish test`. Change the image tags in your 
   now a Lispish error that points at your code. It showed .NET's message about `Nullable`.
 - The error for `(import X)`, where `X` is not a namespace, points at `X` and says what to write.
 
-## 0.2.2
+## 0.2.2 - 2026-12-26
 
 `lispish` and `lispish-web` are now on NuGet.org.
 
@@ -335,7 +335,7 @@ project, then `lispish check` and `lispish test`. Change the image tags in your 
 - The errors for a `module` or `needs` that is out of place, and for a `,@` with nothing to splice into, no longer say
   things that are untrue when the form was typed in the REPL or nested in another form.
 
-## 0.2.1
+## 0.2.1 - 2026-12-26
 
 ### Fixed
 
@@ -352,7 +352,7 @@ project, then `lispish check` and `lispish test`. Change the image tags in your 
 - `lispish fmt` lays out `project.lsp` as `lispish new` writes it, with each clause indented two spaces.
 - `lispish fmt` with no files, typed at a terminal, says that it is reading standard input.
 
-## 0.2.0
+## 0.2.0 - 2026-12-26
 
 ### Upgrading from 0.1
 
