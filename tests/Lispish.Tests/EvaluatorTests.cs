@@ -415,19 +415,19 @@ public class ReplTests
     public void PrintsEvaluatedResults()
     {
         var output = Run("(+ 1 2)\n(- 10 4)\n");
-        Assert.Contains("lispish> 3\n", output);
-        Assert.Contains("lispish> 6\n", output);
+        Assert.Contains("> 3\n", output);
+        Assert.Contains("> 6\n", output);
     }
 
     [Fact]
     public void MultipleExpressionsOnOneLine_PrintEach() =>
-        Assert.Contains("lispish> 3\n2\n", Run("(+ 1 2) (+ 1 1)\n"));
+        Assert.Contains("> 3\n2\n", Run("(+ 1 2) (+ 1 1)\n"));
 
     [Fact]
     public void MultiLineInput_ContinuesUntilComplete()
     {
         var output = Run("(+ 1\n 2)\n");
-        Assert.Contains("......> 3\n", output);
+        Assert.Contains(". 3\n", output);
     }
 
     [Fact]
@@ -437,7 +437,7 @@ public class ReplTests
         Assert.Contains("error: Division by zero", output);
         Assert.Contains("nothing is named foo", output);
         Assert.Contains("1 │ (/ 1 0)", output);
-        Assert.Contains("lispish> 2\n", output);
+        Assert.Contains("> 2\n", output);
     }
 
     [Fact]
@@ -446,16 +446,23 @@ public class ReplTests
         var output = Run(")\n(+ 1 1)\n");
         Assert.Contains("error: Parse error", output);
         Assert.Contains("^ Unexpected ')'", output);
-        Assert.Contains("lispish> 2\n", output);
+        Assert.Contains("> 2\n", output);
     }
 
     [Fact]
     public void Definitions_PersistAcrossLines() =>
-        Assert.Contains("lispish> 10\n", Run("(def x 4)\n(+ x 6)\n"));
+        Assert.Contains("> 10\n", Run("(def x 4)\n(+ x 6)\n"));
 
     [Fact]
     public void Exit_StopsTheLoop() => Assert.DoesNotContain("99", Run("(exit)\n(+ 99 0)\n"));
 
     [Fact]
-    public void BlankLines_AreIgnored() => Assert.Contains("lispish> lispish> 3\n", Run("\n(+ 1 2)\n"));
+    public void ThePromptsAreShortAndLineUp()
+    {
+        Assert.Equal("> ", Repl.Prompt);
+        Assert.Equal(". ", Repl.ContinuationPrompt);
+    }
+
+    [Fact]
+    public void BlankLines_AreIgnored() => Assert.Contains("> > 3\n", Run("\n(+ 1 2)\n"));
 }

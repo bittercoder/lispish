@@ -3,8 +3,8 @@ namespace Lispish;
 /// <summary>A read-eval-print loop over any reader/writer, so it can be driven from tests.</summary>
 public static class Repl
 {
-    public const string Prompt = "lispish> ";
-    public const string ContinuationPrompt = "......> ";
+    public const string Prompt = "> ";
+    public const string ContinuationPrompt = ". ";
 
     // ANSI: home the cursor, clear the screen, then clear the scrollback.
     private const string ClearScreen = "\u001b[H\u001b[2J\u001b[3J";

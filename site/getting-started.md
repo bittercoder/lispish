@@ -70,11 +70,11 @@ On .NET 10, add `-p:LispishFramework=net10.0` to each `dotnet` command. That bui
 The *REPL* reads what you type, runs it and prints the answer. It's a great place to try out an idea.
 
 ```repl
-lispish> (defn square [x] (* x x))
+> (defn square [x] (* x x))
 square
-lispish> (square 12)
+> (square 12)
 144
-lispish> (exit)
+> (exit)
 ```
 
 It has a few tricks to save you typing:

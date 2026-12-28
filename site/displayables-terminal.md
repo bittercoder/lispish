@@ -4,11 +4,11 @@ The REPL draws a [displayable value](displayables.md) as an image in a terminal 
 [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/): Kitty, Ghostty, WezTerm and Rex.
 
 ```text
-lispish> (show-mermaid "graph TD; A-->B")
+> (show-mermaid "graph TD; A-->B")
 (the diagram, drawn as an image)
-lispish> (graphics off)
+> (graphics off)
 graphics: off (off)
-lispish> (show-mermaid "graph TD; A-->B")
+> (show-mermaid "graph TD; A-->B")
 graph TD; A-->B
 ```
 

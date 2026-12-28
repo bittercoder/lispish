@@ -42,7 +42,7 @@ export function overflow(lengths, { entries, characters }) {
     return drop;
 }
 
-export const prompt = module => `${module ?? 'lispish'}> `;
+export const prompt = module => module ? `${module}> ` : '> ';
 
 /**
  * Enter puts a new line at a position in the input before it is known whether the input is complete. This gives what

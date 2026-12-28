@@ -53,7 +53,7 @@ test('the oldest of the scrollback goes when there is too much, but never the ne
 });
 
 test('the prompt names the module, if there is one', () => {
-    assert.equal(prompt(null), 'lispish> ');
+    assert.equal(prompt(null), '> ');
     assert.equal(prompt('shapes'), 'shapes> ');
 });
 

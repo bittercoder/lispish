@@ -103,8 +103,8 @@ public static partial class Highlight
 
     // A session of the terminal REPL: what is typed after the prompt is Lispish, and the rest is what it printed.
     private static string Repl(string code) => string.Join('\n', code.Split('\n').Select(line =>
-        line.StartsWith("lispish> ", StringComparison.Ordinal)
-            ? "<span class=\"tok-prompt\">lispish&gt;</span> " + ExampleHtml.Code(line["lispish> ".Length..])
+        line.StartsWith("> ", StringComparison.Ordinal)
+            ? "<span class=\"tok-prompt\">&gt;</span> " + ExampleHtml.Code(line["> ".Length..])
             : line.Length == 0 ? "" : $"<span class=\"tok-output\">{WebUtility.HtmlEncode(line)}</span>"));
 
     private static string? CSharpClass(Match piece, string code)
