@@ -48,6 +48,7 @@ public class TransactionTests
     [InlineData("(def r (tref 1)) (dosync (reset! r (mutable-set 1)))")]
     [InlineData("(after-commit (println 1))")]
     [InlineData("(dosync (group-join :workers))")]
+    [InlineData("(def a (agent 1)) (dosync (restart-agent a 2))")]
     public void WhatATransactionCannotDoIsAnError(string source) => Assert.Throws<EvalException>(() => Eval(source));
 
     [Fact]

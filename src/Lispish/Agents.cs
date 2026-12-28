@@ -82,6 +82,7 @@ public sealed partial class Evaluator
         {
             if (args.Count != 2) throw EvalException.Misused("restart-agent takes an agent and the value to go on from");
             var agent = AgentOf("restart-agent", args[0]);
+            RefuseInTransaction("restart-agent", at);
             if (agent.Error is null)
                 throw Wrong("restart-agent: the agent has not failed", at, "Nothing to restart",
                     "this agent is running", "Only an agent that has failed is restarted. Send it an action to change its value.");
