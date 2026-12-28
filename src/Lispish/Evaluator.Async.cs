@@ -519,7 +519,7 @@ public sealed partial class Evaluator
         ClosureValue closure, SExprBase[] args, SourcePosition at, List? call)
     {
         var scope = Bind(closure, args, at, call, givesArguments: true);
-        Debugger?.Replace(closure);
+        Debugger?.Replace(closure, args);
         return (await Carry(EvalAllButLastAsync(closure.Body, scope)), scope);
     }
 

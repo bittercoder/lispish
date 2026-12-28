@@ -198,7 +198,13 @@ public sealed partial class Evaluator
         // Set once a user's rest method has been entered. Its result is this evaluation's result, however many tail
         // calls follow, so it can be checked on the way out without nesting.
         SourcePosition? restMethod = null;
-        SExprBase Result(SExprBase result) => restMethod is { } method ? CheckRest(result, method) : result;
+        SExprBase? returned = null; // the result, for the debugger
+        SExprBase Result(SExprBase result)
+        {
+            if (restMethod is { } method) result = CheckRest(result, method);
+            if (debugged is not null) returned = result;
+            return result;
+        }
 
         try
         {
@@ -342,11 +348,11 @@ public sealed partial class Evaluator
                     (entered, enteredAt) = (closure, list.Position);
                     if (Debugger is { } debugger)
                     {
-                        debugger.Enter(closure);
+                        debugger.Enter(closure, args, call);
                         debugged = debugger;
                     }
                 }
-                else debugged?.Replace(closure);
+                else debugged?.Replace(closure, args);
 
                 expandingOutside ??= _nestedExpansions;
                 _nestedExpansions = 0;
@@ -385,7 +391,7 @@ public sealed partial class Evaluator
         finally
         {
             if (entered is not null) _depth--;
-            debugged?.Leave();
+            debugged?.Leave(returned);
             if (expandingOutside is { } nested) _nestedExpansions = nested;
         }
     }
