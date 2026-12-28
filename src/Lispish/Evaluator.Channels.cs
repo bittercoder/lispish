@@ -25,17 +25,20 @@ public sealed partial class Evaluator
     /// <summary>The channel a Lispish value is, or null if it is not one.</summary>
     public static Chan? ChanOf(SExprBase value) => (value as ChanValue)?.Chan;
 
-    private static Chan ChanArgument(string name, IReadOnlyList<SExprBase> args, int index) =>
-        index < args.Count && args[index] is ChanValue channel
-            ? channel.Chan
-            : throw EvalException.Blaming(
-                $"{name}: expected a channel, got {(index < args.Count ? args[index].ToSyntax() : "nothing")}",
-                new Blame(index, name, "Channel", index < args.Count ? args[index] : NilValue.Instance)
-                {
-                    Hint = index < args.Count && args[index] is DotNetObject { Value: Task }
-                        ? "A go block and an async function give a task, not a channel. Wait for it with await, as in (await (go ...))."
-                        : null
-                });
+    private static Chan ChanArgument(string name, IReadOnlyList<SExprBase> args, int index)
+    {
+        if (name != "chan-info") RefuseInTransaction(name);
+        return index < args.Count && args[index] is ChanValue channel
+                ? channel.Chan
+                : throw EvalException.Blaming(
+                    $"{name}: expected a channel, got {(index < args.Count ? args[index].ToSyntax() : "nothing")}",
+                    new Blame(index, name, "Channel", index < args.Count ? args[index] : NilValue.Instance)
+                    {
+                        Hint = index < args.Count && args[index] is DotNetObject { Value: Task }
+                            ? "A go block and an async function give a task, not a channel. Wait for it with await, as in (await (go ...))."
+                            : null
+                    });
+    }
 
     private static SExprBase Value(string name, IReadOnlyList<SExprBase> args, int index) =>
         args[index] is NilValue

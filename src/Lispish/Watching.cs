@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace Lispish;
 
-/// <summary>A value held by an atom or an agent, with what is asked before it changes and told after.</summary>
+/// <summary>A value held by an atom, an agent or a tref, with what is asked before it changes and told after.</summary>
 internal sealed class Watching
 {
     private ImmutableList<(SExprBase Key, SExprBase Function)> _watches = [];

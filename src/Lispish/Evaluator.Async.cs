@@ -50,6 +50,7 @@ public sealed partial class Evaluator
     private DotNetObject StartAsync(
         ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, List? call, bool awaitsResult)
     {
+        RefuseInTransaction(closure.Name ?? "an async function", at);
         var scope = Bind(closure, [..args], at, call, givesArguments: true);
         var outer = (Current, _evaluatingFile, _loader);
         // Each call is an evaluation of its own, so that two that require a file are not taken for a circle.

@@ -1,0 +1,83 @@
+namespace Lispish;
+
+public sealed partial class Evaluator
+{
+    // As many as Clojure allows. Only something that commits to the same trefs on every attempt reaches it.
+    private const int TransactionAttempts = 10_000;
+
+    private void DefineTransactions()
+    {
+        DefineBuiltin("tref", (args, at) =>
+        {
+            if (args.Count == 0) throw EvalException.Misused("tref takes a value, then options");
+            var options = Options("tref", new List([.. args.Skip(1)]), 1, "validator", "meta");
+            RequireTransactional("tref", args[0], at);
+            var cell = new TRefCell(args[0]);
+            if (options.TryGetValue("validator", out var validator)) SetValidator("tref", cell.Watching, cell.Value, validator.Value, at);
+            return cell;
+        },
+            signature: "value &key validator meta", doc: "Makes a tref, a value that dosync changes, so that several can be changed together or not at all. The value should be immutable. A validator is asked before each commit.");
+        DefineBuiltin("tref?", args => Boolean(One("tref?", args) is TRefCell),
+            signature: "x", doc: "True if x is a tref.");
+        DefineBuiltin("%after-commit", (args, at) =>
+        {
+            var transaction = Transaction.Current ?? throw Wrong("after-commit: there is no transaction to wait for", at,
+                "Not in a transaction", "this is not inside dosync",
+                "Write after-commit inside dosync, or leave it out to run the code now.");
+            var function = args[0];
+            transaction.AfterCommit.Add(() => Invoke(function, [], at));
+            return NilValue.Instance;
+        });
+    }
+
+    // Runs the body of a dosync, or joins the transaction that is already running.
+    internal SExprBase Transact(Func<SExprBase> body, SourcePosition at)
+    {
+        if (Transaction.Current is not null) return body();
+
+        var (result, transaction, changes) = Transaction.Run(body,
+            attempt =>
+            {
+                foreach (var (cell, value) in attempt.Writes.ToArray())
+                    Validate("dosync", cell.Watching, value, at);
+            },
+            TransactionAttempts,
+            () => Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing what it read", at,
+                "The transaction could not commit", "every attempt at this was overtaken",
+                "Make the body shorter, or look for code in it that waits for another transaction on the same trefs."));
+
+        foreach (var send in transaction.Sends) send();
+        foreach (var (cell, old, value) in changes) Notify(cell, cell.Watching, old, value, at);
+        foreach (var effect in transaction.AfterCommit) effect();
+        return result;
+    }
+
+    private void ChangeInTransaction(string name, TRefCell cell, SExprBase value, SourcePosition at)
+    {
+        RequireTransactional(name, value, at);
+        CurrentTransaction(name, at).Write(cell, value);
+    }
+
+    private static Transaction CurrentTransaction(string name, SourcePosition at) =>
+        Transaction.Current ?? throw Wrong($"{name}: a tref can only be changed inside dosync", at,
+            "Changed outside a transaction", "this tref is changed with no transaction",
+            $"Put the change in dosync, as in (dosync ({name} ...)).");
+
+    // A retry drops what a transaction wrote, but cannot take back a change to a dictionary or set.
+    private static void RequireTransactional(string name, SExprBase value, SourcePosition at)
+    {
+        if (value is DotNetObject { Value: { } held } && MessageCopy.IsCollection(held))
+            throw Wrong($"{name}: a tref cannot hold a mutable dictionary or set", at, "A mutable value in a tref",
+                "a retry could not undo a change to this",
+                "Use an immutable map or set, as in {:ann 1} or #{:ann}.");
+    }
+
+    // For what a transaction that is run again would do again.
+    internal static void RefuseInTransaction(string name, SourcePosition at = default)
+    {
+        if (Transaction.Current is not null)
+            throw Wrong($"{name}: not allowed inside dosync, which may run its body more than once", at,
+                "Not allowed in a transaction", "a retry would do this again",
+                "Do it after the dosync, or inside (after-commit ...).");
+    }
+}

@@ -7,8 +7,13 @@ public sealed partial class Evaluator
     internal static ClosureValue RecurTarget(Environment env, List form)
     {
         for (var scope = env; scope is not null; scope = scope.Parent)
+        {
             if (scope.Closure is { IsHelper: false } closure)
                 return closure.IsVariadic ? closure with { IsVariadic = false } : closure;
+            if (scope.EndsRecur)
+                throw Wrong("recur: cannot go round again from inside dosync", form.Position, "recur inside dosync",
+                    "this would leave the transaction", "Put the loop inside the dosync, or the dosync inside the loop's body.");
+        }
 
         throw new EvalException("recur: there is no function or loop to go round again", form.Position)
         {

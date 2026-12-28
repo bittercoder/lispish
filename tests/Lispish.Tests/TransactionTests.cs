@@ -1,0 +1,181 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+/// <summary>A tref is a value that dosync changes, several at once or not at all.</summary>
+public class TransactionTests
+{
+    private static string Eval(string source)
+    {
+        using var evaluator = new Evaluator();
+        return evaluator.EvalAll(source).ToSyntax();
+    }
+
+    private const string Accounts = "(def a (tref 100)) (def b (tref 0)) ";
+
+    [Theory]
+    [InlineData("(deref (tref 1))", "1")]
+    [InlineData("@(tref 1)", "1")]
+    [InlineData("(tref? (tref 1))", "true")]
+    [InlineData("(tref? (atom 1))", "false")]
+    [InlineData("(tref 1)", "#<tref 1>")]
+    [InlineData("(immutable? (tref 1))", "true")]
+    [InlineData(Accounts + "(dosync (swap! a - 30) (swap! b + 30)) (list @a @b)", "(70 30)")]
+    [InlineData(Accounts + "(dosync (reset! a 5))", "5")]
+    [InlineData(Accounts + "(dosync (reset! a 5) @a)", "5")]
+    [InlineData(Accounts + "(dosync (compare-and-set! a 100 1))", "true")]
+    [InlineData(Accounts + "(dosync (compare-and-set! a 9 1)) @a", "100")]
+    [InlineData(Accounts + "(dosync (dosync (swap! a inc)) (swap! a inc)) @a", "102")]
+    [InlineData(Accounts + "(try (dosync (swap! a inc) (throw (System.Exception. \"no\"))) (catch System.Exception e nil)) @a", "100")]
+    [InlineData(Accounts + "(dosync (loop [i 0] (when (< i 3) (swap! a inc) (recur (inc i))))) @a", "103")]
+    public void DosyncChangesTrefs(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(swap! (tref 1) inc)")]
+    [InlineData("(reset! (tref 1) 2)")]
+    [InlineData("(dosync (swap! (atom 1) inc))")]
+    [InlineData("(dosync (reset! (atom 1) 2))")]
+    [InlineData("(dosync (compare-and-set! (atom 1) 1 2))")]
+    [InlineData("(dosync)")]
+    [InlineData("(dosync (spawn (fn [] 1)))")]
+    [InlineData("(def c (chan 1)) (dosync (>!! c 1))")]
+    [InlineData("(def c (chan 1)) (dosync (offer! c 1))")]
+    [InlineData("(def c (chan 1)) (dosync (chan-put c 1))")]
+    [InlineData("(defn-async f [] 1) (dosync (f))")]
+    [InlineData("(dosync (await (System.Threading.Tasks.Task:FromResult 1)))")]
+    [InlineData("(loop [i 0] (dosync (recur (inc i))))")]
+    [InlineData("(tref (mutable-dict))")]
+    [InlineData("(def r (tref 1)) (dosync (reset! r (mutable-set 1)))")]
+    [InlineData("(after-commit (println 1))")]
+    public void WhatATransactionCannotDoIsAnError(string source) => Assert.Throws<EvalException>(() => Eval(source));
+
+    [Fact]
+    public void AFailedTransactionSendsNothingAndRunsNothingAfterCommit()
+    {
+        Assert.Equal("(0 0)", Eval(
+            """
+            (def told (atom 0))
+            (def ran (atom 0))
+            (def counter (agent 0))
+            (try (dosync (send counter inc) (after-commit (swap! ran inc)) (throw (System.Exception. "no")))
+              (catch System.Exception e nil))
+            (await-for 1000 counter)
+            (list @counter @ran)
+            """));
+    }
+
+    [Fact]
+    public void SendsAndAfterCommitHappenOnceHoweverOftenTheBodyRuns()
+    {
+        Assert.Equal("(2 1 1)", Eval(
+            """
+            (def r (tref 0))
+            (def attempts (mutable-dict (:n 0)))
+            (def ran (atom 0))
+            (def counter (agent 0))
+            (defn commit-elsewhere []
+              (let [other (new System.Threading.Thread (fn [] (dosync (swap! r inc))))]
+                (.Start other)
+                (.Join other)))
+            (dosync
+              (put! attempts :n (inc (get attempts :n)))
+              (send counter inc)
+              (after-commit (swap! ran inc))
+              (swap! r inc)
+              (when (= (get attempts :n) 1) (commit-elsewhere)))
+            (await-for 1000 counter)
+            (list (get attempts :n) @counter @ran)
+            """));
+    }
+
+    [Fact]
+    public void ACatchCannotTakeAConflict()
+    {
+        Assert.Equal("(2 2)", Eval(
+            """
+            (def r (tref 0))
+            (def other-tref (tref 0))
+            (def attempts (mutable-dict (:n 0)))
+            (defn commit-elsewhere []
+              (let [other (new System.Threading.Thread (fn [] (dosync (swap! r inc))))]
+                (.Start other)
+                (.Join other)))
+            (dosync
+              (put! attempts :n (inc (get attempts :n)))
+              (swap! other-tref identity)
+              (when (= (get attempts :n) 1) (commit-elsewhere))
+              (try (swap! r inc) (catch System.Exception e :caught)))
+            (list @r (get attempts :n))
+            """));
+    }
+
+    [Fact]
+    public void ConcurrentTransfersLoseNothing()
+    {
+        Assert.Equal("(1000 true)", Eval(
+            """
+            (def a (tref 500))
+            (def b (tref 500))
+            (def sums (atom true))
+            (defn work [from to]
+              (fn []
+                (doseq [i (range 500)]
+                  (dosync (swap! from dec) (swap! to inc))
+                  (unless (= 1000 (dosync (+ @a @b))) (reset! sums false)))))
+            (def threads (map (fn [i] (new System.Threading.Thread (if (even? i) (work a b) (work b a)))) (range 4)))
+            (def started (vec threads))
+            (doseq [t started] (.Start t))
+            (doseq [t started] (.Join t))
+            (list (+ @a @b) @sums)
+            """));
+    }
+
+    // Each transaction checks what the other changes, which snapshot isolation would let both do.
+    [Fact]
+    public void TransactionsDoNotSkewEachOthersWrites()
+    {
+        Assert.Equal("1", Eval(
+            """
+            (def alice (tref true))
+            (def bob (tref true))
+            (def gate (new System.Threading.Barrier 2))
+            (defn leave [me]
+              (let [first-attempt (mutable-set :yes)]
+                (dosync
+                  (let [both (and @alice @bob)]
+                    (when (has? first-attempt :yes)
+                      (.Remove first-attempt :yes)
+                      (.SignalAndWait gate))
+                    (when both (reset! me false))))))
+            (def threads (vec (map (fn [me] (new System.Threading.Thread (fn [] (leave me)))) (list alice bob))))
+            (doseq [t threads] (.Start t))
+            (doseq [t threads] (.Join t))
+            (count (filter identity (list @alice @bob)))
+            """));
+    }
+
+    [Fact]
+    public void AValidatorRefusesTheWholeTransaction()
+    {
+        Assert.Equal("(10 0)", Eval(
+            """
+            (def a (tref 10 :validator (fn [n] (>= n 0))))
+            (def b (tref 0))
+            (try (dosync (swap! b + 20) (swap! a - 20)) (catch System.Exception e nil))
+            (list @a @b)
+            """));
+    }
+
+    [Fact]
+    public void WatchesAreToldOfACommitOnce()
+    {
+        Assert.Equal("((0 2))", Eval(
+            """
+            (def r (tref 0))
+            (def seen (atom ()))
+            (add-watch r :log (fn [key ref old new] (swap! seen (fn [s] (cons (list old new) s)))))
+            (dosync (swap! r inc) (swap! r inc))
+            @seen
+            """));
+    }
+}

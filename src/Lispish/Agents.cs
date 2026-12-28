@@ -157,10 +157,16 @@ public sealed partial class Evaluator
         if (agent.Error is { } error) throw HasFailed(name, error, at);
 
         var action = new AgentAction(args[1], [.. args.Skip(2)], at, null);
-        // What an action sends is held until the action has changed its own agent.
+        if (Transaction.Current is { } transaction) transaction.Sends.Add(() => Deliver(agent, action));
+        else Deliver(agent, action);
+        return agent;
+    }
+
+    // What an action sends is held until the action has changed its own agent.
+    private void Deliver(AgentCell agent, AgentAction action)
+    {
         if (HeldSends.Value is { } held) held.Add((agent, action));
         else Enqueue(agent, action);
-        return agent;
     }
 
     private static EvalException HasFailed(string name, Exception error, SourcePosition at) =>

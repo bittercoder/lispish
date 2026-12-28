@@ -131,11 +131,19 @@ public sealed partial class Evaluator
     // and how, so that what the function says of an argument is shown where it was written.
     private void DefineSpawn(
         string name, Func<IReadOnlyList<SExprBase>, SourcePosition, List?, SExprBase> body, string signature,
-        string doc) =>
-        _core.Define(name, new BuiltinFunction(name, (args, at) => body(args, at, null))
+        string doc)
+    {
+        SExprBase Guarded(IReadOnlyList<SExprBase> args, SourcePosition at, List? call)
         {
-            Signature = signature, Doc = doc, Start = body
+            RefuseInTransaction(name, at);
+            return body(args, at, call);
+        }
+
+        _core.Define(name, new BuiltinFunction(name, (args, at) => Guarded(args, at, null))
+        {
+            Signature = signature, Doc = doc, Start = Guarded
         });
+    }
 
     // (spawn f a b) calls f as (f a b) would.
     private static List? Spawned(List? call) => call is { Count: > 1 } ? new List(call.Skip(1).ToArray()) : null;
@@ -180,7 +188,9 @@ public sealed partial class Evaluator
                     ? "whereis gives nil when nothing is registered under a name."
                     : "Give the pid that spawn returned, or the keyword a process is registered as.");
             var target = to is KeywordValue name ? Processes.WhereIs(name.Name) : ((PidValue)to).Target;
-            target?.Mailbox.Post(MessageCopy.Of(message));
+            var copy = MessageCopy.Of(message);
+            if (Transaction.Current is { } transaction) transaction.Sends.Add(() => target?.Mailbox.Post(copy));
+            else target?.Mailbox.Post(copy);
             return message;
         },
             signature: "pid message & args", doc: "Puts a message in the mailbox of a process, which may be given by its registered name instead of its pid, and gives the message. With an agent, the message is a function f, and (f value args...) is put in the agent, after the actions sent before, and gives the agent.");
@@ -188,6 +198,7 @@ public sealed partial class Evaluator
         // Names: (register :name pid) lets anything send to :name, until the process ends.
         DefineBuiltin("register", args =>
         {
+            RefuseInTransaction("register");
             if (args.Count != 2) throw EvalException.Misused("register expects (register :name pid)");
             var name = args[0] as KeywordValue ?? throw NotA(0, "register", "a keyword", args[0], "A name is a keyword, such as :logger.");
             var pid = ThePid("register", args, 1);
@@ -197,7 +208,10 @@ public sealed partial class Evaluator
             signature: "name pid", doc: "Lets anything send to the keyword name, until the process ends.");
 
         DefineBuiltin("unregister", args =>
-            Boolean(Processes.Unregister(TheName("unregister", args, "unregister expects (unregister :name)"))),
+            {
+                RefuseInTransaction("unregister");
+                return Boolean(Processes.Unregister(TheName("unregister", args, "unregister expects (unregister :name)")));
+            },
             signature: "name", doc: "Takes away a registered name, and says whether there was one.");
 
         DefineBuiltin("whereis", args =>
@@ -268,6 +282,7 @@ public sealed partial class Evaluator
 
         DefineBuiltin("link", args =>
         {
+            RefuseInTransaction("link");
             var pid = OnePid("link", args);
             var self = Self("link");
             Processes.Link(self, TargetOf(pid));
@@ -277,6 +292,7 @@ public sealed partial class Evaluator
 
         DefineBuiltin("unlink", args =>
         {
+            RefuseInTransaction("unlink");
             var pid = OnePid("unlink", args);
             var self = Self("unlink");
             if (pid.Target is { } other) Processes.Unlink(self, other);
@@ -286,6 +302,7 @@ public sealed partial class Evaluator
 
         DefineBuiltin("monitor", args =>
         {
+            RefuseInTransaction("monitor");
             var pid = OnePid("monitor", args);
             var self = Self("monitor");
             return Processes.Monitor(self, TargetOf(pid));
@@ -294,6 +311,7 @@ public sealed partial class Evaluator
 
         DefineBuiltin("demonitor", args =>
         {
+            RefuseInTransaction("demonitor");
             if (args.Count != 1) throw EvalException.Misused("demonitor expects a ref");
             var reference = args[0] as RefValue
                 ?? throw NotA(0, "demonitor", "a ref", args[0], "monitor gives the ref to pass here.");
@@ -314,6 +332,7 @@ public sealed partial class Evaluator
         // (exit reason) ends the process that runs it, and (exit pid reason) sends an exit signal to a process.
         DefineBuiltin("exit", args =>
         {
+            RefuseInTransaction("exit");
             switch (args)
             {
                 case [var reason]:

@@ -29,22 +29,7 @@ public sealed record AtomCell : AtomBase
     public bool Equals(AtomCell? other) => ReferenceEquals(this, other);
     public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
 
-    // The atoms being written on this thread, as one can hold itself, maybe by way of others.
-    [ThreadStatic] private static HashSet<AtomCell>? _writing;
-
-    public override string ToSyntax()
-    {
-        var writing = _writing ??= new(ReferenceEqualityComparer.Instance);
-        if (!writing.Add(this)) return "#<atom ...>";
-        try
-        {
-            return $"#<atom {Value.ToSyntax()}>";
-        }
-        finally
-        {
-            writing.Remove(this);
-        }
-    }
+    public override string ToSyntax() => CellSyntax.Write(this, "atom", Value);
 }
 
 public sealed partial class Evaluator
@@ -54,7 +39,7 @@ public sealed partial class Evaluator
     {
         IntValue or BigIntValue or RatioValue or DecimalValue or StringValue or FloatValue or DoubleValue or ByteValue
             or CharacterValue or Symbol or KeywordValue or NilValue or BooleanValue or PidValue or RefValue
-            or BuiltinFunction or AtomCell or AgentCell or ChanValue => true,
+            or BuiltinFunction or AtomCell or AgentCell or TRefCell or ChanValue => true,
         // A function made at the top level holds only what every process shares; one made inside another holds its variables.
         ClosureValue closure => closure.Environment.IsTop,
         List list => list.All(IsImmutable),
@@ -86,22 +71,37 @@ public sealed partial class Evaluator
         DefineBuiltin("atom?", args => Boolean(One("atom?", args) is AtomCell),
             signature: "x", doc: "True if x is an atom.");
         DefineBuiltin("deref", args => Deref(One("deref", args)),
-            signature: "atom-or-agent", doc: "The value an atom or an agent holds.");
+            signature: "ref", doc: "The value an atom, an agent or a tref holds. In dosync, a tref gives what the transaction sees.");
         DefineBuiltin("reset!", (args, at) =>
         {
-            if (args.Count != 2) throw EvalException.Misused("reset! takes an atom and a value");
+            if (args.Count != 2) throw EvalException.Misused("reset! takes an atom or a tref, and a value");
+            if (args[0] is TRefCell tref)
+            {
+                ChangeInTransaction("reset!", tref, args[1], at);
+                return args[1];
+            }
+
             var cell = Cell("reset!", args[0], 0);
+            RefuseInTransaction("reset! of an atom", at);
             Validate("reset!", cell.Watching, args[1], at);
             var old = cell.Value;
             while (!cell.CompareAndSet(old, args[1])) old = cell.Value;
             Notify(cell, cell.Watching, old, args[1], at);
             return args[1];
         },
-            signature: "atom value", doc: "Puts the value in the atom, and gives it.");
+            signature: "ref value", doc: "Puts the value in the atom or tref, and gives it. A tref can only be changed in dosync, and an atom only outside it.");
         DefineBuiltin("compare-and-set!", (args, at) =>
         {
             if (args.Count != 3) throw EvalException.Misused("compare-and-set! takes an atom, the value it should hold, and a new one");
+            if (args[0] is TRefCell tref)
+            {
+                if (!CurrentTransaction("compare-and-set!", at).Read(tref).Equals(args[1])) return Boolean(false);
+                ChangeInTransaction("compare-and-set!", tref, args[2], at);
+                return Boolean(true);
+            }
+
             var cell = Cell("compare-and-set!", args[0], 0);
+            RefuseInTransaction("compare-and-set! of an atom", at);
             var current = cell.Value;
             if (!current.Equals(args[1])) return Boolean(false);
             Validate("compare-and-set!", cell.Watching, args[2], at);
@@ -109,14 +109,15 @@ public sealed partial class Evaluator
             Notify(cell, cell.Watching, current, args[2], at);
             return Boolean(true);
         },
-            signature: "atom expected value", doc: "Puts the value in the atom if it holds the expected one, and says whether it did.");
+            signature: "ref expected value", doc: "Puts the value in the atom or tref if it holds the expected one, and says whether it did.");
 
         // (swap! atom f arg...) puts (f value arg...) in the atom, and gives that. If another process changed the atom while f
         // ran, f is run again on what it holds now, so f should have no effect of its own.
         _core.Define("swap!", new BuiltinFunction("swap!", (args, at) =>
         {
             if (args.Count < 2) throw new EvalException("swap! takes an atom, a function, and any arguments to it", at);
-            var cell = Cell("swap!", args[0], 0);
+            var tref = args[0] as TRefCell;
+            var cell = tref is null ? Cell("swap!", args[0], 0) : null;
             if (!IsCallable(args[1]))
                 throw EvalException.Blaming($"swap!: expected a function, got {args[1].ToSyntax()}",
                     new Blame(1, "swap!", "Function", args[1])
@@ -124,19 +125,28 @@ public sealed partial class Evaluator
                         Hint = "swap! calls the function with the atom's value. "
                                + $"To set the atom to {Blame.Shown(args[1])}, use reset!."
                     });
+            var call = new SExprBase[args.Count - 1];
+            for (var i = 2; i < args.Count; i++) call[i - 1] = args[i];
+            if (tref is not null)
+            {
+                call[0] = CurrentTransaction("swap!", at).Read(tref);
+                var changed = Invoke(args[1], call, at);
+                ChangeInTransaction("swap!", tref, changed, at);
+                return changed;
+            }
+
+            RefuseInTransaction("swap! of an atom", at);
             while (true)
             {
-                var old = cell.Value;
-                var call = new SExprBase[args.Count - 1];
-                call[0] = old;
-                for (var i = 2; i < args.Count; i++) call[i - 1] = args[i];
+                var old = cell!.Value;
+                call = [old, .. args.Skip(2)];
                 var value = Invoke(args[1], call, at);
                 Validate("swap!", cell.Watching, value, at);
                 if (!cell.CompareAndSet(old, value)) continue;
                 Notify(cell, cell.Watching, old, value, at);
                 return value;
             }
-        }) { Signature = "atom f & args", Doc = "Puts (f value args...) in the atom, and gives that. If another process changed the atom while f ran, f is run again on what it holds now, so f should have no effect of its own." });
+        }) { Signature = "ref f & args", Doc = "Puts (f value args...) in the atom or tref, and gives that. If another process changed an atom while f ran, f is run again on what it holds now, so f should have no effect of its own. A tref can only be changed in dosync." });
 
         DefineBuiltin("add-watch", args =>
         {
@@ -169,6 +179,7 @@ public sealed partial class Evaluator
     {
         AtomCell atom => atom.Value,
         AgentCell agent => agent.Value,
+        TRefCell tref => Transaction.Current is { } transaction ? transaction.Read(tref) : tref.Value,
         _ => Cell("deref", value, 0).Value
     };
 
@@ -176,8 +187,9 @@ public sealed partial class Evaluator
     {
         AtomCell atom => atom.Watching,
         AgentCell agent => agent.Watching,
-        _ => throw EvalException.Blaming($"{name}: expected an atom or an agent, got {value.ToSyntax()}",
-            new Blame(0, name, "an atom or an agent", value))
+        TRefCell tref => tref.Watching,
+        _ => throw EvalException.Blaming($"{name}: expected an atom, an agent or a tref, got {value.ToSyntax()}",
+            new Blame(0, name, "an atom, an agent or a tref", value))
     };
 
     private void SetValidator(string name, Watching watching, SExprBase current, SExprBase validator, SourcePosition at)
