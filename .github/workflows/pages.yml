@@ -1,0 +1,66 @@
+# Publishes the documentation: the released pages at the top, from the docs-stable branch, and those of main under
+# /preview/. Pages must be set to deploy from GitHub Actions (Settings -> Pages -> Source).
+name: Pages
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: main
+          fetch-depth: 0
+          persist-credentials: false
+      # Until a release has made docs-stable, the latest release's tag stands in for it.
+      - id: released
+        working-directory: main
+        run: |
+          if git rev-parse -q --verify origin/docs-stable > /dev/null; then ref=docs-stable
+          else ref=$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | head -1); fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.released.outputs.ref }}
+          path: released
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Build the released pages
+        working-directory: released
+        run: dotnet run --project src/Lispish.Site
+      - name: Build the preview
+        working-directory: main
+        run: |
+          dotnet run --project src/Lispish.Site -- --preview ../released/artifacts/site \
+            --output ../released/artifacts/site/preview
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: released/artifacts/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # One deployment at a time; one under way is left to finish.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

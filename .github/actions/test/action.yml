@@ -1,4 +1,4 @@
-# The tests, as a push to a branch and a release both run them. The repository has to be checked out first.
+# The tests, as CI, the nightly run and a release run them. The repository has to be checked out first.
 name: Test
 description: Runs the tests. A Debug run, the default, runs them all and publishes the browser runtime to test it too.
 
@@ -12,6 +12,9 @@ inputs:
   framework:
     description: What the .NET projects are built for, in place of the default in Directory.Build.props.
     default: ''
+  lispish-tests:
+    description: false leaves out Lispish.Tests, which CI runs in shares of their own.
+    default: 'true'
 
 runs:
   using: composite
@@ -32,7 +35,9 @@ runs:
         VERSION: ${{ inputs.version }}
         CONFIGURATION: ${{ inputs.configuration }}
         FRAMEWORK: ${{ inputs.framework }}
+        LISPISH_TESTS: ${{ inputs.lispish-tests }}
       run: |
+        if [ "$LISPISH_TESTS" = false ]; then export SkipLispishTests=true; fi
         dotnet test -c "$CONFIGURATION" ${VERSION:+"-p:LispishVersion=$VERSION"} \
           ${FRAMEWORK:+"-p:LispishFramework=$FRAMEWORK"}
     - shell: bash

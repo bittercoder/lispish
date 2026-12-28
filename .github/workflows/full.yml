@@ -1,0 +1,53 @@
+# Everything that a release checks, so that it does not first break on the day of one: each night, and when asked for.
+name: Full
+
+on:
+  schedule:
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Optimized code can fail where unoptimized code does not. The debug-tests job has the rest.
+  release-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [net10.0, net11.0]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test
+        with:
+          configuration: Release
+          framework: ${{ matrix.framework }}
+
+  debug-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test
+
+  # What a release packs and installs.
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - id: current
+        run: echo "version=$(dotnet msbuild src/Lispish -getProperty:Version)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/pack
+        with:
+          version: ${{ steps.current.outputs.version }}
