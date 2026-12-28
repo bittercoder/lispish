@@ -19,6 +19,12 @@ public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOn
     public static Completions None { get; } = new(0, []);
 }
 
+/// <summary>
+/// What is written about a name: how it is called, what kind it is (as <see cref="Completions.Kind"/> gives it), what it
+/// does and a call that shows its use. Only the kind is always there.
+/// </summary>
+public sealed record NameHelp(string? Signature, string Kind, string? Doc, string? Example);
+
 /// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
 public sealed partial class Completer(Evaluator evaluator)
 {
@@ -314,9 +320,21 @@ public sealed partial class Completer(Evaluator evaluator)
     /// </summary>
     public string? Documentation(string name, string? text = null)
     {
-        if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined)) return $"{defined.Detail}\n{defined.Kind}";
-        if (evaluator.Describe(name) is not var (kind, _) || evaluator.Brief(name) is not { } brief) return null;
-        return $"{brief}\n{kind}" + (evaluator.DocOf(name) is { } doc ? $"\n\n{doc}" : "");
+        if (Help(name, text) is not { } help) return null;
+        var written = help.Signature ?? help.Kind.Replace('-', ' ');
+        return $"{written}\n{help.Kind}" + (help.Doc is { } doc ? $"\n\n{doc}" : "");
+    }
+
+    /// <summary>
+    /// The parts of what is written about a name, for a host that lays them out itself; null if nothing is known of the
+    /// name. A name that the text defines is described from the text, without running it.
+    /// </summary>
+    public NameHelp? Help(string name, string? text = null)
+    {
+        if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined))
+            return new(defined.Detail, defined.Kind, null, null);
+        if (evaluator.Describe(name) is not var (kind, signature)) return null;
+        return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name));
     }
 
     // What a name at the top level is, in a few words: the parameters of a function, and otherwise its kind.

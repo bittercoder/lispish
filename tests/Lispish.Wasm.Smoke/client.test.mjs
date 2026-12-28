@@ -88,8 +88,11 @@ test('the documentation of a name is asked for with the text it may be defined i
     const asked = lispish.documentation('map', '(ma');
     const { method, args } = worker().sent[0];
     assert.deepEqual([method, args], ['Documentation', ['map', '(ma']]);
-    worker().say({ type: 'done', id: worker().sent[0].id, result: '(map f coll)\nfunction' });
-    assert.equal(await asked, '(map f coll)\nfunction');
+    worker().say({ type: 'done', id: worker().sent[0].id, result: '{"signature":"(map f coll)","kind":"function"}' });
+    assert.deepEqual(await asked, { signature: '(map f coll)', kind: 'function' });
+    const unknown = lispish.documentation('nothing', '');
+    worker().say({ type: 'done', id: worker().sent[1].id, result: '' });
+    assert.equal(await unknown, null);
 });
 
 test('how the call at the cursor is written is asked for, and is nothing outside a call', async () => {

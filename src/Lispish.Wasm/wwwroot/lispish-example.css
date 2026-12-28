@@ -277,18 +277,98 @@
 .lispish-completion-docs {
     position: fixed;
     z-index: 11;
-    max-height: 14em;
-    padding: 4px 8px;
+    box-sizing: border-box;
+    padding: 10px 14px 12px;
     overflow: auto;
-    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    white-space: pre-wrap;
+    font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    text-align: left;
     color: var(--lispish-text);
     background: var(--lispish-background);
     border: 1px solid var(--lispish-border);
-    border-radius: 4px;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
-    pointer-events: none;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
 }
+
+.lispish-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.lispish-preview-kind {
+    --kind: var(--lispish-muted);
+    padding: 1px 8px;
+    border: 1px solid color-mix(in srgb, var(--kind) 55%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--kind) 18%, transparent);
+    color: color-mix(in srgb, var(--kind) 60%, var(--lispish-text));
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.lispish-preview-kind-function, .lispish-preview-kind-generic { --kind: var(--teal, #0f9b8e); }
+.lispish-preview-kind-macro { --kind: var(--iris, #7c6cf0); }
+.lispish-preview-kind-special-form { --kind: var(--coral, #e8705a); }
+.lispish-preview-kind-value, .lispish-preview-kind-local { --kind: var(--amber, #d99a1b); }
+
+.lispish-preview-note,
+.lispish-preview-legend {
+    color: var(--lispish-muted);
+    font-size: 12px;
+}
+
+.lispish-completion-docs pre {
+    margin: 0 0 8px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--lispish-text) 6%, var(--lispish-background));
+    color: var(--lispish-text);
+    font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.lispish-completion-docs p {
+    margin: 0 0 8px;
+    line-height: 1.5;
+}
+
+.lispish-preview-summary {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.lispish-completion-docs code {
+    padding: 0 4px;
+    border: 0;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--lispish-text) 9%, transparent);
+    color: var(--lispish-text);
+    font: 500 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.lispish-completion-docs code.lispish-preview-keyword {
+    color: var(--lispish-variable);
+    background: color-mix(in srgb, var(--lispish-variable) 14%, transparent);
+}
+
+.lispish-completion-docs code.lispish-preview-literal { color: var(--lispish-string); }
+
+.lispish-preview-label {
+    margin: 2px 0 4px;
+    color: var(--lispish-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.lispish-completion-docs > :last-child { margin-bottom: 0; }
 
 .lispish-signature {
     padding: 2px 8px;

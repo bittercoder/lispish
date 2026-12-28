@@ -86,6 +86,19 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('a suggestion is previewed with its kind, signature and example, coloured as code', async () => {
+        await button('REPL').click();
+        await page.getByRole('status').filter({ hasText: /Loading/ }).waitFor({ state: 'hidden' });
+        await page.getByLabel('Lispish input').pressSequentially('(for', { delay: 100 });
+        const preview = page.locator('.lispish-completion-docs');
+
+        await shows(preview, 'macro');
+        await shows(preview.locator('.lispish-preview-signature .lispish-head'), 'for');
+        await shows(preview.locator('.lispish-preview-example'), ':when');
+        await shows(preview.locator('code.lispish-preview-keyword'), ':let');
+        assert.deepEqual(errors, []);
+    });
+
     test('runs a program and shows what it printed and gave', async () => {
         await button('▶ Run').click();
         await shows(output(), 'Hello, Grace!');

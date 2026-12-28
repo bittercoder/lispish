@@ -139,7 +139,8 @@ public static partial class Exports
 
     /// <summary>All that is written of a name that completion offered, or an empty string if nothing is known of it.</summary>
     [JSExport]
-    public static string Documentation(string name, string source) => Repl.Documentation(name, source) ?? "";
+    public static string Documentation(string name, string source) =>
+        Repl.Help(name, source) is { } help ? JsonSerializer.Serialize(help, JsonSerializerOptions.Web) : "";
 
     /// <summary>The highlighted parts of the text, as JSON: an array of {start, length, class}.</summary>
     [JSExport]

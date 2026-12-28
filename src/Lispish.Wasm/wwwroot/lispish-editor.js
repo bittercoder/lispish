@@ -1,5 +1,6 @@
 // The editor that examples and the REPL type into: a textarea lying over a coloured copy of its text. The copy is
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
+import { previewOf } from './completion-preview.js';
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
 import { applyCompletion, changeBetween, kindMark, signatureParts, stepSelection } from './repl-logic.js';
@@ -62,6 +63,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     // What the chosen suggestion is and does, beside the list.
     const docs = create('div', { class: 'lispish-completion-docs', role: 'note' });
     docs.hidden = true;
+    // So that it can be scrolled without the input losing its focus, which would close the list.
+    docs.addEventListener('mousedown', event => event.preventDefault());
     // How the call that the cursor is in is written, under the input, with the next parameter marked.
     const signatureLine = create('div', { class: 'lispish-signature', 'aria-live': 'off' });
     signatureLine.hidden = true;
@@ -173,7 +176,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         const mine = ++documented;
         const name = suggestions.items[selected];
         if (!name || !runtime.documentation) return void (docs.hidden = true);
-        let written = '';
+        let written = null;
         try {
             written = await runtime.documentation(name, input.value);
         } catch {
@@ -181,7 +184,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         }
         if (mine !== documented || suggestions.items[selected] !== name) return;
         docs.hidden = !written;
-        docs.textContent = written;
+        docs.replaceChildren(...written ? previewOf(written, runtime.highlight) : []);
+        docs.scrollTop = 0;
         place();
     }
 
@@ -226,13 +230,20 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             menu.style.bottom = `${innerHeight - line.top + 2}px`;
             menu.style.top = 'auto';
         }
-        // The documentation goes on the right of the list, level with its top, or under it if there is no room.
+        // The documentation goes on the right of the list, level with its top and moved up if it would leave the page. With
+        // no room there it goes under the list or over it, whichever side has more, and is cut to fit.
         const list = menu.getBoundingClientRect();
         const room = innerWidth - list.right - 8;
-        const beside = room >= 240;
+        const beside = room >= 280;
+        const spaceBelow = innerHeight - list.bottom - 12;
+        const spaceAbove = list.top - 12;
         docs.style.left = `${beside ? list.right + 4 : list.left}px`;
-        docs.style.top = `${beside ? list.top : list.bottom + 4}px`;
-        docs.style.maxWidth = `${beside ? room : list.width}px`;
+        docs.style.width = `${Math.min(520, beside ? room : list.width)}px`;
+        docs.style.maxHeight = `${Math.min(440, beside ? innerHeight - 16 : Math.max(spaceBelow, spaceAbove))}px`;
+        const top = beside ? Math.min(list.top, innerHeight - docs.offsetHeight - 8)
+            : spaceBelow >= spaceAbove ? list.bottom + 4
+            : list.top - docs.offsetHeight - 4;
+        docs.style.top = `${Math.max(8, top)}px`;
     }
 
     function openMenu(found) {

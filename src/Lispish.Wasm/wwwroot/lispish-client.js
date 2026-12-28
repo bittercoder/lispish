@@ -214,7 +214,10 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         /** How the call at the cursor is written: {label, parameters: [[start, end]...], active}, or null outside a call. */
         signature: async (source, cursor) => JSON.parse(await help('Signature', source, cursor) || 'null'),
         /** All that is written of a name that completion offered, or an empty string if nothing is known of it. */
-        documentation: (name, source) => help('Documentation', name, source),
+        documentation: async (name, source) => {
+            const written = await help('Documentation', name, source);
+            return written ? JSON.parse(written) : null;
+        },
         /**
          * What Parinfer makes of the text, as {text, cursor, success}. The mode is 'indent', 'paren' or 'smart'; smart is
          * given the text as it was before the edit, and where the cursor was in it, to know what the edit was.
