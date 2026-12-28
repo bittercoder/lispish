@@ -2,7 +2,7 @@
 
 ; (if-let [name value] then else) binds name for then, if value is true.
 (defmacro if-let [[name value] then & else]
-  "Binds name to the value, and evaluates then with it if the value is true, and otherwise else."
+  "Binds name to the value, and evaluates then with it if the value is true, and otherwise else. With no else, gives nil when the value is not true."
   (declare (shape [(:binding name) (:outside value)] then &optional (:outside else)
                   (:example (if-let [x (first items)] x :none))))
   `(let [value# ~value]

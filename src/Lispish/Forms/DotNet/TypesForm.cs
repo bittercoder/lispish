@@ -7,7 +7,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class TypesForm() : BuiltInForm("types")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.")
+    protected override Evaluator.SpecialForm Describe() => new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types. :recursive adds those of the namespaces inside it.")
     {
         Check = static (context, form) => Check(context, form),
         CheckNames = static form => Evaluator.CheckOptionNames(form.Rest.Rest, "types", "recursive"),

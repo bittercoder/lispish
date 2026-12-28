@@ -53,17 +53,17 @@ public partial class Evaluator
             throw new EvalException($"format-code: {e.Message}", default, e);
         }
     },
-            signature: "text [:width columns]", doc: "Gives the code in the text re-indented and tidied, keeping its comments and line breaks. With a width, lines longer than it are broken where the forms allow.");
+            signature: "text [:width columns]", doc: "Gives the code in the text re-indented and tidied, keeping its comments and line breaks. With a width, lines longer than it are broken where the forms allow; with none, long lines are left as they are.");
 
     // (parinfer-indent text), (parinfer-paren text), (parinfer-smart previous text) and (parinfer-next-indent text position)
     private void DefineParinfer()
     {
         DefineParinferMode("parinfer-indent", Parinfer.Mode.Indent,
-            "Gives the text with the closing brackets that its indentation calls for (Parinfer's Indent Mode). With :cursor, gives (text cursor), the cursor moved with the text.");
+            "Gives the text with the closing brackets that its indentation calls for (Parinfer's Indent Mode). Without :cursor, gives the text alone. With :cursor, gives (text cursor), the cursor moved with the text.");
         DefineParinferMode("parinfer-paren", Parinfer.Mode.Paren,
-            "Gives the text with its lines indented to agree with its brackets (Parinfer's Paren Mode). Brackets that do not match are an error. With :cursor, gives (text cursor).");
+            "Gives the text with its lines indented to agree with its brackets (Parinfer's Paren Mode). Brackets that do not match are an error. Without :cursor, gives the text alone. With :cursor, gives (text cursor).");
         DefineParinferMode("parinfer-smart", Parinfer.Mode.Smart,
-            "Gives the text, which is the previous text as edited, with the closing brackets that its indentation calls for, and the code in a line that is indented or dedented moving with it (Parinfer's Smart Mode). With :cursor, gives (text cursor); :previous-cursor says where the cursor was before the edit.");
+            "Gives the text, which is the previous text as edited, with the closing brackets that its indentation calls for, and the code in a line that is indented or dedented moving with it (Parinfer's Smart Mode). Without :cursor, gives the text alone. With :cursor, gives (text cursor); :previous-cursor says where the cursor was before the edit.");
 
         DefineBuiltin("parinfer-next-indent", args =>
         {

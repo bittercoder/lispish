@@ -101,7 +101,7 @@ public sealed partial class Evaluator
             _ = Adapt(() => ChanAdapters.PumpFromAsyncSeq(sequence, chan, _adapters.Token));
             return new ChanValue(chan);
         },
-            signature: "sequence [buffer]", doc: "Makes a channel fed from an IAsyncEnumerable<T>, which is closed when the sequence ends (or with its error). Closing the channel stops the enumeration.");
+            signature: "sequence [buffer]", doc: "Makes a channel fed from an IAsyncEnumerable<T>, which is closed when the sequence ends (or with its error). The buffer, default none, is how far ahead the sequence is read. Closing the channel stops the enumeration.");
         DefineBuiltin("to-writer", args =>
         {
             if (args.Count is < 2 or > 3) throw EvalException.Misused("to-writer takes a channel, a ChannelWriter and optionally :keep-open");

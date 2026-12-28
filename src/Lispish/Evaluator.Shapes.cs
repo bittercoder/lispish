@@ -31,10 +31,11 @@ public sealed partial class Evaluator
         ["catch"] = "(catch System.Exception e (.Message e))",
     };
 
-    /// <summary>A call that shows how a name is used, one to a line if there are several; null if none is written.</summary>
+    /// <summary>Calls that show how a name is used, one to a line if there are several; null if none is written.</summary>
     internal string? ExampleOf(string name)
     {
-        var written = FormOf(name)?.Example
+        var written = Usages.GetValueOrDefault(name)
+            ?? FormOf(name)?.Example
             ?? (TryGlobalValue(name, out var value) && value is MacroValue { Shape: { } shape }
                 ? MacroShape.Named(shape, name).Example
                 : null)

@@ -60,7 +60,7 @@
 ; (dotimes [i n] body...) evaluates the body with i counting up from 0 to n - 1. (dotimes [i n result] body...) then
 ; gives the result form, as Common Lisp does.
 (defmacro dotimes [[i n & result] & body]
-  "Evaluates the body with i counting up from 0 to n - 1. With a result form, gives that at the end."
+  "Evaluates the body with i counting up from 0 to n - 1. With a result form, gives that at the end, and otherwise nil."
   (declare (shape [(:name i) (:outside n) & result] & body
                   (:example (dotimes [i 10] (println i)))))
   (let [async? (awaits? `(let [~i nil] ~@body))

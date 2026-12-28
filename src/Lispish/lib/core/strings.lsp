@@ -59,7 +59,7 @@
 
 ; Where the space cannot be even, the extra is on the right.
 (defn center
-  "x as text, padded on both sides to the width. Where the space cannot be even, the extra is on the right."
+  "x as text, padded on both sides to the width. Where the space cannot be even, the extra is on the right. The character to pad with is a space unless one is given."
   [width x &optional (fill \space)]
   (unless (and (integer? width) (>= width 0))
     (raise-error nil :blame width :expected "a width, which is an Integer, 0 or more"))

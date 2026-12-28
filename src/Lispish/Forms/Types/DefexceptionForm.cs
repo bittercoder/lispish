@@ -5,7 +5,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class DefexceptionForm() : DefinitionForm("defexception")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(defexception Name [:base Type] [field...])", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type")
+    protected override Evaluator.SpecialForm Describe() => new("(defexception Name [:base Type] [field...])", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type). With no :base it derives from System.Exception.", "Type")
     {
         CheckStatically = static (_, form) => Evaluator.ReadDefexception(form),
         Parts = [FormPart.Defines("name", DefinitionKind.Class), FormPart.Data("[rest...]")],

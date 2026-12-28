@@ -140,16 +140,16 @@ public class CompleterTests
     {
         var completer = new Completer(new Evaluator());
 
-        var loop = completer.Help("for")!;
+        var loop = completer.Help("when")!;
         var condition = completer.Help("if")!;
         var send = completer.Help("spawn")!;
 
         Assert.Equal("macro", loop.Kind);
-        Assert.StartsWith("(for [", loop.Signature);
-        Assert.StartsWith("A lazy sequence", loop.Doc);
-        Assert.Equal("(for [x items :when (pos? x)] (* x x))", loop.Example);
+        Assert.StartsWith("(when test", loop.Signature);
+        Assert.StartsWith("Evaluates the body if test is true", loop.Doc);
+        Assert.Equal("(when (> n 0) (println n))", loop.Example);
         Assert.Equal("special-form", condition.Kind);
-        Assert.Equal("(if (> x 0) \"more\" \"none\")", condition.Example);
+        Assert.EndsWith(";=> nil", condition.Example);
         Assert.Equal("(spawn worker 5)", send.Example);
         Assert.Null(completer.Help("not-a-name"));
     }
