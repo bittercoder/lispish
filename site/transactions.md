@@ -7,7 +7,11 @@ If you've used a database, you've solved this before. You start a transaction, m
 something goes wrong partway, the database rolls everything back.
 
 Values in your program's memory have the same problem. Here two balances are kept in [atoms](atoms.md), which are
-values that change one at a time. Something fails between the two changes, and 30 goes missing:
+values that change one at a time. Something fails between the two changes, and 30 goes missing.
+
+An atom is a container, so `checking` is the atom itself and `@checking` is the number inside it. The `@` is short for
+`(deref checking)`, and reading a value this way is called *dereferencing*. Trefs are read the same way. The
+[atoms page](atoms.md#atoms) has more.
 
 ```lisp
 (def checking (atom 100))

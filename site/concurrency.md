@@ -40,7 +40,8 @@ Code that runs at the same time often needs the same data. Choose by how that da
 | a value to update in the background, one change at a time | an [agent](atoms.md#agents) |
 | state with its own rules, which can fail and restart | a [server](servers.md) |
 
-Trefs work like a database transaction for values in memory. All the changes in a `dosync` happen, or none of them do:
+Trefs work like a database transaction for values in memory. All the changes in a `dosync` happen, or none of them do. Here
+`@checking` [reads the value](atoms.md#atoms) of the tref:
 
 ```lisp
 (def checking (tref 100))
