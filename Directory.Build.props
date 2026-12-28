@@ -15,7 +15,7 @@
     <Authors>Alex Henderson</Authors>
     <Copyright>Copyright (c) 2026 Alex Henderson</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://bittercoder.github.io/lispish/</PackageProjectUrl>
+    <PackageProjectUrl>https://lispish.bittercoder.net/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/bittercoder/lispish</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <!-- A warning fails the build, so none are left to pile up. -->

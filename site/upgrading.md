@@ -26,7 +26,7 @@ Change these too:
 The syntax changed in Lispish 0.6: def, defn and fn replace define and lambda, and names are bound in [ ].
 lispish check shows what to write, but it can't find every change. A comma is now whitespace, so unquote with ~
 and ~@. #(...) is now a function, so write a vector as [...].
-See https://bittercoder.github.io/lispish/upgrading.html#from-05
+See https://lispish.bittercoder.net/upgrading.html#from-05
 Next: lispish check, then lispish test.
 ```
 

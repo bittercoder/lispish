@@ -1,6 +1,6 @@
 # Lispish for VS Code
 
-Editing and debugging for [Lispish](https://bittercoder.github.io/lispish/), a Lisp on .NET. The extension works on
+Editing and debugging for [Lispish](https://lispish.bittercoder.net/), a Lisp on .NET. The extension works on
 `.lsp` files.
 
 ## Requirements
@@ -19,13 +19,13 @@ the `lispish.server.command` and `lispish.debug.command` settings.
 
 ## What you get
 
-- [Problems as you type](https://bittercoder.github.io/lispish/editor-warnings.html), with quick fixes
-- [Completion, hover, go to definition, rename and formatting](https://bittercoder.github.io/lispish/editor-features.html)
-- [Debugging](https://bittercoder.github.io/lispish/debugging.html): click in the margin to set a breakpoint and press F5
-- [Flow graphs and running flows](https://bittercoder.github.io/lispish/live-flows.html)
+- [Problems as you type](https://lispish.bittercoder.net/editor-warnings.html), with quick fixes
+- [Completion, hover, go to definition, rename and formatting](https://lispish.bittercoder.net/editor-features.html)
+- [Debugging](https://lispish.bittercoder.net/debugging.html): click in the margin to set a breakpoint and press F5
+- [Flow graphs and running flows](https://lispish.bittercoder.net/live-flows.html)
 - Syntax coloring and bracket matching
 
-The [settings](https://bittercoder.github.io/lispish/editor-setup.html#settings) are listed with the documentation.
+The [settings](https://lispish.bittercoder.net/editor-setup.html#settings) are listed with the documentation.
 
 ## Problems and source
 
