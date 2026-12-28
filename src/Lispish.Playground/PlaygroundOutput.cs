@@ -20,7 +20,10 @@ public enum OutputKind
     /// A value that is shown as something richer than text, such as a diagram. Its text is always the plain-text
     /// fallback, for a consumer that cannot render <see cref="PlaygroundOutput.MediaType"/>.
     /// </summary>
-    Rich
+    Rich,
+
+    /// <summary>A recording has had too much output, and keeps no more of it, except for errors.</summary>
+    Truncated
 }
 
 /// <summary>A way to put an error right: what it does, and what was run with the change made in it.</summary>

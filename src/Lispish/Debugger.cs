@@ -80,7 +80,7 @@ public sealed class DebugFrame
     internal List? Call { get; init; }
 
     // Whether this is a call of a function that the program wrote, rather than one of the language or of a macro.
-    internal bool IsProgramCall => Function is { } function && !Debugger.CarriesOn(function);
+    internal bool IsProgramCall => Function is { IsHelper: false } function && !Debugger.CarriesOn(function);
 
     /// <summary>
     /// The names the function has, its parameters and what it has bound with let, and what they hold as written. A lazy
@@ -269,20 +269,29 @@ public sealed partial class Debugger : IDisposable
     }
 
     // The code that runs next on this thread is a process. Called as it starts, where nothing of it has been seen.
-    internal void BeginProcess(long pid) => NewFlow(pid, $"process {pid}");
+    internal void BeginProcess(long pid)
+    {
+        var flow = NewFlow(pid, $"process {pid}");
+        if (StepIntoProcesses) flow.Mode = Resume.StepIn;
+    }
+
+    // Set by a handler that steps through everything, as a process has not been told by any stop what to do.
+    internal bool StepIntoProcesses { get; set; }
 
     internal void EndProcess(long pid) => _latest.TryRemove(pid, out _);
 
     // An async function is called. It runs as far as its first wait, on this thread, and then on whichever thread it
     // resumes on, while the code that called it carries on. So it has a line of control of its own, which starts with
     // the calls that were waiting. Gives the one that was running, to be put back when the call has returned.
-    internal object? BeginAsync(ClosureValue function)
+    internal object? BeginAsync(ClosureValue function, IReadOnlyList<SExprBase> arguments, List? call)
     {
         var parent = t_quiet ? null : State();
         if (parent is null) return null;
+        var called = Called(function, parent.Stack[^1]);
+        (called.Arguments, called.Call) = (arguments, call);
         var child = new Flow(this, parent.Process, parent.Label)
         {
-            Stack = [..parent.Stack.Select(a => a.Copy()), Called(function, parent.Stack[^1])],
+            Stack = [..parent.Stack.Select(a => a.Copy()), called],
             Parent = parent, Mode = parent.Mode, OriginDepth = parent.OriginDepth, Origin = parent.Origin,
         };
         SetFlow(child);
@@ -337,7 +346,9 @@ public sealed partial class Debugger : IDisposable
         var stack = State().Stack;
         var top = stack[^1];
         var carriesOn = CarriesOn(function);
-        (top.Function, top.Arguments) = (function, arguments);
+        // A program's function that ends in a call of the library's is still the one to be seen, and to return.
+        if (!(carriesOn && !StepIntoLibrary && top.Function is { } current && !CarriesOn(current)))
+            (top.Function, top.Arguments) = (function, arguments);
         if (!carriesOn) top.Last = top.LastInLibrary = default;
     }
 
@@ -348,7 +359,7 @@ public sealed partial class Debugger : IDisposable
         var state = State();
         var stack = state.Stack;
         if (stack.Count <= 1) return;
-        if (result is not null && Returned is { } returned && stack[^1].Function is { } function && !CarriesOn(function))
+        if (result is not null && Returned is { } returned && stack[^1].Function is { IsHelper: false } function && !CarriesOn(function))
             returned(Frames(state, actualTop: false), result);
         stack.RemoveAt(stack.Count - 1);
     }

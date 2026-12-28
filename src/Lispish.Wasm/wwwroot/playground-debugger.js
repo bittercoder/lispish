@@ -92,7 +92,7 @@ export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch
         count.textContent = `Step ${at + 1} of ${recording.steps.length}`;
         told.textContent = story(recording.steps, at, recording.failed);
         truncated.textContent = recording.truncated
-            ? `Only the first ${recording.steps.length - 1} steps were recorded. The output is complete.` : '';
+            ? `Only the first ${recording.steps.length - 1} steps were recorded.` : '';
         for (const button of [first, back]) button.disabled = at === 0;
         for (const button of [forward, over, next]) button.disabled = at === recording.steps.length - 1;
 

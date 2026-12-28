@@ -157,6 +157,35 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('breaks inside the body of a loop, and shows its variable', async () => {
+        const loopVariable = page.locator('.lispish-row').filter({ has: page.locator('dt', { hasText: /^f$/ }) });
+        await button('Breakpoint on line 7').click();
+        await button('Debug step by step').click();
+
+        await shows(loopVariable, '"Ada"');
+        await button('To next breakpoint ⏭').click();
+        await shows(loopVariable, '"Grace"');
+        assert.deepEqual(errors, []);
+    });
+
+    test('breaks in code that another process runs', async () => {
+        await setProgram('(defn work []\n  (println "hi"))\n(spawn (fn [] (work)))\n(<! (timeout 300))');
+        await button('Breakpoint on line 2').click();
+        await button('Debug step by step').click();
+
+        await shows(stack(), '(work)');
+        assert.deepEqual(errors, []);
+    });
+
+    test('editing while the run is being recorded drops the recording', async () => {
+        await button('Debug step by step').click(); // the runtime is still loading
+        await setProgram('(+ 1 2)');
+        await button('▶ Run').click();
+        await shows(output(), '3');
+
+        assert.equal(await page.locator('.lispish-debug-controls').isHidden(), true);
+    });
+
     test('changing the program closes the debugger', async () => {
         await debugRecursion();
 

@@ -5,6 +5,7 @@ internal sealed class Recorder : IDisposable
 {
     private const int LongestValue = 200;
     private const int LongestUnfolding = 400;
+    private const long WatchSteps = 10_000; // a watch is worked out at every step, so it has to be quick
     private const int DeepestStack = 50; // a deep recursion would otherwise make every step enormous
 
     private readonly Evaluator _evaluator;
@@ -17,13 +18,15 @@ internal sealed class Recorder : IDisposable
     private readonly HashSet<ClosureValue> _recursed = new(ReferenceEqualityComparer.Instance);
     private IReadOnlyList<RecordedNode> _flow = [];
     private bool _truncated;
+    private bool _finished;
+    private readonly Lock _recording = new();
 
     public Recorder(Evaluator evaluator, string source, IReadOnlyList<string> watches, List<PlaygroundOutput> output, int maxSteps)
     {
         (_evaluator, _output, _maxSteps) = (evaluator, output, maxSteps);
         _watches = [.. watches.Select(watch => (watch, Read(watch)))];
         _defined = DefinedBy(source);
-        _debugger = new Debugger(evaluator);
+        _debugger = new Debugger(evaluator) { StepIntoProcesses = true };
         _debugger.Stopped += Stopped;
         _debugger.Returned += Returned;
         _debugger.SetFlowBreakpoints([FlowBreakpoint.Named("flow:*/*")!]);
@@ -32,38 +35,50 @@ internal sealed class Recorder : IDisposable
 
     public void Dispose() => _debugger.Dispose();
 
+    // Processes run on threads of their own, and may still be running when the program has finished.
     public Recording Finish(bool failed)
     {
-        var top = new DebugFrame("<top-level>", null, _steps.Count > 0 ? _steps[^1].Line : 0, _evaluator.GlobalScope);
-        _steps.Add(Step(StepKind.End, [top]));
-        return new Recording(_steps, _output, _flow, _truncated, failed);
+        lock (_recording)
+        {
+            var top = new DebugFrame("<top-level>", null, _steps.Count > 0 ? _steps[^1].Line : 0, _evaluator.GlobalScope);
+            _steps.Add(Step(StepKind.End, [top]));
+            _finished = true;
+            return new Recording([.. _steps], [.. _output], _flow, _truncated, failed);
+        }
     }
 
     private Resume Stopped(Stop stop)
     {
-        if (Full()) return Resume.Continue;
-        if (stop.FlowEntry is var (flow, node, item))
+        lock (_recording)
         {
-            if (_flow.Count == 0) _flow = NodesOf(flow);
-            // The frame of the node has names of the debugger's own, of which only the item means anything here.
-            _steps.Add(Step(StepKind.Node, stop.Frames, only: "item") with { Node = node, Item = Shown(item) });
-        }
-        else _steps.Add(Step(StepKind.Line, stop.Frames) with { Unfolded = Unfold(stop.Frames, result: null) });
+            if (Full()) return Resume.Continue;
+            if (stop.FlowEntry is var (flow, node, item))
+            {
+                if (_flow.Count == 0) _flow = NodesOf(flow);
+                // The frame of the node has names of the debugger's own, of which only the item means anything here.
+                _steps.Add(Step(StepKind.Node, stop.Frames, only: "item") with { Node = node, Item = Shown(item) });
+            }
+            else _steps.Add(Step(StepKind.Line, stop.Frames) with { Unfolded = Unfold(stop.Frames, result: null) });
 
-        return Resume.StepIn;
+            return Resume.StepIn;
+        }
     }
 
     private void Returned(IReadOnlyList<DebugFrame> frames, SExprBase result)
     {
-        if (Full()) return;
-        _steps.Add(Step(StepKind.Return, frames) with
+        lock (_recording)
         {
-            Returned = new RecordedValue(CallText(frames[0]), Shown(result)), Unfolded = Unfold(frames, result),
-        });
+            if (Full()) return;
+            _steps.Add(Step(StepKind.Return, frames) with
+            {
+                Returned = new RecordedValue(CallText(frames[0]), Shown(result)), Unfolded = Unfold(frames, result),
+            });
+        }
     }
 
     private bool Full()
     {
+        if (_finished) return true;
         if (_steps.Count < _maxSteps) return false;
         _truncated = true;
         // The rest of the run goes on unwatched, at full speed.
@@ -77,7 +92,8 @@ internal sealed class Recorder : IDisposable
     {
         var shown = frames.Where((frame, i) => i == frames.Count - 1 || frame.IsProgramCall || frame.Function is null)
             .ToList();
-        var inner = shown[0];
+        // The line and the names are the innermost frame's even when it is not shown, as with the body of a loop.
+        var inner = frames[0];
         IEnumerable<(string Name, SExprBase Value)> variables = inner.LocalValues()
             .Where(l => !Evaluator.IsGensym(l.Name) && (only is null || l.Name == only));
         if (shown.Count == 1)
@@ -115,9 +131,14 @@ internal sealed class Recorder : IDisposable
         if (code is null) return new RecordedValue(watch, "not a complete expression", Failed: true);
         try
         {
-            return new RecordedValue(watch, Shown(frame.Evaluate(_evaluator, code)));
+            var value = _evaluator.WithStepsOfItsOwn(WatchSteps, () => frame.Evaluate(_evaluator, code));
+            return new RecordedValue(watch, Shown(value));
         }
-        catch (Exception e) when (!StepLimitExceeded.IsIn(e))
+        catch (Exception e) when (StepLimitExceeded.IsIn(e))
+        {
+            return new RecordedValue(watch, "takes too long to work out", Failed: true);
+        }
+        catch (Exception e)
         {
             return new RecordedValue(watch, e is EvalException error ? error.Detail : e.Message, Failed: true);
         }
@@ -225,7 +246,8 @@ internal sealed class Recorder : IDisposable
                     .SelectMany(list => list is { Count: > 1, First: Symbol { Name: "flow" or "pipeline" } }
                         ? [list[1]]
                         : Defining.In(list, forms).Select(defined => defined.Name))
-                    .OfType<Symbol>(),
+                    .OfType<Symbol>()
+                    .DistinctBy(name => name.Name),
             ];
         }
         catch (ParseException)

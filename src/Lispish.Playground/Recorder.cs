@@ -1,5 +1,6 @@
 namespace Lispish.Playground;
 
+/// <summary>What happened at a step of a recorded run.</summary>
 public enum StepKind
 {
     /// <summary>A line has been reached.</summary>

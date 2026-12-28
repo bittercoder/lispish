@@ -48,6 +48,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     let run = null; // the last run or recording, so that it can be stopped
     let generation = 0; // goes up when what is shown is replaced, so that nothing more of an old run is added
     let running = false;
+    let recordingNow = false; // whether what is running is a recording for the debugger
     let ran = false;
     let repl = null;
     let replBusy = false;
@@ -66,7 +67,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     const code = createCodeView(runtime, {
         onEdit: () => {
             drafts.set(sample.id, code.input.value);
-            closeDebugger();
+            forgetRecording();
         },
         onBreakpoint: () => intro.did('break'),
     });
@@ -104,8 +105,17 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     function amend(source) {
         code.set(source);
         drafts.set(sample.id, source);
-        closeDebugger();
+        forgetRecording();
         code.input.focus();
+    }
+
+    // The program has changed, so what is recorded of it, or being recorded, is of another program.
+    function forgetRecording() {
+        if (recordingNow) {
+            halt();
+            update();
+        }
+        closeDebugger();
     }
 
     function closeDebugger() {
@@ -122,7 +132,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         run = null;
         if (running) last?.stop();
         else last?.dispose();
-        running = false;
+        running = recordingNow = false;
     }
 
     async function carryOut(begin, finish) {
@@ -143,7 +153,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
             if (!(error instanceof Stopped)) appendOutput(output, 'error', `Error: ${error.message}`);
         }
         if (generation !== mine) return;
-        running = false;
+        running = recordingNow = false;
         update();
     }
 
@@ -170,6 +180,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
                 debug.open(recording, step ?? firstStop(recording.steps, code.breakpoints, nodes));
                 showLayout();
             });
+        recordingNow = true;
     }
 
     function stop() {

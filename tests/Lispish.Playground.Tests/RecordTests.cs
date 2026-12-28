@@ -173,4 +173,83 @@ public class RecordTests
             "Stopped: this ran for too long without finishing. Look for a loop or a recursion that never ends.",
             error.Text);
     }
+
+    [Theory]
+    [InlineData("(doseq [f [1 2]]\n  (println f))", "f=1", "f=2")]
+    [InlineData("(dotimes [f 2]\n  (println f))", "f=0", "f=1")]
+    public async Task ALoopsBodyHasItsOwnLineAndVariable(string source, string first, string second)
+    {
+        var recording = await PlaygroundSession.RecordAsync(source, ["f"]);
+
+        var body = recording.Steps.Where(s => s.Kind == StepKind.Line && s.Line == 2).ToList();
+        Assert.Contains(first, Shown(body[0].Variables));
+        Assert.Contains(body, s => Shown(s.Variables).Contains(second));
+        Assert.All(body, s => Assert.False(s.Watches[0].Failed));
+    }
+
+    [Fact]
+    public async Task AForComprehensionShowsNoCallsOfItsOwn()
+    {
+        var recording = await Record("(for [x [1 2]]\n  (* x x))");
+
+        Assert.All(recording.Steps, s => Assert.Equal(1, s.Depth));
+        Assert.Contains(recording.Steps, s => s.Line == 2 && Shown(s.Variables).Contains("x=2"));
+    }
+
+    [Fact]
+    public async Task ACallThatEndsInTheLibraryStaysOnTheStack_AndReturns()
+    {
+        var recording = await Record("(defn total [xs]\n  (reduce (fn [a x] (+ a x)) 0 xs))\n(total [1 2 3])");
+
+        Assert.Contains(recording.Steps, s => s.Stack.Contains("(total [1 2 3])") && s.Depth > 2);
+        Assert.Contains(recording.Steps, s => s.Returned is { Name: "(total [1 2 3])", Value: "6" });
+    }
+
+    [Theory]
+    [InlineData("(spin)")]
+    [InlineData("(fib 25)")]
+    public async Task AWatchThatTakesTooLongFails_AndTheProgramStillRuns(string watch)
+    {
+        var recording = await PlaygroundSession.RecordAsync(
+            "(defn spin [] (spin))\n(defn fib [n] (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))\n(def a 1)", [watch]);
+
+        Assert.False(recording.Failed);
+        Assert.Equal("takes too long to work out", recording.Steps[^1].Watches[0].Value);
+    }
+
+    [Fact]
+    public async Task ALineThatAProcessRunsIsRecorded()
+    {
+        var recording = await Record(
+            "(defn work []\n  (println \"a\"))\n(def p (spawn (fn [] (work))))\n(<! (timeout 500))");
+
+        Assert.Contains(recording.Steps, s => s.Kind == StepKind.Line && s.Line == 2);
+    }
+
+    [Fact]
+    public async Task AnAsyncCallShowsWhatItWasGiven()
+    {
+        var recording = await Record("(defn-async fetch [id]\n  (str id))\n(await (fetch 1))");
+
+        Assert.Contains(recording.Steps, s => s.Stack.Contains("(fetch 1)"));
+    }
+
+    [Fact]
+    public async Task ANameDefinedTwiceIsListedOnce()
+    {
+        var recording = await Record("(def x 1)\n(def x 2)\n(+ x 1)");
+
+        Assert.Equal("x=2", Shown(recording.Steps[^1].Variables));
+    }
+
+    [Fact]
+    public async Task OutputWithoutEndIsCutOff()
+    {
+        var recording = await PlaygroundSession.RecordAsync(
+            "(def line (str (vec (range 1000))))\n(defn spin [] (println line) (spin))\n(spin)", [], maxSteps: 20);
+
+        Assert.True(recording.Output.Sum(o => o.Text.Length) < 120_000);
+        Assert.Single(recording.Output, o => o.Kind == OutputKind.Truncated);
+        Assert.Contains(recording.Output, o => o.Kind == OutputKind.Error);
+    }
 }

@@ -30,7 +30,9 @@ item and the node's count. Click a node to set a breakpoint on it.
 
 ## Limits
 
-- The first 2,000 steps are recorded. The output is complete even when the recording isn't.
+- The first 2,000 steps are recorded. The program still runs to the end.
+- Output is cut off after 100,000 characters.
+- A watch that takes more than 10,000 evaluation steps shows that it takes too long to work out.
 - A recorded run is stopped after 300,000 evaluation steps.
 - An async function has no step for its return.
 - [Breakpoints in your editor](debugging.md) pause a running program, which the Playground can't do.

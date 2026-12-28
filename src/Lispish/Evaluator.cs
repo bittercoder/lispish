@@ -53,6 +53,21 @@ public sealed partial class Evaluator
     /// </summary>
     public void LimitSteps(long? steps) => _stepLimit = steps is { } n ? _steps + n : long.MaxValue;
 
+    // Does work that has steps of its own to take, and leaves the program's count and limit as they were.
+    internal T WithStepsOfItsOwn<T>(long steps, Func<T> work)
+    {
+        var (taken, limit) = (_steps, _stepLimit);
+        LimitSteps(steps);
+        try
+        {
+            return work();
+        }
+        finally
+        {
+            (_steps, _stepLimit) = (taken, limit);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void CountStep()
     {
