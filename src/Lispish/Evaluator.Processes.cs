@@ -180,7 +180,7 @@ public sealed partial class Evaluator
                     : throw new EvalException($"sharing-check: expected :off, :warn or :strict, got {args[0].ToSyntax()}", default);
             return new KeywordValue(SharingCheck.ToString().ToLowerInvariant());
         },
-            signature: "[mode]", doc: "Gives how spawn, spawn-link and spawn-monitor treat a mutable argument or variable that they would share: :off, :warn or :strict. With a mode, sets it.");
+            signature: "[mode]", doc: "Gives how spawn, spawn-link and spawn-monitor treat a mutable argument or variable that they would share: :off, :warn or :strict. With a mode, sets it. It is :warn to begin with.");
 
         DefineBuiltin("%in-process?", _ => Boolean(ProcessSystem.Current is not null));
 

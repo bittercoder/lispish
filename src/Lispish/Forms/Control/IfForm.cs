@@ -7,7 +7,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class IfForm() : WaitingForm("if")
 {
-    protected override Evaluator.SpecialForm Describe() => Evaluator.CheckedByParts(new("(if test then [else])", "Evaluates then if test is true, and otherwise else.")
+    protected override Evaluator.SpecialForm Describe() => Evaluator.CheckedByParts(new("(if test then [else])", "Evaluates then if test is true, which is anything but false and nil, and otherwise else. With no else, gives nil when the test is not true.")
     {
         Example = "(if (> x 0) \"more\" \"none\")",
         Parts = [P.Value("test"), FormPart.Code("value for when it is true") with { Word = "then" }, FormPart.Code("[value for when it is not]") with { Word = "else" }],

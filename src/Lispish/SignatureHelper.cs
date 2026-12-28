@@ -3,9 +3,16 @@ namespace Lispish;
 /// <summary>How the call being written at the cursor is written: its signature, and which part the cursor is at.</summary>
 /// <param name="Label">The signature, such as "(map f coll &amp; colls)".</param>
 /// <param name="Parameters">Where each parameter is in the label, as a start and an end.</param>
-/// <param name="Active">The parameter that the next argument is, or the last if that one takes the rest.</param>
+/// <param name="Active">The parameter that the next argument is, or the last if that one takes the rest; -1 on the name.</param>
 /// <param name="Hint">What can be written next, where the signature leaves that to the words option and member; else null.</param>
-public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int End)> Parameters, int Active, string? Hint = null);
+public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int End)> Parameters, int Active, string? Hint = null)
+{
+    /// <summary>The name of the function or form that is called, for asking more of it; null for a .NET method.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>Calls that show how the name is used; null if none is written, or the text defines the name.</summary>
+    public string? Example { get; init; }
+}
 
 /// <summary>Finds the signature of the call that the cursor is inside, in source that may well be unfinished.</summary>
 public sealed class SignatureHelper(Evaluator evaluator)
@@ -13,31 +20,30 @@ public sealed class SignatureHelper(Evaluator evaluator)
     public SignatureLine? At(string text, int cursor)
     {
         cursor = Math.Clamp(cursor, 0, text.Length);
-        // In the braces of a template, what is written is code.
-        if (Completer.InTemplate(text, cursor) is { } code) return code.Length == 0 ? null : At(code, cursor);
+        // In the braces of a template, what is written is code. Where no call is written there, the template's is shown.
+        if (Completer.InTemplate(text, cursor) is { Length: > 0 } code && At(code, cursor) is { } inner) return inner;
 
         var syntax = Syntax.Of(text);
-        if (syntax.InsideCommentOrString(cursor)) return null;
         var typing = SourceReaders.Of(text).NameStart(cursor);
         var forms = evaluator.EditingForms;
         var locals = CompletionScope.Locals(text, syntax, cursor, typing, forms).Select(l => l.Name).ToHashSet();
 
         var seen = FormsInText.Of(text, forms, syntax);
 
-        // The call is the innermost list that does not have the cursor on its name, and that is a call that is known.
+        // The call is the innermost list around the cursor that is a call of what is known.
         for (var list = syntax.Around(cursor); list is not null; list = list.Parent)
         {
             if (list.Kind != NodeKind.List) continue;
-            if (list.Children.Count == 0 || list.Children[0].Kind != NodeKind.Atom) return null;
+            if (list.Children.Count == 0 || list.Children[0].Kind != NodeKind.Atom) continue;
             var head = list.Children[0];
-            if (cursor <= head.End) continue;
+            var onName = cursor <= head.End;
             var name = text[head.Start..head.End];
-            if (locals.Contains(name)) return null;
+            if (locals.Contains(name)) continue;
 
             var ways = seen.Find(name) is { FromMacro: true } macro ? Ways(MacroShape.Named(macro, name).Signature) : WaysOf(text, syntax, list, name);
             if (ways.Count == 0)
             {
-                if (new Completer(evaluator).MethodsNamed(name, text, cursor, list) is { } method)
+                if (!onName && new Completer(evaluator).MethodsNamed(name, text, cursor, list) is { } method)
                 {
                     var (lines, chosen) = DotNetLines(method, list, cursor);
                     return lines[chosen];
@@ -47,7 +53,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             // Of two ways of writing a form, the one that fits has a list first if the first argument is one.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var (written, parameters) = ways[Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList))];
-            var active = ActivePart(seen.Find(name)?.Described, text, list, cursor)
+            var active = onName ? -1 : ActivePart(seen.Find(name)?.Described, text, list, cursor)
                 ?? list.Children.Skip(1).Count(c => c.End < cursor);
             if (FormHelp.Repeats(parameters)) active = Math.Min(active, parameters.Count - 1);
 
@@ -62,7 +68,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
             // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
-            return new SignatureLine(label, ranges, active, hint);
+            var example = DefinedIn(text, syntax, name) is null ? evaluator.ExampleOf(name) : null;
+            return new SignatureLine(label, ranges, active, hint) { Name = name, Example = example };
         }
 
         return null;

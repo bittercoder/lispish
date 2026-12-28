@@ -67,7 +67,7 @@ public sealed partial class Evaluator
             if (options.TryGetValue("error-mode", out var mode)) agent.ContinuesAfterError = Continues("agent", mode.Value);
             return agent;
         },
-            signature: "value &key validator error-handler error-mode meta", doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @.");
+            signature: "value &key validator error-handler error-mode meta", doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @. With no validator any value is accepted. An action that fails stops the agent, unless it has an :error-handler or :error-mode :continue.");
         DefineBuiltin("agent?", args => Boolean(One("agent?", args) is AgentCell),
             signature: "x", doc: "True if x is an agent.");
         DefineBuiltin("send-off", (args, at) => args.Count >= 2

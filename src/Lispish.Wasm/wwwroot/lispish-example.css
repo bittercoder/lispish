@@ -390,6 +390,22 @@
     white-space: pre-wrap;
 }
 
+.lispish-signature-example {
+    max-height: 7.5em;
+    overflow: auto;
+    padding: 0 8px 4px;
+}
+
+.lispish-signature-example pre {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--lispish-text);
+    font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+}
+
 /* Rich output (lispish-visuals.js): a diagram or table in the pane, as text until it is drawn. */
 .lispish-visual {
     margin: 4px 0;

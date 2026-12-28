@@ -8,7 +8,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class ReflectForm() : BuiltInForm("reflect")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type")
+    protected override Evaluator.SpecialForm Describe() => new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type. With none of :static, :instance or :all, lists the static ones.", "type")
     {
         CheckStatically = static (context, form) => Check(context, form),
         CheckNames = static form => Evaluator.CheckOptionNames(form.Rest.Rest, "reflect", "static", "instance", "all"),

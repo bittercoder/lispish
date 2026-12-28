@@ -7,7 +7,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class NamesForm() : KernelForm("names")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind.")
+    protected override Evaluator.SpecialForm Describe() => new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind. With no kinds, lists every one.")
     {
         CheckNames = static form => Evaluator.CheckOptionNames(form.Rest, "names", Evaluator.Kinds),
         Parts = [P.Value("[option...]")],

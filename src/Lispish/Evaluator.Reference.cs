@@ -97,7 +97,7 @@ public sealed partial class Evaluator
     private string? SignatureOf(string name, string kind) =>
         kind == "macro"
             ? (_replScope ?? _global).Bindings().FirstOrDefault(b => b.Name == name).Value is MacroValue macro
-                ? $"({name}{(macro.Parameters.Count > 0 ? " " + string.Join(" ", macro.Parameters.Select(BindingList.SuggestedPattern)) : "")})"
+                ? MacroSignature(name, macro)
                 : null
             : Describe(name) is { Signature: { } signature } ? signature : FormOf(name)?.Signature;
 

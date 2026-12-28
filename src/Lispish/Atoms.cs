@@ -66,7 +66,7 @@ public sealed partial class Evaluator
             SetValidatorOption("atom", args, cell.Watching, cell.Value, at);
             return cell;
         },
-            signature: "value &key validator meta", doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable. A validator is asked before each change.");
+            signature: "value &key validator meta", doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable. A validator is asked before each change; with none, any value is accepted.");
         DefineBuiltin("atom?", args => Boolean(One("atom?", args) is AtomCell),
             signature: "x", doc: "True if x is an atom.");
         DefineBuiltin("deref", args => Deref(One("deref", args)),

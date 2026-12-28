@@ -114,7 +114,7 @@ public sealed partial class Evaluator
             var channel = ChanToChange("close!", args, 0);
             return Boolean(channel.Close(args.Count == 2 ? ErrorOf(args[1]) : null));
         },
-            signature: "ch [error]", doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained.");
+            signature: "ch [error]", doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained. With no error, the takers get nil once it is drained.");
         DefineBuiltin("chan-drop!", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("chan-drop! takes a channel");

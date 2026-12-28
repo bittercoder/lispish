@@ -16,19 +16,21 @@ function element(tag, cls, ...children) {
     return made;
 }
 
+/** Code in an element, shown plain at first and coloured when the answer comes. */
+export function coded(highlight, tag, cls, source) {
+    const made = element(tag, cls, source);
+    highlight(source).then(
+        spans => made.replaceChildren(...segments(source, spans).map(([part, name]) =>
+            name ? element('span', `lispish-${name}`, part) : part)),
+        () => { });
+    return made;
+}
+
 /**
- * The nodes of the preview. highlight is the runtime's, so that code has the colours that it has in the editor: it is
- * shown plain at first, and coloured when the answer comes.
+ * The nodes of the preview. highlight is the runtime's, so that code has the colours that it has in the editor.
  */
-export function previewOf({ signature, kind, doc, example }, highlight) {
-    const code = (tag, cls, source) => {
-        const made = element(tag, cls, source);
-        highlight(source).then(
-            spans => made.replaceChildren(...segments(source, spans).map(([part, name]) =>
-                name ? element('span', `lispish-${name}`, part) : part)),
-            () => { });
-        return made;
-    };
+export function previewOf({ signature, kind, doc, example, line }, highlight) {
+    const code = (tag, cls, source) => coded(highlight, tag, cls, source);
     const prose = (cls, text) => element('p', cls, ...codeParts(text).map(([part, found]) => {
         if (!found) return part;
         if (found !== 'code') return element('code', `lispish-preview-${found}`, part);
@@ -49,7 +51,7 @@ export function previewOf({ signature, kind, doc, example }, highlight) {
         ...signature ? [code('pre', 'lispish-preview-signature', signature)] : [],
         ...summary ? [prose('lispish-preview-summary', summary)] : [],
         ...rest.map(paragraph => prose('lispish-preview-text', paragraph)),
-        ...example ? [element('div', 'lispish-preview-label', 'Example'), code('pre', 'lispish-preview-example', example)] : [],
+        ...example ? [element('div', 'lispish-preview-label', line ? `Declared on line ${line}` : 'Example'), code('pre', 'lispish-preview-example', example)] : [],
         ...legend.map(line => element('p', 'lispish-preview-legend', line)),
     ];
 }

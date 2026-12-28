@@ -169,8 +169,8 @@ public class ReplTests
     public async Task Help_GivesAllThatIsWrittenOfAName()
     {
         await Run("(defn frobnicate\n  \"Frobs x.\\nAt length.\"\n  [x] x)");
-        Assert.Equal(new NameHelp("(frobnicate x)", "function", "Frobs x.\nAt length.", null), _session.Help("frobnicate", ""));
-        Assert.Null(_session.Help("not-a-name", ""));
+        Assert.Equal(new NameHelp("(frobnicate x)", "function", "Frobs x.\nAt length.", null), _session.Help("frobnicate", "", 0));
+        Assert.Null(_session.Help("not-a-name", "", 0));
     }
 
     [Fact]
