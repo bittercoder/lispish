@@ -20,6 +20,9 @@ feature is, show it, and stop. The mechanics of a page (headings, fences, `nav.t
 This guide covers the pages in `site/`, including reference pages such as `flow-spec.md`. The marketing copy on
 `index.md` has its own voice, but its claims still have to be [accurate](#checking-facts).
 
+A version that isn't released yet has no number. Write `{{next}}` for it, as the
+[releasing skill](../releasing/SKILL.md) says.
+
 ## The reader
 
 A programmer who knows C#, is reading in order to write code, and may not know Lisp. English may be their second

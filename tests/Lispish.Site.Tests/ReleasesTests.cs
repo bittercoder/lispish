@@ -19,6 +19,15 @@ public sealed class ReleasesTests : IDisposable
     }
 
     [Fact]
+    public void A_version_that_is_not_released_is_called_the_next_release()
+    {
+        File.WriteAllText(Path.Combine(_repository, "nav.txt"), "loops.md");
+        File.WriteAllText(Path.Combine(_repository, "loops.md"), "# Loops\n\nNew in {{next}}.\n");
+
+        Assert.Contains("New in the next release.", SiteBuilder.Load(_repository)[0].Body);
+    }
+
+    [Fact]
     public void Each_version_of_the_changelog_is_a_card()
     {
         var page = Releases("# Changelog\n\n## 0.2.0 - 2026-02-03\n\n### Added\n\n- Loops.\n\n## 0.1.0 - 2026-01-02\n\n- First.\n");

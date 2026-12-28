@@ -6,4 +6,6 @@
   done.
 - **Comments.** Before writing or changing code, use the `writing-comments` skill. Most code should have no comments;
   public API always has XML docs.
+- **Releases.** A change that a user would notice adds a note in `changes/`. Never edit a version number or
+  `CHANGELOG.md`, or push a tag, outside a release. The `releasing` skill (`.claude/skills/releasing`) has the rest.
 - **Docs.** Before changing `site/` or the README, use the `writing-docs` skill.
