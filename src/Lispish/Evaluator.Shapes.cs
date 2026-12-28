@@ -34,12 +34,13 @@ public sealed partial class Evaluator
     /// <summary>Calls that show how a name is used, one to a line if there are several; null if none is written.</summary>
     internal string? ExampleOf(string name)
     {
-        var written = Usages.GetValueOrDefault(name)
+        var own = TakenInSession(name);
+        var written = (own ? null : Usages.GetValueOrDefault(name))
             ?? FormOf(name)?.Example
             ?? (TryGlobalValue(name, out var value) && value is MacroValue { Shape: { } shape }
                 ? MacroShape.Named(shape, name).Example
                 : null)
-            ?? Examples.GetValueOrDefault(name);
+            ?? (own ? null : Examples.GetValueOrDefault(name));
         return written?.Split(", where ")[0].Replace(", or (", "\n(").Replace(") or (", ")\n(");
     }
 

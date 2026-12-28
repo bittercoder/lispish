@@ -246,7 +246,8 @@ internal sealed partial class Server
             : (form[1] as List)?.Rest) ?? List.Empty;
         // A list among a macro's parameters takes an argument apart, and among a function's is a name with its default.
         var written = parameters.Select(p => macro ? BindingList.SuggestedPattern(p) : BindingList.Deep(p).ToSyntax());
-        var signature = $"({string.Join(' ', written.Prepend(name))})";
+        var signature = macro && Evaluator.WrittenSignatures.TryGetValue(name, out var told) ? told
+            : $"({string.Join(' ', written.Prepend(name))})";
         return (signature, $"```lispish\n{signature}\n```\n{(macro ? "macro" : "function")} from {module.ModuleName}"
             + (doc is null ? "" : $"\n\n{doc}"));
     }

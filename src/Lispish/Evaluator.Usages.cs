@@ -4,7 +4,7 @@ public sealed partial class Evaluator
 {
     // How a macro that declares no shape is written, where its parameters alone do not say it: "clauses" tells a reader
     // nothing. A shape would also change what errors, the editor's warnings and the formatter make of a call.
-    private static readonly Dictionary<string, string> WrittenSignatures = new()
+    internal static readonly Dictionary<string, string> WrittenSignatures = new()
     {
         ["$"] = "($ [binding...] [:culture culture] template)",
         ["->"] = "(-> x step...)",

@@ -6,8 +6,8 @@ namespace Lispish;
 /// </summary>
 internal static class CompletionScope
 {
-    /// <summary>A name bound around the cursor: how it came to be bound, where it is written and by which form.</summary>
-    public readonly record struct Local(string Name, string Detail, Node At, Node Form);
+    /// <summary>A name bound around the cursor: how it came to be bound and where it is written.</summary>
+    public readonly record struct Local(string Name, string Detail, Node At);
 
     /// <summary>The lists that the cursor is inside, outermost first.</summary>
     public static List<Node> Around(Syntax syntax, int cursor)
@@ -18,21 +18,20 @@ internal static class CompletionScope
         return chain;
     }
 
-    /// <summary>The names that can be seen at the cursor from the forms around it, innermost first, each with how it came to be bound.</summary>
+    /// <summary>The names that can be seen at the cursor from the forms around it, the nearest binding first, each with how it came to be bound.</summary>
     public static IReadOnlyList<Local> Locals(
         string text, Syntax syntax, int cursor, int typing, FormRegistry forms)
     {
         var chain = Around(syntax, cursor);
         var seen = FormsInText.Of(text, forms, syntax);
         var found = new List<Local>();
-        Node binding = null!;
         string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
 
         void Add(Node name, string detail, bool hoisted = false)
         {
             if (name.Kind != NodeKind.Atom || name.Start == typing || name.End > cursor && !hoisted) return;
             var word = Word(name);
-            if (word.Length > 0 && word[0] is not (':' or '&' or '#' or '\'' or '"') && !char.IsAsciiDigit(word[0])) found.Add(new(word, detail, name, binding));
+            if (word.Length > 0 && word[0] is not (':' or '&' or '#' or '\'' or '"') && !char.IsAsciiDigit(word[0])) found.Add(new(word, detail, name));
         }
 
         void Parameters(Node? parameters, string detail, int skip = 0)
@@ -130,7 +129,8 @@ internal static class CompletionScope
 
         for (var depth = chain.Count - 1; depth >= 0; depth--)
         {
-            var form = binding = chain[depth];
+            var first = found.Count;
+            var form = chain[depth];
             var children = form.Children;
             if (form.Kind != NodeKind.List || children.Count == 0 || children[0].Kind != NodeKind.Atom) continue;
             var written = Word(children[0]);
@@ -159,11 +159,16 @@ internal static class CompletionScope
             if (special is { ByPartsOnly: true })
             {
                 if (special.Described is { } own) ByParts(form, own);
+                found.Reverse(first, found.Count - first);
                 continue;
             }
 
             // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
-            if (seen.IsOwn(written)) continue;
+            if (seen.IsOwn(written))
+            {
+                found.Reverse(first, found.Count - first);
+                continue;
+            }
 
             switch (head)
             {
@@ -186,6 +191,9 @@ internal static class CompletionScope
                     if (special is { Scopes: true, Described: { } shape }) ByParts(form, shape);
                     break;
             }
+
+            // Of the bindings of one form, a later one hides an earlier one.
+            found.Reverse(first, found.Count - first);
         }
 
         return found;

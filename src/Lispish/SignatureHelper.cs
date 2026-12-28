@@ -9,6 +9,9 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
 {
     /// <summary>The name of the function or form that is called, for asking more of it; null for a .NET method.</summary>
     public string? Name { get; init; }
+
+    /// <summary>Calls that show how the name is used; null if none is written, or the text defines the name.</summary>
+    public string? Example { get; init; }
 }
 
 /// <summary>Finds the signature of the call that the cursor is inside, in source that may well be unfinished.</summary>
@@ -65,7 +68,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
             // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
-            return new SignatureLine(label, ranges, active, hint) { Name = name };
+            var example = DefinedIn(text, syntax, name) is null ? evaluator.ExampleOf(name) : null;
+            return new SignatureLine(label, ranges, active, hint) { Name = name, Example = example };
         }
 
         return null;

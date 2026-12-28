@@ -1,3 +1,4 @@
+using Lispish.LanguageServer;
 namespace Lispish;
 
 /// <summary>
@@ -361,13 +362,11 @@ public sealed partial class Completer(Evaluator evaluator)
         return null;
     }
 
-    // One binding for each name: the one that the cursor sees, which is the last of those of the innermost form.
+    // One binding for each name: the one that the cursor sees.
     private IEnumerable<CompletionScope.Local> NearestLocals(string text, int cursor, int typing) =>
-        CompletionScope.Locals(text, Read(text), cursor, typing, Forms)
-            .GroupBy(l => l.Name)
-            .Select(same => same.Last(l => l.Form == same.First().Form));
+        CompletionScope.Locals(text, Read(text), cursor, typing, Forms).DistinctBy(l => l.Name);
 
-    private static int LineOf(string text, int offset) => text.AsSpan(0, offset).Count('\n') + 1;
+    private static int LineOf(string text, int offset) => new TextIndex(text).PositionOf(offset).Line + 1;
 
     // What a name at the top level is, in a few words: the parameters of a function, and otherwise its kind.
     private string? Describe(string name)

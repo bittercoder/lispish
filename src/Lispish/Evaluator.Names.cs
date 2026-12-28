@@ -117,13 +117,16 @@ public sealed partial class Evaluator
                 ? builtin.Signature ?? (builtin.Async is { } async ? string.Join(" ", async.Written()) : null)
                 : value is GenericFunction { Parameters: { } written }
                     ? string.Join(" ", written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax()))
-                    : value is MacroValue { Shape: null } plain
-                        ? string.Join(" ", plain.Parameters.Select(BindingList.SuggestedPattern))
-                        : null;
+                    : null;
         if (value is MacroValue { Shape: { } shape }) return ("macro", MacroShape.Named(shape, name).Signature);
-        if (value is MacroValue && !TakenInSession(name) && WrittenSignatures.TryGetValue(name, out var told)) return ("macro", told);
+        if (value is MacroValue plain) return ("macro", MacroSignature(name, plain));
         return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
     }
+
+    // How a macro that declares no shape is written: as the language says for its own, and else by its parameters.
+    private string MacroSignature(string name, MacroValue macro) =>
+        !TakenInSession(name) && WrittenSignatures.TryGetValue(name, out var written) ? written
+            : $"({string.Join(' ', macro.Parameters.Select(BindingList.SuggestedPattern).Prepend(name))})";
 
     /// <summary>How a name at the top level is written if it is called, or else what kind it is; null if not bound.</summary>
     internal string? Brief(string name) => Describe(name) is var (kind, signature)

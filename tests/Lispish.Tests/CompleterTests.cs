@@ -152,6 +152,17 @@ public class CompleterTests
     }
 
     [Fact]
+    public void WhatAProgramDefines_IsNotShownTheLibrarysExamples()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defn join [x] x) (defmacro when [x] x)");
+        var completer = new Completer(evaluator);
+
+        Assert.Null(completer.Help("join")!.Example);
+        Assert.Null(completer.Help("when")!.Example);
+    }
+
+    [Fact]
     public void HelpForAName_HasEachPartOfIt()
     {
         var completer = new Completer(new Evaluator());

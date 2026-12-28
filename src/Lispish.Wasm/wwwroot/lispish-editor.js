@@ -129,10 +129,14 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     }
 
     let signing = 0; // goes up with each request, so that an answer that is no longer wanted is dropped
+    let signed; // what was last asked of, so that one move of the cursor that is told of twice is asked of once
     async function showSignature() {
-        const mine = ++signing;
         const { selectionStart: cursor, selectionEnd, value } = input;
         if (!runtime.signature || state !== 'ready' || cursor !== selectionEnd) return hideSignature();
+        const asked = `${cursor}:${value}`;
+        if (asked === signed) return;
+        signed = asked;
+        const mine = ++signing;
         let call = null;
         try {
             call = await runtime.signature(value, cursor);
@@ -140,35 +144,28 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             // stopped, or the runtime has gone: there is nothing to show
         }
         if (mine !== signing) return;
-        if (!call) return hideSignature();
+        if (!call) return hideSignature(asked);
         signatureLine.hidden = false;
         const [before, next, after] = signatureParts(call);
         signatureLine.replaceChildren(before, ...next ? [create('mark', { class: 'lispish-signature-next' }, next)] : [], after,
             ...call.hint ? [create('div', { class: 'lispish-signature-hint' }, call.hint)] : []);
-        showExample(call.name, value, cursor, mine);
+        showExample(call.example);
     }
 
-    function hideSignature() {
+    function hideSignature(asked) {
+        signed = asked;
         signatureLine.hidden = true;
         exampleBox.hidden = true;
     }
 
-    // The examples stay as they are while the cursor is in calls of one name, so that they do not flicker.
-    let exampled; // the name whose examples are in the box
-    async function showExample(name, value, cursor, mine) {
-        if (!name || !runtime.documentation) return void (exampleBox.hidden = true);
-        if (name !== exampled) {
-            let example;
-            try {
-                example = (await runtime.documentation(name, value, cursor))?.example ?? '';
-            } catch {
-                return; // the runtime has gone
-            }
-            if (mine !== signing) return;
-            exampled = name;
-            exampleBox.replaceChildren(...example ? [coded(runtime.highlight, 'pre', 'lispish-signature-code', example)] : []);
+    // The examples stay as they are while they are the same, so that they do not flicker.
+    let exampled;
+    function showExample(example) {
+        if (example && example !== exampled) {
+            exampled = example;
+            exampleBox.replaceChildren(coded(runtime.highlight, 'pre', 'lispish-signature-code', example));
         }
-        exampleBox.hidden = !exampleBox.firstChild;
+        exampleBox.hidden = !example;
     }
 
     // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is
@@ -305,7 +302,6 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         set(taken);
         input.setSelectionRange(cursor, cursor);
         input.focus();
-        showSignature();
     }
 
     // With all, every name is offered, even where none has been started.
@@ -399,11 +395,11 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         if (!result.success || input.value !== value || input.selectionStart !== selectionStart) return;
         const change = changeBetween(value, result.text);
         if (change) edit(change.start, change.end, change.insert);
+        const left = input.selectionStart;
         input.setSelectionRange(result.cursor, result.cursor);
         seen = { value: input.value, cursor: result.cursor };
         // The edit's input event asked with the cursor where the edit left it, not where it has been put back.
-        if (change) suggest();
-        showSignature();
+        if (change && left !== result.cursor) suggest();
     }
 
     // Before any other listener of the input's keys, so that a key that the list uses is not also used by them.
@@ -449,12 +445,12 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     input.addEventListener('input', sync);
     input.addEventListener('input', () => suggest());
     input.addEventListener('input', showSignature);
-    input.addEventListener('keyup', showSignature); // the cursor moves without the text changing
-    input.addEventListener('click', showSignature);
+    // The cursor moves without the text changing, by keys, the pointer or the page.
+    document.addEventListener('selectionchange', () => document.activeElement === input && showSignature());
     input.addEventListener('focus', showSignature);
     input.addEventListener('blur', () => { signing++; hideSignature(); });
     runtime.subscribe(next => {
-        if (next !== 'ready') exampled = undefined; // a new session may define the name otherwise
+        signed = undefined; // a new session may define the name otherwise
         state = next;
     });
     paint();
