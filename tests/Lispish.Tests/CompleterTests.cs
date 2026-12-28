@@ -56,8 +56,8 @@ public class CompleterTests
     public void WhatHasNoParameters_IsDescribedByWhatItIs()
     {
         Assert.Equal("(quote x) - Gives x as it is written, without evaluating it. 'x is short for it.", Details("(quot")["quote"]);
-        Assert.StartsWith("macro - Compares x with each value", Details("(cas")["case"]);
-        Assert.Equal("macro", Details("(m", "(defmacro mac [x] x)")["mac"]);
+        Assert.StartsWith("(case x & clauses) - Compares x with each value", Details("(cas")["case"]);
+        Assert.Equal("(mac x)", Details("(m", "(defmacro mac [x] x)")["mac"]);
         Assert.Equal("value", Details("(pi", "(def pie 3)")["pie"]);
         Assert.Equal("REPL command", Details("(in-m")["in-module"]);
     }
@@ -133,6 +133,22 @@ public class CompleterTests
         var (_, items) = Complete("(def max-width 1)\n(defn f [maxi] (ma");
         Assert.Equal(["maxi", "max-width"], items.Take(2));
         Assert.True(items.ToList().IndexOf("map") > 1);
+    }
+
+    [Theory]
+    [InlineData("(defn area [radius]\n  (* rad|))", "radius", "A parameter.", "(defn area [radius]", 1)]
+    [InlineData("(let [x 1]\n  (let [x 2]\n    x|))", "x", "A let name.", "(let [x 2]", 2)]
+    [InlineData("(let [dog 5] ($ \"{dog|}\"))", "dog", "A let name.", "(let [dog 5] ($ \"{dog}\"))", 1)]
+    [InlineData("(defn f [map] ma|)", "map", "A parameter.", "(defn f [map] ma)", 1)]
+    public void HelpForALocal_ShowsTheLineThatBindsIt(string source, string name, string doc, string declared, int line)
+    {
+        using var evaluator = new Evaluator();
+        var help = new Completer(evaluator).Help(name, source.Replace("|", ""), source.IndexOf('|'))!;
+
+        Assert.Equal("local", help.Kind);
+        Assert.Equal(doc, help.Doc);
+        Assert.Equal(declared, help.Example);
+        Assert.Equal(line, help.Line);
     }
 
     [Fact]

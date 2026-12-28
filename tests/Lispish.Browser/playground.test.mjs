@@ -64,6 +64,16 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await shows(story(), '(factorial 5) starts.');
     }
 
+    // The REPL, once the runtime has answered, so that what is typed is suggested for.
+    async function startRepl() {
+        await button('REPL').click();
+        const input = page.getByLabel('Lispish input');
+        await input.fill('(+ 40 2)');
+        await input.press('Enter');
+        await shows(page.getByRole('log', { name: 'REPL output' }), '42');
+        return input;
+    }
+
     test('help opens a dialog that says what a REPL is, and runs nothing under it', async () => {
         const dialog = page.getByRole('dialog');
         await button('REPL').click();
@@ -90,7 +100,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await button('REPL').click();
         await page.getByRole('status').filter({ hasText: /Loading/ }).waitFor({ state: 'hidden' });
         await page.getByLabel('Lispish input').pressSequentially('(for', { delay: 100 });
-        const preview = page.locator('.lispish-completion-docs');
+        const preview = page.locator('.lispish-completion-docs:visible');
 
         await shows(preview, 'macro');
         await shows(preview.locator('.lispish-preview-signature .lispish-head'), 'for');
@@ -258,6 +268,35 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await input.press('Enter');
         await shows(log, '12');
         assert.deepEqual(errors, []);
+    });
+
+    test('the form that the cursor is in is explained at every place in it', async () => {
+        const input = await startRepl();
+        const signature = page.locator('.lispish-signature:visible');
+        const example = page.locator('.lispish-signature-example:visible');
+        const place = async (code, after) => {
+            await input.fill(code);
+            await input.evaluate((area, at) => area.setSelectionRange(at, at), code.indexOf(after) + after.length);
+            await input.press('Shift'); // the line follows the keys that are let go
+        };
+        await input.fill('(if');
+        await shows(signature, '(if test then [else])');
+        await shows(example, '(if false "yes")');
+        await input.press('Escape');
+
+        await place('(let [dog 5] ($ "test {dog}"))', 'te');
+        await shows(signature, '($ & parts)');
+        await place('(let [dog 5] ($ "test {dog}"))', '[d');
+        await shows(signature, '(let [name value...]');
+    });
+
+    test('a local name is offered as one, with the line that declares it', async () => {
+        const input = await startRepl();
+        await input.pressSequentially('(let [total 1] (+ to');
+        const preview = page.locator('.lispish-completion-docs:visible');
+        await shows(preview, 'Declared on line 1');
+        assert.equal(await preview.locator('.lispish-preview-kind').textContent(), 'local');
+        assert.match(await preview.textContent(), /A let name\..*\(let \[total 1\]/);
     });
 
 });

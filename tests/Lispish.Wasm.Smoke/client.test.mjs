@@ -85,12 +85,12 @@ test('completions are asked for at the cursor, and come back as a start and item
 
 test('the documentation of a name is asked for with the text it may be defined in', async () => {
     const lispish = runtime();
-    const asked = lispish.documentation('map', '(ma');
+    const asked = lispish.documentation('map', '(ma', 3);
     const { method, args } = worker().sent[0];
-    assert.deepEqual([method, args], ['Documentation', ['map', '(ma']]);
+    assert.deepEqual([method, args], ['Documentation', ['map', '(ma', 3]]);
     worker().say({ type: 'done', id: worker().sent[0].id, result: '{"signature":"(map f coll)","kind":"function"}' });
     assert.deepEqual(await asked, { signature: '(map f coll)', kind: 'function' });
-    const unknown = lispish.documentation('nothing', '');
+    const unknown = lispish.documentation('nothing', '', 0);
     worker().say({ type: 'done', id: worker().sent[1].id, result: '' });
     assert.equal(await unknown, null);
 });

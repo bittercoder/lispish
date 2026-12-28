@@ -127,8 +127,8 @@ public sealed class MacroShapeToolTests : IDisposable
         using var evaluator = new Evaluator();
         evaluator.EvalAll("(defn when [a] a) (defmacro unless [b] b)");
         Assert.Equal("(when a)", new SignatureHelper(evaluator).At("(when ", 6)!.Label);
-        // A macro of the session that declares no shape has no signature to show, and not the library's.
-        Assert.Null(new SignatureHelper(evaluator).At("(unless ", 8));
+        // A macro of the session that declares no shape shows its own parameters, and not the library's.
+        Assert.Equal("(unless b)", new SignatureHelper(evaluator).At("(unless ", 8)!.Label);
     }
 
     [Fact]

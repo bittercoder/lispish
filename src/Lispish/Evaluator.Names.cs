@@ -117,7 +117,9 @@ public sealed partial class Evaluator
                 ? builtin.Signature ?? (builtin.Async is { } async ? string.Join(" ", async.Written()) : null)
                 : value is GenericFunction { Parameters: { } written }
                     ? string.Join(" ", written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax()))
-                    : null;
+                    : value is MacroValue { Shape: null } plain
+                        ? string.Join(" ", plain.Parameters.Select(BindingList.SuggestedPattern))
+                        : null;
         if (value is MacroValue { Shape: { } shape }) return ("macro", MacroShape.Named(shape, name).Signature);
         return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
     }

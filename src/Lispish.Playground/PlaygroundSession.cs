@@ -29,7 +29,7 @@ public sealed partial class PlaygroundSession
     public SignatureLine? Signature(string text, int cursor) => _state.Signatures.At(text, cursor);
 
     /// <summary>All that is written of a name that completion offered: how it is written, what kind it is and what it does.</summary>
-    public NameHelp? Help(string name, string text) => _state.Completer.Help(name, text);
+    public NameHelp? Help(string name, string text, int cursor) => _state.Completer.Help(name, text, cursor);
 
     /// <summary>Starts again, with nothing defined. What was left running is no longer heard from.</summary>
     public void Reset()

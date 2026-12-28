@@ -23,17 +23,37 @@ public class SignatureHelperTests
         Assert.Equal(["f", "coll", "& colls"], help.Parameters.Select(p => help.Label[p.Start..p.End]));
         Assert.Equal(1, Help("(map inc ")!.Active);
         Assert.Equal(2, Help("(map inc xs ys zs ")!.Active); // the rest stays the one in use
-        Assert.Equal(0, Help("(map|")?.Active ?? 0);
+        Assert.Equal(-1, Help("(map|")!.Active);
     }
 
     [Fact]
-    public void TheCursorOnTheNameOrOutsideACallHasNoHelp()
+    public void OutsideACallThereIsNoHelp()
     {
-        Assert.Null(Help("(ma|p 1)"));
         Assert.Null(Help(""));
         Assert.Null(Help("(def x 1) "));
-        Assert.Null(Help("(map \"a b |\")"));
         Assert.Null(Help("(map 1) ; (map |"));
+    }
+
+    [Theory]
+    [InlineData("(ma|p 1)", "map", -1)]
+    [InlineData("(|map 1)", "map", -1)]
+    [InlineData("(map \"a b |\")", "map", 0)]
+    [InlineData("(map inc ; why |\n)", "map", 1)]
+    [InlineData("(let [dog 5] ($| \"test {dog}\"))", "$", -1)]
+    [InlineData("(let [dog 5] ($ |\"test {dog}\"))", "$", 0)]
+    [InlineData("(let [dog 5] ($ \"te|st {dog}\"))", "$", 0)]
+    [InlineData("(let [dog 5] ($ \"test {do|g}\"))", "$", 0)]
+    [InlineData("(let [dog 5] ($ \"test {dog:N|2}\"))", "$", 0)]
+    [InlineData("(let [dog 5] ($ \"test {(inc |dog)}\"))", "inc", 0)]
+    [InlineData("(let [dog| 5] dog)", "let", 0)]
+    [InlineData("(map (zzz 1 |", "map", 0)]
+    [InlineData("(map (|) xs)", "map", 0)]
+    [InlineData("(map ((comp inc) |) xs)", "map", 0)]
+    public void EveryPlaceInAFormHasTheHelpOfTheNearestKnownCall(string source, string name, int active)
+    {
+        var help = Help(source)!;
+        Assert.Equal(name, help.Name);
+        Assert.Equal(active, help.Active);
     }
 
     [Fact]
@@ -70,7 +90,8 @@ public class SignatureHelperTests
         Assert.Equal("(map f coll & colls)", Help("(map (zzz 1 |")!.Label);
 
     [Fact]
-    public void ANameBoundAroundTheCursorIsNotTheNameOfTheBuiltIn() => Assert.Null(Help("(defn f [map] (map "));
+    public void ANameBoundAroundTheCursorIsNotTheNameOfTheBuiltIn() =>
+        Assert.Equal("defn", Help("(defn f [map] (map ")!.Name);
 
     [Fact]
     public void AClassBodySaysWhatCanBeWrittenInIt()

@@ -1,6 +1,6 @@
 // The editor that examples and the REPL type into: a textarea lying over a coloured copy of its text. The copy is
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
-import { previewOf } from './completion-preview.js';
+import { coded, previewOf } from './completion-preview.js';
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
 import { applyCompletion, changeBetween, kindMark, signatureParts, stepSelection } from './repl-logic.js';
@@ -65,10 +65,14 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     docs.hidden = true;
     // So that it can be scrolled without the input losing its focus, which would close the list.
     docs.addEventListener('mousedown', event => event.preventDefault());
-    // How the call that the cursor is in is written, under the input, with the next parameter marked.
+    // How the call that the cursor is in is written, under the input, with the next parameter marked, and examples of it.
     const signatureLine = create('div', { class: 'lispish-signature', 'aria-live': 'off' });
     signatureLine.hidden = true;
-    const element = create('div', { class: 'lispish-field' }, field, signatureLine, menu, docs);
+    const exampleBox = create('div', { class: 'lispish-signature-example', role: 'note', 'aria-label': 'Example' });
+    exampleBox.hidden = true;
+    // So that it can be scrolled without the input losing its focus.
+    exampleBox.addEventListener('mousedown', event => event.preventDefault());
+    const element = create('div', { class: 'lispish-field' }, field, signatureLine, exampleBox, menu, docs);
 
     let state;
     let spans = [];
@@ -128,7 +132,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     async function showSignature() {
         const mine = ++signing;
         const { selectionStart: cursor, selectionEnd, value } = input;
-        if (!runtime.signature || state !== 'ready' || cursor !== selectionEnd) return void (signatureLine.hidden = true);
+        if (!runtime.signature || state !== 'ready' || cursor !== selectionEnd) return hideSignature();
         let call = null;
         try {
             call = await runtime.signature(value, cursor);
@@ -136,11 +140,35 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             // stopped, or the runtime has gone: there is nothing to show
         }
         if (mine !== signing) return;
-        signatureLine.hidden = !call;
-        if (!call) return signatureLine.replaceChildren();
+        if (!call) return hideSignature();
+        signatureLine.hidden = false;
         const [before, next, after] = signatureParts(call);
         signatureLine.replaceChildren(before, ...next ? [create('mark', { class: 'lispish-signature-next' }, next)] : [], after,
             ...call.hint ? [create('div', { class: 'lispish-signature-hint' }, call.hint)] : []);
+        showExample(call.name, value, cursor, mine);
+    }
+
+    function hideSignature() {
+        signatureLine.hidden = true;
+        exampleBox.hidden = true;
+    }
+
+    // The examples stay as they are while the cursor is in calls of one name, so that they do not flicker.
+    let exampled; // the name whose examples are in the box
+    async function showExample(name, value, cursor, mine) {
+        if (!name || !runtime.documentation) return void (exampleBox.hidden = true);
+        if (name !== exampled) {
+            let example;
+            try {
+                example = (await runtime.documentation(name, value, cursor))?.example ?? '';
+            } catch {
+                return; // the runtime has gone
+            }
+            if (mine !== signing) return;
+            exampled = name;
+            exampleBox.replaceChildren(...example ? [coded(runtime.highlight, 'pre', 'lispish-signature-code', example)] : []);
+        }
+        exampleBox.hidden = !exampleBox.firstChild;
     }
 
     // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is
@@ -178,7 +206,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         if (!name || !runtime.documentation) return void (docs.hidden = true);
         let written = null;
         try {
-            written = await runtime.documentation(name, input.value);
+            written = await runtime.documentation(name, input.value, input.selectionStart);
         } catch {
             // the runtime has gone: there is just no documentation
         }
@@ -277,6 +305,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         set(taken);
         input.setSelectionRange(cursor, cursor);
         input.focus();
+        showSignature();
     }
 
     // With all, every name is offered, even where none has been started.
@@ -372,6 +401,9 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         if (change) edit(change.start, change.end, change.insert);
         input.setSelectionRange(result.cursor, result.cursor);
         seen = { value: input.value, cursor: result.cursor };
+        // The edit's input event asked with the cursor where the edit left it, not where it has been put back.
+        if (change) suggest();
+        showSignature();
     }
 
     // Before any other listener of the input's keys, so that a key that the list uses is not also used by them.
@@ -420,8 +452,11 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     input.addEventListener('keyup', showSignature); // the cursor moves without the text changing
     input.addEventListener('click', showSignature);
     input.addEventListener('focus', showSignature);
-    input.addEventListener('blur', () => { signing++; signatureLine.hidden = true; });
-    runtime.subscribe(next => state = next);
+    input.addEventListener('blur', () => { signing++; hideSignature(); });
+    runtime.subscribe(next => {
+        if (next !== 'ready') exampled = undefined; // a new session may define the name otherwise
+        state = next;
+    });
     paint();
 
     return {

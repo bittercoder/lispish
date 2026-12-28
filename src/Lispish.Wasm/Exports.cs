@@ -134,13 +134,13 @@ public static partial class Exports
     {
         var found = Repl.Signature(source, Math.Clamp(cursor, 0, source.Length));
         return found is null ? "" : JsonSerializer.Serialize(
-            new { label = found.Label, parameters = found.Parameters.Select(p => new[] { p.Start, p.End }), active = found.Active, hint = found.Hint }, JsonSerializerOptions.Web);
+            new { label = found.Label, parameters = found.Parameters.Select(p => new[] { p.Start, p.End }), active = found.Active, hint = found.Hint, name = found.Name }, JsonSerializerOptions.Web);
     }
 
     /// <summary>All that is written of a name that completion offered, or an empty string if nothing is known of it.</summary>
     [JSExport]
-    public static string Documentation(string name, string source) =>
-        Repl.Help(name, source) is { } help ? JsonSerializer.Serialize(help, JsonSerializerOptions.Web) : "";
+    public static string Documentation(string name, string source, int cursor) =>
+        Repl.Help(name, source, Math.Clamp(cursor, 0, source.Length)) is { } help ? JsonSerializer.Serialize(help, JsonSerializerOptions.Web) : "";
 
     /// <summary>The highlighted parts of the text, as JSON: an array of {start, length, class}.</summary>
     [JSExport]

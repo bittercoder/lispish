@@ -23,7 +23,11 @@ public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOn
 /// What is written about a name: how it is called, what kind it is (as <see cref="Completions.Kind"/> gives it), what it
 /// does and a call that shows its use. Only the kind is always there.
 /// </summary>
-public sealed record NameHelp(string? Signature, string Kind, string? Doc, string? Example);
+public sealed record NameHelp(string? Signature, string Kind, string? Doc, string? Example)
+{
+    /// <summary>The line of the text that binds a local name, counted from 1; null for any other name.</summary>
+    public int? Line { get; init; }
+}
 
 /// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
 public sealed partial class Completer(Evaluator evaluator)
@@ -126,7 +130,8 @@ public sealed partial class Completer(Evaluator evaluator)
         // A REPL command is only recognised when it is the whole line.
         var written = Written(text, Read(text), start, Forms);
         // What the forms around the cursor bind hides a name of the same spelling that is defined.
-        foreach (var (local, how) in CompletionScope.Locals(text, Read(text), cursor, start, Forms)) written[local] = (how, "local");
+        foreach (var local in NearestLocals(text, cursor, start))
+            written[local.Name] = (local.Detail, "local");
         // Where a clause of the form around could be started, its word is offered.
         foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form");
         var removed = evaluator.RemovedAt(text, start);
@@ -327,15 +332,42 @@ public sealed partial class Completer(Evaluator evaluator)
 
     /// <summary>
     /// The parts of what is written about a name, for a host that lays them out itself; null if nothing is known of the
-    /// name. A name that the text defines is described from the text, without running it.
+    /// name. A name that the text defines is described from the text, without running it. With a cursor, a name that is
+    /// bound around it is described by the line that binds it.
     /// </summary>
-    public NameHelp? Help(string name, string? text = null)
+    public NameHelp? Help(string name, string? text = null, int? cursor = null)
     {
+        if (text is not null && cursor is { } at && LocalHelp(name, text, Math.Clamp(at, 0, text.Length)) is { } local) return local;
         if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined))
             return new(defined.Detail, defined.Kind, null, null);
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name));
     }
+
+    private NameHelp? LocalHelp(string name, string text, int cursor)
+    {
+        // Around a template the other text is blank, and offsets are kept, so the line is taken from what was written.
+        var written = text;
+        if (InTemplate(text, cursor) is { Length: > 0 } code) text = code;
+        var start = SourceReaders.Of(text).NameStart(cursor);
+        foreach (var local in NearestLocals(text, cursor, start))
+        {
+            if (local.Name != name) continue;
+            var from = written.LastIndexOf('\n', local.At.Start) + 1;
+            var end = written.IndexOf('\n', local.At.Start);
+            return new(null, "local", $"A {local.Detail}.", written[from..(end < 0 ? written.Length : end)].Trim()) { Line = LineOf(written, local.At.Start) };
+        }
+
+        return null;
+    }
+
+    // One binding for each name: the one that the cursor sees, which is the last of those of the innermost form.
+    private IEnumerable<CompletionScope.Local> NearestLocals(string text, int cursor, int typing) =>
+        CompletionScope.Locals(text, Read(text), cursor, typing, Forms)
+            .GroupBy(l => l.Name)
+            .Select(same => same.Last(l => l.Form == same.First().Form));
+
+    private static int LineOf(string text, int offset) => text.AsSpan(0, offset).Count('\n') + 1;
 
     // What a name at the top level is, in a few words: the parameters of a function, and otherwise its kind.
     private string? Describe(string name)
