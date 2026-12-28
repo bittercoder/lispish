@@ -1,0 +1,13 @@
+error: recur inside dosync
+  ┌─ stm-recur-after-commit.lsp:2:43
+  │
+2 │   (dosync (after-commit (println "saved") (recur))))
+  │                                           ^^^^^^^ this would leave the transaction
+
+recur: cannot go round again from inside dosync
+
+Put the loop inside the dosync, or the dosync inside the loop's body.
+
+Called from:
+
+    stm-recur-after-commit.lsp:3:1, calling report

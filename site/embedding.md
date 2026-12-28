@@ -71,6 +71,7 @@ static string Describe(SExprBase value) => value switch
 | vector | `VectorValue` | `Items`, an `ImmutableArray<SExprBase>` |
 | map, set | `MapValue`, `SetValue` | `Items`, an immutable dictionary or hash set |
 | atom | `AtomCell` | `Value`; change it with `Set` or `CompareAndSet` |
+| tref | `TRefCell` | `Value`; only `dosync` changes it |
 | record | `RecordValue` | `Type` and `Values` |
 | function | `ClosureValue`, `BuiltinFunction`, `GenericFunction` | pass it to `Call` |
 | other .NET object, such as a `mutable-dict` | `DotNetObject` | `Value` |

@@ -1,0 +1,9 @@
+error: Not allowed in a transaction
+  ┌─ stm-mailbox-inside.lsp:1:9
+  │
+1 │ (dosync (mailbox->chan))
+  │         ^^^^^^^^^^^^^^^ a retry would do this again
+
+mailbox->chan: not allowed inside dosync, which may run its body more than once
+
+Do it after the dosync, or inside (after-commit ...).

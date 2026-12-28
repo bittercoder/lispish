@@ -44,9 +44,7 @@ and the sequence functions read it.
 ;=> ("ccc" "bb" "a")
 ```
 
-## State and numbers
-
-[Atoms and agents](atoms.md) work as in Clojure, with watches and validators. There are no refs, so there's no `dosync`.
+## Numbers
 
 Numbers are .NET's, with ratios and `bigint`. A sum that's too big for a `long` becomes a `bigint`, so you don't need
 `+'`.

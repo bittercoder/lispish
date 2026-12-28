@@ -334,7 +334,7 @@ public class FormRegistryTests
             "macroexpand-all defrecord defexception defclass definterface reify base raise-event " +
             "defgeneric defmethod defprotocol extend fn fn-async lambda async-lambda await reflect namespaces types " +
             "names modules lazy-seq new mutable-dict mutable-set set! add! remove! cast as typeof " +
-            "defunion-types try throw raise-error check-on-error using import require module needs if " +
+            "defunion-types try throw raise-error check-on-error using import require module needs if dosync " +
             "let cond and or do recur";
         Assert.Equal(order.Split(' '), Evaluator.CoreForms.Names);
     }

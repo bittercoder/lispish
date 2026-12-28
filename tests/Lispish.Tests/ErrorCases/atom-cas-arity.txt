@@ -6,4 +6,4 @@ error: Wrong number of arguments
 
 compare-and-set! is written:
 
-    (compare-and-set! atom expected value)
+    (compare-and-set! atom-or-tref expected value)

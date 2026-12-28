@@ -1,0 +1,12 @@
+error: The transaction could not commit
+  ┌─ stm-gave-up.lsp:6:1
+  │
+6 │ ╭ (dosync
+7 │ │   (let [seen @total]
+8 │ │     (elsewhere)
+9 │ │     (reset! total (inc seen))))
+  │ ╰───────────────────────────────^ every attempt at this was overtaken
+
+dosync: gave up after 10000 attempts, as other code kept changing what it read
+
+Make the body shorter, or look for code in it that waits for another transaction on the same trefs.

@@ -1,0 +1,9 @@
+error: Waiting in a transaction
+  ┌─ stm-channel-inside.lsp:2:9
+  │
+2 │ (dosync (>!! results 1))
+  │         ^^^^^^^^^^^^^^^ this would wait inside dosync
+
+>!!: a transaction cannot wait
+
+Wait before the dosync or after it, and keep the body to reading and changing trefs.

@@ -10,6 +10,7 @@ public sealed partial class Evaluator
         // process ends. The matching is done as the message is posted, by .NET code, so a tag is data, never a function.
         DefineBuiltin("mailbox->chan", args =>
         {
+            RefuseInTransaction("mailbox->chan");
             if (args.Count > 2) throw new EvalException("mailbox->chan takes optional tags and a size", default);
             var process = ProcessSystem.Current ?? throw new EvalException("mailbox->chan: not in a process", default);
             var tags = TagsOf(args.Count > 0 ? args[0] : NilValue.Instance);

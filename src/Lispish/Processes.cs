@@ -1181,7 +1181,7 @@ internal static class MessageCopy
     }
 
     // The dictionaries and sets that Lispish makes. Any other collection is the program's own and is sent as it is.
-    private static bool IsCollection(object value) =>
+    internal static bool IsCollection(object value) =>
         value.GetType() is { IsGenericType: true } type
         && type.GetGenericTypeDefinition() is var definition
         && (definition == typeof(Dictionary<,>) || definition == typeof(HashSet<>));

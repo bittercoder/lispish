@@ -1,0 +1,1 @@
+(dosync (register :me nil))

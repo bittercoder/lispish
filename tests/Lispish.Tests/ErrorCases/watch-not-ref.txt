@@ -6,7 +6,7 @@ error: Type mismatch
 
 The add-watch function expects this argument to be of this type:
 
-    an atom or an agent
+    an atom, an agent or a tref
 
 But this argument has this value:
 

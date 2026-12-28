@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ stm-empty.lsp:1:1
+  │
+1 │ (dosync)
+  │ ^^^^^^^^ dosync needs a body
+
+dosync is written:
+
+    (dosync body...)
+
+For example: (dosync (reset! (tref 0) 1))

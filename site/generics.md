@@ -32,7 +32,7 @@ A type is a [record](records.md) or one of these built-in names:
 - Numbers: `byte`, `int`, `bigint`, `decimal`, `ratio`, `float`, `double`
 - Text and names: `string`, `char`, `symbol`, `keyword`
 - Collections: `list`, `lazy-seq`, `vector`, `hash-map`, `set`, `enumerable` (other .NET collections)
-- The rest: `boolean`, `nil`, `function`, `atom`, `pid`, `ref`
+- The rest: `boolean`, `nil`, `function`, `atom`, `tref`, `pid`, `ref`
 
 A [union](unions.md) name or a .NET type isn't allowed. Specialize on each case record instead. `int` is a 64-bit
 integer and doesn't accept a `bigint`.

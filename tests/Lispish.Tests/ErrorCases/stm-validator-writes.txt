@@ -1,0 +1,9 @@
+error: A validator that writes
+  ┌─ stm-validator-writes.lsp:2:53
+  │
+2 │ (def stock (tref 1 :validator (fn [n] (when (> n 1) (reset! seen n)) true)))
+  │                                                     ^^^^^^^^^^^^^^^ what a validator writes would not be validated
+
+dosync: a validator cannot change a tref
+
+Have the validator only return true or false, and make the change in the dosync.

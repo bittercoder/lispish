@@ -20,6 +20,11 @@ internal static class ForeignNames
         Add("Lispish runs expressions one after another with do, as in (do (println 1) 2).", "progn", "begin");
         Add("let can use a name in the ones after it, as in (let [a 1 b (+ a 1)] b).", "let*");
 
+        Add("Lispish calls it a tref, as in (def total (tref 0)).", "ref", "make-ref", "newTVar", "tvar");
+        Add("(swap! r f) changes a tref inside dosync, as in (dosync (swap! total + 10)).", "alter", "modifyTVar");
+        Add("(reset! r value) sets a tref inside dosync, as in (dosync (reset! total 0)).", "ref-set", "writeTVar");
+        Add("Lispish runs a transaction with dosync, as in (dosync (swap! total inc)).", "atomically", "atomic");
+
         Add("Lispish writes it nil.", "Nil", "NIL", "null", "NULL", "None", "undefined");
         Add("Lispish writes it true.", "True", "TRUE");
         Add("Lispish writes it false.", "False", "FALSE");

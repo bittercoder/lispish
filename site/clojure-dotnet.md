@@ -37,6 +37,11 @@ System.Math:PI
 
 See [Calling .NET](dotnet.md) and [Types and conversions](dotnet-types.md).
 
+### Classes and interfaces
+
+`definterface` and `reify` are [there](interfaces.md). [`defclass`](classes.md) makes a .NET class, where you'd use
+`deftype` or `gen-class`.
+
 ## Exceptions
 
 `try`, `catch` and `finally` take .NET exception types. `using` closes a resource, as `with-open` does.
@@ -52,6 +57,34 @@ with named fields.
     (.Item e)))
 ;=> "tea"
 ```
+
+## State
+
+[Atoms and agents](atoms.md) work as in Clojure, with watches and validators. Software transactional memory is here
+too. A ref is called a [tref](transactions.md), and you change it with `swap!` and `reset!`.
+
+```compare clojure
+(def account (ref 100))
+(dosync (alter account - 30))
+---
+(def account (tref 100))
+(dosync (swap! account - 30))
+;=> 70
+===
+(def account (ref 100))
+(dosync (ref-set account 0))
+---
+(def account (tref 100))
+(dosync (reset! account 0))
+;=> 0
+```
+
+These behave differently:
+
+- Transactions are *serialisable*. A transaction runs again if a ref it only read has changed, so there's no `ensure`.
+- There's no `commute` or `io!`. Use [`after-commit`](transactions.md#inside-dosync) for work that must happen once.
+- Changing an atom inside `dosync` throws.
+- `ref?` is for the ref that `monitor` returns. Use `tref?`.
 
 ## Channels and go
 
@@ -82,8 +115,3 @@ Erlang-style [processes](processes.md). Each has a mailbox, and [supervisors](su
 ;out> pong
 ;=> :normal
 ```
-
-## Classes and interfaces
-
-`definterface` and `reify` are [there](interfaces.md). [`defclass`](classes.md) makes a .NET class, where you'd use
-`deftype` or `gen-class`.

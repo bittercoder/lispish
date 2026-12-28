@@ -1,0 +1,9 @@
+error: Not allowed in a transaction
+  ┌─ stm-register-inside.lsp:1:9
+  │
+1 │ (dosync (register :me nil))
+  │         ^^^^^^^^^^^^^^^^^^ a retry would do this again
+
+register: not allowed inside dosync, which may run its body more than once
+
+Do it after the dosync, or inside (after-commit ...).
