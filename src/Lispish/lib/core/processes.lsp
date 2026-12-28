@@ -101,6 +101,7 @@
   (check-arg server (%server? server) "a pid or a registered name")
   (check-arg timeout (or (nil? timeout) (and (integer? timeout) (not (neg? timeout))))
              "a number of milliseconds, 0 or more, or nil for no limit")
+  (%outside-transaction-wait "call")
   (%ask server request timeout))
 
 (defn-async %ask [server request timeout]

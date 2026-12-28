@@ -39,7 +39,7 @@ public sealed class CrashTests
 
                 {shown}
 
-            swap! calls the function with the atom's value. To set the atom to {shown}, use reset!.
+            swap! calls the function with the value it holds. To set the atom to {shown}, use reset!.
             """.ReplaceLineEndings("\n"),
             Rendered($"(def a (atom 1))\n(swap! a {written})"));
     }

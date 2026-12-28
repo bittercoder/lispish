@@ -6,4 +6,4 @@ error: Wrong number of arguments
 
 reset! is written:
 
-    (reset! atom value)
+    (reset! atom-or-tref value)

@@ -4,4 +4,4 @@ error: Unknown type
 2 │ (extend Nothing Shown (show [x] "n"))
   │         ^^^^^^^ extend knows no type by this name
 
-It takes the name of a record, or one of byte, int, bigint, decimal, ratio, float, double, string, char, symbol and 14 more.
+It takes the name of a record, or one of byte, int, bigint, decimal, ratio, float, double, string, char, symbol and 15 more.

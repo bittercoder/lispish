@@ -1,0 +1,9 @@
+error: Waiting in a transaction
+  ┌─ stm-call-inside.lsp:2:9
+  │
+2 │ (dosync (call server :stock))
+  │         ^^^^^^^^^^^^^^^^^^^^ this would wait inside dosync
+
+call: a transaction cannot wait
+
+Wait before the dosync or after it, and keep the body to reading and changing trefs.

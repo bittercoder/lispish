@@ -28,6 +28,7 @@
   (check-arg coll (%seqable? coll) "a collection")
   (doseq [option options]
     (unless (equals option :keep-open) (%unknown-option "onto-chan!" option (list :keep-open) nil)))
+  (%outside-transaction "onto-chan!")
   (%onto-chan ch coll (not (empty? options))))
 
 (defn-async %onto-chan [ch coll keep-open?]
@@ -49,6 +50,7 @@
   "Makes a channel that gives the items of coll in turn and then closes."
   [coll]
   (check-arg coll (%seqable? coll) "a collection")
+  (%outside-transaction "to-chan")
   (let [ch (chan 1)]
     (onto-chan! ch coll)
     ch))

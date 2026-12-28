@@ -99,10 +99,13 @@ public sealed record LazySeq : SExprBase, ISequence
         {
             if (_value is null)
             {
-                var produced = _produce!(); // if this throws, it can be tried again
+                var produce = _produce!;
+                var produced = produce(); // if this throws, it can be tried again
                 if (ReferenceEquals(produced, realizing) || ReferenceEquals(produced, this))
                     throw new EvalException("lazy-seq depends on itself", Position);
                 (_value, _produce) = (produced, null);
+                // What it saw in a transaction may never be committed.
+                Transaction.Current?.Forget(() => (_value, _produce) = (null, produce));
             }
 
             return _value;

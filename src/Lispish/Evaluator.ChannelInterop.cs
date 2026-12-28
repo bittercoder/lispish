@@ -86,6 +86,7 @@ public sealed partial class Evaluator
             signature: "token", doc: "Makes a channel that closes when the CancellationToken is cancelled, so it can be used with select and timeouts.");
         DefineBuiltin("from-reader", args =>
         {
+            RefuseInTransaction("from-reader");
             if (args.Count is < 1 or > 2) throw EvalException.Misused("from-reader takes a ChannelReader and optionally a buffer size");
             var reader = DotNetArgument("from-reader", args, 0, "a ChannelReader");
             var chan = BufferedChan("from-reader", args, 1);
@@ -95,6 +96,7 @@ public sealed partial class Evaluator
             signature: "reader [buffer]", doc: "Makes a channel fed from a ChannelReader<T>. Items are put as the channel has room (the buffer, default none, is how far ahead the reader is read); the channel is closed when the reader completes, and closed with the error if the reader faults. It stops, leaving the reader alone, when the channel is closed or the evaluator is disposed.");
         DefineBuiltin("from-async-seq", args =>
         {
+            RefuseInTransaction("from-async-seq");
             if (args.Count is < 1 or > 2) throw EvalException.Misused("from-async-seq takes an IAsyncEnumerable and optionally a buffer size");
             var sequence = DotNetArgument("from-async-seq", args, 0, "an IAsyncEnumerable");
             var chan = BufferedChan("from-async-seq", args, 1);
@@ -104,6 +106,7 @@ public sealed partial class Evaluator
             signature: "sequence [buffer]", doc: "Makes a channel fed from an IAsyncEnumerable<T>, which is closed when the sequence ends (or with its error). The buffer, default none, is how far ahead the sequence is read. Closing the channel stops the enumeration.");
         DefineBuiltin("to-writer", args =>
         {
+            RefuseInTransaction("to-writer");
             if (args.Count is < 2 or > 3) throw EvalException.Misused("to-writer takes a channel, a ChannelWriter and optionally :keep-open");
             var chan = ChanArgument("to-writer", args, 0);
             var writer = DotNetArgument("to-writer", args, 1, "a ChannelWriter");

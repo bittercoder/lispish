@@ -27,6 +27,7 @@ public sealed partial class Evaluator
 
     private static DotNetObject StartAlts(string name, IReadOnlyList<SExprBase> args, bool withIndex)
     {
+        RefuseInTransaction(name);
         var usage = $"{name} takes a list of operations, and optionally :priority and :default";
         if (args.Count == 0) throw EvalException.Misused(usage);
         if (args[0] is not (NilValue or List or LazySeq or ConsSequence or VectorValue))

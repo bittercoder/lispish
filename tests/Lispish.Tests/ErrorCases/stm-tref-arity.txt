@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ stm-tref-arity.lsp:1:12
+  │
+1 │ (def total (tref))
+  │            ^^^^^^ tref needs a value
+
+tref is written:
+
+    (tref value &key validator meta)

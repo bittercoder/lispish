@@ -1,0 +1,9 @@
+error: Changed outside a transaction
+  ┌─ stm-change-outside.lsp:2:1
+  │
+2 │ (swap! total inc)
+  │ ^^^^^^^^^^^^^^^^^ this tref is changed with no transaction
+
+swap!: a tref can only be changed inside dosync
+
+Put the change in dosync, as in (dosync (swap! ...)).

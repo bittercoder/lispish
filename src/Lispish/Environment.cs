@@ -91,6 +91,9 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Whether this is a scope that every process shares: the language's, or the program's top level.</summary>
     internal bool IsTop => Parent is null || IsProgramTop;
 
+    /// <summary>Set for a scope that recur cannot go out of, to the function or loop around it.</summary>
+    internal bool EndsRecur { get; set; }
+
     /// <summary>Imports a .NET namespace in this scope.</summary>
     public void Import(string space)
     {

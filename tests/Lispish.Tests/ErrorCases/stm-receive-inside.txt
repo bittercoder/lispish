@@ -1,0 +1,9 @@
+error: Waiting in a transaction
+  ┌─ stm-receive-inside.lsp:1:9
+  │
+1 │ (dosync (receive-message (fn [m] true) 0))
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this would wait inside dosync
+
+receive-message: a transaction cannot wait
+
+Wait before the dosync or after it, and keep the body to reading and changing trefs.

@@ -7,8 +7,11 @@ public sealed partial class Evaluator
     internal static ClosureValue RecurTarget(Environment env, List form)
     {
         for (var scope = env; scope is not null; scope = scope.Parent)
+        {
             if (scope.Closure is { IsHelper: false } closure)
                 return closure.IsVariadic ? closure with { IsVariadic = false } : closure;
+            if (scope.EndsRecur) throw RecurInTransaction(form.Position);
+        }
 
         throw new EvalException("recur: there is no function or loop to go round again", form.Position)
         {
@@ -19,6 +22,10 @@ public sealed partial class Evaluator
             }
         };
     }
+
+    private static EvalException RecurInTransaction(SourcePosition at) =>
+        Wrong("recur: cannot go round again from inside dosync", at, "recur inside dosync",
+            "this would leave the transaction", "Put the loop inside the dosync, or the dosync inside the loop's body.");
 
     // Set where recur is met in code being looked at for an await, as the answer then depends on the function that the
     // code is in, and a cached one has to be kept apart by that.

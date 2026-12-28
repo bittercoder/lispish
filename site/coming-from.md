@@ -18,7 +18,7 @@ know.
 ## Clojure
 
 [Lispish for Clojure developers](clojure.md) covers what differs when you write code. Then see
-[collections](clojure-data.md) and [.NET and concurrency](clojure-dotnet.md).
+[collections](clojure-data.md) and [.NET, state and concurrency](clojure-dotnet.md).
 
 ## Common Lisp
 

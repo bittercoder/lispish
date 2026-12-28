@@ -70,6 +70,7 @@ public partial class FormPositionTests
     // Where an await cannot be, and what is said.
     public static TheoryData<string, string> NotAwaitable => new()
     {
+        { "(dosync «1» «2»)", "dosync: a transaction cannot wait" },
         { "`(1 ~«2»)", "await is not supported inside quasiquote yet" },
         { "(unquote «2»)", "await is not supported inside unquote yet" },
         { "(unquote-splicing «2»)", "await is not supported inside unquote-splicing yet" },

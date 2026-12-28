@@ -32,6 +32,7 @@ public sealed class BuiltinType : LispType
     public static readonly BuiltinType Set = Add("set");
     public static readonly BuiltinType Frame = Add("frame");
     public static readonly BuiltinType Atom = Add("atom");
+    public static readonly BuiltinType TRef = Add("tref");
     public static readonly BuiltinType Function = Add("function");
     public static readonly BuiltinType Pid = Add("pid");
     public static readonly BuiltinType Ref = Add("ref");
@@ -74,6 +75,7 @@ public sealed class BuiltinType : LispType
         Lispish.LazySeq or ConsSequence => LazySeq,
         VectorValue or VectorTail => Vector,
         AtomCell => Atom,
+        TRefCell => TRef,
         MapValue => HashMap,
         SetValue => Set,
         FrameValue => Frame,

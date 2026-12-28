@@ -37,6 +37,13 @@ public sealed partial class Evaluator
                         : null
                 });
 
+    // The channel of a built-in that changes it, which a transaction cannot do.
+    private static Chan ChanToChange(string name, IReadOnlyList<SExprBase> args, int index)
+    {
+        RefuseInTransaction(name);
+        return ChanArgument(name, args, index);
+    }
+
     private static SExprBase Value(string name, IReadOnlyList<SExprBase> args, int index) =>
         args[index] is NilValue
             ? throw EvalException.Blaming(
@@ -54,14 +61,14 @@ public sealed partial class Evaluator
         DefineBuiltin(take, args =>
         {
             if (args.Count is < 1 or > 2) throw EvalException.Misused($"{takeShown} takes a channel and optionally a CancellationToken");
-            var channel = ChanArgument(takeShown, args, 0);
+            var channel = ChanToChange(takeShown, args, 0);
             return new DotNetObject(Bound(TokenArgument(takeShown, args, 1), token => channel.TakeAsync(token).AsTask()));
         },
             signature: "ch [token]", doc: "Gives a task for the next value of the channel (cancelled, if it is still waiting when the CancellationToken is cancelled or the process that started it ends), which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
         DefineBuiltin(put, args =>
         {
             if (args.Count is < 2 or > 3) throw EvalException.Misused($"{putShown} takes a channel, a value and optionally a CancellationToken");
-            var channel = ChanArgument(putShown, args, 0);
+            var channel = ChanToChange(putShown, args, 0);
             var value = Value(putShown, args, 1);
             return new DotNetObject(Bound(TokenArgument(putShown, args, 2), token => channel.PutAsync(value, token).AsTask()));
         },
@@ -88,14 +95,14 @@ public sealed partial class Evaluator
         DefineBuiltin("offer!", args =>
         {
             if (args.Count != 2) throw EvalException.Misused("offer! takes a channel and a value");
-            var channel = ChanArgument("offer!", args, 0);
+            var channel = ChanToChange("offer!", args, 0);
             return Boolean(channel.TryPut(Value("offer!", args, 1)));
         },
             signature: "ch value", doc: "Puts the value on the channel if that needs no waiting, and says whether it did.");
         DefineBuiltin("poll!", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("poll! takes a channel");
-            var channel = ChanArgument("poll!", args, 0);
+            var channel = ChanToChange("poll!", args, 0);
             var status = channel.TryTake(out var value);
             if (status == ChanTakeStatus.Faulted) throw new EvalException($"poll!: the channel was closed with an error: {channel.Error!.Message}", default, channel.Error);
             return status == ChanTakeStatus.Taken ? DotNet.ToLispish(value) : NilValue.Instance;
@@ -104,14 +111,14 @@ public sealed partial class Evaluator
         DefineBuiltin("close!", args =>
         {
             if (args.Count is < 1 or > 2) throw EvalException.Misused("close! takes a channel and optionally an error");
-            var channel = ChanArgument("close!", args, 0);
+            var channel = ChanToChange("close!", args, 0);
             return Boolean(channel.Close(args.Count == 2 ? ErrorOf(args[1]) : null));
         },
             signature: "ch [error]", doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained. With no error, the takers get nil once it is drained.");
         DefineBuiltin("chan-drop!", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("chan-drop! takes a channel");
-            ChanArgument("chan-drop!", args, 0).CountDropped();
+            ChanToChange("chan-drop!", args, 0).CountDropped();
             return NilValue.Instance;
         },
             signature: "ch", doc: "Counts an item that was meant for the channel and thrown away, such as one that could not be put because it was closed. It shows in the :dropped and :in totals of chan-info.");

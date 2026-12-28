@@ -1,0 +1,9 @@
+error: recur inside dosync
+  ┌─ stm-recur-async.lsp:2:11
+  │
+2 │   (dosync (recur)))
+  │           ^^^^^^^ this would leave the transaction
+
+recur: cannot go round again from inside dosync
+
+Put the loop inside the dosync, or the dosync inside the loop's body.

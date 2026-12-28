@@ -32,8 +32,9 @@ A message nested more than 200 levels deep, or one that holds itself, throws an 
 What you start a process with isn't copied. The arguments to `spawn`, the variables its function captures and top-level
 `def`s are all shared. So two processes can hold the same `mutable-dict`.
 
-Give a process only [immutable values](collections.md), atoms and channels. For state that changes, use an atom with
-`swap!`, or a [server](servers.md). Prefer a server once there's more than one value to keep consistent.
+Give a process only [immutable values](collections.md), atoms, trefs and channels. For state that changes, use an atom
+with `swap!`, or a [server](servers.md). For values that have to change together, use
+[trefs and `dosync`](transactions.md).
 
 A [channel](channels.md) is safe to share, because it only changes through its own operations:
 

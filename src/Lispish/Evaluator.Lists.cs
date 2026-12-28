@@ -51,6 +51,7 @@ public sealed partial class Evaluator
         DefineFrameFiles();
         DefineAtoms();
         DefineAgents();
+        DefineTransactions();
         DefineTypeNames();
         DefineSequenceFunction("filter", Function, Filter, "pred coll", "Gives a lazy sequence of the items of coll for which pred is true.");
 

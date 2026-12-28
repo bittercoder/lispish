@@ -1,0 +1,13 @@
+error: recur inside dosync
+  ┌─ stm-recur-out.lsp:2:11
+  │
+2 │   (dosync (recur (inc i))))
+  │           ^^^^^^^^^^^^^^^ this would leave the transaction
+
+recur: cannot go round again from inside dosync
+
+Put the loop inside the dosync, or the dosync inside the loop's body.
+
+Called from:
+
+    stm-recur-out.lsp:1:1, calling a function

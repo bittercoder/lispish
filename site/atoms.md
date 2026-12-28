@@ -1,7 +1,8 @@
 # Atoms and agents
 
 An *atom* holds one value that any process can read and change. An *agent* holds one too, and changes it later, one
-action at a time. Both work as in Clojure.
+action at a time. Both work as in Clojure. To change several values together, use
+[trefs](transactions.md).
 
 ## Atoms
 
@@ -99,5 +100,5 @@ and the exception. Without a handler, the error is written to standard error.
 ;=> 1
 ```
 
-Lispish has no refs, so there are no transactions. For work that needs to be restarted when it fails, use
+For work that needs to be restarted when it fails, use
 [processes](processes.md) and [supervisors](supervisors.md).

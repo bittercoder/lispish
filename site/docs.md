@@ -63,8 +63,9 @@ Call .NET, define classes, host Lispish in a C# program and serve HTTP.
 
 ## [Concurrency](concurrency.md)
 
-Async code, processes and actors, channels and flows.
+Shared state and transactions, async code, processes and actors, channels and flows.
 
+[Transactions](transactions.md)
 [Processes](processes.md)
 [Supervisors](supervisors.md)
 [Channels](channels.md)

@@ -50,6 +50,7 @@ public sealed partial class Evaluator
     private DotNetObject StartAsync(
         ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, List? call, bool awaitsResult)
     {
+        RefuseInTransaction(closure.Name is { } named && !named.StartsWith('%') ? named : "an async function", at);
         var scope = Bind(closure, [..args], at, call, givesArguments: true);
         var outer = (Current, _evaluatingFile, _loader);
         // Each call is an evaluation of its own, so that two that require a file are not taken for a circle.
@@ -309,12 +310,14 @@ public sealed partial class Evaluator
     private static EvalException CannotAwaitThere(List form, SpecialForm descriptor, SourcePosition refused)
     {
         var name = ((Symbol)form.First).Name;
+        // A transaction cannot be picked up again after a wait, which is not something still to be done.
+        if (name == "dosync") return IsRecurAt(form, refused) ? RecurInTransaction(refused) : AwaitInTransaction(form, refused);
         return new EvalException($"await is not supported inside {name} yet", form.Position)
         {
             // One that a macro made is not underlined, as it is not written here.
             Explain = at => new Diagnostic("Cannot await here")
             {
-                Primary = new Label(refused.IsKnown && refused != at && IsWrittenIn(form, refused) ? refused : default,
+                Primary = new Label(Underlined(form, refused, at),
                     $"{name} cannot wait for this"),
                 // What a native form runs itself it may run many times, or not at all.
                 Hint = descriptor.Native is not null
@@ -324,6 +327,32 @@ public sealed partial class Evaluator
                     : $"Await it before the {name}, and use the name of the result: (let [result (await ...)] ...)."
             }
         };
+    }
+
+    // recur in an async function waits, so is found with the awaits.
+    private static bool IsRecurAt(List code, SourcePosition at)
+    {
+        if (code is { IsEmpty: false, First: Symbol { Name: "recur" } } && code.Position == at) return true;
+        foreach (var item in code)
+            if (BindingList.Items(item) is { } list && IsRecurAt(list, at))
+                return true;
+        return false;
+    }
+
+    private static EvalException AwaitInTransaction(List form, SourcePosition refused) =>
+        new("dosync: a transaction cannot wait", form.Position)
+        {
+            Explain = at => new Diagnostic("Waiting in a transaction")
+            {
+                Primary = new Label(Underlined(form, refused, at), "a transaction cannot wait for this"),
+                Hint = "Await it before the dosync, and use the name of the result: (let [result (await ...)] (dosync ...))."
+            }
+        };
+
+    // Where to underline in a form: the part at fault, if it is written there.
+    private static SourcePosition Underlined(List form, SourcePosition refused, SourcePosition at)
+    {
+        return refused.IsKnown && refused != at && IsWrittenIn(form, refused) ? refused : default;
 
         static bool IsWrittenIn(List code, SourcePosition at)
         {

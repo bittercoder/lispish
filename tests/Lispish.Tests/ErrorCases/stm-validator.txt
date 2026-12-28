@@ -1,0 +1,9 @@
+error: The validator refused a value
+  ┌─ stm-validator.lsp:2:1
+  │
+2 │ (dosync (swap! stock - 2))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^ this would have held a value that is not allowed
+
+dosync: the validator refused -1
+
+The value was left as it was. Give a value that the validator accepts.
