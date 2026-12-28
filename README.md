@@ -7,9 +7,8 @@
 
 **Be sensible at work. Be Lispish at home.**
 
-Lispish is an indulgent, Lisp-derived language on the .NET runtime, made for the project that's yours alone. If other
-people have to maintain it, write C#. It's lovely. For your side project, your odd little tool or the game you may
-never finish, come on in.
+Lispish is a Lisp-like language on the .NET runtime. It has a REPL, and VS Code support with syntax highlighting,
+autocomplete and a debugger. It also has powerful tools for asynchronous programming and data processing.
 
 [Website](https://lispish.bittercoder.net/) ·
 [Try it in your browser](https://lispish.bittercoder.net/repl.html) ·
