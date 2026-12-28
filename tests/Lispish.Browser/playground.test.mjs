@@ -64,6 +64,28 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await shows(story(), '(factorial 5) starts.');
     }
 
+    test('help opens a dialog that says what a REPL is, and runs nothing under it', async () => {
+        const dialog = page.getByRole('dialog');
+        await button('REPL').click();
+        await button('Help').click();
+        await shows(dialog, 'What is a REPL?');
+        await shows(dialog, 'Recall earlier input');
+        assert.doesNotMatch(await dialog.textContent(), /breakpoint/);
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+
+        await button('Playground').click();
+        await button('Help').click();
+        await shows(dialog, 'Keyboard shortcuts');
+        await shows(dialog, 'Set or clear a breakpoint');
+        assert.equal(await dialog.filter({ hasText: 'What is a REPL?' }).count(), 0);
+        await page.keyboard.press('F8');
+        await button('Close').click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(await page.locator('.lispish-story').isVisible(), false);
+        assert.deepEqual(errors, []);
+    });
+
     test('runs a program and shows what it printed and gave', async () => {
         await button('▶ Run').click();
         await shows(output(), 'Hello, Grace!');
@@ -225,14 +247,4 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
-    test('the help button lists the keys of the mode', async () => {
-        const help = page.locator('.lispish-help');
-        await button('Help: keyboard shortcuts').click();
-        await shows(help, 'Set or clear a breakpoint');
-
-        await button('REPL').click();
-
-        await shows(help, 'Recall earlier input');
-        assert.doesNotMatch(await help.textContent(), /breakpoint/);
-    });
 });

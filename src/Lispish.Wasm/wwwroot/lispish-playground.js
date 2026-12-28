@@ -9,7 +9,7 @@ import { followTheme, registerDefaults } from './lispish-visuals.js';
 import { appendOutput } from './output-view.js';
 import { createCodeView } from './playground-editor.js';
 import { createDebugger } from './playground-debugger.js';
-import { keys } from './playground-keys.js';
+import { createHelp } from './playground-help.js';
 import { firstStop } from './playground-logic.js';
 import { samples } from './playground-samples.js';
 
@@ -217,12 +217,9 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     };
     const resetButton = button('Reset', { title: 'Start again' }, () => reset());
     const stopButton = button('Stop', { title: 'Ends what is running', class: 'lispish-stop' }, () => stop());
-    const helpButton = button('?', { class: 'lispish-help-button', 'aria-label': 'Help: keyboard shortcuts', 'aria-expanded': 'false' }, () => {
-        help.hidden = !help.hidden;
-        helpButton.setAttribute('aria-expanded', String(!help.hidden));
-    });
-    const help = create('div', { class: 'lispish-card lispish-help' });
-    help.hidden = true;
+    const help = createHelp();
+    const helpButton = button('?', { class: 'lispish-help-button', 'aria-label': 'Help', 'aria-haspopup': 'dialog' },
+        () => help.open(mode));
 
     const chips = create('div', { class: 'lispish-samples' },
         ...samples.map(each => button('', {}, () => choose(each))));
@@ -252,9 +249,9 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
             create('div', { class: 'lispish-modes', role: 'group', 'aria-label': 'Mode' }, modes.playground, modes.repl),
             create('span', { class: 'lispish-grow' }),
             resetButton, stopButton, helpButton),
-        help,
         playground,
-        replView);
+        replView,
+        help.element);
 
     function showLayout() {
         debug.controls.hidden = debug.panels.hidden = !debug.active;
@@ -273,8 +270,6 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         playground.hidden = mode !== 'playground';
         replView.hidden = mode !== 'repl';
         for (const [name, tab] of Object.entries(modes)) tab.setAttribute('aria-pressed', String(name === mode));
-        help.replaceChildren(create('table', {}, create('tbody', {},
-            ...keys[mode].map(([key, does]) => create('tr', {}, create('th', { scope: 'row' }, create('kbd', {}, key)), create('td', {}, does))))));
         if (mode === 'repl') {
             repl ??= mountRepl(replView, {
                 runtime: replRuntime,
@@ -298,7 +293,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     // On the document, as the focus falls to the body when a button that has it is disabled.
     container.ownerDocument.addEventListener('keydown', event => {
         const here = event.target === container.ownerDocument.body || container.contains(event.target);
-        if (!here || mode !== 'playground' || event.isComposing) return;
+        if (!here || mode !== 'playground' || help.element.open || event.isComposing) return;
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             code.editor.settled().then(runProgram); // after what was just typed has its brackets
