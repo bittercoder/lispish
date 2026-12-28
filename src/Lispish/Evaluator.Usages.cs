@@ -17,7 +17,7 @@ public sealed partial class Evaluator
         ["defserver"] = "(defserver name clause...)",
         ["defstage"] = "(defstage name [:key value...])",
         ["defunion"] = "(defunion name [:struct] (case field...)...)",
-        ["delay-async"] = "(delay-async ms)",
+        ["after-commit"] = "(after-commit body...)", ["delay-async"] = "(delay-async ms)",
         ["deprecate"] = "(deprecate name :since version [:use replacement])",
         ["doc"] = "(doc name)",
         ["doto"] = "(doto x step...)",
@@ -659,6 +659,31 @@ public sealed partial class Evaluator
         ["send"] = """
             (def helper (spawn (fn [] nil)))
             (send helper :go)
+            """,
+        ["dosync"] = """
+            (def total (tref 0))
+            (dosync (swap! total + 5))   ;=> 5
+            (def from (tref 10))
+            (def to (tref 0))
+            (dosync
+              (swap! from - 3)
+              (swap! to + 3))
+            (list @from @to)   ;=> (7 3)
+            """,
+        ["after-commit"] = """
+            (def seats (tref 2))
+            (dosync
+              (swap! seats dec)
+              (after-commit (println "booked")))
+            (dosync
+              (swap! seats dec)
+              (after-commit
+                (println "booked")
+                (println "sent")))
+            """,
+        ["tref"] = """
+            (deref (tref 1))                  ;=> 1
+            (deref (tref 1 :validator pos?))  ;=> 1
             """,
         ["from-async-seq"] = """
             (from-async-seq sequence)     ; no buffer
