@@ -17,8 +17,44 @@ Clojure's `ref`, and Lispish has had it since {{next}}.
 ;=> (70 30)
 ```
 
-`swap!`, `reset!` and `compare-and-set!` change a tref as they change an [atom](atoms.md). Outside `dosync` they throw.
-`@checking` reads the value anywhere.
+`@checking` reads the value, inside `dosync` or outside it.
+
+## Changing a value
+
+Three functions change a tref. The same three change an [atom](atoms.md), which is for a value that changes on its own.
+A tref can only be changed inside `dosync`, and an atom only outside it.
+
+| Function | Signature | Use it to | Returns |
+|---|---|---|---|
+| `swap!` | `(swap! ref f & args)` | work out the new value from the old one | the new value |
+| `reset!` | `(reset! ref value)` | replace the value, whatever it was | `value` |
+| `compare-and-set!` | `(compare-and-set! ref expected value)` | replace the value only if it's `expected` | `true` or `false` |
+
+`ref` is a tref or an atom. `swap!` calls `(f old args...)`, so `(swap! total + 5)` adds 5 to `total`.
+
+| Function | Tref inside `dosync` | Tref outside | Atom inside `dosync` | Atom outside |
+|---|---|---|---|---|
+| `swap!` | changes it at commit | throws | throws | changes it at once |
+| `reset!` | changes it at commit | throws | throws | changes it at once |
+| `compare-and-set!` | compares and changes in the transaction | throws | throws | compares and changes at once |
+
+Inside `dosync`, your next read sees the new value. Other code sees it after the commit. `swap!` on an atom calls `f` again if another
+process changes the atom meanwhile. With a tref, the whole body runs again.
+
+```lisp
+(def total (tref 10))
+
+(dosync (swap! total + 5))
+;=> 15
+(dosync (reset! total 100))
+;=> 100
+(dosync (compare-and-set! total 100 0))
+;=> true
+(dosync (compare-and-set! total 100 1))
+;=> false
+@total
+;=> 0
+```
 
 ## Conflicts
 
