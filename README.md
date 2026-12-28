@@ -9,6 +9,10 @@ Lispish is a Lisp-like language that runs on .NET. It comes with a REPL, and its
 highlighting, autocomplete and a debugger. It also has strong support for asynchronous programming and data processing,
 and you can use .NET libraries directly from your code.
 
+Lispish isn't intended to replace C# in your day-to-day work. It's a language for personal projects and tooling, where
+you can use a runtime you already know as a .NET developer, alongside the benefits of a Lisp-like language: a small,
+consistent syntax, macros that let you add your own language constructs, and interactive development at the REPL.
+
 [Website](https://lispish.bittercoder.net/) ·
 [Try it in your browser](https://lispish.bittercoder.net/repl.html) ·
 [Documentation](https://lispish.bittercoder.net/docs.html) ·
