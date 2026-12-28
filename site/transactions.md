@@ -1,10 +1,70 @@
 # Transactions
 
-A *tref* holds a value that you change inside `dosync`, so that several values change together or not at all. It's
-Clojure's `ref`, and Lispish has had it since {{next}}.
+Sometimes one change to your program's data is really several changes that belong together. Moving money takes it out
+of one account and puts it into another, and you never want only half of that to happen.
+
+If you've used a database, you've solved this before. You start a transaction, make your changes and commit. If
+something goes wrong partway, the database rolls everything back.
+
+Values in your program's memory have the same problem. Here two balances are kept in [atoms](atoms.md), which are
+values that change one at a time. Something fails between the two changes, and 30 goes missing:
+
+```lisp
+(def checking (atom 100))
+(def savings (atom 0))
+
+(try
+  (swap! checking - 30)
+  (throw (new System.Exception "something broke"))
+  (swap! savings + 30)
+  (catch System.Exception e (.Message e)))
+
+(list @checking @savings)
+;=> (70 0)
+```
+
+Other code running at the same time could also read the balances between the two changes. In a database, a
+transaction protects you from both. Lispish gives you that for values in memory. It's new in {{next}}.
+
+## Transactions in memory
+
+The technique is called *software transactional memory*, or STM. You mark which values take part, and you wrap the
+changes that belong together in a block. Clojure has it built in, and there are libraries for F# and C#.
+
+In Lispish, a value that takes part is a *tref* (a transactional reference), and the block is `dosync`:
 
 ```lisp
 (def checking (tref 100))
+(def savings (tref 0))
+
+(try
+  (dosync
+    (swap! checking - 30)
+    (throw (new System.Exception "something broke"))
+    (swap! savings + 30))
+  (catch System.Exception e (.Message e)))
+
+(list @checking @savings)
+;=> (100 0)
+```
+
+This time no money is lost. When an exception leaves `dosync`, none of its changes are kept. When the block finishes,
+it *commits*, and all the changes appear to the rest of your program at once.
+
+A transaction works much like one in a database, with one big difference. Trefs live in memory, so nothing is saved
+when your program stops.
+
+Use an atom for a value that changes on its own. Reach for trefs when two or more values have to agree with each other.
+
+## Examples
+
+### Many changes at once
+
+[Agents](atoms.md#agents) run functions in the background. Here three of them move money at the same time, 1 at a
+time, 300 times in all:
+
+```lisp
+(def checking (tref 1000))
 (def savings (tref 0))
 
 (defn transfer [from to n]
@@ -12,57 +72,51 @@ Clojure's `ref`, and Lispish has had it since {{next}}.
     (swap! from - n)
     (swap! to + n)))
 
-(transfer checking savings 30)
+(def tellers (list (agent 0) (agent 0) (agent 0)))
+
+(doseq [teller tellers]
+  (dotimes [i 100]
+    (send teller (fn [count] (transfer checking savings 1) (inc count)))))
+
+(doseq [teller tellers]
+  (await teller))
+
 (list @checking @savings)
-;=> (70 30)
+;=> (700 300)
 ```
 
-`@checking` reads the value, inside `dosync` or outside it.
+You didn't have to lock anything. Lispish runs each transaction and checks at the end whether another one got there
+first. If one did, it runs your block again with the newer values.
 
-## Changing a value
+To read several values that belong together, read them inside `dosync` too. `(dosync (list @checking @savings))`
+returns both as they were at the same moment.
 
-Three functions change a tref. The same three change an [atom](atoms.md), which is for a value that changes on its own.
-A tref can only be changed inside `dosync`, and an atom only outside it.
+### A rule on one value
 
-| Function | Signature | Use it to | Returns |
-|---|---|---|---|
-| `swap!` | `(swap! ref f & args)` | work out the new value from the old one | the new value |
-| `reset!` | `(reset! ref value)` | replace the value, whatever it was | `value` |
-| `compare-and-set!` | `(compare-and-set! ref expected value)` | replace the value only if it's `expected` | `true` or `false` |
-
-`ref` is a tref or an atom. `swap!` calls `(f old args...)`, so `(swap! total + 5)` adds 5 to `total`.
-
-| Function | Tref inside `dosync` | Tref outside | Atom inside `dosync` | Atom outside |
-|---|---|---|---|---|
-| `swap!` | changes it at commit | throws | throws | changes it at once |
-| `reset!` | changes it at commit | throws | throws | changes it at once |
-| `compare-and-set!` | compares and changes in the transaction | throws | throws | compares and changes at once |
-
-Inside `dosync`, your next read sees the new value. Other code sees it after the commit. `swap!` on an atom calls `f` again if another
-process changes the atom meanwhile. With a tref, the whole body runs again.
+A *validator* is a function that approves each new value. Here the stock can't go below zero. When the validator says
+no, the order isn't recorded either:
 
 ```lisp
-(def total (tref 10))
+(def stock (tref 1 :validator (fn [n] (>= n 0))))
+(def orders (tref []))
 
-(dosync (swap! total + 5))
-;=> 15
-(dosync (reset! total 100))
-;=> 100
-(dosync (compare-and-set! total 100 0))
-;=> true
-(dosync (compare-and-set! total 100 1))
-;=> false
-@total
-;=> 0
+(defn order [customer]
+  (dosync
+    (swap! orders conj customer)
+    (swap! stock dec)))
+
+(order "Ada")
+(try
+  (order "Grace")
+  (catch System.Exception e "sold out"))
+;=> "sold out"
+(list @stock @orders)
+;=> (0 ["Ada"])
 ```
 
-## Conflicts
+### A rule across two values
 
-A transaction sees every tref as it was at one moment. Its own changes are visible to it, and to nothing else until it
-*commits*. If another transaction committed a change to a tref that this one read or wrote, the body runs again.
-
-This is called *serialisable* isolation: the result is as if the transactions had run one at a time. Two transactions
-that each check what the other changes can't both succeed on old values.
+At least one doctor has to stay on call. Each doctor may go home only if both are still there:
 
 ```lisp
 (def alice-on-call (tref true))
@@ -79,15 +133,13 @@ that each check what the other changes can't both succeed on old values.
 ;=> (false true)
 ```
 
-The body of `dosync` has a scope of its own, as `let`'s does, so a `def` inside it isn't seen outside.
+This holds even if both leave at the same moment. A transaction runs again if a value it *read* has changed, so the
+second doctor sees that the first has gone. Databases call this *serialisable* isolation.
 
-A `dosync` inside another joins it, and both commit together. An exception that leaves the outer `dosync` drops every
-change. A transaction that's overtaken 10,000 times throws.
+## Inside dosync
 
-## Effects
-
-The body may run more than once, so keep effects out of it. A `send` to an [agent](atoms.md) or a
-[process](processes.md) waits until the commit. `after-commit` does the same for any other code.
+Your block may run more than once, so anything you do in it may happen more than once. To do something only after the
+changes are saved, use `after-commit`:
 
 ```lisp
 (def stock (tref 3))
@@ -98,43 +150,61 @@ The body may run more than once, so keep effects out of it. A `send` to an [agen
 ;out> sold one
 ```
 
-These throw inside `dosync`:
+A `send` to an agent or a [process](processes.md) already waits for the commit, so you can use it as usual.
+
+Lispish throws an error if you try any of these inside `dosync`, because it couldn't undo or repeat them safely:
 
 - changing an atom
 - `await`, and calling an async function
 - channel operations
 - starting, linking, monitoring, naming or ending a process
 
-```lisp
-(def total (tref 0))
-(def attempts (atom 0))
+Some things are allowed but aren't undone: `set!`, changes to a .NET object and printing. A .NET thread that you start
+inside `dosync` isn't part of the transaction.
 
-(dosync
-  (swap! attempts inc)
-  (swap! total inc))
-;error> not allowed inside dosync
-```
+## Reference
 
-Nothing undoes `set!`, a change to a .NET object, or a line already printed. A lazy sequence that reads a tref reads it
-when the sequence is produced, which may be after the transaction.
+### Making and reading
 
-## What to put in a tref
+| Function | What it does |
+|---|---|
+| `(tref value)` | makes a tref holding `value` |
+| `(tref value :validator f)` | makes one that `f` has to approve |
+| `(tref? x)` | returns `true` if `x` is a tref |
+| `@ref` or `(deref ref)` | returns the value, inside `dosync` or outside it |
 
-Use immutable values, such as numbers, maps and vectors. A retry can't undo a change made inside the value, and a tref
-refuses a `mutable-dict` or a `mutable-set`.
+Store values that can't be changed in place, such as numbers, maps and vectors. A tref refuses a `mutable-dict` or a
+`mutable-set`. Keep values that change separately in separate trefs, so their transactions don't collide.
 
-A tref takes a [validator and watches](atoms.md#watches-and-validators), like an atom. The validator is asked before the
-commit, and if it returns `false` nothing changes. Watches are called after it, once for each tref that was changed.
+### Running a transaction
 
-```lisp
-(def a (tref 10 :validator (fn [n] (>= n 0))))
-(def b (tref 0))
+`(dosync body...)` runs the body as one transaction and returns its last value. A `dosync` inside another joins it, so
+both commit together. A `def` inside the body isn't visible outside it, as with `let`.
 
-(dosync
-  (swap! b + 20)
-  (swap! a - 20))
-;error> the validator refused -10
-```
+A transaction that has to start over 10,000 times gives up and throws.
 
-Put values that change separately in separate trefs. Two transactions that change different keys of one map in one tref
-still conflict.
+`(after-commit body...)` runs the body once the transaction commits. It returns `nil`, and throws outside `dosync`.
+
+### Changing a value
+
+| Function | Use it to | Returns |
+|---|---|---|
+| `(swap! ref f & args)` | work out the new value with `(f old args...)` | the new value |
+| `(reset! ref value)` | replace the value, whatever it was | `value` |
+| `(compare-and-set! ref expected value)` | replace it only if it's `expected` | `true` or `false` |
+
+`ref` is a tref or an atom. All three change a tref only inside `dosync`, and an atom only outside it. Anywhere else,
+they throw.
+
+Inside `dosync`, you see your own changes right away. Everyone else sees them after the commit.
+
+### Validators and watches
+
+| Function | What it does |
+|---|---|
+| `(set-validator! ref f)` | sets the validator, or removes it with `nil` |
+| `(get-validator ref)` | returns the validator, or `nil` |
+| `(add-watch ref key f)` | calls `(f key ref old new)` after each commit that writes to the tref |
+| `(remove-watch ref key)` | removes that watch |
+
+A validator is asked before the commit. If it returns `false`, the transaction throws and nothing changes.

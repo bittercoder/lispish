@@ -28,3 +28,28 @@ values at different speeds.
 ## Flows
 
 A [flow](flows-overview.md) is a pipeline written down as data. You can check it, draw it, test it and watch it run.
+
+## Sharing state
+
+Code that runs at the same time often needs the same data. Choose by how that data changes:
+
+| You have | Use |
+|---|---|
+| one value that changes on its own | an [atom](atoms.md) |
+| several values that have to change together | [trefs and `dosync`](transactions.md) |
+| a value to update in the background, one change at a time | an [agent](atoms.md#agents) |
+| state with its own rules, which can fail and restart | a [server](servers.md) |
+
+Trefs work like a database transaction for values in memory. All the changes in a `dosync` happen, or none of them do:
+
+```lisp
+(def checking (tref 100))
+(def savings (tref 0))
+
+(dosync
+  (swap! checking - 30)
+  (swap! savings + 30))
+
+(list @checking @savings)
+;=> (70 30)
+```

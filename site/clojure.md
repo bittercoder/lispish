@@ -1,8 +1,8 @@
 # Lispish for Clojure developers
 
 Most Clojure functions read in Lispish as they are. `def`, `defn`, `fn`, `let`, `#(...)`, vector, map and set literals,
-keyword lookup, `->`, destructuring, `loop` and `recur`, `for`, atoms, agents and backquote templates with `~` and
-`~@` all work. The differences are mostly in what's missing.
+keyword lookup, `->`, destructuring, `loop` and `recur`, `for`, atoms, agents, `dosync` and backquote templates with `~`
+and `~@` all work. The differences are mostly in what's missing.
 
 ```lisp
 (defn total [order]
@@ -15,7 +15,8 @@ keyword lookup, `->`, destructuring, `loop` and `recur`, `for`, atoms, agents an
 ```
 
 Two more pages cover [collections](clojure-data.md), where most surprises are, and
-[.NET and concurrency](clojure-dotnet.md).
+[.NET, state and concurrency](clojure-dotnet.md). If you use refs, note that Lispish
+[calls them trefs](clojure-dotnet.md#state).
 
 ## Definitions
 

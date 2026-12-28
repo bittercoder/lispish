@@ -129,9 +129,10 @@ and `vals` return a map's keys and values, and `hash-map?` and `set?` test the t
 [`match`](matching-data.md#dictionaries) has no pattern for a map yet, so read one with `get`. Maps and sets are built
 on `System.Collections.Immutable`, so a changed copy shares most of its storage with the original.
 
-## Atoms and agents
+## Atoms, agents and trefs
 
-A collection never changes. To hold state that does, put it in an [atom or an agent](atoms.md).
+A collection never changes. To hold state that does, put it in an [atom or an agent](atoms.md). When several values have
+to change together, use [trefs](transactions.md).
 
 ## Mutable collections
 
