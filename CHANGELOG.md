@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.5 - 2026-12-28
+
+### Added
+
+- A macro's shape can say that names are bound one after another, with `(:in-turn name value)`. `for`, `doseq` and `loop`
+  declare theirs this way, so editors and `lispish check` follow the names they bind. See
+  [Names bound in turn](https://lispish.bittercoder.net/macro-shapes.html#names-bound-in-turn).
+
+### Changed
+
+- A misspelled modifier, such as `:whn` in a `for`, now gets a suggestion of the one you meant.
+
+### Fixed
+
+- The formatter indents a macro's `body` part when the shape has only one of them.
+- `recur` now works in an async function when a macro produces it.
+- `recur` in a `receive` clause now goes round the loop. It used to return a function.
+
 ## 0.6.4 - 2026-12-28
 
 This release closes gaps for people who know Clojure.
