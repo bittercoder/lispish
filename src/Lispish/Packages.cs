@@ -4,6 +4,7 @@ using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace Lispish;
@@ -118,7 +119,7 @@ internal static class Packages
         }
 
         var folder = Path.GetDirectoryName(csproj)!;
-        Dotnet(["pack", csproj, "-c", "Release", "-o", into, "-nologo"], folder, said =>
+        Dotnet(["pack", csproj, "-c", "Release", "-o", into, "-nologo"], folder, refused: said =>
         {
             // With where each is, from the library's folder.
             var wrong = ErrorLines(said).Select(line => Folders.FromFolder(line, folder)).ToArray();
@@ -271,8 +272,8 @@ internal static class Packages
         string[] restore = ["restore", project, "--force", "-nologo"];
         if (references.Values.Any(v => v.Contains('*'))) restore = [.. restore, "--no-http-cache"];
         if (locked) restore = [.. restore, "--locked-mode"];
-        Dotnet(restore, directory);
-        Dotnet(["build", project, "--no-restore", "-o", output, "-nologo"], directory);
+        Dotnet(restore, directory, references.Values);
+        Dotnet(["build", project, "--no-restore", "-o", output, "-nologo"], directory, references.Values);
         take(output);
     });
 
@@ -338,14 +339,14 @@ internal static class Packages
 
         File.Delete(built);
         // NuGet would otherwise keep what it chose last time, as the project has not changed.
-        if (floating) Dotnet(["restore", project, "--force", "--no-http-cache", "-nologo"], directory);
+        if (floating) Dotnet(["restore", project, "--force", "--no-http-cache", "-nologo"], directory, references.Values);
         // A newer version's file can have the size and time of the one already there, and must still be copied. It is
         // only when what was restored has changed, as files that another process has loaded cannot be written over.
         var restored = Path.Combine(directory, "obj", "project.assets.json");
         var copied = Path.Combine(directory, "copied");
         var changed = floating && !(File.Exists(copied) && File.ReadAllText(copied) == File.ReadAllText(restored));
         string[] build = ["build", project, "-o", Path.Combine(directory, "out"), "-nologo"];
-        Dotnet(changed ? [.. build, "-p:SkipCopyUnchangedFiles=false"] : build, directory);
+        Dotnet(changed ? [.. build, "-p:SkipCopyUnchangedFiles=false"] : build, directory, references.Values);
         if (floating) File.Copy(restored, copied, overwrite: true);
         File.WriteAllText(built, "");
         return assembly;
@@ -414,7 +415,8 @@ internal static class Packages
             : TimeSpan.FromMinutes(10);
 
     // Runs dotnet, and where it fails says what refused does of what it printed.
-    private static void Dotnet(string[] arguments, string directory, Func<string, PackageException>? refused = null)
+    private static void Dotnet(string[] arguments, string directory, IReadOnlyCollection<string>? versions = null,
+        Func<string, PackageException>? refused = null)
     {
         var host = TestHost.Value
             ?? (System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet");
@@ -426,24 +428,39 @@ internal static class Packages
         var said = result.Value.Output + result.Value.Errors;
         throw (refused ?? Refused)(said);
 
-        static PackageException Refused(string said)
+        PackageException Refused(string said)
         {
-            var reasons = Reasons(said);
+            var reasons = Reasons(said, versions);
             return new PackageException(reasons.Length > 0 ? string.Join("; ", reasons) : said.Trim()) { Hint = CheckHint };
         }
     }
 
     // The errors among what dotnet printed, without the project that each was for.
-    internal static string[] Reasons(string said) => ErrorLines(said)
+    internal static string[] Reasons(string said, IReadOnlyCollection<string>? versions = null) => ErrorLines(said)
         .Select(line => line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..])
         // An error with no code, as the .NET 10 SDK has for a version that it cannot read.
         .Select(reason => reason.StartsWith("error : ", StringComparison.Ordinal) ? reason["error : ".Length..] : reason)
-        // What NuGet leaves MSBuild to say of a reference that it could not read.
-        .Select(reason => reason.StartsWith("error MSB4181", StringComparison.Ordinal)
-            ? "NuGet could not read an id or a version, and did not say which"
-            : reason)
+        // What NuGet leaves MSBuild to say of a reference that it could not read, as with the .NET 11 SDK.
+        .SelectMany(reason => reason.StartsWith("error MSB4181", StringComparison.Ordinal)
+            ? Unreadable(versions ?? [])
+            : [reason])
         .Distinct()
         .ToArray();
+
+    // In the words that the .NET 10 SDK has for it.
+    private static string[] Unreadable(IReadOnlyCollection<string> versions)
+    {
+        var named = versions
+            .Where(version => !version.Trim('[', ']', '(', ')').Split(',').All(IsVersionOrEmpty))
+            .Select(version => $"'{version}' is not a valid version string.")
+            .ToArray();
+        return named.Length > 0 ? named : ["NuGet could not read an id or a version, and did not say which"];
+    }
+
+    // Loose enough that a version NuGet can read is never named as one it cannot.
+    private static bool IsVersionOrEmpty(string bound) => bound.Trim() is var version
+        && (version.Length == 0
+            || Regex.IsMatch(version, @"^[0-9*]+(\.[0-9*]+){0,3}(-[0-9A-Za-z.*-]+)?(\+[0-9A-Za-z.-]+)?$"));
 
     // The lines that are errors, without the project that each was for.
     private static IEnumerable<string> ErrorLines(string said) => said.Split('\n')
