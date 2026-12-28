@@ -26,14 +26,14 @@ consistent syntax, macros that let you add your own language constructs, and int
 (map square (list 1 2 3))
 ;=> (1 4 9)
 
-(System.String:Join ", " (list "a" "b" "c"))
+(System.String.Join ", " (list "a" "b" "c"))
 ;=> "a, b, c"
 
 (.ToUpper "lispish")
 ;=> "LISPISH"
 ```
 
-`System.String:Join` is the standard .NET method, and `.ToUpper` is an instance method of a .NET string. You call other
+`System.String.Join` is the standard .NET method, and `.ToUpper` is an instance method of a .NET string. You call other
 .NET libraries the same way.
 
 ## Features
