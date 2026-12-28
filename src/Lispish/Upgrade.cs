@@ -228,11 +228,12 @@ internal static partial class Upgrade
             for (var i = 0; i < lines.Length; i++)
                 foreach (Match image in Image().Matches(lines[i]))
                 {
-                    var tag = image.Groups["tag"].Value;
+                    var framework = FrameworkSuffix().Match(image.Groups["tag"].Value).Value;
+                    var tag = image.Groups["tag"].Value[..^framework.Length];
                     // A shorter tag, such as 1 for 1.2, moves to newer releases, and so has the new one.
                     if (target == tag || target.StartsWith(tag + ".", StringComparison.Ordinal)) continue;
                     yield return $"{Path.GetRelativePath(folder, file).Replace('\\', '/')}:{i + 1}: {image.Value} to "
-                                 + $"{image.Groups["image"].Value}:{target}";
+                                 + $"{image.Groups["image"].Value}:{target}{framework}";
                 }
         }
     }
@@ -247,4 +248,8 @@ internal static partial class Upgrade
 
     [GeneratedRegex(@"(?<image>ghcr\.io/bittercoder/lispish(-web)?):(?<tag>[0-9][0-9A-Za-z.\-]*)")]
     private static partial Regex Image();
+
+    // As in 0.6-net10.0, the tag of an image for another .NET than the default.
+    [GeneratedRegex(@"-net[0-9]+\.[0-9]+$")]
+    private static partial Regex FrameworkSuffix();
 }

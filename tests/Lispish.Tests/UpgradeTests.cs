@@ -191,6 +191,19 @@ public sealed class UpgradeTests : IDisposable
     }
 
     [Fact]
+    public void An_image_for_another_framework_keeps_it()
+    {
+        Project();
+        _folder.Write("Dockerfile", "FROM ghcr.io/bittercoder/lispish:0.2-net10.0\nFROM ghcr.io/bittercoder/lispish-web:0.3-net10.0\n");
+
+        var output = Upgrade().Output;
+
+        Assert.Contains(
+            "  Dockerfile:1: ghcr.io/bittercoder/lispish:0.2-net10.0 to ghcr.io/bittercoder/lispish:0.3-net10.0\n", output);
+        Assert.DoesNotContain("Dockerfile:2", output);
+    }
+
+    [Fact]
     public void A_project_that_cannot_be_read_is_not_changed()
     {
         Project("(project shop (:lispish \"0.2\") (:mian \"app.lsp\"))");

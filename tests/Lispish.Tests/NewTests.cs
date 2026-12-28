@@ -17,6 +17,8 @@ public sealed class NewTests : IDisposable
 
     private static string Version => VersionRequirement.ForNewProject(LispishVersion.Current);
 
+    private static string ImageTag => System.Environment.Version.Major == 10 ? $"{Version}-net10.0" : Version;
+
     [Theory]
     [InlineData("console", "lispish")]
     [InlineData("web", "lispish-web")]
@@ -33,8 +35,8 @@ public sealed class NewTests : IDisposable
                 .Select(f => Path.GetRelativePath(At("shop"), f).Replace('\\', '/')).Order(StringComparer.Ordinal));
         Assert.Contains($"(:lispish \"{Version}\")", File.ReadAllText(At("shop/project.lsp")));
         var dockerfile = File.ReadAllText(At("shop/Dockerfile"));
-        Assert.Contains($"ghcr.io/bittercoder/lispish:{Version}", dockerfile);
-        Assert.Equal(kind == "web", dockerfile.Contains($"ghcr.io/bittercoder/lispish-web:{Version}"));
+        Assert.Contains($"ghcr.io/bittercoder/lispish:{ImageTag}", dockerfile);
+        Assert.Equal(kind == "web", dockerfile.Contains($"ghcr.io/bittercoder/lispish-web:{ImageTag}"));
         Assert.Contains($"{tool} check", File.ReadAllText(At("shop/README.md")));
     }
 
@@ -95,7 +97,9 @@ public sealed class NewTests : IDisposable
         while (!File.Exists(Path.Combine(root.FullName, "Lispish.slnx"))) root = root.Parent!;
         var text = File.ReadAllText(Path.Combine(root.FullName, "site", page)).ReplaceLineEndings("\n");
 
-        Assert.Contains($"```dockerfile\n{File.ReadAllText(At("shop/Dockerfile")).ReplaceLineEndings("\n")}```", text);
+        // The site shows the images for .NET 11, whichever .NET runs this.
+        var written = File.ReadAllText(At("shop/Dockerfile")).ReplaceLineEndings("\n").Replace("-net10.0", "");
+        Assert.Contains($"```dockerfile\n{written}```", text);
     }
 
     [Fact]

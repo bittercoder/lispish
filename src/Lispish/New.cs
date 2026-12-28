@@ -123,7 +123,7 @@ internal static partial class New
 
                 """),
             (".dockerignore", string.Join('\n', [.. ProjectFiles.DockerIgnore, Testing.Folder + "/", ""])),
-            ("Dockerfile", web ? WebDockerfile(version) : ConsoleDockerfile(version)),
+            ("Dockerfile", web ? WebDockerfile(ImageTag(version)) : ConsoleDockerfile(ImageTag(version))),
             ("README.md", Readme(name, tool, web))
         ];
     }
@@ -147,24 +147,28 @@ internal static partial class New
 
         """;
 
+    // The images are for the .NET that made the project, as its lock file is.
+    private static string ImageTag(string version) =>
+        System.Environment.Version.Major == 10 ? $"{version}-net10.0" : version;
+
     // Restoring comes before the rest is copied, so that Docker only restores again when those two files change.
-    private static string Restored(string version, string stage = "") => $"""
-        FROM ghcr.io/bittercoder/lispish:{version}{stage}
+    private static string Restored(string tag, string stage = "") => $"""
+        FROM ghcr.io/bittercoder/lispish:{tag}{stage}
         COPY project.lsp lispish.lock.jso[n] ./
         RUN lispish restore --locked
         COPY . .
         """;
 
-    private static string ConsoleDockerfile(string version) => $"""
-        {Restored(version)}
+    private static string ConsoleDockerfile(string tag) => $"""
+        {Restored(tag)}
         ENTRYPOINT ["lispish", "."]
 
         """;
 
-    private static string WebDockerfile(string version) => $"""
-        {Restored(version, " AS build")}
+    private static string WebDockerfile(string tag) => $"""
+        {Restored(tag, " AS build")}
 
-        FROM ghcr.io/bittercoder/lispish-web:{version}
+        FROM ghcr.io/bittercoder/lispish-web:{tag}
         COPY --from=build /app .
 
         """;
