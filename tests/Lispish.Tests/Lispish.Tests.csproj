@@ -29,4 +29,10 @@
     <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
   </ItemGroup>
 
+  <!-- CI runs these in shares of their own, and the other test projects without them. -->
+  <PropertyGroup Condition="'$(SkipLispishTests)' == 'true'">
+    <IsTestProject>false</IsTestProject>
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+  </PropertyGroup>
+
 </Project>

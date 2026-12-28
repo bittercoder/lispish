@@ -1,0 +1,59 @@
+# What every change gets: the Debug tests for .NET 11, run side by side. A push to main that passes also publishes the
+# documentation. The Release builds, .NET 10 and packing are left to full.yml, nightly, and to a release.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request makes the run before it pointless. On main the run under way finishes, or pushes
+# that came close together would leave the documentation unpublished; only the newest of those waiting is kept.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lispish-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: dotnet build tests/Lispish.Tests
+      - run: node scripts/test-shard.mjs ${{ matrix.share }} 3
+
+  other-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test
+        with:
+          lispish-tests: false
+
+  docs:
+    if: github.event_name == 'push'
+    needs: [lispish-tests, other-tests]
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

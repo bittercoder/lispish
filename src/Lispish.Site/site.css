@@ -1212,3 +1212,91 @@ pre.repl .o {
 /* Hidden until its turn, or a round end of the line would show as a dot. */
 @keyframes logo-draw { from { stroke-dashoffset: 1; opacity: 0; } 5% { opacity: 1; } }
 @keyframes logo-drop { from { translate: 0 -40px; opacity: 0; } }
+
+/* The releases page. Each version is a card, and the newest is marked. */
+.release {
+    margin: 24px 0;
+    padding: 0 28px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.06);
+    overflow: hidden;
+}
+
+/* The top of the card, with the version and, under it, its date and links. */
+.release > h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 -28px;
+    padding: 18px 28px 0;
+    color: var(--iris);
+    font-size: 28px;
+    background: color-mix(in srgb, var(--iris) 9%, transparent);
+}
+
+.release > h2 + p {
+    margin: 0 -28px 18px;
+    padding: 4px 28px 14px;
+    color: var(--muted);
+    font-size: 14px;
+    background: color-mix(in srgb, var(--iris) 9%, transparent);
+    border-bottom: 1px solid var(--line);
+}
+
+.release:first-of-type {
+    border-color: var(--iris);
+}
+
+.release:first-of-type > h2::after {
+    content: "Latest";
+    order: 1;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--iris);
+    color: var(--surface);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+}
+
+/* Added, Changed and Fixed are labels in colours of their own. */
+.release h3 {
+    display: inline-block;
+    margin: 1.2em 0 0;
+    padding: 2px 10px;
+    border-radius: 6px;
+    color: var(--muted);
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    font-size: 12px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.release h3[id^="added"] { color: var(--teal); }
+.release h3[id^="changed"] { color: var(--amber); }
+.release h3[id^="fixed"] { color: var(--coral); }
+
+/* The heading's link is unseen until it is pointed at, so it takes no room in the card's labels. */
+.release > h2 .anchor { order: 2; margin-left: 0; }
+.release h3 { position: relative; }
+.release h3 .anchor { position: absolute; left: 100%; top: 50%; translate: 0 -50%; }
+
+/* Both links of the top bar fit beside the search box on a phone. */
+@media (max-width: 30em) {
+    .top { gap: 4px; padding-right: 4px; }
+    .searchbox { min-width: 0; flex-shrink: 1; }
+    .toplink { padding: 6px; font-size: 14px; }
+    .release { padding: 0 16px 8px; }
+    .release > h2 { margin: 0 -16px; padding-inline: 16px; }
+    .release > h2 + p { margin-inline: -16px; padding-inline: 16px; }
+}
+
+/* Says that a page is of the preview. */
+.preview {
+    padding: 10px 14px;
+    border: 1px solid var(--amber);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--amber) 10%, transparent);
+    font-size: 14px;
+}

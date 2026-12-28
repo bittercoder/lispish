@@ -3,13 +3,15 @@ using Lispish.Site;
 
 // Builds the site: the pages of site/, and the runtime that their examples run on.
 //   dotnet run --project src/Lispish.Site [-- --output <folder>] [--no-runtime]
-const string Usage = "Usage: Lispish.Site [--output <folder>] [--no-runtime]";
+const string Usage = "Usage: Lispish.Site [--output <folder>] [--no-runtime] [--preview <released site>]";
 
 string? output = null;
+string? released = null;
 var withRuntime = true;
 for (var i = 0; i < args.Length; i++)
 {
     if (args[i] == "--no-runtime") withRuntime = false;
+    else if (args[i] == "--preview" && i + 1 < args.Length) released = Path.GetFullPath(args[++i]);
     else if (args[i] == "--output" && i + 1 < args.Length) output = Path.GetFullPath(args[++i]);
     else
     {
@@ -36,7 +38,8 @@ try
     SiteBuilder.Load(source); // so that a mistake in a page is heard of before the runtime has been published
     var runtime = withRuntime ? Publish(Path.Combine(artifacts, "wasm")) : null;
     // Each example is run for what it shows, which the pages hold, so that they are right before the runtime loads.
-    SiteBuilder.Build(source, output, runtime, run: code => ExampleRunner.RunInFolder(code, TimeSpan.FromSeconds(30)));
+    SiteBuilder.Build(source, output, runtime, run: code => ExampleRunner.RunInFolder(code, TimeSpan.FromSeconds(30)),
+        released: released);
 }
 catch (SiteException e)
 {

@@ -74,7 +74,7 @@ public static partial class SiteBuilder
 
         // A folder of pages with no reference.txt has no reference.
         var pages = listed
-            .Select(entry => Page.Parse(entry.Path, File.ReadAllText(Path.Combine(source, entry.Path)), run) with
+            .Select(entry => Page.Parse(entry.Path, Read(source, entry.Path), run) with
             {
                 Area = entry.Area, Chapter = entry.Chapter, Icon = entry.Icon, Label = entry.Label, InTopBar = entry.InTopBar
             })
@@ -97,6 +97,14 @@ public static partial class SiteBuilder
         }
 
         return pages.Select(page => Filled(page, pages)).ToList();
+    }
+
+    private static string Read(string source, string path)
+    {
+        var markdown = File.ReadAllText(Path.Combine(source, path));
+        // A version that is not released has no number until the release writes it over this.
+        markdown = markdown.Replace("{{next}}", "the next release");
+        return markdown.Contains(Releases.Marker) ? Releases.Fill(markdown, Path.GetDirectoryName(Path.GetFullPath(source))!) : markdown;
     }
 
     private sealed record Listed(string Path)
@@ -143,8 +151,12 @@ public static partial class SiteBuilder
 
     /// <param name="runtime">The published wwwroot of Lispish.Wasm, or null to write the pages alone.</param>
     /// <param name="run">Runs an example for what it showed, so that its page holds that; or null to leave them unrun.</param>
+    /// <param name="released">
+    /// For a preview of what is not released, the folder of the released site. Each page then says that it is a preview,
+    /// and links to the released page, which the preview is published in a folder under; or null.
+    /// </param>
     public static void Build(string source, string output, string? runtime = null,
-        Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null)
+        Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null, string? released = null)
     {
         var pages = Load(source, run);
         Empty(output);
@@ -178,7 +190,9 @@ public static partial class SiteBuilder
         {
             var path = Path.Combine(output, page.HtmlPath);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, Html(page, pages, version));
+            var counterpart = released is null ? null
+                : File.Exists(Path.Combine(released, page.HtmlPath)) ? page.HtmlPath : pages[0].HtmlPath;
+            File.WriteAllText(path, Html(page, pages, version, counterpart));
         }
     }
 
@@ -252,7 +266,7 @@ public static partial class SiteBuilder
         Regex.Replace(
             script, @"(['""])(\./[\w./-]+\.js)\1", $"$1$2?v={version}$1");
 
-    private static string Html(Page page, IReadOnlyList<Page> pages, string version)
+    private static string Html(Page page, IReadOnlyList<Page> pages, string version, string? released)
     {
         var stamp = version.Length == 0 ? "" : $"?v={version}";
         // The way from the page to the top of the site, so that every address can be relative.
@@ -289,6 +303,12 @@ public static partial class SiteBuilder
         if (examples) script.Append(Mount("mountExamples", "lispish-example.js"));
         if (page.HasRepl) script.Append(Mount("mountRepls", "lispish-repl.js"));
 
+        var (unlisted, banner) = released is null
+            ? ("", "")
+            : ("<meta name=\"robots\" content=\"noindex\">\n",
+                "<p class=\"preview\">This page is a preview, and describes changes that aren't released. " +
+                $"<a href=\"{root}../{released}\">Read the released docs</a>.</p>\n");
+
         var home = pages[0].HtmlPath;
         var topLinks = string.Concat(pages.Where(other => other.InTopBar).Select(other =>
             $"<a class=\"toplink\" href=\"{root}{other.HtmlPath}\"{Current(other, page)}>{Encode(other.Title)}</a>\n"));
@@ -314,7 +334,7 @@ public static partial class SiteBuilder
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>{Encode(page.Title)} - Lispish</title>
-            <script>{ApplyTheme}</script>
+            {unlisted}            <script>{ApplyTheme}</script>
             <link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
             <link rel="stylesheet" href="{root}site.css{stamp}">
             {styles}</head>
@@ -334,7 +354,7 @@ public static partial class SiteBuilder
             <script>{PlaceNavigation}</script>
             <main class="main">
             <article class="article">
-            {page.Body}{footer}</article>
+            {banner}{page.Body}{footer}</article>
             </main>
             {toc}</div>
             <div id="scrim"></div>

@@ -6,8 +6,9 @@
 An indulgent, Lisp-derived language on the .NET runtime. The documentation is in [site/index.md](site/index.md), which reads as it is on GitHub, and is also built into a site,
 whose examples run in the browser, on the interpreter compiled to WebAssembly.
 
-A tag such as `v0.2.0` releases that version. [Installing a release](site/installing.md) says what it publishes, and
-[`release.yml`](.github/workflows/release.yml) how. It pushes the packages to NuGet.org with
+The `Release` workflow releases a version from the notes in [`changes/`](changes/README.md).
+[Installing a release](site/installing.md) says what it publishes, and [`release.yml`](.github/workflows/release.yml) how.
+It pushes the packages to NuGet.org with
 [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing), so the repository keeps no
 API key.
 
