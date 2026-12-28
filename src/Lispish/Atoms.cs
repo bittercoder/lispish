@@ -71,7 +71,7 @@ public sealed partial class Evaluator
         DefineBuiltin("atom?", args => Boolean(One("atom?", args) is AtomCell),
             signature: "x", doc: "True if x is an atom.");
         DefineBuiltin("deref", args => Deref(One("deref", args)),
-            signature: "ref", doc: "The value an atom, an agent or a tref holds. In dosync, a tref gives what the transaction sees.");
+            signature: "atom-agent-or-tref", doc: "The value an atom, an agent or a tref holds. In dosync, a tref gives what the transaction sees.");
         DefineBuiltin("reset!", (args, at) =>
         {
             if (args.Count != 2) throw EvalException.Misused("reset! takes an atom or a tref, and a value");
@@ -89,7 +89,7 @@ public sealed partial class Evaluator
             Notify(cell, cell.Watching, old, args[1], at);
             return args[1];
         },
-            signature: "ref value", doc: "Puts the value in the atom or tref, and gives it. A tref can only be changed in dosync, and an atom only outside it.");
+            signature: "atom-or-tref value", doc: "Puts the value in the atom or tref, and gives it. A tref can only be changed in dosync, and an atom only outside it.");
         DefineBuiltin("compare-and-set!", (args, at) =>
         {
             if (args.Count != 3) throw EvalException.Misused("compare-and-set! takes an atom, the value it should hold, and a new one");
@@ -109,7 +109,7 @@ public sealed partial class Evaluator
             Notify(cell, cell.Watching, current, args[2], at);
             return Boolean(true);
         },
-            signature: "ref expected value", doc: "Puts the value in the atom or tref if it holds the expected one, and says whether it did.");
+            signature: "atom-or-tref expected value", doc: "Puts the value in the atom or tref if it holds the expected one, and says whether it did.");
 
         // (swap! atom f arg...) puts (f value arg...) in the atom, and gives that. If another process changed the atom while f
         // ran, f is run again on what it holds now, so f should have no effect of its own.
@@ -146,7 +146,7 @@ public sealed partial class Evaluator
                 Notify(cell, cell.Watching, old, value, at);
                 return value;
             }
-        }) { Signature = "ref f & args", Doc = "Puts (f value args...) in the atom or tref, and gives that. If another process changed an atom while f ran, f is run again on what it holds now, so f should have no effect of its own. A tref can only be changed in dosync." });
+        }) { Signature = "atom-or-tref f & args", Doc = "Puts (f value args...) in the atom or tref, and gives that. If another process changed an atom while f ran, f is run again on what it holds now, so f should have no effect of its own. A tref can only be changed in dosync." });
 
         DefineBuiltin("add-watch", args =>
         {

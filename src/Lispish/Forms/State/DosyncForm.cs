@@ -9,7 +9,7 @@ internal sealed class DosyncForm() : KernelForm("dosync")
     protected override Evaluator.SpecialForm Describe() => new("(dosync body...)", "Runs the body as one transaction, which changes trefs all at once or not at all, and runs it again if another changed what it read.")
     {
         Check = static (_, form) => Check(form),
-        Example = "(let [hits (tref 0)] (dosync (swap! hits inc)))",
+        Example = "(dosync (reset! (tref 0) 1))",
         Parts = [FormPart.Code("body...")]
     };
 

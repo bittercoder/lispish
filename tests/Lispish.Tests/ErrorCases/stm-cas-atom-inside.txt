@@ -1,0 +1,9 @@
+error: Not allowed in a transaction
+  ┌─ stm-cas-atom-inside.lsp:2:9
+  │
+2 │ (dosync (compare-and-set! done false true))
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a retry would do this again
+
+compare-and-set! of an atom: not allowed inside dosync, which may run its body more than once
+
+Do it after the dosync, or inside (after-commit ...).

@@ -1,0 +1,9 @@
+error: Not in a transaction
+  ┌─ stm-after-commit-outside.lsp:1:1
+  │
+1 │ (after-commit (println "saved"))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not inside dosync
+
+after-commit: there is no transaction to wait for
+
+Write after-commit inside dosync, or leave it out to run the code now.

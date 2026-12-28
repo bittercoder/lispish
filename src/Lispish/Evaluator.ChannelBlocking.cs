@@ -27,7 +27,7 @@ public sealed partial class Evaluator
     private static SExprBase Blocked<T>(string name, string whyItWaits, Func<CancellationToken, Task<T>> start,
         string? instead = null)
     {
-        RefuseInTransaction(name);
+        RefuseWaitInTransaction(name);
         // A host with one thread must never be blocked, so what cannot be done at once is withdrawn.
         using var withdraw = new CancellationTokenSource();
         var task = Bound(withdraw.Token, start);

@@ -46,7 +46,9 @@ and the sequence functions read it.
 
 ## State and numbers
 
-[Atoms and agents](atoms.md) work as in Clojure, with watches and validators. There are no refs, so there's no `dosync`.
+[Atoms and agents](atoms.md) work as in Clojure, with watches and validators. A ref is called a [tref](transactions.md), and `swap!` and `reset!`
+change it inside `dosync` in place of `alter` and `ref-set`. Transactions are serialisable, so there's no `ensure`.
+There's no `commute` or `io!`, and changing an atom inside `dosync` throws.
 
 Numbers are .NET's, with ratios and `bigint`. A sum that's too big for a `long` becomes a `bigint`, so you don't need
 `+'`.

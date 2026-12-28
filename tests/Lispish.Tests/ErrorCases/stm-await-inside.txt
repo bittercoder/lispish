@@ -1,0 +1,7 @@
+error: Cannot await here
+  ┌─ stm-await-inside.lsp:2:3
+  │
+2 │   (await (System.Threading.Tasks.Task:FromResult 1)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a transaction cannot wait for this
+
+Await it before the dosync, and use the name of the result: (let [result (await ...)] (dosync ...)).

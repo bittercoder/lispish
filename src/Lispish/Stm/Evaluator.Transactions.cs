@@ -80,4 +80,12 @@ public sealed partial class Evaluator
                 "Not allowed in a transaction", "a retry would do this again",
                 "Do it after the dosync, or inside (after-commit ...).");
     }
+
+    // For what waits. A transaction that waited would be overtaken by others while it did.
+    internal static void RefuseWaitInTransaction(string name, SourcePosition at = default)
+    {
+        if (Transaction.Current is not null)
+            throw Wrong($"{name}: a transaction cannot wait", at, "Waiting in a transaction",
+                "this would wait inside dosync", "Wait before the dosync or after it, and keep the body to reading and changing trefs.");
+    }
 }

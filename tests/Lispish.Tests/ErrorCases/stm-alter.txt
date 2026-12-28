@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ stm-alter.lsp:2:10
+  │
+2 │ (dosync (alter total inc))
+  │          ^^^^^ nothing is named alter
+
+(swap! r f) changes a tref inside dosync, as in (dosync (swap! total + 10)).

@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ stm-ref.lsp:1:13
+  │
+1 │ (def total (ref 0))
+  │             ^^^ nothing is named ref
+
+Lispish calls it a tref, as in (def total (tref 0)).

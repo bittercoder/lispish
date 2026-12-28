@@ -100,6 +100,7 @@ web-flows.md
 concurrency.md {conc: Overview}
 [State]
 atoms.md
+transactions.md
 [Async]
 async.md
 async-dotnet.md

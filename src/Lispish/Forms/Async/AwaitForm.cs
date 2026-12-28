@@ -14,7 +14,12 @@ internal sealed class AwaitForm() : WaitingForm("await")
         Parts = [P.Value("task")]
     };
 
-    public override Step Evaluate(EvalContext context, List form) => throw Evaluator.AwaitOutsideAsync(form);
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        // Before the advice to use defn-async, which a transaction would refuse to call.
+        Evaluator.RefuseWaitInTransaction("await", form.Position);
+        throw Evaluator.AwaitOutsideAsync(form);
+    }
 
     public override bool PlacesErrors(List form) => form.Count == 2;
 

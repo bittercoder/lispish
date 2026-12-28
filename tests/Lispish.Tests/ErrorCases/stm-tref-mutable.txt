@@ -1,0 +1,9 @@
+error: A mutable value in a tref
+  ┌─ stm-tref-mutable.lsp:1:13
+  │
+1 │ (def scores (tref (mutable-dict (:ann 1))))
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a retry could not undo a change to this
+
+tref: a tref cannot hold a mutable dictionary or set
+
+Use an immutable map or set, as in {:ann 1} or #{:ann}.

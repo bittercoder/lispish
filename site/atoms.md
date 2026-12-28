@@ -99,5 +99,5 @@ and the exception. Without a handler, the error is written to standard error.
 ;=> 1
 ```
 
-Lispish has no refs, so there are no transactions. For work that needs to be restarted when it fails, use
+To change several values together, use [trefs and `dosync`](transactions.md). For work that needs to be restarted when it fails, use
 [processes](processes.md) and [supervisors](supervisors.md).
