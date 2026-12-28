@@ -1291,3 +1291,12 @@ pre.repl .o {
     .release > h2 { margin: 0 -16px; padding-inline: 16px; }
     .release > h2 + p { margin-inline: -16px; padding-inline: 16px; }
 }
+
+/* Says that a page is of the preview. */
+.preview {
+    padding: 10px 14px;
+    border: 1px solid var(--amber);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--amber) 10%, transparent);
+    font-size: 14px;
+}
