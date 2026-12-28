@@ -285,7 +285,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await input.press('Escape');
 
         await place('(let [dog 5] ($ "test {dog}"))', 'te');
-        await shows(signature, '($ & parts)');
+        await shows(signature, '($ [binding...]');
         await place('(let [dog 5] ($ "test {dog}"))', '[d');
         await shows(signature, '(let [name value...]');
     });

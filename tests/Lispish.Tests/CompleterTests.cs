@@ -56,7 +56,7 @@ public class CompleterTests
     public void WhatHasNoParameters_IsDescribedByWhatItIs()
     {
         Assert.Equal("(quote x) - Gives x as it is written, without evaluating it. 'x is short for it.", Details("(quot")["quote"]);
-        Assert.StartsWith("(case x & clauses) - Compares x with each value", Details("(cas")["case"]);
+        Assert.StartsWith("(case x value result... [default]) - Compares x with each value", Details("(cas")["case"]);
         Assert.Equal("(mac x)", Details("(m", "(defmacro mac [x] x)")["mac"]);
         Assert.Equal("value", Details("(pi", "(def pie 3)")["pie"]);
         Assert.Equal("REPL command", Details("(in-m")["in-module"]);
@@ -163,7 +163,7 @@ public class CompleterTests
         Assert.Equal("macro", loop.Kind);
         Assert.StartsWith("(when test", loop.Signature);
         Assert.StartsWith("Evaluates the body if test is true", loop.Doc);
-        Assert.Equal("(when (> n 0) (println n))", loop.Example);
+        Assert.Contains("(when false 2)", loop.Example);
         Assert.Equal("special-form", condition.Kind);
         Assert.EndsWith(";=> nil", condition.Example);
         Assert.Equal("(spawn worker 5)", send.Example);

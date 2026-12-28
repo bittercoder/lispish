@@ -121,6 +121,7 @@ public sealed partial class Evaluator
                         ? string.Join(" ", plain.Parameters.Select(BindingList.SuggestedPattern))
                         : null;
         if (value is MacroValue { Shape: { } shape }) return ("macro", MacroShape.Named(shape, name).Signature);
+        if (value is MacroValue && !TakenInSession(name) && WrittenSignatures.TryGetValue(name, out var told)) return ("macro", told);
         return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
     }
 
