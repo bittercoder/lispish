@@ -62,9 +62,8 @@ public sealed partial class Evaluator
         DefineBuiltin("atom", (args, at) =>
         {
             if (args.Count == 0) throw EvalException.Misused("atom takes a value, then options");
-            var options = Options("atom", new List([.. args.Skip(1)]), 1, "validator", "meta");
             var cell = new AtomCell(args[0]);
-            if (options.TryGetValue("validator", out var validator)) SetValidator("atom", cell.Watching, cell.Value, validator.Value, at);
+            SetValidatorOption("atom", args, cell.Watching, cell.Value, at);
             return cell;
         },
             signature: "value &key validator meta", doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable. A validator is asked before each change.");
@@ -125,12 +124,10 @@ public sealed partial class Evaluator
                         Hint = "swap! calls the function with the atom's value. "
                                + $"To set the atom to {Blame.Shown(args[1])}, use reset!."
                     });
-            var call = new SExprBase[args.Count - 1];
-            for (var i = 2; i < args.Count; i++) call[i - 1] = args[i];
             if (tref is not null)
             {
-                call[0] = CurrentTransaction("swap!", at).Read(tref);
-                var changed = Invoke(args[1], call, at);
+                var seen = CurrentTransaction("swap!", at).Read(tref);
+                var changed = Invoke(args[1], [seen, .. args.Skip(2)], at);
                 ChangeInTransaction("swap!", tref, changed, at);
                 return changed;
             }
@@ -139,7 +136,9 @@ public sealed partial class Evaluator
             while (true)
             {
                 var old = cell!.Value;
-                call = [old, .. args.Skip(2)];
+                var call = new SExprBase[args.Count - 1];
+                call[0] = old;
+                for (var i = 2; i < args.Count; i++) call[i - 1] = args[i];
                 var value = Invoke(args[1], call, at);
                 Validate("swap!", cell.Watching, value, at);
                 if (!cell.CompareAndSet(old, value)) continue;
@@ -191,6 +190,13 @@ public sealed partial class Evaluator
         _ => throw EvalException.Blaming($"{name}: expected an atom, an agent or a tref, got {value.ToSyntax()}",
             new Blame(0, name, "an atom, an agent or a tref", value))
     };
+
+    // The options of atom and tref, which are what follows the value.
+    private void SetValidatorOption(string name, IReadOnlyList<SExprBase> args, Watching watching, SExprBase value, SourcePosition at)
+    {
+        var options = Options(name, new List([.. args.Skip(1)]), 1, "validator", "meta");
+        if (options.TryGetValue("validator", out var validator)) SetValidator(name, watching, value, validator.Value, at);
+    }
 
     private void SetValidator(string name, Watching watching, SExprBase current, SExprBase validator, SourcePosition at)
     {

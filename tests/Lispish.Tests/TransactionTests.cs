@@ -26,7 +26,7 @@ public class TransactionTests
     [InlineData(Accounts + "(dosync (compare-and-set! a 100 1))", "true")]
     [InlineData(Accounts + "(dosync (compare-and-set! a 9 1)) @a", "100")]
     [InlineData(Accounts + "(dosync (dosync (swap! a inc)) (swap! a inc)) @a", "102")]
-    [InlineData(Accounts + "(try (dosync (swap! a inc) (throw (System.Exception. \"no\"))) (catch System.Exception e nil)) @a", "100")]
+    [InlineData(Accounts + "(try (dosync (swap! a inc) (throw (new System.Exception \"no\"))) (catch System.Exception e nil)) @a", "100")]
     [InlineData(Accounts + "(dosync (loop [i 0] (when (< i 3) (swap! a inc) (recur (inc i))))) @a", "103")]
     public void DosyncChangesTrefs(string source, string expected) => Assert.Equal(expected, Eval(source));
 
@@ -47,6 +47,7 @@ public class TransactionTests
     [InlineData("(tref (mutable-dict))")]
     [InlineData("(def r (tref 1)) (dosync (reset! r (mutable-set 1)))")]
     [InlineData("(after-commit (println 1))")]
+    [InlineData("(dosync (group-join :workers))")]
     public void WhatATransactionCannotDoIsAnError(string source) => Assert.Throws<EvalException>(() => Eval(source));
 
     [Fact]
@@ -57,7 +58,7 @@ public class TransactionTests
             (def told (atom 0))
             (def ran (atom 0))
             (def counter (agent 0))
-            (try (dosync (send counter inc) (after-commit (swap! ran inc)) (throw (System.Exception. "no")))
+            (try (dosync (send counter inc) (after-commit (swap! ran inc)) (throw (new System.Exception "no")))
               (catch System.Exception e nil))
             (await-for 1000 counter)
             (list @counter @ran)
@@ -85,6 +86,26 @@ public class TransactionTests
               (when (= (get attempts :n) 1) (commit-elsewhere)))
             (await-for 1000 counter)
             (list (get attempts :n) @counter @ran)
+            """));
+    }
+
+    [Fact]
+    public void AMessageToAGroupIsSentOnCommit()
+    {
+        Assert.Equal("(:aborted :committed)", Eval(
+            """
+            (def seen (atom ()))
+            (def joined (chan 1))
+            (def member (spawn (fn-async []
+                                 (group-join :workers)
+                                 (>! joined true)
+                                 (dotimes [i 2] (receive m (swap! seen (fn [s] (concat s (list m)))))))))
+            (<!! joined)
+            (try (dosync (group-send :workers :lost) (throw (new System.Exception "no"))) (catch System.Exception e nil))
+            (send member :aborted)
+            (dosync (group-send :workers :committed))
+            (await (wait-exit member))
+            @seen
             """));
     }
 

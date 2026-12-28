@@ -145,6 +145,18 @@ public sealed partial class Evaluator
         });
     }
 
+    // A message sent in a transaction is delivered when it commits. It is copied where it is sent.
+    private static void Post(LispishProcess to, SExprBase message)
+    {
+        var copy = MessageCopy.Of(message);
+        if (Transaction.Current is { } transaction) Hold(transaction, to, copy);
+        else to.Mailbox.Post(copy);
+
+        // Apart, so that a send outside a transaction makes no closure.
+        static void Hold(Transaction transaction, LispishProcess to, SExprBase copy) =>
+            transaction.Sends.Add(() => to.Mailbox.Post(copy));
+    }
+
     // (spawn f a b) calls f as (f a b) would.
     private static List? Spawned(List? call) => call is { Count: > 1 } ? new List(call.Skip(1).ToArray()) : null;
 
@@ -188,17 +200,14 @@ public sealed partial class Evaluator
                     ? "whereis gives nil when nothing is registered under a name."
                     : "Give the pid that spawn returned, or the keyword a process is registered as.");
             var target = to is KeywordValue name ? Processes.WhereIs(name.Name) : ((PidValue)to).Target;
-            var copy = MessageCopy.Of(message);
-            if (Transaction.Current is { } transaction) transaction.Sends.Add(() => target?.Mailbox.Post(copy));
-            else target?.Mailbox.Post(copy);
+            if (target is not null) Post(target, message);
             return message;
         },
             signature: "pid message & args", doc: "Puts a message in the mailbox of a process, which may be given by its registered name instead of its pid, and gives the message. With an agent, the message is a function f, and (f value args...) is put in the agent, after the actions sent before, and gives the agent.");
 
         // Names: (register :name pid) lets anything send to :name, until the process ends.
-        DefineBuiltin("register", args =>
+        DefineEffect("register", args =>
         {
-            RefuseInTransaction("register");
             if (args.Count != 2) throw EvalException.Misused("register expects (register :name pid)");
             var name = args[0] as KeywordValue ?? throw NotA(0, "register", "a keyword", args[0], "A name is a keyword, such as :logger.");
             var pid = ThePid("register", args, 1);
@@ -207,11 +216,8 @@ public sealed partial class Evaluator
         },
             signature: "name pid", doc: "Lets anything send to the keyword name, until the process ends.");
 
-        DefineBuiltin("unregister", args =>
-            {
-                RefuseInTransaction("unregister");
-                return Boolean(Processes.Unregister(TheName("unregister", args, "unregister expects (unregister :name)")));
-            },
+        DefineEffect("unregister", args =>
+            Boolean(Processes.Unregister(TheName("unregister", args, "unregister expects (unregister :name)"))),
             signature: "name", doc: "Takes away a registered name, and says whether there was one.");
 
         DefineBuiltin("whereis", args =>
@@ -280,9 +286,8 @@ public sealed partial class Evaluator
         },
             signature: "f & args", doc: "Starts a process that the one that runs it monitors, and gives a list of its pid and the ref of the monitor.");
 
-        DefineBuiltin("link", args =>
+        DefineEffect("link", args =>
         {
-            RefuseInTransaction("link");
             var pid = OnePid("link", args);
             var self = Self("link");
             Processes.Link(self, TargetOf(pid));
@@ -290,9 +295,8 @@ public sealed partial class Evaluator
         },
             signature: "pid", doc: "Links the process that runs it to another. When either ends for any reason but :normal, the other ends too, unless it traps exits.");
 
-        DefineBuiltin("unlink", args =>
+        DefineEffect("unlink", args =>
         {
-            RefuseInTransaction("unlink");
             var pid = OnePid("unlink", args);
             var self = Self("unlink");
             if (pid.Target is { } other) Processes.Unlink(self, other);
@@ -300,18 +304,16 @@ public sealed partial class Evaluator
         },
             signature: "pid", doc: "Undoes a link.");
 
-        DefineBuiltin("monitor", args =>
+        DefineEffect("monitor", args =>
         {
-            RefuseInTransaction("monitor");
             var pid = OnePid("monitor", args);
             var self = Self("monitor");
             return Processes.Monitor(self, TargetOf(pid));
         },
             signature: "pid", doc: "Gives a ref, and when the process ends the one that monitors it gets (:down ref pid reason).");
 
-        DefineBuiltin("demonitor", args =>
+        DefineEffect("demonitor", args =>
         {
-            RefuseInTransaction("demonitor");
             if (args.Count != 1) throw EvalException.Misused("demonitor expects a ref");
             var reference = args[0] as RefValue
                 ?? throw NotA(0, "demonitor", "a ref", args[0], "monitor gives the ref to pass here.");
@@ -321,7 +323,7 @@ public sealed partial class Evaluator
         },
             signature: "ref", doc: "Stops a monitor.");
 
-        DefineBuiltin("trap-exit", args =>
+        DefineEffect("trap-exit", args =>
         {
             var self = Self("trap-exit");
             if (args is not [var flag]) throw EvalException.Misused("trap-exit expects true or false");
@@ -330,9 +332,8 @@ public sealed partial class Evaluator
             signature: "flag", doc: "With true, an exit signal that would have ended the process is a message, (:exit pid reason), instead. Gives what it was before.");
 
         // (exit reason) ends the process that runs it, and (exit pid reason) sends an exit signal to a process.
-        DefineBuiltin("exit", args =>
+        DefineEffect("exit", args =>
         {
-            RefuseInTransaction("exit");
             switch (args)
             {
                 case [var reason]:
@@ -352,7 +353,7 @@ public sealed partial class Evaluator
 
         // Groups: (group-join :name [pid]) makes a process one of the members of a group, which it is until it leaves or
         // ends, (group-send :name message) sends to every member and says how many, and (group-members :name) lists them.
-        DefineBuiltin("group-join", args =>
+        DefineEffect("group-join", args =>
         {
             if (args.Count is < 1 or > 2) throw EvalException.Misused("group-join expects (group-join :group [pid])");
             var group = args[0] as KeywordValue
@@ -363,7 +364,7 @@ public sealed partial class Evaluator
         },
             signature: "group [pid]", doc: "Makes a process, by default the one that runs it, a member of a group named by a keyword, until it leaves or ends.");
 
-        DefineBuiltin("group-leave", args =>
+        DefineEffect("group-leave", args =>
         {
             if (args.Count is < 1 or > 2) throw EvalException.Misused("group-leave expects (group-leave :group [pid])");
             var group = args[0] as KeywordValue
@@ -392,7 +393,7 @@ public sealed partial class Evaluator
                 ?? throw NotA(0, "group-send", "a keyword", args[0], "A group is named by a keyword, such as :workers.");
             var message = args[1];
             var members = Processes.Members(group.Name);
-            foreach (var member in members) member.Mailbox.Post(MessageCopy.Of(message));
+            foreach (var member in members) Post(member, message);
             return new IntValue(members.Length);
         },
             signature: "group message", doc: "Sends a message to every member of a group, and gives how many there were.");

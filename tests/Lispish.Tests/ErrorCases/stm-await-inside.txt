@@ -1,4 +1,4 @@
-error: Cannot await here
+error: Waiting in a transaction
   ┌─ stm-await-inside.lsp:2:3
   │
 2 │   (await (System.Threading.Tasks.Task:FromResult 1)))

@@ -10,10 +10,9 @@ public sealed partial class Evaluator
         DefineBuiltin("tref", (args, at) =>
         {
             if (args.Count == 0) throw EvalException.Misused("tref takes a value, then options");
-            var options = Options("tref", new List([.. args.Skip(1)]), 1, "validator", "meta");
             RequireTransactional("tref", args[0], at);
             var cell = new TRefCell(args[0]);
-            if (options.TryGetValue("validator", out var validator)) SetValidator("tref", cell.Watching, cell.Value, validator.Value, at);
+            SetValidatorOption("tref", args, cell.Watching, cell.Value, at);
             return cell;
         },
             signature: "value &key validator meta", doc: "Makes a tref, a value that dosync changes, so that several can be changed together or not at all. The value should be immutable. A validator is asked before each commit.");
@@ -38,7 +37,8 @@ public sealed partial class Evaluator
         var (result, transaction, changes) = Transaction.Run(body,
             attempt =>
             {
-                foreach (var (cell, value) in attempt.Writes.ToArray())
+                // Copied, as a validator may write a tref.
+                foreach (var (cell, value) in attempt.Writes.Where(write => write.Key.Watching.Validator is not null).ToArray())
                     Validate("dosync", cell.Watching, value, at);
             },
             TransactionAttempts,
@@ -71,6 +71,14 @@ public sealed partial class Evaluator
                 "a retry could not undo a change to this",
                 "Use an immutable map or set, as in {:ann 1} or #{:ann}.");
     }
+
+    // A built-in with an effect that a transaction run again would repeat, and that is not held until the commit.
+    private void DefineEffect(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body, string signature, string doc) =>
+        DefineBuiltin(name, (args, at) =>
+        {
+            RefuseInTransaction(name, at);
+            return body(args);
+        }, signature, doc);
 
     // For what a transaction that is run again would do again.
     internal static void RefuseInTransaction(string name, SourcePosition at = default)

@@ -69,7 +69,6 @@ public sealed class Environment(Environment? parent = null)
         public string? ModuleName;
         public string? PackageFile;
         public ClassScope? Class;
-        public bool EndsRecur;
         public (MacroValue Macro, List Call)? Expanding;
 
         // What the outermost scope keeps for all those inside it: the names that have been given to types in any scope,
@@ -93,11 +92,7 @@ public sealed class Environment(Environment? parent = null)
     internal bool IsTop => Parent is null || IsProgramTop;
 
     /// <summary>Set for a scope that recur cannot go out of, to the function or loop around it.</summary>
-    internal bool EndsRecur
-    {
-        get => _rare?.EndsRecur ?? false;
-        set => Extras.EndsRecur = value;
-    }
+    internal bool EndsRecur { get; set; }
 
     /// <summary>Imports a .NET namespace in this scope.</summary>
     public void Import(string space)

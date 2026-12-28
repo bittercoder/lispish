@@ -310,25 +310,39 @@ public sealed partial class Evaluator
     private static EvalException CannotAwaitThere(List form, SpecialForm descriptor, SourcePosition refused)
     {
         var name = ((Symbol)form.First).Name;
-        // A transaction holds nothing while it runs, but it cannot be picked up again after a wait.
-        var transaction = name == "dosync";
-        return new EvalException(transaction ? "dosync: a transaction cannot wait" : $"await is not supported inside {name} yet", form.Position)
+        // A transaction cannot be picked up again after a wait, which is not something still to be done.
+        if (name == "dosync") return AwaitInTransaction(form, refused);
+        return new EvalException($"await is not supported inside {name} yet", form.Position)
         {
             // One that a macro made is not underlined, as it is not written here.
             Explain = at => new Diagnostic("Cannot await here")
             {
-                Primary = new Label(refused.IsKnown && refused != at && IsWrittenIn(form, refused) ? refused : default,
-                    transaction ? "a transaction cannot wait for this" : $"{name} cannot wait for this"),
+                Primary = new Label(Underlined(form, refused, at),
+                    $"{name} cannot wait for this"),
                 // What a native form runs itself it may run many times, or not at all.
-                Hint = transaction
-                    ? "Await it before the dosync, and use the name of the result: (let [result (await ...)] (dosync ...))."
-                    : descriptor.Native is not null
+                Hint = descriptor.Native is not null
                     ? $"{name} decides when this runs, and how often, so it cannot wait here. If the result is the same "
                       + $"each time, await it before the {name} and use its name. If not, write the loop or the choice "
                       + "as a defn-async function of your own."
                     : $"Await it before the {name}, and use the name of the result: (let [result (await ...)] ...)."
             }
         };
+    }
+
+    private static EvalException AwaitInTransaction(List form, SourcePosition refused) =>
+        new("dosync: a transaction cannot wait", form.Position)
+        {
+            Explain = at => new Diagnostic("Waiting in a transaction")
+            {
+                Primary = new Label(Underlined(form, refused, at), "a transaction cannot wait for this"),
+                Hint = "Await it before the dosync, and use the name of the result: (let [result (await ...)] (dosync ...))."
+            }
+        };
+
+    // Where to underline in a form: the part at fault, if it is written there.
+    private static SourcePosition Underlined(List form, SourcePosition refused, SourcePosition at)
+    {
+        return refused.IsKnown && refused != at && IsWrittenIn(form, refused) ? refused : default;
 
         static bool IsWrittenIn(List code, SourcePosition at)
         {

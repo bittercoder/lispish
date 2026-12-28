@@ -157,9 +157,16 @@ public sealed partial class Evaluator
         if (agent.Error is { } error) throw HasFailed(name, error, at);
 
         var action = new AgentAction(args[1], [.. args.Skip(2)], at, null);
-        if (Transaction.Current is { } transaction) transaction.Sends.Add(() => Deliver(agent, action));
+        if (Transaction.Current is { } transaction) Hold(transaction);
         else Deliver(agent, action);
         return agent;
+
+        // Its own scope, so that a send outside a transaction makes no closure.
+        void Hold(Transaction into)
+        {
+            var (to, sent) = (agent, action);
+            into.Sends.Add(() => Deliver(to, sent));
+        }
     }
 
     // What an action sends is held until the action has changed its own agent.

@@ -1,9 +1,9 @@
-error: Not allowed in a transaction
+error: Waiting in a transaction
   ┌─ stm-channel-inside.lsp:2:9
   │
 2 │ (dosync (>!! results 1))
-  │         ^^^^^^^^^^^^^^^ a retry would do this again
+  │         ^^^^^^^^^^^^^^^ this would wait inside dosync
 
->!!: not allowed inside dosync, which may run its body more than once
+>!!: a transaction cannot wait
 
-Do it after the dosync, or inside (after-commit ...).
+Wait before the dosync or after it, and keep the body to reading and changing trefs.

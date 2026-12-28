@@ -48,10 +48,7 @@ internal sealed class Transaction
                 beforeCommit(transaction);
                 if (transaction.TryCommit(out var changes)) return (result, transaction, changes);
             }
-            catch (TransactionConflict)
-            {
-            }
-            // Code that took the conflict may have thrown something else because of it.
+            // The conflict, or whatever code that caught it threw because of it.
             catch (Exception) when (transaction._conflicted)
             {
             }
@@ -107,7 +104,8 @@ internal sealed class Transaction
         // What it read was all as of when it began, so it can be said to have run then.
         if (_writes.Count == 0) return true;
 
-        var targets = _writes.Keys.OrderBy(cell => cell.Id).ToArray();
+        var targets = _writes.Keys.ToArray();
+        Array.Sort(targets, static (a, b) => a.Id.CompareTo(b.Id));
         var locked = 0;
         try
         {

@@ -17,21 +17,16 @@ public sealed record TRefCell : AtomBase
     // The value and the commit that wrote it, replaced together.
     internal sealed record Versioned(SExprBase Value, long Version);
 
-    private Versioned _state = null!;
-    private Transaction? _committing;
+    private volatile Versioned _state = null!;
 
     internal Versioned State
     {
-        get => Volatile.Read(ref _state);
-        set => Volatile.Write(ref _state, value);
+        get => _state;
+        set => _state = value;
     }
 
     /// <summary>The transaction that is writing to it now, which readers wait for.</summary>
-    internal Transaction? Committing
-    {
-        get => Volatile.Read(ref _committing);
-        set => Volatile.Write(ref _committing, value);
-    }
+    internal volatile Transaction? Committing;
 
     /// <summary>Held while it is committed to. Commits take these in order of <see cref="Id"/>, so cannot deadlock.</summary>
     internal Lock Gate { get; } = new();
