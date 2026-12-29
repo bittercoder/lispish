@@ -212,6 +212,11 @@ public class SignatureHelperTests
     [InlineData("(defn greet [name] \"Hi.\" (str |", "body...")]
     [InlineData("(defn greet [name] \"Hi|\")", "body...")]
     [InlineData("(defn greet \"Hi.\" [name] \"a|\" (str name))", "body...")]
+    [InlineData("(fn [x] \"a|\")", "body...")]
+    [InlineData("(lambda [x] \"a|\")", "body...")]
+    [InlineData("(defmacro m [x] \"a|\")", "body...")]
+    [InlineData("(fn [x] \"Says.|\" x)", "[doc]")]
+    [InlineData("(defn greet \"Says.|\"", "[doc]")]
     [InlineData("(fn [x] (inc |", "body...")]
     [InlineData("(defmacro m [x] (list |", "body...")]
     [InlineData("($ [x 1] \"a|\")", "template")]
@@ -221,7 +226,7 @@ public class SignatureHelperTests
     {
         var cursor = marked.IndexOf('|');
         var calls = new SignatureHelper(new Evaluator()).Enclosing(marked.Remove(cursor, 1), cursor);
-        var call = calls.First(c => c.Name is "defn" or "fn" or "defmacro" or "$" or "raise-error");
+        var call = calls.First(c => c.Name is "defn" or "fn" or "lambda" or "defmacro" or "$" or "raise-error");
         var (start, end) = call.Parameters[call.Active];
         Assert.Equal(part, call.Label[start..end]);
     }

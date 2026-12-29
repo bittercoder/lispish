@@ -147,7 +147,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
-            while (at < parameters.Count - 1 && !CanBe(item, parameters[at])) at++;
+            while (at < parameters.Count - 1 && !CanBe(i, parameters[at])) at++;
             if (item.End >= cursor) return at;
             at++;
         }
@@ -169,11 +169,12 @@ public sealed class SignatureHelper(Evaluator evaluator)
             return -1;
         }
 
-        bool CanBe(Node item, string parameter) => parameter switch
+        bool CanBe(int i, string parameter) => parameter switch
         {
-            "[doc]" => item.Kind == NodeKind.String,
+            // After the parameters, a string that nothing follows is the body and not its doc.
+            "[doc]" => items[i].Kind == NodeKind.String && (i + 1 < items.Count || i == 0 || !items[i - 1].IsSequence),
             _ when parameter.StartsWith("[:", StringComparison.Ordinal) => false,
-            _ when parameter.StartsWith("[(:", StringComparison.Ordinal) => item.Head?.Start is { } head && text[head] == ':',
+            _ when parameter.StartsWith("[(:", StringComparison.Ordinal) => items[i].Head?.Start is { } head && text[head] == ':',
             _ => true
         };
     }
