@@ -88,6 +88,7 @@ public class FormatterTests
     [InlineData("src/Lispish.Web/web.lsp")]
     [InlineData("examples/todo-api/todo.lsp")]
     [InlineData("examples/unions/unions.lsp")]
+    [InlineData("examples/coffee-shop/shop.lsp")]
     public void LeavesTheRepositorysCodeAsItIs(string path)
     {
         var source = File.ReadAllText(Path.Combine(Root, path));
