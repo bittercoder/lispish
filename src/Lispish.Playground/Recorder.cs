@@ -17,7 +17,34 @@ public enum StepKind
 }
 
 /// <summary>A variable, watch or result as written. <see cref="Failed"/> means the value is why there is none.</summary>
-public sealed record RecordedValue(string Name, string Value, bool Failed = false);
+public sealed record RecordedValue(string Name, string Value, bool Failed = false)
+{
+    /// <summary>
+    /// The value taken apart, as a place in <see cref="Recording.Trees"/>, or null if it failed or the recording had no
+    /// room for it.
+    /// </summary>
+    public int? Tree { get; init; }
+}
+
+/// <summary>A value taken apart, so that what is in it can be looked at.</summary>
+/// <param name="Kind">
+/// One of atom, string, opaque (a value that is not opened), list, vector, map, set, record and object.
+/// </param>
+/// <param name="Text">The value as written, cut short if it is long.</param>
+/// <param name="Parts">What is in it, or null for a value that has no inside. A long collection has only its first.</param>
+/// <param name="Count">How many things are in it, or -1 if that is not known, as for a lazy sequence.</param>
+/// <param name="Name">The type of a record or an object.</param>
+public sealed record RecordedTree(string Kind, string? Text, IReadOnlyList<RecordedPart>? Parts, int Count, string? Name);
+
+/// <summary>Something in a value.</summary>
+/// <param name="Key">The key, field or position that it is at.</param>
+/// <param name="Tree">Its place in <see cref="Recording.Trees"/>.</param>
+/// <param name="Before">
+/// With <paramref name="After"/>, what to write around an expression for the whole value to get this part, or null if
+/// it cannot be got at.
+/// </param>
+/// <param name="After">What to write after that expression.</param>
+public sealed record RecordedPart(string Key, int Tree, string? Before, string? After);
 
 /// <summary>A node of a flow: its id, the function that describes it and the nodes it reads.</summary>
 public sealed record RecordedNode(string Id, string Kind, IReadOnlyList<string> Inputs);
@@ -52,4 +79,8 @@ public sealed record RecordedStep(
 /// <param name="Failed">Whether an error stopped the program.</param>
 public sealed record Recording(
     IReadOnlyList<RecordedStep> Steps, IReadOnlyList<PlaygroundOutput> Output, IReadOnlyList<RecordedNode> Flow,
-    bool Truncated, bool Failed);
+    bool Truncated, bool Failed)
+{
+    /// <summary>The values of the variables and watches taken apart. One that stays the same is here once.</summary>
+    public IReadOnlyList<RecordedTree> Trees { get; init; } = [];
+}
