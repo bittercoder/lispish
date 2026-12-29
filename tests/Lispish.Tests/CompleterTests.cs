@@ -546,4 +546,16 @@ public class CompleterTests
         }
         finally { File.Delete(path); }
     }
+
+    [Theory]
+    [InlineData("(defn f\n  \"Says.\"\n  [x] x)")]
+    [InlineData("(defn f [x]\n  \"Says.\"\n  x)")]
+    [InlineData("(defmacro f [x]\n  \"Says.\"\n  x)")]
+    [InlineData("(define (f x)\n  \"Says.\"\n  x)")]
+    public void HelpForADefinitionInTheTextGivesItsDocstring(string definition) =>
+        Assert.Equal("Says.", new Completer(new Evaluator()).Help("f", definition + "\n(f ", definition.Length + 4)!.Doc);
+
+    [Fact]
+    public void AStringThatIsTheWholeBodyIsNotADocstring() =>
+        Assert.Null(new Completer(new Evaluator()).Help("f", "(defn f [x] \"x\")\n(f ", 20)!.Doc);
 }

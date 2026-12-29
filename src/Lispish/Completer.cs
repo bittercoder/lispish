@@ -340,9 +340,25 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         if (text is not null && cursor is { } at && LocalHelp(name, text, Math.Clamp(at, 0, text.Length)) is { } local) return local;
         if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined))
-            return new(defined.Detail, defined.Kind, null, null);
+            return new(defined.Detail, defined.Kind, DocInText(name, text), null);
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name));
+    }
+
+    private string? DocInText(string name, string text)
+    {
+        var seen = FormsInText.Of(text, Forms, Read(text));
+        var definition = Read(text).Top.LastOrDefault(form =>
+            Defining.In(text, form, seen).Any(d => text[d.Name.Start..d.Name.End] == name));
+        if (definition is null
+            || SourceReading.ReadSlice(new SourceText(null, text), definition.Start, definition.End) is not [List { Count: > 3 } form]
+            || form.First is not Symbol head)
+            return null;
+
+        var word = Evaluator.Unprefixed(head.Name);
+        if (DefinitionHeads.IsDefn(word)) return DefnLayout.Doc(form);
+        var at = word == "defmacro" ? 3 : DefinitionHeads.IsDefine(word) && form[1] is List ? 2 : 0;
+        return at > 0 && form.Count > at + 1 && form[at] is StringValue doc ? doc.Value : null;
     }
 
     private NameHelp? LocalHelp(string name, string text, int cursor)
