@@ -18,29 +18,52 @@ internal static class Inspect
         _ => value.GetType().Name.Replace("Value", "").ToLowerInvariant(),
     };
 
-    /// <summary>The parts of a value that can be opened, or null for one that has none.</summary>
-    public static IReadOnlyList<(string Name, SExprBase Value)>? Children(SExprBase value)
+    // More than this of a sequence or a .NET collection is not listed. A sequence can go round for ever.
+    private const int MostListed = 10_000;
+
+    /// <summary>
+    /// Makes the list of the parts of a value that can be opened, or is null for one that has none. A collection is only
+    /// read when the list is made.
+    /// </summary>
+    public static Func<IReadOnlyList<(string Name, SExprBase Value)>>? Children(SExprBase value)
     {
-        switch (value)
+        var most = value is ConsSequence or LazySeq or DotNetObject ? MostListed : int.MaxValue;
+        try
         {
-            case List { IsEmpty: false } list:
-                return [..list.Select((item, i) => ($"[{i}]", item))];
-            case VectorValue { Items.Length: > 0 } vector:
-                return [..vector.Items.Select((item, i) => ($"[{i}]", item))];
-            case MapValue { Items.Count: > 0 } map:
-                return [..map.Items.Select(pair => (Blame.Shown(pair.Key), pair.Value))];
-            case SetValue { Items.Count: > 0 } set:
-                return [..set.Items.Select((item, i) => ($"[{i}]", item))];
-            case DotNetObject { Value: var o } when o is not string and not null && !o.GetType().IsPrimitive:
-                return Members(o);
-            default:
-                return null;
+            if (ValueContents.Of(value, most) is { } contents)
+                return contents.Count == 0 || contents.Count < 0 && !contents.Items.Any()
+                    ? null
+                    : () => Parts(contents, most);
         }
+        catch (InvalidOperationException) // changed by another thread while it was read
+        {
+        }
+
+        if (value is not DotNetObject { Value: var o } || o is string || o.GetType().IsPrimitive) return null;
+
+        var members = Members(o);
+        return () => members;
+    }
+
+    private static List<(string, SExprBase)> Parts(Contents contents, int most)
+    {
+        List<(string, SExprBase)> parts = [];
+        try
+        {
+            foreach (var (key, value) in contents.Items.Take(most))
+                parts.Add((key is null ? $"[{parts.Count}]" : Blame.Shown(key), value));
+        }
+        catch (InvalidOperationException) // changed by another thread while it was read
+        {
+        }
+
+        if (parts.Count == most && contents.Count != most) parts.Add(("...", new StringValue("<more not shown>")));
+        return parts;
     }
 
     // The public fields and properties of a .NET object, as the code that is stopped could read them. One that
     // throws is shown as the error, so that a getter with side effects or a fault does not stop the debugger.
-    private static IReadOnlyList<(string Name, SExprBase Value)> Members(object o)
+    public static IReadOnlyList<(string Name, SExprBase Value)> Members(object o)
     {
         var members = new List<(string, SExprBase)>();
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;

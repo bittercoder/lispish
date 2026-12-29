@@ -85,6 +85,62 @@ public class RecordTreeTests
         Assert.Null(Assert.Single(Variable(recording, "x").Parts!).Before);
     }
 
+    private const string Words = "(def d (new System.Collections.Generic.Dictionary<System.String,System.Int32>))\n(.Add d \"b\" 2)\n(.Add d \"a\" 1)\n";
+    private const string Generic = "System.Collections.Generic.";
+    private const string Immutable = "System.Collections.Immutable.Immutable";
+
+    [Theory]
+    [InlineData($"(def x (new {Generic}Queue<System.Int32> [3 1 2]))", "list(3, 1, 2)")]
+    [InlineData($"(def x (new {Generic}Stack<System.Int32> [3 1 2]))", "list(2, 1, 3)")]
+    [InlineData($"(def x (new {Generic}LinkedList<System.Int32> [3 1 2]))", "list(3, 1, 2)")]
+    [InlineData("(def x (new System.Collections.Concurrent.ConcurrentQueue<System.Int32> [3 1 2]))", "list(3, 1, 2)")]
+    [InlineData("(def x (new System.Collections.Concurrent.ConcurrentStack<System.Int32> [3 1 2]))", "list(2, 1, 3)")]
+    [InlineData($"(def x ({Immutable}Queue.CreateRange [3 1 2]))", "list(3, 1, 2)")]
+    [InlineData($"(def x ({Immutable}Stack.CreateRange [3 1 2]))", "list(2, 1, 3)")]
+    [InlineData($"(def x ({Immutable}List.CreateRange [3 1 2]))", "vector(3, 1, 2)")]
+    [InlineData($"(def x (new {Generic}SortedSet<System.Int32> [10 9 2]))", "set(2, 9, 10)")]
+    [InlineData($"(def x ({Immutable}SortedSet.CreateRange [10 9 2]))", "set(2, 9, 10)")]
+    [InlineData($"(def x ({Immutable}HashSet.CreateRange [2 1]))", "set(1, 2)")]
+    [InlineData("(def x (System.Collections.Frozen.FrozenSet.ToFrozenSet (new System.Collections.Generic.List<System.Int32> [2 1]) nil))", "set(1, 2)")]
+    [InlineData($"{Words}(def x (new System.Collections.ObjectModel.ReadOnlyDictionary<System.String,System.Int32> d))", "map(\"a\" 1, \"b\" 2)")]
+    [InlineData($"{Words}(def x (new {Generic}SortedDictionary<System.String,System.Int32> d))", "map(\"a\" 1, \"b\" 2)")]
+    [InlineData($"{Words}(def x ({Immutable}Dictionary.ToImmutableDictionary d))", "map(\"a\" 1, \"b\" 2)")]
+    [InlineData($"{Words}(def x ({Immutable}SortedDictionary.ToImmutableSortedDictionary d))", "map(\"a\" 1, \"b\" 2)")]
+    [InlineData($"{Words}(def x (System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary d nil))", "map(\"a\" 1, \"b\" 2)")]
+    public async Task ADotNetCollectionIsTakenApart_AndItsPartsCanBeWatched(string source, string expected)
+    {
+        var first = await Record(source);
+        var tree = Variable(first, "x");
+        Assert.Equal(expected, Written(first, tree));
+
+        var parts = tree.Parts!.Where(p => p.Before is not null).ToList();
+        var again = await Record(source, [.. parts.Select(p => p.Before + "x" + p.After)]);
+
+        Assert.All(again.Steps[^1].Watches, watch => Assert.False(watch.Failed, $"{watch.Name}: {watch.Value}"));
+        Assert.Equal(parts.Select(p => first.Trees[p.Tree].Text), again.Steps[^1].Watches.Select(w => w.Value));
+    }
+
+    [Theory]
+    [InlineData($"(def x (new {Generic}HashSet<System.Int32> [1]))")]
+    [InlineData($"(def x ({Immutable}HashSet.CreateRange [1]))")]
+    public async Task AnItemOfAnUnsortedDotNetSetCannotBeWatched(string source)
+    {
+        var recording = await Record(source);
+
+        Assert.Null(Assert.Single(Variable(recording, "x").Parts!).Before);
+    }
+
+    [Theory]
+    [InlineData("(defclass Loud\n  (:implements System.Collections.IEnumerable\n    (GetEnumerator [this] (println \"read\") (.GetEnumerator (list 1)))))\n(def x (new Loud))")]
+    [InlineData("(def x (System.Linq.Enumerable.Select (new System.Collections.Generic.List<System.Int32> [1]) (fn [n] (println \"read\") n)))")]
+    public async Task ACollectionThatRunsCodeToBeReadIsNotOpened(string source)
+    {
+        var recording = await Record(source);
+
+        Assert.Null(Variable(recording, "x").Parts);
+        Assert.DoesNotContain(recording.Output, o => o.Text.Contains("read"));
+    }
+
     [Fact]
     public async Task ADotNetValueShowsItsMembers()
     {
