@@ -314,7 +314,8 @@
     margin-bottom: 8px;
 }
 
-.lispish-kind-badge {
+.lispish-kind-badge,
+.lispish-retired-badge {
     --kind: var(--lispish-muted);
     padding: 1px 8px;
     border: 1px solid color-mix(in srgb, var(--kind) 55%, transparent);
@@ -331,6 +332,22 @@
 .lispish-kind-badge-macro { --kind: var(--iris, #7c6cf0); }
 .lispish-kind-badge-special-form { --kind: var(--coral, #e8705a); }
 .lispish-kind-badge-value, .lispish-kind-badge-local { --kind: var(--amber, #d99a1b); }
+
+/* At the far end of the card's head, where it is seen whatever the kind is. */
+.lispish-retired-badge {
+    margin-left: auto;
+    border-style: dashed;
+}
+
+.lispish-retired-badge-obsolete { --kind: var(--lispish-error); }
+.lispish-retired-badge-deprecated { --kind: var(--amber, #d99a1b); }
+
+.lispish-doc-card .lispish-doc-card-advice {
+    padding: 6px 10px;
+    border-left: 3px solid var(--kind);
+    border-radius: 0 6px 6px 0;
+    background: color-mix(in srgb, var(--kind) 12%, transparent);
+}
 
 .lispish-kind-badge-note,
 .lispish-doc-card-legend {

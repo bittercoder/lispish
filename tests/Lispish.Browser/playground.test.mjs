@@ -160,6 +160,16 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('the doc card marks an old form as obsolete and says what to write instead', async () => {
+        const input = await startRepl();
+        await input.pressSequentially('(define', { delay: 100 });
+        const docCard = page.locator('.lispish-doc-card:visible');
+
+        await shows(docCard.locator('.lispish-retired-badge'), 'obsolete');
+        await shows(docCard.locator('.lispish-doc-card-advice'), 'defn');
+        assert.deepEqual(errors, []);
+    });
+
     test('runs a program and shows what it printed and gave', async () => {
         await button('▶ Run').click();
         await shows(output(), 'Hello, Grace!');
