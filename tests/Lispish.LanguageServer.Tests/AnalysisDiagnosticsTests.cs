@@ -223,7 +223,8 @@ public class AnalysisDiagnosticsTests
         Assert.NotNull(root);
         var files = Directory.GetFiles(Path.Combine(root!, "src/Lispish/lib/core"), "*.lsp")
             .Select(f => Path.GetRelativePath(root!, f).Replace('\\', '/'))
-            .Concat(new[] { "src/Lispish.Web/web.lsp", "examples/todo-api/todo.lsp", "examples/unions/unions.lsp" }).ToArray();
+            .Concat(new[] { "src/Lispish.Web/web.lsp", "examples/todo-api/todo.lsp", "examples/unions/unions.lsp",
+                "examples/coffee-shop/shop.lsp" }).ToArray();
         foreach (var file in files)
         {
             using var client = new TestClient();
