@@ -119,7 +119,7 @@ public sealed partial class Evaluator
                     "swap! needs a function to apply", "Give the function that makes the new value, as in (swap! total inc).");
             var tref = args[0] as TRefCell;
             var cell = tref is null ? Cell("swap!", args[0], 0) : null;
-            RequireCallable("swap!", args[1]);
+            RequireCallable("swap!", args[1], tref is null ? "atom" : "tref");
             if (tref is not null)
             {
                 var seen = CurrentTransaction("swap!", at).Read(tref);
@@ -154,7 +154,7 @@ public sealed partial class Evaluator
                     {
                         Hint = args[0] is AtomCell ? "Change an atom with swap!, outside dosync." : null
                     });
-            RequireCallable("commute!", args[1]);
+            RequireCallable("commute!", args[1], "tref");
             var function = args[1];
             var rest = args.Skip(2).ToArray();
             CurrentTransaction("commute!", at).Commute(tref, value =>
@@ -194,14 +194,13 @@ public sealed partial class Evaluator
             signature: "ref", doc: "The validator of an atom, agent or tref, or nil.");
     }
 
-    private static void RequireCallable(string name, SExprBase function)
+    private static void RequireCallable(string name, SExprBase function, string kind)
     {
         if (IsCallable(function)) return;
-        var setter = name == "swap!" ? "To set the atom to" : "To set the tref to";
         throw EvalException.Blaming($"{name}: expected a function, got {function.ToSyntax()}",
             new Blame(1, name, "Function", function)
             {
-                Hint = $"{name} calls the function with the value it holds. {setter} {Blame.Shown(function)}, use reset!."
+                Hint = $"{name} calls the function with the value it holds. To set the {kind} to {Blame.Shown(function)}, use reset!."
             });
     }
 

@@ -40,7 +40,7 @@ public sealed partial class Evaluator
         DefineBuiltin("%attempt-dosync", (args, at) =>
         {
             var body = args[0];
-            var deadlines = (args[1] as DotNetObject)?.Value as Dictionary<int, long>;
+            var deadlines = (args[1] as DotNetObject)?.Value as Dictionary<Transaction.TimeLimit, long>;
             var (result, retried) = Attempt(() => Invoke(body, [], at), at, deadlines);
             // [nil result nil], or [the-wait nil deadlines] for a retry.
             SExprBase wait = retried is null ? NilValue.Instance : new DotNetObject(Bound(default, retried.Changed));
@@ -63,7 +63,7 @@ public sealed partial class Evaluator
                 "Put it inside dosync, as in (dosync (or-else (take-one a) (after 1000 :none))).");
             var (wait, late) = (args[0], args[1]);
             var milliseconds = TimeLimit(wait, at);
-            var limit = transaction.NextTimed();
+            var limit = transaction.NextLimit(at);
             for (var i = 2; i < args.Count; i++)
                 if (transaction.TryBranch(() => Invoke(args[i], [], at), out var taken))
                     return taken;
@@ -86,7 +86,7 @@ public sealed partial class Evaluator
     {
         if (Transaction.Current is not null) return body();
 
-        Dictionary<int, long>? deadlines = null;
+        Dictionary<Transaction.TimeLimit, long>? deadlines = null;
         while (true)
         {
             var (result, retried) = Attempt(body, at, deadlines);
@@ -99,12 +99,12 @@ public sealed partial class Evaluator
     // Commits the body's transaction and does what was waiting for that. If it called retry, there is no result, and the
     // transaction says when it is worth running again.
     private (SExprBase Result, Transaction? Retried) Attempt(
-        Func<SExprBase> body, SourcePosition at, Dictionary<int, long>? deadlines)
+        Func<SExprBase> body, SourcePosition at, Dictionary<Transaction.TimeLimit, long>? deadlines)
     {
         var outcome = Transaction.Run(body,
             (cell, value) => Validate("dosync", cell.Watching, value, at),
             TransactionAttempts,
-            () => Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing what it read", at,
+            () => Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing the trefs it uses", at,
                 "The transaction could not commit", "every attempt at this was overtaken",
                 "Make the body shorter, or look for code in it that waits for another transaction on the same trefs."),
             retriedAt => Wrong("retry: nothing was read, so no change could wake it", retriedAt,

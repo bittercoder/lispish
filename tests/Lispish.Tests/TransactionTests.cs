@@ -618,4 +618,79 @@ public class TransactionTests
             result
             """));
     }
+
+    // The body takes another path when it runs again, and each limit must still be its own.
+    [Fact]
+    public void ATimeLimitIsNotTakenByAnotherAfterARerun()
+    {
+        Assert.Equal(":slow-not-yet", EvalInTime(
+            """
+            (def a (tref 0))
+            (def fast (tref true))
+            (def later (dosync-async
+              (if @fast
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 20000 :fast-gave-up))
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 60000 :slow-gave-up)))))
+            (def quick (dosync-async
+              (if @fast
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 30 :quick-gave-up))
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 60000 :slow-not-yet-up)))))
+            (System.Threading.Thread:Sleep 5)
+            (dosync (reset! fast false))
+            (System.Threading.Thread:Sleep 100)
+            (dosync (reset! a 1))
+            (if (= (await quick) :got) :slow-not-yet (await quick))
+            """));
+    }
+
+    [Theory]
+    [InlineData("(swap! a inc) (commute! b inc)")]
+    [InlineData("(commute! b inc) (swap! a inc)")]
+    [InlineData("(commute! a inc) (commute! b inc)")]
+    public void AValidatorSeesWhatTheTransactionCommutes(string body)
+    {
+        Assert.Equal("(4 5)", Eval(
+            $$"""
+            (def b (tref 5))
+            (def a (tref 4 :validator (fn [n] (<= (+ n @b) 10))))
+            (try (dosync {{body}}) (catch System.Exception e nil))
+            (list @a @b)
+            """));
+    }
+
+    [Fact]
+    public void ACommuteThatThrowsWhenReadIsNotLost()
+    {
+        Assert.Equal("(\"failed\" 1)", Eval(
+            """
+            (def a (tref 1))
+            (def result
+              (try
+                (dosync
+                  (commute! a + 5)
+                  (commute! a (fn [n] (throw (new System.Exception "no"))))
+                  (try @a (catch System.Exception e nil)))
+                "committed"
+                (catch System.Exception e "failed")))
+            (list result @a)
+            """));
+    }
+
+    [Fact]
+    public void ACommuteThatIsAlwaysOvertakenGivesUp()
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(
+            """
+            (def a (tref 0))
+            (def calls (mutable-dict (:n 0)))
+            (defn overtake []
+              (let [other (new System.Threading.Thread (fn [] (dosync (swap! a inc))))]
+                (.Start other)
+                (.Join other)))
+            (dosync (commute! a (fn [n] (put! calls :n (inc (get calls :n))) (overtake) (inc n))))
+            """));
+        Assert.Contains("gave up", error.Message);
+        Assert.Equal("10000", evaluator.EvalAll("(get calls :n)").ToSyntax());
+    }
 }

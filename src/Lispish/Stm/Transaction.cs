@@ -20,28 +20,37 @@ internal sealed class Transaction
     private readonly HashSet<TRefCell> _reads = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<TRefCell, SExprBase> _writes = new(ReferenceEqualityComparer.Instance);
     private Dictionary<TRefCell, List<Func<SExprBase, SExprBase>>>? _commutes;
+    private Dictionary<TRefCell, SExprBase>? _staged;
     private bool _conflicted;
     private SourcePosition? _retry;
     private List<Action>? _undo;
 
     public static Transaction? Current => _current;
 
-    private int _timed;
+    private Dictionary<SourcePosition, int>? _timed;
     private long? _wakeAt;
 
     /// <summary>
-    /// When each time limit of the transaction runs out, in <see cref="Environment.TickCount64"/>, by the order the
-    /// body reaches them. Kept from one attempt to the next, so that running again doesn't start a limit over.
+    /// When each time limit of the transaction runs out, in <see cref="Environment.TickCount64"/>. Kept from one attempt
+    /// to the next, so that running again doesn't start a limit over.
     /// </summary>
-    public Dictionary<int, long>? Deadlines { get; private set; }
+    public Dictionary<TimeLimit, long>? Deadlines { get; private set; }
 
-    /// <summary>The number of the next time limit that this attempt reaches.</summary>
-    public int NextTimed() => _timed++;
+    // Where it is written and how often that has been reached, as another attempt may take other paths to it.
+    internal readonly record struct TimeLimit(SourcePosition At, int Time);
+
+    public TimeLimit NextLimit(SourcePosition at)
+    {
+        _timed ??= [];
+        var time = _timed.GetValueOrDefault(at);
+        _timed[at] = time + 1;
+        return new(at, time);
+    }
 
     /// <summary>
     /// True if the time limit has run out, starting it if it is new. If it hasn't, a retry wakes when it does.
     /// </summary>
-    public bool Expired(int limit, long milliseconds)
+    public bool Expired(TimeLimit limit, long milliseconds)
     {
         var now = System.Environment.TickCount64;
         Deadlines ??= [];
@@ -68,7 +77,7 @@ internal sealed class Transaction
     /// </summary>
     public static Outcome<T> Run<T>(
         Func<T> body, Action<TRefCell, SExprBase> validate, int attempts, Func<Exception> givingUp,
-        Func<SourcePosition, Exception> nothingToWaitFor, Dictionary<int, long>? deadlines)
+        Func<SourcePosition, Exception> nothingToWaitFor, Dictionary<TimeLimit, long>? deadlines)
     {
         var wait = new SpinWait();
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -81,8 +90,7 @@ internal sealed class Transaction
                 var result = body();
                 if (transaction._retry is null)
                 {
-                    transaction.Validate(validate);
-                    committed = transaction.TryCommit(validate, attempts, out var changes);
+                    committed = transaction.TryCommit(validate, ref attempt, attempts, out var changes);
                     if (committed) return new(result, transaction, changes, Retried: false);
                 }
             }
@@ -198,13 +206,17 @@ internal sealed class Transaction
     {
         if (Running == Phase.Commute) throw Evaluator.CommuteUsedTref();
         if (_writes.TryGetValue(cell, out var written)) return written;
+        if (Running == Phase.Validator && _staged?.TryGetValue(cell, out var staged) == true) return staged;
 
         var state = Settled(cell);
         if (state.Version > _began) Conflict();
         _reads.Add(cell);
         // Once the body has seen the value, it may depend on it, so what was left for the commit is done now.
-        if (Running != Phase.Body || _commutes is null || !_commutes.Remove(cell, out var pending)) return state.Value;
-        return _writes[cell] = Commuted(state.Value, pending);
+        if (Running != Phase.Body || _commutes is null || !_commutes.TryGetValue(cell, out var pending)) return state.Value;
+        // Left pending until it has worked, so that one that throws is not lost when the body catches that.
+        var value = Commuted(state.Value, pending);
+        _commutes.Remove(cell);
+        return _writes[cell] = value;
     }
 
     public void Write(TRefCell cell, SExprBase value)
@@ -254,22 +266,18 @@ internal sealed class Transaction
         }
     }
 
-    private void Validate(Action<TRefCell, SExprBase> validate)
+    // What is about to be committed, which is what a validator that reads any of it sees.
+    private void Validate(Action<TRefCell, SExprBase> validate, Dictionary<TRefCell, SExprBase> values)
     {
-        // A validator may read a tref, which adds nothing here, but the copy keeps that from mattering.
-        foreach (var (cell, value) in _writes.ToArray()) Validate(validate, cell, value);
-    }
-
-    private void Validate(Action<TRefCell, SExprBase> validate, TRefCell cell, SExprBase value)
-    {
-        Running = Phase.Validator;
+        (Running, _staged) = (Phase.Validator, values);
         try
         {
-            validate(cell, value);
+            // A copy, as a validator that reads may add to the writes.
+            foreach (var (cell, value) in values.ToArray()) validate(cell, value);
         }
         finally
         {
-            Running = Phase.Body;
+            (Running, _staged) = (Phase.Body, null);
         }
     }
 
@@ -315,18 +323,23 @@ internal sealed class Transaction
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
     private static void Abandon() => throw new TransactionConflict();
 
-    private bool TryCommit(Action<TRefCell, SExprBase> validate, int attempts, out List<Committed> changes)
+    // Each time the commutes have to be worked out again counts as one of the attempts.
+    private bool TryCommit(Action<TRefCell, SExprBase> validate, ref int attempt, int attempts, out List<Committed> changes)
     {
         changes = [];
         if (_conflicted) return false;
         // What it read was all as of when it began, so it can be said to have run then.
         if (_writes.Count == 0 && _commutes is not { Count: > 0 }) return true;
-        if (_commutes is not { Count: > 0 }) return TryPublish(_writes, [], changes, out _);
+        if (_commutes is not { Count: > 0 })
+        {
+            Validate(validate, _writes);
+            return TryPublish(_writes, [], changes, out _);
+        }
 
         // The commutes are worked out with nothing locked, and again if another commit got to one of their cells first.
         var (sends, afterCommit) = (Sends.Count, AfterCommit.Count);
         var wait = new SpinWait();
-        for (var attempt = 0; attempt < attempts; attempt++)
+        for (; attempt < attempts; attempt++)
         {
             var values = new Dictionary<TRefCell, SExprBase>(_writes, ReferenceEqualityComparer.Instance);
             var bases = new List<(TRefCell Cell, long Version)>(_commutes.Count);
@@ -335,9 +348,9 @@ internal sealed class Transaction
                 var state = Settled(cell);
                 bases.Add((cell, state.Version));
                 values[cell] = Commuted(state.Value, pending);
-                Validate(validate, cell, values[cell]);
             }
 
+            Validate(validate, values);
             if (TryPublish(values, bases, changes, out var overtaken)) return true;
             if (!overtaken) return false;
             DropActions(sends, afterCommit);

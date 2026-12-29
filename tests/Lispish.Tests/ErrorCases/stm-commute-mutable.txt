@@ -1,0 +1,9 @@
+error: A mutable value in a tref
+  ┌─ stm-commute-mutable.lsp:2:9
+  │
+2 │ (dosync (commute! total (fn [n] (mutable-dict))))
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a retry could not undo a change to this
+
+commute!: a tref cannot hold a mutable dictionary or set
+
+Use an immutable map or set, as in {:ann 1} or #{:ann}.
