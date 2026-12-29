@@ -116,7 +116,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
     /// The parameter at the cursor, taking the items written one by one and passing over an optional parameter that an
     /// item cannot be, such as [doc] where no string is written.
     /// </summary>
-    internal static int PlaceAt(IReadOnlyList<string> parameters, string text, Node call, int cursor)
+    internal static int PlaceAt(List<string> parameters, string text, Node call, int cursor)
     {
         var items = call.Children.Skip(1).ToList();
         var at = 0;
@@ -133,12 +133,24 @@ public sealed class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
+            // defn also takes its doc string after the parameters, where the signature has no place for it.
+            if (IsDocAfterParameters(i))
+            {
+                if (item.End >= cursor) return parameters.IndexOf("[doc]");
+                continue;
+            }
+
             while (at < parameters.Count - 1 && !CanBe(item, parameters[at])) at++;
             if (item.End >= cursor) return at;
             at++;
         }
 
         return at;
+
+        bool IsDocAfterParameters(int i) =>
+            items[i].Kind == NodeKind.String && i + 1 < items.Count && i > 0 && items[i - 1].IsSequence
+            && (i < 2 || items[i - 2].Kind != NodeKind.String)
+            && at > 0 && parameters[at - 1] == "[parameter...]" && parameters.IndexOf("[doc]") >= 0;
 
         int OptionFor(Node item)
         {
