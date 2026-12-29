@@ -80,6 +80,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await button('Help').click();
         await shows(dialog, 'What is a REPL?');
         await shows(dialog, 'Recall earlier input');
+        await dialog.locator('pre .lispish-head').first().waitFor(); // the example is coloured as code
         assert.doesNotMatch(await dialog.textContent(), /breakpoint/);
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });

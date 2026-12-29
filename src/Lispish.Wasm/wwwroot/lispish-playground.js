@@ -217,7 +217,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     };
     const resetButton = button('Reset', { title: 'Start again' }, () => reset());
     const stopButton = button('Stop', { title: 'Ends what is running', class: 'lispish-stop' }, () => stop());
-    const help = createHelp();
+    const help = createHelp(runtime);
     const helpButton = button('?', { class: 'lispish-help-button', 'aria-label': 'Help', 'aria-haspopup': 'dialog' },
         () => help.open(mode));
 
