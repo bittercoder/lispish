@@ -97,6 +97,29 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('the REPL log starts tall, grows with what is in it, and never makes the page scroll', async () => {
+        const input = await startRepl();
+        const log = page.getByRole('log', { name: 'REPL output' });
+        const heightOf = () => log.evaluate(e => e.getBoundingClientRect().height);
+        const pageScrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
+        const atStart = await heightOf();
+        assert.ok(atStart >= 400, `${atStart}`);
+
+        await page.getByRole('button', { name: 'Stop', exact: true, disabled: true }).waitFor(); // until then Enter is ignored
+        await input.fill('(doseq [i (range 100)] (println i))');
+        await input.press('Enter');
+        await shows(log, '99');
+        assert.ok(await heightOf() > atStart + 100);
+        assert.equal(await pageScrolls(), false);
+
+        const whenFull = await heightOf();
+        await input.fill('(+ 1\n\n\n\n\n\n\n\n2');
+        // the log gives up room to a tall input
+        await page.waitForFunction(before => document.querySelector('.lispish-log').offsetHeight < before - 100
+            && document.documentElement.scrollHeight <= innerHeight, whenFull);
+        assert.deepEqual(errors, []);
+    });
+
     test('the doc card shows a suggestion’s kind, signature and example, coloured as code', async () => {
         await button('REPL').click();
         await page.getByRole('status').filter({ hasText: /Loading/ }).waitFor({ state: 'hidden' });

@@ -28,6 +28,19 @@ export function mountRepl(container, { runtime = createRuntime(), busy = () => {
     let running = false;
     let deciding = false; // whether Enter is waiting to hear if the input is complete
 
+    // What the log may grow to without the page having to scroll: the window, less what is above and below the log.
+    function fit() {
+        if (!log.offsetParent) return;
+        const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 8;
+        const page = container.closest('main') ?? container;
+        const box = log.getBoundingClientRect();
+        const around = box.top + scrollY + page.getBoundingClientRect().bottom - box.bottom;
+        log.style.setProperty('--lispish-log-max', `${Math.floor(innerHeight - around)}px`);
+        if (atEnd) log.scrollTop = log.scrollHeight;
+    }
+    new ResizeObserver(fit).observe(container); // the input and the status take room from the log as they grow
+    addEventListener('resize', fit);
+
     function update() {
         promptText.textContent = prompt(module);
         busy(running || deciding);
