@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 // (deprecate name ...), in lib/core, keeps a deprecated name working and says once that it is used. What is deprecated
@@ -23,6 +25,18 @@ public sealed partial class Evaluator
         DeprecationWarning(notice.Deprecation.Message(notice.Deprecation.Name) + where);
     }
 
+    // By the marked copy, so that a name that is defined again is no longer deprecated.
+    private readonly ConditionalWeakTable<SExprBase, Deprecation> _deprecated = [];
+
+    /// <summary>Why a name at the top level is not one to write any more; null if nothing says that it is.</summary>
+    internal Retirement? RetirementOf(string name)
+    {
+        if (FormOf(name) is not null) return OldForms.RetirementOf(name);
+        return (_replScope ?? _global).TryLookup(name, out var value) && _deprecated.TryGetValue(value, out var deprecation)
+            ? deprecation.Retirement()
+            : null;
+    }
+
     private void DefineDeprecation() => DefineBuiltin("%deprecated", args =>
     {
         var (name, value) = ((Symbol)args[0], args[1]);
@@ -31,15 +45,16 @@ public sealed partial class Evaluator
         var warn = new Aside<Action<SourcePosition>?>(at => Warn(notice, at));
         // A copy is marked, so that the other names that what is deprecated is bound to do not warn: the replacement
         // is often the very function the old name stood for.
-        switch (value)
+        SExprBase marked = value switch
         {
-            case MacroValue macro: return macro with { Deprecated = warn };
-            case BuiltinFunction builtin: return builtin with { Deprecated = warn };
-            case ClosureValue closure: return closure with { Deprecated = warn };
-            case GenericFunction generic: return generic with { Deprecated = warn.Value };
-            default:
-                throw CannotWarn(name, value);
-        }
+            MacroValue macro => macro with { Deprecated = warn },
+            BuiltinFunction builtin => builtin with { Deprecated = warn },
+            ClosureValue closure => closure with { Deprecated = warn },
+            GenericFunction generic => generic with { Deprecated = warn.Value },
+            _ => throw CannotWarn(name, value)
+        };
+        _deprecated.AddOrUpdate(marked, notice.Deprecation);
+        return marked;
     });
 
     private static EvalException CannotWarn(Symbol name, SExprBase value) =>

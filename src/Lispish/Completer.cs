@@ -28,6 +28,9 @@ public sealed record NameHelp(string? Signature, string Kind, string? Doc, strin
 {
     /// <summary>The line of the text that binds or defines the name, counted from 1; null if the text does neither.</summary>
     public int? Line { get; init; }
+
+    /// <summary>Why the name is not one to write any more; null for a name that is current.</summary>
+    public Retirement? Retired { get; init; }
 }
 
 /// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
@@ -329,7 +332,8 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         if (Help(name, text) is not { } help) return null;
         var written = help.Signature ?? help.Kind.Replace('-', ' ');
-        return $"{written}\n{help.Kind}" + (help.Doc is { } doc ? $"\n\n{doc}" : "");
+        var retired = help.Retired is { } why ? $"\n\n{char.ToUpperInvariant(why.Status[0])}{why.Status[1..]}: {why.Advice}" : "";
+        return $"{written}\n{help.Kind}{retired}" + (help.Doc is { } doc ? $"\n\n{doc}" : "");
     }
 
     /// <summary>
@@ -341,10 +345,22 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         if (text is not null && cursor is { } at && LocalHelp(name, text, Math.Clamp(at, 0, text.Length)) is { } local) return local;
         if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined))
-            return new(defined.Detail, defined.Kind, DocOf(text, defined.Form!), null) { Line = LineOf(text, defined.Form!.Start) };
+            return new(defined.Detail, defined.Kind, DocOf(text, defined.Form!), null)
+            {
+                Line = LineOf(text, defined.Form!.Start),
+                Retired = DeprecationsIn(text).GetValueOrDefault(name)?.Retirement()
+            };
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
-        return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name));
+        return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name))
+        {
+            Retired = evaluator.RetirementOf(name)
+        };
     }
+
+    private IReadOnlyDictionary<string, Deprecation> DeprecationsIn(string text) => Deprecation.In(
+        Read(text).Top
+            .Where(n => n is { Head: { } head } && text[head.Start..head.End] == "deprecate")
+            .SelectMany(n => SourceReading.ReadSlice(new SourceText(null, text), n.Start, n.End)));
 
     private static string? DocOf(string text, Node definition) =>
         SourceReading.ReadSlice(new SourceText(null, text), definition.Start, definition.End) is [List form]
