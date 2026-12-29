@@ -108,8 +108,12 @@ public sealed partial class Completer(Evaluator evaluator)
         var token = text[start..cursor];
         if (!token.Contains('/') && Chain(text, start, cursor, token) is { } chain) return chain;
 
+        var required = RequiredLibraries.In(text, Read(text));
         var slash = token.IndexOf('/');
         // Before an alias of a module, what it exports. Where it is no alias, the slash is part of a name, as in flow/map.
+        if (slash > 0 && required.Keys.Where(n => n.StartsWith(token[..(slash + 1)], StringComparison.Ordinal)).ToList() is { Count: > 0 } qualified)
+            // Whole names, as the language server offers them.
+            return Matching(start, token, qualified, name => DetailOf(name, required[name]), name => required[name].Kind);
         if (slash > 0 && evaluator.ExportsOfAlias(token[..slash]).ToList() is { Count: > 0 } exported)
             return Matching(start + slash + 1, token[(slash + 1)..], exported, kind: _ => "function");
 
@@ -136,6 +140,8 @@ public sealed partial class Completer(Evaluator evaluator)
         // What the forms around the cursor bind hides a name of the same spelling that is defined.
         foreach (var local in NearestLocals(text, cursor, start))
             written[local.Name] = (local.Detail, "local", null);
+        foreach (var (name, export) in required.Where(r => !r.Key.Contains('/')))
+            written.TryAdd(name, (DetailOf(name, export) ?? export.Kind, export.Kind, null));
         // Where a clause of the form around could be started, its word is offered.
         foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form", null);
         var removed = evaluator.RemovedAt(text, start);
@@ -357,6 +363,8 @@ public sealed partial class Completer(Evaluator evaluator)
                 Line = LineOf(text, defined.Form!.Start),
                 Retired = DeprecationsIn(text).GetValueOrDefault(name)?.Retirement()
             };
+        if (text is not null && RequiredLibraries.In(text, Read(text)).GetValueOrDefault(name) is { } export)
+            return new(export.SignatureAs(name), export.Kind, export.Doc, null);
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name))
         {
@@ -404,6 +412,11 @@ public sealed partial class Completer(Evaluator evaluator)
         if (evaluator.Brief(name) is not { } brief) return null;
         return evaluator.DocOf(name) is { } doc && FirstLine(doc) is { Length: > 0 } line ? $"{brief} - {line}" : brief;
     }
+
+    private static string? DetailOf(string name, RequiredLibraries.Export export) =>
+        export.SignatureAs(name) is not { } signature ? export.Kind.Replace('-', ' ')
+        : export.Doc is { } doc && FirstLine(doc) is { Length: > 0 } line ? $"{signature} - {line}"
+        : signature;
 
     private static string FirstLine(string doc) => doc.TrimStart().Split('\n')[0].Trim();
 
