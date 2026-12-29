@@ -456,7 +456,7 @@
 .lispish-action:hover .lispish-tip,
 .lispish-action:focus-visible .lispish-tip { display: block; }
 
-.lispish-inspector { width: min(56rem, calc(100vw - 32px)); }
+.lispish-dialog.lispish-inspector { width: min(56rem, calc(100vw - 32px)); }
 
 .lispish-inspector-head,
 .lispish-inspector nav {
@@ -674,10 +674,7 @@ main:has(.lispish-playground) {
     padding-bottom: 24px;
 }
 
-.lispish-help { width: min(54rem, calc(100vw - 32px)); }
-
-.lispish-help,
-.lispish-inspector {
+.lispish-dialog {
     box-sizing: border-box;
     max-height: calc(100vh - 32px);
     padding: 0;
@@ -687,18 +684,16 @@ main:has(.lispish-playground) {
     color: var(--lispish-text);
 }
 
-.lispish-help[open],
-.lispish-inspector[open] {
+.lispish-dialog[open] {
     display: flex;
     flex-direction: column;
 }
 
-.lispish-help::backdrop,
-.lispish-inspector::backdrop {
+.lispish-dialog::backdrop {
     background: rgb(0 0 0 / 45%);
 }
 
-.lispish-help-head {
+.lispish-dialog-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -707,24 +702,24 @@ main:has(.lispish-playground) {
     border-bottom: 1px solid var(--lispish-border);
 }
 
-.article .lispish-help h2,
-.article .lispish-help h3 {
+.article .lispish-dialog h2,
+.article .lispish-dialog h3 {
     margin: 0;
     padding: 0;
     border: 0;
     line-height: 1.4;
 }
 
-.article .lispish-help h2 { font-size: 17px; }
-.article .lispish-help h3 { margin: 28px 0 10px; font-size: 14px; }
-.article .lispish-help h3:first-child { margin-top: 0; }
+.article .lispish-dialog h2 { font-size: 17px; }
+.article .lispish-dialog h3 { margin: 28px 0 10px; font-size: 14px; }
+.article .lispish-dialog h3:first-child { margin-top: 0; }
 
-.lispish-help-body {
+.lispish-dialog-body {
     overflow-y: auto;
     padding: 22px 28px 28px;
 }
 
-.lispish-help-body p {
+.lispish-dialog-body p {
     margin: 0 0 18px;
 }
 
@@ -759,6 +754,79 @@ main:has(.lispish-playground) {
 .lispish-help th { width: 40%; }
 .lispish-help p code { white-space: nowrap; }
 .lispish-help td { color: var(--lispish-muted); }
+
+.lispish-dialog.lispish-examples {
+    width: min(54rem, calc(100vw - 32px));
+}
+
+.lispish-examples section + section {
+    margin-top: 18px;
+}
+
+.article .lispish-dialog.lispish-examples h3 {
+    margin-bottom: 8px;
+    color: var(--lispish-muted);
+}
+
+.lispish-example-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+    gap: 10px;
+}
+
+.lispish-playground .lispish-example-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border-width: 2px;
+    border-radius: var(--radius, 12px);
+    text-align: left;
+    line-height: 1.45;
+}
+
+.lispish-playground .lispish-example-card:hover,
+.lispish-playground .lispish-example-card[aria-current="true"] {
+    border-color: var(--iris);
+    background: color-mix(in srgb, var(--iris) 11%, var(--lispish-background));
+}
+
+.lispish-example-card strong {
+    display: block;
+    font-size: 14px;
+}
+
+.lispish-example-card small {
+    color: var(--lispish-muted);
+    font-size: 13px;
+}
+
+.lispish-example-icon {
+    display: flex;
+    flex: none;
+}
+
+.lispish-example-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.lispish-example-card .lispish-example-icon {
+    padding: 8px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--iris) 13%, var(--lispish-background));
+    color: var(--iris);
+}
+
+.lispish-playground .lispish-samples .lispish-extra-sample {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.lispish-playground .lispish-samples .lispish-more {
+    border-style: dashed;
+}
 
 @media (prefers-reduced-motion: no-preference) {
     .lispish-party,

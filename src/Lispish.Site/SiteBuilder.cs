@@ -155,13 +155,16 @@ public static partial class SiteBuilder
     /// For a preview of what is not released, the folder of the released site. Each page then says that it is a preview,
     /// and links to the released page, which the preview is published in a folder under; or null.
     /// </param>
+    /// <param name="examples">The folder of the Playground's examples, which goes with a runtime; or null.</param>
     public static void Build(string source, string output, string? runtime = null,
-        Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null, string? released = null)
+        Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null, string? released = null,
+        string? examples = null)
     {
         var pages = Load(source, run);
+        var library = examples is null ? null : PlaygroundExamples.Module(PlaygroundExamples.Load(examples));
         Empty(output);
 
-        var version = runtime is null ? "" : CopyRuntime(runtime, output);
+        var version = runtime is null ? "" : CopyRuntime(runtime, output, library);
 
         using (var file = File.Create(Path.Combine(output, "site.css")))
         {
@@ -231,7 +234,7 @@ public static partial class SiteBuilder
     // GitHub Pages lets a browser keep a file for hours, and dotnet.js, which names the files it loads, has no hash in its
     // name, so after a deploy a browser could run the runtime it had kept. A file that is asked for by a version, which
     // is a hash of the whole runtime, is not mistaken for another deploy's. The files that import one another say so.
-    private static string CopyRuntime(string runtime, string output)
+    private static string CopyRuntime(string runtime, string output, string? library)
     {
         var files = Directory.EnumerateFiles(runtime, "*", SearchOption.AllDirectories)
             .Where(file => Path.GetExtension(file) is not (".br" or ".gz"))
@@ -243,6 +246,13 @@ public static partial class SiteBuilder
         {
             hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(runtime, file).Replace('\\', '/')));
             hash.AppendData(File.ReadAllBytes(file));
+        }
+
+        // So that a change to the examples alone is a new version.
+        if (library is not null)
+        {
+            hash.AppendData(Encoding.UTF8.GetBytes(library));
+            File.WriteAllText(Path.Combine(output, "playground-library.js"), library);
         }
 
         var version = Convert.ToHexStringLower(hash.GetHashAndReset())[..12];

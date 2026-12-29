@@ -1,7 +1,7 @@
 // The dialog that the help button opens, for either mode of the Playground.
-import { closeOnBackdrop } from './dom.js';
 import { coded } from './doc-card.js';
-import { button, create } from './lispish-editor.js';
+import { create } from './lispish-editor.js';
+import { createDialog } from './playground-dialog.js';
 import { keys } from './playground-keys.js';
 
 // What is typed, and what it gives.
@@ -28,21 +28,13 @@ const replIntroduction = highlight => [
 const titles = { playground: 'Keyboard shortcuts', repl: 'What is a REPL?' };
 
 export function createHelp(runtime) {
-    const title = create('h2', { id: 'lispish-help-title' });
-    const body = create('div', { class: 'lispish-help-body' });
-    const element = create('dialog', { class: 'lispish-help', 'aria-labelledby': title.id },
-        create('div', { class: 'lispish-help-head' }, title, button('Close', {}, () => element.close())),
-        body);
-    closeOnBackdrop(element);
+    const dialog = createDialog('lispish-help');
 
     function open(mode) {
-        title.textContent = titles[mode];
         const table = create('table', {}, create('tbody', {},
             ...keys[mode].map(([key, does]) => create('tr', {}, create('th', { scope: 'row' }, create('kbd', {}, key)), create('td', {}, does)))));
-        body.replaceChildren(...mode === 'repl' ? replIntroduction(runtime.highlight) : [], table);
-        element.showModal();
-        body.scrollTop = 0;
+        dialog.open(titles[mode], ...mode === 'repl' ? replIntroduction(runtime.highlight) : [], table);
     }
 
-    return { element, open };
+    return { element: dialog.element, open };
 }

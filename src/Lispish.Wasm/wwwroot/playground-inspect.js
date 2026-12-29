@@ -123,7 +123,7 @@ function createPopup() {
             tab = id;
             render();
         }));
-    const element = create('dialog', { class: 'lispish-inspector', 'aria-label': 'Value inspector' },
+    const element = create('dialog', { class: 'lispish-dialog lispish-inspector', 'aria-label': 'Value inspector' },
         create('div', { class: 'lispish-inspector-head' }, crumbs, heading, create('span', { class: 'lispish-grow' }),
             ...tabs, button('Close', {}, () => element.close())),
         body, foot);

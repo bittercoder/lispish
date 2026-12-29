@@ -9,9 +9,10 @@ import { followTheme, registerDefaults } from './lispish-visuals.js';
 import { appendOutput } from './output-view.js';
 import { createCodeView } from './playground-editor.js';
 import { createDebugger } from './playground-debugger.js';
+import { createExamples, exampleIcon } from './playground-examples.js';
 import { createHelp } from './playground-help.js';
+import { samples } from './playground-library.js';
 import { firstStop } from './playground-logic.js';
-import { samples } from './playground-samples.js';
 
 registerDefaults();
 
@@ -45,6 +46,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     const drafts = new Map(); // sample id to what has been made of its code
     let sample = samples[0];
     let watches = sample.watches;
+    let fromLibrary = null; // the last chosen of the further examples, which keeps a chip
     let run = null; // the last run or recording, so that it can be stopped
     let generation = 0; // goes up when what is shown is replaced, so that nothing more of an old run is added
     let running = false;
@@ -201,14 +203,20 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         halt();
         closeDebugger();
         sample = next;
-        watches = sample.watches;
+        watches = sample.watches ?? [];
+        if (!samples.includes(sample)) fromLibrary = sample;
         nodes.clear();
         debug.forget();
         code.breakpoints.clear();
         code.set(drafts.get(sample.id) ?? sample.code);
         party.hidden = true;
         showOutput([]);
-        for (const [i, chip] of [...chips.children].entries()) chip.setAttribute('aria-pressed', String(samples[i] === sample));
+        for (const [i, chip] of starters.entries()) chip.setAttribute('aria-pressed', String(samples[i] === sample));
+        extra.hidden = !fromLibrary;
+        if (fromLibrary) {
+            extra.replaceChildren(exampleIcon(fromLibrary.icon), create('strong', {}, fromLibrary.name));
+            extra.setAttribute('aria-pressed', String(fromLibrary === sample));
+        }
         update();
     }
 
@@ -222,10 +230,16 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     const helpButton = button('?', { class: 'lispish-help-button', 'aria-label': 'Help', 'aria-haspopup': 'dialog' },
         () => help.open(mode));
 
-    const chips = create('div', { class: 'lispish-samples' },
-        ...samples.map(each => button('', {}, () => choose(each))));
-    [...chips.children].forEach((chip, i) => chip.append(
-        create('strong', {}, samples[i].name), ' ', create('small', {}, samples[i].blurb)));
+    const starters = samples.map(each => {
+        const chip = button('', {}, () => choose(each));
+        chip.append(create('strong', {}, each.name), ' ', create('small', {}, each.blurb));
+        return chip;
+    });
+    const extra = button('', { class: 'lispish-extra-sample' }, () => choose(fromLibrary));
+    const examples = createExamples(choose);
+    const more = button('More examples…', { class: 'lispish-more', 'aria-haspopup': 'dialog' },
+        () => examples.open(sample));
+    const chips = create('div', { class: 'lispish-samples' }, ...starters, extra, more);
 
     const runButton = button('▶ Run', { class: 'lispish-primary-button', title: 'Ctrl+Enter or Cmd+Enter' }, runProgram);
     const debugButton = button('Debug step by step', { class: 'lispish-secondary-button', title: 'F8' }, () => record());
@@ -255,6 +269,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         playground,
         replView,
         help.element,
+        examples.element,
         debug.popup);
 
     function showLayout() {
