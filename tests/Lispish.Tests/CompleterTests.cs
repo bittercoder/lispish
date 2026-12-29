@@ -40,9 +40,14 @@ public class CompleterTests
     [Fact]
     public void TheHelpersWhoseNamesStartWithPercent_AreOfferedOnlyOnceThePercentIsTyped()
     {
-        Assert.DoesNotContain(Complete("(").Items, name => name.StartsWith('%'));
-        Assert.All(Complete("(%").Items, name => Assert.StartsWith("%", name));
-        Assert.NotEmpty(Complete("(%").Items);
+        using var evaluator = new Evaluator();
+        var completer = new Completer(evaluator);
+        var everything = completer.Complete("(", 1, all: true).Items;
+        Assert.Contains("map", everything);
+        Assert.DoesNotContain(everything, name => name.StartsWith('%'));
+        var helpers = completer.Complete("(%", 2).Items;
+        Assert.NotEmpty(helpers);
+        Assert.All(helpers, name => Assert.StartsWith("%", name));
     }
 
     private static Dictionary<string, string?> Details(string source, string setup = "")
