@@ -37,6 +37,14 @@ public class CompleterTests
     }
 
     // What each suggestion is said to be, by name.
+    [Fact]
+    public void TheHelpersWhoseNamesStartWithPercent_AreOfferedOnlyOnceThePercentIsTyped()
+    {
+        Assert.DoesNotContain(Complete("(").Items, name => name.StartsWith('%'));
+        Assert.All(Complete("(%").Items, name => Assert.StartsWith("%", name));
+        Assert.NotEmpty(Complete("(%").Items);
+    }
+
     private static Dictionary<string, string?> Details(string source, string setup = "")
     {
         using var evaluator = new Evaluator();
