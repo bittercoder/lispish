@@ -142,13 +142,20 @@ public sealed partial class Completer(Evaluator evaluator)
         var global = evaluator.GlobalNames().Where(n => !removed(n));
         var names = text[..start].Trim() == "(" ? global.Concat(ReplCommands) : global;
         names = names.Concat(written.Keys).Concat(DotNet.Children(""));
+        var deprecated = DeprecationsIn(text);
+        bool IsRetired(string name) => written.ContainsKey(name) ? deprecated.ContainsKey(name) : evaluator.RetirementOf(name) is not null;
         return Matching(start, token, names, name => written.TryGetValue(name, out var line) ? line.Detail : Describe(name),
             name => written.TryGetValue(name, out var line) ? line.Kind
                 : ReplCommands.Contains(name) && evaluator.Describe(name) is null ? "command"
                 : evaluator.Describe(name) is var (kind, _) ? kind
                 : "namespace",
-            // Locals, then what the text defines, then the rest, with helpers, whose names start with %, last of all.
-            name => written.TryGetValue(name, out var line) ? line.Kind == "local" ? 0 : 1 : name.StartsWith('%') ? 3 : 2);
+            // Locals, then what the text defines, then the rest. Deprecated names come after those, and helpers,
+            // whose names start with %, last of all.
+            name => written.TryGetValue(name, out var line) && line.Kind == "local" ? 0
+                : name.StartsWith('%') ? 4
+                : IsRetired(name) ? 3
+                : written.ContainsKey(name) ? 1
+                : 2);
     }
 
     // Keywords of macros, which are written in the macro's own code and so are not in its signature.

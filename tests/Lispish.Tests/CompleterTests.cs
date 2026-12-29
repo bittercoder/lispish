@@ -614,4 +614,18 @@ public class CompleterTests
 
         Assert.Equal(new Retirement("deprecated", "Deprecated since 0.2. Use a list instead."), retired);
     }
+
+    [Fact]
+    public void DeprecatedNamesAreSuggestedLastButForHelpers()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defn aa-old [] 1) (deprecate aa-old :since \"0.2\")");
+        const string text = "(defn aa-mine [] 1)\n(deprecate aa-mine :since \"0.2\")\n(";
+
+        var items = new Completer(evaluator).Complete(text, text.Length, all: true).Items.ToList();
+
+        var firstHelper = items.FindIndex(n => n.StartsWith('%'));
+        Assert.Equal(["aa-mine", "aa-old"], items[(firstHelper - 2)..firstHelper]);
+        Assert.DoesNotContain("define", items);
+    }
 }
