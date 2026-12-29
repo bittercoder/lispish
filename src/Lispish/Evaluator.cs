@@ -205,7 +205,7 @@ public sealed partial class Evaluator
         int? expandingOutside = null; // what _nestedExpansions was, if this evaluation has changed it
 
         // The macro whose expansion is being evaluated, if any. Code a template made is placed at the macro's call.
-        (string Name, SourcePosition At)? expanded = null;
+        (string Name, SourcePosition At, bool BuiltIn)? expanded = null;
 
         // The last call made that has a place in the program, for an error in code that has none, as in lib/core.
         SourcePosition calledAt = default;
@@ -290,7 +290,7 @@ public sealed partial class Evaluator
                     }
 
                     expr = Expand(macro, list, env);
-                    expanded ??= (macro.Name, list.Position);
+                    expanded ??= (macro.Name, list.Position, IsBuiltInMacro(macro));
                     continue;
                 }
 
@@ -384,7 +384,7 @@ public sealed partial class Evaluator
         {
             throw; // not reached
         }
-        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion && !IsCoreMacro(m.Name))
+        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion && !m.BuiltIn)
         {
             throw e.InExpansionOf(m.Name);
         }

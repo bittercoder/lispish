@@ -17,8 +17,8 @@ it doesn't have to start over each time someone else commits. New in {{next}}.
 
 ## Old values
 
-Lispish keeps the values a tref had before, while a snapshot transaction is running. A tref keeps up to 64 of them. A
-snapshot that has fallen further behind runs again.
+Lispish keeps the values a tref had before, while a snapshot transaction is running. A tref keeps up to 64 of them. They're
+dropped when the last snapshot ends. A snapshot that has fallen further behind runs again.
 
 ## Write skew
 
@@ -54,7 +54,7 @@ Leave the option out unless you've found a transaction that runs again because o
 [`tref-conflicts`](transaction-commute.md#finding-the-trefs-that-collide) helps you find one.
 
 `dosync-async` takes the same option. A `dosync` inside another joins it, so the outer one decides which isolation both
-get.
+get. A `dosync` that asks for `:serializable` inside a snapshot transaction is an error, because it couldn't have it.
 
 ```lisp
 (def total (tref 5))

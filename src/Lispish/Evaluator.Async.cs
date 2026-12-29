@@ -114,7 +114,7 @@ public sealed partial class Evaluator
     private async ValueTask<SExprBase> EvalAsync(SExprBase expr, Environment env, bool tail)
     {
         var expansions = 0; // since a function was last called
-        (string Name, SourcePosition At)? expanded = null;
+        (string Name, SourcePosition At, bool BuiltIn)? expanded = null;
         SourcePosition calledAt = default;
 
         try
@@ -237,7 +237,7 @@ public sealed partial class Evaluator
                     if (++expansions > MaxExpansions)
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
                     expr = ExpandForAsync(macro, list, env);
-                    expanded ??= (macro.Name, list.Position);
+                    expanded ??= (macro.Name, list.Position, IsBuiltInMacro(macro));
                     continue;
                 }
 
@@ -247,7 +247,7 @@ public sealed partial class Evaluator
                     : Apply(target, arguments, list.Position, passed);
             }
         }
-        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion && !IsCoreMacro(m.Name))
+        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion && !m.BuiltIn)
         {
             throw e.InExpansionOf(m.Name);
         }

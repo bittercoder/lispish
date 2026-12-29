@@ -1,0 +1,9 @@
+error: Missing body
+  ┌─ stm-permit-no-body.lsp:3:1
+  │
+3 │ (stm/with-permit permits)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^ this holds a permit for nothing
+
+with-permit: there is nothing to run
+
+Write what to run after the semaphore, as in (with-permit permits (fetch url)).

@@ -18,7 +18,7 @@ public sealed partial class Evaluator
         ["defstage"] = "(defstage name [:key value...])",
         ["defunion"] = "(defunion name [:struct] (case field...)...)",
         ["after-commit"] = "(after-commit body...)", ["delay-async"] = "(delay-async ms)",
-        ["dosync-async"] = "(dosync-async body...)",
+        ["dosync-async"] = "(dosync-async [:isolation level] body...)",
         ["commute!"] = "(commute! tref f arg...)",
         ["or-else"] = "(or-else branch other... [(after milliseconds body...)])",
         ["deprecate"] = "(deprecate name :since version [:use replacement])",

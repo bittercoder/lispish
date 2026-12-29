@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ stm-queue-put.lsp:2:11
+  │
+2 │ (stm/put! [] :job)
+  │           ^^ this is a Vector
+
+The put! function expects this argument to be:
+
+    a queue, made by queue
+
+But this argument has this value:
+
+    []
+
+Make one first, as in (def jobs (queue)), and pass that.

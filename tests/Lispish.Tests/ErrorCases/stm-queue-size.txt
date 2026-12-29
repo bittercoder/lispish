@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ stm-queue-size.lsp:2:11
+  │
+2 │ (stm/size 5)
+  │           ^ this is an Integer
+
+The size function expects this argument to be:
+
+    a queue, made by queue
+
+But this argument has this value:
+
+    5
+
+Make one first, as in (def jobs (queue)), and pass that.

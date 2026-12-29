@@ -92,9 +92,19 @@ public sealed partial class Evaluator
     }
 
     // Runs the body of a dosync, or joins the transaction that is already running.
-    internal SExprBase Transact(Func<SExprBase> body, bool snapshot, SourcePosition at)
+    internal SExprBase Transact(Func<SExprBase> body, bool? isolation, SourcePosition at)
     {
-        if (Transaction.Current is not null) return body();
+        if (Transaction.Current is { } outer)
+        {
+            // Joining it would give less than was asked for.
+            if (isolation == false && outer.IsSnapshot)
+                throw Wrong("dosync: cannot be :serializable inside a :snapshot transaction, which it would be part of", at,
+                    "Isolation not possible here", "the transaction around this has snapshot isolation",
+                    "Leave :isolation :snapshot off the outer dosync, or call this outside it.");
+            return body();
+        }
+
+        var snapshot = isolation == true;
 
         Dictionary<Transaction.TimeLimit, long>? deadlines = null;
         while (true)

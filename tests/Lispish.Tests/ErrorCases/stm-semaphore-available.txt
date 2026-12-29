@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ stm-semaphore-available.lsp:2:16
+  │
+2 │ (stm/available 3)
+  │                ^ this is an Integer
+
+The available function expects this argument to be:
+
+    a semaphore, made by semaphore
+
+But this argument has this value:
+
+    3
+
+Make one first, as in (def permits (semaphore 3)), and pass that.

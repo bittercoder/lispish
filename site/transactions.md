@@ -189,6 +189,9 @@ Store values that can't be changed in place, such as numbers, maps and vectors. 
 `(dosync body...)` runs the body as one transaction and returns its last value. A `dosync` inside another joins it, so
 both commit together. A `def` inside the body isn't visible outside it, as with `let`.
 
+Start the body with `:isolation :snapshot` for [snapshot isolation](transaction-snapshot.md), which checks only what the
+transaction changes.
+
 A transaction that has to start over 10,000 times gives up and throws.
 
 [`retry`, `or-else` and `dosync-async`](transaction-waiting.md) are for a transaction that has to wait.
