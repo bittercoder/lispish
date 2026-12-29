@@ -354,7 +354,8 @@ internal sealed class Transaction
             if (TryPublish(values, bases, changes, out var overtaken)) return true;
             if (!overtaken) return false;
             DropActions(sends, afterCommit);
-            wait.SpinOnce();
+            // Never sleeping, as only the functions are run again, and a sleeper would be overtaken all the more.
+            wait.SpinOnce(sleep1Threshold: -1);
         }
 
         return false;

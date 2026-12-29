@@ -65,7 +65,7 @@ public class TransactionTests
             (def counter (agent 0))
             (try (dosync (send counter inc) (after-commit (swap! ran inc)) (throw (new System.Exception "no")))
               (catch System.Exception e nil))
-            (await-for 1000 counter)
+            (await counter)
             (list @counter @ran)
             """));
     }
@@ -89,7 +89,7 @@ public class TransactionTests
               (after-commit (swap! ran inc))
               (swap! r inc)
               (when (= (get attempts :n) 1) (commit-elsewhere)))
-            (await-for 1000 counter)
+            (await counter)
             (list (get attempts :n) @counter @ran)
             """));
     }
@@ -316,7 +316,7 @@ public class TransactionTests
             (System.Threading.Thread:Sleep 20)
             (dosync (reset! ready true))
             (.Join waiter)
-            (await-for 1000 counter)
+            (await counter)
             @counter
             """));
     }
@@ -684,10 +684,13 @@ public class TransactionTests
             """
             (def a (tref 0))
             (def calls (mutable-dict (:n 0)))
-            (defn overtake []
-              (let [other (new System.Threading.Thread (fn [] (dosync (swap! a inc))))]
-                (.Start other)
-                (.Join other)))
+            (def go (new System.Threading.SemaphoreSlim 0))
+            (def gone (new System.Threading.SemaphoreSlim 0))
+            (def other (new System.Threading.Thread (fn []
+              (while true (.Wait go) (dosync (swap! a inc)) (.Release gone)))))
+            (set! (.IsBackground other) true)
+            (.Start other)
+            (defn overtake [] (.Release go) (.Wait gone))
             (dosync (commute! a (fn [n] (put! calls :n (inc (get calls :n))) (overtake) (inc n))))
             """));
         Assert.Contains("gave up", error.Message);
