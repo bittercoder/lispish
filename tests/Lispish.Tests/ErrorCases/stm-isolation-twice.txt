@@ -1,0 +1,7 @@
+error: Option given twice
+  ┌─ stm-isolation-twice.lsp:1:30
+  │
+1 │ (dosync :isolation :snapshot :isolation :serializable
+  │                              ^^^^^^^^^^ the isolation is already given
+
+Give it once, as in (dosync :isolation :snapshot (swap! total inc)).

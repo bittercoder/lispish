@@ -7,7 +7,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class DosyncForm() : KernelForm("dosync")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(dosync body...)", "Runs the body as one transaction, which changes trefs all at once or not at all, and runs it again if another changed what it read. The body has a scope of its own, as let's does. Start with :isolation :snapshot to check only what it changes, which lets write skew through.")
+    protected override Evaluator.SpecialForm Describe() => new("(dosync [:isolation level] body...)", "Runs the body as one transaction, which changes trefs all at once or not at all, and runs it again if another changed what it read. The body has a scope of its own, as let's does. Start with :isolation :snapshot to check only what it changes, which lets write skew through.")
     {
         Check = static (_, form) => Check(form),
         Example = "(dosync (reset! (tref 0) 1))",
@@ -17,13 +17,13 @@ internal sealed class DosyncForm() : KernelForm("dosync")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        var (snapshot, parts) = Evaluator.IsolationOption("dosync", form.Rest, form.Position);
+        var (isolation, parts) = Evaluator.IsolationOption("dosync", form.Rest, form.Position);
         return Step.Value(evaluator.Transact(() =>
         {
             var body = context.Child();
             Reach(body).Item2.EndsRecur = true;
             return body.EvalBody(parts);
-        }, snapshot, form.Position));
+        }, isolation, form.Position));
     }
 
     private static void Check(List form)

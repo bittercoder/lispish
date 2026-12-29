@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ stm-queue-take.lsp:3:12
+  │
+3 │ (stm/take! jobs)
+  │            ^^^^ this is a TRef
+
+The take! function expects this argument to be:
+
+    a queue, made by queue
+
+But this argument has this value:
+
+    #<tref []>
+
+Make one first, as in (def jobs (queue)), and pass that.

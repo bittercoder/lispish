@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ stm-semaphore-permits.lsp:2:29
+  │
+2 │ (def permits (stm/semaphore 0))
+  │                             ^ this is an Integer
+
+The semaphore function expects this argument to be:
+
+    a whole number above 0
+
+But this argument has this value:
+
+    0
+
+Give how many may hold a permit at once, as in (semaphore 3).

@@ -23,11 +23,36 @@ export function mountPlaygrounds(root = document) {
 
 const tasks = { run: 'Run your first program', break: 'Set a breakpoint', step: 'Step through the run', repl: 'Ask the REPL a question' };
 
-function introduction() {
+// Storage can be turned off, and then the introduction is only dismissed until the page is loaded again.
+const dismissedKey = 'lispish-introduction-dismissed';
+
+function wasDismissed() {
+    try {
+        return localStorage.getItem(dismissedKey) === 'true';
+    } catch {
+        return false;
+    }
+}
+
+function rememberDismissal() {
+    try {
+        localStorage.setItem(dismissedKey, 'true');
+    } catch {
+        // Nothing to keep it in.
+    }
+}
+
+function introduction(onDismiss) {
     const list = create('ul', { class: 'lispish-tasks' },
         ...Object.entries(tasks).map(([id, words]) => create('li', { 'data-task': id }, words)));
     const part = (text, cls) => create('span', { class: `lispish-${cls}` }, text);
-    const element = create('section', { class: 'lispish-card' },
+    let dismissed = wasDismissed();
+    const element = create('section', { class: 'lispish-card lispish-introduction' },
+        button('×', { class: 'lispish-dismiss', 'aria-label': 'Dismiss the introduction', title: 'Dismiss' }, () => {
+            dismissed = true;
+            rememberDismissal();
+            onDismiss();
+        }),
         create('h3', {}, 'Lisp in ten seconds'),
         create('p', {}, 'Everything is ', create('em', {}, '(do-this with these)'), '. The first word in the brackets is what happens.'),
         create('p', { class: 'lispish-example-line' },
@@ -37,12 +62,15 @@ function introduction() {
         list);
     return {
         element,
+        get dismissed() {
+            return dismissed;
+        },
         did: task => list.querySelector(`[data-task="${task}"]`).classList.add('lispish-done'),
     };
 }
 
 export function mountPlayground(container, { runtime = createRuntime(), replRuntime } = {}) {
-    const intro = introduction();
+    const intro = introduction(() => showLayout());
     const drafts = new Map(); // sample id to what has been made of its code
     let sample = samples[0];
     let watches = sample.watches;
@@ -245,6 +273,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     const runButton = button('▶ Run', { class: 'lispish-primary-button', title: 'Ctrl+Enter or Cmd+Enter' }, runProgram);
     const debugButton = button('Debug step by step', { class: 'lispish-secondary-button', title: 'F8' }, () => record());
 
+    const side = create('div', { class: 'lispish-side-column' }, intro.element, debug.panels);
     const playground = create('div', {},
         create('div', { class: 'lispish-choose' }, create('span', { class: 'lispish-quiet' }, 'Start with'), chips),
         create('div', { class: 'lispish-columns' },
@@ -256,7 +285,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
                     debug.controls),
                 create('section', { class: 'lispish-card lispish-flush' },
                     create('h3', {}, 'Output'), empty, output, party)),
-            create('div', { class: 'lispish-side-column' }, intro.element, debug.panels)));
+            side));
     const replView = create('div', { class: 'lispish-repl' });
     replView.hidden = true;
 
@@ -275,7 +304,9 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
 
     function showLayout() {
         debug.controls.hidden = debug.panels.hidden = !debug.active;
-        intro.element.hidden = debug.active;
+        intro.element.hidden = debug.active || intro.dismissed;
+        // With nothing to hold, the column would still take width from the program.
+        side.hidden = !debug.active && intro.dismissed;
     }
 
     function update() {

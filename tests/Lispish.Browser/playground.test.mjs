@@ -57,6 +57,22 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await page.getByLabel('Lispish program').fill(code);
     }
 
+    test('the introduction can be dismissed, and stays so', async () => {
+        const introduction = page.getByRole('heading', { name: 'Lisp in ten seconds' });
+        await button('Dismiss the introduction').click();
+        await introduction.waitFor({ state: 'hidden' });
+
+        await page.reload();
+        await button('▶ Run').waitFor();
+        assert.equal(await introduction.isVisible(), false);
+        await debugRecursion();
+        await button('Close debugger').click();
+        assert.equal(await introduction.isVisible(), false);
+
+        await page.evaluate(() => localStorage.clear());
+        assert.deepEqual(errors, []);
+    });
+
     async function debugRecursion() {
         await chooses('Watch it recurse');
         await button('Breakpoint on line 2').click();

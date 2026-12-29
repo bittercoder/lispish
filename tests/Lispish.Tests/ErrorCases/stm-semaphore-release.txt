@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ stm-semaphore-release.lsp:2:15
+  │
+2 │ (stm/release! 3)
+  │               ^ this is an Integer
+
+The release! function expects this argument to be:
+
+    a semaphore, made by semaphore
+
+But this argument has this value:
+
+    3
+
+Make one first, as in (def permits (semaphore 3)), and pass that.
