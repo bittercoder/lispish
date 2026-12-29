@@ -31,7 +31,7 @@ The **Variables** and **Watch** panels show each value on one line. Click a map,
 into its keys, items or fields.
 
 Point at a row to see its buttons. The eye watches that part of the value, with an expression such as
-`(get shop :name)`. An item of a set has no eye, because no expression gets it.
+`(get shop :name)`. An item of a set has no eye, because no expression gets it. Sorted .NET sets are the exception.
 
 The arrows open the value in a popup. **Table** lists what's in it, with a column for each key when the items are maps.
 Click a column heading to sort by it. **Pretty print** lays the value out as code over several lines.
