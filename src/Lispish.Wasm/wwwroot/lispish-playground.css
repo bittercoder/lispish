@@ -324,6 +324,9 @@
 .lispish-values,
 .lispish-stack,
 .lispish-watch,
+.lispish-inspector nav,
+.lispish-inspector-body,
+.lispish-inspector-path,
 .lispish-item,
 .lispish-example-line {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -342,31 +345,193 @@
 
 .lispish-row {
     display: flex;
-    gap: 10px;
-    align-items: baseline;
-    padding: 2px 6px;
+    align-items: center;
+    gap: 2px;
+    padding: 0 2px 0 calc(var(--depth) * 14px);
     border-radius: 6px;
 }
 
-.lispish-row dt { flex: none; max-width: 50%; overflow-wrap: anywhere; }
-
-.lispish-row dd {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    color: var(--teal);
-    text-align: right;
-    overflow-wrap: anywhere;
-}
-
+.lispish-row:hover { box-shadow: inset 0 0 0 1px var(--lispish-border); }
 .lispish-row.lispish-changed { background: var(--lispish-now); }
-.lispish-row.lispish-unknown dd { color: var(--lispish-muted); font-style: italic; }
+.lispish-row.lispish-unknown .lispish-shown { color: var(--lispish-muted); font-style: italic; }
+
+.lispish-toggle {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    text-align: left;
+}
 
 .lispish-playground .lispish-row button {
     min-height: 0;
-    padding: 0 4px;
     border: 0;
+    background: none;
+    font: inherit;
+}
+
+.lispish-toggle,
+.lispish-playground .lispish-row button.lispish-toggle { padding: 3px 4px; }
+.lispish-chevron { flex: none; width: 10px; color: var(--lispish-muted); }
+.lispish-key { flex: none; max-width: 60%; font-weight: 600; overflow-wrap: anywhere; }
+
+.lispish-row .lispish-shown {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
+}
+
+.lispish-size { flex: none; margin-left: auto; color: var(--lispish-muted); font-size: 9px; }
+.lispish-note { padding: 2px 20px; }
+.lispish-playground .lispish-row button.lispish-more { padding: 2px 20px; color: var(--iris); }
+.lispish-opaque { color: var(--lispish-muted); }
+
+/* The buttons of a row, which show when the row is pointed at or has the focus. */
+.lispish-actions {
+    position: relative;
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
+.lispish-action {
+    flex: none;
+    width: 22px;
+    height: 22px;
+}
+
+.lispish-playground .lispish-row button.lispish-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: var(--iris);
+    opacity: 0;
+}
+
+.lispish-playground .lispish-row:hover button.lispish-action,
+.lispish-playground .lispish-row:focus-within button.lispish-action { opacity: 1; }
+
+@media (hover: none) {
+    .lispish-playground .lispish-row button.lispish-action { opacity: 1; }
+}
+
+.lispish-action svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* To the right of the buttons, so that it covers nothing of the row. */
+.lispish-tip {
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 6px);
+    z-index: 2;
+    transform: translateY(-50%);
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--lispish-text);
+    color: var(--lispish-background);
+    font: 12px var(--sans, system-ui, sans-serif);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lispish-action.lispish-tip-above .lispish-tip {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 4px);
+    left: auto;
+    transform: none;
+}
+
+.lispish-action:hover .lispish-tip,
+.lispish-action:focus-visible .lispish-tip { display: block; }
+
+.lispish-dialog.lispish-inspector { width: min(56rem, calc(100vw - 32px)); }
+
+.lispish-inspector-head,
+.lispish-inspector nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.lispish-inspector-head {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--lispish-border);
+}
+
+.lispish-playground .lispish-inspector nav button,
+.lispish-playground .lispish-inspector td button,
+.lispish-playground .lispish-inspector th button {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+}
+
+.lispish-playground .lispish-inspector nav button { color: var(--iris); font-weight: 600; }
+.lispish-playground .lispish-inspector [data-tab][aria-pressed="true"] {
+    border-color: var(--iris);
+    background: color-mix(in srgb, var(--iris) 11%, var(--lispish-background));
+}
+
+.lispish-inspector-body {
+    overflow: auto;
+    font-size: 13px;
+}
+
+.article .lispish-inspector table {
+    display: table;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    border-collapse: collapse;
+}
+
+.article .lispish-inspector th,
+.article .lispish-inspector td {
+    padding: 4px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--lispish-border);
+    background: none;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.article .lispish-inspector th { position: sticky; top: 0; background: var(--lispish-background); font-weight: 700; }
+.lispish-playground .lispish-inspector button.lispish-into { text-decoration: underline dotted; }
+.lispish-inspector th[aria-sort="ascending"]::after { content: " ↑"; }
+.lispish-inspector th[aria-sort="descending"]::after { content: " ↓"; }
+
+.article .lispish-inspector pre {
+    margin: 0;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.lispish-inspector-path {
+    margin: 0;
+    padding: 8px 16px;
+    border-top: 1px solid var(--lispish-border);
     color: var(--lispish-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
 }
 
 .lispish-watch {
@@ -511,7 +676,6 @@ main:has(.lispish-playground) {
 
 .lispish-dialog {
     box-sizing: border-box;
-    width: min(54rem, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     padding: 0;
     border: 1px solid var(--lispish-border);

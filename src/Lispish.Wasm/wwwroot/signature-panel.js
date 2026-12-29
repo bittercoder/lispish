@@ -1,27 +1,21 @@
 // The signature panel: where the cursor is in the call around it and the calls around that one, with the doc card of one
 // of them beside it.
 import { docCardOf } from './doc-card.js';
-import { colouredNodes, create } from './dom.js';
+import { colouredNodes, create, createSvg } from './dom.js';
 import { segments } from './highlight.js';
 import { elbow, splitSegments } from './repl-logic.js';
-
-function svg(tag, attributes) {
-    const made = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
-    return made;
-}
 
 // Draws a dotted elbow from the marked part of each row to the row below it.
 function join(stairs) {
     const rows = [...stairs.querySelectorAll('button')];
     const origin = stairs.getBoundingClientRect();
-    const lines = svg('svg', { class: 'lispish-stair-lines', 'aria-hidden': 'true' });
+    const lines = createSvg('svg', { class: 'lispish-stair-lines', 'aria-hidden': 'true' });
     rows.slice(1).forEach((row, i) => {
         const part = rows[i].querySelector('mark')?.getBoundingClientRect();
         const call = row.firstElementChild.getClientRects()[0];
         if (!part || !call) return;
         const { d, x, y } = elbow(part, rows[i].getBoundingClientRect().bottom + 4, call, origin);
-        lines.append(svg('path', { d }), svg('circle', { cx: x, cy: y, r: 2.5 }));
+        lines.append(createSvg('path', { d }), createSvg('circle', { cx: x, cy: y, r: 2.5 }));
     });
     stairs.querySelector('svg')?.remove();
     stairs.append(lines);

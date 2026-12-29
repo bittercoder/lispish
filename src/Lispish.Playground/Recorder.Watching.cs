@@ -19,6 +19,7 @@ internal sealed class Recorder : IDisposable
     private IReadOnlyList<RecordedNode> _flow = [];
     private bool _truncated;
     private bool _finished;
+    private readonly TreeStore _trees = new();
     private readonly Lock _recording = new();
 
     public Recorder(Evaluator evaluator, string source, IReadOnlyList<string> watches, List<PlaygroundOutput> output, int maxSteps)
@@ -43,7 +44,7 @@ internal sealed class Recorder : IDisposable
             var top = new DebugFrame("<top-level>", null, _steps.Count > 0 ? _steps[^1].Line : 0, _evaluator.GlobalScope);
             _steps.Add(Step(StepKind.End, [top]));
             _finished = true;
-            return new Recording([.. _steps], [.. _output], _flow, _truncated, failed);
+            return new Recording([.. _steps], [.. _output], _flow, _truncated, failed) { Trees = [.. _trees.Trees] };
         }
     }
 
@@ -109,7 +110,7 @@ internal sealed class Recorder : IDisposable
             kind, inner.Line,
             [.. shown.Take(DeepestStack).Select(f => f.Function is null ? f.Name : CallText(f))],
             shown.Count,
-            [.. variables.Select(v => new RecordedValue(v.Name, Shown(v.Value)))],
+            [.. variables.Select(v => Recorded(v.Name, v.Value))],
             [.. _watches.Select(watch => Watch(watch.Text, watch.Code, inner))],
             _output.Count);
     }
@@ -132,7 +133,7 @@ internal sealed class Recorder : IDisposable
         try
         {
             var value = _evaluator.WithStepsOfItsOwn(WatchSteps, () => frame.Evaluate(_evaluator, code));
-            return new RecordedValue(watch, Shown(value));
+            return Recorded(watch, value);
         }
         catch (Exception e) when (StepLimitExceeded.IsIn(e))
         {
@@ -142,6 +143,13 @@ internal sealed class Recorder : IDisposable
         {
             return new RecordedValue(watch, e is EvalException error ? error.Detail : e.Message, Failed: true);
         }
+    }
+
+    // A tree's text is cut where a value's is, so it is not written out twice.
+    private RecordedValue Recorded(string name, SExprBase value)
+    {
+        var tree = _trees.Add(value);
+        return new RecordedValue(name, tree is { } id ? _trees.Trees[id].Text : Shown(value)) { Tree = tree };
     }
 
     private static string Shown(SExprBase value) => Debugger.Quietly(() => Blamed.ShownWithin(value, LongestValue));

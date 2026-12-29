@@ -61,7 +61,8 @@ public static partial class Exports
 
     /// <summary>
     /// Runs a program on its own and gives all of the run as JSON, for the page to step through: {steps, output, flow,
-    /// truncated, failed}. The watches are a JSON array of expressions. Each output is {kind, text, spans}, as a run gives them.
+    /// truncated, failed, trees}. The watches are a JSON array of expressions. Each output is {kind, text, spans}, as a run
+    /// gives them. A variable or watch says which of the trees is its value.
     /// </summary>
     [JSExport]
     public static async Task<string> RecordAsync(string source, string watches)
@@ -74,7 +75,8 @@ public static partial class Exports
                 output = recording.Output.Select(o => new { kind = Kind(o), text = o.Text, spans = Extra(o) }),
                 recording.Flow,
                 recording.Truncated,
-                recording.Failed
+                recording.Failed,
+                recording.Trees
             },
             Recorded);
     }
