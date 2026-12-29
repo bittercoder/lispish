@@ -474,4 +474,42 @@ public class TransactionTests
     [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (await (dosync-async (swap! a inc)))")]
     [InlineData("(loop [i 0] (await (dosync-async (recur (inc i)))))")]
     public void ADosyncAsyncThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
+
+    [Theory]
+    [InlineData("(fn [] (dosync (when (= @box 0) (retry)) (reset! box 0)))")]
+    [InlineData("(fn-async [] (await (dosync-async (when (= @box 0) (retry)) (reset! box 0))))")]
+    public void AProcessEndedWhileItWaitsTakesNothing(string taker)
+    {
+        Assert.Equal("1", EvalInTime(
+            $"""
+            (def box (tref 0))
+            (def waiting (spawn {taker}))
+            (System.Threading.Thread:Sleep 50)
+            (exit waiting :kill)
+            (await (wait-exit waiting))
+            (dosync (reset! box 1))
+            (System.Threading.Thread:Sleep 100)
+            @box
+            """));
+    }
+
+    // Each side waits for the other to move, so one wake that was lost would leave both waiting.
+    [Fact]
+    public void NoWakeIsLost()
+    {
+        Assert.Equal("4000", EvalInTime(
+            """
+            (def turn (tref 0))
+            (defn player [mine]
+              (fn []
+                (dotimes [i 2000]
+                  (dosync
+                    (unless (= mine (mod @turn 2)) (retry))
+                    (swap! turn inc)))))
+            (def threads (vec (map (fn [m] (new System.Threading.Thread (player m))) [0 1])))
+            (doseq [t threads] (.Start t))
+            (doseq [t threads] (.Join t))
+            @turn
+            """));
+    }
 }
