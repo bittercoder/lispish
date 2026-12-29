@@ -1,7 +1,7 @@
-// What is shown beside the suggestions about the chosen name: what kind of thing it is, how it is written, what it does
+// The doc card, shown beside the suggestion list, says of the chosen name what kind of thing it is, how it is written, what it does
 // and a call that uses it.
 import { segments } from './highlight.js';
-import { codeParts, summaryAndRest } from './preview-text.js';
+import { codeParts, summaryAndRest } from './card-text.js';
 
 const notes = {
     macro: 'rewrites your code before it runs',
@@ -27,15 +27,15 @@ export function coded(highlight, tag, cls, source) {
 }
 
 /**
- * The nodes of the preview. highlight is the runtime's, so that code has the colours that it has in the editor.
+ * The nodes of the doc card. highlight is the runtime's, so that code has the colours that it has in the editor.
  */
-export function previewOf({ signature, kind, doc, example, line }, highlight) {
+export function docCardOf({ signature, kind, doc, example, line }, highlight) {
     const code = (tag, cls, source) => coded(highlight, tag, cls, source);
     const prose = (cls, text) => element('p', cls, ...codeParts(text).map(([part, found]) => {
         if (!found) return part;
-        if (found !== 'code') return element('code', `lispish-preview-${found}`, part);
+        if (found !== 'code') return element('code', `lispish-doc-card-${found}`, part);
         const bare = part.replace(/^`|`$/g, '');
-        return bare.startsWith('(') ? code('code', 'lispish-preview-code', bare) : element('code', 'lispish-preview-code', bare);
+        return bare.startsWith('(') ? code('code', 'lispish-doc-card-code', bare) : element('code', 'lispish-doc-card-code', bare);
     }));
 
     const [summary, rest] = doc ? summaryAndRest(doc) : ['', []];
@@ -45,13 +45,13 @@ export function previewOf({ signature, kind, doc, example, line }, highlight) {
     ].filter(line => line);
 
     return [
-        element('div', 'lispish-preview-head',
-            element('span', `lispish-preview-kind lispish-preview-kind-${kind}`, kind.replace(/-/g, ' ')),
-            element('span', 'lispish-preview-note', notes[kind] ?? '')),
-        ...signature ? [code('pre', 'lispish-preview-signature', signature)] : [],
-        ...summary ? [prose('lispish-preview-summary', summary)] : [],
-        ...rest.map(paragraph => prose('lispish-preview-text', paragraph)),
-        ...example ? [element('div', 'lispish-preview-label', line ? `Declared on line ${line}` : 'Example'), code('pre', 'lispish-preview-example', example)] : [],
-        ...legend.map(line => element('p', 'lispish-preview-legend', line)),
+        element('div', 'lispish-doc-card-head',
+            element('span', `lispish-kind-badge lispish-kind-badge-${kind}`, kind.replace(/-/g, ' ')),
+            element('span', 'lispish-kind-badge-note', notes[kind] ?? '')),
+        ...signature ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
+        ...summary ? [prose('lispish-doc-card-summary', summary)] : [],
+        ...rest.map(paragraph => prose('lispish-doc-card-details', paragraph)),
+        ...example ? [element('div', 'lispish-doc-card-example-label', line ? `Declared on line ${line}` : 'Example'), code('pre', 'lispish-doc-card-example', example)] : [],
+        ...legend.map(line => element('p', 'lispish-doc-card-legend', line)),
     ];
 }

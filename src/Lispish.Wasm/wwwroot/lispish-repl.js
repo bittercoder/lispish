@@ -89,7 +89,7 @@ export function mountRepl(container, { runtime = createRuntime(), busy = () => {
 
     async function evaluate(source = input.value) {
         if (running || deciding || !source.trim()) return;
-        editor.closeMenu();
+        editor.closeSuggestions();
         source = source.trimEnd(); // of the new lines that typing ahead leaves behind
         history.add(source);
         echo(source);

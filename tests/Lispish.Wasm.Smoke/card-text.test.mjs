@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { codeParts, summaryAndRest } from '../../src/Lispish.Wasm/wwwroot/preview-text.js';
+import { codeParts, summaryAndRest } from '../../src/Lispish.Wasm/wwwroot/card-text.js';
 
 const marked = text => codeParts(text).filter(([, kind]) => kind).map(([part, kind]) => `${kind} ${part}`);
 

@@ -1,6 +1,6 @@
 // The editor that examples and the REPL type into: a textarea lying over a coloured copy of its text. The copy is
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
-import { coded, previewOf } from './completion-preview.js';
+import { coded, docCardOf } from './doc-card.js';
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
 import { applyCompletion, changeBetween, kindMark, signatureParts, stepSelection } from './repl-logic.js';
@@ -49,7 +49,7 @@ export function button(label, attributes, action) {
 let editors = 0;
 
 export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
-    const menuId = `lispish-completion-${++editors}`;
+    const menuId = `lispish-suggestions-${++editors}`;
     const painted = create('pre', { class: 'lispish-painted', 'aria-hidden': 'true' });
     const input = create('textarea', {
         class: 'lispish-input', 'aria-label': label, spellcheck: 'false', autocomplete: 'off',
@@ -58,21 +58,21 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     const field = create('div', { class: 'lispish-editor' },
         create('div', { class: 'lispish-layers' }, painted, input));
     // Fixed in place, so that the box that an example is clipped to does not clip it.
-    const menu = create('ul', { class: 'lispish-completions', role: 'listbox', 'aria-label': 'Suggestions' });
-    menu.hidden = true;
+    const suggestionList = create('ul', { class: 'lispish-suggestions', role: 'listbox', 'aria-label': 'Suggestions' });
+    suggestionList.hidden = true;
     // What the chosen suggestion is and does, beside the list.
-    const docs = create('div', { class: 'lispish-completion-docs', role: 'note' });
-    docs.hidden = true;
+    const docCard = create('div', { class: 'lispish-doc-card', role: 'note' });
+    docCard.hidden = true;
     // So that it can be scrolled without the input losing its focus, which would close the list.
-    docs.addEventListener('mousedown', event => event.preventDefault());
+    docCard.addEventListener('mousedown', event => event.preventDefault());
     // How the call that the cursor is in is written, under the input, with the next parameter marked, and examples of it.
-    const signatureLine = create('div', { class: 'lispish-signature', 'aria-live': 'off' });
+    const signatureLine = create('div', { class: 'lispish-signature-line', 'aria-live': 'off' });
     signatureLine.hidden = true;
-    const exampleBox = create('div', { class: 'lispish-signature-example', role: 'note', 'aria-label': 'Example' });
-    exampleBox.hidden = true;
+    const signatureExamples = create('div', { class: 'lispish-signature-examples', role: 'note', 'aria-label': 'Example' });
+    signatureExamples.hidden = true;
     // So that it can be scrolled without the input losing its focus.
-    exampleBox.addEventListener('mousedown', event => event.preventDefault());
-    const element = create('div', { class: 'lispish-field' }, field, signatureLine, exampleBox, menu, docs);
+    signatureExamples.addEventListener('mousedown', event => event.preventDefault());
+    const element = create('div', { class: 'lispish-field' }, field, signatureLine, signatureExamples, suggestionList, docCard);
 
     let state;
     let spans = [];
@@ -147,25 +147,25 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         if (!call) return hideSignature(asked);
         signatureLine.hidden = false;
         const [before, next, after] = signatureParts(call);
-        signatureLine.replaceChildren(before, ...next ? [create('mark', { class: 'lispish-signature-next' }, next)] : [], after,
+        signatureLine.replaceChildren(before, ...next ? [create('mark', { class: 'lispish-signature-current' }, next)] : [], after,
             ...call.hint ? [create('div', { class: 'lispish-signature-hint' }, call.hint)] : []);
-        showExample(call.example);
+        showExamples(call.example);
     }
 
     function hideSignature(asked) {
         signed = asked;
         signatureLine.hidden = true;
-        exampleBox.hidden = true;
+        signatureExamples.hidden = true;
     }
 
     // The examples stay as they are while they are the same, so that they do not flicker.
     let exampled;
-    function showExample(example) {
+    function showExamples(example) {
         if (example && example !== exampled) {
             exampled = example;
-            exampleBox.replaceChildren(coded(runtime.highlight, 'pre', 'lispish-signature-code', example));
+            signatureExamples.replaceChildren(coded(runtime.highlight, 'pre', 'lispish-signature-examples-code', example));
         }
-        exampleBox.hidden = !example;
+        signatureExamples.hidden = !example;
     }
 
     // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is
@@ -175,32 +175,32 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     let chosen = false; // whether Up or Down has been used
     let asked = 0; // goes up with each request and each close, so that an answer that is no longer wanted is dropped
 
-    function closeMenu() {
+    function closeSuggestions() {
         asked++;
         suggestions = { start: 0, items: [] };
-        menu.hidden = true;
-        docs.hidden = true;
-        menu.replaceChildren();
+        suggestionList.hidden = true;
+        docCard.hidden = true;
+        suggestionList.replaceChildren();
         input.removeAttribute('aria-activedescendant');
     }
 
     function showSelection() {
-        [...menu.children].forEach((item, i) => {
+        [...suggestionList.children].forEach((item, i) => {
             item.setAttribute('aria-selected', String(i === selected));
             if (i === selected) {
                 input.setAttribute('aria-activedescendant', item.id);
                 item.scrollIntoView({ block: 'nearest' });
             }
         });
-        showDocumentation();
+        showDocCard();
     }
 
     // The documentation of the chosen name, once the runtime has it. An answer for one that is no longer chosen is dropped.
     let documented = 0;
-    async function showDocumentation() {
+    async function showDocCard() {
         const mine = ++documented;
         const name = suggestions.items[selected];
-        if (!name || !runtime.documentation) return void (docs.hidden = true);
+        if (!name || !runtime.documentation) return void (docCard.hidden = true);
         let written = null;
         try {
             written = await runtime.documentation(name, input.value, input.selectionStart);
@@ -208,9 +208,9 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             // the runtime has gone: there is just no documentation
         }
         if (mine !== documented || suggestions.items[selected] !== name) return;
-        docs.hidden = !written;
-        docs.replaceChildren(...written ? previewOf(written, runtime.highlight) : []);
-        docs.scrollTop = 0;
+        docCard.hidden = !written;
+        docCard.replaceChildren(...written ? docCardOf(written, runtime.highlight) : []);
+        docCard.scrollTop = 0;
         place();
     }
 
@@ -246,42 +246,42 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     // the example around it.
     function place() {
         const line = placeOf(suggestions.start);
-        menu.style.left = `${Math.max(0, Math.min(line.left, innerWidth - menu.offsetWidth - 8))}px`;
+        suggestionList.style.left = `${Math.max(0, Math.min(line.left, innerWidth - suggestionList.offsetWidth - 8))}px`;
         const below = innerHeight - line.bottom;
-        if (below >= menu.offsetHeight + 4 || below >= line.top) {
-            menu.style.top = `${line.bottom + 2}px`;
-            menu.style.bottom = 'auto';
+        if (below >= suggestionList.offsetHeight + 4 || below >= line.top) {
+            suggestionList.style.top = `${line.bottom + 2}px`;
+            suggestionList.style.bottom = 'auto';
         } else {
-            menu.style.bottom = `${innerHeight - line.top + 2}px`;
-            menu.style.top = 'auto';
+            suggestionList.style.bottom = `${innerHeight - line.top + 2}px`;
+            suggestionList.style.top = 'auto';
         }
-        // The documentation goes on the right of the list, level with its top and moved up if it would leave the page. With
+        // The doc card goes on the right of the list, level with its top and moved up if it would leave the page. With
         // no room there it goes under the list or over it, whichever side has more, and is cut to fit.
-        const list = menu.getBoundingClientRect();
+        const list = suggestionList.getBoundingClientRect();
         const room = innerWidth - list.right - 8;
         const beside = room >= 280;
         const spaceBelow = innerHeight - list.bottom - 12;
         const spaceAbove = list.top - 12;
-        docs.style.left = `${beside ? list.right + 4 : list.left}px`;
-        docs.style.width = `${Math.min(520, beside ? room : list.width)}px`;
-        docs.style.maxHeight = `${Math.min(440, beside ? innerHeight - 16 : Math.max(spaceBelow, spaceAbove))}px`;
-        const top = beside ? Math.min(list.top, innerHeight - docs.offsetHeight - 8)
+        docCard.style.left = `${beside ? list.right + 4 : list.left}px`;
+        docCard.style.width = `${Math.min(520, beside ? room : list.width)}px`;
+        docCard.style.maxHeight = `${Math.min(440, beside ? innerHeight - 16 : Math.max(spaceBelow, spaceAbove))}px`;
+        const top = beside ? Math.min(list.top, innerHeight - docCard.offsetHeight - 8)
             : spaceBelow >= spaceAbove ? list.bottom + 4
-            : list.top - docs.offsetHeight - 4;
-        docs.style.top = `${Math.max(8, top)}px`;
+            : list.top - docCard.offsetHeight - 4;
+        docCard.style.top = `${Math.max(8, top)}px`;
     }
 
-    function openMenu(found) {
+    function openSuggestions(found) {
         suggestions = found;
         selected = 0;
         chosen = false;
-        menu.replaceChildren(...found.items.map((item, i) => {
+        suggestionList.replaceChildren(...found.items.map((item, i) => {
             const kind = found.kinds?.[i];
             const entry = create('li', { role: 'option', id: `${menuId}-${i}` },
-                create('span', { class: 'lispish-completion-name' },
-                    ...kind ? [create('span', { class: 'lispish-completion-kind', title: kind.replace(/-/g, ' '), 'aria-hidden': 'true' }, kindMark(kind))] : [],
+                create('span', { class: 'lispish-suggestion-name' },
+                    ...kind ? [create('span', { class: 'lispish-kind-mark', title: kind.replace(/-/g, ' '), 'aria-hidden': 'true' }, kindMark(kind))] : [],
                     item),
-                ...found.details?.[i] ? [create('small', { class: 'lispish-completion-detail' }, found.details[i])] : []);
+                ...found.details?.[i] ? [create('small', { class: 'lispish-suggestion-detail' }, found.details[i])] : []);
             // Mouse down, not click, so that the input keeps its focus.
             entry.addEventListener('mousedown', event => {
                 event.preventDefault();
@@ -290,7 +290,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             });
             return entry;
         }));
-        menu.hidden = false;
+        suggestionList.hidden = false;
         place();
         showSelection();
     }
@@ -298,7 +298,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     function accept() {
         const { text: taken, cursor } = applyCompletion(
             input.value, suggestions.start, input.selectionStart, suggestions.items[selected]);
-        closeMenu();
+        closeSuggestions();
         set(taken);
         input.setSelectionRange(cursor, cursor);
         input.focus();
@@ -308,14 +308,14 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     async function suggest(all = false) {
         const mine = ++asked;
         const { selectionStart: cursor, selectionEnd, value } = input;
-        if (!runtime.complete || state !== 'ready' || cursor !== selectionEnd) return closeMenu();
+        if (!runtime.complete || state !== 'ready' || cursor !== selectionEnd) return closeSuggestions();
         try {
             const found = await runtime.complete(value, cursor, all);
             if (mine !== asked || input.value !== value || input.selectionStart !== cursor) return;
-            if (found.items.length === 0) closeMenu();
-            else openMenu(found);
+            if (found.items.length === 0) closeSuggestions();
+            else openSuggestions(found);
         } catch {
-            if (mine === asked) closeMenu(); // stopped, or the runtime has gone: nothing to suggest
+            if (mine === asked) closeSuggestions(); // stopped, or the runtime has gone: nothing to suggest
         }
     }
 
@@ -416,31 +416,31 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             close();
             return;
         }
-        if (indentOnEnter && event.key === 'Enter' && menu.hidden && !event.isComposing && !event.ctrlKey && !event.metaKey
+        if (indentOnEnter && event.key === 'Enter' && suggestionList.hidden && !event.isComposing && !event.ctrlKey && !event.metaKey
             && !event.altKey) {
             event.preventDefault();
             newLine();
             return;
         }
-        if (event.isComposing || menu.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.isComposing || suggestionList.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
         const { key, shiftKey } = event;
         if (key === 'ArrowUp' || key === 'ArrowDown') {
             selected = stepSelection(selected, suggestions.items.length, key);
             chosen = true;
             showSelection();
         } else if ((key === 'Tab' || key === 'Enter' && chosen) && !shiftKey) accept();
-        else if (key === 'Escape') closeMenu();
+        else if (key === 'Escape') closeSuggestions();
         else return;
         event.preventDefault();
         event.stopImmediatePropagation();
     });
     input.addEventListener('keyup', event => {
-        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) closeMenu(); // the cursor has left the name
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) closeSuggestions(); // the cursor has left the name
     });
-    input.addEventListener('click', closeMenu);
-    input.addEventListener('blur', closeMenu);
-    addEventListener('resize', closeMenu);
-    addEventListener('scroll', () => { if (!menu.hidden) place(); }, true);
+    input.addEventListener('click', closeSuggestions);
+    input.addEventListener('blur', closeSuggestions);
+    addEventListener('resize', closeSuggestions);
+    addEventListener('scroll', () => { if (!suggestionList.hidden) place(); }, true);
     input.addEventListener('input', infer);
     input.addEventListener('input', sync);
     input.addEventListener('input', () => suggest());
@@ -465,7 +465,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         /** Resolves when the brackets for what has been typed are in, which they are a moment after it. */
         settled: () => pending,
         set,
-        closeMenu,
+        closeSuggestions,
         seed,
         show() {
             visible = true;

@@ -96,16 +96,16 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
-    test('a suggestion is previewed with its kind, signature and example, coloured as code', async () => {
+    test('the doc card shows a suggestion’s kind, signature and example, coloured as code', async () => {
         await button('REPL').click();
         await page.getByRole('status').filter({ hasText: /Loading/ }).waitFor({ state: 'hidden' });
         await page.getByLabel('Lispish input').pressSequentially('(for', { delay: 100 });
-        const preview = page.locator('.lispish-completion-docs:visible');
+        const docCard = page.locator('.lispish-doc-card:visible');
 
-        await shows(preview, 'macro');
-        await shows(preview.locator('.lispish-preview-signature .lispish-head'), 'for');
-        await shows(preview.locator('.lispish-preview-example'), ':when');
-        await shows(preview.locator('code.lispish-preview-keyword'), ':let');
+        await shows(docCard, 'macro');
+        await shows(docCard.locator('.lispish-doc-card-signature .lispish-head'), 'for');
+        await shows(docCard.locator('.lispish-doc-card-example'), ':when');
+        await shows(docCard.locator('code.lispish-doc-card-keyword'), ':let');
         assert.deepEqual(errors, []);
     });
 
@@ -272,31 +272,31 @@ describe('the Playground', { timeout: 300_000 }, () => {
 
     test('the form that the cursor is in is explained at every place in it', async () => {
         const input = await startRepl();
-        const signature = page.locator('.lispish-signature:visible');
-        const example = page.locator('.lispish-signature-example:visible');
+        const signatureLine = page.locator('.lispish-signature-line:visible');
+        const signatureExamples = page.locator('.lispish-signature-examples:visible');
         const place = async (code, after) => {
             await input.fill(code);
             await input.evaluate((area, at) => area.setSelectionRange(at, at), code.indexOf(after) + after.length);
             await input.press('Shift'); // the line follows the keys that are let go
         };
         await input.fill('(if');
-        await shows(signature, '(if test then [else])');
-        await shows(example, '(if false "yes")');
+        await shows(signatureLine, '(if test then [else])');
+        await shows(signatureExamples, '(if false "yes")');
         await input.press('Escape');
 
         await place('(let [dog 5] ($ "test {dog}"))', 'te');
-        await shows(signature, '($ [binding...]');
+        await shows(signatureLine, '($ [binding...]');
         await place('(let [dog 5] ($ "test {dog}"))', '[d');
-        await shows(signature, '(let [name value...]');
+        await shows(signatureLine, '(let [name value...]');
     });
 
     test('a local name is offered as one, with the line that declares it', async () => {
         const input = await startRepl();
         await input.pressSequentially('(let [total 1] (+ to');
-        const preview = page.locator('.lispish-completion-docs:visible');
-        await shows(preview, 'Declared on line 1');
-        assert.equal(await preview.locator('.lispish-preview-kind').textContent(), 'local');
-        assert.match(await preview.textContent(), /A let name\..*\(let \[total 1\]/);
+        const docCard = page.locator('.lispish-doc-card:visible');
+        await shows(docCard, 'Declared on line 1');
+        assert.equal(await docCard.locator('.lispish-kind-badge').textContent(), 'local');
+        assert.match(await docCard.textContent(), /A let name\..*\(let \[total 1\]/);
     });
 
 });

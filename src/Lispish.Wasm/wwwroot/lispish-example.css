@@ -216,7 +216,7 @@
     min-width: 0;
 }
 
-.lispish-completions {
+.lispish-suggestions {
     position: fixed; /* placed by the editor, as what it is in may clip it */
     z-index: 10;
     min-width: 12em;
@@ -234,7 +234,7 @@
     box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
 }
 
-.lispish-completions li {
+.lispish-suggestions li {
     display: flex;
     justify-content: space-between;
     gap: 1.5em;
@@ -243,12 +243,12 @@
     white-space: pre;
 }
 
-.lispish-completions li[aria-selected='true'] {
+.lispish-suggestions li[aria-selected='true'] {
     color: var(--lispish-background);
     background: var(--lispish-bracket1);
 }
 
-.lispish-completion-detail {
+.lispish-suggestion-detail {
     font-size: 0.8em;
     color: var(--lispish-muted);
     align-self: center;
@@ -257,12 +257,12 @@
     text-overflow: ellipsis;
 }
 
-.lispish-completions li[aria-selected='true'] .lispish-completion-detail {
+.lispish-suggestions li[aria-selected='true'] .lispish-suggestion-detail {
     color: inherit;
     opacity: 0.8;
 }
 
-.lispish-completion-kind {
+.lispish-kind-mark {
     display: inline-block;
     width: 1.4em;
     margin-right: 0.3em;
@@ -270,11 +270,11 @@
     color: var(--lispish-muted);
 }
 
-.lispish-completions li[aria-selected='true'] .lispish-completion-kind {
+.lispish-suggestions li[aria-selected='true'] .lispish-kind-mark {
     color: inherit;
 }
 
-.lispish-completion-docs {
+.lispish-doc-card {
     position: fixed;
     z-index: 11;
     box-sizing: border-box;
@@ -289,7 +289,7 @@
     box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
 }
 
-.lispish-preview-head {
+.lispish-doc-card-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -297,7 +297,7 @@
     margin-bottom: 8px;
 }
 
-.lispish-preview-kind {
+.lispish-kind-badge {
     --kind: var(--lispish-muted);
     padding: 1px 8px;
     border: 1px solid color-mix(in srgb, var(--kind) 55%, transparent);
@@ -310,18 +310,18 @@
     text-transform: uppercase;
 }
 
-.lispish-preview-kind-function, .lispish-preview-kind-generic { --kind: var(--teal, #0f9b8e); }
-.lispish-preview-kind-macro { --kind: var(--iris, #7c6cf0); }
-.lispish-preview-kind-special-form { --kind: var(--coral, #e8705a); }
-.lispish-preview-kind-value, .lispish-preview-kind-local { --kind: var(--amber, #d99a1b); }
+.lispish-kind-badge-function, .lispish-kind-badge-generic { --kind: var(--teal, #0f9b8e); }
+.lispish-kind-badge-macro { --kind: var(--iris, #7c6cf0); }
+.lispish-kind-badge-special-form { --kind: var(--coral, #e8705a); }
+.lispish-kind-badge-value, .lispish-kind-badge-local { --kind: var(--amber, #d99a1b); }
 
-.lispish-preview-note,
-.lispish-preview-legend {
+.lispish-kind-badge-note,
+.lispish-doc-card-legend {
     color: var(--lispish-muted);
     font-size: 12px;
 }
 
-.lispish-completion-docs pre {
+.lispish-doc-card pre {
     margin: 0 0 8px;
     padding: 6px 10px;
     border: 0;
@@ -333,17 +333,17 @@
     overflow-wrap: anywhere;
 }
 
-.lispish-completion-docs p {
+.lispish-doc-card p {
     margin: 0 0 8px;
     line-height: 1.5;
 }
 
-.lispish-preview-summary {
+.lispish-doc-card-summary {
     font-size: 14px;
     font-weight: 600;
 }
 
-.lispish-completion-docs code {
+.lispish-doc-card code {
     padding: 0 4px;
     border: 0;
     border-radius: 4px;
@@ -352,14 +352,14 @@
     font: 500 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-.lispish-completion-docs code.lispish-preview-keyword {
+.lispish-doc-card code.lispish-doc-card-keyword {
     color: var(--lispish-variable);
     background: color-mix(in srgb, var(--lispish-variable) 14%, transparent);
 }
 
-.lispish-completion-docs code.lispish-preview-literal { color: var(--lispish-string); }
+.lispish-doc-card code.lispish-doc-card-literal { color: var(--lispish-string); }
 
-.lispish-preview-label {
+.lispish-doc-card-example-label {
     margin: 2px 0 4px;
     color: var(--lispish-muted);
     font-size: 11px;
@@ -368,9 +368,9 @@
     text-transform: uppercase;
 }
 
-.lispish-completion-docs > :last-child { margin-bottom: 0; }
+.lispish-doc-card > :last-child { margin-bottom: 0; }
 
-.lispish-signature {
+.lispish-signature-line {
     padding: 2px 8px;
     font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     white-space: pre;
@@ -379,7 +379,7 @@
     color: var(--lispish-muted);
 }
 
-.lispish-signature-next {
+.lispish-signature-current {
     color: var(--lispish-text);
     background: none;
     font-weight: 700;
@@ -390,13 +390,13 @@
     white-space: pre-wrap;
 }
 
-.lispish-signature-example {
+.lispish-signature-examples {
     max-height: 7.5em;
     overflow: auto;
     padding: 0 8px 4px;
 }
 
-.lispish-signature-example pre {
+.lispish-signature-examples pre {
     margin: 0;
     padding: 0;
     border: 0;
