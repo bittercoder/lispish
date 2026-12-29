@@ -38,9 +38,9 @@ gh workflow run release.yml -f version=0.7.0-rc.1              # a chosen versio
 Before running it, read `changes/` and check that the notes say what users need, and that the last nightly run of
 `Full` passed. After a minor release, check that `site/upgrading.md` says what to change.
 
-It commits the release on a branch, tests and packs that commit, and only then merges it into `main`, tags it and
-publishes. If it fails before the tag, fix `main` and run it again. If it fails after, use "Re-run failed jobs": a
-version on NuGet.org can't be taken back. A prerelease is tagged and published, but not merged.
+It commits the release on a branch, tests and packs that commit, and only then merges it into `main` by a pull
+request, tags it and publishes. If it fails before the merge, fix `main` and run it again. If it fails after, use
+"Re-run failed jobs": a version on NuGet.org can't be taken back. A prerelease is tagged and published, but not merged.
 
 `node scripts/prepare-release.mjs` shows what the release commit will hold. Discard its edits afterwards.
 

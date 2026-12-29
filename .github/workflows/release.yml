@@ -1,12 +1,15 @@
 # Releases a version, when asked to:  gh workflow run release.yml
 #
 # The notes in changes/ pick the version and become its part of CHANGELOG.md, in a commit on a release branch. That
-# commit is tested and packed, and only then merged into main and tagged. The container images are pushed to ghcr.io, a
+# commit is tested and packed, and only then merged into main by a pull request, and tagged. The container images are pushed to ghcr.io, a
 # GitHub release is made with the packages, they are pushed to NuGet.org, the VS Code extension is published to the
 # Marketplace and the documentation is published. A prerelease, such as 0.7.0-rc.1, is tagged but not merged, and
 # leaves the extension and the documentation as they are.
 #
-# A run that fails before the tag can be run again from the start, and one that fails after it with "Re-run failed jobs".
+# A run that fails before the merge can be run again from the start, and one that fails after it with "Re-run failed jobs".
+#
+# main takes changes by pull request only. For the workflow to open one, the repository has to allow it: Settings >
+# Actions > General > "Allow GitHub Actions to create and approve pull requests".
 #
 # NuGet.org takes the packages by Trusted Publishing, so no key is kept here: its policy names this repository, this
 # file and the `nuget` environment, and the nuget job asks for a key that lasts an hour. The Marketplace does the same,
@@ -195,12 +198,13 @@ jobs:
       - name: Build the images and try them
         run: scripts/try-images.sh "$VERSION"
 
-  # From here the release is public. The merge and the tag are pushed together, or neither is.
+  # From here the release is public. The tag follows the merge, and a re-run of this job skips what is done already.
   tag:
     needs: [prepare, test, pack, install, arm-images]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
@@ -210,17 +214,25 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag -f "v$VERSION" "$SHA"
-          if [ "$PRERELEASE" = true ]; then
-            git push origin "v$VERSION"
-          else
-            git merge --no-edit "$SHA"
-            git push --atomic origin HEAD:main "v$VERSION"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="release/v$VERSION"
+          if [ "$PRERELEASE" != true ] && ! git merge-base --is-ancestor "$SHA" HEAD; then
+            if [ -z "$(gh pr list --base main --head "$branch" --json number --jq '.[].number')" ]; then
+              gh pr create --base main --head "$branch" --title "Release $VERSION" \
+                --body "The release commit that the Release workflow made and tested."
+            fi
+            # GitHub may not have worked out yet whether a new pull request can be merged.
+            for attempt in 1 2 3 4 5; do
+              gh pr merge "$branch" --merge --match-head-commit "$SHA" && break
+              if [ "$attempt" = 5 ]; then exit 1; fi
+              sleep 10
+            done
           fi
-          git push origin --delete "release/v$VERSION" || echo "The release branch is gone already."
+          git tag -f "v$VERSION" "$SHA"
+          git push origin "v$VERSION"
+          git push origin --delete "$branch" || echo "The release branch is gone already."
 
   images:
     needs: [prepare, tag]
