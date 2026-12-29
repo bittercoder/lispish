@@ -21,7 +21,7 @@ empty. With `retry`, the transaction waits until something changes and then runs
 ```
 
 `dosync-async` is the form of `dosync` that returns a task. It's here because the delivery comes later in the same
-program. New in {{next}}.
+program. New in 0.6.7.
 
 ## Retry
 
@@ -110,7 +110,7 @@ To put a time limit on a wait, end `or-else` with `(after milliseconds body...)`
 ```
 
 The limit counts from the first time the transaction has to wait. Changes that don't satisfy it don't start the limit
-again. `(after 0 ...)` never waits, and `nil` milliseconds means no limit. New in {{next}}.
+again. `(after 0 ...)` never waits, and `nil` milliseconds means no limit. New in 0.6.7.
 
 To give up for another reason, have the transaction read a tref that says so:
 

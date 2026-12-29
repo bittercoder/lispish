@@ -1,7 +1,7 @@
 # Queues and semaphores
 
 `lispish.stm` is a [built-in module](loading.md#built-in-modules) with a queue and a semaphore that wait inside
-[transactions](transactions.md). New in {{next}}.
+[transactions](transactions.md). New in 0.6.7.
 
 ```lisp
 (require lispish.stm :as stm)
