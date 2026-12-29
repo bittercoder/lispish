@@ -7,6 +7,6 @@ error: The transaction could not commit
 9 │ │     (reset! total (inc seen))))
   │ ╰───────────────────────────────^ every attempt at this was overtaken
 
-dosync: gave up after 10000 attempts, as other code kept changing what it read
+dosync: gave up after 10000 attempts, as other code kept changing the trefs it uses
 
 Make the body shorter, or look for code in it that waits for another transaction on the same trefs.

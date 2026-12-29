@@ -1,0 +1,9 @@
+error: A commute that retries
+  ┌─ stm-commute-retry.lsp:2:33
+  │
+2 │ (dosync (commute! total (fn [n] (retry))))
+  │                                 ^^^^^^^ this function only makes a new value
+
+retry: a commute! function cannot wait
+
+Read the tref with @ in the dosync, call retry there, and change it with swap!.

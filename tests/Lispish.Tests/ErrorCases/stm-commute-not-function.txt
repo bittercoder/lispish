@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ stm-commute-not-function.lsp:2:25
+  │
+2 │ (dosync (commute! total 5))
+  │                         ^ this is an Integer
+
+The commute! function expects this argument to be of this type:
+
+    Function
+
+But this argument has this value:
+
+    5
+
+commute! calls the function with the value it holds. To set the tref to 5, use reset!.

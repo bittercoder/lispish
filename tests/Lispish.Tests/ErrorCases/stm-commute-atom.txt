@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ stm-commute-atom.lsp:1:19
+  │
+1 │ (dosync (commute! (atom 1) inc))
+  │                   ^^^^^^^^ this is an Atom
+
+The commute! function expects this argument to be of this type:
+
+    a tref
+
+But this argument has this value:
+
+    #<atom 1>
+
+Change an atom with swap!, outside dosync.

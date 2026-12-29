@@ -1,0 +1,9 @@
+error: Not in a transaction
+  ┌─ stm-after-outside.lsp:1:1
+  │
+1 │ (or-else 1 (after 10 2))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^ this is not inside dosync
+
+or-else: there is no transaction to run it in
+
+Put it inside dosync, as in (dosync (or-else (take-one a) (after 1000 :none))).

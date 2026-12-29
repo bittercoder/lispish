@@ -1,0 +1,9 @@
+error: Changed outside a transaction
+  ┌─ stm-commute-outside.lsp:2:1
+  │
+2 │ (commute! total inc)
+  │ ^^^^^^^^^^^^^^^^^^^^ this tref is changed with no transaction
+
+commute!: a tref can only be changed inside dosync
+
+Put the change in dosync, as in (dosync (commute! ...)).

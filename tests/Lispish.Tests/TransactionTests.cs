@@ -65,7 +65,7 @@ public class TransactionTests
             (def counter (agent 0))
             (try (dosync (send counter inc) (after-commit (swap! ran inc)) (throw (new System.Exception "no")))
               (catch System.Exception e nil))
-            (await-for 1000 counter)
+            (await counter)
             (list @counter @ran)
             """));
     }
@@ -89,7 +89,7 @@ public class TransactionTests
               (after-commit (swap! ran inc))
               (swap! r inc)
               (when (= (get attempts :n) 1) (commit-elsewhere)))
-            (await-for 1000 counter)
+            (await counter)
             (list (get attempts :n) @counter @ran)
             """));
     }
@@ -316,7 +316,7 @@ public class TransactionTests
             (System.Threading.Thread:Sleep 20)
             (dosync (reset! ready true))
             (.Join waiter)
-            (await-for 1000 counter)
+            (await counter)
             @counter
             """));
     }
@@ -530,4 +530,170 @@ public class TransactionTests
     [InlineData("(await (dosync-async (retry)))")]
     [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (await (dosync-async (swap! a inc)))")]
     public void AWaitThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
+
+    [Theory]
+    [InlineData("(def a (tref 1)) (dosync (commute! a + 2 3)) @a", "6")]
+    [InlineData("(def a (tref 1)) (dosync (commute! a inc))", "nil")]
+    [InlineData("(def a (tref 1)) (list (dosync (commute! a inc) (commute! a * 10) @a) @a)", "(20 20)")]
+    [InlineData("(def a (tref 1)) (dosync (swap! a inc) (commute! a * 10)) @a", "20")]
+    [InlineData("(def a (tref 1)) (dosync (commute! a inc) (reset! a 7)) @a", "7")]
+    [InlineData("(def a (tref 1)) (dosync (commute! a inc) (swap! a * 10)) @a", "20")]
+    [InlineData("(def a (tref 0)) (def b (tref 0)) (dosync (or-else (do (commute! a inc) (commute! b inc) (retry)) (commute! b + 5))) (list @a @b)", "(0 5)")]
+    [InlineData("(def a (tref 0)) (dosync (commute! a inc) (or-else (do (commute! a inc) @a (retry)) :other)) @a", "1")]
+    [InlineData("(def a (tref 0)) (def seen (atom nil)) (add-watch a :w (fn [k r old new] (reset! seen (list old new)))) (dosync (commute! a inc) (commute! a inc)) @seen", "(0 2)")]
+    [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (try (dosync (commute! a inc)) (catch System.Exception e nil)) @a", "1")]
+    public void CommuteChangesATrefWhenTheTransactionCommits(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    // Another thread commits to the tref while the body runs, which only commute! lets pass.
+    [Theory]
+    [InlineData("(commute! total inc)", "(2 1)")]
+    [InlineData("(commute! total inc) @total", "(2 2)")]
+    [InlineData("@total (commute! total inc)", "(2 2)")]
+    [InlineData("(swap! total inc)", "(2 2)")]
+    public void ACommuteDoesNotRunTheBodyAgainUnlessTheBodyReadTheTref(string body, string expected)
+    {
+        Assert.Equal(expected, Eval(
+            $$"""
+            (def total (tref 0))
+            (def runs (atom 0))
+            (def gate (new System.Threading.Barrier 2))
+            (def other (new System.Threading.Thread (fn []
+                (.SignalAndWait gate) (dosync (swap! total inc)) (.SignalAndWait gate))))
+            (.Start other)
+            (def counted (mutable-dict (:n 0)))
+            (dosync
+              {{body}}
+              (put! counted :n (inc (get counted :n)))
+              (when (= (get counted :n) 1) (.SignalAndWait gate) (.SignalAndWait gate)))
+            (.Join other)
+            (list @total (get counted :n))
+            """));
+    }
+
+    [Fact]
+    public void ConcurrentCommutesLoseNothingAndKeepToTheValidator()
+    {
+        Assert.Equal("(1000 1000)", Eval(
+            """
+            (def total (tref 0 :validator (fn [n] (<= n 1000))))
+            (def refused (atom 0))
+            (def threads (vec (map (fn [i] (new System.Threading.Thread (fn []
+                (dotimes [j 500]
+                  (try (dosync (commute! total inc))
+                    (catch System.Exception e (swap! refused inc)))))))
+              (range 4))))
+            (doseq [t threads] (.Start t))
+            (doseq [t threads] (.Join t))
+            (list @total @refused)
+            """));
+    }
+
+    private const string Shelf = "(def a (tref 0)) (def b (tref 0)) (defn take-one [s] (do (when (= @s 0) (retry)) (swap! s dec) :got)) ";
+
+    [Theory]
+    [InlineData("(dosync (or-else (take-one a) (after 30 :gave-up)))", ":gave-up")]
+    [InlineData("(dosync (or-else (take-one a) (take-one b) (after 0 :gave-up)))", ":gave-up")]
+    [InlineData("(await (dosync-async (or-else (take-one a) (after 30 :gave-up))))", ":gave-up")]
+    [InlineData("(list (dosync (or-else (do (swap! a inc) (retry)) (after 10 (swap! b inc) :late))) @a @b)", "(:late 0 1)")]
+    [InlineData("(dosync (or-else (retry) (after 10 :x)))", ":x")]
+    [InlineData("(list (dosync (list (or-else (take-one a) (after 20 :first)) (or-else (take-one b) (after 40 :second)))) 1)", "((:first :second) 1)")]
+    [InlineData("(dosync (or-else (or-else (take-one a) (after 10 (retry))) (after 40 :outer)))", ":outer")]
+    [InlineData("(def later (dosync-async (or-else (take-one a) (after nil :gave-up)))) (dosync (reset! a 1)) (await later)", ":got")]
+    [InlineData("(def later (dosync-async (or-else (take-one a) (after 60000 :gave-up)))) (dosync (reset! a 1)) (list (await later) @a)", "(:got 0)")]
+    public void OrElseGivesUpAfterATime(string source, string expected) => Assert.Equal(expected, EvalInTime(Shelf + source));
+
+    [Fact]
+    public void ChangesThatDoNotSatisfyARetryDoNotRestartItsTimeLimit()
+    {
+        Assert.Equal(":gave-up", EvalInTime(
+            """
+            (def a (tref 0))
+            (def done (atom false))
+            (def busy (new System.Threading.Thread (fn []
+                (while (not @done) (dosync (swap! a dec)) (System.Threading.Thread:Sleep 5)))))
+            (.Start busy)
+            (def result (dosync (or-else (do (when (< @a 1) (retry)) :got) (after 80 :gave-up))))
+            (reset! done true)
+            result
+            """));
+    }
+
+    // The body takes another path when it runs again, and each limit must still be its own.
+    [Fact]
+    public void ATimeLimitIsNotTakenByAnotherAfterARerun()
+    {
+        Assert.Equal(":slow-not-yet", EvalInTime(
+            """
+            (def a (tref 0))
+            (def fast (tref true))
+            (def later (dosync-async
+              (if @fast
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 20000 :fast-gave-up))
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 60000 :slow-gave-up)))))
+            (def quick (dosync-async
+              (if @fast
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 30 :quick-gave-up))
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 60000 :slow-not-yet-up)))))
+            (System.Threading.Thread:Sleep 5)
+            (dosync (reset! fast false))
+            (System.Threading.Thread:Sleep 100)
+            (dosync (reset! a 1))
+            (if (= (await quick) :got) :slow-not-yet (await quick))
+            """));
+    }
+
+    [Theory]
+    [InlineData("(swap! a inc) (commute! b inc)")]
+    [InlineData("(commute! b inc) (swap! a inc)")]
+    [InlineData("(commute! a inc) (commute! b inc)")]
+    public void AValidatorSeesWhatTheTransactionCommutes(string body)
+    {
+        Assert.Equal("(4 5)", Eval(
+            $$"""
+            (def b (tref 5))
+            (def a (tref 4 :validator (fn [n] (<= (+ n @b) 10))))
+            (try (dosync {{body}}) (catch System.Exception e nil))
+            (list @a @b)
+            """));
+    }
+
+    [Fact]
+    public void ACommuteThatThrowsWhenReadIsNotLost()
+    {
+        Assert.Equal("(\"failed\" 1)", Eval(
+            """
+            (def a (tref 1))
+            (def result
+              (try
+                (dosync
+                  (commute! a + 5)
+                  (commute! a (fn [n] (throw (new System.Exception "no"))))
+                  (try @a (catch System.Exception e nil)))
+                "committed"
+                (catch System.Exception e "failed")))
+            (list result @a)
+            """));
+    }
+
+    [Fact]
+    public void ACommuteThatIsAlwaysOvertakenGivesUp()
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(
+            """
+            (def a (tref 0))
+            (def calls (mutable-dict (:n 0)))
+            (def go (new System.Threading.SemaphoreSlim 0))
+            (def gone (new System.Threading.SemaphoreSlim 0))
+            (def other (new System.Threading.Thread (fn []
+              (while true (.Wait go) (dosync (swap! a inc)) (.Release gone)))))
+            (set! (.IsBackground other) true)
+            (.Start other)
+            (defn overtake [] (.Release go) (.Wait gone))
+            (dosync (commute! a (fn [n] (put! calls :n (inc (get calls :n))) (overtake) (inc n))))
+            """));
+        Assert.Contains("gave up", error.Message);
+        Assert.Equal("10000", evaluator.EvalAll("(get calls :n)").ToSyntax());
+    }
 }

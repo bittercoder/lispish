@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ stm-after-not-number.lsp:2:33
+  │
+2 │ (dosync (or-else (retry) (after "5" :none)))
+  │                                 ^^^ this is a String
+
+The or-else form expects this argument to be of this type:
+
+    a number of milliseconds, 0 or more
+
+But this argument has this value:
+
+    "5"

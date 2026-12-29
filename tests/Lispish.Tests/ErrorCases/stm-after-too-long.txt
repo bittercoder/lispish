@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ stm-after-too-long.lsp:2:33
+  │
+2 │ (dosync (or-else (retry) (after 9999999999 :none)))
+  │                                 ^^^^^^^^^^ this is an Integer
+
+The or-else form expects this argument to be of this type:
+
+    a number of milliseconds, up to 49 days
+
+But this argument has this value:
+
+    9999999999

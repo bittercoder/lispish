@@ -1,0 +1,9 @@
+error: A tref used in a commute
+  ┌─ stm-commute-writes.lsp:3:33
+  │
+3 │ (dosync (commute! total (fn [n] (reset! count n) (inc n))))
+  │                                 ^^^^^^^^^^^^^^^^ this function may only use what it is given
+
+commute!: its function cannot read or change a tref
+
+Pass what else it needs as an argument, as in (commute! log conj @user), and change other trefs in the dosync.
