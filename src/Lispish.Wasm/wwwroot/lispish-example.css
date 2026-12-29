@@ -411,15 +411,36 @@
     cursor: pointer;
 }
 
+.lispish-stairs {
+    position: relative;
+    padding: 0 10px;
+}
+
 .lispish-signature-panel button.lispish-signature-line,
 .lispish-signature-panel button.lispish-context-row {
     display: block;
-    width: 100%;
-    padding: 1px 10px;
+    margin: 10px 0 0 calc(var(--depth) * 22px);
+    padding: 1px 0;
     white-space: pre-wrap;
 }
 
+.lispish-signature-panel button:first-child { margin-top: 0; }
 .lispish-signature-panel button.lispish-signature-line { color: var(--lispish-text); font-size: 14px; }
+
+.lispish-stair-lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    color: var(--lispish-bracket1);
+    opacity: 0.9;
+}
+
+/* A page may give every svg a stroke, so what is not a line says that it has none. */
+.lispish-stair-lines path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 0 4.5; }
+.lispish-stair-lines circle { fill: currentColor; stroke: none; }
 
 .lispish-signature-current {
     color: var(--lispish-text);
@@ -430,13 +451,7 @@
 
 .lispish-signature-hint { padding: 0 10px; white-space: pre-wrap; }
 
-.lispish-context {
-    margin-top: 6px;
-    padding-top: 4px;
-    border-top: 1px solid var(--lispish-border);
-}
-
-.lispish-signature-panel .lispish-context button[aria-pressed='true'] {
+.lispish-signature-panel button.lispish-context-row[aria-pressed='true'] {
     background: color-mix(in srgb, var(--lispish-text) 9%, transparent);
 }
 

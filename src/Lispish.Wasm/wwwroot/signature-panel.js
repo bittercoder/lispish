@@ -2,13 +2,35 @@
 // of them beside it.
 import { docCardOf } from './doc-card.js';
 import { segments } from './highlight.js';
-import { splitSegments } from './repl-logic.js';
+import { elbow, splitSegments } from './repl-logic.js';
 
 function element(tag, attributes, ...children) {
     const made = document.createElement(tag);
     for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
     made.append(...children);
     return made;
+}
+
+function svg(tag, attributes) {
+    const made = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
+    return made;
+}
+
+// Draws a dotted elbow from the marked part of each row to the row below it.
+function join(stairs) {
+    const rows = [...stairs.querySelectorAll('button')];
+    const origin = stairs.getBoundingClientRect();
+    const lines = svg('svg', { class: 'lispish-stair-lines', 'aria-hidden': 'true' });
+    rows.slice(1).forEach((row, i) => {
+        const part = rows[i].querySelector('mark')?.getBoundingClientRect();
+        const call = row.firstElementChild.getClientRects()[0];
+        if (!part || !call) return;
+        const { d, x, y } = elbow(part, rows[i].getBoundingClientRect().bottom + 4, call, origin);
+        lines.append(svg('path', { d }), svg('circle', { cx: x, cy: y, r: 2.5 }));
+    });
+    stairs.querySelector('svg')?.remove();
+    stairs.append(lines);
 }
 
 /** 'changed' is called when the size of the panel or the card may no longer be what it was. */
@@ -58,12 +80,25 @@ export function createSignaturePanel(runtime, changed) {
         return button;
     }
 
+    // The lines are measured, so they are drawn once the rows have a size, and again when it changes.
+    const sized = new ResizeObserver(([{ target }]) => {
+        if (!target.offsetHeight) return;
+        join(target);
+        panel.scrollTop = panel.scrollHeight; // the call at the cursor is at the bottom
+    });
+
     function draw() {
-        const [call] = calls;
-        panel.replaceChildren(
-            choice(0, 'lispish-signature-line', marked(call)),
-            ...call.hint ? [element('div', { class: 'lispish-signature-hint' }, call.hint)] : [],
-            ...calls.length > 1 ? [element('div', { class: 'lispish-context', 'aria-label': 'Inside' }, ...calls.slice(1).map((outer, i) => choice(i + 1, 'lispish-context-row', marked(outer))))] : []);
+        // Outermost first, as the code nests, so the call at the cursor is last.
+        const rows = calls.map((call, i) => {
+            const row = choice(i, i ? 'lispish-context-row' : 'lispish-signature-line', marked(call));
+            row.style.setProperty('--depth', Math.min(calls.length - 1 - i, 6));
+            return row;
+        }).reverse();
+        const stairs = element('div', { class: 'lispish-stairs' }, ...rows);
+        const { hint } = calls[0];
+        sized.disconnect();
+        panel.replaceChildren(stairs, ...hint ? [element('div', { class: 'lispish-signature-hint' }, hint)] : []);
+        sized.observe(stairs);
         showCard();
         changed();
     }

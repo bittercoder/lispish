@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCompletion, atEndOfInput, changeBetween, createHistory, historyStep, kindMark, overflow, splitSegments, prompt, stepSelection } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
+import { applyCompletion, atEndOfInput, changeBetween, createHistory, historyStep, kindMark, overflow, splitSegments, elbow, prompt, stepSelection } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
 
 test('history steps back and forward, and keeps what was being typed', () => {
     const history = createHistory();
@@ -98,4 +98,10 @@ test('coloured parts are split where the current part starts and ends', () => {
         [['a ', null], ['b', 'keyword']],
         [['c', 'keyword']],
     ]);
+});
+
+test('an elbow drops from a part, turns under its line and runs into the call below', () => {
+    const slot = { left: 100, width: 40, bottom: 20 };
+    const line = { left: 50, top: 30, height: 10 };
+    assert.deepEqual(elbow(slot, 24, line, { left: 10, top: 0 }), { d: 'M 100 20 V 24 H 28 V 35 H 37', x: 37, y: 35 });
 });

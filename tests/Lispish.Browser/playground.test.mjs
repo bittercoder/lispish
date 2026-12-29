@@ -298,6 +298,8 @@ describe('the Playground', { timeout: 300_000 }, () => {
         const card = page.locator('.lispish-signature-card:visible');
         await input.fill('(when true (inc ');
         await shows(card, '(inc x)');
+        await panel.locator('.lispish-stair-lines path').waitFor();
+        assert.equal(await panel.locator('.lispish-stair-lines path').count(), 1);
         await panel.locator('.lispish-context-row').filter({ hasText: '(when' }).click();
         await shows(card, '(when test');
 

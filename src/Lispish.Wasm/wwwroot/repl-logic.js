@@ -75,6 +75,19 @@ export function splitSegments(parts, from, to) {
     return split;
 }
 
+/**
+ * The line from a part of a signature to the call that fills it, as an SVG path and where it ends: down from the part,
+ * along under its line at turn, down to the middle of the call's first line and into it. Boxes are as the page measures
+ * them, and the path is from the origin box.
+ */
+export function elbow(part, turn, call, origin) {
+    const from = part.left + Math.min(10, part.width / 2) - origin.left;
+    const stem = call.left - origin.left - 12;
+    const x = call.left - origin.left - 3;
+    const y = call.top + call.height / 2 - origin.top;
+    return { d: `M ${from} ${part.bottom - origin.top} V ${turn - origin.top} H ${stem} V ${y} H ${x}`, x, y };
+}
+
 /** What to replace to turn one text into another: the part in the middle that differs, or null if they are the same. */
 export function changeBetween(before, after) {
     if (before === after) return null;
