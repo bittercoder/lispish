@@ -1,5 +1,10 @@
 namespace Lispish;
 
+/// <summary>Why a name is not one to write any more.</summary>
+/// <param name="Status">"obsolete" for an old form, which is refused, or "deprecated" for a name that still works.</param>
+/// <param name="Advice">What to write instead, as prose with names in backticks.</param>
+public sealed record Retirement(string Status, string Advice);
+
 /// <summary>
 /// What <c>(deprecate name :since "version" :use replacement)</c> says of a definition. The replacement is a name, or
 /// words that say what to do instead. The version of a built-in is Lispish's, and otherwise the program's own.
@@ -49,6 +54,17 @@ internal sealed record Deprecation(string Name, string Since, SExprBase? Use, bo
         }
 
         return found;
+    }
+
+    public Retirement Retirement()
+    {
+        var instead = Use switch
+        {
+            StringValue text => $" Use {text.Value} instead.",
+            Symbol symbol => $" Use `{symbol.ToSyntax()}` instead.",
+            _ => ""
+        };
+        return new("deprecated", $"Deprecated since {(BuiltIn ? "Lispish " : "")}{Since}.{instead}");
     }
 
     public string Message(string written)

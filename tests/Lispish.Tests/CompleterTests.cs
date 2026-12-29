@@ -574,4 +574,58 @@ public class CompleterTests
     [Fact]
     public void AStringThatIsTheWholeBodyIsNotADocstring() =>
         Assert.Null(new Completer(new Evaluator()).Help("f", "(defn f [x] \"x\")\n(f ", 20)!.Doc);
+
+    [Theory]
+    [InlineData("define", "`def`", "`defn`")]
+    [InlineData("lambda", "`fn`", null)]
+    [InlineData("async-lambda", "`fn-async`", null)]
+    public void HelpForAnOldFormSaysItIsObsoleteAndWhatToWrite(string name, string instead, string? also)
+    {
+        var help = new Completer(new Evaluator()).Help(name)!;
+
+        Assert.Equal("obsolete", help.Retired!.Status);
+        Assert.Contains(instead, help.Retired.Advice);
+        if (also is not null) Assert.Contains(also, help.Retired.Advice);
+    }
+
+    [Theory]
+    [InlineData("def")]
+    [InlineData("when")]
+    public void HelpForACurrentNameDoesNotSayItIsRetired(string name) =>
+        Assert.Null(new Completer(new Evaluator()).Help(name)!.Retired);
+
+    [Fact]
+    public void HelpForAFunctionThatTheTextDeprecatesSaysSo()
+    {
+        const string text = "(defn old [] 1)\n(deprecate old :since \"0.2\" :use new)\n(old";
+
+        var retired = new Completer(new Evaluator()).Help("old", text, text.Length)!.Retired!;
+
+        Assert.Equal(new Retirement("deprecated", "Deprecated since 0.2. Use `new` instead."), retired);
+    }
+
+    [Fact]
+    public void HelpForAFunctionThatTheSessionDeprecatedSaysSo()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defn old [] 1) (deprecate old :since \"0.2\" :use \"a list\")");
+
+        var retired = new Completer(evaluator).Help("old")!.Retired;
+
+        Assert.Equal(new Retirement("deprecated", "Deprecated since 0.2. Use a list instead."), retired);
+    }
+
+    [Fact]
+    public void DeprecatedNamesAreSuggestedLastButForHelpers()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defn aa-old [] 1) (deprecate aa-old :since \"0.2\")");
+        const string text = "(defn aa-mine [] 1)\n(deprecate aa-mine :since \"0.2\")\n(";
+
+        var items = new Completer(evaluator).Complete(text, text.Length, all: true).Items.ToList();
+
+        var firstHelper = items.FindIndex(n => n.StartsWith('%'));
+        Assert.Equal(["aa-mine", "aa-old"], items[(firstHelper - 2)..firstHelper]);
+        Assert.DoesNotContain("define", items);
+    }
 }

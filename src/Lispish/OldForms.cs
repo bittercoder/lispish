@@ -17,6 +17,15 @@ internal static class OldForms
     /// <summary>Whether a name, with or without lisp/, is one that another has taken the place of.</summary>
     public static bool IsOldHead(string name) => Heads.ContainsKey(Evaluator.Unprefixed(name));
 
+    /// <summary>What to write instead of a name, with or without lisp/; null if it is not an old one.</summary>
+    public static Retirement? RetirementOf(string name)
+    {
+        var old = Evaluator.Unprefixed(name);
+        if (!Heads.TryGetValue(old, out var replacement)) return null;
+        var use = old == "define" ? "`def` to bind a value, or `defn` to define a function" : $"`{replacement}` instead";
+        return new("obsolete", $"This is the old form. Use {use}.");
+    }
+
     /// <summary>
     /// Whether what is written here has to use the new forms. Code with no place was built rather than written.
     /// </summary>

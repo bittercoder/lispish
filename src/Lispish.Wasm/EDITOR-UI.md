@@ -28,5 +28,6 @@ At the cursor, about the name being typed.
 | Kind mark | The letter at the start of a row | `.lispish-kind-mark` |
 | Doc card | The panel beside the list, about the chosen name | `.lispish-doc-card`, `doc-card.js` |
 | Kind badge | The label at the top of the card, such as "macro", and its note | `.lispish-kind-badge` |
+| Retired badge, advice | "obsolete" or "deprecated" at the top right of the card, and what to write instead under the title | `.lispish-retired-badge`, `.lispish-doc-card-advice` |
 | Card title | The name and what it does, under the kind badge | `.lispish-doc-card-summary` |
 | Card signature, details, card example, legend | The rest of the card, top to bottom | `.lispish-doc-card-*` |
