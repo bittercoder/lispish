@@ -404,5 +404,5 @@ public static partial class ErrorCaseRunner
     [GeneratedRegex(@"#<pid \d+>")] private static partial Regex Pid();
     [GeneratedRegex(@"after \d+ nested calls")] private static partial Regex Depth();
     [GeneratedRegex(@"\(\d{3,} times\)")] private static partial Regex Times();
-    [GeneratedRegex(@"spawn|\(go\b|go-loop|async|flow/|thread|\bserver\b")] private static partial Regex Concurrent();
+    [GeneratedRegex(@"spawn|\(go\b|go-loop|async|flow/|thread|\bserver\b|\(agent\b")] private static partial Regex Concurrent();
 }
