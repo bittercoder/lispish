@@ -34,6 +34,14 @@ public sealed partial class Evaluator
             return NilValue.Instance;
         },
             signature: "", doc: "Gives up this attempt at the transaction, and runs it again once a tref it has read changes. Use it in dosync when the values read will not do yet.");
+        DefineBuiltin("%attempt-dosync", (args, at) =>
+        {
+            var body = args[0];
+            var (result, changed) = Attempt(() => Invoke(body, [], at), at);
+            return changed is null ? result : new DotNetObject(new MustRetry(changed.Task));
+        });
+        DefineBuiltin("%waiting", args =>
+            args[0] is DotNetObject { Value: MustRetry retry } ? new DotNetObject(retry.Changed) : NilValue.Instance);
         DefineBuiltin("%or-else", (args, at) =>
         {
             var transaction = Transaction.Current ?? throw Wrong("or-else: there is no transaction to run it in", at,
@@ -55,6 +63,9 @@ public sealed partial class Evaluator
             return NilValue.Instance;
         });
     }
+
+    // What an attempt of dosync-async gives in place of a result when it called retry.
+    private sealed record MustRetry(Task Changed);
 
     // Runs the body of a dosync, or joins the transaction that is already running.
     internal SExprBase Transact(Func<SExprBase> body, SourcePosition at)

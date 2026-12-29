@@ -428,4 +428,50 @@ public class TransactionTests
     [InlineData("(dosync (or-else (retry) (retry)))")]
     [InlineData("(loop [i 0] (dosync (or-else (recur (inc i)) 1)))")]
     public void AnOrElseThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
+
+    [Theory]
+    [InlineData("(def a (tref 1)) (await (dosync-async (swap! a inc)))", "2")]
+    [InlineData("(def a (tref 1)) (def x 5) (await (dosync-async (def x @a) (swap! a + x)))", "2")]
+    [InlineData("(def a (tref 1)) (await (dosync-async (or-else (retry) @a)))", "1")]
+    [InlineData("(def a (tref 1)) (defn-async f [] (await (dosync-async (reset! a 7)))) (await (f))", "7")]
+    public void DosyncAsyncGivesATaskForTheTransaction(string source, string expected) =>
+        Assert.Equal(expected, EvalInTime(source));
+
+    [Fact]
+    public async Task DosyncAsyncWaitsWithoutBlocking()
+    {
+        using var evaluator = new Evaluator();
+        // A host that never waits gets as far as the retry, and is given the task.
+        var result = await evaluator.EvalAllAsync(
+            """
+            (def ready (tref false))
+            (def told (atom 0))
+            (def waiting (dosync-async (unless @ready (retry)) (after-commit (swap! told inc)) :went))
+            (dosync (reset! ready true))
+            (list (await waiting) @told)
+            """);
+        Assert.Equal("(:went 1)", result.ToSyntax());
+    }
+
+    [Fact]
+    public void ManyProcessesCanWaitOnOneTref()
+    {
+        Assert.Equal("0", EvalInTime(
+            """
+            (def a (tref 0))
+            (defn-async take-one [] (await (dosync-async (when (= @a 0) (retry)) (swap! a dec))))
+            (def takers (vec (map (fn [i] (spawn (fn-async [] (await (take-one))))) (range 200))))
+            (dotimes [i 200] (dosync (swap! a inc)))
+            (doseq [t takers] (await (wait-exit t)))
+            @a
+            """));
+    }
+
+    [Theory]
+    [InlineData("(dosync-async)")]
+    [InlineData("(def a (tref 1)) (dosync (dosync-async @a))")]
+    [InlineData("(await (dosync-async (retry)))")]
+    [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (await (dosync-async (swap! a inc)))")]
+    [InlineData("(loop [i 0] (await (dosync-async (recur (inc i)))))")]
+    public void ADosyncAsyncThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
 }
