@@ -30,6 +30,12 @@ public abstract class PlainAbstractError : Exception
     protected PlainAbstractError(string message, Exception inner) : base(message, inner) { }
 }
 
+public static class TwoSelectors
+{
+    public static int Which(Func<long, int> selector) => selector(1);
+    public static long Which(Func<long, long> selector) => selector(1);
+}
+
 /// <summary>A partial order, in which two different values with the same weight can't be ordered.</summary>
 public class Partial(int weight, string name)
 {
@@ -136,7 +142,7 @@ public class DotNetReviewFixTests
     [Fact]
     public void SuggestsACastWhenAFunctionMakesACallAmbiguous()
     {
-        var error = Assert.Throws<EvalException>(() => Eval("(System.Linq.Enumerable:Sum (list 1 2) (fn [x] x))"));
+        var error = Assert.Throws<EvalException>(() => Eval("(Lispish.Tests.TwoSelectors:Which (fn [x] x))"));
         Assert.EndsWith("; say which delegate a function is with (cast System.Func<...> function)", error.Detail);
     }
 

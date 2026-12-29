@@ -1,5 +1,5 @@
 ;; title: LINQ
-;; description: Pass functions to Where, OrderBy, GroupBy and more.
+;; description: Pass functions to Where, OrderBy, GroupBy, Sum and more.
 ;; topic: .NET
 ;; icon: linq.svg
 
@@ -16,3 +16,4 @@
   (println (.Key group) "letters:" (join ", " group)))
 
 (.First words (fn [w] (> (count w) 4)))
+(.Sum words (fn [w] (count w)))

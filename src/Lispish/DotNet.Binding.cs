@@ -246,6 +246,7 @@ internal static partial class DotNet
         // Neither is closer in every argument, so take the closest overall if only one is.
         var closest = best.GroupBy(c => c.Given.Sum(g => g.Cost)).MinBy(g => g.Key)?.ToList();
         if (closest is [var only]) return only;
+        if (TryAggregate(candidates, args, name, out var aggregate)) return aggregate;
 
         var given = "(" + string.Join(" ", args.Select(a => a.ToSyntax())) + ")";
         if (candidates.Count == 0) throw NoneTakes($"No {name} method takes {given}", name, args, methods);
