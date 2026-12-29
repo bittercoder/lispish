@@ -27,6 +27,7 @@ public sealed partial class AdapterTests
     [InlineData("(def x (mutable-dict (\"a\" 1)))", "\"a\"=1")]
     [InlineData("(def x (mutable-set 7))", "[0]=7")]
     [InlineData("(def x (new System.Collections.Generic.List<System.Int32> [5 6]))", "[0]=5 [1]=6")]
+    [InlineData("(def x (new System.Collections.Generic.Queue<System.Int32> [5 6]))", "[0]=5 [1]=6")]
     public void WhatIsInAValueCanBeOpened(string definition, string expected) =>
         Assert.Equal(expected, string.Join(' ', Inside(definition).Select(part => $"{part.Key}={part.Value}")));
 

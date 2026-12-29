@@ -121,7 +121,8 @@ internal sealed class TreeStore
         {
             ContentsKind.List => Numbered(contents.Items, "nth"),
             ContentsKind.Vector => Numbered(contents.Items, contents.FromDotNet ? "nth" : "get"),
-            ContentsKind.Map => Keyed(contents.Items),
+            ContentsKind.Map => Keyed(contents),
+            ContentsKind.Set when contents.Sorted => Numbered(contents.Items, "nth"),
             ContentsKind.Set => InOrder(contents.Items),
             _ => Fields(contents),
         };
@@ -131,16 +132,19 @@ internal sealed class TreeStore
     private static List<Member> Numbered(IEnumerable<(SExprBase? Key, SExprBase Value)> items, string function) =>
         [.. items.Take(MostParts).Select((item, i) => new Member($"{i}", item.Value, $"({function} ", $" {i})"))];
 
-    // Maps and sets are kept in no order of their own, so they are put in that of what is written.
-    private static List<Member> Keyed(IEnumerable<(SExprBase? Key, SExprBase Value)> entries) =>
-    [
-        .. entries.Select(e => (Code: e.Key!, Key: Shown(e.Key!), e.Value))
-            .OrderBy(e => e.Key, StringComparer.Ordinal)
-            .Take(MostParts)
-            .Select(e => CodeFor(e.Code) is { } code
-                ? new Member(e.Key, e.Value, "(get ", $" {code})")
-                : new Member(e.Key, e.Value)),
-    ];
+    // A map or set that keeps no order of its own is put in that of what is written.
+    private static List<Member> Keyed(Contents map)
+    {
+        var entries = map.Items.Select(e => (Code: e.Key!, Key: Shown(e.Key!), e.Value));
+        if (!map.Sorted) entries = entries.OrderBy(e => e.Key, StringComparer.Ordinal);
+        return
+        [
+            .. entries.Take(MostParts)
+                .Select(e => CodeFor(e.Code) is { } code
+                    ? new Member(e.Key, e.Value, "(get ", $" {code})")
+                    : new Member(e.Key, e.Value)),
+        ];
+    }
 
     private static List<Member> InOrder(IEnumerable<(SExprBase? Key, SExprBase Value)> items) =>
     [

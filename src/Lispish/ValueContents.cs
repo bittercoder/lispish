@@ -6,11 +6,14 @@ internal enum ContentsKind { List, Vector, Map, Set, Record }
 
 // Items may be read from a collection as they are enumerated, so enumerating can throw InvalidOperationException if
 // another thread is changing it. Count is -1 where the end of a sequence was not reached. Name is the record's type.
+// Sorted means that the order of a set or map is its own, and stays as it is while nothing is added or removed.
 // A .NET list is shown as a vector, but get does not reach into it.
 internal sealed record Contents(
     ContentsKind Kind, IEnumerable<(SExprBase? Key, SExprBase Value)> Items, int Count, string? Name = null)
 {
     public bool FromDotNet { get; init; }
+
+    public bool Sorted { get; init; }
 }
 
 // What a debugger can open in a value. Finding it runs none of the program's code and produces no more of a sequence.
@@ -56,25 +59,24 @@ internal static class ValueContents
 
     private static Contents? OfDotNet(object value, int most)
     {
-        var type = value.GetType();
-        return value switch
-        {
-            IDictionary dictionary => new(
+        if (!DotNetCollections.ReadRunsNoCode(value)) return null;
+
+        var items = (IEnumerable)value;
+        var sorted = DotNetCollections.IsSorted(value.GetType());
+        if (value is IDictionary dictionary)
+            return new(
                 ContentsKind.Map,
                 Entries(dictionary).Take(most)
                     .Select(e => ((SExprBase?)Evaluator.FromDotNet(e.Key), Evaluator.FromDotNet(e.Value))),
-                dictionary.Count),
-            IList list => new(
-                ContentsKind.Vector, Unkeyed(list.Cast<object?>().Take(most).Select(Evaluator.FromDotNet)), list.Count)
-            {
-                FromDotNet = true,
-            },
-            IEnumerable set when type.IsGenericType && type.GetGenericTypeDefinition() == typeof(HashSet<>) =>
-                Set(set.Cast<object?>().Select(Evaluator.FromDotNet).ToList()),
-            _ => null,
-        };
+                dictionary.Count) { Sorted = sorted };
 
-        static Contents Set(List<SExprBase> members) => new(ContentsKind.Set, Unkeyed(members), members.Count);
+        var converted = items.Cast<object?>().Select(Evaluator.FromDotNet);
+        var count = value is ICollection collection ? collection.Count : items.Cast<object?>().Count();
+        if (DotNetCollections.IsSet(value.GetType()))
+            return new(ContentsKind.Set, Unkeyed(sorted ? converted.Take(most) : converted), count) { Sorted = sorted };
+
+        var kind = value is IList ? ContentsKind.Vector : ContentsKind.List;
+        return new(kind, Unkeyed(converted.Take(most)), count) { FromDotNet = true };
     }
 
     private static IEnumerable<DictionaryEntry> Entries(IDictionary dictionary)
