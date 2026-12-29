@@ -696,4 +696,34 @@ public class TransactionTests
         Assert.Contains("gave up", error.Message);
         Assert.Equal("10000", evaluator.EvalAll("(get calls :n)").ToSyntax());
     }
+
+    // Commits to a tref from another thread, the first time that (overtake) is called.
+    private const string Overtaken =
+        """
+        (def a (tref 0))
+        (def b (tref 0))
+        (def go (new System.Threading.SemaphoreSlim 0))
+        (def gone (new System.Threading.SemaphoreSlim 0))
+        (def other (new System.Threading.Thread (fn []
+          (.Wait go) (dosync (swap! a inc)) (.Release gone))))
+        (set! (.IsBackground other) true)
+        (.Start other)
+        (def overtaken (mutable-dict))
+        (defn overtake []
+          (when (not (.ContainsKey overtaken :done))
+            (put! overtaken :done true)
+            (.Release go)
+            (.Wait gone)))
+
+        """;
+
+    [Theory]
+    [InlineData("(dosync (swap! b inc))", "(0 0)")]
+    [InlineData("(dosync @a (overtake) (swap! b inc))", "(1 0)")]
+    [InlineData("(dosync (swap! b inc) (overtake) @a)", "(1 0)")]
+    [InlineData("(dosync @a (overtake) (swap! a inc))", "(1 0)")]
+    [InlineData("(dosync (reset! a 5) (overtake))", "(1 0)")]
+    [InlineData("(dosync (commute! a (fn [n] (overtake) (inc n))))", "(1 0)")]
+    public void ConflictsAreCountedAgainstTheTrefThatChanged(string body, string expected) =>
+        Assert.Equal(expected, Eval(Overtaken + body + " (list (tref-conflicts a) (tref-conflicts b))"));
 }

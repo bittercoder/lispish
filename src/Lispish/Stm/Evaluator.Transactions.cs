@@ -21,6 +21,14 @@ public sealed partial class Evaluator
             signature: "value &key validator meta", doc: "Makes a tref, a value that dosync changes, so that several can be changed together or not at all. The value should be immutable. A validator is asked before each commit.");
         DefineBuiltin("tref?", args => Boolean(One("tref?", args) is TRefCell),
             signature: "x", doc: "True if x is a tref.");
+        DefineBuiltin("tref-conflicts", args => One("tref-conflicts", args) is TRefCell cell
+                ? Numbers.Int(cell.Conflicts)
+                : throw EvalException.Blaming($"tref-conflicts: expected a tref, got {args[0].ToSyntax()}",
+                    new Blame(0, "tref-conflicts", "a tref", args[0])
+                    {
+                        Hint = "Pass the tref itself, without @, as in (tref-conflicts total)."
+                    }),
+            signature: "tref", doc: "How many times a transaction has had to run again, or work a commute! out again, because another commit changed this tref. Compare two readings to find the trefs that transactions contend for.");
         DefineBuiltin("retry", (args, at) =>
         {
             if (args.Count != 0) throw EvalException.Misused("retry takes no arguments");
