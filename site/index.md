@@ -3,18 +3,18 @@
 <div class="hero">
 <i data-logo="hero"></i>
 <p class="headline">Be sensible at work.<br>Be <em>Lispish</em> at home.</p>
-<p class="lede">An indulgent, Lisp-derived language on the .NET runtime, for the project that is yours alone. Macros, actors, error messages that teach, and every .NET library a call away.</p>
+<p class="lede">An indulgent, Lisp-derived language on the .NET runtime, for the project that is yours alone. Macros, concurrency, error messages that teach, and every .NET library a call away.</p>
 <p class="cta"><a class="button" href="docs.html">Get started</a> <a class="button outline" href="repl.html">Try it in your browser</a></p>
 </div>
-<pre class="repl"><span class="p">λ</span> (should-i-use-lispish? :project "work, with a team")
+<pre class="repl"><span class="p">λ</span> <span class="lispish-bracket1">(</span><span class="lispish-head">should-i-use-lispish?</span> <span class="lispish-keyword">:project</span> <span class="lispish-string">"work, with a team"</span><span class="lispish-bracket1">)</span>
 <span class="o">;=> false. Use C#, it's lovely. (really)</span>
-<span class="p">λ</span> (should-i-use-lispish? :project "mine, all mine")
+<span class="p">λ</span> <span class="lispish-bracket1">(</span><span class="lispish-head">should-i-use-lispish?</span> <span class="lispish-keyword">:project</span> <span class="lispish-string">"mine, all mine"</span><span class="lispish-bracket1">)</span>
 <span class="o">;=> true. Go on. You've earned it.</span>
-<span class="p">λ</span> (sugar-level)
+<span class="p">λ</span> <span class="lispish-bracket1">(</span><span class="lispish-head">sugar-level</span><span class="lispish-bracket1">)</span>
 <span class="o">;=> 11 ; consult your dentist</span></pre>
 <div class="courses">
 <div><small>Course one</small><h3>Expressive macros</h3><p>Bend the language to the shape of your problem, not the other way round.</p></div>
-<div><small>Course two</small><h3>Erlang-like actors</h3><p>Processes, mailboxes and supervisors, built in.</p></div>
+<div><small>Course two</small><h3>Concurrency to spare</h3><p>Async, Erlang-like processes and supervisors, channels, flows, atoms, agents and transactions.</p></div>
 <div><small>Course three</small><h3>Errors that teach</h3><p>Messages that say what went wrong, where, and often what to try.</p></div>
 <div><small>Course four</small><h3>Syntactic sugar</h3><p>So much of it. Your dentist has been warned.</p></div>
 </div>
@@ -32,7 +32,7 @@ these pages run in your browser, so change the code and watch the result change.
 (map square (list 1 2 3))
 ;=> (1 4 9)
 
-(System.Console:WriteLine (System.String:Join ", " (list "a" "b" "c")))
+(System.Console.WriteLine (System.String.Join ", " (list "a" "b" "c")))
 ;out> a, b, c
 ```
 
@@ -48,11 +48,11 @@ The [documentation home](docs.md) lists everything by topic.
 ## Coming from C#
 
 You write code as lists, with the operator or function first: `(+ 1 2)` for `1 + 2`. A static .NET member is written
-`Type:Member` or `Type.Member`. The colon is [more precise](dotnet.md#members). An instance member is written
+`Type.Member` or `Type:Member`. The colon is [more precise](dotnet.md#members). An instance member is written
 `.Member`, with the object as its first argument.
 
 ```lisp
-(System.Math:Max 3 7)
+(System.Math.Max 3 7)
 ;=> 7
 
 (.ToUpper "lispish")
@@ -62,7 +62,7 @@ You write code as lists, with the operator or function first: `(+ 1 2)` for `1 +
 ```compare csharp
 Math.Max(a, b)
 ---
-(System.Math:Max a b)
+(System.Math.Max a b)
 ===
 text.ToUpper()
 ---
