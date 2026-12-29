@@ -362,6 +362,11 @@
 
 .lispish-doc-card code.lispish-doc-card-literal { color: var(--lispish-string); }
 
+/* A name that is called is coloured as it is in code; a value or a local is not. */
+.lispish-doc-card:not(:has(.lispish-kind-badge-value, .lispish-kind-badge-local)) code.lispish-doc-card-name {
+    color: var(--lispish-head);
+}
+
 .lispish-doc-card-example-label {
     margin: 2px 0 4px;
     color: var(--lispish-muted);
