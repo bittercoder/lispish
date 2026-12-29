@@ -361,7 +361,6 @@
     align-items: baseline;
     gap: 6px;
     min-width: 0;
-    padding: 3px 4px;
     text-align: left;
 }
 
@@ -372,6 +371,7 @@
     font: inherit;
 }
 
+.lispish-toggle,
 .lispish-playground .lispish-row button.lispish-toggle { padding: 3px 4px; }
 .lispish-chevron { flex: none; width: 10px; color: var(--lispish-muted); }
 .lispish-key { flex: none; max-width: 60%; font-weight: 600; overflow-wrap: anywhere; }
@@ -389,6 +389,13 @@
 .lispish-opaque { color: var(--lispish-muted); }
 
 /* The buttons of a row, which show when the row is pointed at or has the focus. */
+.lispish-actions {
+    position: relative;
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
 .lispish-action {
     flex: none;
     width: 22px;
@@ -396,7 +403,6 @@
 }
 
 .lispish-playground .lispish-row button.lispish-action {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -439,8 +445,6 @@
     pointer-events: none;
 }
 
-.lispish-action:has(+ .lispish-action) .lispish-tip { left: calc(100% + 30px); }
-
 .lispish-action.lispish-tip-above .lispish-tip {
     top: auto;
     right: 0;
@@ -452,23 +456,7 @@
 .lispish-action:hover .lispish-tip,
 .lispish-action:focus-visible .lispish-tip { display: block; }
 
-.lispish-inspector {
-    box-sizing: border-box;
-    width: min(56rem, calc(100vw - 32px));
-    max-height: calc(100vh - 32px);
-    padding: 0;
-    border: 1px solid var(--lispish-border);
-    border-radius: var(--radius, 12px);
-    background: var(--lispish-background);
-    color: var(--lispish-text);
-}
-
-.lispish-inspector[open] {
-    display: flex;
-    flex-direction: column;
-}
-
-.lispish-inspector::backdrop { background: rgb(0 0 0 / 45%); }
+.lispish-inspector { width: min(56rem, calc(100vw - 32px)); }
 
 .lispish-inspector-head,
 .lispish-inspector nav {
@@ -515,7 +503,7 @@
 
 .article .lispish-inspector th,
 .article .lispish-inspector td {
-    padding: 4px 16px 4px 16px;
+    padding: 4px 16px;
     border: 0;
     border-bottom: 1px solid var(--lispish-border);
     background: none;
@@ -524,8 +512,7 @@
 }
 
 .article .lispish-inspector th { position: sticky; top: 0; background: var(--lispish-background); font-weight: 700; }
-.lispish-playground .lispish-inspector th button { font-weight: 700; }
-.lispish-playground .lispish-inspector button.lispish-into { text-decoration: underline dotted; cursor: pointer; }
+.lispish-playground .lispish-inspector button.lispish-into { text-decoration: underline dotted; }
 .lispish-inspector th[aria-sort="ascending"]::after { content: " ↑"; }
 .lispish-inspector th[aria-sort="descending"]::after { content: " ↓"; }
 
@@ -687,9 +674,11 @@ main:has(.lispish-playground) {
     padding-bottom: 24px;
 }
 
-.lispish-help {
+.lispish-help { width: min(54rem, calc(100vw - 32px)); }
+
+.lispish-help,
+.lispish-inspector {
     box-sizing: border-box;
-    width: min(54rem, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     padding: 0;
     border: 1px solid var(--lispish-border);
@@ -698,12 +687,14 @@ main:has(.lispish-playground) {
     color: var(--lispish-text);
 }
 
-.lispish-help[open] {
+.lispish-help[open],
+.lispish-inspector[open] {
     display: flex;
     flex-direction: column;
 }
 
-.lispish-help::backdrop {
+.lispish-help::backdrop,
+.lispish-inspector::backdrop {
     background: rgb(0 0 0 / 45%);
 }
 
@@ -742,7 +733,7 @@ main:has(.lispish-playground) {
     padding: 14px 18px;
 }
 
-.lispish-help .lispish-shown { color: var(--lispish-muted); }
+.lispish-help .lispish-value { color: var(--lispish-muted); }
 
 .article .lispish-help table {
     display: table;

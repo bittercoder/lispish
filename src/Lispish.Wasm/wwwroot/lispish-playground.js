@@ -305,7 +305,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     // On the document, as the focus falls to the body when a button that has it is disabled.
     container.ownerDocument.addEventListener('keydown', event => {
         const here = event.target === container.ownerDocument.body || container.contains(event.target);
-        if (!here || mode !== 'playground' || help.element.open || debug.popup.open || event.isComposing) return;
+        if (!here || mode !== 'playground' || container.querySelector('dialog[open]') || event.isComposing) return;
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             code.editor.settled().then(runProgram); // after what was just typed has its brackets

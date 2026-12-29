@@ -1,8 +1,9 @@
 // The debugger's Variables and Watch panels, which show values as trees that open, and the popup that shows one value
 // with room to spare.
 import { button } from './lispish-editor.js';
-import { colouredNodes, create } from './dom.js';
-import { expandable, paint, pretty, rows, size, table } from './playground-values.js';
+import { closeOnBackdrop, colouredNodes, create, createSvg } from './dom.js';
+import { compareCells } from './lispish-visuals.js';
+import { expandable, expressionFor, paint, pretty, rows, size, table } from './playground-values.js';
 
 const icons = {
     open: 'M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7',
@@ -11,13 +12,8 @@ const icons = {
 };
 
 function icon(name) {
-    const svg = (tag, attributes) => {
-        const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
-        for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-        return element;
-    };
-    const drawn = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
-    drawn.append(svg('path', { d: icons[name] }));
+    const drawn = createSvg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    drawn.append(createSvg('path', { d: icons[name] }));
     return drawn;
 }
 
@@ -28,7 +24,7 @@ function action(name, label, tip, run) {
     const element = button('', { class: 'lispish-action', 'aria-label': label }, run);
     element.append(icon(name), create('span', { class: 'lispish-tip', 'aria-hidden': 'true' }, tip));
     const place = () => element.classList.toggle('lispish-tip-above',
-        element.getBoundingClientRect().right + tipWidth > document.documentElement.clientWidth);
+        element.parentElement.getBoundingClientRect().right + tipWidth > document.documentElement.clientWidth);
     element.addEventListener('pointerenter', place);
     element.addEventListener('focus', place);
     return element;
@@ -43,10 +39,19 @@ function replaceKeepingFocus(element, children) {
     if (focused !== undefined) element.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
-function panel(cls, name, { render, onOpen, onWatch, onRemove }) {
+const noAction = () => create('span', { class: 'lispish-action' });
+
+function panel(cls, { onOpen, onWatch, onRemove }) {
     const element = create('div', { class: `lispish-values ${cls}` });
     const open = new Set();
     const shown = new Map();
+    let last; // what was shown, to be shown again as rows open and close
+
+    function render() {
+        const { trees, values, before, none } = last;
+        const lines = rows(trees, values, before, { open, shown }).map(line);
+        replaceKeepingFocus(element, lines.length || !none ? lines : [create('p', { class: 'lispish-quiet' }, none)]);
+    }
 
     function line(row) {
         const indented = create('div', { class: 'lispish-row', style: `--depth: ${row.depth}` });
@@ -76,14 +81,16 @@ function panel(cls, name, { render, onOpen, onWatch, onRemove }) {
             create('small', { class: 'lispish-size' }, row.size));
 
         const what = row.expression ?? row.key;
-        const removable = onRemove && row.depth === 0;
-        indented.append(toggle,
-            row.expandable
-                ? action('open', `Open ${what} in inspector`, 'Open in inspector', () => onOpen(name, row))
-                : create('span', { class: 'lispish-action' }),
-            removable ? action('remove', `Stop watching ${row.key}`, 'Stop watching', () => onRemove(row.root))
-                : row.expression !== null ? action('watch', `Watch ${what}`, 'Watch this variable', () => onWatch(row.expression))
-                    : create('span', { class: 'lispish-action' }));
+        const opener = row.expandable
+            ? action('open', `Open ${what} in inspector`, 'Open in inspector',
+                () => onOpen(last.values[row.root], row.path))
+            : noAction();
+        let second = noAction();
+        if (onRemove && row.depth === 0)
+            second = action('remove', `Stop watching ${row.key}`, 'Stop watching', () => onRemove(row.root));
+        else if (row.expression !== null)
+            second = action('watch', `Watch ${what}`, 'Watch this variable', () => onWatch(row.expression));
+        indented.append(toggle, create('span', { class: 'lispish-actions' }, opener, second));
         if (row.changed) indented.classList.add('lispish-changed');
         if (row.failed) indented.classList.add('lispish-unknown');
         return indented;
@@ -92,8 +99,8 @@ function panel(cls, name, { render, onOpen, onWatch, onRemove }) {
     return {
         element,
         show(trees, values, before, none) {
-            const lines = rows(trees, values, before, { open, shown }).map(line);
-            replaceKeepingFocus(element, lines.length || !none ? lines : [create('p', { class: 'lispish-quiet' }, none)]);
+            last = { trees, values, before, none };
+            render();
         },
         forget() {
             open.clear();
@@ -111,21 +118,16 @@ function createPopup() {
     let sort = null;
     let shown; // the trees, the value opened and where in it the popup is
 
-    const tabs = Object.entries({ table: 'Table', pretty: 'Pretty print' }).map(([id, words]) => {
-        const element = button(words, { 'data-tab': id }, () => {
+    const tabs = Object.entries({ table: 'Table', pretty: 'Pretty print' }).map(([id, words]) =>
+        button(words, { 'data-tab': id }, () => {
             tab = id;
             render();
-        });
-        return element;
-    });
+        }));
     const element = create('dialog', { class: 'lispish-inspector', 'aria-label': 'Value inspector' },
         create('div', { class: 'lispish-inspector-head' }, crumbs, heading, create('span', { class: 'lispish-grow' }),
             ...tabs, button('Close', {}, () => element.close())),
         body, foot);
-    // A click on the backdrop is reported as one on the dialog itself, which its contents otherwise cover.
-    element.addEventListener('click', event => {
-        if (event.target === element) element.close();
-    });
+    closeOnBackdrop(element);
 
     function go(path) {
         shown.path = path;
@@ -147,9 +149,10 @@ function createPopup() {
         const { trees } = shown;
         const { columns, rows: unsorted } = table(trees, id);
         const written = (row, column) => column ? trees[row.cells[column - 1]?.tree]?.text ?? '' : row.key;
+        const texts = sort ? unsorted.map(row => written(row, sort.column)) : [];
+        const compare = compareCells('', texts.every(text => text !== '' && !Number.isNaN(Number(text))));
         const sorted = sort
-            ? [...unsorted].sort((a, b) =>
-                written(a, sort.column).localeCompare(written(b, sort.column), undefined, { numeric: true }) * sort.direction)
+            ? [...unsorted].sort((a, b) => compare(written(a, sort.column), written(b, sort.column)) * sort.direction)
             : unsorted;
         const head = columns.map((name, column) => {
             const by = button(name, {}, () => {
@@ -173,7 +176,7 @@ function createPopup() {
         for (const [depth, index] of path.entries()) {
             const part = trees[id].parts[index];
             id = part.tree;
-            expression = expression !== null && part.before != null ? part.before + expression + part.after : null;
+            expression = expressionFor(expression, part);
             trail.push(create('span', { 'aria-hidden': 'true' }, '›'), button(part.key, {}, () => go(path.slice(0, depth + 1))));
         }
 
@@ -193,7 +196,11 @@ function createPopup() {
             render();
             element.showModal();
         },
-        close: () => element.close(),
+        // What is shown is let go of, so that a closed debugger does not keep its recording.
+        close() {
+            element.close();
+            shown = undefined;
+        },
     };
 }
 
@@ -205,13 +212,9 @@ export function createInspector({ onAddWatch, onRemoveWatch }) {
     const watch = expression => {
         if (!current.step.watches.some(each => each.name === expression)) onAddWatch(expression);
     };
-    const openIn = (name, row) => {
-        const values = name === 'variables' ? current.step.variables : current.step.watches;
-        const value = values[row.root];
-        popup.open(current.recording.trees, value.name, value.tree, row.path);
-    };
-    const variables = panel('lispish-variables', 'variables', { render, onOpen: openIn, onWatch: watch });
-    const watched = panel('lispish-watched', 'watched', { render, onOpen: openIn, onWatch: watch, onRemove: onRemoveWatch });
+    const openIn = (value, path) => popup.open(current.recording.trees, value.name, value.tree, path);
+    const variables = panel('lispish-variables', { onOpen: openIn, onWatch: watch });
+    const watched = panel('lispish-watched', { onOpen: openIn, onWatch: watch, onRemove: onRemoveWatch });
 
     function render() {
         const { recording, step, before } = current;
@@ -227,7 +230,10 @@ export function createInspector({ onAddWatch, onRemoveWatch }) {
             current = { recording, step: recording.steps[at], before: recording.steps[at - 1] ?? null };
             render();
         },
-        close: popup.close,
+        close() {
+            popup.close();
+            current = null;
+        },
         forget() {
             variables.forget();
             watched.forget();

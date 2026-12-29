@@ -8,6 +8,11 @@ const bracketsOf = tree => tree.kind === 'record' ? [`#<${tree.name} `, '>'] : b
 const colourOf = written => written.startsWith('"') ? 'string' : written.startsWith('#<') ? 'opaque' : null;
 const bracket = depth => `bracket${depth % 3 + 1}`;
 const length = parts => parts.reduce((total, [text]) => total + text.length, 0);
+const keyOf = (tree, part) => keyed.has(tree.kind) ? [[part.key, colourOf(part.key)], [' ', null]] : [];
+
+/** The expression for a part, given that of what it is in, or null where no program can get at it. */
+export const expressionFor = (expression, part) =>
+    expression !== null && part.before != null ? part.before + expression + part.after : null;
 
 /** A value on one line, stopping once it is longer than will be seen. */
 export function paint(trees, id, most = 200, depth = 0) {
@@ -16,12 +21,13 @@ export function paint(trees, id, most = 200, depth = 0) {
     if (!tree.parts || !around) return [[tree.text, colourOf(tree.text)]];
 
     const painted = [[around[0], bracket(depth)]];
+    let used = around[0].length;
     for (const [i, part] of tree.parts.entries()) {
-        const room = most - length(painted);
+        const room = most - used;
         if (room <= 0) return [...painted, ['…', null]];
-        if (i) painted.push([' ', null]);
-        if (keyed.has(tree.kind)) painted.push([part.key, colourOf(part.key)], [' ', null]);
-        painted.push(...paint(trees, part.tree, room, depth + 1));
+        const next = [...i ? [[' ', null]] : [], ...keyOf(tree, part), ...paint(trees, part.tree, room, depth + 1)];
+        painted.push(...next);
+        used += length(next);
         if (painted.at(-1)[0] === '…') return painted;
     }
 
@@ -33,16 +39,16 @@ export function paint(trees, id, most = 200, depth = 0) {
 export function pretty(trees, id, width = 72, indent = 0, depth = 0) {
     const tree = trees[id];
     const around = bracketsOf(tree);
-    const line = paint(trees, id, Infinity, depth);
+    // Painting stops soon after the width, which is enough to tell whether the whole fits.
+    const line = paint(trees, id, width - indent + 1, depth);
     if (!tree.parts || !around || indent + length(line) <= width) return line;
 
     const inside = indent + around[0].length;
     const laid = [[around[0], bracket(depth)]];
     for (const [i, part] of tree.parts.entries()) {
         if (i) laid.push([`\n${' '.repeat(inside)}`, null]);
-        const named = keyed.has(tree.kind);
-        if (named) laid.push([part.key, colourOf(part.key)], [' ', null]);
-        laid.push(...pretty(trees, part.tree, width, named ? inside + part.key.length + 1 : inside, depth + 1));
+        const key = keyOf(tree, part);
+        laid.push(...key, ...pretty(trees, part.tree, width, inside + length(key), depth + 1));
     }
 
     return [...laid, [around[1], bracket(depth)]];
@@ -82,7 +88,6 @@ export function rows(trees, values, before, { open = new Set(), shown = new Map(
         const old = new Map(trees[was]?.parts?.map(part => [part.key, part.tree]));
         const wanted = shown.get(row.id) ?? firstShown;
         for (const [i, part] of tree.parts.slice(0, wanted).entries()) {
-            const reachable = row.expression !== null && part.before != null;
             add({
                 id: `${row.id}/${part.key}`,
                 root: row.root,
@@ -90,8 +95,8 @@ export function rows(trees, values, before, { open = new Set(), shown = new Map(
                 depth: row.depth + 1,
                 key: part.key,
                 tree: part.tree,
-                expression: reachable ? part.before + row.expression + part.after : null,
-                changed: was !== undefined && old.get(part.key) !== part.tree,
+                expression: expressionFor(row.expression, part),
+                changed: was != null && old.get(part.key) !== part.tree,
             }, old.get(part.key));
         }
 
@@ -117,10 +122,10 @@ export function rows(trees, values, before, { open = new Set(), shown = new Map(
             key: value.name,
             tree: value.tree,
             expression: value.name,
-            failed: Boolean(value.failed),
+            failed: value.failed,
             painted: recorded ? undefined : [[value.value, null]],
             changed: before !== null && (old?.tree !== value.tree || old?.value !== value.value),
-        }, old?.tree ?? undefined);
+        }, old?.tree);
     }
 
     return made;

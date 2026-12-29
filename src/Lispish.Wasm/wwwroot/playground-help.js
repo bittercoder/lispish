@@ -1,4 +1,5 @@
 // The dialog that the help button opens, for either mode of the Playground.
+import { closeOnBackdrop } from './dom.js';
 import { coded } from './doc-card.js';
 import { button, create } from './lispish-editor.js';
 import { keys } from './playground-keys.js';
@@ -32,10 +33,7 @@ export function createHelp(runtime) {
     const element = create('dialog', { class: 'lispish-help', 'aria-labelledby': title.id },
         create('div', { class: 'lispish-help-head' }, title, button('Close', {}, () => element.close())),
         body);
-    // A click on the backdrop is reported as one on the dialog itself, which its contents otherwise cover.
-    element.addEventListener('click', event => {
-        if (event.target === element) element.close();
-    });
+    closeOnBackdrop(element);
 
     function open(mode) {
         title.textContent = titles[mode];

@@ -10,62 +10,78 @@ internal sealed class TreeStore
 {
     private const int MostParts = 200;
     private const int Deepest = 8;
+    // A recording is sent to the page whole, so both the trees and what is in them are counted.
     private const int MostTrees = 30_000;
+    private const int MostPartsInAll = 300_000;
     private const int LongestText = 200;
 
     private readonly List<RecordedTree> _trees = [];
-    private readonly Dictionary<string, int> _known = new(StringComparer.Ordinal);
+    private readonly Dictionary<RecordedTree, int> _known = new(Alike.Instance);
     // Only for values in which nothing can change.
     private readonly Dictionary<SExprBase, int> _unchanging = new(ReferenceEqualityComparer.Instance);
+    private int _parts;
 
     public IReadOnlyList<RecordedTree> Trees => _trees;
 
+    private bool Full => _trees.Count >= MostTrees || _parts >= MostPartsInAll;
+
     // Null once there are so many trees that the recording would be too big to send.
-    public int? Add(SExprBase value) =>
-        Debugger.Quietly(() => _trees.Count < MostTrees ? Walk(value, 0).Tree : (int?)null);
+    public int? Add(SExprBase value) => Debugger.Quietly(() => Full ? (int?)null : Walk(value, 0).Tree);
 
-    private (int Tree, bool Unchanging, bool Cut) Walk(SExprBase value, int depth)
+    // Reusable is false for a tree that may be another one the next time its value is met.
+    private (int Tree, bool Reusable) Walk(SExprBase value, int depth)
     {
-        if (_unchanging.TryGetValue(value, out var known)) return (known, true, false);
+        if (_unchanging.TryGetValue(value, out var known)) return (known, true);
 
-        var (kind, members, count, name) = Apart(value);
-        var (unchanging, cut) = (value is not (DotNetObject or LazySeq or ConsSequence), false);
-        RecordedTree tree;
-        if (members is null || depth == Deepest)
+        var shape = depth < Deepest && !Full ? Apart(value) : Closed;
+        var reusable = value is not DotNetObject;
+        List<RecordedPart>? parts = null;
+        if (shape.Members is { } members)
         {
-            cut = members is not null;
-            tree = new RecordedTree(cut ? "opaque" : kind, Shown(value), null, 0, null);
-        }
-        else
-        {
-            var parts = new List<RecordedPart>();
+            parts = [];
             foreach (var (key, part, before, after) in members)
             {
                 var walked = Walk(part, depth + 1);
-                (unchanging, cut) = (unchanging && walked.Unchanging, cut || walked.Cut);
+                reusable &= walked.Reusable;
                 parts.Add(new RecordedPart(key, walked.Tree, before, after));
             }
-
-            tree = new RecordedTree(kind, Shown(value), parts, count, name);
         }
 
-        var id = Keep(tree);
-        // A tree that stopped at the depth limit would go deeper if its value were met again nearer the top.
-        if (unchanging && !cut) _unchanging[value] = id;
-        return (id, unchanging, cut);
+        // More of a sequence may have been produced by the next step.
+        if (shape.Count < 0) reusable = false;
+        // Deeper down, or once there is no more room, a value is not taken apart as it would be elsewhere.
+        if (shape == Closed) reusable = false;
+
+        var id = Keep(new RecordedTree(shape.Kind, Shown(value), parts, shape.Count, shape.Name));
+        if (reusable) _unchanging[value] = id;
+        return (id, reusable);
     }
 
     private int Keep(RecordedTree tree)
     {
-        var key = new StringBuilder().Append(tree.Kind).Append('\0').Append(tree.Text).Append('\0')
-            .Append(tree.Name).Append('\0').Append(tree.Count);
-        foreach (var part in tree.Parts ?? [])
-            key.Append('\0').Append(part.Key).Append('\0').Append(part.Tree).Append('\0').Append(part.Before);
-        var text = key.ToString();
-        if (_known.TryGetValue(text, out var id)) return id;
+        if (_known.TryGetValue(tree, out var id)) return id;
 
         _trees.Add(tree);
-        return _known[text] = _trees.Count - 1;
+        _parts += tree.Parts?.Count ?? 0;
+        return _known[tree] = _trees.Count - 1;
+    }
+
+    // Records compare their lists by reference, so the parts are compared here.
+    private sealed class Alike : IEqualityComparer<RecordedTree>
+    {
+        public static readonly Alike Instance = new();
+
+        public bool Equals(RecordedTree? x, RecordedTree? y) =>
+            x!.Kind == y!.Kind && x.Text == y.Text && x.Name == y.Name && x.Count == y.Count
+            && (x.Parts ?? []).SequenceEqual(y.Parts ?? []);
+
+        public int GetHashCode(RecordedTree tree)
+        {
+            var hash = new HashCode();
+            hash.Add(tree.Text);
+            foreach (var part in tree.Parts ?? []) hash.Add(part);
+            return hash.ToHashCode();
+        }
     }
 
     private static string Shown(SExprBase value) => Blamed.ShownWithin(value, LongestText);
@@ -76,7 +92,8 @@ internal sealed class TreeStore
     // No members is a value with no inside. A count of -1 is one whose end is not known.
     private sealed record Shape(string Kind, IEnumerable<Member>? Members = null, int Count = 0, string? Name = null);
 
-    private static readonly Shape Opaque = new("opaque");
+    private static readonly Shape Leaf = new("value");
+    private static readonly Shape Closed = new("value");
 
     private static Shape Apart(SExprBase value) => value switch
     {
@@ -86,10 +103,9 @@ internal sealed class TreeStore
         SetValue set => new("set", InOrder(set.Items), set.Items.Count),
         RecordValue { Type.Printer: null } record =>
             new("record", Fields(record), record.Values.Length, record.Type.Name),
-        ISequence sequence when value is not RecordValue => Produced(sequence),
+        ISequence sequence when ProducedItems.IsPlain(value) => Produced(sequence),
         DotNetObject o => ApartDotNet(o.Value),
-        StringValue => new("string"),
-        _ => value.ToSyntax().StartsWith("#<", StringComparison.Ordinal) ? Opaque : new("atom"),
+        _ => Leaf,
     };
 
     private static Shape ApartDotNet(object value)
@@ -114,13 +130,13 @@ internal sealed class TreeStore
         }
         catch (InvalidOperationException)
         {
-            return Opaque;
+            return Leaf;
         }
 
         // Reading a property runs code, so it is only done for types of .NET's own whose properties do nothing else.
         if (value is not (DateTime or DateTimeOffset or DateOnly or TimeOnly or TimeSpan)
             || Inspect.Children(new DotNetObject(value)) is not { } children)
-            return Opaque;
+            return Leaf;
 
         return new("object", children.Select(c => new Member(c.Name, c.Value, $"(.{c.Name} ", ")")), children.Count,
             type.Name);
@@ -132,12 +148,12 @@ internal sealed class TreeStore
     // Maps and sets are kept in no order of their own, so they are put in that of what is written.
     private static List<Member> Keyed(IEnumerable<(SExprBase Key, SExprBase Value)> entries) =>
     [
-        .. entries.Select(e => (Key: Shown(e.Key), e.Value, Code: CodeFor(e.Key)))
+        .. entries.Select(e => (Code: e.Key, Key: Shown(e.Key), e.Value))
             .OrderBy(e => e.Key, StringComparer.Ordinal)
             .Take(MostParts)
-            .Select(e => e.Code is null
-                ? new Member(e.Key, e.Value)
-                : new Member(e.Key, e.Value, "(get ", $" {e.Code})")),
+            .Select(e => CodeFor(e.Code) is { } code
+                ? new Member(e.Key, e.Value, "(get ", $" {code})")
+                : new Member(e.Key, e.Value)),
     ];
 
     private static List<Member> InOrder(IEnumerable<SExprBase> items) =>
@@ -149,31 +165,22 @@ internal sealed class TreeStore
         record.Values.Take(MostParts).Select((value, i) =>
             new Member($":{record.Type.Fields[i]}", value, $"({record.Type.Name}-{record.Type.Fields[i]} ", ")"));
 
-    // Only what has been produced is read, as producing more could go on for ever, or do something.
     private static Shape Produced(ISequence sequence)
     {
         var items = new List<SExprBase>();
-        while (items.Count <= MostParts)
+        foreach (var item in ProducedItems.Of(sequence))
         {
-            if (sequence is LazySeq lazy)
-            {
-                if (lazy.Produced is not { } produced) break;
-                sequence = produced;
-                continue;
-            }
-
-            if (!sequence.TryUncons(out var item, out sequence))
-                return new("list", Numbered(items, "nth"), items.Count);
+            if (item is null || items.Count > MostParts) return new("list", Numbered(items, "nth"), -1);
             items.Add(item);
         }
 
-        return new("list", Numbered(items, "nth"), -1);
+        return new("list", Numbered(items, "nth"), items.Count);
     }
 
     // How a key is written in a program, where it can be.
     private static string? CodeFor(SExprBase key) => key switch
     {
-        Symbol symbol => $"'{symbol.Name}",
+        Symbol symbol => $"'{symbol.ToSyntax()}",
         KeywordValue or StringValue or IntValue or NilValue or BooleanValue => key.ToSyntax(),
         VectorValue vector when vector.Items.Select(CodeFor).ToList() is var codes && codes.All(c => c is not null) =>
             $"[{string.Join(' ', codes)}]",

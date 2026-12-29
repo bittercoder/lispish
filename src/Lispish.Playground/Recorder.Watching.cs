@@ -145,8 +145,12 @@ internal sealed class Recorder : IDisposable
         }
     }
 
-    private RecordedValue Recorded(string name, SExprBase value) =>
-        new(name, Shown(value)) { Tree = _trees.Add(value) };
+    // A tree's text is cut where a value's is, so it is not written out twice.
+    private RecordedValue Recorded(string name, SExprBase value)
+    {
+        var tree = _trees.Add(value);
+        return new RecordedValue(name, tree is { } id ? _trees.Trees[id].Text : Shown(value)) { Tree = tree };
+    }
 
     private static string Shown(SExprBase value) => Debugger.Quietly(() => Blamed.ShownWithin(value, LongestValue));
 

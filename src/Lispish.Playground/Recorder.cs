@@ -28,13 +28,13 @@ public sealed record RecordedValue(string Name, string Value, bool Failed = fals
 
 /// <summary>A value taken apart, so that what is in it can be looked at.</summary>
 /// <param name="Kind">
-/// One of atom, string, opaque (a value that is not opened), list, vector, map, set, record and object.
+/// One of list, vector, map, set, record and object, or value for one that has no inside or is not opened.
 /// </param>
 /// <param name="Text">The value as written, cut short if it is long.</param>
 /// <param name="Parts">What is in it, or null for a value that has no inside. A long collection has only its first.</param>
 /// <param name="Count">How many things are in it, or -1 if that is not known, as for a lazy sequence.</param>
 /// <param name="Name">The type of a record or an object.</param>
-public sealed record RecordedTree(string Kind, string? Text, IReadOnlyList<RecordedPart>? Parts, int Count, string? Name);
+public sealed record RecordedTree(string Kind, string Text, IReadOnlyList<RecordedPart>? Parts, int Count, string? Name);
 
 /// <summary>Something in a value.</summary>
 /// <param name="Key">The key, field or position that it is at.</param>
