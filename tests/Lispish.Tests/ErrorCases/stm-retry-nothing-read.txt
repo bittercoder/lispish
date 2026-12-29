@@ -1,0 +1,13 @@
+error: A retry that would wait forever
+  ┌─ stm-retry-nothing-read.lsp:4:5
+  │
+4 │     (retry)
+  │     ^^^^^^^ no tref was read before this
+
+retry: nothing was read, so no change could wake it
+
+Read a tref with @ first, and call retry when its value will not do.
+
+Called from:
+
+    stm-retry-nothing-read.lsp:6:1, calling take-one

@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Lispish;
 
 namespace Lispish.Tests;
@@ -249,5 +250,115 @@ public class TransactionTests
             (dosync (swap! r inc) (swap! r inc))
             @seen
             """));
+    }
+
+    // Runs the program on a thread of its own, so that a retry that is never woken fails the test and does not hang it.
+    private static string EvalInTime(string source)
+    {
+        var result = "";
+        ExceptionDispatchInfo? failed = null;
+        var run = new Thread(() =>
+        {
+            try
+            {
+                result = Eval(source);
+            }
+            catch (Exception e)
+            {
+                failed = ExceptionDispatchInfo.Capture(e);
+            }
+        }) { IsBackground = true };
+        run.Start();
+        Assert.True(run.Join(TimeSpan.FromSeconds(30)), "still waiting");
+        failed?.Throw();
+        return result;
+    }
+
+    private const string Withdraw =
+        "(defn withdraw [account n] (dosync (when (< @account n) (retry)) (swap! account - n))) ";
+
+    [Fact]
+    public void ARetryWaitsForWhatItReadToChange()
+    {
+        Assert.Equal("10", EvalInTime(Withdraw +
+            """
+            (def a (tref 0))
+            (def payer (new System.Threading.Thread (fn [] (doseq [i (range 6)] (System.Threading.Thread:Sleep 5) (dosync (swap! a + 10))))))
+            (.Start payer)
+            (withdraw a 50)
+            (.Join payer)
+            @a
+            """));
+    }
+
+    [Fact]
+    public void ARetryInAProcessIsWokenByAnotherProcess()
+    {
+        Assert.Equal("0", EvalInTime(Withdraw +
+            """
+            (def a (tref 0))
+            (def takers (vec (map (fn [i] (spawn (fn [] (withdraw a 1)))) (range 20))))
+            (def giver (spawn (fn [] (dotimes [i 20] (dosync (swap! a inc))))))
+            (doseq [t takers] (await (wait-exit t)))
+            @a
+            """));
+    }
+
+    [Fact]
+    public void AnAttemptThatRetriesSendsNothing()
+    {
+        Assert.Equal("1", EvalInTime(
+            """
+            (def ready (tref false))
+            (def counter (agent 0))
+            (def waiter (new System.Threading.Thread (fn [] (dosync (send counter inc) (unless @ready (retry))))))
+            (.Start waiter)
+            (System.Threading.Thread:Sleep 20)
+            (dosync (reset! ready true))
+            (.Join waiter)
+            (await-for 1000 counter)
+            @counter
+            """));
+    }
+
+    [Fact]
+    public void ACatchCannotTakeARetry()
+    {
+        Assert.Equal(":done", EvalInTime(
+            """
+            (def ready (tref false))
+            (def setter (new System.Threading.Thread (fn [] (System.Threading.Thread:Sleep 20) (dosync (reset! ready true)))))
+            (.Start setter)
+            (dosync (try (if @ready :done (retry)) (catch System.Exception e :caught)))
+            """));
+    }
+
+    [Theory]
+    [InlineData("(retry)")]
+    [InlineData("(dosync (retry))")]
+    [InlineData("(def a (tref 1)) (dosync (reset! a 2) (retry))")]
+    [InlineData("(def a (tref 1)) (dosync @a (retry 5))")]
+    [InlineData("(def a (tref 1 :validator (fn [n] (if (> n 1) (retry) true)))) (dosync (swap! a inc))")]
+    public void ARetryThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
+
+    [Fact]
+    public async Task AHostThatNeverWaitsIsToldWhenARetryWould()
+    {
+        using var evaluator = new Evaluator();
+        var error = await Assert.ThrowsAsync<EvalException>(
+            () => evaluator.EvalAllAsync("(def ready (tref false))\n(dosync (unless @ready (retry)))"));
+        Assert.Equal(
+            """
+            error: Cannot block here
+              ┌─ input:2:1
+              │
+            2 │ (dosync (unless @ready (retry)))
+              │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this would block until another transaction commits
+
+            dosync: cannot block here, and this retry has to wait for a tref to change
+
+            Use (await (dosync-async ...)), which waits without blocking.
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(error));
     }
 }

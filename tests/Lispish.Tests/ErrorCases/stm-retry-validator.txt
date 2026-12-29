@@ -1,0 +1,9 @@
+error: A validator that retries
+  ┌─ stm-retry-validator.lsp:1:56
+  │
+1 │ (def stock (tref 1 :validator (fn [n] (if (> n 0) true (retry)))))
+  │                                                        ^^^^^^^ a validator only says yes or no
+
+retry: a validator cannot wait
+
+Check the value in the dosync, and call retry there.

@@ -24,12 +24,9 @@ public sealed partial class Evaluator
             signature: "ch value", doc: "Puts the value on the channel, blocking the thread while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. It works in any function, without await. In a go block, an async function or a process prefer >!, which waits without holding a thread.");
     }
 
-    private static SExprBase Blocked<T>(string name, string whyItWaits, Func<CancellationToken, Task<T>> start,
-        string? instead = null)
+    // Blocks until the task completes. A host that must not be blocked has it cancelled by withdraw instead.
+    private static Task<T> BlockOn<T>(CancellationTokenSource withdraw, Func<CancellationToken, Task<T>> start)
     {
-        RefuseWaitInTransaction(name);
-        // A host with one thread must never be blocked, so what cannot be done at once is withdrawn.
-        using var withdraw = new CancellationTokenSource();
         var task = Bound(withdraw.Token, start);
         if ((_mustNotWait || OperatingSystem.IsBrowser()) && !task.IsCompleted) withdraw.Cancel();
 
@@ -41,6 +38,17 @@ public sealed partial class Evaluator
             // Ended while it waited, which is why the wait is over: it runs no more.
             if ((process.Reason ?? process.Doom) is { } ended) throw new ProcessExit(ended);
         }
+
+        return task;
+    }
+
+    private static SExprBase Blocked<T>(string name, string whyItWaits, Func<CancellationToken, Task<T>> start,
+        string? instead = null)
+    {
+        RefuseWaitInTransaction(name);
+        // A host with one thread must never be blocked, so what cannot be done at once is withdrawn.
+        using var withdraw = new CancellationTokenSource();
+        var task = BlockOn(withdraw, start);
         Exception failed;
         try
         {

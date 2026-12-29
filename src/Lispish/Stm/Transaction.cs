@@ -1,7 +1,7 @@
 namespace Lispish;
 
-// Thrown to run a transaction again, after another has changed what it read. It is a ControlTransfer so that a
-// (catch System.Exception e ...) in the body does not take it.
+// Thrown to abandon an attempt, because another transaction has changed what it read or because it called retry. It is
+// a ControlTransfer so that a (catch System.Exception e ...) in the body does not take it.
 internal sealed class TransactionConflict() : ControlTransfer("The transaction has to run again");
 
 /// <summary>A tref that a commit changed, for telling its watches.</summary>
@@ -20,6 +20,7 @@ internal sealed class Transaction
     private readonly HashSet<TRefCell> _reads = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<TRefCell, SExprBase> _writes = new(ReferenceEqualityComparer.Instance);
     private bool _conflicted;
+    private SourcePosition? _retry;
     private List<Action>? _undo;
 
     public static Transaction? Current => _current;
@@ -32,11 +33,13 @@ internal sealed class Transaction
     public IReadOnlyDictionary<TRefCell, SExprBase> Writes => _writes;
 
     /// <summary>
-    /// Runs the body in a new transaction until it commits. The caller checks that there is none already.
-    /// <paramref name="beforeCommit"/> runs inside it, and refuses the commit by throwing.
+    /// Runs the body in new transactions until one commits or calls retry. The caller checks that there is none already.
+    /// <paramref name="beforeCommit"/> runs inside it, and refuses the commit by throwing. A retry gives no result, and
+    /// <c>Changed</c>, which completes when something the attempt read has been committed to.
     /// </summary>
-    public static (T Result, Transaction Transaction, List<Committed> Changes) Run<T>(
-        Func<T> body, Action<Transaction> beforeCommit, int attempts, Func<Exception> givingUp)
+    public static Outcome<T> Run<T>(
+        Func<T> body, Action<Transaction> beforeCommit, int attempts, Func<Exception> givingUp,
+        Func<SourcePosition, Exception> nothingToWaitFor)
     {
         var wait = new SpinWait();
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -47,25 +50,75 @@ internal sealed class Transaction
             try
             {
                 var result = body();
-                beforeCommit(transaction);
-                committed = transaction.TryCommit(out var changes);
-                if (committed) return (result, transaction, changes);
+                if (transaction._retry is null)
+                {
+                    beforeCommit(transaction);
+                    committed = transaction.TryCommit(out var changes);
+                    if (committed) return new(result, transaction, changes, null);
+                }
             }
-            // The conflict, or whatever code that caught it threw because of it.
-            catch (Exception e) when (transaction._conflicted && e is not ProcessExit and not OperationCanceledException)
+            // The conflict or the retry, or whatever code that caught it threw because of it.
+            catch (Exception e) when (transaction.Abandoned && e is not ProcessExit and not OperationCanceledException)
             {
             }
             finally
             {
                 _current = null;
-                if (!committed && transaction._undo is { } undo)
-                    foreach (var each in undo) each();
+                if (!committed) transaction.UndoFrom(0);
+            }
+
+            if (transaction is { _conflicted: false, _retry: { } at })
+            {
+                if (transaction._reads.Count == 0) throw nothingToWaitFor(at);
+                return new(default!, transaction, [], transaction.Changed());
             }
 
             wait.SpinOnce();
         }
 
         throw givingUp();
+    }
+
+    internal readonly record struct Outcome<T>(
+        T Result, Transaction Transaction, List<Committed> Changes, TaskCompletionSource? Changed);
+
+    private bool Abandoned => _conflicted || _retry is not null;
+
+    public void Retry(SourcePosition at)
+    {
+        _retry = at;
+        Abandon();
+    }
+
+    // Completes once something read here has been committed to since the transaction began.
+    private TaskCompletionSource Changed()
+    {
+        var woken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        foreach (var cell in _reads)
+        {
+            // A commit holds the gate while it writes and wakes, so it cannot slip between the check and the wait.
+            lock (cell.Gate)
+            {
+                if (cell.State.Version > _began) woken.TrySetResult();
+                else (cell.Waiting ??= []).Add(woken);
+            }
+        }
+
+        var reads = _reads.ToArray();
+        woken.Task.ContinueWith(_ =>
+        {
+            foreach (var cell in reads)
+                lock (cell.Gate)
+                    cell.Waiting?.Remove(woken);
+        }, TaskScheduler.Default);
+        return woken;
+    }
+
+    private void UndoFrom(int start)
+    {
+        if (_undo is null) return;
+        for (var i = start; i < _undo.Count; i++) _undo[i]();
+        _undo.RemoveRange(start, _undo.Count - start);
     }
 
     public SExprBase Read(TRefCell cell)
@@ -110,8 +163,11 @@ internal sealed class Transaction
     private void Conflict()
     {
         _conflicted = true;
-        throw new TransactionConflict();
+        Abandon();
     }
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    private static void Abandon() => throw new TransactionConflict();
 
     private bool TryCommit(out List<Committed> changes)
     {
@@ -141,6 +197,9 @@ internal sealed class Transaction
                 var (old, value) = (cell.State.Value, _writes[cell]);
                 cell.State = new(value, version);
                 changes.Add(new(cell, old, value));
+                if (cell.Waiting is not { } waiting) continue;
+                cell.Waiting = null;
+                foreach (var each in waiting) each.TrySetResult();
             }
 
             return true;
