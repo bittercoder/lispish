@@ -795,4 +795,51 @@ public class TransactionTests
             (doseq [t movers] (.Join t))
             (list @right (dosync (total)))
             """));
+
+    // What else a transaction can do, under snapshot isolation. (overtake) commits an increment of a.
+    [Theory]
+    // or-else: what a branch read is as of the start, and what it wrote is dropped if it retries.
+    [InlineData("(def r (dosync :isolation :snapshot (ran) (or-else (do (swap! b inc) (retry)) (do (overtake) @a)))) (list r @a @b (get runs :n))", "(0 1 0 1)")]
+    [InlineData("(dosync :isolation :snapshot (ran) (or-else (do (swap! a inc) (overtake) (retry)) (swap! b inc))) (list @a @b (get runs :n))", "(1 1 1)")]
+    [InlineData("(dosync :isolation :snapshot (ran) (or-else (do (overtake) (swap! a inc)) :no)) (list @a (get runs :n))", "(2 2)")]
+    // retry: a tref that has already changed wakes it at once, though the snapshot still reads the old value.
+    [InlineData("(def r (dosync :isolation :snapshot (ran) (overtake) (when (= @a 0) (retry)) @a)) (list r (get runs :n))", "(1 2)")]
+    [InlineData("(def r (await (dosync-async :isolation :snapshot (ran) (overtake) (when (= @a 0) (retry)) @a))) (list r (get runs :n))", "(1 2)")]
+    // commute!: it works on the value at the commit, whatever the snapshot reads, unless the tref was read.
+    [InlineData("(dosync :isolation :snapshot (ran) (overtake) (commute! a + 10)) (list @a (get runs :n))", "(11 1)")]
+    [InlineData("(dosync :isolation :snapshot (ran) @a (overtake) (commute! a + 10)) (list @a (get runs :n))", "(11 2)")]
+    [InlineData("(dosync :isolation :snapshot (ran) (commute! a + 10) (overtake) @a) (list @a (get runs :n))", "(11 2)")]
+    [InlineData("(def seen (dosync :isolation :snapshot (ran) @b (overtake) (commute! b + 10) @a)) (list seen @a @b (get runs :n))", "(0 1 10 1)")]
+    // Validators see what is about to be committed, and otherwise what the snapshot reads.
+    [InlineData("(def c (tref 0 :validator (fn [n] (= @a 0)))) (dosync :isolation :snapshot (ran) (overtake) (reset! c 5)) (list @a @c (get runs :n))", "(1 5 1)")]
+    [InlineData("(def c (tref 0 :validator (fn [n] (= @a 0)))) (try (dosync (ran) (overtake) (reset! c 5)) (catch System.Exception e nil)) (list @a @c (get runs :n))", "(1 0 2)")]
+    [InlineData("(def c (tref 0 :validator (fn [n] (or (= n 0) (= n (+ @b 1)))))) (dosync :isolation :snapshot (ran) (swap! b + 4) (reset! c 5)) (list @b @c (get runs :n))", "(4 5 1)")]
+    public void SnapshotIsolationWorksWithTheRestOfATransaction(string source, string expected) =>
+        Assert.Equal(expected, Eval(Overtaken + Runs + source));
+
+    // The branch that a snapshot gives up on is still waited on.
+    [Fact]
+    public void ASnapshotWaitsOnWhatEveryBranchRead() =>
+        Assert.Equal(":from-a", Eval(
+            """
+            (def a (tref 0))
+            (def b (tref 0))
+            (def got (dosync-async :isolation :snapshot
+              (or-else (if (= @a 0) (retry) :from-a)
+                       (if (= @b 0) (retry) :from-b))))
+            (dosync (swap! a inc))
+            (await got)
+            """));
+
+    // A snapshot that fails or waits stops keeping the values it replaced.
+    [Theory]
+    [InlineData("(try (dosync :isolation :snapshot (throw (new System.Exception \"no\"))) (catch System.Exception e nil))")]
+    [InlineData("(def w (tref 0)) (def t (dosync-async :isolation :snapshot (when (= @w 0) (retry)) @w))")]
+    public void NothingKeepsOldValuesOnceNoSnapshotIsRunning(string before)
+    {
+        using var evaluator = new Evaluator();
+        var cell = Assert.IsType<TRefCell>(
+            evaluator.EvalAll(before + " (def a (tref 0)) (dosync (swap! a inc)) a"));
+        Assert.Null(cell.State.Older);
+    }
 }
