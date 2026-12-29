@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { paint, pretty, rows, size, table } from '../../src/Lispish.Wasm/wwwroot/playground-values.js';
+import { coloured, paint, pretty, rows, size, sources, table } from '../../src/Lispish.Wasm/wwwroot/playground-values.js';
 
 // Builds recorded trees as Exports.RecordAsync gives them.
 function recording() {
@@ -19,15 +19,48 @@ const text = parts => parts.map(([part]) => part).join('');
 const classes = parts => parts.filter(([, name]) => name).map(([part, name]) => `${part}:${name}`);
 const value = (name, tree) => ({ name, value: 'as written', tree });
 
-test('a value is coloured as the editor colours code', () => {
+// Stands for the runtime's highlighter: it colours brackets and strings, one still open running to the end.
+function highlight(text) {
+    const spans = [];
+    for (const { 0: found, index } of text.matchAll(/"[^"]*("|$)|[([{}\])]/g))
+        spans.push({ start: index, length: found.length, class: found.startsWith('"') ? 'string' : 'bracket1' });
+    return spans;
+}
+
+test('a value is coloured as the runtime colours the text of it', () => {
     const { trees, leaf, numbered, map } = recording();
-    const id = map({ ':a': numbered('vector', 'get', leaf('"fig"', 'string'), leaf('#<function f>', 'opaque')) });
+    const id = map({ ':a': numbered('vector', 'get', leaf('"fig"'), leaf('#<function f>')) });
 
-    const painted = paint(trees, id);
+    const parts = paint(trees, id);
 
-    assert.equal(text(painted), '{:a ["fig" #<function f>]}');
-    assert.deepEqual(classes(painted),
-        ['{:bracket1', '[:bracket2', '"fig":string', '#<function f>:opaque', ']:bracket2', '}:bracket1']);
+    assert.equal(text(parts), '{:a ["fig" #<function f>]}');
+    assert.deepEqual(classes(coloured(parts, highlight)),
+        ['{:bracket1', '[:bracket1', '"fig":string', '#<function f>:opaque', ']:bracket1', '}:bracket1']);
+});
+
+test('a value that was cut short does not colour what comes after it', () => {
+    const { trees, leaf, numbered } = recording();
+    const parts = paint(trees, numbered('vector', 'get', leaf('["a long…'), leaf('[1]')));
+
+    assert.deepEqual(sources(parts), ['[xxxxxxxxx [1]]', '["a long…']);
+    assert.deepEqual(classes(coloured(parts, highlight)),
+        ['[:bracket1', '[:bracket1', '"a long…:string', '[:bracket1', ']:bracket1', ']:bracket1']);
+});
+
+test('what the runtime is not asked to read is hidden from it', () => {
+    const { trees, leaf, numbered } = recording();
+
+    assert.deepEqual(sources(paint(trees, numbered('list', 'nth', leaf('#<f ">'), leaf('2')))), ['(xxxxxx 2)']);
+});
+
+test('a list written in shorthand is shown as it is written', () => {
+    const { trees, leaf, of } = recording();
+    const id = of('list', [{ key: '0', tree: leaf('quote') }, { key: '1', tree: leaf('word') }]);
+    Object.assign(trees[id], { text: "'word", shorthand: true });
+
+    assert.equal(text(paint(trees, id)), "'word");
+    assert.equal(text(pretty(trees, id, 2)), "'word");
+    assert.equal(rows(trees, [value('x', id)], null, {})[0].expandable, true);
 });
 
 test('each kind of collection has its brackets', () => {

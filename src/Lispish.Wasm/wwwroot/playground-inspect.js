@@ -3,7 +3,7 @@
 import { button } from './lispish-editor.js';
 import { closeOnBackdrop, colouredNodes, create, createSvg } from './dom.js';
 import { compareCells } from './lispish-visuals.js';
-import { expandable, expressionFor, paint, pretty, rows, size, table } from './playground-values.js';
+import { coloured, expandable, expressionFor, paint, pretty, rows, size, sources, table } from './playground-values.js';
 
 const icons = {
     open: 'M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7',
@@ -30,7 +30,35 @@ function action(name, label, tip, run) {
     return element;
 }
 
-const painted = (parts, cls) => create('span', { class: cls }, ...colouredNodes(parts));
+const mostRemembered = 5000;
+
+// Colours parts of text into an element, through the runtime's highlighter. It answers later, so they are shown plain
+// until it has, and what it said is remembered, as the rows are replaced at every step.
+function createPainter(highlight) {
+    const known = new Map();
+    const asked = new Map(); // the requests not yet answered, so that a text is asked about once
+    const spansOf = text => known.get(text) ?? [];
+
+    function ask(text) {
+        if (!asked.has(text)) {
+            asked.set(text, highlight(text).then(spans => {
+                if (known.size >= mostRemembered) known.clear();
+                known.set(text, spans);
+            }).finally(() => asked.delete(text)));
+        }
+
+        return asked.get(text);
+    }
+
+    return (element, parts) => {
+        const show = () => element.replaceChildren(...colouredNodes(coloured(parts, spansOf)));
+        show();
+        const unknown = sources(parts).filter(text => !known.has(text));
+        // By the time it answers, the row may have been replaced by that of another step.
+        if (unknown.length) Promise.all(unknown.map(ask)).then(() => element.isConnected && show(), () => { });
+        return element;
+    };
+}
 
 // Replacing the rows of a panel would otherwise drop the focus from the button that was pressed.
 function replaceKeepingFocus(element, children) {
@@ -41,7 +69,7 @@ function replaceKeepingFocus(element, children) {
 
 const noAction = () => create('span', { class: 'lispish-action' });
 
-function panel(cls, { onOpen, onWatch, onRemove }) {
+function panel(cls, { paintInto, onOpen, onWatch, onRemove }) {
     const element = create('div', { class: `lispish-values ${cls}` });
     const open = new Set();
     const shown = new Map();
@@ -77,7 +105,7 @@ function panel(cls, { onOpen, onWatch, onRemove }) {
         toggle.append(
             create('span', { class: 'lispish-chevron', 'aria-hidden': 'true' }, row.expandable ? row.open ? '▾' : '▸' : ''),
             create('span', { class: 'lispish-key' }, row.key),
-            ...row.open ? [] : [painted(row.painted, 'lispish-shown')],
+            ...row.open ? [] : [paintInto(create('span', { class: 'lispish-shown' }), row.painted)],
             create('small', { class: 'lispish-size' }, row.size));
 
         const what = row.expression ?? row.key;
@@ -109,7 +137,7 @@ function panel(cls, { onOpen, onWatch, onRemove }) {
     };
 }
 
-function createPopup() {
+function createPopup(paintInto) {
     const crumbs = create('nav', { 'aria-label': 'Where this value is' });
     const heading = create('span', { class: 'lispish-quiet' });
     const body = create('div', { class: 'lispish-inspector-body' });
@@ -138,7 +166,7 @@ function createPopup() {
     function cell(found) {
         if (!found) return create('td', {});
         const { trees, path } = shown;
-        const value = painted(paint(trees, found.tree, 60), 'lispish-shown');
+        const value = paintInto(create('span', { class: 'lispish-shown' }), paint(trees, found.tree, 60));
         if (!expandable(trees[found.tree])) return create('td', {}, value);
         const into = button('', { class: 'lispish-into' }, () => go([...path, ...found.path]));
         into.append(value);
@@ -184,7 +212,7 @@ function createPopup() {
         crumbs.replaceChildren(...trail);
         heading.textContent = [tree.name ?? tree.kind, size(tree)].filter(Boolean).join(' · ');
         for (const each of tabs) each.setAttribute('aria-pressed', String(each.dataset.tab === tab));
-        body.replaceChildren(tab === 'table' ? tableOf(id) : create('pre', {}, ...colouredNodes(pretty(trees, id))));
+        body.replaceChildren(tab === 'table' ? tableOf(id) : paintInto(create('pre', {}), pretty(trees, id)));
         foot.textContent = expression ?? 'This part has no expression that gets it.';
     }
 
@@ -205,16 +233,17 @@ function createPopup() {
 }
 
 /** onAddWatch is given an expression to watch, and onRemoveWatch the place of the watch to take away. */
-export function createInspector({ onAddWatch, onRemoveWatch }) {
-    const popup = createPopup();
+export function createInspector({ highlight, onAddWatch, onRemoveWatch }) {
+    const paintInto = createPainter(highlight);
+    const popup = createPopup(paintInto);
     let current = null; // the recording and the step shown
 
     const watch = expression => {
         if (!current.step.watches.some(each => each.name === expression)) onAddWatch(expression);
     };
     const openIn = (value, path) => popup.open(current.recording.trees, value.name, value.tree, path);
-    const variables = panel('lispish-variables', { onOpen: openIn, onWatch: watch });
-    const watched = panel('lispish-watched', { onOpen: openIn, onWatch: watch, onRemove: onRemoveWatch });
+    const variables = panel('lispish-variables', { paintInto, onOpen: openIn, onWatch: watch });
+    const watched = panel('lispish-watched', { paintInto, onOpen: openIn, onWatch: watch, onRemove: onRemoveWatch });
 
     function render() {
         const { recording, step, before } = current;
