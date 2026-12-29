@@ -370,41 +370,95 @@
 
 .lispish-doc-card > :last-child { margin-bottom: 0; }
 
-.lispish-signature-line {
-    padding: 2px 8px;
-    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    white-space: pre;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--lispish-muted);
-}
-
-.lispish-signature-current {
-    color: var(--lispish-text);
-    background: none;
-    font-weight: 700;
-    text-decoration: underline;
-}
-
-.lispish-signature-hint {
-    white-space: pre-wrap;
-}
-
-.lispish-signature-examples {
-    max-height: 7.5em;
+.lispish-signature-panel {
+    position: fixed; /* placed by the editor, as the suggestion list is */
+    z-index: 10;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 14em;
+    max-width: min(34em, 90vw);
+    max-height: 22em;
     overflow: auto;
-    padding: 0 8px 4px;
+    padding: 6px 0;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-align: left;
+    color: var(--lispish-muted);
+    background: var(--lispish-background);
+    border: 1px solid var(--lispish-border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
 }
 
-.lispish-signature-examples pre {
+.lispish-signature-panel[hidden] { display: none; }
+
+.lispish-field .lispish-signature-panel button { /* outweighs the style that a page gives its buttons */
     margin: 0;
     padding: 0;
     border: 0;
+    border-radius: 0;
     background: none;
-    color: var(--lispish-text);
-    font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.lispish-signature-place,
+.lispish-signature-hint,
+.lispish-context-head {
+    padding: 0 10px;
+}
+
+.lispish-signature-place,
+.lispish-context-head {
+    font: 600 11px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: 0.04em;
+}
+
+.lispish-signature-panel button.lispish-signature-line,
+.lispish-signature-panel button.lispish-context-row {
+    display: block;
+    width: 100%;
+    padding: 1px 10px;
     white-space: pre-wrap;
 }
+
+.lispish-signature-panel button.lispish-signature-line { color: var(--lispish-text); font-size: 14px; }
+
+.lispish-signature-current {
+    color: var(--lispish-text);
+    background: color-mix(in srgb, var(--lispish-bracket1) 22%, transparent);
+    border-radius: 3px;
+    font-weight: 700;
+}
+
+.lispish-signature-hint { white-space: pre-wrap; }
+
+.lispish-context-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1.5em;
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top: 1px solid var(--lispish-border);
+    text-transform: uppercase;
+}
+
+.lispish-signature-panel .lispish-context-views button { padding: 0 6px; border-radius: 4px; text-transform: none; }
+
+.lispish-signature-panel .lispish-context-views button[aria-pressed='true'],
+.lispish-signature-panel .lispish-context button[aria-pressed='true'] {
+    color: var(--lispish-text);
+    background: color-mix(in srgb, var(--lispish-text) 9%, transparent);
+}
+
+.lispish-context-path { display: flex; flex-wrap: wrap; padding: 2px 10px; }
+.lispish-signature-panel .lispish-context-path button { padding: 0 3px; border-radius: 4px; }
+.lispish-context-path button + button::before { content: "› "; color: var(--lispish-muted); }
+
+.lispish-context-as-code .lispish-context-code { padding-left: calc(var(--depth) * 1.2em); color: var(--lispish-text); }
+.lispish-context-line { display: inline-block; min-width: 2em; color: var(--lispish-muted); }
 
 /* Rich output (lispish-visuals.js): a diagram or table in the pane, as text until it is drawn. */
 .lispish-visual {

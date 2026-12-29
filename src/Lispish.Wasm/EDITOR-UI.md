@@ -4,14 +4,18 @@ Use these names in issues, commits, docs and code.
 
 ## Signature panel
 
-Under the editor, about the call that the cursor is in.
+Below the cursor's line while the editor has the focus, about the call that the cursor is in. The suggestion list takes
+its place while it is open, and Esc closes it until the cursor is in another call.
 
 | Name | What it is | In the code |
 |---|---|---|
+| Signature panel | The box on the left | `.lispish-signature-panel`, `signature-panel.js` |
+| Position | Where the cursor is, such as "at coll · 2 of 2" | `.lispish-signature-place` |
 | Signature line | How the call is written | `.lispish-signature-line` |
 | Current part | The part of the signature line being written | `.lispish-signature-current` |
 | Signature hint | A note under the signature line, shown for some calls | `.lispish-signature-hint` |
-| Signature examples | Calls that use the form | `.lispish-signature-examples` |
+| Context | The calls around this one, shown as a stack, a path or code | `.lispish-context` |
+| Signature card | The doc card on the right, about the call chosen in the panel | `.lispish-signature-card` |
 
 ## Completion popup
 

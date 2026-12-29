@@ -128,14 +128,21 @@ public static partial class Exports
         return JsonSerializer.Serialize(new { start = found.Start, items = found.Items, details = found.Items.Select((_, i) => found.Detail(i)), kinds = found.Items.Select((_, i) => found.Kind(i)) }, JsonSerializerOptions.Web);
     }
 
-    /// <summary>How the call at the cursor is written, as JSON: {label, parameters: [[start, end]...], active}; an empty string if it is in none.</summary>
+    /// <summary>
+    /// How the calls around the cursor are written, innermost first, as a JSON array of {label, parameters: [[start, end]...],
+    /// active, hint, name, start}. The array is empty outside a call.
+    /// </summary>
     [JSExport]
-    public static string Signature(string source, int cursor)
-    {
-        var found = Repl.Signature(source, Math.Clamp(cursor, 0, source.Length));
-        return found is null ? "" : JsonSerializer.Serialize(
-            new { label = found.Label, parameters = found.Parameters.Select(p => new[] { p.Start, p.End }), active = found.Active, hint = found.Hint, example = found.Example }, JsonSerializerOptions.Web);
-    }
+    public static string Signatures(string source, int cursor) => JsonSerializer.Serialize(
+        Repl.Signatures(source, Math.Clamp(cursor, 0, source.Length)).Select(call => new
+        {
+            label = call.Label,
+            parameters = call.Parameters.Select(p => new[] { p.Start, p.End }),
+            active = call.Active,
+            hint = call.Hint,
+            name = call.Name,
+            start = call.Start,
+        }), JsonSerializerOptions.Web);
 
     /// <summary>All that is written of a name that completion offered, or an empty string if nothing is known of it.</summary>
     [JSExport]

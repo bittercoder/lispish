@@ -28,6 +28,9 @@ public sealed partial class PlaygroundSession
     /// <summary>How the call that the cursor is in is written, or null if it is in none that is known.</summary>
     public SignatureLine? Signature(string text, int cursor) => _state.Signatures.At(text, cursor);
 
+    /// <summary>The signatures of all the calls around the cursor, innermost first.</summary>
+    public IReadOnlyList<SignatureLine> Signatures(string text, int cursor) => _state.Signatures.Enclosing(text, cursor);
+
     /// <summary>All that is written of a name that completion offered: how it is written, what kind it is and what it does.</summary>
     public NameHelp? Help(string name, string text, int cursor) => _state.Completer.Help(name, text, cursor);
 

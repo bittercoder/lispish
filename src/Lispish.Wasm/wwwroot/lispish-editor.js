@@ -1,9 +1,10 @@
 // The editor that examples and the REPL type into: a textarea lying over a coloured copy of its text. The copy is
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
-import { coded, docCardOf } from './doc-card.js';
+import { docCardOf } from './doc-card.js';
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
-import { applyCompletion, changeBetween, kindMark, signatureParts, stepSelection } from './repl-logic.js';
+import { applyCompletion, changeBetween, kindMark, stepSelection } from './repl-logic.js';
+import { createSignaturePanel } from './signature-panel.js';
 
 export function create(tag, attributes = {}, ...children) {
     const element = document.createElement(tag);
@@ -65,14 +66,9 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     docCard.hidden = true;
     // So that it can be scrolled without the input losing its focus, which would close the list.
     docCard.addEventListener('mousedown', event => event.preventDefault());
-    // How the call that the cursor is in is written, under the input, with the next parameter marked, and examples of it.
-    const signatureLine = create('div', { class: 'lispish-signature-line', 'aria-live': 'off' });
-    signatureLine.hidden = true;
-    const signatureExamples = create('div', { class: 'lispish-signature-examples', role: 'note', 'aria-label': 'Example' });
-    signatureExamples.hidden = true;
-    // So that it can be scrolled without the input losing its focus.
-    signatureExamples.addEventListener('mousedown', event => event.preventDefault());
-    const element = create('div', { class: 'lispish-field' }, field, signatureLine, signatureExamples, suggestionList, docCard);
+    const signature = createSignaturePanel(runtime, () => placeSignature());
+    let dismissed; // where the call starts that Esc closed the panel on
+    const element = create('div', { class: 'lispish-field' }, field, suggestionList, docCard, signature.panel, signature.card);
 
     let state;
     let spans = [];
@@ -132,40 +128,40 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     let signed; // what was last asked of, so that one move of the cursor that is told of twice is asked of once
     async function showSignature() {
         const { selectionStart: cursor, selectionEnd, value } = input;
-        if (!runtime.signature || state !== 'ready' || cursor !== selectionEnd) return hideSignature();
+        if (!runtime.signatures || state !== 'ready' || cursor !== selectionEnd) return hideSignature();
         const asked = `${cursor}:${value}`;
-        if (asked === signed) return;
+        if (asked === signed) return placeSignature();
         signed = asked;
         const mine = ++signing;
-        let call = null;
+        let calls = [];
         try {
-            call = await runtime.signature(value, cursor);
+            calls = await runtime.signatures(value, cursor);
         } catch {
             // stopped, or the runtime has gone: there is nothing to show
         }
         if (mine !== signing) return;
-        if (!call) return hideSignature(asked);
-        signatureLine.hidden = false;
-        const [before, next, after] = signatureParts(call);
-        signatureLine.replaceChildren(before, ...next ? [create('mark', { class: 'lispish-signature-current' }, next)] : [], after,
-            ...call.hint ? [create('div', { class: 'lispish-signature-hint' }, call.hint)] : []);
-        showExamples(call.example);
+        signature.set(calls, value, cursor);
+        placeSignature();
     }
 
-    function hideSignature(asked) {
-        signed = asked;
-        signatureLine.hidden = true;
-        signatureExamples.hidden = true;
+    function hideSignature() {
+        signed = undefined;
+        signature.set([], '', 0);
+        placeSignature();
     }
 
-    // The examples stay as they are while they are the same, so that they do not flicker.
-    let exampled;
-    function showExamples(example) {
-        if (example && example !== exampled) {
-            exampled = example;
-            signatureExamples.replaceChildren(coded(runtime.highlight, 'pre', 'lispish-signature-examples-code', example));
-        }
-        signatureExamples.hidden = !example;
+    // The panel gives way to the suggestion list, which goes in the same place, and shows only while the input has the focus.
+    function placeSignature() {
+        const { start } = signature;
+        if (start !== dismissed) dismissed = undefined;
+        const shown = start !== undefined && dismissed === undefined && suggestionList.hidden && document.activeElement === input;
+        signature.panel.hidden = !shown;
+        signature.card.hidden = !shown || !signature.card.hasChildNodes();
+        if (!shown) return;
+        const cursor = placeOf(input.selectionStart);
+        const opening = placeOf(start);
+        const left = opening.top === cursor.top ? opening.left : cursor.left;
+        placePopups(signature.panel, signature.card, { left, top: cursor.top, bottom: cursor.bottom });
     }
 
     // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is
@@ -182,6 +178,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         docCard.hidden = true;
         suggestionList.replaceChildren();
         input.removeAttribute('aria-activedescendant');
+        placeSignature();
     }
 
     function showSelection() {
@@ -242,33 +239,34 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         return field.getBoundingClientRect();
     }
 
-    // Under the word being completed, or over its line if there is not room below, so that it is over the input and not over
-    // the example around it.
-    function place() {
-        const line = placeOf(suggestions.start);
-        suggestionList.style.left = `${Math.max(0, Math.min(line.left, innerWidth - suggestionList.offsetWidth - 8))}px`;
+    // Under the word being completed.
+    const place = () => placePopups(suggestionList, docCard, placeOf(suggestions.start));
+
+    // Under a line, or over it if there is not room below, so that it is over the input and not over the example around it.
+    function placePopups(main, side, line) {
+        main.style.left = `${Math.max(0, Math.min(line.left, innerWidth - main.offsetWidth - 8))}px`;
         const below = innerHeight - line.bottom;
-        if (below >= suggestionList.offsetHeight + 4 || below >= line.top) {
-            suggestionList.style.top = `${line.bottom + 2}px`;
-            suggestionList.style.bottom = 'auto';
+        if (below >= main.offsetHeight + 4 || below >= line.top) {
+            main.style.top = `${line.bottom + 2}px`;
+            main.style.bottom = 'auto';
         } else {
-            suggestionList.style.bottom = `${innerHeight - line.top + 2}px`;
-            suggestionList.style.top = 'auto';
+            main.style.bottom = `${innerHeight - line.top + 2}px`;
+            main.style.top = 'auto';
         }
-        // The doc card goes on the right of the list, level with its top and moved up if it would leave the page. With
-        // no room there it goes under the list or over it, whichever side has more, and is cut to fit.
-        const list = suggestionList.getBoundingClientRect();
-        const room = innerWidth - list.right - 8;
+        // The doc card goes on the right, level with the top and moved up if it would leave the page. With no room there
+        // it goes under or over, whichever side has more, and is cut to fit.
+        const box = main.getBoundingClientRect();
+        const room = innerWidth - box.right - 8;
         const beside = room >= 280;
-        const spaceBelow = innerHeight - list.bottom - 12;
-        const spaceAbove = list.top - 12;
-        docCard.style.left = `${beside ? list.right + 4 : list.left}px`;
-        docCard.style.width = `${Math.min(520, beside ? room : list.width)}px`;
-        docCard.style.maxHeight = `${Math.min(440, beside ? innerHeight - 16 : Math.max(spaceBelow, spaceAbove))}px`;
-        const top = beside ? Math.min(list.top, innerHeight - docCard.offsetHeight - 8)
-            : spaceBelow >= spaceAbove ? list.bottom + 4
-            : list.top - docCard.offsetHeight - 4;
-        docCard.style.top = `${Math.max(8, top)}px`;
+        const spaceBelow = innerHeight - box.bottom - 12;
+        const spaceAbove = box.top - 12;
+        side.style.left = `${beside ? box.right + 4 : box.left}px`;
+        side.style.width = `${Math.min(520, beside ? room : box.width)}px`;
+        side.style.maxHeight = `${Math.min(440, beside ? innerHeight - 16 : Math.max(spaceBelow, spaceAbove))}px`;
+        const top = beside ? Math.min(box.top, innerHeight - side.offsetHeight - 8)
+            : spaceBelow >= spaceAbove ? box.bottom + 4
+            : box.top - side.offsetHeight - 4;
+        side.style.top = `${Math.max(8, top)}px`;
     }
 
     function openSuggestions(found) {
@@ -291,6 +289,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             return entry;
         }));
         suggestionList.hidden = false;
+        placeSignature();
         place();
         showSelection();
     }
@@ -422,6 +421,13 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             newLine();
             return;
         }
+        if (event.key === 'Escape' && !signature.panel.hidden) {
+            dismissed = signature.start;
+            placeSignature();
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
         if (event.isComposing || suggestionList.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
         const { key, shiftKey } = event;
         if (key === 'ArrowUp' || key === 'ArrowDown') {
@@ -440,7 +446,11 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     input.addEventListener('click', closeSuggestions);
     input.addEventListener('blur', closeSuggestions);
     addEventListener('resize', closeSuggestions);
-    addEventListener('scroll', () => { if (!suggestionList.hidden) place(); }, true);
+    addEventListener('scroll', () => {
+        if (!suggestionList.hidden) place();
+        else placeSignature();
+    }, true);
+    addEventListener('resize', placeSignature);
     input.addEventListener('input', infer);
     input.addEventListener('input', sync);
     input.addEventListener('input', () => suggest());

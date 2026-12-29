@@ -273,21 +273,46 @@ describe('the Playground', { timeout: 300_000 }, () => {
     test('the form that the cursor is in is explained at every place in it', async () => {
         const input = await startRepl();
         const signatureLine = page.locator('.lispish-signature-line:visible');
-        const signatureExamples = page.locator('.lispish-signature-examples:visible');
+        const card = page.locator('.lispish-signature-card:visible');
         const place = async (code, after) => {
             await input.fill(code);
             await input.evaluate((area, at) => area.setSelectionRange(at, at), code.indexOf(after) + after.length);
             await input.press('Shift'); // the line follows the keys that are let go
         };
         await input.fill('(if');
+        await page.locator('.lispish-suggestions:visible').waitFor();
+        await input.press('Escape'); // closes the suggestion list, which the panel gives way to
         await shows(signatureLine, '(if test then [else])');
-        await shows(signatureExamples, '(if false "yes")');
-        await input.press('Escape');
+        await shows(card, '(if false "yes")');
 
         await place('(let [dog 5] ($ "test {dog}"))', 'te');
         await shows(signatureLine, '($ [binding...]');
         await place('(let [dog 5] ($ "test {dog}"))', '[d');
         await shows(signatureLine, '(let [name value...]');
+    });
+
+    test('the calls around the cursor are listed, and one can be chosen to read about', async () => {
+        const input = await startRepl();
+        const panel = page.locator('.lispish-signature-panel:visible');
+        const card = page.locator('.lispish-signature-card:visible');
+        await input.fill('(when true (inc ');
+        await shows(panel.locator('.lispish-signature-place'), '1 of 1');
+        await shows(card, '(inc x)');
+        await panel.locator('.lispish-context-row').filter({ hasText: '(when' }).click();
+        await shows(card, '(when test');
+
+        await panel.getByRole('button', { name: 'Path' }).click();
+        await shows(panel.locator('.lispish-context-path'), 'wheninc');
+        await panel.getByRole('button', { name: 'Code' }).click();
+        await shows(panel.locator('.lispish-context-code').first(), '(when true (inc');
+
+        await input.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+        await input.fill('(if ');
+        await panel.waitFor();
+        await input.blur();
+        await panel.waitFor({ state: 'hidden' });
+        assert.deepEqual(errors, []);
     });
 
     test('a local name is offered as one, with the line that declares it', async () => {

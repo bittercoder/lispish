@@ -10,6 +10,9 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
     /// <summary>The name of the function or form that is called, for asking more of it; null for a .NET method.</summary>
     public string? Name { get; init; }
 
+    /// <summary>Where the call starts in the text.</summary>
+    public int Start { get; init; }
+
     /// <summary>Calls that show how the name is used; null if none is written, or the text defines the name.</summary>
     public string? Example { get; init; }
 }
@@ -17,11 +20,19 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
 /// <summary>Finds the signature of the call that the cursor is inside, in source that may well be unfinished.</summary>
 public sealed class SignatureHelper(Evaluator evaluator)
 {
-    public SignatureLine? At(string text, int cursor)
+    /// <summary>The signature of the innermost call around the cursor, or null outside a call.</summary>
+    public SignatureLine? At(string text, int cursor) => CallsAround(text, cursor).FirstOrDefault();
+
+    /// <summary>The signatures of all the calls around the cursor, innermost first.</summary>
+    public IReadOnlyList<SignatureLine> Enclosing(string text, int cursor) => [.. CallsAround(text, cursor).DistinctBy(c => c.Start)];
+
+    private IEnumerable<SignatureLine> CallsAround(string text, int cursor)
     {
         cursor = Math.Clamp(cursor, 0, text.Length);
-        // In the braces of a template, what is written is code. Where no call is written there, the template's is shown.
-        if (Completer.InTemplate(text, cursor) is { Length: > 0 } code && At(code, cursor) is { } inner) return inner;
+        // In the braces of a template, what is written is code. InTemplate blanks the rest, so offsets still hold.
+        if (Completer.InTemplate(text, cursor) is { Length: > 0 } code)
+            foreach (var inner in CallsAround(code, cursor))
+                yield return inner;
 
         var syntax = Syntax.Of(text);
         var typing = SourceReaders.Of(text).NameStart(cursor);
@@ -30,7 +41,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
         var seen = FormsInText.Of(text, forms, syntax);
 
-        // The call is the innermost list around the cursor that is a call of what is known.
+        // A call is a list around the cursor whose head is something known.
         for (var list = syntax.Around(cursor); list is not null; list = list.Parent)
         {
             if (list.Kind != NodeKind.List) continue;
@@ -46,7 +57,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
                 if (!onName && new Completer(evaluator).MethodsNamed(name, text, cursor, list) is { } method)
                 {
                     var (lines, chosen) = DotNetLines(method, list, cursor);
-                    return lines[chosen];
+                    yield return lines[chosen] with { Start = list.Start };
                 }
                 continue;
             }
@@ -69,10 +80,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
             // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
             var example = DefinedIn(text, syntax, name) is null ? evaluator.ExampleOf(name) : null;
-            return new SignatureLine(label, ranges, active, hint) { Name = name, Example = example };
+            yield return new SignatureLine(label, ranges, active, hint) { Name = name, Start = list.Start, Example = example };
         }
-
-        return null;
     }
 
     /// <summary>

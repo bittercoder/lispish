@@ -179,4 +179,26 @@ public class SignatureHelperTests
     [Fact]
     public void AMethodThatNeedsArgumentsIsNotChainedFromSoItsNextPartHasNoHelp() =>
         Assert.Null(Help("(System.Math.CopySign.TryFormat "));
+
+    [Fact]
+    public void EnclosingGivesEveryCallAroundTheCursorInnermostFirst()
+    {
+        var source = "(defn f [x]\n  (when x (inc ";
+        var calls = new SignatureHelper(new Evaluator()).Enclosing(source, source.Length);
+        Assert.Equal(["inc", "when", "defn"], calls.Select(c => c.Name));
+        Assert.Equal([source.IndexOf("(inc"), source.IndexOf("(when"), 0], calls.Select(c => c.Start));
+        Assert.Equal(1, calls[1].Active);
+    }
+
+    [Fact]
+    public void EnclosingGoesOnFromATemplateToTheCallsAroundIt()
+    {
+        var source = "(println ($ \"n {(inc ";
+        var calls = new SignatureHelper(new Evaluator()).Enclosing(source, source.Length);
+        Assert.Equal(["inc", "$", "println"], calls.Select(c => c.Name));
+        Assert.Equal(source.IndexOf("(inc"), calls[0].Start);
+    }
+
+    [Fact]
+    public void EnclosingIsEmptyOutsideACall() => Assert.Empty(new SignatureHelper(new Evaluator()).Enclosing("(inc 1) ", 8));
 }

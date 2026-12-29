@@ -211,8 +211,8 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         closers: (source, cursor) => help('Closers', source, cursor),
         /** What could be typed at the cursor: {start, items}, the items taking the place of the text from start. */
         complete: async (source, cursor, all = false) => JSON.parse(await help('Complete', source, cursor, all)),
-        /** How the call at the cursor is written: {label, parameters: [[start, end]...], active}, or null outside a call. */
-        signature: async (source, cursor) => JSON.parse(await help('Signature', source, cursor) || 'null'),
+        /** How the calls around the cursor are written, innermost first: [{label, parameters, active, hint, name, start}]. */
+        signatures: async (source, cursor) => JSON.parse(await help('Signatures', source, cursor)),
         /** All that is written of a name that completion offered, or an empty string if nothing is known of it. */
         documentation: async (name, source, cursor) => {
             const written = await help('Documentation', name, source, cursor);
