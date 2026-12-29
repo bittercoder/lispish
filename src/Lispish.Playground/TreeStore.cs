@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Text;
 using Lispish.DebugAdapter;
 
@@ -95,38 +94,12 @@ internal sealed class TreeStore
     private static readonly Shape Leaf = new("value");
     private static readonly Shape Closed = new("value");
 
-    private static Shape Apart(SExprBase value) => value switch
+    private static Shape Apart(SExprBase value)
     {
-        VectorValue vector => new("vector", Numbered(vector.Items, "get"), vector.Items.Length),
-        List list => new("list", Numbered(list, "nth"), list.Count),
-        MapValue map => new("map", Keyed(map.Items.Select(e => (e.Key, e.Value))), map.Items.Count),
-        SetValue set => new("set", InOrder(set.Items), set.Items.Count),
-        RecordValue { Type.Printer: null } record =>
-            new("record", Fields(record), record.Values.Length, record.Type.Name),
-        ISequence sequence when ProducedItems.IsPlain(value) => Produced(sequence),
-        DotNetObject o => ApartDotNet(o.Value),
-        _ => Leaf,
-    };
-
-    private static Shape ApartDotNet(object value)
-    {
-        var type = value.GetType();
-        // A process may be changing the collection while it is read.
+        // A process may be changing a collection while it is read.
         try
         {
-            switch (value)
-            {
-                case IDictionary dictionary:
-                    var entries = dictionary.Keys.Cast<object>().Take(MostParts)
-                        .Select(key => (Evaluator.FromDotNet(key), Evaluator.FromDotNet(dictionary[key]))).ToList();
-                    return new("map", Keyed(entries), dictionary.Count);
-                case IList list:
-                    var items = list.Cast<object?>().Take(MostParts).Select(Evaluator.FromDotNet).ToList();
-                    return new("vector", Numbered(items, "nth"), list.Count);
-                case IEnumerable set when type.IsGenericType && type.GetGenericTypeDefinition() == typeof(HashSet<>):
-                    var members = set.Cast<object?>().Select(Evaluator.FromDotNet).ToList();
-                    return new("set", InOrder(members), members.Count);
-            }
+            if (ValueContents.Of(value, MostParts) is { } contents) return Opened(value, contents);
         }
         catch (InvalidOperationException)
         {
@@ -134,48 +107,60 @@ internal sealed class TreeStore
         }
 
         // Reading a property runs code, so it is only done for types of .NET's own whose properties do nothing else.
-        if (value is not (DateTime or DateTimeOffset or DateOnly or TimeOnly or TimeSpan)
-            || Inspect.Children(new DotNetObject(value)) is not { } children)
+        if (value is not DotNetObject { Value: DateTime or DateTimeOffset or DateOnly or TimeOnly or TimeSpan } o)
             return Leaf;
 
-        return new("object", children.Select(c => new Member(c.Name, c.Value, $"(.{c.Name} ", ")")), children.Count,
-            type.Name);
+        var properties = Inspect.Members(o.Value);
+        return new("object", properties.Select(p => new Member(p.Name, p.Value, $"(.{p.Name} ", ")")), properties.Count,
+            o.Value.GetType().Name);
     }
 
-    private static IEnumerable<Member> Numbered(IEnumerable<SExprBase> items, string function) =>
-        items.Take(MostParts).Select((item, i) => new Member($"{i}", item, $"({function} ", $" {i})"));
-
-    // Maps and sets are kept in no order of their own, so they are put in that of what is written.
-    private static List<Member> Keyed(IEnumerable<(SExprBase Key, SExprBase Value)> entries) =>
-    [
-        .. entries.Select(e => (Code: e.Key, Key: Shown(e.Key), e.Value))
-            .OrderBy(e => e.Key, StringComparer.Ordinal)
-            .Take(MostParts)
-            .Select(e => CodeFor(e.Code) is { } code
-                ? new Member(e.Key, e.Value, "(get ", $" {code})")
-                : new Member(e.Key, e.Value)),
-    ];
-
-    private static List<Member> InOrder(IEnumerable<SExprBase> items) =>
-    [
-        .. items.OrderBy(Shown, StringComparer.Ordinal).Take(MostParts).Select((item, i) => new Member($"{i}", item)),
-    ];
-
-    private static IEnumerable<Member> Fields(RecordValue record) =>
-        record.Values.Take(MostParts).Select((value, i) =>
-            new Member($":{record.Type.Fields[i]}", value, $"({record.Type.Name}-{record.Type.Fields[i]} ", ")"));
-
-    private static Shape Produced(ISequence sequence)
+    private static Shape Opened(SExprBase value, Contents contents)
     {
-        var items = new List<SExprBase>();
-        foreach (var item in ProducedItems.Of(sequence))
+        List<Member> members = contents.Kind switch
         {
-            if (item is null || items.Count > MostParts) return new("list", Numbered(items, "nth"), -1);
-            items.Add(item);
-        }
-
-        return new("list", Numbered(items, "nth"), items.Count);
+            ContentsKind.List => Numbered(contents.Items, "nth"),
+            // get does not reach into a .NET list.
+            ContentsKind.Vector => Numbered(contents.Items, value is DotNetObject ? "nth" : "get"),
+            ContentsKind.Map => Keyed(contents),
+            ContentsKind.Set when contents.Sorted => Numbered(contents.Items, "nth"),
+            ContentsKind.Set => InOrder(contents.Items),
+            _ => Fields(contents),
+        };
+        return new(contents.Kind.ToString().ToLowerInvariant(), members, contents.Count, contents.Name);
     }
+
+    private static List<Member> Numbered(IEnumerable<(SExprBase? Key, SExprBase Value)> items, string function) =>
+        [.. items.Take(MostParts).Select((item, i) => new Member($"{i}", item.Value, $"({function} ", $" {i})"))];
+
+    // A map or set that keeps no order of its own is put in that of what is written.
+    private static List<Member> Keyed(Contents map)
+    {
+        var entries = map.Items.Select(e => (Code: e.Key!, Key: Shown(e.Key!), e.Value));
+        if (!map.Sorted) entries = entries.OrderBy(e => e.Key, StringComparer.Ordinal);
+        return
+        [
+            .. entries.Take(MostParts)
+                .Select(e => CodeFor(e.Code) is { } code
+                    ? new Member(e.Key, e.Value, "(get ", $" {code})")
+                    : new Member(e.Key, e.Value)),
+        ];
+    }
+
+    private static List<Member> InOrder(IEnumerable<(SExprBase? Key, SExprBase Value)> items) =>
+    [
+        .. items.Select(item => item.Value).OrderBy(Shown, StringComparer.Ordinal).Take(MostParts)
+            .Select((item, i) => new Member($"{i}", item)),
+    ];
+
+    private static List<Member> Fields(Contents record) =>
+    [
+        .. record.Items.Select(field =>
+        {
+            var name = ((KeywordValue)field.Key!).Name;
+            return new Member($":{name}", field.Value, $"({record.Name}-{name} ", ")");
+        }),
+    ];
 
     // How a key is written in a program, where it can be.
     private static string? CodeFor(SExprBase key) => key switch

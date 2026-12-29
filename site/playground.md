@@ -31,7 +31,7 @@ The **Variables** and **Watch** panels show each value on one line. Click a map,
 into its keys, items or fields.
 
 Point at a row to see its buttons. The eye watches that part of the value, with an expression such as
-`(get shop :name)`. An item of a set has no eye, because no expression gets it.
+`(get shop :name)`. An item of a set has no eye, because no expression gets it. Sorted .NET sets are the exception.
 
 The arrows open the value in a popup. **Table** lists what's in it, with a column for each key when the items are maps.
 Click a column heading to sort by it. **Pretty print** lays the value out as code over several lines.
@@ -48,7 +48,8 @@ item and the node's count. Click a node to set a breakpoint on it.
 - The first 2,000 steps are recorded. The program still runs to the end.
 - A collection shows its first 200 items, and values nested more than 8 deep don't open.
 - A lazy sequence shows the items that the program has produced. The debugger doesn't produce more.
-- The only .NET objects that open are collections and dates, times and time spans.
+- The only .NET objects that open are .NET's own collections and dates, times and time spans. A LINQ query or your own
+  collection class doesn't open, because reading it would run code.
 - Output is cut off after 100,000 characters.
 - A watch that takes more than 10,000 evaluation steps shows that it takes too long to work out.
 - A recorded run is stopped after 300,000 evaluation steps.
