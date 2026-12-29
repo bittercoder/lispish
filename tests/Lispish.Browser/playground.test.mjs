@@ -184,7 +184,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.equal(await chosen.getAttribute('aria-pressed'), 'true');
 
         await button('▶ Run').click();
-        await shows(output(), 'balance: 130');
+        await shows(output(), ':refused');
 
         await chooses('Say hello');
         assert.equal(await chosen.getAttribute('aria-pressed'), 'false');

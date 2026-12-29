@@ -1,5 +1,8 @@
 # Lispish
 
+- **Forms.** Before adding or changing a form (special form, macro, built-in or library function), use the
+  `writing-forms` skill (`.claude/skills/writing-forms`): it is documented, has friendly errors and is shown in a
+  Playground example.
 - **Errors.** Before adding or changing anything that can fail or report a problem, use the `writing-errors` skill
   (`.claude/skills/writing-errors`). A new or reworded error needs a case in
   `tests/Lispish.Tests/ErrorCases`, recorded with `scripts/record-errors.sh`; read its output before calling the work

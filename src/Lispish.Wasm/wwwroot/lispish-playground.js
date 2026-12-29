@@ -11,8 +11,8 @@ import { createCodeView } from './playground-editor.js';
 import { createDebugger } from './playground-debugger.js';
 import { createExamples, exampleIcon } from './playground-examples.js';
 import { createHelp } from './playground-help.js';
+import { samples } from './playground-library.js';
 import { firstStop } from './playground-logic.js';
-import { samples } from './playground-samples.js';
 
 registerDefaults();
 

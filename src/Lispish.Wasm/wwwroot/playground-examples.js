@@ -3,16 +3,12 @@ import { button, create } from './lispish-editor.js';
 import { createDialog } from './playground-dialog.js';
 import { library } from './playground-library.js';
 
-export function exampleIcon(path) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('class', 'lispish-example-icon');
-    svg.setAttribute('aria-hidden', 'true');
-    const drawn = document.createElementNS(svg.namespaceURI, 'path');
-    drawn.setAttribute('d', path);
-    svg.append(drawn);
-    return svg;
-}
+/** The drawing of an icon file, which is the site's own and so can be read as markup. */
+export const exampleIcon = svg => {
+    const element = create('span', { class: 'lispish-example-icon', 'aria-hidden': 'true' });
+    element.innerHTML = svg;
+    return element;
+};
 
 export function createExamples(onChoose) {
     const dialog = createDialog('lispish-examples');

@@ -2,6 +2,7 @@
 //   dotnet publish src/Lispish.Wasm -c Release
 //   node tests/Lispish.Wasm.Smoke/smoke.mjs
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -21,20 +22,18 @@ const once = source => collect((code, output) => lispish.RunAsync(code, 0, outpu
 const repl = source => collect(lispish.ReplRunAsync, source);
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
-const module = name => import(pathToFileURL(`${root}/src/Lispish.Wasm/wwwroot/${name}`));
-const { samples } = await module('playground-samples.js');
-const { library } = await module('playground-library.js');
+const examples = `${root}/examples/playground`;
 
 const tests = {
     async 'every example of the Playground runs, and only the one with a typo to fix ends in an error'() {
         const ended = [];
-        for (const { id, code } of [...samples, ...library.flatMap(group => group.examples)]) {
-            const output = await once(code);
+        for (const file of readdirSync(examples).filter(name => name.endsWith('.lsp')).sort()) {
+            const output = await once(readFileSync(`${examples}/${file}`, 'utf8'));
             // The supervisor's example crashes a process on purpose.
             const errors = output.filter(([kind, text]) => kind === 'error' && !text.startsWith('Process #<pid'));
-            if (errors.length) ended.push([id, errors.map(([, text]) => text.split('\n')[0])]);
+            if (errors.length) ended.push([file, errors.map(([, text]) => text.split('\n')[0])]);
         }
-        assert.deepEqual(ended, [['errors', ['error: Unbound symbol']]]);
+        assert.deepEqual(ended, [['140-errors.lsp', ['error: Unbound symbol']]]);
     },
     async 'the brackets that unfinished code is missing are given'() {
         assert.equal(lispish.Closers('(defn f [x] (+ x 1\n(g)', 19), '))');

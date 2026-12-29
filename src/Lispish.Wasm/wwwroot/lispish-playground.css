@@ -638,18 +638,16 @@ main:has(.lispish-playground) {
 }
 
 .lispish-example-icon {
+    display: flex;
     flex: none;
+}
+
+.lispish-example-icon svg {
     width: 20px;
     height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
 }
 
 .lispish-example-card .lispish-example-icon {
-    box-sizing: content-box;
     padding: 8px;
     border-radius: 10px;
     background: color-mix(in srgb, var(--iris) 13%, var(--lispish-background));

@@ -35,11 +35,14 @@ output ??= Path.Combine(artifacts, "site");
 try
 {
     var source = Path.Combine(repository.FullName, "site");
-    SiteBuilder.Load(source); // so that a mistake in a page is heard of before the runtime has been published
+    var examples = Path.Combine(repository.FullName, "examples", "playground");
+    // So that a mistake in a page or an example is heard of before the runtime has been published.
+    SiteBuilder.Load(source);
+    PlaygroundExamples.Load(examples);
     var runtime = withRuntime ? Publish(Path.Combine(artifacts, "wasm")) : null;
     // Each example is run for what it shows, which the pages hold, so that they are right before the runtime loads.
     SiteBuilder.Build(source, output, runtime, run: code => ExampleRunner.RunInFolder(code, TimeSpan.FromSeconds(30)),
-        released: released);
+        released: released, examples: examples);
 }
 catch (SiteException e)
 {
