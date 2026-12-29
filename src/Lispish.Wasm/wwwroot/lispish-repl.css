@@ -19,8 +19,9 @@
 }
 
 .lispish-log {
-    height: 27.5vh;
-    min-height: 6em;
+    /* It grows with what is in it, up to what lispish-repl.js finds the window has room for. */
+    min-height: max(6em, min(45vh, var(--lispish-log-max, 45vh)));
+    max-height: max(6em, var(--lispish-log-max, 45vh));
     overflow: auto;
     padding: 8px 12px;
     white-space: pre-wrap;
@@ -29,6 +30,14 @@
 
 .lispish-echo {
     display: flex;
+    margin-bottom: 10px;
+}
+
+/* A faint rule where one input and its output end and the next begins. */
+.lispish-log > .lispish-echo:not(:first-child) {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px dotted color-mix(in srgb, var(--lispish-muted) 45%, transparent);
 }
 
 .lispish-echo code {

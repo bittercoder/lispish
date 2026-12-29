@@ -1,11 +1,13 @@
-# The Playground
+# The Try It! page
 
-The [Playground](repl.md) is a page that runs Lispish in your browser, where you can step through a program and see what
-it does. Pick one of the examples or write your own, then press **▶ Run**.
+[Try It!](repl.md) is a page that runs Lispish in your browser, where you can step through a program and see what it
+does. Pick one of the examples or write your own, then press **▶ Run**.
 
 The page has two modes. **Playground** runs the whole program each time, starting fresh. **REPL** reads one form at a
 time and keeps what you've defined, like [the REPL in a terminal](getting-started.md#chat-with-the-repl). The **?** button
 lists the keys of the mode you're in.
+
+Add `?mode=repl` or `?mode=playground` to the page's address to open it in that mode.
 
 ## Stepping through a program
 
@@ -35,4 +37,4 @@ item and the node's count. Click a node to set a breakpoint on it.
 - A watch that takes more than 10,000 evaluation steps shows that it takes too long to work out.
 - A recorded run is stopped after 300,000 evaluation steps.
 - An async function has no step for its return.
-- [Breakpoints in your editor](debugging.md) pause a running program, which the Playground can't do.
+- [Breakpoints in your editor](debugging.md) pause a running program, which this page can't do.

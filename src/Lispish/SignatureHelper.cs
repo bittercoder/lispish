@@ -10,6 +10,9 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
     /// <summary>The name of the function or form that is called, for asking more of it; null for a .NET method.</summary>
     public string? Name { get; init; }
 
+    /// <summary>Where the call starts in the text.</summary>
+    public int Start { get; init; }
+
     /// <summary>Calls that show how the name is used; null if none is written, or the text defines the name.</summary>
     public string? Example { get; init; }
 }
@@ -17,11 +20,27 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
 /// <summary>Finds the signature of the call that the cursor is inside, in source that may well be unfinished.</summary>
 public sealed class SignatureHelper(Evaluator evaluator)
 {
-    public SignatureLine? At(string text, int cursor)
+    /// <summary>The signature of the innermost call around the cursor, or null outside a call.</summary>
+    public SignatureLine? At(string text, int cursor) =>
+        CallsAround(text, cursor).FirstOrDefault() is not { } call ? null
+        : call.Name is not { } name || DefinedIn(text, Syntax.Of(text), name) is not null ? call
+        : call with { Example = evaluator.ExampleOf(name) };
+
+    /// <summary>The signatures of all the calls around the cursor, innermost first.</summary>
+    public IReadOnlyList<SignatureLine> Enclosing(string text, int cursor) => [.. CallsAround(text, cursor)];
+
+    private IEnumerable<SignatureLine> CallsAround(string text, int cursor)
     {
         cursor = Math.Clamp(cursor, 0, text.Length);
-        // In the braces of a template, what is written is code. Where no call is written there, the template's is shown.
-        if (Completer.InTemplate(text, cursor) is { Length: > 0 } code && At(code, cursor) is { } inner) return inner;
+        // In the braces of a template, what is written is code. InTemplate keeps offsets, and the calls around the
+        // template are found there too.
+        var found = new HashSet<int>();
+        if (Completer.InTemplate(text, cursor) is { Length: > 0 } code)
+            foreach (var inner in CallsAround(code, cursor))
+            {
+                found.Add(inner.Start);
+                yield return inner;
+            }
 
         var syntax = Syntax.Of(text);
         var typing = SourceReaders.Of(text).NameStart(cursor);
@@ -30,10 +49,10 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
         var seen = FormsInText.Of(text, forms, syntax);
 
-        // The call is the innermost list around the cursor that is a call of what is known.
+        // A call is a list around the cursor whose head is something known.
         for (var list = syntax.Around(cursor); list is not null; list = list.Parent)
         {
-            if (list.Kind != NodeKind.List) continue;
+            if (list.Kind != NodeKind.List || found.Contains(list.Start)) continue;
             if (list.Children.Count == 0 || list.Children[0].Kind != NodeKind.Atom) continue;
             var head = list.Children[0];
             var onName = cursor <= head.End;
@@ -46,7 +65,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
                 if (!onName && new Completer(evaluator).MethodsNamed(name, text, cursor, list) is { } method)
                 {
                     var (lines, chosen) = DotNetLines(method, list, cursor);
-                    return lines[chosen];
+                    yield return lines[chosen] with { Start = list.Start };
                 }
                 continue;
             }
@@ -54,7 +73,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var (written, parameters) = ways[Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList))];
             var active = onName ? -1 : ActivePart(seen.Find(name)?.Described, text, list, cursor)
-                ?? list.Children.Skip(1).Count(c => c.End < cursor);
+                ?? PlaceAt(parameters, text, list, cursor);
             if (FormHelp.Repeats(parameters)) active = Math.Min(active, parameters.Count - 1);
 
             var label = "(" + string.Join(" ", new[] { written }.Concat(parameters)) + ")";
@@ -68,11 +87,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
             // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
-            var example = DefinedIn(text, syntax, name) is null ? evaluator.ExampleOf(name) : null;
-            return new SignatureLine(label, ranges, active, hint) { Name = name, Example = example };
+            yield return new SignatureLine(label, ranges, active, hint) { Name = name, Start = list.Start };
         }
-
-        return null;
     }
 
     /// <summary>
@@ -101,6 +117,66 @@ public sealed class SignatureHelper(Evaluator evaluator)
                     return i;
             return parts.Count - 1;
         }
+    }
+
+    /// <summary>
+    /// The parameter at the cursor, taking the items written one by one and passing over an optional parameter that an
+    /// item cannot be, such as [doc] where no string is written.
+    /// </summary>
+    internal static int PlaceAt(List<string> parameters, string text, Node call, int cursor)
+    {
+        var items = call.Children.Skip(1).ToList();
+        var at = 0;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            var option = OptionFor(item);
+            if (option >= 0)
+            {
+                // An option such as [:culture culture] takes the item after its keyword too.
+                if (item.End >= cursor || parameters[option].Contains(' ') && (++i == items.Count || items[i].End >= cursor))
+                    return option;
+                at = option + 1;
+                continue;
+            }
+
+            // defn also takes its doc string after the parameters, where the signature has no place for it.
+            if (IsDocAfterParameters(i))
+            {
+                if (item.End >= cursor) return parameters.IndexOf("[doc]");
+                continue;
+            }
+
+            while (at < parameters.Count - 1 && !CanBe(i, parameters[at])) at++;
+            if (item.End >= cursor) return at;
+            at++;
+        }
+
+        return at;
+
+        bool IsDocAfterParameters(int i) =>
+            items[i].Kind == NodeKind.String && i + 1 < items.Count && i > 0 && items[i - 1].IsSequence
+            && (i < 2 || items[i - 2].Kind != NodeKind.String)
+            && at > 0 && parameters[at - 1] == "[parameter...]" && parameters.IndexOf("[doc]") >= 0;
+
+        int OptionFor(Node item)
+        {
+            if (item.Kind != NodeKind.Atom || text[item.Start] != ':') return -1;
+            var keyword = text[item.Start..item.End];
+            for (var i = 0; i < parameters.Count; i++)
+                if (parameters[i] == $"[{keyword}]" || parameters[i].StartsWith($"[{keyword} ", StringComparison.Ordinal))
+                    return i;
+            return -1;
+        }
+
+        bool CanBe(int i, string parameter) => parameter switch
+        {
+            // After the parameters, a string that nothing follows is the body and not its doc.
+            "[doc]" => items[i].Kind == NodeKind.String && (i + 1 < items.Count || i == 0 || !items[i - 1].IsSequence),
+            _ when parameter.StartsWith("[:", StringComparison.Ordinal) => false,
+            _ when parameter.StartsWith("[(:", StringComparison.Ordinal) => items[i].Head?.Start is { } head && text[head] == ':',
+            _ => true
+        };
     }
 
     /// <summary>

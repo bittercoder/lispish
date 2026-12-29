@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCompletion, atEndOfInput, changeBetween, createHistory, historyStep, kindMark, overflow, signatureParts, prompt, stepSelection } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
+import { applyCompletion, atEndOfInput, changeBetween, createHistory, historyStep, kindMark, overflow, splitSegments, elbow, prompt, stepSelection } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
 
 test('history steps back and forward, and keeps what was being typed', () => {
     const history = createHistory();
@@ -77,14 +77,6 @@ test('each kind of name has a short mark, and what is not known has none', () =>
     assert.equal(kindMark(undefined), '');
 });
 
-test('a signature is cut into what comes before the parameter being written, that parameter, and what follows', () => {
-    const call = { label: '(f a b)', parameters: [[3, 4], [5, 6]], active: 1 };
-    assert.deepEqual(signatureParts(call), ['(f a ', 'b', ')']);
-    assert.deepEqual(signatureParts({ ...call, active: 0 }), ['(f ', 'a', ' b)']);
-    assert.deepEqual(signatureParts({ ...call, active: 5 }), ['(f a b)', '', '']); // no such parameter: nothing marked
-    assert.deepEqual(signatureParts({ label: '(f)', parameters: [], active: 0 }), ['(f)', '', '']);
-});
-
 test('the change between two texts is the part in the middle that differs', () => {
     assert.deepEqual(changeBetween('(foo)', '(foo))'), { start: 5, end: 5, insert: ')' });
     assert.deepEqual(changeBetween('(a (b\n  c', '(a (b)\n  c'), { start: 5, end: 5, insert: ')' });
@@ -97,4 +89,19 @@ test('input is at its end when only brackets and spaces follow the cursor', () =
     assert.equal(atEndOfInput('(+ 1 2) ', 4), false);
     assert.equal(atEndOfInput('(defn f [x]\n  (inc x))', 11), false);
     assert.equal(atEndOfInput('(+ 1 2)\n', 7), true);
+});
+
+test('coloured parts are split where the current part starts and ends', () => {
+    const parts = [['(', 'bracket1'], ['f a ', null], ['bc', 'keyword']];
+    assert.deepEqual(splitSegments(parts, 3, 6), [
+        [['(', 'bracket1'], ['f ', null]],
+        [['a ', null], ['b', 'keyword']],
+        [['c', 'keyword']],
+    ]);
+});
+
+test('an elbow drops from a part, turns under its line and runs into the call below', () => {
+    const slot = { left: 100, width: 40, bottom: 20 };
+    const line = { left: 50, top: 30, height: 10 };
+    assert.deepEqual(elbow(slot, 24, line, { left: 10, top: 0 }), { d: 'M 100 20 V 24 H 28 V 35 H 37', x: 37, y: 35 });
 });

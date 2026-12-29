@@ -1,7 +1,7 @@
 # Editing at the REPL
 
 The REPL helps you type: it closes brackets, suggests names and shows how a call is written. This works in the terminal
-(`lispish repl`) and in the **REPL** mode of the [Playground](repl.md).
+(`lispish repl`) and in the **REPL** mode of [Try It!](repl.md).
 
 ## Lines and brackets
 

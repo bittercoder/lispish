@@ -49,7 +49,7 @@ test('an error that can be put right has a button for each fix, which gives the 
         const line = outputLine('error', 'nope', { spans: [], fixes: [{ title: 'Did you mean not?', source: '(not 1)' }] },
             source => applied.push(source));
         const button = line.children.at(-2);
-        assert.deepEqual([button.tag, button.children, button.attributes.title], ['button', ['Apply fix'], 'Did you mean not?']);
+        assert.deepEqual([button.tag, button.children, button.attributes.title], ['button', ['Apply fix'], 'Did you mean not?\nClick to put the suggested fix in the editor']);
         button.listeners.click();
         assert.deepEqual(applied, ['(not 1)']);
 

@@ -37,6 +37,18 @@ public class CompleterTests
     }
 
     // What each suggestion is said to be, by name.
+    [Fact]
+    public void TheHelpersWhoseNamesStartWithPercent_ComeAfterEverythingElse()
+    {
+        using var evaluator = new Evaluator();
+        var everything = new Completer(evaluator).Complete("(", 1, all: true).Items;
+        var first = everything.TakeWhile(name => !name.StartsWith('%')).Count();
+        Assert.Contains("map", everything.Take(first));
+        Assert.NotEmpty(everything.Skip(first));
+        Assert.All(everything.Skip(first), name => Assert.StartsWith("%", name));
+        Assert.NotEmpty(Complete("(%").Items);
+    }
+
     private static Dictionary<string, string?> Details(string source, string setup = "")
     {
         using var evaluator = new Evaluator();
@@ -546,4 +558,20 @@ public class CompleterTests
         }
         finally { File.Delete(path); }
     }
+
+    [Theory]
+    [InlineData("(defn f\n  \"Says.\"\n  [x] x)")]
+    [InlineData("(defn f [x]\n  \"Says.\"\n  x)")]
+    [InlineData("(defmacro f [x]\n  \"Says.\"\n  x)")]
+    [InlineData("(define (f x)\n  \"Says.\"\n  x)")]
+    public void HelpForADefinitionInTheTextGivesItsDocstring(string definition) =>
+        Assert.Equal("Says.", new Completer(new Evaluator()).Help("f", definition + "\n(f ", definition.Length + 4)!.Doc);
+
+    [Fact]
+    public void HelpForADefinitionInTheTextSaysItsLine() =>
+        Assert.Equal(2, new Completer(new Evaluator()).Help("f", "; one\n(defn f [x] x)\n(f ", 22)!.Line);
+
+    [Fact]
+    public void AStringThatIsTheWholeBodyIsNotADocstring() =>
+        Assert.Null(new Completer(new Evaluator()).Help("f", "(defn f [x] \"x\")\n(f ", 20)!.Doc);
 }

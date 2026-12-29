@@ -102,7 +102,7 @@ you add `-p:LispishFramework=net10.0` to a `dotnet` command, though the .NET uni
 | `dotnet run --project src/Lispish -- fmt src` | format `.lsp` files ([formatter](https://lispish.bittercoder.net/formatter.html)) |
 | `dotnet run --project src/Lispish -- lsp` | start the language server ([editor setup](https://lispish.bittercoder.net/editor-setup.html)) |
 | `pnpm site` | build the documentation site, serve it at <http://127.0.0.1:8080/lispish/> and open it in Chrome |
-| `pnpm repl:web` | the same, opening the Playground page |
+| `pnpm repl:web` | the same, opening the Try It! page |
 | `pnpm site:build` | build the site, runtime included, into `artifacts/site` |
 | `pnpm site:pages` | build the pages only, to check them quickly (examples won't run until the next full build) |
 | `pnpm site:serve` | serve what is built (`--open` to open it) |

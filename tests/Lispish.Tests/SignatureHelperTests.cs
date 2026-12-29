@@ -179,4 +179,56 @@ public class SignatureHelperTests
     [Fact]
     public void AMethodThatNeedsArgumentsIsNotChainedFromSoItsNextPartHasNoHelp() =>
         Assert.Null(Help("(System.Math.CopySign.TryFormat "));
+
+    [Fact]
+    public void EnclosingGivesEveryCallAroundTheCursorInnermostFirst()
+    {
+        var source = "(defn f [x]\n  (when x (inc ";
+        var calls = new SignatureHelper(new Evaluator()).Enclosing(source, source.Length);
+        Assert.Equal(["inc", "when", "defn"], calls.Select(c => c.Name));
+        Assert.Equal([source.IndexOf("(inc"), source.IndexOf("(when"), 0], calls.Select(c => c.Start));
+        Assert.Equal(1, calls[1].Active);
+    }
+
+    [Fact]
+    public void EnclosingGoesOnFromATemplateToTheCallsAroundIt()
+    {
+        var source = "(println ($ \"n {(inc ";
+        var calls = new SignatureHelper(new Evaluator()).Enclosing(source, source.Length);
+        Assert.Equal(["inc", "$", "println"], calls.Select(c => c.Name));
+        Assert.Equal(source.IndexOf("(inc"), calls[0].Start);
+    }
+
+    [Fact]
+    public void EnclosingIsEmptyOutsideACall() => Assert.Empty(new SignatureHelper(new Evaluator()).Enclosing("(inc 1) ", 8));
+
+    [Theory]
+    [InlineData("(defn greet [name] (str |", "body...")]
+    [InlineData("(defn greet [name] |", "body...")]
+    [InlineData("(defn greet [na|me] 1)", "[parameter...]")]
+    [InlineData("(defn greet \"Hi.\" [name] (str |", "body...")]
+    [InlineData("(defn greet \"Hi|", "[doc]")]
+    [InlineData("(defn greet [name]\n  \"Hi| there.\"\n  (str name))", "[doc]")]
+    [InlineData("(defn greet [name] \"Hi.\" (str |", "body...")]
+    [InlineData("(defn greet [name] \"Hi|\")", "body...")]
+    [InlineData("(defn greet \"Hi.\" [name] \"a|\" (str name))", "body...")]
+    [InlineData("(fn [x] \"a|\")", "body...")]
+    [InlineData("(lambda [x] \"a|\")", "body...")]
+    [InlineData("(defmacro m [x] \"a|\")", "body...")]
+    [InlineData("(fn [x] \"Says.|\" x)", "[doc]")]
+    [InlineData("(defn greet \"Says.|\"", "[doc]")]
+    [InlineData("(fn [x] (inc |", "body...")]
+    [InlineData("(defmacro m [x] (list |", "body...")]
+    [InlineData("($ [x 1] \"a|\")", "template")]
+    [InlineData("($ [x 1] :culture |", "[:culture culture]")]
+    [InlineData("(raise-error \"no\" :hint |", "[:hint text]")]
+    public void AnOptionalPartThatIsNotWrittenIsPassedOver(string marked, string part)
+    {
+        var cursor = marked.IndexOf('|');
+        var calls = new SignatureHelper(new Evaluator()).Enclosing(marked.Remove(cursor, 1), cursor);
+        var call = calls.First(c => c.Name is "defn" or "fn" or "lambda" or "defmacro" or "$" or "raise-error");
+        var (start, end) = call.Parameters[call.Active];
+        Assert.Equal(part, call.Label[start..end]);
+    }
+
 }

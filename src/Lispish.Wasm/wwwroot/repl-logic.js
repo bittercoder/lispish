@@ -60,10 +60,32 @@ const marks = {
 /** A short mark for what a suggestion is: nothing if that is not known, and a dot for a kind that has no mark. */
 export const kindMark = kind => kind ? marks[kind] ?? '·' : '';
 
-/** A signature as three parts: what comes before the parameter that is next to be written, that parameter, and the rest. */
-export function signatureParts({ label, parameters, active }) {
-    const part = parameters[active];
-    return part ? [label.slice(0, part[0]), label.slice(part[0], part[1]), label.slice(part[1])] : [label, '', ''];
+/** Pairs of a part and its class, in three lists: what comes before an offset, up to another, and the rest. */
+export function splitSegments(parts, from, to) {
+    const split = [[], [], []];
+    let at = 0;
+    for (const [part, name] of parts) {
+        [[0, from], [from, to], [to, Infinity]].forEach(([start, end], i) => {
+            const piece = part.slice(Math.max(0, start - at), Math.max(0, end - at));
+            if (piece) split[i].push([piece, name]);
+        });
+        at += part.length;
+    }
+
+    return split;
+}
+
+/**
+ * The line from a part of a signature to the call that fills it, as an SVG path and where it ends: down from the part,
+ * along under its line at turn, down to the middle of the call's first line and into it. Boxes are as the page measures
+ * them, and the path is from the origin box.
+ */
+export function elbow(part, turn, call, origin) {
+    const from = part.left + Math.min(10, part.width / 2) - origin.left;
+    const stem = call.left - origin.left - 12;
+    const x = call.left - origin.left - 3;
+    const y = call.top + call.height / 2 - origin.top;
+    return { d: `M ${from} ${part.bottom - origin.top} V ${turn - origin.top} H ${stem} V ${y} H ${x}`, x, y };
 }
 
 /** What to replace to turn one text into another: the part in the middle that differs, or null if they are the same. */

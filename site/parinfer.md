@@ -26,7 +26,7 @@ A mode decides whether the brackets or the indentation wins.
 
 ## While you type
 
-Parinfer is on by default in the editable examples on these pages, in the [Playground](repl.md) and in the terminal
+Parinfer is on by default in the editable examples on these pages, on the [Try It!](repl.md) page and in the terminal
 REPL. The VS Code extension and the language server don't have it.
 
 In the page, it's always on. The closing brackets appear after the cursor, and a new line starts indented to the body of

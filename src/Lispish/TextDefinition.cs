@@ -33,6 +33,17 @@ internal static class TextDefinition
         }
     }
 
+    // The doc string of a read definition: (define (name a) doc body...), (defn name doc [a] body...) or
+    // (defmacro name [a] doc body...).
+    public static string? Doc(List form)
+    {
+        if (form is not { Count: > 3, First: Symbol head }) return null;
+        var word = Evaluator.Unprefixed(head.Name);
+        if (DefinitionHeads.IsDefn(word)) return DefnLayout.Doc(form);
+        var at = word == "defmacro" ? 3 : DefinitionHeads.IsDefine(word) && form[1] is List ? 2 : 0;
+        return at > 0 && form.Count > at + 1 && form[at] is StringValue doc ? doc.Value : null;
+    }
+
     // The parameter list of (lambda (a) ...), (fn [a] ...) and their async forms, or null.
     public static Node? FunctionParameters(string text, Node function) =>
         function.Children is [{ Kind: NodeKind.Atom } head, { IsSequence: true } parameters, ..]
