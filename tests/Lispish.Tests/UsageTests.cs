@@ -81,6 +81,9 @@ public class UsageTests
     [MemberData(nameof(WithExamples))]
     public async Task Every_example_runs_and_gives_what_it_shows(string name)
     {
+#if !NET11_0_OR_GREATER
+        Assert.SkipWhen(name == "defunion-types", "unions of .NET types need .NET 11");
+#endif
         using var evaluator = new Evaluator();
         var example = new Completer(evaluator).Help(name)!.Example!;
         // What the shortest examples take for granted.
