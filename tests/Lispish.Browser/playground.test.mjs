@@ -103,6 +103,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
         const docCard = page.locator('.lispish-doc-card:visible');
 
         await shows(docCard, 'macro');
+        await shows(docCard.locator('.lispish-doc-card-name'), 'for');
         await shows(docCard.locator('.lispish-doc-card-signature .lispish-head'), 'for');
         await shows(docCard.locator('.lispish-doc-card-example'), ':when');
         await shows(docCard.locator('code.lispish-doc-card-keyword'), ':let');
@@ -296,15 +297,9 @@ describe('the Playground', { timeout: 300_000 }, () => {
         const panel = page.locator('.lispish-signature-panel:visible');
         const card = page.locator('.lispish-signature-card:visible');
         await input.fill('(when true (inc ');
-        await shows(panel.locator('.lispish-signature-place'), '1 of 1');
         await shows(card, '(inc x)');
         await panel.locator('.lispish-context-row').filter({ hasText: '(when' }).click();
         await shows(card, '(when test');
-
-        await panel.getByRole('button', { name: 'Path' }).click();
-        await shows(panel.locator('.lispish-context-path'), 'wheninc');
-        await panel.getByRole('button', { name: 'Code' }).click();
-        await shows(panel.locator('.lispish-context-code').first(), '(when true (inc');
 
         await input.press('Escape');
         await panel.waitFor({ state: 'hidden' });

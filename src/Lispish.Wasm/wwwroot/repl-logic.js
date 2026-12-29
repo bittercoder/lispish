@@ -66,19 +66,6 @@ export function signatureParts({ label, parameters, active }) {
     return part ? [label.slice(0, part[0]), label.slice(part[0], part[1]), label.slice(part[1])] : [label, '', ''];
 }
 
-/** Where the cursor is in a call, in words; empty where it is past all that the call takes. */
-export function placeInCall({ label, parameters, active }) {
-    if (active < 0) return 'on the name';
-    const part = parameters[active];
-    return part ? `at ${label.slice(part[0], part[1])} · ${active + 1} of ${parameters.length}` : '';
-}
-
-/** The number of the line that an offset is on, and the code from there to its end, less the brackets that close it. */
-export function lineAt(text, offset) {
-    const number = text.slice(0, offset).split('\n').length;
-    return { number, text: text.slice(offset).split('\n')[0].replace(/[)\s]+$/, '') };
-}
-
 /** What to replace to turn one text into another: the part in the middle that differs, or null if they are the same. */
 export function changeBetween(before, after) {
     if (before === after) return null;

@@ -206,7 +206,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         }
         if (mine !== documented || suggestions.items[selected] !== name) return;
         docCard.hidden = !written;
-        docCard.replaceChildren(...written ? docCardOf(written, runtime.highlight) : []);
+        docCard.replaceChildren(...written ? docCardOf(name.replace(/^\(/, ''), written, runtime.highlight) : []);
         docCard.scrollTop = 0;
         place();
     }

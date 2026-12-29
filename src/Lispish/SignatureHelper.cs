@@ -65,7 +65,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var (written, parameters) = ways[Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList))];
             var active = onName ? -1 : ActivePart(seen.Find(name)?.Described, text, list, cursor)
-                ?? list.Children.Skip(1).Count(c => c.End < cursor);
+                ?? PlaceAt(parameters, text, list, cursor);
             if (FormHelp.Repeats(parameters)) active = Math.Min(active, parameters.Count - 1);
 
             var label = "(" + string.Join(" ", new[] { written }.Concat(parameters)) + ")";
@@ -110,6 +110,53 @@ public sealed class SignatureHelper(Evaluator evaluator)
                     return i;
             return parts.Count - 1;
         }
+    }
+
+    /// <summary>
+    /// The parameter at the cursor, taking the items written one by one and passing over an optional parameter that an
+    /// item cannot be, such as [doc] where no string is written.
+    /// </summary>
+    internal static int PlaceAt(IReadOnlyList<string> parameters, string text, Node call, int cursor)
+    {
+        var items = call.Children.Skip(1).ToList();
+        var at = 0;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            var option = OptionFor(item);
+            if (option >= 0)
+            {
+                // An option such as [:culture culture] takes the item after its keyword too.
+                if (item.End >= cursor || parameters[option].Contains(' ') && (++i == items.Count || items[i].End >= cursor))
+                    return option;
+                at = option + 1;
+                continue;
+            }
+
+            while (at < parameters.Count - 1 && !CanBe(item, parameters[at])) at++;
+            if (item.End >= cursor) return at;
+            at++;
+        }
+
+        return at;
+
+        int OptionFor(Node item)
+        {
+            if (item.Kind != NodeKind.Atom || text[item.Start] != ':') return -1;
+            var keyword = text[item.Start..item.End];
+            for (var i = 0; i < parameters.Count; i++)
+                if (parameters[i] == $"[{keyword}]" || parameters[i].StartsWith($"[{keyword} ", StringComparison.Ordinal))
+                    return i;
+            return -1;
+        }
+
+        bool CanBe(Node item, string parameter) => parameter switch
+        {
+            "[doc]" => item.Kind == NodeKind.String,
+            _ when parameter.StartsWith("[:", StringComparison.Ordinal) => false,
+            _ when parameter.StartsWith("[(:", StringComparison.Ordinal) => item.Head?.Start is { } head && text[head] == ':',
+            _ => true
+        };
     }
 
     /// <summary>

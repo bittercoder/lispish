@@ -201,4 +201,25 @@ public class SignatureHelperTests
 
     [Fact]
     public void EnclosingIsEmptyOutsideACall() => Assert.Empty(new SignatureHelper(new Evaluator()).Enclosing("(inc 1) ", 8));
+
+    [Theory]
+    [InlineData("(defn greet [name] (str |", "body...")]
+    [InlineData("(defn greet [name] |", "body...")]
+    [InlineData("(defn greet [na|me] 1)", "[parameter...]")]
+    [InlineData("(defn greet \"Hi.\" [name] (str |", "body...")]
+    [InlineData("(defn greet \"Hi|", "[doc]")]
+    [InlineData("(fn [x] (inc |", "body...")]
+    [InlineData("(defmacro m [x] (list |", "body...")]
+    [InlineData("($ [x 1] \"a|\")", "template")]
+    [InlineData("($ [x 1] :culture |", "[:culture culture]")]
+    [InlineData("(raise-error \"no\" :hint |", "[:hint text]")]
+    public void AnOptionalPartThatIsNotWrittenIsPassedOver(string marked, string part)
+    {
+        var cursor = marked.IndexOf('|');
+        var calls = new SignatureHelper(new Evaluator()).Enclosing(marked.Remove(cursor, 1), cursor);
+        var call = calls.First(c => c.Name is "defn" or "fn" or "defmacro" or "$" or "raise-error");
+        var (start, end) = call.Parameters[call.Active];
+        Assert.Equal(part, call.Label[start..end]);
+    }
+
 }

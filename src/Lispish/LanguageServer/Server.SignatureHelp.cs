@@ -50,7 +50,7 @@ internal sealed partial class Server
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var chosen = Math.Max(0, written.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList));
             var active = SignatureHelper.ActivePart(FormsInText.Of(text, FormsFor(uri), syntax).Find(name)?.Described, text, list, offset)
-                ?? list.Children.Skip(1).Count(c => c.End < offset);
+                ?? SignatureHelper.PlaceAt(written[chosen].Parameters, text, list, offset);
             var signatures = new JsonArray();
             foreach (var (written_name, shown) in written)
             {

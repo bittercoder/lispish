@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCompletion, atEndOfInput, changeBetween, createHistory, historyStep, kindMark, overflow, signatureParts, lineAt, placeInCall, prompt, stepSelection } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
+import { applyCompletion, atEndOfInput, changeBetween, createHistory, historyStep, kindMark, overflow, signatureParts, prompt, stepSelection } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
 
 test('history steps back and forward, and keeps what was being typed', () => {
     const history = createHistory();
@@ -97,17 +97,4 @@ test('input is at its end when only brackets and spaces follow the cursor', () =
     assert.equal(atEndOfInput('(+ 1 2) ', 4), false);
     assert.equal(atEndOfInput('(defn f [x]\n  (inc x))', 11), false);
     assert.equal(atEndOfInput('(+ 1 2)\n', 7), true);
-});
-
-test('where the cursor is in a call is said by the part and its number', () => {
-    const call = { label: '(f a b)', parameters: [[3, 4], [5, 6]] };
-    assert.equal(placeInCall({ ...call, active: 1 }), 'at b · 2 of 2');
-    assert.equal(placeInCall({ ...call, active: -1 }), 'on the name');
-    assert.equal(placeInCall({ ...call, active: 5 }), ''); // more arguments than the call takes
-});
-
-test('the code from an offset to the end of its line is given with the line number', () => {
-    assert.deepEqual(lineAt('(a)\n  (b c)\n(d)', 6), { number: 2, text: '(b c' });
-    assert.deepEqual(lineAt('(a [x]\n)', 0), { number: 1, text: '(a [x]' });
-    assert.deepEqual(lineAt('(a (b))', 3), { number: 1, text: '(b' });
 });

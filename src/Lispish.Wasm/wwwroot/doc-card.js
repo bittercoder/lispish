@@ -29,7 +29,7 @@ export function coded(highlight, tag, cls, source) {
 /**
  * The nodes of the doc card. highlight is the runtime's, so that code has the colours that it has in the editor.
  */
-export function docCardOf({ signature, kind, doc, example, line }, highlight) {
+export function docCardOf(name, { signature, kind, doc, example, line }, highlight) {
     const code = (tag, cls, source) => coded(highlight, tag, cls, source);
     const prose = (cls, text) => element('p', cls, ...codeParts(text).map(([part, found]) => {
         if (!found) return part;
@@ -44,12 +44,15 @@ export function docCardOf({ signature, kind, doc, example, line }, highlight) {
         /(^|\s)&\s/.test(signature ?? '') ? '& means any number of the arguments that follow' : null,
     ].filter(line => line);
 
+    const title = prose('lispish-doc-card-summary', summary);
+    title.prepend(element('code', 'lispish-doc-card-name', name), ' ');
+
     return [
         element('div', 'lispish-doc-card-head',
             element('span', `lispish-kind-badge lispish-kind-badge-${kind}`, kind.replace(/-/g, ' ')),
             element('span', 'lispish-kind-badge-note', notes[kind] ?? '')),
+        title,
         ...signature ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
-        ...summary ? [prose('lispish-doc-card-summary', summary)] : [],
         ...rest.map(paragraph => prose('lispish-doc-card-details', paragraph)),
         ...example ? [element('div', 'lispish-doc-card-example-label', line ? `Declared on line ${line}` : 'Example'), code('pre', 'lispish-doc-card-example', example)] : [],
         ...legend.map(line => element('p', 'lispish-doc-card-legend', line)),
