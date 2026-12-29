@@ -213,6 +213,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
     {
         if (FormHelp.MemberForm(text, list) is { } member) return Ways(member.Signature);
         if (DefinedIn(text, syntax, name) is { } defined) return [defined];
+        if (RequiredLibraries.In(text).GetValueOrDefault(name) is { Parameters: { } parameters })
+            return [(name, [.. parameters])];
         if (evaluator.Describe(name) is (_, { } signature)) return Ways(signature);
         return evaluator.FormOf(name) is { } form ? Ways(form.Signature) : [];
     }

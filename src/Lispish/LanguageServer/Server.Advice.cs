@@ -12,7 +12,7 @@ internal sealed partial class Server
             && around.Start <= u.Range.Start && u.Range.End <= around.End).Select(u => u.Name);
         var near = Advice.Near(name, Suggest.Similar(name, known.Concat(GlobalNames).Concat(locals)));
 
-        var module = Libraries.Names.FirstOrDefault(m => _workspace.BuiltIn(m)?.Exports.Contains(name) == true);
+        var module = Libraries.Names.FirstOrDefault(m => Workspace.BuiltIn(m)?.Exports.Contains(name) == true);
         if (module is null)
             return ForeignNames.Hint(name) is { } foreign ? new Advice(foreign, (_, _) => []) : near;
 
