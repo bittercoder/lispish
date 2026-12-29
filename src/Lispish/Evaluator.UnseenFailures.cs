@@ -117,12 +117,13 @@ public sealed partial class Evaluator
         });
 
         // (%watch what task) gives the task, which is reported if it fails and nothing looks at it. What is "go",
-        // "ch/each" or "ch/sink"; go is written where it is started, and the others are functions that were called there.
+        // "dosync-async", "ch/each" or "ch/sink"; the first two are written where they start, and the others are
+        // functions that were called there.
         _core.Define("%watch", new BuiltinFunction("%watch", (args, at) =>
         {
             var what = ((StringValue)args[0]).Value;
             // Not through TaskOf, which is looking at it.
-            if (args[1] is DotNetObject { Value: Task task }) Watch(task, what, what == "go" ? at : t_caller);
+            if (args[1] is DotNetObject { Value: Task task }) Watch(task, what, what is "go" or "dosync-async" ? at : t_caller);
             return args[1];
         }) { KnowsCaller = true });
     }

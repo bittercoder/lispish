@@ -35,7 +35,7 @@ internal sealed class Transaction
     /// <summary>
     /// Runs the body in new transactions until one commits or calls retry. The caller checks that there is none already.
     /// <paramref name="beforeCommit"/> runs inside it, and refuses the commit by throwing. A retry gives no result, and
-    /// <c>Changed</c>, which completes when something the attempt read has been committed to.
+    /// <c>Retried</c>: wait on the transaction's <see cref="Changed"/> before running it again.
     /// </summary>
     public static Outcome<T> Run<T>(
         Func<T> body, Action<Transaction> beforeCommit, int attempts, Func<Exception> givingUp,
@@ -54,11 +54,11 @@ internal sealed class Transaction
                 {
                     beforeCommit(transaction);
                     committed = transaction.TryCommit(out var changes);
-                    if (committed) return new(result, transaction, changes, null);
+                    if (committed) return new(result, transaction, changes, Retried: false);
                 }
             }
             // The conflict or the retry, or whatever code that caught it threw because of it.
-            catch (Exception e) when (transaction.Abandoned && e is not ProcessExit and not OperationCanceledException)
+            catch (Exception e) when (transaction.Abandoned && MayDiscard(e))
             {
             }
             finally
@@ -70,7 +70,7 @@ internal sealed class Transaction
             if (transaction is { _conflicted: false, _retry: { } at })
             {
                 if (transaction._reads.Count == 0) throw nothingToWaitFor(at);
-                return new(default!, transaction, [], transaction.Changed());
+                return new(default!, transaction, [], Retried: true);
             }
 
             wait.SpinOnce();
@@ -80,9 +80,12 @@ internal sealed class Transaction
     }
 
     internal readonly record struct Outcome<T>(
-        T Result, Transaction Transaction, List<Committed> Changes, TaskCompletionSource? Changed);
+        T Result, Transaction Transaction, List<Committed> Changes, bool Retried);
 
     private bool Abandoned => _conflicted || _retry is not null;
+
+    // Whether an abandoned attempt may drop an exception: not one that is ending what runs it.
+    private static bool MayDiscard(Exception e) => e is not ProcessExit and not OperationCanceledException;
 
     public void Retry(SourcePosition at)
     {
@@ -96,7 +99,7 @@ internal sealed class Transaction
     /// </summary>
     public bool TryBranch<T>(Func<T> branch, out T result)
     {
-        var writes = new Dictionary<TRefCell, SExprBase>(_writes, ReferenceEqualityComparer.Instance);
+        var writes = _writes.Count == 0 ? null : new Dictionary<TRefCell, SExprBase>(_writes, ReferenceEqualityComparer.Instance);
         var (sends, afterCommit, undo) = (Sends.Count, AfterCommit.Count, _undo?.Count ?? 0);
         result = default!;
         try
@@ -104,41 +107,48 @@ internal sealed class Transaction
             result = branch();
             if (_retry is null) return true;
         }
-        catch (Exception e) when (_retry is not null && !_conflicted && e is not ProcessExit and not OperationCanceledException)
+        catch (Exception e) when (_retry is not null && !_conflicted && MayDiscard(e))
         {
         }
 
         _retry = null;
         _writes.Clear();
-        foreach (var (cell, value) in writes) _writes.Add(cell, value);
+        foreach (var (cell, value) in writes ?? []) _writes.Add(cell, value);
         Sends.RemoveRange(sends, Sends.Count - sends);
         AfterCommit.RemoveRange(afterCommit, AfterCommit.Count - afterCommit);
         UndoFrom(undo);
         return false;
     }
 
-    // Completes once something read here has been committed to since the transaction began.
-    private TaskCompletionSource Changed()
+    /// <summary>
+    /// Completes once something read here has been committed to since the transaction began, or is cancelled with the
+    /// token. Either way it leaves nothing on the trefs.
+    /// </summary>
+    public Task<bool> Changed(CancellationToken cancel)
     {
-        var woken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        foreach (var cell in _reads)
+        var woken = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = _reads.ToArray();
+        foreach (var cell in reads)
         {
             // A commit holds the gate while it writes and wakes, so it cannot slip between the check and the wait.
             lock (cell.Gate)
             {
-                if (cell.State.Version > _began) woken.TrySetResult();
+                if (cell.State.Version > _began) woken.TrySetResult(true);
                 else (cell.Waiting ??= []).Add(woken);
             }
+
+            if (woken.Task.IsCompleted) break;
         }
 
-        var reads = _reads.ToArray();
+        var registration = cancel.Register(() => woken.TrySetCanceled(cancel));
         woken.Task.ContinueWith(_ =>
         {
+            registration.Dispose();
             foreach (var cell in reads)
                 lock (cell.Gate)
                     cell.Waiting?.Remove(woken);
         }, TaskScheduler.Default);
-        return woken;
+        return woken.Task;
     }
 
     private void UndoFrom(int start)
@@ -226,7 +236,7 @@ internal sealed class Transaction
                 changes.Add(new(cell, old, value));
                 if (cell.Waiting is not { } waiting) continue;
                 cell.Waiting = null;
-                foreach (var each in waiting) each.TrySetResult();
+                foreach (var each in waiting) each.TrySetResult(true);
             }
 
             return true;

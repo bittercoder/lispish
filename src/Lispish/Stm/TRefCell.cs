@@ -32,7 +32,7 @@ public sealed record TRefCell : AtomBase
     internal Lock Gate { get; } = new();
 
     /// <summary>The retries that a commit here wakes. Guarded by <see cref="Gate"/>.</summary>
-    internal HashSet<TaskCompletionSource>? Waiting;
+    internal HashSet<TaskCompletionSource<bool>>? Waiting;
 
     internal long Id { get; } = Interlocked.Increment(ref _made);
 

@@ -333,14 +333,6 @@ public class TransactionTests
             """));
     }
 
-    [Theory]
-    [InlineData("(retry)")]
-    [InlineData("(dosync (retry))")]
-    [InlineData("(def a (tref 1)) (dosync (reset! a 2) (retry))")]
-    [InlineData("(def a (tref 1)) (dosync @a (retry 5))")]
-    [InlineData("(def a (tref 1 :validator (fn [n] (if (> n 1) (retry) true)))) (dosync (swap! a inc))")]
-    public void ARetryThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
-
     [Fact]
     public async Task AHostThatNeverWaitsIsToldWhenARetryWould()
     {
@@ -423,13 +415,6 @@ public class TransactionTests
     }
 
     [Theory]
-    [InlineData("(or-else 1 2)")]
-    [InlineData("(dosync (or-else 1))")]
-    [InlineData("(dosync (or-else (retry) (retry)))")]
-    [InlineData("(loop [i 0] (dosync (or-else (recur (inc i)) 1)))")]
-    public void AnOrElseThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
-
-    [Theory]
     [InlineData("(def a (tref 1)) (await (dosync-async (swap! a inc)))", "2")]
     [InlineData("(def a (tref 1)) (def x 5) (await (dosync-async (def x @a) (swap! a + x)))", "2")]
     [InlineData("(def a (tref 1)) (await (dosync-async (or-else (retry) @a)))", "1")]
@@ -468,14 +453,6 @@ public class TransactionTests
     }
 
     [Theory]
-    [InlineData("(dosync-async)")]
-    [InlineData("(def a (tref 1)) (dosync (dosync-async @a))")]
-    [InlineData("(await (dosync-async (retry)))")]
-    [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (await (dosync-async (swap! a inc)))")]
-    [InlineData("(loop [i 0] (await (dosync-async (recur (inc i)))))")]
-    public void ADosyncAsyncThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
-
-    [Theory]
     [InlineData("(fn [] (dosync (when (= @box 0) (retry)) (reset! box 0)))")]
     [InlineData("(fn-async [] (await (dosync-async (when (= @box 0) (retry)) (reset! box 0))))")]
     public void AProcessEndedWhileItWaitsTakesNothing(string taker)
@@ -512,4 +489,45 @@ public class TransactionTests
             @turn
             """));
     }
+
+    // As a UI thread does, the scheduler runs one thing at a time, so a wait that needs it to carry on never ends.
+    [Fact]
+    public async Task ARetryIsWokenOnASchedulerThatRunsOneThingAtATime()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(def a (tref 0))");
+        var one = new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler;
+        var waiting = Task.Factory.StartNew(
+            () => evaluator.EvalAll("(dosync (when (= @a 0) (retry)) :woken)").ToSyntax(),
+            TestContext.Current.CancellationToken, TaskCreationOptions.None, one);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        var setter = new Thread(() => evaluator.EvalAll("(dosync (reset! a 1))"));
+        setter.Start();
+        setter.Join();
+        Assert.Equal(":woken", await waiting.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void EndingAProcessEndsItsDosyncAsync()
+    {
+        Assert.Equal("true", EvalInTime(
+            """
+            (def box (tref 0))
+            (def cleaned (promise-chan))
+            (def waiting (spawn (fn-async []
+                                  (try (await (dosync-async (when (= @box 0) (retry))))
+                                    (finally (offer! cleaned true))))))
+            (System.Threading.Thread:Sleep 50)
+            (exit waiting :kill)
+            (<!! cleaned)
+            """));
+    }
+
+    // The other ways these go wrong have cases in ErrorCases.
+    [Theory]
+    [InlineData("(def a (tref 1)) (dosync (reset! a 2) (retry))")]
+    [InlineData("(dosync (or-else (retry) (retry)))")]
+    [InlineData("(await (dosync-async (retry)))")]
+    [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (await (dosync-async (swap! a inc)))")]
+    public void AWaitThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
 }

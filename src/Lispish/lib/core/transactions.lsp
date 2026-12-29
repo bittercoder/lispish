@@ -15,12 +15,11 @@ async functions wait on trefs."
      (%watch "dosync-async" (%dosync-until (fn [] "%helper" nil (dosync ~@body))))))
 
 (defn-async %dosync-until [body]
-  (loop [outcome (%attempt-dosync body)]
-    (let [changed (%waiting outcome)]
+  (loop []
+    (let [[changed result] (%attempt-dosync body)]
       (if changed
-          (do (await changed)
-            (recur (%attempt-dosync body)))
-          outcome))))
+          (do (await changed) (recur))
+          result))))
 
 (defmacro after-commit [& body]
   "Runs the body once the transaction that it is in has committed, and not at all if it does not. Use it for what a

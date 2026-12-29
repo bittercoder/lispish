@@ -24,8 +24,9 @@ public sealed partial class Evaluator
     }
 
     private static EvalException RecurInTransaction(SourcePosition at) =>
-        Wrong("recur: cannot go round again from inside dosync", at, "recur inside dosync",
-            "this would leave the transaction", "Put the loop inside the dosync, or the dosync inside the loop's body.");
+        Wrong("recur: cannot go round again from inside a transaction", at, "recur inside a transaction",
+            "this would leave the transaction",
+            "Put the loop inside the dosync or dosync-async, or that form inside the loop's body.");
 
     // Set where recur is met in code being looked at for an await, as the answer then depends on the function that the
     // code is in, and a cached one has to be kept apart by that.
