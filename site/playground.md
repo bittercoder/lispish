@@ -21,9 +21,20 @@ Each step shows:
 - what a function that calls itself has still to work out, such as `(* 5 (* 4 (factorial 3)))`
 - the value of each watch
 
-To watch an expression, type it in the **Watch** box and press **Enter**. The program is recorded again with it.
-
 A breakpoint doesn't pause the program. **To next breakpoint** moves to the next step on that line.
+
+## Looking inside values
+
+The **Variables** and **Watch** panels show each value on one line. Click a map, list, vector, set or record to open it
+into its keys, items or fields.
+
+Point at a row to see its buttons. The eye watches that part of the value, with an expression such as
+`(get shop :name)`. An item of a set has no eye, because no expression gets it.
+
+The arrows open the value in a popup. **Table** lists what's in it, with a column for each key when the items are maps.
+Click a column heading to sort by it. **Pretty print** lays the value out as code over several lines.
+
+To watch any other expression, type it in the **Watch** box and press **Enter**. The program is recorded again with it.
 
 ## Flows
 
@@ -33,6 +44,9 @@ item and the node's count. Click a node to set a breakpoint on it.
 ## Limits
 
 - The first 2,000 steps are recorded. The program still runs to the end.
+- A collection shows its first 200 items, and values nested more than 8 deep don't open.
+- A lazy sequence shows the items that the program has produced. The debugger doesn't produce more.
+- The only .NET objects that open are collections and dates, times and time spans.
 - Output is cut off after 100,000 characters.
 - A watch that takes more than 10,000 evaluation steps shows that it takes too long to work out.
 - A recorded run is stopped after 300,000 evaluation steps.
