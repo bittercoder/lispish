@@ -1,0 +1,7 @@
+error: Unusable results
+  ┌─ linq-sum-not-a-number.lsp:1:1
+  │
+1 │ (.Sum (list "fig") (fn [w] w))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the function returned "fig"
+
+Return a number from the function for every item, or nil to pass an item over.

@@ -1,2 +1,2 @@
 (import System.Linq)
-(.Sum (list {:a 1}) :a)
+(System.Linq.ParallelEnumerable:Sum (System.Linq.ParallelEnumerable:AsParallel (list {:a 1})) :a)

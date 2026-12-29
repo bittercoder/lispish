@@ -41,7 +41,7 @@ public class LookupReviewTests
     [Fact]
     public void AnAmbiguousDelegateSaysToCastALookup()
     {
-        var error = Assert.Throws<EvalException>(() => Eval("(import System.Linq)\n(.Sum (list {:a 1}) :a)"));
+        var error = Assert.Throws<EvalException>(() => Eval("(Lispish.Tests.TwoSelectors:Which {1 2})"));
         Assert.Contains("(cast System.Func<...> function)", error.Message);
     }
 

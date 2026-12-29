@@ -1,7 +1,7 @@
 error: More than one method fits
   ┌─ lookup-ambiguous-delegate.lsp:2:1
   │
-2 │ (.Sum (list {:a 1}) :a)
-  │ ^^^^^^^^^^^^^^^^^^^^^^^ more than one .Sum takes these arguments
+2 │ (System.Linq.ParallelEnumerable:Sum (System.Linq.ParallelEnumerable:AsParallel (list {:a 1})) :a)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ more than one System.Linq.ParallelEnumerable:Sum takes these arguments
 
 Say which delegate a function is with (cast System.Func<...> function).

@@ -28,6 +28,35 @@ The [sequence functions](sequences.md) read it like any other sequence.
 ;=> (1 2 3)
 ```
 
+## Passing a function
+
+Pass a function where a LINQ method takes a delegate.
+
+```lisp
+(def words (list "fig" "apple" "kiwi"))
+
+(.Sum words (fn [w] (count w)))
+;=> 12
+(.Max words (fn [w] (count w)))
+;=> 5
+(.First words (fn [w] (> (count w) 3)))
+;=> "apple"
+```
+
+`.Sum`, `.Average`, `.Min` and `.Max` have a .NET overload for each type the function could return. Lispish calls your
+function once for each item, then picks the overload that suits the results. New in {{next}}.
+
+| The function returns | The method works in |
+|---|---|
+| whole numbers | `long` |
+| doubles, or doubles and whole numbers | `double` |
+| decimals, or decimals and whole numbers | `decimal` |
+
+`nil` results are passed over. Returning both doubles and decimals is an error. `.Min` and `.Max` also take strings,
+dates and other values that can be compared, as long as they're all of one type.
+
+A call of your own overloaded .NET method still needs a [cast](delegates.md#delegates) to say which delegate you mean.
+
 ## What a method receives
 
 A LINQ method gets a copy of the whole sequence as an array. It never returns for an endless sequence, so `take`

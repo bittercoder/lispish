@@ -1,0 +1,7 @@
+error: Unusable results
+  ┌─ linq-max-not-comparable.lsp:1:1
+  │
+1 │ (.Max (list "fig") (fn [w] (list w)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the function returned ("fig")
+
+Return numbers, or strings or dates, but one kind for every item. nil passes an item over.
