@@ -168,6 +168,31 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('More examples offers a card for each, and runs the one chosen', async () => {
+        const dialog = page.getByRole('dialog');
+        const chosen = page.locator('.lispish-extra-sample');
+        const card = name => dialog.locator('.lispish-example-card').filter({ has: page.locator('strong', { hasText: name }) });
+        await chosen.waitFor({ state: 'hidden' });
+
+        await button('More examples…').click();
+        await shows(dialog, 'Concurrency');
+        await page.keyboard.press('F8'); // does nothing while the dialog is open
+        await card('Actors').click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(await page.locator('.lispish-story').isVisible(), false);
+        assert.match(await page.getByLabel('Lispish program').inputValue(), /defserver account/);
+        assert.equal(await chosen.getAttribute('aria-pressed'), 'true');
+
+        await button('▶ Run').click();
+        await shows(output(), 'balance: 130');
+
+        await chooses('Say hello');
+        assert.equal(await chosen.getAttribute('aria-pressed'), 'false');
+        await chosen.click();
+        assert.match(await page.getByLabel('Lispish program').inputValue(), /defserver account/);
+        assert.deepEqual(errors, []);
+    });
+
     test('starts the debugger at the first breakpoint, with the call that is running', async () => {
         await debugRecursion();
 

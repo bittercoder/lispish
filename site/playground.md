@@ -3,6 +3,8 @@
 [Try It!](repl.md) is a page that runs Lispish in your browser, where you can step through a program and see what it
 does. Pick one of the examples or write your own, then press **▶ Run**.
 
+**More examples…** opens a list of programs on topics such as data frames, actors, macros and calling .NET.
+
 The page has two modes. **Playground** runs the whole program each time, starting fresh. **REPL** reads one form at a
 time and keeps what you've defined, like [the REPL in a terminal](getting-started.md#chat-with-the-repl). The **?** button
 lists the keys of the mode you're in.
