@@ -130,6 +130,31 @@
 
 .lispish-main-column { flex: 999 1 560px; }
 .lispish-side-column { flex: 1 1 320px; }
+.lispish-side-column[hidden] { display: none; }
+
+.lispish-introduction { position: relative; }
+.lispish-introduction h3:first-of-type { padding-right: 32px; }
+
+.lispish-playground button.lispish-dismiss {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--lispish-muted);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.lispish-playground button.lispish-dismiss:hover {
+    background: color-mix(in srgb, var(--iris) 11%, var(--lispish-background));
+    color: inherit;
+}
 
 .lispish-panels {
     display: flex;
