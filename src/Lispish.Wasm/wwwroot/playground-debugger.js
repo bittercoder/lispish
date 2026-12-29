@@ -10,7 +10,7 @@ const card = (title, aside, ...children) => create('section', { class: 'lispish-
  * onStep is told of each step shown, with the recording; onWatches of the watches when they change, as the run has to
  * be recorded again for them.
  */
-export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch, onClose, onMove }) {
+export function createDebugger({ highlight, lines, nodes, onStep, onAddWatch, onRemoveWatch, onClose, onMove }) {
     let recording = null;
     let at = 0;
 
@@ -37,7 +37,7 @@ export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch
     const flowCard = card('Flow', 'click a node to break on it', flowList);
     const unfolded = create('p', { class: 'lispish-unfolded' });
     const unfoldCard = card('Unfolding', 'the calculation so far', unfolded);
-    const inspector = createInspector({ onAddWatch, onRemoveWatch });
+    const inspector = createInspector({ highlight, onAddWatch, onRemoveWatch });
     const watchInput = create('input', {
         type: 'text', class: 'lispish-watch', 'aria-label': 'Add a watch expression',
         placeholder: 'Watch something, such as (* n n), then Enter', spellcheck: 'false',

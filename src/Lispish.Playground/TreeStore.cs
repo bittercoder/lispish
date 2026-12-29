@@ -52,7 +52,11 @@ internal sealed class TreeStore
         // Deeper down, or once there is no more room, a value is not taken apart as it would be elsewhere.
         if (shape == Closed) reusable = false;
 
-        var id = Keep(new RecordedTree(shape.Kind, Shown(value), parts, shape.Count, shape.Name));
+        var text = Shown(value);
+        var id = Keep(new RecordedTree(shape.Kind, text, parts, shape.Count, shape.Name)
+        {
+            Shorthand = value is List && !text.StartsWith('('),
+        });
         if (reusable) _unchanging[value] = id;
         return (id, reusable);
     }
