@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.6.6 - 2026-12-29
+
+Transactions, and a Playground with a debugger in the browser.
+
+### Added
+
+- The web REPL page is now the Playground. Write a program, run it, or step through it in a debugger that goes backwards
+  as well as forwards, with breakpoints, watches and a view of flows. The REPL is its second mode.
+- Software transactional memory. `(tref value)` makes a value that `(dosync ...)` changes with `swap!` and `reset!`, so
+  that several values change together or not at all. Transactions are serialisable, and sends to agents and processes wait
+  for the commit.
+- The container images also come built on .NET 10. Add `-net10.0` to a tag, as in
+  `ghcr.io/bittercoder/lispish:0.6-net10.0`. `lispish upgrade` keeps the ending when it names the images to change.
+  On .NET 10, `lispish new` writes a `Dockerfile` that uses them.
+
+### Changed
+
+- Parinfer is always on in the browser's editors. Its checkbox is gone, as are the Evaluate, New line and Format
+  buttons; the keys do the same, and a `?` button lists them.
+- The REPL's prompt is `> `, and `. ` for a line that continues, in the terminal and in the browser.
+- The suggestions in the browser's editor now have a clearer preview: a label for what the name is, its signature and an
+  example in the editor's colours, and its documentation with code picked out.
+- Every form and macro now shows how it is written, with examples, in the browser's suggestions and under its editor.
+  Macros such as `match`, `select` and `$` show the parts of a call instead of `& clauses` or `& parts`.
+- In the browser, the signature of the form that the cursor is in now shows at every place inside it, strings and names
+  included, with examples under it. Local names in the suggestions say that they are local and show the line that declares
+  them.
+- The suggestions' preview in the browser shows calls with and without the parts that can be left out, and what each
+  returns, such as `(if false "yes")` returning `nil`. The documentation of those names now says what happens without them.
+
+### Fixed
+
+- With the .NET 11 SDK, a package version that can't be read, such as `"1.x"`, is now named in the error.
+
 ## 0.6.5 - 2026-12-28
 
 ### Added

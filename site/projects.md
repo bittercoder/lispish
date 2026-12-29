@@ -25,7 +25,7 @@ lispish new web shop         # one that serves HTTP
 
 The folder gets `project.lsp`, a program in `src/`, a test in `tests/`, a `Dockerfile`, ignore files for git and Docker
 and a README. The project asks for the version of Lispish that made it, and so do the images in its `Dockerfile`.
-New in {{next}}, a project made on .NET 10 gets the images tagged `-net10.0`.
+New in 0.6.6, a project made on .NET 10 gets the images tagged `-net10.0`.
 
 A name starts with a letter and holds letters, digits, `-` and `_`. `new` never writes over a file. If one of those
 files is already there, it makes nothing.
