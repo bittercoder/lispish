@@ -31,6 +31,9 @@ public sealed record TRefCell : AtomBase
     /// <summary>Held while it is committed to. Commits take these in order of <see cref="Id"/>, so cannot deadlock.</summary>
     internal Lock Gate { get; } = new();
 
+    /// <summary>The retries that a commit here wakes. Guarded by <see cref="Gate"/>.</summary>
+    internal HashSet<TaskCompletionSource<bool>>? Waiting;
+
     internal long Id { get; } = Interlocked.Increment(ref _made);
 
     internal Watching Watching { get; } = new();

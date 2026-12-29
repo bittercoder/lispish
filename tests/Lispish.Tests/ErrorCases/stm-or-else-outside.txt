@@ -1,0 +1,9 @@
+error: Not in a transaction
+  ┌─ stm-or-else-outside.lsp:2:1
+  │
+2 │ (or-else (swap! stock dec) :none)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not inside dosync
+
+or-else: there is no transaction to run it in
+
+Put it inside dosync, as in (dosync (or-else (take-one a) (take-one b))).

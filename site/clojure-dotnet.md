@@ -84,6 +84,7 @@ These behave differently:
 - Transactions are *serialisable*. A transaction runs again if a ref it only read has changed, so there's no `ensure`.
 - There's no `commute` or `io!`. Use [`after-commit`](transactions.md#inside-dosync) for work that must happen once.
 - Changing an atom inside `dosync` throws.
+- [`retry` and `or-else`](transaction-waiting.md) let a transaction wait for a ref to change. Clojure has neither.
 - `ref?` is for the ref that `monitor` returns. Use `tref?`.
 
 ## Channels and go

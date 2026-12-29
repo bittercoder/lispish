@@ -101,6 +101,7 @@ concurrency.md {conc: Overview}
 [State]
 atoms.md
 transactions.md
+transaction-waiting.md
 [Async]
 async.md
 async-dotnet.md

@@ -1,0 +1,13 @@
+error: recur inside a transaction
+  ┌─ stm-or-else-recur.lsp:4:14
+  │
+4 │     (or-else (recur (inc i)) @stock)))
+  │              ^^^^^^^^^^^^^^^ this would leave the transaction
+
+recur: cannot go round again from inside a transaction
+
+Put the loop inside the dosync or dosync-async, or that form inside the loop's body.
+
+Called from:
+
+    stm-or-else-recur.lsp:2:1, calling a function

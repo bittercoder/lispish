@@ -1,0 +1,9 @@
+error: Not in a transaction
+  ┌─ stm-retry-outside.lsp:2:20
+  │
+2 │ (when (= @stock 0) (retry))
+  │                    ^^^^^^^ this is not inside dosync
+
+retry: there is no transaction to run again
+
+Call retry inside dosync, after reading the tref that it should wait for.

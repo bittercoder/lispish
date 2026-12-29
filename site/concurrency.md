@@ -54,3 +54,5 @@ Trefs work like a database transaction for values in memory. All the changes in 
 (list @checking @savings)
 ;=> (70 30)
 ```
+
+A transaction can also [wait for a value to change](transaction-waiting.md).

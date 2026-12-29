@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ stm-or-else-one-branch.lsp:3:3
+  │
+3 │   (or-else (swap! stock dec)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ 1 argument given
+
+The macro or-else takes at least 2 arguments:
+
+    (or-else branch other & more)

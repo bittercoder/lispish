@@ -1,0 +1,7 @@
+error: Missing body
+  ┌─ stm-dosync-async-empty.lsp:2:1
+  │
+2 │ (await (dosync-async))
+  │ ^^^^^^^^^^^^^^^^^^^^^^ this dosync-async has nothing to run
+
+Write what it should run, as in (await (dosync-async (swap! total inc))).

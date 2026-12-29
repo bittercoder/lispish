@@ -1,0 +1,17 @@
+A dosync-async task failed and nothing was waiting for it:
+error: Type mismatch
+  ┌─ stm-dosync-async-unseen.lsp:3:41
+  │
+3 │   (dosync-async (reset! total (+ @total "one"))))
+  │   ---------------------------------------------- in the dosync-async started here
+  │                                         ^^^^^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "one"
+
+To handle it, await the task dosync-async gives, and catch the error there.

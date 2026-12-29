@@ -21,10 +21,39 @@ public sealed partial class Evaluator
             signature: "value &key validator meta", doc: "Makes a tref, a value that dosync changes, so that several can be changed together or not at all. The value should be immutable. A validator is asked before each commit.");
         DefineBuiltin("tref?", args => Boolean(One("tref?", args) is TRefCell),
             signature: "x", doc: "True if x is a tref.");
+        DefineBuiltin("retry", (args, at) =>
+        {
+            if (args.Count != 0) throw EvalException.Misused("retry takes no arguments");
+            var transaction = RequireTransaction("retry: there is no transaction to run again", at,
+                "Call retry inside dosync, after reading the tref that it should wait for.");
+            if (transaction.Validating)
+                throw Wrong("retry: a validator cannot wait", at, "A validator that retries",
+                    "a validator only says yes or no", "Check the value in the dosync, and call retry there.");
+            transaction.Retry(at);
+            return NilValue.Instance;
+        },
+            signature: "", doc: "Gives up this attempt at the transaction, and runs it again once a tref it has read changes. Use it in dosync when the values read will not do yet.");
+        DefineBuiltin("%attempt-dosync", (args, at) =>
+        {
+            var body = args[0];
+            var (result, retried) = Attempt(() => Invoke(body, [], at), at);
+            // [nil result], or [the-wait nil] for a retry.
+            SExprBase wait = retried is null ? NilValue.Instance : new DotNetObject(Bound(default, retried.Changed));
+            return VectorValue.Of([wait, result]);
+        });
+        DefineBuiltin("%or-else", (args, at) =>
+        {
+            var transaction = RequireTransaction("or-else: there is no transaction to run it in", at,
+                "Put it inside dosync, as in (dosync (or-else (take-one a) (take-one b))).");
+            for (var i = 0; i < args.Count - 1; i++)
+                if (transaction.TryBranch(() => Invoke(args[i], [], at), out var taken))
+                    return taken;
+            // The last branch's retry is the whole transaction's.
+            return Invoke(args[^1], [], at);
+        });
         DefineBuiltin("%after-commit", (args, at) =>
         {
-            var transaction = Transaction.Current ?? throw Wrong("after-commit: there is no transaction to wait for", at,
-                "Not in a transaction", "this is not inside dosync",
+            var transaction = RequireTransaction("after-commit: there is no transaction to wait for", at,
                 "Write after-commit inside dosync, or leave it out to run the code now.");
             var function = args[0];
             transaction.AfterCommit.Add(() => Invoke(function, [], at));
@@ -37,7 +66,19 @@ public sealed partial class Evaluator
     {
         if (Transaction.Current is not null) return body();
 
-        var (result, transaction, changes) = Transaction.Run(body,
+        while (true)
+        {
+            var (result, retried) = Attempt(body, at);
+            if (retried is null) return result;
+            BlockUntil(retried, at);
+        }
+    }
+
+    // Commits the body's transaction and does what was waiting for that. If it called retry, there is no result, and the
+    // transaction says when it is worth running again.
+    private (SExprBase Result, Transaction? Retried) Attempt(Func<SExprBase> body, SourcePosition at)
+    {
+        var outcome = Transaction.Run(body,
             attempt =>
             {
                 attempt.Validating = true;
@@ -47,14 +88,34 @@ public sealed partial class Evaluator
             TransactionAttempts,
             () => Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing what it read", at,
                 "The transaction could not commit", "every attempt at this was overtaken",
-                "Make the body shorter, or look for code in it that waits for another transaction on the same trefs."));
+                "Make the body shorter, or look for code in it that waits for another transaction on the same trefs."),
+            retriedAt => Wrong("retry: nothing was read, so no change could wake it", retriedAt,
+                "A retry that would wait forever", "no tref was read before this",
+                "Read a tref with @ first, and call retry when its value will not do."));
+        if (outcome.Retried) return (NilValue.Instance, outcome.Transaction);
 
         RunAll([
-            .. transaction.Sends,
-            .. changes.Select(change => (Action)(() => Notify(change.Cell, change.Cell.Watching, change.Old, change.New, at))),
-            .. transaction.AfterCommit
+            .. outcome.Transaction.Sends,
+            .. outcome.Changes.Select(change => (Action)(() => Notify(change.Cell, change.Cell.Watching, change.Old, change.New, at))),
+            .. outcome.Transaction.AfterCommit
         ]);
-        return result;
+        return (outcome.Result, null);
+    }
+
+    private static void BlockUntil(Transaction retried, SourcePosition at)
+    {
+        using var withdraw = new CancellationTokenSource();
+        try
+        {
+            // No async method between the wait and its task, which would carry on where this thread is blocked.
+            BlockOn(withdraw, retried.Changed).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException) when (withdraw.IsCancellationRequested)
+        {
+            throw Wrong("dosync: cannot block here, and this retry has to wait for a tref to change", at,
+                "Cannot block here", "this would block until another transaction commits",
+                "Use (await (dosync-async ...)), which waits without blocking.");
+        }
     }
 
     // The transaction has committed, so one that throws does not stop the rest. The first to throw is what is thrown.
@@ -89,6 +150,9 @@ public sealed partial class Evaluator
         RequireTransactional(name, value, at);
         CurrentTransaction(name, at).Write(cell, value);
     }
+
+    private static Transaction RequireTransaction(string message, SourcePosition at, string hint) =>
+        Transaction.Current ?? throw Wrong(message, at, "Not in a transaction", "this is not inside dosync", hint);
 
     private static Transaction CurrentTransaction(string name, SourcePosition at) =>
         Transaction.Current ?? throw Wrong($"{name}: a tref can only be changed inside dosync", at,

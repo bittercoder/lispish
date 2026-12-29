@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Lispish;
 
 namespace Lispish.Tests;
@@ -250,4 +251,283 @@ public class TransactionTests
             @seen
             """));
     }
+
+    // Runs the program on a thread of its own, so that a retry that is never woken fails the test and does not hang it.
+    private static string EvalInTime(string source)
+    {
+        var result = "";
+        ExceptionDispatchInfo? failed = null;
+        var run = new Thread(() =>
+        {
+            try
+            {
+                result = Eval(source);
+            }
+            catch (Exception e)
+            {
+                failed = ExceptionDispatchInfo.Capture(e);
+            }
+        }) { IsBackground = true };
+        run.Start();
+        Assert.True(run.Join(TimeSpan.FromSeconds(30)), "still waiting");
+        failed?.Throw();
+        return result;
+    }
+
+    private const string Withdraw =
+        "(defn withdraw [account n] (dosync (when (< @account n) (retry)) (swap! account - n))) ";
+
+    [Fact]
+    public void ARetryWaitsForWhatItReadToChange()
+    {
+        Assert.Equal("10", EvalInTime(Withdraw +
+            """
+            (def a (tref 0))
+            (def payer (new System.Threading.Thread (fn [] (doseq [i (range 6)] (System.Threading.Thread:Sleep 5) (dosync (swap! a + 10))))))
+            (.Start payer)
+            (withdraw a 50)
+            (.Join payer)
+            @a
+            """));
+    }
+
+    [Fact]
+    public void ARetryInAProcessIsWokenByAnotherProcess()
+    {
+        Assert.Equal("0", EvalInTime(Withdraw +
+            """
+            (def a (tref 0))
+            (def takers (vec (map (fn [i] (spawn (fn [] (withdraw a 1)))) (range 20))))
+            (def giver (spawn (fn [] (dotimes [i 20] (dosync (swap! a inc))))))
+            (doseq [t takers] (await (wait-exit t)))
+            @a
+            """));
+    }
+
+    [Fact]
+    public void AnAttemptThatRetriesSendsNothing()
+    {
+        Assert.Equal("1", EvalInTime(
+            """
+            (def ready (tref false))
+            (def counter (agent 0))
+            (def waiter (new System.Threading.Thread (fn [] (dosync (send counter inc) (unless @ready (retry))))))
+            (.Start waiter)
+            (System.Threading.Thread:Sleep 20)
+            (dosync (reset! ready true))
+            (.Join waiter)
+            (await-for 1000 counter)
+            @counter
+            """));
+    }
+
+    [Fact]
+    public void ACatchCannotTakeARetry()
+    {
+        Assert.Equal(":done", EvalInTime(
+            """
+            (def ready (tref false))
+            (def setter (new System.Threading.Thread (fn [] (System.Threading.Thread:Sleep 20) (dosync (reset! ready true)))))
+            (.Start setter)
+            (dosync (try (if @ready :done (retry)) (catch System.Exception e :caught)))
+            """));
+    }
+
+    [Fact]
+    public async Task AHostThatNeverWaitsIsToldWhenARetryWould()
+    {
+        using var evaluator = new Evaluator();
+        var error = await Assert.ThrowsAsync<EvalException>(
+            () => evaluator.EvalAllAsync("(def ready (tref false))\n(dosync (unless @ready (retry)))"));
+        Assert.Equal(
+            """
+            error: Cannot block here
+              ┌─ input:2:1
+              │
+            2 │ (dosync (unless @ready (retry)))
+              │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this would block until another transaction commits
+
+            dosync: cannot block here, and this retry has to wait for a tref to change
+
+            Use (await (dosync-async ...)), which waits without blocking.
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(error));
+    }
+
+    private const string Two = "(def a (tref 0)) (def b (tref 10)) ";
+    private const string Take =
+        "(defn take-from [account] (dosync (when (= @account 0) (retry)) (swap! account dec) @account)) ";
+
+    [Theory]
+    [InlineData(Two + Take + "(dosync (or-else (take-from a) (take-from b)))", "9")]
+    [InlineData(Two + Take + "(dosync (or-else (take-from b) (take-from a)))", "9")]
+    [InlineData("(dosync (or-else (retry) (retry) :third))", ":third")]
+    [InlineData(Two + "(dosync (or-else (do (swap! b inc) (retry)) :second)) @b", "10")]
+    [InlineData(Two + "(dosync (swap! b inc) (or-else (do (swap! b inc) (retry)) @b))", "11")]
+    [InlineData(Two + "(dosync (or-else (or-else (do (reset! a 1) (retry)) (do (reset! b 1) (retry))) (list @a @b)))", "(0 10)")]
+    public void OrElseTakesTheFirstBranchThatDoesNotRetry(string source, string expected) =>
+        Assert.Equal(expected, EvalInTime(source));
+
+    [Fact]
+    public void WhenEveryBranchRetriesAChangeToWhatAnyReadWakesIt()
+    {
+        Assert.Equal("(\"a\" \"b\")", EvalInTime(
+            """
+            (def a (tref nil))
+            (def b (tref nil))
+            (defn take-one [box] (dosync (let [x @box] (if (nil? x) (retry) (do (reset! box nil) x)))))
+            (defn put-later [box x]
+              (.Start (new System.Threading.Thread (fn [] (System.Threading.Thread:Sleep 20) (dosync (reset! box x))))))
+            (put-later a "a")
+            (def first-got (dosync (or-else (take-one a) (take-one b))))
+            (put-later b "b")
+            (list first-got (dosync (or-else (take-one a) (take-one b))))
+            """));
+    }
+
+    [Fact]
+    public void ABranchThatRetriesSendsNothingAndRunsNothingAfterCommit()
+    {
+        Assert.Equal("(1 1)", EvalInTime(
+            """
+            (def told (atom 0))
+            (def ran (atom 0))
+            (def counter (agent 0))
+            (dosync
+              (or-else
+                (do (send counter + 100) (after-commit (swap! ran + 100)) (retry))
+                (do (send counter inc) (after-commit (swap! ran inc)))))
+            (await-for 10000 counter)
+            (list @counter @ran)
+            """));
+    }
+
+    [Fact]
+    public void ALazySequenceReadInAnAbandonedBranchIsProducedAgain()
+    {
+        Assert.Equal("(1)", EvalInTime(
+            """
+            (def a (tref 1))
+            (def items (map (fn [x] (+ x @a)) [0]))
+            (dosync (or-else (do (reset! a 100) (first items) (retry)) nil))
+            (list (first items))
+            """));
+    }
+
+    [Theory]
+    [InlineData("(def a (tref 1)) (await (dosync-async (swap! a inc)))", "2")]
+    [InlineData("(def a (tref 1)) (def x 5) (await (dosync-async (def x @a) (swap! a + x)))", "2")]
+    [InlineData("(def a (tref 1)) (await (dosync-async (or-else (retry) @a)))", "1")]
+    [InlineData("(def a (tref 1)) (defn-async f [] (await (dosync-async (reset! a 7)))) (await (f))", "7")]
+    public void DosyncAsyncGivesATaskForTheTransaction(string source, string expected) =>
+        Assert.Equal(expected, EvalInTime(source));
+
+    [Fact]
+    public async Task DosyncAsyncWaitsWithoutBlocking()
+    {
+        using var evaluator = new Evaluator();
+        // A host that never waits gets as far as the retry, and is given the task.
+        var result = await evaluator.EvalAllAsync(
+            """
+            (def ready (tref false))
+            (def told (atom 0))
+            (def waiting (dosync-async (unless @ready (retry)) (after-commit (swap! told inc)) :went))
+            (dosync (reset! ready true))
+            (list (await waiting) @told)
+            """);
+        Assert.Equal("(:went 1)", result.ToSyntax());
+    }
+
+    [Fact]
+    public void ManyProcessesCanWaitOnOneTref()
+    {
+        Assert.Equal("0", EvalInTime(
+            """
+            (def a (tref 0))
+            (defn-async take-one [] (await (dosync-async (when (= @a 0) (retry)) (swap! a dec))))
+            (def takers (vec (map (fn [i] (spawn (fn-async [] (await (take-one))))) (range 200))))
+            (dotimes [i 200] (dosync (swap! a inc)))
+            (doseq [t takers] (await (wait-exit t)))
+            @a
+            """));
+    }
+
+    [Theory]
+    [InlineData("(fn [] (dosync (when (= @box 0) (retry)) (reset! box 0)))")]
+    [InlineData("(fn-async [] (await (dosync-async (when (= @box 0) (retry)) (reset! box 0))))")]
+    public void AProcessEndedWhileItWaitsTakesNothing(string taker)
+    {
+        Assert.Equal("1", EvalInTime(
+            $"""
+            (def box (tref 0))
+            (def waiting (spawn {taker}))
+            (System.Threading.Thread:Sleep 50)
+            (exit waiting :kill)
+            (await (wait-exit waiting))
+            (dosync (reset! box 1))
+            (System.Threading.Thread:Sleep 100)
+            @box
+            """));
+    }
+
+    // Each side waits for the other to move, so one wake that was lost would leave both waiting.
+    [Fact]
+    public void NoWakeIsLost()
+    {
+        Assert.Equal("4000", EvalInTime(
+            """
+            (def turn (tref 0))
+            (defn player [mine]
+              (fn []
+                (dotimes [i 2000]
+                  (dosync
+                    (unless (= mine (mod @turn 2)) (retry))
+                    (swap! turn inc)))))
+            (def threads (vec (map (fn [m] (new System.Threading.Thread (player m))) [0 1])))
+            (doseq [t threads] (.Start t))
+            (doseq [t threads] (.Join t))
+            @turn
+            """));
+    }
+
+    // As a UI thread does, the scheduler runs one thing at a time, so a wait that needs it to carry on never ends.
+    [Fact]
+    public async Task ARetryIsWokenOnASchedulerThatRunsOneThingAtATime()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(def a (tref 0))");
+        var one = new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler;
+        var waiting = Task.Factory.StartNew(
+            () => evaluator.EvalAll("(dosync (when (= @a 0) (retry)) :woken)").ToSyntax(),
+            TestContext.Current.CancellationToken, TaskCreationOptions.None, one);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        var setter = new Thread(() => evaluator.EvalAll("(dosync (reset! a 1))"));
+        setter.Start();
+        setter.Join();
+        Assert.Equal(":woken", await waiting.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void EndingAProcessEndsItsDosyncAsync()
+    {
+        Assert.Equal("true", EvalInTime(
+            """
+            (def box (tref 0))
+            (def cleaned (promise-chan))
+            (def waiting (spawn (fn-async []
+                                  (try (await (dosync-async (when (= @box 0) (retry))))
+                                    (finally (offer! cleaned true))))))
+            (System.Threading.Thread:Sleep 50)
+            (exit waiting :kill)
+            (<!! cleaned)
+            """));
+    }
+
+    // The other ways these go wrong have cases in ErrorCases.
+    [Theory]
+    [InlineData("(def a (tref 1)) (dosync (reset! a 2) (retry))")]
+    [InlineData("(dosync (or-else (retry) (retry)))")]
+    [InlineData("(await (dosync-async (retry)))")]
+    [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (await (dosync-async (swap! a inc)))")]
+    public void AWaitThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
 }

@@ -156,11 +156,14 @@ changes are saved, use `after-commit`:
 
 A `send` to an agent or a [process](processes.md) already waits for the commit, so you can use it as usual.
 
+A transaction can also wait until the values are right, with [`retry`](transaction-waiting.md).
+
 Lispish throws an error if you try any of these inside `dosync`, because it couldn't undo or repeat them safely:
 
 - changing an atom
 - `await`, and calling an async function
 - channel operations
+- `dosync-async`
 - starting, linking, monitoring, naming or ending a process
 
 Some things are allowed but aren't undone: `set!`, changes to a .NET object and printing. A .NET thread that you start
@@ -186,6 +189,8 @@ Store values that can't be changed in place, such as numbers, maps and vectors. 
 both commit together. A `def` inside the body isn't visible outside it, as with `let`.
 
 A transaction that has to start over 10,000 times gives up and throws.
+
+[`retry`, `or-else` and `dosync-async`](transaction-waiting.md) are for a transaction that has to wait.
 
 `(after-commit body...)` runs the body once the transaction commits. It returns `nil`, and throws outside `dosync`.
 

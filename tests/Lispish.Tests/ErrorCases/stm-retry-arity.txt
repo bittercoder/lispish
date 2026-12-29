@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ stm-retry-arity.lsp:3:29
+  │
+3 │   (when (= @stock 0) (retry stock)))
+  │                             ^^^^^ this is one more than retry takes
+
+retry is written:
+
+    (retry)

@@ -18,6 +18,8 @@ public sealed partial class Evaluator
         ["defstage"] = "(defstage name [:key value...])",
         ["defunion"] = "(defunion name [:struct] (case field...)...)",
         ["after-commit"] = "(after-commit body...)", ["delay-async"] = "(delay-async ms)",
+        ["dosync-async"] = "(dosync-async body...)",
+        ["or-else"] = "(or-else branch other...)",
         ["deprecate"] = "(deprecate name :since version [:use replacement])",
         ["doc"] = "(doc name)",
         ["doto"] = "(doto x step...)",
@@ -669,6 +671,20 @@ public sealed partial class Evaluator
               (swap! from - 3)
               (swap! to + 3))
             (list @from @to)   ;=> (7 3)
+            """,
+        ["or-else"] = """
+            (def tea (tref 0))
+            (def coffee (tref 2))
+            (defn take-one [shelf] (dosync (when (= @shelf 0) (retry)) (swap! shelf dec)))
+            (dosync (or-else (take-one tea) (take-one coffee)))   ;=> 1
+            (dosync (or-else (take-one tea) :none))               ;=> :none
+            """,
+        ["dosync-async"] = """
+            (def total (tref 0))
+            (await (dosync-async (swap! total inc)))   ;=> 1
+            (def sale (dosync-async (when (< @total 3) (retry)) (swap! total - 3)))
+            (dosync (reset! total 5))
+            (await sale)                               ;=> 2
             """,
         ["after-commit"] = """
             (def seats (tref 2))
