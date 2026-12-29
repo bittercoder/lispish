@@ -40,10 +40,12 @@ public sealed partial class Evaluator
         DefineBuiltin("%attempt-dosync", (args, at) =>
         {
             var body = args[0];
-            var (result, retried) = Attempt(() => Invoke(body, [], at), at);
-            // [nil result], or [the-wait nil] for a retry.
+            var deadlines = (args[1] as DotNetObject)?.Value as Dictionary<int, long>;
+            var (result, retried) = Attempt(() => Invoke(body, [], at), at, deadlines);
+            // [nil result nil], or [the-wait nil deadlines] for a retry.
             SExprBase wait = retried is null ? NilValue.Instance : new DotNetObject(Bound(default, retried.Changed));
-            return VectorValue.Of([wait, result]);
+            SExprBase later = retried?.Deadlines is { } kept ? new DotNetObject(kept) : NilValue.Instance;
+            return VectorValue.Of([wait, result, later]);
         });
         DefineBuiltin("%or-else", (args, at) =>
         {
@@ -54,6 +56,20 @@ public sealed partial class Evaluator
                     return taken;
             // The last branch's retry is the whole transaction's.
             return Invoke(args[^1], [], at);
+        });
+        DefineBuiltin("%or-else-after", (args, at) =>
+        {
+            var transaction = RequireTransaction("or-else: there is no transaction to run it in", at,
+                "Put it inside dosync, as in (dosync (or-else (take-one a) (after 1000 :none))).");
+            var (wait, late) = (args[0], args[1]);
+            var milliseconds = TimeLimit(wait, at);
+            var limit = transaction.NextTimed();
+            for (var i = 2; i < args.Count; i++)
+                if (transaction.TryBranch(() => Invoke(args[i], [], at), out var taken))
+                    return taken;
+            if (milliseconds is { } given && transaction.Expired(limit, given)) return Invoke(late, [], at);
+            transaction.Retry(at);
+            return NilValue.Instance;
         });
         DefineBuiltin("%after-commit", (args, at) =>
         {
@@ -70,17 +86,20 @@ public sealed partial class Evaluator
     {
         if (Transaction.Current is not null) return body();
 
+        Dictionary<int, long>? deadlines = null;
         while (true)
         {
-            var (result, retried) = Attempt(body, at);
+            var (result, retried) = Attempt(body, at, deadlines);
             if (retried is null) return result;
+            deadlines = retried.Deadlines;
             BlockUntil(retried, at);
         }
     }
 
     // Commits the body's transaction and does what was waiting for that. If it called retry, there is no result, and the
     // transaction says when it is worth running again.
-    private (SExprBase Result, Transaction? Retried) Attempt(Func<SExprBase> body, SourcePosition at)
+    private (SExprBase Result, Transaction? Retried) Attempt(
+        Func<SExprBase> body, SourcePosition at, Dictionary<int, long>? deadlines)
     {
         var outcome = Transaction.Run(body,
             (cell, value) => Validate("dosync", cell.Watching, value, at),
@@ -90,7 +109,8 @@ public sealed partial class Evaluator
                 "Make the body shorter, or look for code in it that waits for another transaction on the same trefs."),
             retriedAt => Wrong("retry: nothing was read, so no change could wake it", retriedAt,
                 "A retry that would wait forever", "no tref was read before this",
-                "Read a tref with @ first, and call retry when its value will not do."));
+                "Read a tref with @ first, and call retry when its value will not do."),
+            deadlines);
         if (outcome.Retried) return (NilValue.Instance, outcome.Transaction);
 
         RunAll([
@@ -100,6 +120,19 @@ public sealed partial class Evaluator
         ]);
         return (outcome.Result, null);
     }
+
+    // The milliseconds of an after branch, or null for no limit, as in receive.
+    private static long? TimeLimit(SExprBase wait, SourcePosition at) => wait switch
+    {
+        NilValue => null,
+        IntValue { Value: >= 0 and <= MaxWait } n => n.Value,
+        IntValue { Value: > MaxWait } => throw EvalException.Blaming(
+            "or-else: after is too long to wait, as a timer counts up to 49 days",
+            new Blame(0, "or-else", "a number of milliseconds, up to 49 days", wait) { Sort = "form" }),
+        _ => throw EvalException.Blaming(
+            $"or-else: after expects a number of milliseconds, 0 or more, got {wait.ToSyntax()}",
+            new Blame(0, "or-else", "a number of milliseconds, 0 or more", wait) { Sort = "form" })
+    };
 
     private static void BlockUntil(Transaction retried, SourcePosition at)
     {

@@ -94,9 +94,25 @@ In the browser there's one thread, so a `dosync` that would have to wait throws.
 
 ## Giving up
 
-A retry has no time limit. A `dosync-async` task also keeps waiting after you stop awaiting it, and it can still commit.
+To put a time limit on a wait, end `or-else` with `(after milliseconds body...)`, as you would
+[`receive`](processes.md). It runs if the transaction is still waiting after that long:
 
-To let a waiting transaction give up, have it read a tref that says so:
+```lisp
+(def stock (tref 0))
+
+(await
+  (dosync-async
+    (or-else (do (when (= @stock 0) (retry))
+                 (swap! stock dec)
+                 "sold")
+             (after 100 "sold out"))))
+;=> "sold out"
+```
+
+The limit counts from the first time the transaction has to wait. Changes that don't satisfy it don't start the limit
+again. `(after 0 ...)` never waits, and `nil` milliseconds means no limit. New in {{next}}.
+
+To give up for another reason, have the transaction read a tref that says so:
 
 ```lisp
 (def stock (tref 0))
@@ -114,4 +130,5 @@ To let a waiting transaction give up, have it read a tref that says so:
 ;=> "shop closed"
 ```
 
-Ending a [process](process-failure.md) also ends its wait.
+A `dosync-async` task keeps waiting after you stop awaiting it, and it can still commit. Ending a
+[process](process-failure.md) ends its wait.

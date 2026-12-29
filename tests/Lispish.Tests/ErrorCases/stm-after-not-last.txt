@@ -1,0 +1,7 @@
+error: Time limit out of place
+  ┌─ stm-after-not-last.lsp:2:18
+  │
+2 │ (dosync (or-else (after 100 :none) @stock))
+  │                  ^^^^^^^^^^^^^^^^^ branches after this would never be tried
+
+Move it to the end, as in (or-else (take-one a) (after 1000 :none)).

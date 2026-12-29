@@ -20,7 +20,7 @@ public sealed partial class Evaluator
         ["after-commit"] = "(after-commit body...)", ["delay-async"] = "(delay-async ms)",
         ["dosync-async"] = "(dosync-async body...)",
         ["commute!"] = "(commute! tref f arg...)",
-        ["or-else"] = "(or-else branch other...)",
+        ["or-else"] = "(or-else branch other... [(after milliseconds body...)])",
         ["deprecate"] = "(deprecate name :since version [:use replacement])",
         ["doc"] = "(doc name)",
         ["doto"] = "(doto x step...)",
@@ -687,6 +687,7 @@ public sealed partial class Evaluator
             (defn take-one [shelf] (dosync (when (= @shelf 0) (retry)) (swap! shelf dec)))
             (dosync (or-else (take-one tea) (take-one coffee)))   ;=> 1
             (dosync (or-else (take-one tea) :none))               ;=> :none
+            (dosync (or-else (take-one tea) (after 10 :late)))    ;=> :late
             """,
         ["dosync-async"] = """
             (def total (tref 0))

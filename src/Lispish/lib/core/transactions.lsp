@@ -1,9 +1,29 @@
 ; What goes with dosync, which is a special form of its own.
 
+(defn %after-clause? [form]
+  (and (list? form) (not (empty? form)) (symbol? (first form)) (equals (str (first form)) "after")))
+
 (defmacro or-else [branch other & more]
   "Gives the value of the first branch that doesn't call retry. What a branch that retries changed or sent is dropped. If
-every branch retries, the transaction waits until something that any of them read changes."
-  `(%or-else ~@(map (fn [each] `(fn [] "%helper" nil ~each)) (concat (list branch other) more))))
+every branch retries, the transaction waits until something that any of them read changes. An (after milliseconds body...)
+as the last branch runs if it is still waiting after that long."
+  (let [all (concat (list branch other) more)
+        timed? (%after-clause? (last all))
+        branches (if timed? (take (- (count all) 1) all) all)
+        thunks (map (fn [each] `(fn [] "%helper" nil ~each)) branches)]
+    (doseq [each branches]
+      (when (%after-clause? each)
+        (%syntax-error each "Time limit out of place" "or-else: after has to be the last branch"
+                       "branches after this would never be tried"
+                       "Move it to the end, as in (or-else (take-one a) (after 1000 :none)).")))
+    (if timed?
+        (let [clause (last all)]
+          (when (< (count clause) 2)
+            (%syntax-error clause "Missing timeout" "or-else: after expects (after milliseconds body...)"
+                           "this after says nothing of how long to wait"
+                           "Give the milliseconds and what to do then, as in (after 1000 :none)."))
+          `(%or-else-after ~(second clause) (fn [] "%helper" nil ~@(rest (rest clause))) ~@thunks))
+        `(%or-else ~@thunks))))
 
 (defmacro dosync-async [& body]
   "Like dosync, but gives a task for the result. A retry waits without holding a thread, so use it where many processes or
@@ -15,10 +35,10 @@ async functions wait on trefs."
      (%watch "dosync-async" (%dosync-until (fn [] "%helper" nil (dosync ~@body))))))
 
 (defn-async %dosync-until [body]
-  (loop []
-    (let [[changed result] (%attempt-dosync body)]
+  (loop [deadlines nil]
+    (let [[changed result later] (%attempt-dosync body deadlines)]
       (if changed
-          (do (await changed) (recur))
+          (do (await changed) (recur later))
           result))))
 
 (defmacro after-commit [& body]

@@ -1,0 +1,7 @@
+error: Missing timeout
+  ┌─ stm-after-empty.lsp:2:25
+  │
+2 │ (dosync (or-else @stock (after)))
+  │                         ^^^^^^^ this after says nothing of how long to wait
+
+Give the milliseconds and what to do then, as in (after 1000 :none).

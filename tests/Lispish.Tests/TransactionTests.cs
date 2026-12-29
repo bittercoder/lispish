@@ -588,4 +588,34 @@ public class TransactionTests
             (list @total @refused)
             """));
     }
+
+    private const string Shelf = "(def a (tref 0)) (def b (tref 0)) (defn take-one [s] (do (when (= @s 0) (retry)) (swap! s dec) :got)) ";
+
+    [Theory]
+    [InlineData("(dosync (or-else (take-one a) (after 30 :gave-up)))", ":gave-up")]
+    [InlineData("(dosync (or-else (take-one a) (take-one b) (after 0 :gave-up)))", ":gave-up")]
+    [InlineData("(await (dosync-async (or-else (take-one a) (after 30 :gave-up))))", ":gave-up")]
+    [InlineData("(list (dosync (or-else (do (swap! a inc) (retry)) (after 10 (swap! b inc) :late))) @a @b)", "(:late 0 1)")]
+    [InlineData("(dosync (or-else (retry) (after 10 :x)))", ":x")]
+    [InlineData("(list (dosync (list (or-else (take-one a) (after 20 :first)) (or-else (take-one b) (after 40 :second)))) 1)", "((:first :second) 1)")]
+    [InlineData("(dosync (or-else (or-else (take-one a) (after 10 (retry))) (after 40 :outer)))", ":outer")]
+    [InlineData("(def later (dosync-async (or-else (take-one a) (after nil :gave-up)))) (dosync (reset! a 1)) (await later)", ":got")]
+    [InlineData("(def later (dosync-async (or-else (take-one a) (after 60000 :gave-up)))) (dosync (reset! a 1)) (list (await later) @a)", "(:got 0)")]
+    public void OrElseGivesUpAfterATime(string source, string expected) => Assert.Equal(expected, EvalInTime(Shelf + source));
+
+    [Fact]
+    public void ChangesThatDoNotSatisfyARetryDoNotRestartItsTimeLimit()
+    {
+        Assert.Equal(":gave-up", EvalInTime(
+            """
+            (def a (tref 0))
+            (def done (atom false))
+            (def busy (new System.Threading.Thread (fn []
+                (while (not @done) (dosync (swap! a dec)) (System.Threading.Thread:Sleep 5)))))
+            (.Start busy)
+            (def result (dosync (or-else (do (when (< @a 1) (retry)) :got) (after 80 :gave-up))))
+            (reset! done true)
+            result
+            """));
+    }
 }

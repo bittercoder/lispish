@@ -26,6 +26,31 @@ internal sealed class Transaction
 
     public static Transaction? Current => _current;
 
+    private int _timed;
+    private long? _wakeAt;
+
+    /// <summary>
+    /// When each time limit of the transaction runs out, in <see cref="Environment.TickCount64"/>, by the order the
+    /// body reaches them. Kept from one attempt to the next, so that running again doesn't start a limit over.
+    /// </summary>
+    public Dictionary<int, long>? Deadlines { get; private set; }
+
+    /// <summary>The number of the next time limit that this attempt reaches.</summary>
+    public int NextTimed() => _timed++;
+
+    /// <summary>
+    /// True if the time limit has run out, starting it if it is new. If it hasn't, a retry wakes when it does.
+    /// </summary>
+    public bool Expired(int limit, long milliseconds)
+    {
+        var now = System.Environment.TickCount64;
+        Deadlines ??= [];
+        if (!Deadlines.TryGetValue(limit, out var deadline)) Deadlines.Add(limit, deadline = now + milliseconds);
+        if (now >= deadline) return true;
+        if (_wakeAt is null || deadline < _wakeAt) _wakeAt = deadline;
+        return false;
+    }
+
     /// <summary>What to do once it has committed, in order. A transaction that runs again starts with none.</summary>
     public List<Action> Sends { get; } = [];
 
@@ -43,12 +68,12 @@ internal sealed class Transaction
     /// </summary>
     public static Outcome<T> Run<T>(
         Func<T> body, Action<TRefCell, SExprBase> validate, int attempts, Func<Exception> givingUp,
-        Func<SourcePosition, Exception> nothingToWaitFor)
+        Func<SourcePosition, Exception> nothingToWaitFor, Dictionary<int, long>? deadlines)
     {
         var wait = new SpinWait();
         for (var attempt = 0; attempt < attempts; attempt++)
         {
-            var transaction = new Transaction();
+            var transaction = new Transaction { Deadlines = deadlines };
             _current = transaction;
             var committed = false;
             try
@@ -68,12 +93,13 @@ internal sealed class Transaction
             finally
             {
                 _current = null;
+                deadlines = transaction.Deadlines;
                 if (!committed) transaction.UndoFrom(0);
             }
 
             if (transaction is { _conflicted: false, _retry: { } at })
             {
-                if (transaction._reads.Count == 0) throw nothingToWaitFor(at);
+                if (transaction._reads.Count == 0 && transaction._wakeAt is null) throw nothingToWaitFor(at);
                 return new(default!, transaction, [], Retried: true);
             }
 
@@ -126,8 +152,8 @@ internal sealed class Transaction
     }
 
     /// <summary>
-    /// Completes once something read here has been committed to since the transaction began, or is cancelled with the
-    /// token. Either way it leaves nothing on the trefs.
+    /// Completes once something read here has been committed to since the transaction began, or a time limit that it
+    /// reached runs out, or is cancelled with the token. Either way it leaves nothing on the trefs.
     /// </summary>
     public Task<bool> Changed(CancellationToken cancel)
     {
@@ -145,9 +171,14 @@ internal sealed class Transaction
             if (woken.Task.IsCompleted) break;
         }
 
+        var timer = _wakeAt is { } wakeAt
+            ? new Timer(_ => woken.TrySetResult(true), null,
+                Math.Max(0, wakeAt - System.Environment.TickCount64), Timeout.Infinite)
+            : null;
         var registration = cancel.Register(() => woken.TrySetCanceled(cancel));
         woken.Task.ContinueWith(_ =>
         {
+            timer?.Dispose();
             registration.Dispose();
             foreach (var cell in reads)
                 lock (cell.Gate)
