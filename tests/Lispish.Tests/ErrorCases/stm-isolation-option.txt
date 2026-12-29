@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ stm-isolation-option.lsp:2:9
+  │
+2 │ (dosync :isolaton :snapshot
+  │         ^^^^^^^^^ dosync has no :isolaton option
+
+Did you mean :isolation?
+
+    (dosync :isolation :snapshot

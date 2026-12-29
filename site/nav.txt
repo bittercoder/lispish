@@ -103,6 +103,7 @@ atoms.md
 transactions.md
 transaction-waiting.md
 transaction-commute.md
+transaction-snapshot.md
 [Async]
 async.md
 async-dotnet.md

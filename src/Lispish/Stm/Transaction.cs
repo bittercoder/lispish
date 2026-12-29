@@ -16,6 +16,14 @@ internal sealed class Transaction
     // The last one this thread finished with, kept so that the next needn't allocate it and its collections again.
     [ThreadStatic] private static Transaction? _spare;
 
+    // How many snapshot transactions are running. While any is, commits keep the values they replace.
+    private static int _snapshots;
+
+    // The most values that a tref keeps. A snapshot that needs an older one runs again.
+    private const int History = 64;
+
+    private bool _snapshot;
+
     // A transaction bigger than this isn't kept, as its collections would be.
     private const int SpareSize = 32;
 
@@ -77,10 +85,13 @@ internal sealed class Transaction
 
     internal enum Phase { Body, Validator, Commute }
 
-    private static Transaction Begin(Dictionary<TimeLimit, long>? deadlines)
+    private static Transaction Begin(bool snapshot, Dictionary<TimeLimit, long>? deadlines)
     {
         var transaction = _spare ?? new Transaction();
         _spare = null;
+        // Counted before it begins, so that every commit it could miss knows to keep what it replaces.
+        if (snapshot) Interlocked.Increment(ref _snapshots);
+        transaction._snapshot = snapshot;
         transaction._began = Interlocked.Read(ref _commits);
         transaction.Deadlines = deadlines;
         return transaction;
@@ -106,12 +117,13 @@ internal sealed class Transaction
     /// <c>Retried</c>: wait on the transaction's <see cref="Changed"/> before running it again.
     /// </summary>
     public static Outcome<T> Run<T>(
-        Func<T> body, Evaluator evaluator, SourcePosition at, int attempts, Dictionary<TimeLimit, long>? deadlines)
+        Func<T> body, bool snapshot, Evaluator evaluator, SourcePosition at, int attempts,
+        Dictionary<TimeLimit, long>? deadlines)
     {
         var wait = new SpinWait();
         for (var attempt = 0; attempt < attempts; attempt++)
         {
-            var transaction = Begin(deadlines);
+            var transaction = Begin(snapshot, deadlines);
             _current = transaction;
             var committed = false;
             try
@@ -130,6 +142,7 @@ internal sealed class Transaction
             finally
             {
                 _current = null;
+                if (snapshot) Interlocked.Decrement(ref _snapshots);
                 deadlines = transaction.Deadlines;
                 if (!committed) transaction.UndoFrom(0);
             }
@@ -240,7 +253,14 @@ internal sealed class Transaction
         if (Running == Phase.Validator && _staged?.TryGetValue(cell, out var staged) == true) return staged;
 
         var state = Settled(cell);
-        if (state.Version > _began) Conflict(cell);
+        if (state.Version > _began)
+        {
+            var then = _snapshot ? state.Older : null;
+            while (then is not null && then.Version > _began) then = then.Older;
+            if (then is null) Conflict(cell);
+            state = then!;
+        }
+
         _reads.Add(cell);
         // Once the body has seen the value, it may depend on it, so what was left for the commit is done now.
         if (Running != Phase.Body || _commutes is null || !_commutes.TryGetValue(cell, out var pending)) return state.Value;
@@ -425,8 +445,8 @@ internal sealed class Transaction
 
             // A full fence, so that of two commits that each write what the other read, one sees the other.
             var version = Interlocked.Increment(ref _commits);
-            // Serialisable, so what was only read must be unchanged too. Snapshot isolation would check only the writes.
-            if ((Stale(_reads) ?? Stale(_writes.Keys)) is { } stale)
+            // Serialisable needs what was only read to be unchanged too. Snapshot isolation checks only the writes.
+            if (((_snapshot ? null : Stale(_reads)) ?? Stale(_writes.Keys)) is { } stale)
             {
                 stale.CountConflict();
                 return false;
@@ -440,10 +460,11 @@ internal sealed class Transaction
                 return false;
             }
 
+            var keep = Volatile.Read(ref _snapshots) > 0;
             foreach (var cell in targets)
             {
                 var (old, value) = (cell.State.Value, values[cell]);
-                cell.State = new(value, version);
+                cell.State = new(value, version) { Older = keep ? Trimmed(cell.State) : null };
                 if (!cell.Watching.Watches.IsEmpty) (changes ??= []).Add(new(cell, old, value));
                 if (cell.Waiting is not { } waiting) continue;
                 cell.Waiting = null;
@@ -460,6 +481,14 @@ internal sealed class Transaction
                 targets[locked].Gate.Exit();
             }
         }
+    }
+
+    private static TRefCell.Versioned Trimmed(TRefCell.Versioned newest)
+    {
+        var oldest = newest;
+        for (var kept = 1; kept < History && oldest.Older is not null; kept++) oldest = oldest.Older;
+        oldest.Older = null;
+        return newest;
     }
 
     // The first of the cells that another transaction has committed to, or is committing to. Overloaded so that

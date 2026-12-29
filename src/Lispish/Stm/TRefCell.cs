@@ -15,7 +15,14 @@ public sealed record TRefCell : AtomBase
     internal TRefCell(SExprBase value) => State = new(value, 0);
 
     // The value and the commit that wrote it, replaced together.
-    internal sealed record Versioned(SExprBase Value, long Version);
+    internal sealed class Versioned(SExprBase value, long version)
+    {
+        public SExprBase Value { get; } = value;
+        public long Version { get; } = version;
+
+        /// <summary>What it replaced, if a snapshot transaction may still have to read that.</summary>
+        public Versioned? Older { get; set; }
+    }
 
     private volatile Versioned _state = null!;
 
