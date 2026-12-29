@@ -1,0 +1,10 @@
+error: Isolation not possible here
+  ┌─ stm-isolation-stronger.lsp:3:3
+  │
+3 │ ╭   (dosync :isolation :serializable
+4 │ │     (swap! total inc)))
+  │ ╰──────────────────────^ the transaction around this has snapshot isolation
+
+dosync: cannot be :serializable inside a :snapshot transaction, which it would be part of
+
+Leave :isolation :snapshot off the outer dosync, or call this outside it.

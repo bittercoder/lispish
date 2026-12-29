@@ -27,7 +27,7 @@ as the last branch runs if it is still waiting after that long."
 
 (defmacro dosync-async [& body]
   "Like dosync, but gives a task for the result. A retry waits without holding a thread, so use it where many processes or
-async functions wait on trefs."
+async functions wait on trefs. It takes :isolation :snapshot or :serializable first, as dosync does."
   (when (empty? body)
     (%syntax-error nil "Missing body" "dosync-async: needs a body" "this dosync-async has nothing to run"
                    "Write what it should run, as in (await (dosync-async (swap! total inc)))."))

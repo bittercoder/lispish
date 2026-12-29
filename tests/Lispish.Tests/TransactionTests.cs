@@ -698,7 +698,7 @@ public class TransactionTests
     }
 
     // Commits to a tref from another thread, the first time that (overtake) is called.
-    private const string Overtaken =
+    internal const string Overtaken =
         """
         (def a (tref 0))
         (def b (tref 0))
@@ -831,15 +831,20 @@ public class TransactionTests
             (await got)
             """));
 
-    // A snapshot that fails or waits stops keeping the values it replaced.
     [Theory]
-    [InlineData("(try (dosync :isolation :snapshot (throw (new System.Exception \"no\"))) (catch System.Exception e nil))")]
-    [InlineData("(def w (tref 0)) (def t (dosync-async :isolation :snapshot (when (= @w 0) (retry)) @w))")]
-    public void NothingKeepsOldValuesOnceNoSnapshotIsRunning(string before)
-    {
-        using var evaluator = new Evaluator();
-        var cell = Assert.IsType<TRefCell>(
-            evaluator.EvalAll(before + " (def a (tref 0)) (dosync (swap! a inc)) a"));
-        Assert.Null(cell.State.Older);
-    }
+    [InlineData("(dosync :isolation :snapshot :isolation :serializable 1)")]
+    [InlineData("(dosync :isolation :snapshot :retries 3 1)")]
+    [InlineData("(dosync 1 :isolation :snapshot)")]
+    [InlineData("(await (dosync-async 1 :isolation :snapshot))")]
+    [InlineData("(dosync :isolation :snapshot (dosync :isolation :serializable 1))")]
+    [InlineData("(await (dosync-async :isolation :snapshot (dosync :isolation :serializable 1)))")]
+    public void AnIsolationThatWouldBeIgnoredIsAnError(string source) =>
+        Assert.Throws<EvalException>(() => Eval(source));
+
+    [Theory]
+    [InlineData("(dosync (dosync :isolation :serializable :done))", ":done")]
+    [InlineData("(dosync :isolation :snapshot (dosync :isolation :snapshot :done))", ":done")]
+    [InlineData("(dosync 1 :done)", ":done")]
+    public void AnIsolationThatIsHonouredIsAllowed(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
 }
