@@ -28,7 +28,7 @@ An atom is a container, so `checking` is the atom itself and `@checking` is the 
 ```
 
 Other code running at the same time could also read the balances between the two changes. In a database, a
-transaction protects you from both. Lispish gives you that for values in memory. It's new in {{next}}.
+transaction protects you from both. Lispish gives you that for values in memory. It's new in 0.6.6.
 
 ## Transactions in memory
 
