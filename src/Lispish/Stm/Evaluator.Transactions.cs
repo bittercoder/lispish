@@ -10,6 +10,7 @@ public sealed partial class Evaluator
     private void DefineTransactions()
     {
         DefineTransactionChecks();
+        DefineIsolation();
         DefineBuiltin("tref", (args, at) =>
         {
             if (args.Count == 0) throw EvalException.Misused("tref takes a value, then options");
@@ -49,7 +50,8 @@ public sealed partial class Evaluator
         {
             var body = args[0];
             var deadlines = (args[1] as DotNetObject)?.Value as Dictionary<Transaction.TimeLimit, long>;
-            var (result, retried) = Attempt(() => Invoke(body, [], at), at, deadlines);
+            var snapshot = args[2] is BooleanValue { Value: true };
+            var (result, retried) = Attempt(() => Invoke(body, [], at), snapshot, at, deadlines);
             // [nil result nil], or [the-wait nil deadlines] for a retry.
             SExprBase wait = retried is null ? NilValue.Instance : new DotNetObject(Bound(default, retried.Changed));
             SExprBase later = retried?.Deadlines is { } kept ? new DotNetObject(kept) : NilValue.Instance;
@@ -90,14 +92,14 @@ public sealed partial class Evaluator
     }
 
     // Runs the body of a dosync, or joins the transaction that is already running.
-    internal SExprBase Transact(Func<SExprBase> body, SourcePosition at)
+    internal SExprBase Transact(Func<SExprBase> body, bool snapshot, SourcePosition at)
     {
         if (Transaction.Current is not null) return body();
 
         Dictionary<Transaction.TimeLimit, long>? deadlines = null;
         while (true)
         {
-            var (result, retried) = Attempt(body, at, deadlines);
+            var (result, retried) = Attempt(body, snapshot, at, deadlines);
             if (retried is null) return result;
             deadlines = retried.Deadlines;
             BlockUntil(retried, at);
@@ -107,9 +109,9 @@ public sealed partial class Evaluator
     // Commits the body's transaction and does what was waiting for that. If it called retry, there is no result, and the
     // transaction says when it is worth running again.
     private (SExprBase Result, Transaction? Retried) Attempt(
-        Func<SExprBase> body, SourcePosition at, Dictionary<Transaction.TimeLimit, long>? deadlines)
+        Func<SExprBase> body, bool snapshot, SourcePosition at, Dictionary<Transaction.TimeLimit, long>? deadlines)
     {
-        var outcome = Transaction.Run(body, this, at, TransactionAttempts, deadlines);
+        var outcome = Transaction.Run(body, snapshot, this, at, TransactionAttempts, deadlines);
         if (outcome.Retried) return (NilValue.Instance, outcome.Transaction);
 
         var committed = outcome.Transaction;

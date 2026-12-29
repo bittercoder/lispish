@@ -58,7 +58,7 @@ guide: sequences.md lists.md lazy.md linq.md
 names: apply cons conj drop take filter map first rest empty? car cdr list list? pair pair-first pair-second pair? set-pair-first! set-pair-second! seq
 [Collections and state]
 area: collections transactions
-guide: collections.md atoms.md transactions.md transaction-waiting.md transaction-commute.md
+guide: collections.md atoms.md transactions.md transaction-waiting.md transaction-commute.md transaction-snapshot.md
 see: atoms.md atom swap! reset! deref agent send-off await-for add-watch set-validator!
 see: transactions.md tref tref? dosync after-commit
 see: transaction-commute.md commute! tref-conflicts

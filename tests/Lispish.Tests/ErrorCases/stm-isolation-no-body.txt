@@ -1,0 +1,7 @@
+error: Missing body
+  ┌─ stm-isolation-no-body.lsp:1:1
+  │
+1 │ (dosync :isolation :snapshot)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this has nothing to run
+
+Write what it should run, as in (dosync :isolation :snapshot (swap! total inc)).
