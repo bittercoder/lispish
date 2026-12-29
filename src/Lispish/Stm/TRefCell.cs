@@ -38,6 +38,13 @@ public sealed record TRefCell : AtomBase
 
     internal Watching Watching { get; } = new();
 
+    private long _conflicts;
+
+    /// <summary>How many times a transaction has had to run again, or work a commute out again, because this had changed.</summary>
+    public long Conflicts => Interlocked.Read(ref _conflicts);
+
+    internal void CountConflict() => Interlocked.Increment(ref _conflicts);
+
     /// <summary>The value last committed. Inside a transaction, <c>deref</c> gives what that transaction sees instead.</summary>
     public SExprBase Value => Transaction.Settled(this).Value;
 

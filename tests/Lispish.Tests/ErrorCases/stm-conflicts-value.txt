@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ stm-conflicts-value.lsp:2:17
+  │
+2 │ (tref-conflicts @total)
+  │                 ^^^^^^ this is an Integer
+
+The tref-conflicts function expects this argument to be of this type:
+
+    a tref
+
+But this argument has this value:
+
+    0
+
+Pass the tref itself, without @, as in (tref-conflicts total).

@@ -209,7 +209,7 @@ internal sealed class Transaction
         if (Running == Phase.Validator && _staged?.TryGetValue(cell, out var staged) == true) return staged;
 
         var state = Settled(cell);
-        if (state.Version > _began) Conflict();
+        if (state.Version > _began) Conflict(cell);
         _reads.Add(cell);
         // Once the body has seen the value, it may depend on it, so what was left for the commit is done now.
         if (Running != Phase.Body || _commutes is null || !_commutes.TryGetValue(cell, out var pending)) return state.Value;
@@ -314,8 +314,9 @@ internal sealed class Transaction
         }
     }
 
-    private void Conflict()
+    private void Conflict(TRefCell cell)
     {
+        cell.CountConflict();
         _conflicted = true;
         Abandon();
     }
@@ -382,10 +383,16 @@ internal sealed class Transaction
             // A full fence, so that of two commits that each write what the other read, one sees the other.
             var version = Interlocked.Increment(ref _commits);
             // Serialisable, so what was only read must be unchanged too. Snapshot isolation would check only the writes.
-            if (!Unchanged(_reads) || !Unchanged(_writes.Keys)) return false;
+            if ((Stale(_reads) ?? Stale(_writes.Keys)) is { } stale)
+            {
+                stale.CountConflict();
+                return false;
+            }
+
             foreach (var (cell, seen) in commuted)
             {
                 if (cell.State.Version == seen) continue;
+                cell.CountConflict();
                 overtaken = true;
                 return false;
             }
@@ -412,11 +419,12 @@ internal sealed class Transaction
         }
     }
 
-    private bool Unchanged(IEnumerable<TRefCell> cells)
+    // The first of the cells that another transaction has committed to, or is committing to.
+    private TRefCell? Stale(IEnumerable<TRefCell> cells)
     {
         foreach (var cell in cells)
             if (cell.Committing is { } other && other != this || cell.State.Version > _began)
-                return false;
-        return true;
+                return cell;
+        return null;
     }
 }
