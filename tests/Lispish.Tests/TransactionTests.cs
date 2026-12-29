@@ -726,4 +726,14 @@ public class TransactionTests
     [InlineData("(dosync (commute! a (fn [n] (overtake) (inc n))))", "(1 0)")]
     public void ConflictsAreCountedAgainstTheTrefThatChanged(string body, string expected) =>
         Assert.Equal(expected, Eval(Overtaken + body + " (list (tref-conflicts a) (tref-conflicts b))"));
+
+    // A thread's transaction is used again by its next one, which must find nothing of the last in it.
+    [Theory]
+    [InlineData("(dosync (swap! a inc) (send log conj 1) (after-commit (swap! n inc))) (dosync (swap! b inc)) (await log) (list @a @b @log @n)", "(1 1 [1] 1)")]
+    [InlineData("(try (dosync (reset! a 9) (send log conj 1) (throw (new System.Exception \"no\"))) (catch System.Exception e nil)) (dosync (swap! b inc)) (await log) (list @a @b @log)", "(0 1 [])")]
+    [InlineData("(try (dosync (commute! a inc) (throw (new System.Exception \"no\"))) (catch System.Exception e nil)) (dosync (swap! b inc)) (list @a @b)", "(0 1)")]
+    [InlineData("(dosync (swap! a inc) (after-commit (dosync (swap! b inc)) (swap! n inc)) (after-commit (swap! n inc))) (list @a @b @n)", "(1 1 2)")]
+    [InlineData("(add-watch a :w (fn [k r old new] (dosync (swap! b inc)))) (dosync (swap! a inc) (after-commit (swap! n inc))) (list @a @b @n)", "(1 1 1)")]
+    public void ATransactionStartsWithNothingOfTheLast(string body, string expected) =>
+        Assert.Equal(expected, Eval("(def a (tref 0)) (def b (tref 0)) (def n (atom 0)) (def log (agent [])) " + body));
 }

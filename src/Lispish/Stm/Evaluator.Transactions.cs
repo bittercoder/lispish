@@ -109,25 +109,35 @@ public sealed partial class Evaluator
     private (SExprBase Result, Transaction? Retried) Attempt(
         Func<SExprBase> body, SourcePosition at, Dictionary<Transaction.TimeLimit, long>? deadlines)
     {
-        var outcome = Transaction.Run(body,
-            (cell, value) => Validate("dosync", cell.Watching, value, at),
-            TransactionAttempts,
-            () => Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing the trefs it uses", at,
-                "The transaction could not commit", "every attempt at this was overtaken",
-                "Make the body shorter, or look for code in it that waits for another transaction on the same trefs."),
-            retriedAt => Wrong("retry: nothing was read, so no change could wake it", retriedAt,
-                "A retry that would wait forever", "no tref was read before this",
-                "Read a tref with @ first, and call retry when its value will not do."),
-            deadlines);
+        var outcome = Transaction.Run(body, this, at, TransactionAttempts, deadlines);
         if (outcome.Retried) return (NilValue.Instance, outcome.Transaction);
 
-        RunAll([
-            .. outcome.Transaction.Sends,
-            .. outcome.Changes.Select(change => (Action)(() => Notify(change.Cell, change.Cell.Watching, change.Old, change.New, at))),
-            .. outcome.Transaction.AfterCommit
-        ]);
+        var committed = outcome.Transaction;
+        if (committed.Sends.Count != 0 || committed.AfterCommit.Count != 0 || outcome.Changes is not null)
+            FinishCommit(committed, outcome.Changes, at);
+        committed.Recycle();
         return (outcome.Result, null);
     }
+
+    // Apart from Attempt, so that a commit with nothing left to do doesn't pay for the closure.
+    private void FinishCommit(Transaction committed, List<Committed>? changes, SourcePosition at) => RunAll([
+        .. committed.Sends,
+        .. (changes ?? []).Select(change => (Action)(() => Notify(change.Cell, change.Cell.Watching, change.Old, change.New, at))),
+        .. committed.AfterCommit
+    ]);
+
+    internal void ValidateCommit(TRefCell cell, SExprBase value, SourcePosition at) =>
+        Validate("dosync", cell.Watching, value, at);
+
+    internal EvalException GivingUp(SourcePosition at) =>
+        Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing the trefs it uses", at,
+            "The transaction could not commit", "every attempt at this was overtaken",
+            "Make the body shorter, or look for code in it that waits for another transaction on the same trefs.");
+
+    internal EvalException NothingToWaitFor(SourcePosition at) =>
+        Wrong("retry: nothing was read, so no change could wake it", at,
+            "A retry that would wait forever", "no tref was read before this",
+            "Read a tref with @ first, and call retry when its value will not do.");
 
     // The milliseconds of an after branch, or null for no limit, as in receive.
     private static long? TimeLimit(SExprBase wait, SourcePosition at) => wait switch
