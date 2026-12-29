@@ -36,19 +36,26 @@ const mostRemembered = 5000;
 // until it has, and what it said is remembered, as the rows are replaced at every step.
 function createPainter(highlight) {
     const known = new Map();
+    const asked = new Map(); // the requests not yet answered, so that a text is asked about once
     const spansOf = text => known.get(text) ?? [];
 
-    async function ask(text) {
-        const spans = await highlight(text);
-        if (known.size >= mostRemembered) known.clear();
-        known.set(text, spans);
+    function ask(text) {
+        if (!asked.has(text)) {
+            asked.set(text, highlight(text).then(spans => {
+                if (known.size >= mostRemembered) known.clear();
+                known.set(text, spans);
+            }).finally(() => asked.delete(text)));
+        }
+
+        return asked.get(text);
     }
 
     return (element, parts) => {
         const show = () => element.replaceChildren(...colouredNodes(coloured(parts, spansOf)));
         show();
         const unknown = sources(parts).filter(text => !known.has(text));
-        if (unknown.length) Promise.all(unknown.map(ask)).then(show, () => { });
+        // By the time it answers, the row may have been replaced by that of another step.
+        if (unknown.length) Promise.all(unknown.map(ask)).then(() => element.isConnected && show(), () => { });
         return element;
     };
 }
@@ -72,13 +79,6 @@ function panel(cls, { paintInto, onOpen, onWatch, onRemove }) {
         const { trees, values, before, none } = last;
         const lines = rows(trees, values, before, { open, shown }).map(line);
         replaceKeepingFocus(element, lines.length || !none ? lines : [create('p', { class: 'lispish-quiet' }, none)]);
-    }
-
-    function shownValue({ painted, plain }) {
-        const shown = create('span', { class: 'lispish-shown' });
-        if (!plain) return paintInto(shown, painted);
-        shown.textContent = painted[0][0];
-        return shown;
     }
 
     function line(row) {
@@ -105,7 +105,7 @@ function panel(cls, { paintInto, onOpen, onWatch, onRemove }) {
         toggle.append(
             create('span', { class: 'lispish-chevron', 'aria-hidden': 'true' }, row.expandable ? row.open ? '▾' : '▸' : ''),
             create('span', { class: 'lispish-key' }, row.key),
-            ...row.open ? [] : [shownValue(row)],
+            ...row.open ? [] : [paintInto(create('span', { class: 'lispish-shown' }), row.painted)],
             create('small', { class: 'lispish-size' }, row.size));
 
         const what = row.expression ?? row.key;

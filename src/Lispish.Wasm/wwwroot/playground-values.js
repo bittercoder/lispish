@@ -1,5 +1,6 @@
 // What the debugger's panels show of the trees of a recording, worked out without a page. A part of the text is a pair
-// of it and a mark: 'opaque' for what is not code, 'cut' for code that stops short, or null.
+// of it and a mark: 'opaque' for a value that is not code, 'cut' for code that stops short, 'plain' for words that are
+// left as they are, or null.
 import { segments } from './highlight.js';
 
 const brackets = { list: ['(', ')'], vector: ['[', ']'], map: ['{', '}'], set: ['#{', '}'] };
@@ -112,8 +113,6 @@ export function rows(trees, values, before, { open = new Set(), shown = new Map(
             open: isOpen,
             size: tree ? size(tree) : '',
             painted: row.painted ?? paint(trees, row.tree, 80),
-            // What was written in place of a value, such as why there is none, is not code.
-            plain: row.painted !== undefined,
         });
         if (!isOpen) return;
 
@@ -155,7 +154,8 @@ export function rows(trees, values, before, { open = new Set(), shown = new Map(
             tree: value.tree,
             expression: value.name,
             failed: value.failed,
-            painted: recorded ? undefined : [[value.value, null]],
+            // What was written in place of a value, such as why there is none, is not code.
+            painted: recorded ? undefined : [[value.value, 'plain']],
             changed: before !== null && (old?.tree !== value.tree || old?.value !== value.value),
         }, old?.tree);
     }
