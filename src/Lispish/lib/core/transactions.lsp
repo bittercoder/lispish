@@ -12,14 +12,14 @@ async functions wait on trefs."
     (%syntax-error nil "Missing body" "dosync-async: needs a body" "this dosync-async has nothing to run"
                    "Write what it should run, as in (await (dosync-async (swap! total inc)))."))
   `(do (%outside-transaction "dosync-async")
-       (%watch "dosync-async" (%dosync-until (fn [] "%helper" nil (dosync ~@body))))))
+     (%watch "dosync-async" (%dosync-until (fn [] "%helper" nil (dosync ~@body))))))
 
 (defn-async %dosync-until [body]
   (loop [outcome (%attempt-dosync body)]
     (let [changed (%waiting outcome)]
       (if changed
           (do (await changed)
-              (recur (%attempt-dosync body)))
+            (recur (%attempt-dosync body)))
           outcome))))
 
 (defmacro after-commit [& body]
