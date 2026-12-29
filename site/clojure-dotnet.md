@@ -82,7 +82,8 @@ too. A ref is called a [tref](transactions.md), and you change it with `swap!` a
 These behave differently:
 
 - Transactions are *serialisable*. A transaction runs again if a ref it only read has changed, so there's no `ensure`.
-- There's no `commute` or `io!`. Use [`after-commit`](transactions.md#inside-dosync) for work that must happen once.
+- [`commute!`](transaction-commute.md) returns `nil`, and a tref that the transaction reads is still checked.
+- There's no `io!`. Use [`after-commit`](transactions.md#inside-dosync) for work that must happen once.
 - Changing an atom inside `dosync` throws.
 - [`retry` and `or-else`](transaction-waiting.md) let a transaction wait for a ref to change. Clojure has neither.
 - `ref?` is for the ref that `monitor` returns. Use `tref?`.

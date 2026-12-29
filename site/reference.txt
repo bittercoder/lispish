@@ -58,9 +58,10 @@ guide: sequences.md lists.md lazy.md linq.md
 names: apply cons conj drop take filter map first rest empty? car cdr list list? pair pair-first pair-second pair? set-pair-first! set-pair-second! seq
 [Collections and state]
 area: collections transactions
-guide: collections.md atoms.md transactions.md transaction-waiting.md
+guide: collections.md atoms.md transactions.md transaction-waiting.md transaction-commute.md
 see: atoms.md atom swap! reset! deref agent send-off await-for add-watch set-validator!
-see: transactions.md tref tref? dosync commute! after-commit
+see: transactions.md tref tref? dosync after-commit
+see: transaction-commute.md commute!
 see: transaction-waiting.md retry or-else dosync-async
 names: tref tref? commute! retry agent agent? agent-error restart-agent send-off await-for set-error-handler! set-error-mode! error-mode add-watch remove-watch set-validator! get-validator assoc dissoc disj hash-map hash-map? immutable? keys vals set set? vector vector? atom atom? compare-and-set! deref reset! swap! ref?
 [Strings, output and formatting]

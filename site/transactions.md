@@ -156,7 +156,8 @@ changes are saved, use `after-commit`:
 
 A `send` to an agent or a [process](processes.md) already waits for the commit, so you can use it as usual.
 
-A transaction can also wait until the values are right, with [`retry`](transaction-waiting.md).
+A transaction can also wait until the values are right, with [`retry`](transaction-waiting.md). For a total that many
+transactions add to, [`commute!`](transaction-commute.md) stops them colliding.
 
 Lispish throws an error if you try any of these inside `dosync`, because it couldn't undo or repeat them safely:
 
