@@ -52,6 +52,8 @@ export function docCardOf(name, { signature, kind, doc, example, line }, highlig
             element('span', `lispish-kind-badge lispish-kind-badge-${kind}`, kind.replace(/-/g, ' ')),
             element('span', 'lispish-kind-badge-note', notes[kind] ?? '')),
         title,
+        // With no example to label, the line is said of the definition.
+        ...line && !example ? [element('div', 'lispish-doc-card-example-label', `Defined on line ${line}`)] : [],
         ...signature ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
         ...rest.map(paragraph => prose('lispish-doc-card-details', paragraph)),
         ...example ? [element('div', 'lispish-doc-card-example-label', line ? `Declared on line ${line}` : 'Example'), code('pre', 'lispish-doc-card-example', example)] : [],

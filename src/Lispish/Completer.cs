@@ -26,7 +26,7 @@ public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOn
 /// </summary>
 public sealed record NameHelp(string? Signature, string Kind, string? Doc, string? Example)
 {
-    /// <summary>The line of the text that binds a local name, counted from 1; null for any other name.</summary>
+    /// <summary>The line of the text that binds or defines the name, counted from 1; null if the text does neither.</summary>
     public int? Line { get; init; }
 }
 
@@ -340,18 +340,27 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         if (text is not null && cursor is { } at && LocalHelp(name, text, Math.Clamp(at, 0, text.Length)) is { } local) return local;
         if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined))
-            return new(defined.Detail, defined.Kind, DocInText(name, text), null);
+        {
+            var definition = DefinitionOf(name, text);
+            return new(defined.Detail, defined.Kind, definition is null ? null : DocOf(text, definition), null)
+            {
+                Line = definition is null ? null : LineOf(text, definition.Start)
+            };
+        }
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name));
     }
 
-    private string? DocInText(string name, string text)
+    private Node? DefinitionOf(string name, string text)
     {
         var seen = FormsInText.Of(text, Forms, Read(text));
-        var definition = Read(text).Top.LastOrDefault(form =>
+        return Read(text).Top.LastOrDefault(form =>
             Defining.In(text, form, seen).Any(d => text[d.Name.Start..d.Name.End] == name));
-        if (definition is null
-            || SourceReading.ReadSlice(new SourceText(null, text), definition.Start, definition.End) is not [List { Count: > 3 } form]
+    }
+
+    private static string? DocOf(string text, Node definition)
+    {
+        if (SourceReading.ReadSlice(new SourceText(null, text), definition.Start, definition.End) is not [List { Count: > 3 } form]
             || form.First is not Symbol head)
             return null;
 

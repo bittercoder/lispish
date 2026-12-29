@@ -556,6 +556,10 @@ public class CompleterTests
         Assert.Equal("Says.", new Completer(new Evaluator()).Help("f", definition + "\n(f ", definition.Length + 4)!.Doc);
 
     [Fact]
+    public void HelpForADefinitionInTheTextSaysItsLine() =>
+        Assert.Equal(2, new Completer(new Evaluator()).Help("f", "; one\n(defn f [x] x)\n(f ", 22)!.Line);
+
+    [Fact]
     public void AStringThatIsTheWholeBodyIsNotADocstring() =>
         Assert.Null(new Completer(new Evaluator()).Help("f", "(defn f [x] \"x\")\n(f ", 20)!.Doc);
 }

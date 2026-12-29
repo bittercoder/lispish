@@ -1,7 +1,8 @@
 // The signature panel: where the cursor is in the call around it and the calls around that one, with the doc card of one
 // of them beside it.
 import { docCardOf } from './doc-card.js';
-import { signatureParts } from './repl-logic.js';
+import { segments } from './highlight.js';
+import { splitSegments } from './repl-logic.js';
 
 function element(tag, attributes, ...children) {
     const made = document.createElement(tag);
@@ -25,9 +26,27 @@ export function createSignaturePanel(runtime, changed) {
     let carded; // what the card was last asked of, so that it does not flicker
     let asked = 0;
 
-    function marked(call) {
-        const [before, next, after] = signatureParts(call);
-        return [before, ...next ? [element('mark', { class: 'lispish-signature-current' }, next)] : [], after];
+    const colours = new Map(); // by label, so that a line that is drawn again is in colour at once
+
+    // The signature, coloured as code, with the part that is being written marked.
+    function marked({ label, parameters, active }) {
+        const line = element('span', {});
+        const [from, to] = parameters[active] ?? [label.length, label.length];
+        const paint = spans => {
+            const nodes = parts => parts.map(([part, name]) => name ? element('span', { class: `lispish-${name}` }, part) : part);
+            const [before, current, after] = splitSegments(segments(label, spans), from, to);
+            line.replaceChildren(...nodes(before),
+                ...current.length ? [element('mark', { class: 'lispish-signature-current' }, ...nodes(current))] : [],
+                ...nodes(after));
+        };
+        paint(colours.get(label) ?? []);
+        if (!colours.has(label)) runtime.highlight(label).then(
+            spans => {
+                colours.set(label, spans);
+                paint(spans);
+            },
+            () => { });
+        return line;
     }
 
     function choice(index, cls, ...children) {
@@ -42,9 +61,9 @@ export function createSignaturePanel(runtime, changed) {
     function draw() {
         const [call] = calls;
         panel.replaceChildren(
-            choice(0, 'lispish-signature-line', ...marked(call)),
+            choice(0, 'lispish-signature-line', marked(call)),
             ...call.hint ? [element('div', { class: 'lispish-signature-hint' }, call.hint)] : [],
-            ...calls.length > 1 ? [element('div', { class: 'lispish-context', 'aria-label': 'Inside' }, ...calls.slice(1).map((outer, i) => choice(i + 1, 'lispish-context-row', ...marked(outer))))] : []);
+            ...calls.length > 1 ? [element('div', { class: 'lispish-context', 'aria-label': 'Inside' }, ...calls.slice(1).map((outer, i) => choice(i + 1, 'lispish-context-row', marked(outer))))] : []);
         showCard();
         changed();
     }

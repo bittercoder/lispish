@@ -60,10 +60,19 @@ const marks = {
 /** A short mark for what a suggestion is: nothing if that is not known, and a dot for a kind that has no mark. */
 export const kindMark = kind => kind ? marks[kind] ?? '·' : '';
 
-/** A signature as three parts: what comes before the parameter that is next to be written, that parameter, and the rest. */
-export function signatureParts({ label, parameters, active }) {
-    const part = parameters[active];
-    return part ? [label.slice(0, part[0]), label.slice(part[0], part[1]), label.slice(part[1])] : [label, '', ''];
+/** Pairs of a part and its class, in three lists: what comes before an offset, up to another, and the rest. */
+export function splitSegments(parts, from, to) {
+    const split = [[], [], []];
+    let at = 0;
+    for (const [part, name] of parts) {
+        [[0, from], [from, to], [to, Infinity]].forEach(([start, end], i) => {
+            const piece = part.slice(Math.max(0, start - at), Math.max(0, end - at));
+            if (piece) split[i].push([piece, name]);
+        });
+        at += part.length;
+    }
+
+    return split;
 }
 
 /** What to replace to turn one text into another: the part in the middle that differs, or null if they are the same. */
