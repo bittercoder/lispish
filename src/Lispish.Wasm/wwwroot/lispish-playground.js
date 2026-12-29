@@ -203,6 +203,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         sample = next;
         watches = sample.watches;
         nodes.clear();
+        debug.forget();
         code.breakpoints.clear();
         code.set(drafts.get(sample.id) ?? sample.code);
         party.hidden = true;
@@ -253,7 +254,8 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
             resetButton, stopButton, helpButton),
         playground,
         replView,
-        help.element);
+        help.element,
+        debug.popup);
 
     function showLayout() {
         debug.controls.hidden = debug.panels.hidden = !debug.active;
@@ -303,7 +305,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     // On the document, as the focus falls to the body when a button that has it is disabled.
     container.ownerDocument.addEventListener('keydown', event => {
         const here = event.target === container.ownerDocument.body || container.contains(event.target);
-        if (!here || mode !== 'playground' || help.element.open || event.isComposing) return;
+        if (!here || mode !== 'playground' || help.element.open || debug.popup.open || event.isComposing) return;
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             code.editor.settled().then(runProgram); // after what was just typed has its brackets

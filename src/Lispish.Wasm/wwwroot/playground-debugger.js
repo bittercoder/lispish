@@ -1,6 +1,7 @@
 // The Playground's debugger: controls that move through a recorded run, and panels for what the step shown holds.
 import { button, create } from './lispish-editor.js';
-import { changedNames, hint, nextBreakpoint, nodeCounts, stepOver, story } from './playground-logic.js';
+import { createInspector } from './playground-inspect.js';
+import { hint, nextBreakpoint, nodeCounts, stepOver, story } from './playground-logic.js';
 
 const card = (title, aside, ...children) => create('section', { class: 'lispish-card' },
     create('h3', {}, title, ...aside ? [create('small', {}, ` · ${aside}`)] : []), ...children);
@@ -36,8 +37,7 @@ export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch
     const flowCard = card('Flow', 'click a node to break on it', flowList);
     const unfolded = create('p', { class: 'lispish-unfolded' });
     const unfoldCard = card('Unfolding', 'the calculation so far', unfolded);
-    const variables = create('dl', { class: 'lispish-values' });
-    const watched = create('dl', { class: 'lispish-values' });
+    const inspector = createInspector({ onAddWatch, onRemoveWatch });
     const watchInput = create('input', {
         type: 'text', class: 'lispish-watch', 'aria-label': 'Add a watch expression',
         placeholder: 'Watch something, such as (* n n), then Enter', spellcheck: 'false',
@@ -53,12 +53,9 @@ export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch
     const stack = create('ol', { class: 'lispish-stack' });
     const panels = create('div', { class: 'lispish-panels' },
         flowCard, unfoldCard,
-        card('Variables', '', variables),
-        card('Watch', '', watched, watchInput),
+        card('Variables', '', inspector.variables),
+        card('Watch', '', inspector.watched, watchInput),
         card('Who is waiting', 'call stack', stack));
-
-    const row = (name, value, ...rest) => create('div', { class: 'lispish-row' },
-        create('dt', {}, name), create('dd', {}, value), ...rest);
 
     function showFlow(step) {
         const entered = recording.steps.filter(s => s.kind === 'node').map(s => s.node);
@@ -100,21 +97,7 @@ export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch
         unfoldCard.hidden = !step.unfolded;
         unfolded.textContent = step.unfolded ?? '';
 
-        const changed = changedNames(recording.steps[at - 1]?.variables ?? [], step.variables);
-        variables.replaceChildren(...step.variables.map(variable => {
-            const line = row(variable.name, variable.value);
-            if (changed.has(variable.name)) line.classList.add('lispish-changed');
-            return line;
-        }));
-        if (!step.variables.length) variables.replaceChildren(create('p', { class: 'lispish-quiet' }, 'None yet.'));
-
-        watched.replaceChildren(...step.watches.map((watch, i) => {
-            const remove = create('button', { type: 'button', 'aria-label': `Stop watching ${watch.name}` }, '×');
-            remove.addEventListener('click', () => onRemoveWatch(i));
-            const line = row(watch.name, watch.value, remove);
-            if (watch.failed) line.classList.add('lispish-unknown');
-            return line;
-        }));
+        inspector.show(recording, at);
 
         stack.replaceChildren(...step.stack.map(call => create('li', {}, call)));
         const hidden = step.depth - step.stack.length;
@@ -134,6 +117,7 @@ export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch
     return {
         controls,
         panels,
+        popup: inspector.popup,
         get active() {
             return recording !== null;
         },
@@ -144,7 +128,10 @@ export function createDebugger({ lines, nodes, onStep, onAddWatch, onRemoveWatch
         },
         close() {
             recording = null;
+            inspector.close();
         },
+        // For another program, whose names are not these.
+        forget: inspector.forget,
         get at() {
             return at;
         },

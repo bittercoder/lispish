@@ -249,6 +249,98 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await watched.waitFor({ state: 'detached' });
     });
 
+    const variables = () => page.locator('.lispish-variables');
+    const watches = () => page.locator('.lispish-watched');
+    const row = (panel, key) => panel.locator('.lispish-row').filter({ has: page.locator('.lispish-key', { hasText: new RegExp(`^${key}$`) }) });
+
+    async function debugShop() {
+        await setProgram('(def basket [{:fruit "fig" :qty 3} {:fruit "kiwi" :qty 1}])\n(def shop {:name "corner" :basket basket})\n(println "done")');
+        await button('Debug step by step').click();
+        await shows(story(), 'Line 1 is next.');
+        const slider = page.getByLabel('Move through the run');
+        await slider.fill(await slider.getAttribute('max'));
+        await shows(story(), 'Finished.');
+    }
+
+    test('a variable opens into its keys and items, and stays open from step to step', async () => {
+        await debugShop();
+        const shop = row(variables(), 'shop');
+        assert.match(await shop.textContent(), /\{:basket \[/);
+        assert.match(await shop.textContent(), /2 keys/);
+        await shop.locator('.lispish-shown .lispish-string').first().waitFor(); // coloured as code
+
+        await shop.getByRole('button', { expanded: false }).click();
+        await shows(row(variables(), ':name'), '"corner"');
+        assert.equal(await shop.locator('.lispish-shown').count(), 0);
+        await row(variables(), ':basket').getByRole('button', { expanded: false }).click();
+        await shows(row(variables(), '0'), '{:fruit "fig" :qty 3}');
+
+        await button('◀ Step back').click();
+        await shows(row(variables(), ':name'), '"corner"');
+        assert.deepEqual(errors, []);
+    });
+
+    test('a part of a value can be watched, from a button that shows when the row is pointed at', async () => {
+        await debugShop();
+        await row(variables(), 'shop').getByRole('button', { expanded: false }).click();
+        const name = row(variables(), ':name');
+        const watch = name.getByRole('button', { name: 'Watch (get shop :name)' });
+        assert.equal(await watch.evaluate(element => getComputedStyle(element).opacity), '0');
+
+        await name.hover();
+        await watch.hover();
+        await watch.getByText('Watch this variable').waitFor();
+        const [icon, tip] = [await watch.boundingBox(), await watch.locator('.lispish-tip').boundingBox()];
+        assert.ok(tip.x >= icon.x + icon.width, 'the tooltip is to the right of its button');
+        await watch.click();
+
+        await shows(row(watches(), '\\(get shop :name\\)'), '"corner"');
+        await button('Stop watching (get shop :name)').click();
+        await row(watches(), '\\(get shop :name\\)').waitFor({ state: 'detached' });
+        assert.deepEqual(errors, []);
+    });
+
+    test('a value opens in a popup, as a table or laid out as code', async () => {
+        await debugShop();
+        const basket = row(variables(), 'basket');
+        await basket.hover();
+        await basket.getByRole('button', { name: 'Open basket in inspector' }).click();
+        const dialog = page.getByRole('dialog');
+        const firstCells = () => dialog.locator('tbody tr td:nth-child(2)').allTextContents();
+
+        assert.deepEqual(await dialog.locator('thead th').allTextContents(), ['#', ':fruit', ':qty']);
+        await dialog.getByRole('button', { name: ':qty' }).click();
+        assert.deepEqual(await firstCells(), ['"kiwi"', '"fig"']);
+
+        await dialog.getByRole('button', { name: 'Pretty print' }).click();
+        await shows(dialog.locator('pre'), '{:fruit "kiwi" :qty 1}');
+        await dialog.locator('pre .lispish-string').first().waitFor();
+
+        await page.keyboard.press('F10'); // the run does not move under the popup
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        await shows(story(), 'Finished.');
+        assert.deepEqual(errors, []);
+    });
+
+    test('the popup goes into what is in a value, and back out', async () => {
+        await debugShop();
+        const shop = row(variables(), 'shop');
+        await shop.hover();
+        await shop.getByRole('button', { name: 'Open shop in inspector' }).click();
+        const dialog = page.getByRole('dialog');
+
+        await dialog.locator('tbody').getByRole('button', { name: /^\[\{:fruit/ }).click();
+        await shows(dialog.locator('.lispish-inspector-path'), '(get shop :basket)');
+        assert.equal(await dialog.locator('tbody tr').count(), 2);
+
+        await dialog.getByRole('navigation').getByRole('button', { name: 'shop' }).click();
+        await shows(dialog.locator('thead'), 'key');
+        await dialog.getByRole('button', { name: 'Close' }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert.deepEqual(errors, []);
+    });
+
     test('shows the items of a flow as they enter its nodes, and breaks on a node', async () => {
         await chooses('Build a pipeline');
         await button('Debug step by step').click();
@@ -264,7 +356,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
     });
 
     test('breaks inside the body of a loop, and shows its variable', async () => {
-        const loopVariable = page.locator('.lispish-row').filter({ has: page.locator('dt', { hasText: /^f$/ }) });
+        const loopVariable = page.locator('.lispish-row').filter({ has: page.locator('.lispish-key', { hasText: /^f$/ }) });
         await button('Breakpoint on line 7').click();
         await button('Debug step by step').click();
 
