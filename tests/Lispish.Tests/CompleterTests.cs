@@ -38,16 +38,15 @@ public class CompleterTests
 
     // What each suggestion is said to be, by name.
     [Fact]
-    public void TheHelpersWhoseNamesStartWithPercent_AreOfferedOnlyOnceThePercentIsTyped()
+    public void TheHelpersWhoseNamesStartWithPercent_ComeAfterEverythingElse()
     {
         using var evaluator = new Evaluator();
-        var completer = new Completer(evaluator);
-        var everything = completer.Complete("(", 1, all: true).Items;
-        Assert.Contains("map", everything);
-        Assert.DoesNotContain(everything, name => name.StartsWith('%'));
-        var helpers = completer.Complete("(%", 2).Items;
-        Assert.NotEmpty(helpers);
-        Assert.All(helpers, name => Assert.StartsWith("%", name));
+        var everything = new Completer(evaluator).Complete("(", 1, all: true).Items;
+        var first = everything.TakeWhile(name => !name.StartsWith('%')).Count();
+        Assert.Contains("map", everything.Take(first));
+        Assert.NotEmpty(everything.Skip(first));
+        Assert.All(everything.Skip(first), name => Assert.StartsWith("%", name));
+        Assert.NotEmpty(Complete("(%").Items);
     }
 
     private static Dictionary<string, string?> Details(string source, string setup = "")

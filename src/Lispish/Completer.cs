@@ -136,8 +136,7 @@ public sealed partial class Completer(Evaluator evaluator)
         // Where a clause of the form around could be started, its word is offered.
         foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form", null);
         var removed = evaluator.RemovedAt(text, start);
-        // A helper, whose name starts with %, is offered only to someone who has typed the %.
-        var global = evaluator.GlobalNames().Where(n => !removed(n) && (token.StartsWith('%') || !n.StartsWith('%')));
+        var global = evaluator.GlobalNames().Where(n => !removed(n));
         var names = text[..start].Trim() == "(" ? global.Concat(ReplCommands) : global;
         names = names.Concat(written.Keys).Concat(DotNet.Children(""));
         return Matching(start, token, names, name => written.TryGetValue(name, out var line) ? line.Detail : Describe(name),
@@ -145,7 +144,8 @@ public sealed partial class Completer(Evaluator evaluator)
                 : ReplCommands.Contains(name) && evaluator.Describe(name) is null ? "command"
                 : evaluator.Describe(name) is var (kind, _) ? kind
                 : "namespace",
-            name => written.TryGetValue(name, out var line) ? line.Kind == "local" ? 0 : 1 : 2);
+            // Locals, then what the text defines, then the rest, with helpers, whose names start with %, last of all.
+            name => written.TryGetValue(name, out var line) ? line.Kind == "local" ? 0 : 1 : name.StartsWith('%') ? 3 : 2);
     }
 
     // Keywords of macros, which are written in the macro's own code and so are not in its signature.

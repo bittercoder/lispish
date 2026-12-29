@@ -1,5 +1,5 @@
 ---
 bump: patch
-type: fixed
+type: changed
 ---
-Completion no longer lists the internal helpers whose names start with `%`, unless you type the `%`.
+Completion lists the internal helpers whose names start with `%` after everything else.
