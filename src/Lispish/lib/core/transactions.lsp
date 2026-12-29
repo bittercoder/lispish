@@ -32,11 +32,12 @@ async functions wait on trefs."
     (%syntax-error nil "Missing body" "dosync-async: needs a body" "this dosync-async has nothing to run"
                    "Write what it should run, as in (await (dosync-async (swap! total inc)))."))
   `(do (%outside-transaction "dosync-async")
-     (%watch "dosync-async" (%dosync-until (fn [] "%helper" nil (dosync ~@body))))))
+     (%watch "dosync-async"
+             (%dosync-until (fn [] "%helper" nil (dosync ~@body)) ~(%dosync-snapshot? "dosync-async" body)))))
 
-(defn-async %dosync-until [body]
+(defn-async %dosync-until [body snapshot]
   (loop [deadlines nil]
-    (let [[changed result later] (%attempt-dosync body deadlines)]
+    (let [[changed result later] (%attempt-dosync body deadlines snapshot)]
       (if changed
           (do (await changed) (recur later))
           result))))

@@ -132,3 +132,6 @@ To give up for another reason, have the transaction read a tref that says so:
 
 A `dosync-async` task keeps waiting after you stop awaiting it, and it can still commit. Ending a
 [process](process-failure.md) ends its wait.
+
+A runnable program that uses `retry`, `or-else` and `commute!` together is
+[`examples/coffee-shop/shop.lsp`](https://github.com/bittercoder/lispish/blob/main/examples/coffee-shop/shop.lsp).

@@ -1,0 +1,7 @@
+error: Missing isolation level
+  ┌─ stm-isolation-missing.lsp:2:9
+  │
+2 │ (dosync :isolation)
+  │         ^^^^^^^^^^ nothing follows this
+
+Give :snapshot or :serializable and then the body, as in (dosync :isolation :snapshot (swap! total inc)).

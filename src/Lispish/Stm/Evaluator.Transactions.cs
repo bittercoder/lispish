@@ -10,6 +10,7 @@ public sealed partial class Evaluator
     private void DefineTransactions()
     {
         DefineTransactionChecks();
+        DefineIsolation();
         DefineBuiltin("tref", (args, at) =>
         {
             if (args.Count == 0) throw EvalException.Misused("tref takes a value, then options");
@@ -21,6 +22,14 @@ public sealed partial class Evaluator
             signature: "value &key validator meta", doc: "Makes a tref, a value that dosync changes, so that several can be changed together or not at all. The value should be immutable. A validator is asked before each commit.");
         DefineBuiltin("tref?", args => Boolean(One("tref?", args) is TRefCell),
             signature: "x", doc: "True if x is a tref.");
+        DefineBuiltin("tref-conflicts", args => One("tref-conflicts", args) is TRefCell cell
+                ? Numbers.Int(cell.Conflicts)
+                : throw EvalException.Blaming($"tref-conflicts: expected a tref, got {args[0].ToSyntax()}",
+                    new Blame(0, "tref-conflicts", "a tref", args[0])
+                    {
+                        Hint = "Pass the tref itself, without @, as in (tref-conflicts total)."
+                    }),
+            signature: "tref", doc: "How many times a transaction has had to run again, or work a commute! out again, because another commit changed this tref. Compare two readings to find the trefs that transactions contend for.");
         DefineBuiltin("retry", (args, at) =>
         {
             if (args.Count != 0) throw EvalException.Misused("retry takes no arguments");
@@ -41,7 +50,8 @@ public sealed partial class Evaluator
         {
             var body = args[0];
             var deadlines = (args[1] as DotNetObject)?.Value as Dictionary<Transaction.TimeLimit, long>;
-            var (result, retried) = Attempt(() => Invoke(body, [], at), at, deadlines);
+            var snapshot = args[2] is BooleanValue { Value: true };
+            var (result, retried) = Attempt(() => Invoke(body, [], at), snapshot, at, deadlines);
             // [nil result nil], or [the-wait nil deadlines] for a retry.
             SExprBase wait = retried is null ? NilValue.Instance : new DotNetObject(Bound(default, retried.Changed));
             SExprBase later = retried?.Deadlines is { } kept ? new DotNetObject(kept) : NilValue.Instance;
@@ -82,14 +92,14 @@ public sealed partial class Evaluator
     }
 
     // Runs the body of a dosync, or joins the transaction that is already running.
-    internal SExprBase Transact(Func<SExprBase> body, SourcePosition at)
+    internal SExprBase Transact(Func<SExprBase> body, bool snapshot, SourcePosition at)
     {
         if (Transaction.Current is not null) return body();
 
         Dictionary<Transaction.TimeLimit, long>? deadlines = null;
         while (true)
         {
-            var (result, retried) = Attempt(body, at, deadlines);
+            var (result, retried) = Attempt(body, snapshot, at, deadlines);
             if (retried is null) return result;
             deadlines = retried.Deadlines;
             BlockUntil(retried, at);
@@ -99,27 +109,37 @@ public sealed partial class Evaluator
     // Commits the body's transaction and does what was waiting for that. If it called retry, there is no result, and the
     // transaction says when it is worth running again.
     private (SExprBase Result, Transaction? Retried) Attempt(
-        Func<SExprBase> body, SourcePosition at, Dictionary<Transaction.TimeLimit, long>? deadlines)
+        Func<SExprBase> body, bool snapshot, SourcePosition at, Dictionary<Transaction.TimeLimit, long>? deadlines)
     {
-        var outcome = Transaction.Run(body,
-            (cell, value) => Validate("dosync", cell.Watching, value, at),
-            TransactionAttempts,
-            () => Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing the trefs it uses", at,
-                "The transaction could not commit", "every attempt at this was overtaken",
-                "Make the body shorter, or look for code in it that waits for another transaction on the same trefs."),
-            retriedAt => Wrong("retry: nothing was read, so no change could wake it", retriedAt,
-                "A retry that would wait forever", "no tref was read before this",
-                "Read a tref with @ first, and call retry when its value will not do."),
-            deadlines);
+        var outcome = Transaction.Run(body, snapshot, this, at, TransactionAttempts, deadlines);
         if (outcome.Retried) return (NilValue.Instance, outcome.Transaction);
 
-        RunAll([
-            .. outcome.Transaction.Sends,
-            .. outcome.Changes.Select(change => (Action)(() => Notify(change.Cell, change.Cell.Watching, change.Old, change.New, at))),
-            .. outcome.Transaction.AfterCommit
-        ]);
+        var committed = outcome.Transaction;
+        if (committed.Sends.Count != 0 || committed.AfterCommit.Count != 0 || outcome.Changes is not null)
+            FinishCommit(committed, outcome.Changes, at);
+        committed.Recycle();
         return (outcome.Result, null);
     }
+
+    // Apart from Attempt, so that a commit with nothing left to do doesn't pay for the closure.
+    private void FinishCommit(Transaction committed, List<Committed>? changes, SourcePosition at) => RunAll([
+        .. committed.Sends,
+        .. (changes ?? []).Select(change => (Action)(() => Notify(change.Cell, change.Cell.Watching, change.Old, change.New, at))),
+        .. committed.AfterCommit
+    ]);
+
+    internal void ValidateCommit(TRefCell cell, SExprBase value, SourcePosition at) =>
+        Validate("dosync", cell.Watching, value, at);
+
+    internal EvalException GivingUp(SourcePosition at) =>
+        Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing the trefs it uses", at,
+            "The transaction could not commit", "every attempt at this was overtaken",
+            "Make the body shorter, or look for code in it that waits for another transaction on the same trefs.");
+
+    internal EvalException NothingToWaitFor(SourcePosition at) =>
+        Wrong("retry: nothing was read, so no change could wake it", at,
+            "A retry that would wait forever", "no tref was read before this",
+            "Read a tref with @ first, and call retry when its value will not do.");
 
     // The milliseconds of an after branch, or null for no limit, as in receive.
     private static long? TimeLimit(SExprBase wait, SourcePosition at) => wait switch

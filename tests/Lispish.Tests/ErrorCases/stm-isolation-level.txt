@@ -1,0 +1,9 @@
+error: Unknown isolation level
+  ┌─ stm-isolation-level.lsp:2:20
+  │
+2 │ (dosync :isolation :snapshots
+  │                    ^^^^^^^^^^ this is not an isolation level
+
+Did you mean :snapshot?
+
+    (dosync :isolation :snapshot

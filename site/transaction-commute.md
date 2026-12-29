@@ -74,3 +74,21 @@ it needs as arguments:
 
 A [validator](transactions.md#validators-and-watches) is asked about the value that's committed, and watches are told
 of it.
+
+## Finding the trefs that collide
+
+`(tref-conflicts ref)` returns how many times work had to be done again because another commit changed the tref. It
+counts a transaction that runs again, and a `commute!` function that's called again. A [`retry`](transaction-waiting.md)
+isn't counted. New in {{next}}.
+
+```lisp
+(def total (tref 0))
+
+(dosync (swap! total inc))
+(tref-conflicts total)
+;=> 0
+```
+
+Read it before and after your program does some work. A tref whose count grows quickly is one that many transactions
+change. If the order of those changes doesn't matter, use `commute!`. Otherwise, try splitting the value into several
+trefs.

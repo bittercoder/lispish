@@ -696,4 +696,103 @@ public class TransactionTests
         Assert.Contains("gave up", error.Message);
         Assert.Equal("10000", evaluator.EvalAll("(get calls :n)").ToSyntax());
     }
+
+    // Commits to a tref from another thread, the first time that (overtake) is called.
+    private const string Overtaken =
+        """
+        (def a (tref 0))
+        (def b (tref 0))
+        (def go (new System.Threading.SemaphoreSlim 0))
+        (def gone (new System.Threading.SemaphoreSlim 0))
+        (def other (new System.Threading.Thread (fn []
+          (.Wait go) (dosync (swap! a inc)) (.Release gone))))
+        (set! (.IsBackground other) true)
+        (.Start other)
+        (def overtaken (mutable-dict))
+        (defn overtake []
+          (when (not (.ContainsKey overtaken :done))
+            (put! overtaken :done true)
+            (.Release go)
+            (.Wait gone)))
+
+        """;
+
+    [Theory]
+    [InlineData("(dosync (swap! b inc))", "(0 0)")]
+    [InlineData("(dosync @a (overtake) (swap! b inc))", "(1 0)")]
+    [InlineData("(dosync (swap! b inc) (overtake) @a)", "(1 0)")]
+    [InlineData("(dosync @a (overtake) (swap! a inc))", "(1 0)")]
+    [InlineData("(dosync (reset! a 5) (overtake))", "(1 0)")]
+    [InlineData("(dosync (commute! a (fn [n] (overtake) (inc n))))", "(1 0)")]
+    public void ConflictsAreCountedAgainstTheTrefThatChanged(string body, string expected) =>
+        Assert.Equal(expected, Eval(Overtaken + body + " (list (tref-conflicts a) (tref-conflicts b))"));
+
+    // A thread's transaction is used again by its next one, which must find nothing of the last in it.
+    [Theory]
+    [InlineData("(dosync (swap! a inc) (send log conj 1) (after-commit (swap! n inc))) (dosync (swap! b inc)) (await log) (list @a @b @log @n)", "(1 1 [1] 1)")]
+    [InlineData("(try (dosync (reset! a 9) (send log conj 1) (throw (new System.Exception \"no\"))) (catch System.Exception e nil)) (dosync (swap! b inc)) (await log) (list @a @b @log)", "(0 1 [])")]
+    [InlineData("(try (dosync (commute! a inc) (throw (new System.Exception \"no\"))) (catch System.Exception e nil)) (dosync (swap! b inc)) (list @a @b)", "(0 1)")]
+    [InlineData("(dosync (swap! a inc) (after-commit (dosync (swap! b inc)) (swap! n inc)) (after-commit (swap! n inc))) (list @a @b @n)", "(1 1 2)")]
+    [InlineData("(add-watch a :w (fn [k r old new] (dosync (swap! b inc)))) (dosync (swap! a inc) (after-commit (swap! n inc))) (list @a @b @n)", "(1 1 1)")]
+    public void ATransactionStartsWithNothingOfTheLast(string body, string expected) =>
+        Assert.Equal(expected, Eval("(def a (tref 0)) (def b (tref 0)) (def n (atom 0)) (def log (agent [])) " + body));
+
+    // (ran) counts the runs of a body, which an atom can't as it can't be changed inside dosync.
+    private const string Runs = "(def runs (mutable-dict (:n 0))) (defn ran [] (put! runs :n (inc (get runs :n))) (get runs :n)) ";
+
+    // Each result ends with how many times the body ran.
+    [Theory]
+    [InlineData("(def r (dosync :isolation :snapshot (ran) (list @b (do (overtake) @a)))) (list r @a (get runs :n))", "((0 0) 1 1)")]
+    [InlineData("(def r (dosync (ran) (list @b (do (overtake) @a)))) (list r @a (get runs :n))", "((0 1) 1 2)")]
+    [InlineData("(dosync :isolation :snapshot (ran) @a (overtake) (swap! b inc)) (list @a @b (get runs :n))", "(1 1 1)")]
+    [InlineData("(dosync :isolation :serializable (ran) @a (overtake) (swap! b inc)) (list @a @b (get runs :n))", "(1 1 2)")]
+    [InlineData("(dosync :isolation :snapshot (ran) @a (overtake) (swap! a inc)) (list @a (get runs :n))", "(2 2)")]
+    [InlineData("(dosync :isolation :snapshot (ran) (overtake) (reset! a 7)) (list @a (get runs :n))", "(7 2)")]
+    [InlineData("(await (dosync-async :isolation :snapshot (ran) @a (overtake) (swap! b inc))) (list @a @b (get runs :n))", "(1 1 1)")]
+    [InlineData("(defn bump [] (dosync (swap! b inc))) (dosync :isolation :snapshot (ran) @a (overtake) (bump)) (list @a @b (get runs :n))", "(1 1 1)")]
+    [InlineData("(dosync (ran) (dosync :isolation :snapshot @a (overtake) (swap! b inc))) (list @a @b (get runs :n))", "(1 1 2)")]
+    public void SnapshotIsolationReadsAsOfItsStartAndChecksOnlyWhatItWrites(string source, string expected) =>
+        Assert.Equal(expected, Eval(Overtaken + Runs + source));
+
+    // More commits than a tref keeps the values of.
+    [Fact]
+    public void ASnapshotThatIsTooFarBehindRunsAgain() =>
+        Assert.Equal("(200 2)", Eval(
+            """
+            (def a (tref 0))
+            (def runs (mutable-dict (:n 0)))
+            (defn ran [] (put! runs :n (inc (get runs :n))) (get runs :n))
+            (def go (new System.Threading.SemaphoreSlim 0))
+            (def gone (new System.Threading.SemaphoreSlim 0))
+            (def other (new System.Threading.Thread (fn []
+              (.Wait go) (dotimes [i 200] (dosync (swap! a inc))) (.Release gone))))
+            (set! (.IsBackground other) true)
+            (.Start other)
+            (def seen (dosync :isolation :snapshot
+              (when (= (ran) 1) (.Release go) (.Wait gone))
+              @a))
+            (list seen (get runs :n))
+            """));
+
+    // Writers move money about while snapshots add it up, which must always come to what there is.
+    [Fact]
+    public void ASnapshotNeverSeesHalfOfACommit() =>
+        Assert.Equal("(true 400)", Eval(
+            """
+            (def accounts (apply list (map (fn [i] (tref 100)) (range 4))))
+            (def right (atom true))
+            (defn mover [from to]
+              (new System.Threading.Thread (fn []
+                (dotimes [i 3000] (dosync (swap! from - 1) (swap! to + 1))))))
+            (defn total [] (reduce (fn [sum account] (+ sum @account)) 0 accounts))
+            (def movers (list (mover (first accounts) (second accounts))
+                              (mover (second accounts) (first accounts))
+                              (mover (nth accounts 2) (nth accounts 3))))
+            (doseq [t movers] (.Start t))
+            (dotimes [i 3000]
+              (when (not (= (dosync :isolation :snapshot (total)) 400))
+                (reset! right false)))
+            (doseq [t movers] (.Join t))
+            (list @right (dosync (total)))
+            """));
 }

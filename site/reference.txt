@@ -58,12 +58,12 @@ guide: sequences.md lists.md lazy.md linq.md
 names: apply cons conj drop take filter map first rest empty? car cdr list list? pair pair-first pair-second pair? set-pair-first! set-pair-second! seq
 [Collections and state]
 area: collections transactions
-guide: collections.md atoms.md transactions.md transaction-waiting.md transaction-commute.md
+guide: collections.md atoms.md transactions.md transaction-waiting.md transaction-commute.md transaction-snapshot.md
 see: atoms.md atom swap! reset! deref agent send-off await-for add-watch set-validator!
 see: transactions.md tref tref? dosync after-commit
-see: transaction-commute.md commute!
+see: transaction-commute.md commute! tref-conflicts
 see: transaction-waiting.md retry or-else dosync-async
-names: tref tref? commute! retry agent agent? agent-error restart-agent send-off await-for set-error-handler! set-error-mode! error-mode add-watch remove-watch set-validator! get-validator assoc dissoc disj hash-map hash-map? immutable? keys vals set set? vector vector? atom atom? compare-and-set! deref reset! swap! ref?
+names: tref tref? commute! tref-conflicts retry agent agent? agent-error restart-agent send-off await-for set-error-handler! set-error-mode! error-mode add-watch remove-watch set-validator! get-validator assoc dissoc disj hash-map hash-map? immutable? keys vals set set? vector vector? atom atom? compare-and-set! deref reset! swap! ref?
 [Strings, output and formatting]
 area: strings output display format-clojure format-dotnet format-cl fstr
 guide: strings.md characters.md interpolation.md format.md fstr.md formatter.md parinfer.md displayables.md displayable-protocol.md media-types.md show-forms.md images.md displayables-browser.md displayables-terminal.md displayables-tutorial.md

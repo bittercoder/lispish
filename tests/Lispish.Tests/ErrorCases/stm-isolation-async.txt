@@ -1,0 +1,7 @@
+error: Unknown isolation level
+  ┌─ stm-isolation-async.lsp:2:33
+  │
+2 │ (await (dosync-async :isolation :none
+  │                                 ^^^^^ this is not an isolation level
+
+Use :snapshot or :serializable, as in (dosync-async :isolation :snapshot (swap! total inc)).
