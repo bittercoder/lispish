@@ -25,7 +25,9 @@ export const outputLine = (kind, text, shape, apply) => {
             cls ? create('span', { class: `lispish-${cls}` }, ...ruled(part)) : create('span', {}, ...ruled(part))) : [text],
         '\n',
         ...fixes.map(fix => {
-            const button = create('button', { type: 'button', class: 'lispish-fix', title: fix.title },
+            const hint = 'Click to put the suggested fix in the editor';
+            const title = fixes.length === 1 ? `${fix.title}\n${hint}` : hint;
+            const button = create('button', { type: 'button', class: 'lispish-fix', title },
                 fixes.length === 1 ? 'Apply fix' : `Apply: ${fix.title}`);
             button.addEventListener('click', () => apply(fix.source));
             return button;
