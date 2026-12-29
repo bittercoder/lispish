@@ -26,9 +26,13 @@ public sealed partial class Evaluator
             if (args.Count != 0) throw EvalException.Misused("retry takes no arguments");
             var transaction = RequireTransaction("retry: there is no transaction to run again", at,
                 "Call retry inside dosync, after reading the tref that it should wait for.");
-            if (transaction.Validating)
+            if (transaction.Running == Transaction.Phase.Validator)
                 throw Wrong("retry: a validator cannot wait", at, "A validator that retries",
                     "a validator only says yes or no", "Check the value in the dosync, and call retry there.");
+            if (transaction.Running == Transaction.Phase.Commute)
+                throw Wrong("retry: a commute! function cannot wait", at, "A commute that retries",
+                    "this function only makes a new value",
+                    "Read the tref with @ in the dosync, call retry there, and change it with swap!.");
             transaction.Retry(at);
             return NilValue.Instance;
         },
@@ -79,12 +83,7 @@ public sealed partial class Evaluator
     private (SExprBase Result, Transaction? Retried) Attempt(Func<SExprBase> body, SourcePosition at)
     {
         var outcome = Transaction.Run(body,
-            attempt =>
-            {
-                attempt.Validating = true;
-                foreach (var (cell, value) in attempt.Writes)
-                    Validate("dosync", cell.Watching, value, at);
-            },
+            (cell, value) => Validate("dosync", cell.Watching, value, at),
             TransactionAttempts,
             () => Wrong($"dosync: gave up after {TransactionAttempts} attempts, as other code kept changing what it read", at,
                 "The transaction could not commit", "every attempt at this was overtaken",
@@ -144,6 +143,10 @@ public sealed partial class Evaluator
     internal static EvalException ValidatorWrote() => Wrong("dosync: a validator cannot change a tref", default,
         "A validator that writes", "what a validator writes would not be validated",
         "Have the validator only return true or false, and make the change in the dosync.");
+
+    internal static EvalException CommuteUsedTref() => Wrong("commute!: its function cannot read or change a tref", default,
+        "A tref used in a commute", "this function may only use what it is given",
+        "Pass what else it needs as an argument, as in (commute! log conj @user), and change other trefs in the dosync.");
 
     private void ChangeInTransaction(string name, TRefCell cell, SExprBase value, SourcePosition at)
     {

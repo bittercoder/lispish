@@ -530,4 +530,62 @@ public class TransactionTests
     [InlineData("(await (dosync-async (retry)))")]
     [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (await (dosync-async (swap! a inc)))")]
     public void AWaitThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
+
+    [Theory]
+    [InlineData("(def a (tref 1)) (dosync (commute! a + 2 3)) @a", "6")]
+    [InlineData("(def a (tref 1)) (dosync (commute! a inc))", "nil")]
+    [InlineData("(def a (tref 1)) (list (dosync (commute! a inc) (commute! a * 10) @a) @a)", "(20 20)")]
+    [InlineData("(def a (tref 1)) (dosync (swap! a inc) (commute! a * 10)) @a", "20")]
+    [InlineData("(def a (tref 1)) (dosync (commute! a inc) (reset! a 7)) @a", "7")]
+    [InlineData("(def a (tref 1)) (dosync (commute! a inc) (swap! a * 10)) @a", "20")]
+    [InlineData("(def a (tref 0)) (def b (tref 0)) (dosync (or-else (do (commute! a inc) (commute! b inc) (retry)) (commute! b + 5))) (list @a @b)", "(0 5)")]
+    [InlineData("(def a (tref 0)) (dosync (commute! a inc) (or-else (do (commute! a inc) @a (retry)) :other)) @a", "1")]
+    [InlineData("(def a (tref 0)) (def seen (atom nil)) (add-watch a :w (fn [k r old new] (reset! seen (list old new)))) (dosync (commute! a inc) (commute! a inc)) @seen", "(0 2)")]
+    [InlineData("(def a (tref 1 :validator (fn [n] (< n 2)))) (try (dosync (commute! a inc)) (catch System.Exception e nil)) @a", "1")]
+    public void CommuteChangesATrefWhenTheTransactionCommits(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    // Another thread commits to the tref while the body runs, which only commute! lets pass.
+    [Theory]
+    [InlineData("(commute! total inc)", "(2 1)")]
+    [InlineData("(commute! total inc) @total", "(2 2)")]
+    [InlineData("@total (commute! total inc)", "(2 2)")]
+    [InlineData("(swap! total inc)", "(2 2)")]
+    public void ACommuteDoesNotRunTheBodyAgainUnlessTheBodyReadTheTref(string body, string expected)
+    {
+        Assert.Equal(expected, Eval(
+            $$"""
+            (def total (tref 0))
+            (def runs (atom 0))
+            (def gate (new System.Threading.Barrier 2))
+            (def other (new System.Threading.Thread (fn []
+                (.SignalAndWait gate) (dosync (swap! total inc)) (.SignalAndWait gate))))
+            (.Start other)
+            (def counted (mutable-dict (:n 0)))
+            (dosync
+              {{body}}
+              (put! counted :n (inc (get counted :n)))
+              (when (= (get counted :n) 1) (.SignalAndWait gate) (.SignalAndWait gate)))
+            (.Join other)
+            (list @total (get counted :n))
+            """));
+    }
+
+    [Fact]
+    public void ConcurrentCommutesLoseNothingAndKeepToTheValidator()
+    {
+        Assert.Equal("(1000 1000)", Eval(
+            """
+            (def total (tref 0 :validator (fn [n] (<= n 1000))))
+            (def refused (atom 0))
+            (def threads (vec (map (fn [i] (new System.Threading.Thread (fn []
+                (dotimes [j 500]
+                  (try (dosync (commute! total inc))
+                    (catch System.Exception e (swap! refused inc)))))))
+              (range 4))))
+            (doseq [t threads] (.Start t))
+            (doseq [t threads] (.Join t))
+            (list @total @refused)
+            """));
+    }
 }

@@ -119,13 +119,7 @@ public sealed partial class Evaluator
                     "swap! needs a function to apply", "Give the function that makes the new value, as in (swap! total inc).");
             var tref = args[0] as TRefCell;
             var cell = tref is null ? Cell("swap!", args[0], 0) : null;
-            if (!IsCallable(args[1]))
-                throw EvalException.Blaming($"swap!: expected a function, got {args[1].ToSyntax()}",
-                    new Blame(1, "swap!", "Function", args[1])
-                    {
-                        Hint = "swap! calls the function with the value it holds. "
-                               + $"To set the atom to {Blame.Shown(args[1])}, use reset!."
-                    });
+            RequireCallable("swap!", args[1]);
             if (tref is not null)
             {
                 var seen = CurrentTransaction("swap!", at).Read(tref);
@@ -148,6 +142,30 @@ public sealed partial class Evaluator
                 return value;
             }
         }) { Signature = "atom-or-tref f & args", Doc = "Puts (f value args...) in the atom or tref, and gives that. If another process changed an atom while f ran, f is run again on what it holds now, so f should have no effect of its own. A tref can only be changed in dosync." });
+
+        DefineBuiltin("commute!", (args, at) =>
+        {
+            if (args.Count < 2)
+                throw Wrong("commute! takes a tref, a function, and any arguments to it", at, "Wrong number of arguments",
+                    "commute! needs a function to apply", "Give the function that makes the new value, as in (commute! total inc).");
+            if (args[0] is not TRefCell tref)
+                throw EvalException.Blaming($"commute!: expected a tref, got {args[0].ToSyntax()}",
+                    new Blame(0, "commute!", "a tref", args[0])
+                    {
+                        Hint = args[0] is AtomCell ? "Change an atom with swap!, outside dosync." : null
+                    });
+            RequireCallable("commute!", args[1]);
+            var function = args[1];
+            var rest = args.Skip(2).ToArray();
+            CurrentTransaction("commute!", at).Commute(tref, value =>
+            {
+                var changed = Invoke(function, [value, .. rest], at);
+                RequireTransactional("commute!", changed, at);
+                return changed;
+            });
+            return NilValue.Instance;
+        },
+            signature: "tref f & args", doc: "Changes the tref to (f value args...) when the transaction commits, using the value it holds then, so that transactions that commute the same tref don't make each other run again. Gives nil. The order they commit in should not matter, as with adding or conj to a set.");
 
         DefineBuiltin("add-watch", args =>
         {
@@ -174,6 +192,17 @@ public sealed partial class Evaluator
             signature: "ref f", doc: "Asks f before each change from now on, and refuses the change unless it gives true. nil takes it away.");
         DefineBuiltin("get-validator", args => WatchingOf("get-validator", One("get-validator", args)).Validator ?? NilValue.Instance,
             signature: "ref", doc: "The validator of an atom, agent or tref, or nil.");
+    }
+
+    private static void RequireCallable(string name, SExprBase function)
+    {
+        if (IsCallable(function)) return;
+        var setter = name == "swap!" ? "To set the atom to" : "To set the tref to";
+        throw EvalException.Blaming($"{name}: expected a function, got {function.ToSyntax()}",
+            new Blame(1, name, "Function", function)
+            {
+                Hint = $"{name} calls the function with the value it holds. {setter} {Blame.Shown(function)}, use reset!."
+            });
     }
 
     private static SExprBase Deref(SExprBase value) => value switch

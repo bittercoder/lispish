@@ -19,6 +19,7 @@ internal sealed class Transaction
     private readonly long _began = Interlocked.Read(ref _commits);
     private readonly HashSet<TRefCell> _reads = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<TRefCell, SExprBase> _writes = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<TRefCell, List<Func<SExprBase, SExprBase>>>? _commutes;
     private bool _conflicted;
     private SourcePosition? _retry;
     private List<Action>? _undo;
@@ -30,15 +31,18 @@ internal sealed class Transaction
 
     public List<Action> AfterCommit { get; } = [];
 
-    public IReadOnlyDictionary<TRefCell, SExprBase> Writes => _writes;
+    /// <summary>What it is running. Only the body may read and change trefs as it likes.</summary>
+    public Phase Running { get; private set; }
+
+    internal enum Phase { Body, Validator, Commute }
 
     /// <summary>
     /// Runs the body in new transactions until one commits or calls retry. The caller checks that there is none already.
-    /// <paramref name="beforeCommit"/> runs inside it, and refuses the commit by throwing. A retry gives no result, and
+    /// <paramref name="validate"/> is asked about each new value, and refuses the commit by throwing. A retry gives no result, and
     /// <c>Retried</c>: wait on the transaction's <see cref="Changed"/> before running it again.
     /// </summary>
     public static Outcome<T> Run<T>(
-        Func<T> body, Action<Transaction> beforeCommit, int attempts, Func<Exception> givingUp,
+        Func<T> body, Action<TRefCell, SExprBase> validate, int attempts, Func<Exception> givingUp,
         Func<SourcePosition, Exception> nothingToWaitFor)
     {
         var wait = new SpinWait();
@@ -52,8 +56,8 @@ internal sealed class Transaction
                 var result = body();
                 if (transaction._retry is null)
                 {
-                    beforeCommit(transaction);
-                    committed = transaction.TryCommit(out var changes);
+                    transaction.Validate(validate);
+                    committed = transaction.TryCommit(validate, attempts, out var changes);
                     if (committed) return new(result, transaction, changes, Retried: false);
                 }
             }
@@ -100,6 +104,7 @@ internal sealed class Transaction
     public bool TryBranch<T>(Func<T> branch, out T result)
     {
         var writes = _writes.Count == 0 ? null : new Dictionary<TRefCell, SExprBase>(_writes, ReferenceEqualityComparer.Instance);
+        var commutes = CopyCommutes();
         var (sends, afterCommit, undo) = (Sends.Count, AfterCommit.Count, _undo?.Count ?? 0);
         result = default!;
         try
@@ -114,8 +119,8 @@ internal sealed class Transaction
         _retry = null;
         _writes.Clear();
         foreach (var (cell, value) in writes ?? []) _writes.Add(cell, value);
-        Sends.RemoveRange(sends, Sends.Count - sends);
-        AfterCommit.RemoveRange(afterCommit, AfterCommit.Count - afterCommit);
+        _commutes = commutes;
+        DropActions(sends, afterCommit);
         UndoFrom(undo);
         return false;
     }
@@ -160,23 +165,96 @@ internal sealed class Transaction
 
     public SExprBase Read(TRefCell cell)
     {
+        if (Running == Phase.Commute) throw Evaluator.CommuteUsedTref();
         if (_writes.TryGetValue(cell, out var written)) return written;
 
         var state = Settled(cell);
         if (state.Version > _began) Conflict();
         _reads.Add(cell);
-        return state.Value;
+        // Once the body has seen the value, it may depend on it, so what was left for the commit is done now.
+        if (Running != Phase.Body || _commutes is null || !_commutes.Remove(cell, out var pending)) return state.Value;
+        return _writes[cell] = Commuted(state.Value, pending);
     }
 
     public void Write(TRefCell cell, SExprBase value)
     {
-        if (Validating)
-            throw Evaluator.ValidatorWrote();
+        RefuseChangeOutsideBody();
+        _commutes?.Remove(cell);
         _writes[cell] = value;
     }
 
-    /// <summary>Set while validators run, as a value they wrote would not be validated.</summary>
-    public bool Validating { get; set; }
+    /// <summary>
+    /// Leaves a change to be made to whatever the cell holds at the commit, so that other commits to it are no conflict.
+    /// A cell that the body has read or written is changed at once.
+    /// </summary>
+    public void Commute(TRefCell cell, Func<SExprBase, SExprBase> change)
+    {
+        RefuseChangeOutsideBody();
+        if (_writes.ContainsKey(cell) || _reads.Contains(cell))
+        {
+            var value = Read(cell);
+            _writes[cell] = Commuted(value, [change]);
+            return;
+        }
+
+        _commutes ??= new(ReferenceEqualityComparer.Instance);
+        if (!_commutes.TryGetValue(cell, out var pending)) _commutes.Add(cell, pending = []);
+        pending.Add(change);
+    }
+
+    private void RefuseChangeOutsideBody()
+    {
+        if (Running == Phase.Validator) throw Evaluator.ValidatorWrote();
+        if (Running == Phase.Commute) throw Evaluator.CommuteUsedTref();
+    }
+
+    private SExprBase Commuted(SExprBase value, List<Func<SExprBase, SExprBase>> changes)
+    {
+        var running = Running;
+        Running = Phase.Commute;
+        try
+        {
+            foreach (var change in changes) value = change(value);
+            return value;
+        }
+        finally
+        {
+            Running = running;
+        }
+    }
+
+    private void Validate(Action<TRefCell, SExprBase> validate)
+    {
+        // A validator may read a tref, which adds nothing here, but the copy keeps that from mattering.
+        foreach (var (cell, value) in _writes.ToArray()) Validate(validate, cell, value);
+    }
+
+    private void Validate(Action<TRefCell, SExprBase> validate, TRefCell cell, SExprBase value)
+    {
+        Running = Phase.Validator;
+        try
+        {
+            validate(cell, value);
+        }
+        finally
+        {
+            Running = Phase.Body;
+        }
+    }
+
+    private Dictionary<TRefCell, List<Func<SExprBase, SExprBase>>>? CopyCommutes()
+    {
+        if (_commutes is null) return null;
+        var copy = new Dictionary<TRefCell, List<Func<SExprBase, SExprBase>>>(ReferenceEqualityComparer.Instance);
+        foreach (var (cell, pending) in _commutes) copy.Add(cell, [.. pending]);
+        return copy;
+    }
+
+    private void DropActions(int sends, int afterCommit)
+    {
+        Sends.RemoveRange(sends, Sends.Count - sends);
+        AfterCommit.RemoveRange(afterCommit, AfterCommit.Count - afterCommit);
+    }
 
     /// <summary>Registers how to forget something kept from what this attempt saw, should it not commit.</summary>
     public void Forget(Action undo) => (_undo ??= []).Add(undo);
@@ -206,14 +284,46 @@ internal sealed class Transaction
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
     private static void Abandon() => throw new TransactionConflict();
 
-    private bool TryCommit(out List<Committed> changes)
+    private bool TryCommit(Action<TRefCell, SExprBase> validate, int attempts, out List<Committed> changes)
     {
         changes = [];
         if (_conflicted) return false;
         // What it read was all as of when it began, so it can be said to have run then.
-        if (_writes.Count == 0) return true;
+        if (_writes.Count == 0 && _commutes is not { Count: > 0 }) return true;
+        if (_commutes is not { Count: > 0 }) return TryPublish(_writes, [], changes, out _);
 
-        var targets = _writes.Keys.ToArray();
+        // The commutes are worked out with nothing locked, and again if another commit got to one of their cells first.
+        var (sends, afterCommit) = (Sends.Count, AfterCommit.Count);
+        var wait = new SpinWait();
+        for (var attempt = 0; attempt < attempts; attempt++)
+        {
+            var values = new Dictionary<TRefCell, SExprBase>(_writes, ReferenceEqualityComparer.Instance);
+            var bases = new List<(TRefCell Cell, long Version)>(_commutes.Count);
+            foreach (var (cell, pending) in _commutes)
+            {
+                var state = Settled(cell);
+                bases.Add((cell, state.Version));
+                values[cell] = Commuted(state.Value, pending);
+                Validate(validate, cell, values[cell]);
+            }
+
+            if (TryPublish(values, bases, changes, out var overtaken)) return true;
+            if (!overtaken) return false;
+            DropActions(sends, afterCommit);
+            wait.SpinOnce();
+        }
+
+        return false;
+    }
+
+    // Writes the values if all that the body depended on is unchanged. A commuted cell need only be as it was when its
+    // value was worked out, and when one is not, this is overtaken.
+    private bool TryPublish(
+        Dictionary<TRefCell, SExprBase> values, List<(TRefCell Cell, long Version)> commuted,
+        List<Committed> changes, out bool overtaken)
+    {
+        overtaken = false;
+        var targets = values.Keys.ToArray();
         Array.Sort(targets, static (a, b) => a.Id.CompareTo(b.Id));
         var locked = 0;
         try
@@ -227,11 +337,17 @@ internal sealed class Transaction
             // A full fence, so that of two commits that each write what the other read, one sees the other.
             var version = Interlocked.Increment(ref _commits);
             // Serialisable, so what was only read must be unchanged too. Snapshot isolation would check only the writes.
-            if (!Unchanged(_reads) || !Unchanged(targets)) return false;
+            if (!Unchanged(_reads) || !Unchanged(_writes.Keys)) return false;
+            foreach (var (cell, seen) in commuted)
+            {
+                if (cell.State.Version == seen) continue;
+                overtaken = true;
+                return false;
+            }
 
             foreach (var cell in targets)
             {
-                var (old, value) = (cell.State.Value, _writes[cell]);
+                var (old, value) = (cell.State.Value, values[cell]);
                 cell.State = new(value, version);
                 changes.Add(new(cell, old, value));
                 if (cell.Waiting is not { } waiting) continue;

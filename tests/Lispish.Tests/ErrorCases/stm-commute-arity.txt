@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ stm-commute-arity.lsp:2:9
+  │
+2 │ (dosync (commute! total))
+  │         ^^^^^^^^^^^^^^^^ commute! needs a function to apply
+
+commute! takes a tref, a function, and any arguments to it
+
+Give the function that makes the new value, as in (commute! total inc).

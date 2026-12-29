@@ -19,6 +19,7 @@ public sealed partial class Evaluator
         ["defunion"] = "(defunion name [:struct] (case field...)...)",
         ["after-commit"] = "(after-commit body...)", ["delay-async"] = "(delay-async ms)",
         ["dosync-async"] = "(dosync-async body...)",
+        ["commute!"] = "(commute! tref f arg...)",
         ["or-else"] = "(or-else branch other...)",
         ["deprecate"] = "(deprecate name :since version [:use replacement])",
         ["doc"] = "(doc name)",
@@ -671,6 +672,14 @@ public sealed partial class Evaluator
               (swap! from - 3)
               (swap! to + 3))
             (list @from @to)   ;=> (7 3)
+            """,
+        ["commute!"] = """
+            (def total (tref 0))
+            (def log (tref #{}))
+            (dosync
+              (commute! total + 5)
+              (commute! log conj :sale))
+            (list @total @log)   ;=> (5 #{:sale})
             """,
         ["or-else"] = """
             (def tea (tref 0))
