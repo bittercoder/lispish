@@ -19,6 +19,9 @@ internal sealed class Transaction
     // How many snapshot transactions are running. While any is, commits keep the values they replace.
     private static int _snapshots;
 
+    // The trefs that have kept values, so that they can drop them when the last snapshot ends.
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<TRefCell> _keeping = new();
+
     // The most values that a tref keeps. A snapshot that needs an older one runs again.
     private const int History = 64;
 
@@ -142,7 +145,7 @@ internal sealed class Transaction
             finally
             {
                 _current = null;
-                if (snapshot) Interlocked.Decrement(ref _snapshots);
+                if (snapshot && Interlocked.Decrement(ref _snapshots) == 0) DropHistory();
                 deadlines = transaction.Deadlines;
                 if (!committed) transaction.UndoFrom(0);
             }
@@ -245,6 +248,8 @@ internal sealed class Transaction
         for (var i = start; i < _undo.Count; i++) _undo[i]();
         _undo.RemoveRange(start, _undo.Count - start);
     }
+
+    public bool IsSnapshot => _snapshot;
 
     public SExprBase Read(TRefCell cell)
     {
@@ -435,6 +440,7 @@ internal sealed class Transaction
         foreach (var (cell, _) in values) targets.Add(cell);
         if (targets.Count > 1) targets.Sort(static (a, b) => a.Id.CompareTo(b.Id));
         var locked = 0;
+        var keep = false;
         try
         {
             for (; locked < targets.Count; locked++)
@@ -460,10 +466,11 @@ internal sealed class Transaction
                 return false;
             }
 
-            var keep = Volatile.Read(ref _snapshots) > 0;
+            keep = Volatile.Read(ref _snapshots) > 0;
             foreach (var cell in targets)
             {
                 var (old, value) = (cell.State.Value, values[cell]);
+                if (keep && cell.State.Older is null) _keeping.Enqueue(cell);
                 cell.State = new(value, version) { Older = keep ? Trimmed(cell.State) : null };
                 if (!cell.Watching.Watches.IsEmpty) (changes ??= []).Add(new(cell, old, value));
                 if (cell.Waiting is not { } waiting) continue;
@@ -479,6 +486,22 @@ internal sealed class Transaction
             {
                 targets[locked].Committing = null;
                 targets[locked].Gate.Exit();
+            }
+
+            // The last snapshot may have ended while this was writing, after it looked for trefs to drop from.
+            if (keep && Volatile.Read(ref _snapshots) == 0) DropHistory();
+        }
+    }
+
+    private static void DropHistory()
+    {
+        while (Volatile.Read(ref _snapshots) == 0 && _keeping.TryDequeue(out var cell))
+        {
+            lock (cell.Gate)
+            {
+                // One that began since may need them, as a commit here could have come after it.
+                if (Volatile.Read(ref _snapshots) == 0) cell.State.Older = null;
+                else _keeping.Enqueue(cell);
             }
         }
     }

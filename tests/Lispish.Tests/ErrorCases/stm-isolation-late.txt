@@ -1,0 +1,7 @@
+error: Option out of place
+  ┌─ stm-isolation-late.lsp:3:3
+  │
+3 │   :isolation :snapshot)
+  │   ^^^^^^^^^^ this is after part of the body
+
+Put it first, as in (dosync :isolation :snapshot (swap! total inc)).

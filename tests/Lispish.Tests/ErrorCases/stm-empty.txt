@@ -6,6 +6,6 @@ error: Missing part
 
 dosync is written:
 
-    (dosync body...)
+    (dosync [:isolation level] body...)
 
 For example: (dosync (reset! (tref 0) 1))
