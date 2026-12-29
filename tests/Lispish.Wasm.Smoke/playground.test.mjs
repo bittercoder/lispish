@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changedNames, firstStop, hint, nextBreakpoint, nodeCounts, stepOver, story } from '../../src/Lispish.Wasm/wwwroot/playground-logic.js';
+import { firstStop, hint, nextBreakpoint, nodeCounts, stepOver, story } from '../../src/Lispish.Wasm/wwwroot/playground-logic.js';
 
 const line = (number, ...calls) => ({ kind: 'line', line: number, stack: [...calls, '<top-level>'], depth: calls.length + 1 });
 const returned = (call, value, ...calls) => ({ ...line(4, ...calls), kind: 'return', returned: { name: call, value } });
@@ -46,11 +46,6 @@ test('the note beside the line says what has just happened there', () => {
     assert.equal(hint(run, 5), '→ 1');
     assert.equal(hint([node('shout', '"fig"')], 0), 'item = "fig"');
     assert.equal(hint(run, 0), '');
-});
-
-test('what has changed since the step before is marked', () => {
-    const before = [{ name: 'a', value: '1' }, { name: 'b', value: '2' }];
-    assert.deepEqual(changedNames(before, [{ name: 'a', value: '1' }, { name: 'b', value: '3' }, { name: 'c', value: '4' }]), new Set(['b', 'c']));
 });
 
 test('each node of a flow is counted as far as the step shown', () => {

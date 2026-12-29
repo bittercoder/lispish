@@ -259,7 +259,7 @@ export function jsonRenderer() {
 const numberTypes = new Set(['int', 'double', 'decimal']);
 
 // How two cells of a column that are not missing are ordered. Integers past what a number holds exactly arrive as text.
-function compareCells(type, numeric) {
+export function compareCells(type, numeric) {
     if (type === 'int') return (a, b) => { const x = BigInt(a), y = BigInt(b); return x < y ? -1 : x > y ? 1 : 0; };
     if (numeric) return (a, b) => Number(a) - Number(b);
     return (a, b) => String(a).localeCompare(String(b));

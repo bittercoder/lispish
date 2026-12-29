@@ -169,32 +169,18 @@ internal static class Blamed
     private static void WriteItems(StringBuilder text, ISequence sequence, int nesting)
     {
         text.Append('(');
-        for (var count = 0; text.Length <= MaxValue; count++)
+        var count = 0;
+        foreach (var item in ProducedItems.Of(sequence))
         {
-            var space = count > 0 ? " " : "";
-            if (sequence is LazySeq lazy)
-            {
-                if (lazy.Produced is not { } produced)
-                {
-                    text.Append(space).Append("...");
-                    break;
-                }
-
-                sequence = produced;
-                count--;
-                continue;
-            }
-
-            // Both of these hand over their items without running anything.
-            if (!sequence.TryUncons(out var item, out sequence)) break;
-            text.Append(space);
-            if (count == MaxItems)
+            if (count > 0) text.Append(' ');
+            if (item is null || count++ == MaxItems)
             {
                 text.Append("...");
                 break;
             }
 
             Write(text, item, nesting + 1);
+            if (text.Length > MaxValue) break;
         }
 
         text.Append(')');

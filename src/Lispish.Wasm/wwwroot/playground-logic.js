@@ -46,11 +46,6 @@ export function hint(steps, at) {
     return startsCall(steps, at) ? step.stack[0] : '';
 }
 
-export function changedNames(before, now) {
-    const old = new Map(before.map(variable => [variable.name, variable.value]));
-    return new Set(now.filter(variable => old.get(variable.name) !== variable.value).map(variable => variable.name));
-}
-
 export function nodeCounts(steps, at) {
     const counts = new Map();
     for (const step of steps.slice(0, at + 1))

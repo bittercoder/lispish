@@ -118,3 +118,31 @@ public sealed record LazySeq : SExprBase, ISequence
 
     public override string ToSyntax() => Sequences.ToSyntax(this);
 }
+
+internal static class ProducedItems
+{
+    // Null stands for a rest that has not been produced, which is not produced here, as that could go on for ever.
+    public static IEnumerable<SExprBase?> Of(ISequence sequence)
+    {
+        while (true)
+        {
+            if (sequence is LazySeq lazy)
+            {
+                if (lazy.Produced is not { } produced)
+                {
+                    yield return null;
+                    yield break;
+                }
+
+                sequence = produced;
+                continue;
+            }
+
+            // Both of these hand over their items without running anything.
+            if (!sequence.TryUncons(out var item, out sequence)) yield break;
+            yield return item;
+        }
+    }
+
+    public static bool IsPlain(SExprBase value) => value is List or ConsSequence or LazySeq or VectorTail;
+}

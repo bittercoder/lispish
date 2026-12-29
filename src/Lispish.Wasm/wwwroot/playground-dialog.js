@@ -1,4 +1,5 @@
 // A dialog of the Playground, with a title and a button that closes it.
+import { closeOnBackdrop } from './dom.js';
 import { button, create } from './lispish-editor.js';
 
 export function createDialog(name) {
@@ -7,10 +8,7 @@ export function createDialog(name) {
     const element = create('dialog', { class: `lispish-dialog ${name}`, 'aria-labelledby': title.id },
         create('div', { class: 'lispish-dialog-head' }, title, button('Close', {}, () => element.close())),
         body);
-    // A click on the backdrop is reported as one on the dialog itself, which its contents otherwise cover.
-    element.addEventListener('click', event => {
-        if (event.target === element) element.close();
-    });
+    closeOnBackdrop(element);
 
     function open(heading, ...contents) {
         title.textContent = heading;
