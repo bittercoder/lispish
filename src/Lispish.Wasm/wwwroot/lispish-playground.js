@@ -102,6 +102,7 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         onBreakpoint: () => intro.did('break'),
     });
     const debug = createDebugger({
+        highlight: runtime.highlight,
         lines: code.breakpoints,
         nodes,
         onMove: () => intro.did('step'),

@@ -36,6 +36,20 @@ public class RecordTreeTests
     }
 
     [Theory]
+    [InlineData("(def x (quote (quote word)))", "'word", true)]
+    [InlineData("(def x (quote (unquote word)))", "~word", true)]
+    [InlineData("(def x (quote #(inc %)))", "#(inc %)", true)]
+    [InlineData("(def x (list 1 2))", "(1 2)", false)]
+    [InlineData("(def x [1])", "[1]", false)]
+    public async Task AListWrittenInShorthandSaysSo(string source, string text, bool shorthand)
+    {
+        var recording = await Record(source);
+
+        var tree = Variable(recording, "x");
+        Assert.Equal((text, shorthand), (tree.Text, tree.Shorthand));
+    }
+
+    [Theory]
     [InlineData("(def x {:a [10 20]})")]
     [InlineData("(def x {(quote words) {\"k\" 20}})")]
     [InlineData("(def x (list 1 (list 2 20)))")]
