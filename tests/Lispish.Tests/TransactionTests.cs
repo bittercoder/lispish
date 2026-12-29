@@ -361,4 +361,71 @@ public class TransactionTests
             """.ReplaceLineEndings("\n"),
             DiagnosticRenderer.Render(error));
     }
+
+    private const string Two = "(def a (tref 0)) (def b (tref 10)) ";
+    private const string Take =
+        "(defn take-from [account] (dosync (when (= @account 0) (retry)) (swap! account dec) @account)) ";
+
+    [Theory]
+    [InlineData(Two + Take + "(dosync (or-else (take-from a) (take-from b)))", "9")]
+    [InlineData(Two + Take + "(dosync (or-else (take-from b) (take-from a)))", "9")]
+    [InlineData("(dosync (or-else (retry) (retry) :third))", ":third")]
+    [InlineData(Two + "(dosync (or-else (do (swap! b inc) (retry)) :second)) @b", "10")]
+    [InlineData(Two + "(dosync (swap! b inc) (or-else (do (swap! b inc) (retry)) @b))", "11")]
+    [InlineData(Two + "(dosync (or-else (or-else (do (reset! a 1) (retry)) (do (reset! b 1) (retry))) (list @a @b)))", "(0 10)")]
+    public void OrElseTakesTheFirstBranchThatDoesNotRetry(string source, string expected) =>
+        Assert.Equal(expected, EvalInTime(source));
+
+    [Fact]
+    public void WhenEveryBranchRetriesAChangeToWhatAnyReadWakesIt()
+    {
+        Assert.Equal("(\"a\" \"b\")", EvalInTime(
+            """
+            (def a (tref nil))
+            (def b (tref nil))
+            (defn take-one [box] (dosync (let [x @box] (if (nil? x) (retry) (do (reset! box nil) x)))))
+            (defn put-later [box x]
+              (.Start (new System.Threading.Thread (fn [] (System.Threading.Thread:Sleep 20) (dosync (reset! box x))))))
+            (put-later a "a")
+            (def first-got (dosync (or-else (take-one a) (take-one b))))
+            (put-later b "b")
+            (list first-got (dosync (or-else (take-one a) (take-one b))))
+            """));
+    }
+
+    [Fact]
+    public void ABranchThatRetriesSendsNothingAndRunsNothingAfterCommit()
+    {
+        Assert.Equal("(1 1)", EvalInTime(
+            """
+            (def told (atom 0))
+            (def ran (atom 0))
+            (def counter (agent 0))
+            (dosync
+              (or-else
+                (do (send counter + 100) (after-commit (swap! ran + 100)) (retry))
+                (do (send counter inc) (after-commit (swap! ran inc)))))
+            (await-for 10000 counter)
+            (list @counter @ran)
+            """));
+    }
+
+    [Fact]
+    public void ALazySequenceReadInAnAbandonedBranchIsProducedAgain()
+    {
+        Assert.Equal("(1)", EvalInTime(
+            """
+            (def a (tref 1))
+            (def items (map (fn [x] (+ x @a)) [0]))
+            (dosync (or-else (do (reset! a 100) (first items) (retry)) nil))
+            (list (first items))
+            """));
+    }
+
+    [Theory]
+    [InlineData("(or-else 1 2)")]
+    [InlineData("(dosync (or-else 1))")]
+    [InlineData("(dosync (or-else (retry) (retry)))")]
+    [InlineData("(loop [i 0] (dosync (or-else (recur (inc i)) 1)))")]
+    public void AnOrElseThatCannotBeIsAnError(string source) => Assert.Throws<EvalException>(() => EvalInTime(source));
 }

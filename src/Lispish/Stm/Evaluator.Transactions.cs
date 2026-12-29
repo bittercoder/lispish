@@ -34,6 +34,17 @@ public sealed partial class Evaluator
             return NilValue.Instance;
         },
             signature: "", doc: "Gives up this attempt at the transaction, and runs it again once a tref it has read changes. Use it in dosync when the values read will not do yet.");
+        DefineBuiltin("%or-else", (args, at) =>
+        {
+            var transaction = Transaction.Current ?? throw Wrong("or-else: there is no transaction to run it in", at,
+                "Not in a transaction", "this is not inside dosync",
+                "Put it inside dosync, as in (dosync (or-else (take-one a) (take-one b))).");
+            for (var i = 0; i < args.Count - 1; i++)
+                if (transaction.TryBranch(() => Invoke(args[i], [], at), out var taken))
+                    return taken;
+            // The last branch's retry is the whole transaction's.
+            return Invoke(args[^1], [], at);
+        });
         DefineBuiltin("%after-commit", (args, at) =>
         {
             var transaction = Transaction.Current ?? throw Wrong("after-commit: there is no transaction to wait for", at,

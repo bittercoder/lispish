@@ -90,6 +90,33 @@ internal sealed class Transaction
         Abandon();
     }
 
+    /// <summary>
+    /// Runs a branch of or-else. If it calls retry, what it wrote and what it left to be done on commit are dropped, and
+    /// this is false. What it read is still waited on, as taking another branch depended on it.
+    /// </summary>
+    public bool TryBranch<T>(Func<T> branch, out T result)
+    {
+        var writes = new Dictionary<TRefCell, SExprBase>(_writes, ReferenceEqualityComparer.Instance);
+        var (sends, afterCommit, undo) = (Sends.Count, AfterCommit.Count, _undo?.Count ?? 0);
+        result = default!;
+        try
+        {
+            result = branch();
+            if (_retry is null) return true;
+        }
+        catch (Exception e) when (_retry is not null && !_conflicted && e is not ProcessExit and not OperationCanceledException)
+        {
+        }
+
+        _retry = null;
+        _writes.Clear();
+        foreach (var (cell, value) in writes) _writes.Add(cell, value);
+        Sends.RemoveRange(sends, Sends.Count - sends);
+        AfterCommit.RemoveRange(afterCommit, AfterCommit.Count - afterCommit);
+        UndoFrom(undo);
+        return false;
+    }
+
     // Completes once something read here has been committed to since the transaction began.
     private TaskCompletionSource Changed()
     {
