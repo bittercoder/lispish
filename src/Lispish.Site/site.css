@@ -78,6 +78,7 @@ code, pre {
 }
 
 .iconbtn {
+    flex: none;
     display: inline-grid;
     place-items: center;
     width: 34px;
@@ -100,12 +101,26 @@ code, pre {
     color: var(--muted);
     font-weight: 600;
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .toplink:hover,
 .toplink[aria-current] {
     background: var(--hover);
     color: var(--ink);
+}
+
+.repolink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.repolink svg {
+    width: 17px;
+    height: 17px;
+    fill: currentColor;
+    stroke: none;
 }
 
 /* What needs a script to work keeps its place without one, unseen. The head's script, which runs before anything is
@@ -1285,14 +1300,32 @@ pre.repl .o {
 .release h3 { position: relative; }
 .release h3 .anchor { position: absolute; left: 100%; top: 50%; translate: 0 -50%; }
 
-/* Both links of the top bar fit beside the search box on a phone. */
+/* Where the top bar is narrow, GitHub's link is only its mark. */
+@media (max-width: 40em) {
+    .repolink span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* On a phone the search box is only its icon, until it is used and takes the whole bar. */
 @media (max-width: 30em) {
-    .top { gap: 4px; padding-right: 4px; }
-    .searchbox { min-width: 0; flex-shrink: 1; }
-    .toplink { padding: 6px; font-size: 14px; }
+    .top { gap: 2px; padding-right: 4px; }
+    .searchbox { flex: none; width: 30px; }
+    .searchbox input { padding: 0; border-color: transparent; background: transparent; color: transparent; }
+    .searchbox input::placeholder { color: transparent; }
+    .searchbox > svg { left: 7px; }
+    .searchbox:focus-within { position: absolute; left: 8px; right: 8px; z-index: 1; width: auto; }
+    .searchbox:focus-within > svg { left: 11px; }
+    .searchbox:focus-within input { padding: 0 10px 0 34px; border-color: var(--accent); background: var(--bg); color: var(--ink); }
+    .searchbox:focus-within input::placeholder { color: var(--muted); }
+    #theme { width: 30px; }
+    .toplink { padding: 6px 4px; font-size: 14px; }
     .release { padding: 0 16px 8px; }
     .release > h2 { margin: 0 -16px; padding-inline: 16px; }
     .release > h2 + p { margin-inline: -16px; padding-inline: 16px; }
+}
+
+@media (max-width: 22em) {
+    .top { gap: 0; }
+    .logo svg { width: auto; height: 22px; }
 }
 
 /* Says that a page is of the preview. */

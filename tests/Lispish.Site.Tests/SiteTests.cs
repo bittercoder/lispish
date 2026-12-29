@@ -46,6 +46,7 @@ public sealed class SiteTests : IDisposable
             var html = Read(page);
             var header = html[html.IndexOf("<header", StringComparison.Ordinal)..html.IndexOf("</header>", StringComparison.Ordinal)];
             Assert.Contains("class=\"toplink\"", header);
+            Assert.Contains("href=\"https://github.com/bittercoder/lispish\"", header);
             Assert.Contains(page.Contains('/') ? "href=\"../tool.html\"" : "href=\"tool.html\"", header);
             var side = html[html.IndexOf("<nav", StringComparison.Ordinal)..html.IndexOf("</nav>", StringComparison.Ordinal)];
             Assert.DoesNotContain("tool.html", side);
