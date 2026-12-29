@@ -438,7 +438,7 @@ internal sealed class Workspace
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FileInfo?> BuiltIns = new();
 
-    internal FileInfo? BuiltIn(string name) => BuiltIns.GetOrAdd(name, static name =>
+    internal static FileInfo? BuiltIn(string name) => BuiltIns.GetOrAdd(name, static name =>
         Libraries.PathOf(name) is { } path
             ? Index(EmbeddedSources.IdOf(path), Libraries.Read(path), open: false) is { } info ? info with { IsBuiltIn = true } : null
             : null);

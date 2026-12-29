@@ -33,6 +33,20 @@ internal static class TextDefinition
         }
     }
 
+    // How a call of a read definition by defmacro, defn or define is written, for a module whose text the reader of it
+    // cannot see.
+    public static string Signature(List form, string head, string name)
+    {
+        var macro = head == "defmacro";
+        var parameters = (macro ? BindingList.Items(form[2])
+            : DefinitionHeads.IsDefn(head) ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
+            : (form[1] as List)?.Rest) ?? List.Empty;
+        // A list among a macro's parameters takes an argument apart, and among a function's is a name with its default.
+        var written = parameters.Select(p => macro ? BindingList.SuggestedPattern(p) : BindingList.Deep(p).ToSyntax());
+        return macro && Evaluator.WrittenSignatures.TryGetValue(name, out var told) ? told
+            : $"({string.Join(' ', written.Prepend(name))})";
+    }
+
     // The doc string of a read definition: (define (name a) doc body...), (defn name doc [a] body...) or
     // (defmacro name [a] doc body...).
     public static string? Doc(List form)

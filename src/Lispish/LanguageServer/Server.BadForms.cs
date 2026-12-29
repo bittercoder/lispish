@@ -160,7 +160,7 @@ internal sealed partial class Server
 
             if (byName && Libraries.IsReserved(target))
             {
-                if (_workspace.BuiltIn(target) is not { } module)
+                if (Workspace.BuiltIn(target) is not { } module)
                     add(rangeOf(list[1]), $"require: there is no built-in module {target}", Warning, "module",
                         advice: Advice.Near(target, Suggest.Similar(target, Libraries.Names)));
                 else

@@ -236,15 +236,8 @@ internal sealed partial class Server
     {
         if (SourceReading.ReadSlice(new SourceText(null, module.Text), definition.Start, definition.End) is not [List { Count: > 2 } form]) return null;
         var macro = definition.Form == "defmacro";
-        var defn = DefinitionHeads.IsDefn(definition.Form);
         var doc = TextDefinition.Doc(form);
-        var parameters = (macro ? BindingList.Items(form[2])
-            : defn ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
-            : (form[1] as List)?.Rest) ?? List.Empty;
-        // A list among a macro's parameters takes an argument apart, and among a function's is a name with its default.
-        var written = parameters.Select(p => macro ? BindingList.SuggestedPattern(p) : BindingList.Deep(p).ToSyntax());
-        var signature = macro && Evaluator.WrittenSignatures.TryGetValue(name, out var told) ? told
-            : $"({string.Join(' ', written.Prepend(name))})";
+        var signature = TextDefinition.Signature(form, definition.Form, name);
         return (signature, $"```lispish\n{signature}\n```\n{(macro ? "macro" : "function")} from {module.ModuleName}"
             + (doc is null ? "" : $"\n\n{doc}"));
     }

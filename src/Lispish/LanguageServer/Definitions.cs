@@ -36,7 +36,7 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
 /// <summary>Finds what a document defines at its top level.</summary>
 internal static class Definitions
 {
-    private const int Class = 5, Method = 6, Interface = 11, Function = 12, Variable = 13, Struct = 23;
+    internal const int Class = 5, Method = 6, Interface = 11, Function = 12, Variable = 13, Struct = 23;
 
     /// <summary>The definitions in the order written; none if the text does not parse.</summary>
     public static IReadOnlyList<Definition> Find(string text, FormRegistry? forms = null) => TryFind(text, forms) ?? [];

@@ -58,6 +58,11 @@ public class RequiredModuleHelpTests
         Assert.Equal("(hist frame column & options)", Signature(refer + "(hist |)")!.Label);
     }
 
+    [Theory]
+    [InlineData("(require lispish.frames)\n(histo|)")]
+    [InlineData("(do (require lispish.frames :refer (histogram)))\n(histo|)")]
+    public void EveryWayOfRequiringIsFollowed(string source) => Assert.Contains("histogram", Complete(source).Items);
+
     [Fact]
     public void TheDocCardOfAnExportIsItsDocstring()
     {
@@ -78,5 +83,6 @@ public class RequiredModuleHelpTests
     [InlineData("(require lispish.nothing :as f)\n(f/|)")]
     [InlineData("(require \"missing.lsp\" :as f)\n(f/|)")]
     [InlineData("(require :as f)\n(f/|)")]
+    [InlineData("(require lispish.frames :as f\n(f/|")]
     public void ARequireThatLeadsNowhereOffersNothing(string source) => Assert.Empty(Complete(source).Items);
 }
