@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ stm-queue-limit.lsp:2:22
+  │
+2 │ (def jobs (stm/queue 0))
+  │                      ^ this is an Integer
+
+The queue function expects this argument to be:
+
+    a whole number above 0, or nothing for no limit
+
+But this argument has this value:
+
+    0
+
+Give the most it should hold, as in (queue 10), or leave it out.

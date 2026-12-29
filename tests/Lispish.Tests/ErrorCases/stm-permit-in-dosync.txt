@@ -1,0 +1,7 @@
+error: Waiting in a transaction
+  ┌─ stm-permit-in-dosync.lsp:3:9
+  │
+3 │ (dosync (stm/with-permit permits 1))
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ a transaction cannot wait for this
+
+Await it before the dosync, and use the name of the result: (let [result (await ...)] (dosync ...)).

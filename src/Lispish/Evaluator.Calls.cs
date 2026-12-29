@@ -187,7 +187,7 @@ public sealed partial class Evaluator
 
     // For code outside any function, where it is the source or what a macro made that nests.
     // By reference, to keep Eval's frame small: it is what nests.
-    private static void CheckNesting(in (string Name, SourcePosition At)? expanded, SourcePosition at)
+    private static void CheckNesting(in (string Name, SourcePosition At, bool BuiltIn)? expanded, SourcePosition at)
     {
         if (RuntimeHelpers.TryEnsureSufficientExecutionStack()) return;
         throw expanded is { } macro && _nestedExpansions > RunawayExpansions
@@ -202,11 +202,10 @@ public sealed partial class Evaluator
             };
     }
 
-    // A macro of the core library is written by the program as any form is, so an error at its call does not say that it
-    // was in an expansion.
-    private bool IsCoreMacro(string name) =>
-        _global.TryLookup(name, out var value) && value is MacroValue macro
-        && (!macro.DefinedAt.IsKnown || macro.Environment.ModuleName?.StartsWith("lispish.", StringComparison.Ordinal) == true);
+    // A macro of the core library or of a built-in module is written by the program as any form is, so an error at its
+    // call does not say that it was in an expansion.
+    private static bool IsBuiltInMacro(MacroValue macro) =>
+        !macro.DefinedAt.IsKnown || macro.Environment.ModuleName?.StartsWith("lispish.", StringComparison.Ordinal) == true;
 
     // Places an error that a call raised. One that blames an argument goes where that argument was written, if the call
     // is there to say, and it was written rather than made by a macro; otherwise it goes on the call.

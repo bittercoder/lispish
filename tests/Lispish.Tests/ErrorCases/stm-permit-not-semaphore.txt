@@ -1,0 +1,10 @@
+error: Not a semaphore
+  ┌─ stm-permit-not-semaphore.lsp:2:1
+  │
+2 │ ╭ (stm/with-permit 3
+3 │ │   (println "working"))
+  │ ╰──────────────────────^ this needs a semaphore, made by semaphore
+
+with-permit: expected a semaphore, got 3
+
+Make one first, as in (def permits (semaphore 3)), and pass that.
