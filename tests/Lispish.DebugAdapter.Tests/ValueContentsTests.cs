@@ -41,6 +41,15 @@ public sealed partial class AdapterTests
     }
 
     [Fact]
+    public void ALongDotNetCollectionIsCutShort()
+    {
+        var parts = Inside("(def x (.ToArray (new System.Collections.Generic.List<System.Int32> (vec (range 20000)))))");
+
+        Assert.Equal(10_001, parts.Count);
+        Assert.Equal("\"<more not shown>\"", parts["..."]);
+    }
+
+    [Fact]
     public void ASequenceThatGoesOnForEverIsCutShort()
     {
         var parts = Inside("(def x (lazy-seq (cons 1 x)))\n(first (rest x))");

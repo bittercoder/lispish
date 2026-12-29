@@ -99,7 +99,7 @@ internal sealed class TreeStore
         // A process may be changing a collection while it is read.
         try
         {
-            if (ValueContents.Of(value, MostParts) is { } contents) return Opened(contents);
+            if (ValueContents.Of(value, MostParts) is { } contents) return Opened(value, contents);
         }
         catch (InvalidOperationException)
         {
@@ -115,12 +115,13 @@ internal sealed class TreeStore
             o.Value.GetType().Name);
     }
 
-    private static Shape Opened(Contents contents)
+    private static Shape Opened(SExprBase value, Contents contents)
     {
         List<Member> members = contents.Kind switch
         {
             ContentsKind.List => Numbered(contents.Items, "nth"),
-            ContentsKind.Vector => Numbered(contents.Items, contents.FromDotNet ? "nth" : "get"),
+            // get does not reach into a .NET list.
+            ContentsKind.Vector => Numbered(contents.Items, value is DotNetObject ? "nth" : "get"),
             ContentsKind.Map => Keyed(contents),
             ContentsKind.Set when contents.Sorted => Numbered(contents.Items, "nth"),
             ContentsKind.Set => InOrder(contents.Items),

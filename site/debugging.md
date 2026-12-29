@@ -66,7 +66,8 @@ A program stops at a breakpoint, when you pause it, or at its first line with `s
 - **Look at Locals:** the function's parameters and `let` bindings. Lists, vectors, maps and sets open into their items,
   and records into their fields. So do .NET's own collections.
   Other .NET objects open into their public fields and properties.
-  A lazy sequence opens into what the program has read of it, up to 10,000 items. Looking at it doesn't read more.
+  A lazy sequence opens into what the program has read of it. Looking at it doesn't read more.
+  A lazy sequence or a .NET collection lists up to 10,000 items.
 - **Evaluate** an expression in the debug console or by hovering. It runs in the selected frame's scope, can call your
   functions and never stops at a breakpoint.
   Type an expression such as `(take 10 xs)` to read a lazy sequence. A name on its own only shows it.

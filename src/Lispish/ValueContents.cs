@@ -7,12 +7,9 @@ internal enum ContentsKind { List, Vector, Map, Set, Record }
 // Items may be read from a collection as they are enumerated, so enumerating can throw InvalidOperationException if
 // another thread is changing it. Count is -1 where the end of a sequence was not reached. Name is the record's type.
 // Sorted means that the order of a set or map is its own, and stays as it is while nothing is added or removed.
-// A .NET list is shown as a vector, but get does not reach into it.
 internal sealed record Contents(
     ContentsKind Kind, IEnumerable<(SExprBase? Key, SExprBase Value)> Items, int Count, string? Name = null)
 {
-    public bool FromDotNet { get; init; }
-
     public bool Sorted { get; init; }
 }
 
@@ -66,22 +63,22 @@ internal static class ValueContents
         if (value is IDictionary dictionary)
             return new(
                 ContentsKind.Map,
-                Entries(dictionary).Take(most)
+                DotNetCollections.Entries(dictionary).Take(most)
                     .Select(e => ((SExprBase?)Evaluator.FromDotNet(e.Key), Evaluator.FromDotNet(e.Value))),
                 dictionary.Count) { Sorted = sorted };
 
         var converted = items.Cast<object?>().Select(Evaluator.FromDotNet);
-        var count = value is ICollection collection ? collection.Count : items.Cast<object?>().Count();
         if (DotNetCollections.IsSet(value.GetType()))
-            return new(ContentsKind.Set, Unkeyed(sorted ? converted.Take(most) : converted), count) { Sorted = sorted };
+        {
+            // A set with no order of its own is read whole, which counts it too.
+            if (!sorted) converted = converted.ToList();
+            var size = value is ICollection known ? known.Count : converted.Count();
+            return new(ContentsKind.Set, Unkeyed(sorted ? converted.Take(most) : converted), size) { Sorted = sorted };
+        }
 
+        // An immutable queue or stack has to be read through to be counted.
+        var count = value is ICollection collection ? collection.Count : items.Cast<object?>().Count();
         var kind = value is IList ? ContentsKind.Vector : ContentsKind.List;
-        return new(kind, Unkeyed(converted.Take(most)), count) { FromDotNet = true };
-    }
-
-    private static IEnumerable<DictionaryEntry> Entries(IDictionary dictionary)
-    {
-        var entries = dictionary.GetEnumerator();
-        while (entries.MoveNext()) yield return entries.Entry;
+        return new(kind, Unkeyed(converted.Take(most)), count);
     }
 }

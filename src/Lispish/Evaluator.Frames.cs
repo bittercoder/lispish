@@ -424,7 +424,7 @@ public sealed partial class Evaluator
             case MapValue map:
                 return (Sorted(map.Items.Select(e => (ColumnName(function, e.Key, at), e.Value))), false);
             case DotNetObject { Value: System.Collections.IDictionary dictionary }:
-                return (Sorted(Entries(dictionary).Select(e => (e.Key.ToString()!, DotNet.ToLispish(e.Value)))), false);
+                return (Sorted(DotNetCollections.Entries(dictionary).Select(e => (e.Key.ToString()!, DotNet.ToLispish(e.Value)))), false);
             case DotNetObject { Value: IEnumerable<KeyValuePair<string, object?>> pairs }:
                 return (Sorted(pairs.Select(e => (e.Key, DotNet.ToLispish(e.Value)))), false);
             case DotNetObject { Value: var value } when MembersOf(value) is { Count: > 0 } members:
@@ -435,12 +435,6 @@ public sealed partial class Evaluator
 
         static IEnumerable<(string, SExprBase)> Sorted(IEnumerable<(string Name, SExprBase Value)> fields) =>
             fields.OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
-
-        static IEnumerable<System.Collections.DictionaryEntry> Entries(System.Collections.IDictionary dictionary)
-        {
-            var entries = dictionary.GetEnumerator();
-            while (entries.MoveNext()) yield return entries.Entry;
-        }
     }
 
     // The public properties of a .NET object, or its public fields where it has none, as a tuple does.

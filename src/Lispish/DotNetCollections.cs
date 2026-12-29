@@ -44,17 +44,23 @@ internal static class DotNetCollections
         return Known.Contains(definition) || IsFrozen(type, typeof(FrozenSet<>)) || IsFrozen(type, typeof(FrozenDictionary<,>));
     }
 
+    private static readonly HashSet<Type> Sorted =
+    [
+        typeof(SortedSet<>), typeof(ImmutableSortedSet<>), typeof(SortedDictionary<,>), typeof(SortedList<,>),
+        typeof(ImmutableSortedDictionary<,>), typeof(SortedList),
+    ];
+
     public static bool IsSet(Type type) =>
-        Definition(type) is var definition && (definition == typeof(HashSet<>) || definition == typeof(ImmutableHashSet<>)
-            || IsSortedSet(definition) || IsFrozen(type, typeof(FrozenSet<>)));
+        type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISet<>));
 
-    public static bool IsSorted(Type type) =>
-        Definition(type) is var definition && (IsSortedSet(definition) || definition == typeof(SortedDictionary<,>)
-            || definition == typeof(SortedList<,>) || definition == typeof(ImmutableSortedDictionary<,>)
-            || definition == typeof(SortedList));
+    public static bool IsSorted(Type type) => Sorted.Contains(Definition(type));
 
-    private static bool IsSortedSet(Type definition) =>
-        definition == typeof(SortedSet<>) || definition == typeof(ImmutableSortedSet<>);
+    // A dictionary's own enumerator gives entries, where enumerating it as any collection gives pairs.
+    public static IEnumerable<DictionaryEntry> Entries(IDictionary dictionary)
+    {
+        var entries = dictionary.GetEnumerator();
+        while (entries.MoveNext()) yield return entries.Entry;
+    }
 
     private static Type Definition(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
 

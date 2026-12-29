@@ -53,7 +53,7 @@ public sealed record DotNetObject(object Value) : AtomBase
         try
         {
             var shown = new List<string>();
-            foreach (var item in Value is IDictionary dictionary ? Entries(dictionary) : items.Cast<object?>())
+            foreach (var item in Value is IDictionary dictionary ? DotNetCollections.Entries(dictionary).Cast<object?>() : items.Cast<object?>())
             {
                 if (shown.Count == MaxShown)
                 {
@@ -77,12 +77,6 @@ public sealed record DotNetObject(object Value) : AtomBase
         {
             t_nesting--;
         }
-    }
-
-    private static IEnumerable<object?> Entries(IDictionary dictionary)
-    {
-        var entries = dictionary.GetEnumerator();
-        while (entries.MoveNext()) yield return entries.Entry;
     }
 
     // A whole part is written without a point, as Common Lisp writes an integer part: #C(7 -2). Negative zero keeps its sign.

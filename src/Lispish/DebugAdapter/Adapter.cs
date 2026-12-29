@@ -505,7 +505,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private JsonObject Variable(string name, SExprBase value)
     {
         var variable = new JsonObject { ["name"] = name, ["value"] = Blame.Shown(value), ["type"] = Inspect.TypeOf(value) };
-        if (Inspect.Children(value) is { } children) variable["variablesReference"] = Reference(() => children);
+        if (Inspect.Children(value) is { } children) variable["variablesReference"] = Reference(children);
         else variable["variablesReference"] = 0;
         return variable;
     }
@@ -523,7 +523,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
         // A name is only looked at, as a hover does. Reading a lazy sequence that the stopped code is in the middle of
         // producing would wait for that code for ever.
         var reply = new JsonObject { ["result"] = code is Symbol ? Blame.Shown(result) : Cut(result.ToSyntax()) };
-        reply["variablesReference"] = Inspect.Children(result) is { } children ? Reference(() => children) : 0;
+        reply["variablesReference"] = Inspect.Children(result) is { } children ? Reference(children) : 0;
         return reply;
     }
 
