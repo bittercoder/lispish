@@ -236,11 +236,8 @@ internal sealed partial class Server
     {
         if (SourceReading.ReadSlice(new SourceText(null, module.Text), definition.Start, definition.End) is not [List { Count: > 2 } form]) return null;
         var macro = definition.Form == "defmacro";
-        // (define (name parameter...) doc body...), (defn name doc [parameter...] body...) or
-        // (defmacro name [parameter...] doc body...)
         var defn = DefinitionHeads.IsDefn(definition.Form);
-        var doc = defn ? DefnLayout.Doc(form)
-            : form.ElementAtOrDefault(macro ? 3 : 2) is StringValue text ? text.Value : null;
+        var doc = TextDefinition.Doc(form);
         var parameters = (macro ? BindingList.Items(form[2])
             : defn ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
             : (form[1] as List)?.Rest) ?? List.Empty;

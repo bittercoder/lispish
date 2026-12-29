@@ -1,21 +1,14 @@
 // The editor that examples and the REPL type into: a textarea lying over a coloured copy of its text. The copy is
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
 import { docCardOf } from './doc-card.js';
+import { colouredNodes, create } from './dom.js';
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
 import { applyCompletion, changeBetween, kindMark, stepSelection } from './repl-logic.js';
 import { createSignaturePanel } from './signature-panel.js';
 
-export function create(tag, attributes = {}, ...children) {
-    const element = document.createElement(tag);
-    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-    element.append(...children);
-    return element;
-}
-
 /** The text as nodes, coloured as the spans say. */
-export const coloured = (text, spans) => segments(text, spans).map(([part, cls]) =>
-    cls ? create('span', { class: `lispish-${cls}` }, part) : part);
+export const coloured = (text, spans) => colouredNodes(segments(text, spans));
 
 const ruled = text => rules(text).map(([part, name]) =>
     name ? create('span', { class: `lispish-rule lispish-rule-${name}` }, part) : part);
@@ -40,6 +33,8 @@ export const outputLine = (kind, text, shape, apply) => {
         ...fixes.length ? ['\n'] : []); // so that what follows is not beside the buttons
 };
 
+export { create };
+
 export function button(label, attributes, action) {
     const element = create('button', { type: 'button', ...attributes }, label);
     element.addEventListener('click', action);
@@ -50,7 +45,7 @@ export function button(label, attributes, action) {
 let editors = 0;
 
 export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
-    const menuId = `lispish-suggestions-${++editors}`;
+    const listId = `lispish-suggestions-${++editors}`;
     const painted = create('pre', { class: 'lispish-painted', 'aria-hidden': 'true' });
     const input = create('textarea', {
         class: 'lispish-input', 'aria-label': label, spellcheck: 'false', autocomplete: 'off',
@@ -66,9 +61,9 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     docCard.hidden = true;
     // So that it can be scrolled without the input losing its focus, which would close the list.
     docCard.addEventListener('mousedown', event => event.preventDefault());
-    const signature = createSignaturePanel(runtime, () => placeSignature());
+    const signaturePanel = createSignaturePanel(runtime, () => placeSignature());
     let dismissed; // where the call starts that Esc closed the panel on
-    const element = create('div', { class: 'lispish-field' }, field, suggestionList, docCard, signature.panel, signature.card);
+    const element = create('div', { class: 'lispish-field' }, field, suggestionList, docCard, signaturePanel.panel, signaturePanel.card);
 
     let state;
     let spans = [];
@@ -130,7 +125,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         const { selectionStart: cursor, selectionEnd, value } = input;
         if (!runtime.signatures || state !== 'ready' || cursor !== selectionEnd) return hideSignature();
         const asked = `${cursor}:${value}`;
-        if (asked === signed) return placeSignature();
+        if (asked === signed) return;
         signed = asked;
         const mine = ++signing;
         let calls = [];
@@ -140,28 +135,29 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             // stopped, or the runtime has gone: there is nothing to show
         }
         if (mine !== signing) return;
-        signature.set(calls, value, cursor);
+        signaturePanel.set(calls, value, cursor);
         placeSignature();
     }
 
     function hideSignature() {
         signed = undefined;
-        signature.set([], '', 0);
+        signaturePanel.set([], '', 0);
         placeSignature();
     }
 
     // The panel gives way to the suggestion list, which goes in the same place, and shows only while the input has the focus.
     function placeSignature() {
-        const { start } = signature;
+        const { start } = signaturePanel;
         if (start !== dismissed) dismissed = undefined;
         const shown = start !== undefined && dismissed === undefined && suggestionList.hidden && document.activeElement === input;
-        signature.panel.hidden = !shown;
-        signature.card.hidden = !shown || !signature.card.hasChildNodes();
+        signaturePanel.panel.hidden = !shown;
+        if (shown) signaturePanel.fillCard();
+        signaturePanel.card.hidden = !shown || !signaturePanel.card.hasChildNodes();
         if (!shown) return;
         const cursor = placeOf(input.selectionStart);
         const opening = placeOf(start);
         const left = opening.top === cursor.top ? opening.left : cursor.left;
-        placePopups(signature.panel, signature.card, { left, top: cursor.top, bottom: cursor.bottom });
+        placePopups(signaturePanel.panel, signaturePanel.card, { left, top: cursor.top, bottom: cursor.bottom });
     }
 
     // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is
@@ -275,7 +271,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         chosen = false;
         suggestionList.replaceChildren(...found.items.map((item, i) => {
             const kind = found.kinds?.[i];
-            const entry = create('li', { role: 'option', id: `${menuId}-${i}` },
+            const entry = create('li', { role: 'option', id: `${listId}-${i}` },
                 create('span', { class: 'lispish-suggestion-name' },
                     ...kind ? [create('span', { class: 'lispish-kind-mark', title: kind.replace(/-/g, ' '), 'aria-hidden': 'true' }, kindMark(kind))] : [],
                     item),
@@ -421,8 +417,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             newLine();
             return;
         }
-        if (event.key === 'Escape' && !signature.panel.hidden) {
-            dismissed = signature.start;
+        if (event.key === 'Escape' && !signaturePanel.panel.hidden) {
+            dismissed = signaturePanel.start;
             placeSignature();
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -446,11 +442,10 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     input.addEventListener('click', closeSuggestions);
     input.addEventListener('blur', closeSuggestions);
     addEventListener('resize', closeSuggestions);
-    addEventListener('scroll', () => {
+    addEventListener('scroll', ({ target }) => {
         if (!suggestionList.hidden) place();
-        else placeSignature();
+        else if (document.activeElement === input && !signaturePanel.holds(target)) placeSignature();
     }, true);
-    addEventListener('resize', placeSignature);
     input.addEventListener('input', infer);
     input.addEventListener('input', sync);
     input.addEventListener('input', () => suggest());

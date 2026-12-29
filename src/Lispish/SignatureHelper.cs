@@ -21,18 +21,26 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
 public sealed class SignatureHelper(Evaluator evaluator)
 {
     /// <summary>The signature of the innermost call around the cursor, or null outside a call.</summary>
-    public SignatureLine? At(string text, int cursor) => CallsAround(text, cursor).FirstOrDefault();
+    public SignatureLine? At(string text, int cursor) =>
+        CallsAround(text, cursor).FirstOrDefault() is not { } call ? null
+        : call.Name is not { } name || DefinedIn(text, Syntax.Of(text), name) is not null ? call
+        : call with { Example = evaluator.ExampleOf(name) };
 
     /// <summary>The signatures of all the calls around the cursor, innermost first.</summary>
-    public IReadOnlyList<SignatureLine> Enclosing(string text, int cursor) => [.. CallsAround(text, cursor).DistinctBy(c => c.Start)];
+    public IReadOnlyList<SignatureLine> Enclosing(string text, int cursor) => [.. CallsAround(text, cursor)];
 
     private IEnumerable<SignatureLine> CallsAround(string text, int cursor)
     {
         cursor = Math.Clamp(cursor, 0, text.Length);
-        // In the braces of a template, what is written is code. InTemplate blanks the rest, so offsets still hold.
+        // In the braces of a template, what is written is code. InTemplate keeps offsets, and the calls around the
+        // template are found there too.
+        var found = new HashSet<int>();
         if (Completer.InTemplate(text, cursor) is { Length: > 0 } code)
             foreach (var inner in CallsAround(code, cursor))
+            {
+                found.Add(inner.Start);
                 yield return inner;
+            }
 
         var syntax = Syntax.Of(text);
         var typing = SourceReaders.Of(text).NameStart(cursor);
@@ -44,7 +52,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         // A call is a list around the cursor whose head is something known.
         for (var list = syntax.Around(cursor); list is not null; list = list.Parent)
         {
-            if (list.Kind != NodeKind.List) continue;
+            if (list.Kind != NodeKind.List || found.Contains(list.Start)) continue;
             if (list.Children.Count == 0 || list.Children[0].Kind != NodeKind.Atom) continue;
             var head = list.Children[0];
             var onName = cursor <= head.End;
@@ -79,8 +87,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
             // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
-            var example = DefinedIn(text, syntax, name) is null ? evaluator.ExampleOf(name) : null;
-            yield return new SignatureLine(label, ranges, active, hint) { Name = name, Start = list.Start, Example = example };
+            yield return new SignatureLine(label, ranges, active, hint) { Name = name, Start = list.Start };
         }
     }
 

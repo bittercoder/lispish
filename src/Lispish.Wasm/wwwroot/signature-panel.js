@@ -1,15 +1,9 @@
 // The signature panel: where the cursor is in the call around it and the calls around that one, with the doc card of one
 // of them beside it.
 import { docCardOf } from './doc-card.js';
+import { colouredNodes, create } from './dom.js';
 import { segments } from './highlight.js';
 import { elbow, splitSegments } from './repl-logic.js';
-
-function element(tag, attributes, ...children) {
-    const made = document.createElement(tag);
-    for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
-    made.append(...children);
-    return made;
-}
 
 function svg(tag, attributes) {
     const made = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -35,8 +29,8 @@ function join(stairs) {
 
 /** 'changed' is called when the size of the panel or the card may no longer be what it was. */
 export function createSignaturePanel(runtime, changed) {
-    const panel = element('div', { class: 'lispish-signature-panel', role: 'group', 'aria-label': 'Signature' });
-    const card = element('div', { class: 'lispish-doc-card lispish-signature-card', role: 'note' });
+    const panel = create('div', { class: 'lispish-signature-panel', role: 'group', 'aria-label': 'Signature' });
+    const card = create('div', { class: 'lispish-doc-card lispish-signature-card', role: 'note' });
     panel.hidden = card.hidden = true;
     // So that both can be clicked and scrolled without the input losing its focus, which would close them.
     for (const popup of [panel, card]) popup.addEventListener('mousedown', event => event.preventDefault());
@@ -45,23 +39,25 @@ export function createSignaturePanel(runtime, changed) {
     let text = '';
     let cursor = 0;
     let selected = 0; // the call whose card is shown
-    let carded; // what the card was last asked of, so that it does not flicker
+    let carded; // what the card was last asked of
+    let shownCard = ''; // what it shows, so that it is rebuilt only when that changes
+    let drawn = ''; // the calls that the rows were made from
     let asked = 0;
 
     const colours = new Map(); // by label, so that a line that is drawn again is in colour at once
 
     // The signature, coloured as code, with the part that is being written marked.
     function marked({ label, parameters, active }) {
-        const line = element('span', {});
+        const line = create('span', {});
         const [from, to] = parameters[active] ?? [label.length, label.length];
         const paint = spans => {
-            const nodes = parts => parts.map(([part, name]) => name ? element('span', { class: `lispish-${name}` }, part) : part);
             const [before, current, after] = splitSegments(segments(label, spans), from, to);
-            line.replaceChildren(...nodes(before),
-                ...current.length ? [element('mark', { class: 'lispish-signature-current' }, ...nodes(current))] : [],
-                ...nodes(after));
+            line.replaceChildren(...colouredNodes(before),
+                ...current.length ? [create('mark', { class: 'lispish-signature-current' }, ...colouredNodes(current))] : [],
+                ...colouredNodes(after));
         };
         paint(colours.get(label) ?? []);
+        if (colours.size > 200) colours.clear();
         if (!colours.has(label)) runtime.highlight(label).then(
             spans => {
                 colours.set(label, spans);
@@ -72,7 +68,7 @@ export function createSignaturePanel(runtime, changed) {
     }
 
     function choice(index, cls, ...children) {
-        const button = element('button', { type: 'button', class: cls, 'aria-pressed': String(index === selected) }, ...children);
+        const button = create('button', { type: 'button', class: cls, 'aria-pressed': String(index === selected) }, ...children);
         button.addEventListener('click', () => {
             selected = index;
             draw();
@@ -94,19 +90,22 @@ export function createSignaturePanel(runtime, changed) {
             row.style.setProperty('--depth', Math.min(calls.length - 1 - i, 6));
             return row;
         }).reverse();
-        const stairs = element('div', { class: 'lispish-stairs' }, ...rows);
+        const stairs = create('div', { class: 'lispish-stairs' }, ...rows);
         const { hint } = calls[0];
         sized.disconnect();
-        panel.replaceChildren(stairs, ...hint ? [element('div', { class: 'lispish-signature-hint' }, hint)] : []);
+        panel.replaceChildren(stairs, ...hint ? [create('div', { class: 'lispish-signature-hint' }, hint)] : []);
         sized.observe(stairs);
-        showCard();
         changed();
     }
 
-    async function showCard() {
-        const mine = ++asked;
+    // Not asked while the panel is hidden, as it is for most of the time that a name is being typed.
+    async function fillCard() {
+        if (!calls.length) return;
         const { name } = calls[selected];
-        if (name === carded) return;
+        const wanted = JSON.stringify([name, text]);
+        if (wanted === carded) return;
+        carded = wanted;
+        const mine = ++asked;
         let written = null;
         try {
             if (name && runtime.documentation) written = await runtime.documentation(name, text, cursor);
@@ -114,7 +113,9 @@ export function createSignaturePanel(runtime, changed) {
             // the runtime has gone: there is just no card
         }
         if (mine !== asked) return;
-        carded = name;
+        const next = written ? JSON.stringify([name, written]) : '';
+        if (next === shownCard) return;
+        shownCard = next;
         card.replaceChildren(...written ? docCardOf(name, written, runtime.highlight) : []);
         card.scrollTop = 0;
         changed();
@@ -123,14 +124,19 @@ export function createSignaturePanel(runtime, changed) {
     return {
         panel,
         card,
+        /** Asks for the card of the chosen call, if it is not the one there is; changed is called once it is in. */
+        fillCard,
+        /** Whether a node is in the panel or its card. */
+        holds: node => panel.contains(node) || card.contains(node),
         /** Takes the calls around the cursor, innermost first. */
         set(found, source, at) {
             if (found[0]?.name !== calls[0]?.name || found.length !== calls.length) selected = 0;
-            if (source !== text) carded = undefined;
             calls = found;
             text = source;
             cursor = at;
-            if (calls.length) draw();
+            const made = JSON.stringify(found);
+            if (calls.length && made !== drawn) draw();
+            drawn = made;
         },
         /** Where the call that the panel is about starts, or undefined if it is about none. */
         get start() { return calls[0]?.start; },

@@ -132,9 +132,9 @@ public sealed partial class Completer(Evaluator evaluator)
         var written = Written(text, Read(text), start, Forms);
         // What the forms around the cursor bind hides a name of the same spelling that is defined.
         foreach (var local in NearestLocals(text, cursor, start))
-            written[local.Name] = (local.Detail, "local");
+            written[local.Name] = (local.Detail, "local", null);
         // Where a clause of the form around could be started, its word is offered.
-        foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form");
+        foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form", null);
         var removed = evaluator.RemovedAt(text, start);
         var global = evaluator.GlobalNames().Where(n => !removed(n));
         var names = text[..start].Trim() == "(" ? global.Concat(ReplCommands) : global;
@@ -291,14 +291,14 @@ public sealed partial class Completer(Evaluator evaluator)
 
     // What the text itself defines at its top level, by name, with the first line of each form. This holds even where the
     // text does not parse, and the name being typed is not counted. Later forms win over earlier ones.
-    private static Dictionary<string, (string Detail, string Kind)> Written(string text, Syntax syntax, int typing, FormRegistry forms)
+    private static Dictionary<string, (string Detail, string Kind, Node? Form)> Written(string text, Syntax syntax, int typing, FormRegistry forms)
     {
-        var found = new Dictionary<string, (string, string)>();
+        var found = new Dictionary<string, (string, string, Node?)>();
         var seen = FormsInText.Of(text, forms, syntax);
         foreach (var form in syntax.Top)
         foreach (var (name, kind) in Defining.In(text, form, seen))
             if (name.Start != typing)
-                found[text[name.Start..name.End]] = (FirstLineOf(text, form), KindName(kind));
+                found[text[name.Start..name.End]] = (FirstLineOf(text, form), KindName(kind), form);
         return found;
     }
 
@@ -340,35 +340,15 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         if (text is not null && cursor is { } at && LocalHelp(name, text, Math.Clamp(at, 0, text.Length)) is { } local) return local;
         if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined))
-        {
-            var definition = DefinitionOf(name, text);
-            return new(defined.Detail, defined.Kind, definition is null ? null : DocOf(text, definition), null)
-            {
-                Line = definition is null ? null : LineOf(text, definition.Start)
-            };
-        }
+            return new(defined.Detail, defined.Kind, DocOf(text, defined.Form!), null) { Line = LineOf(text, defined.Form!.Start) };
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name));
     }
 
-    private Node? DefinitionOf(string name, string text)
-    {
-        var seen = FormsInText.Of(text, Forms, Read(text));
-        return Read(text).Top.LastOrDefault(form =>
-            Defining.In(text, form, seen).Any(d => text[d.Name.Start..d.Name.End] == name));
-    }
-
-    private static string? DocOf(string text, Node definition)
-    {
-        if (SourceReading.ReadSlice(new SourceText(null, text), definition.Start, definition.End) is not [List { Count: > 3 } form]
-            || form.First is not Symbol head)
-            return null;
-
-        var word = Evaluator.Unprefixed(head.Name);
-        if (DefinitionHeads.IsDefn(word)) return DefnLayout.Doc(form);
-        var at = word == "defmacro" ? 3 : DefinitionHeads.IsDefine(word) && form[1] is List ? 2 : 0;
-        return at > 0 && form.Count > at + 1 && form[at] is StringValue doc ? doc.Value : null;
-    }
+    private static string? DocOf(string text, Node definition) =>
+        SourceReading.ReadSlice(new SourceText(null, text), definition.Start, definition.End) is [List form]
+            ? TextDefinition.Doc(form)
+            : null;
 
     private NameHelp? LocalHelp(string name, string text, int cursor)
     {

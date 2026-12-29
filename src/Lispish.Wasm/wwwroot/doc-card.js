@@ -1,5 +1,6 @@
 // The doc card, shown beside the suggestion list, says of the chosen name what kind of thing it is, how it is written, what it does
 // and a call that uses it.
+import { colouredNodes, create } from './dom.js';
 import { segments } from './highlight.js';
 import { codeParts, summaryAndRest } from './card-text.js';
 
@@ -9,19 +10,13 @@ const notes = {
     generic: 'picks a method by the types given',
 };
 
-function element(tag, cls, ...children) {
-    const made = document.createElement(tag);
-    made.className = cls;
-    made.append(...children);
-    return made;
-}
+const element = (tag, cls, ...children) => create(tag, { class: cls }, ...children);
 
 /** Code in an element, shown plain at first and coloured when the answer comes. */
 export function coded(highlight, tag, cls, source) {
     const made = element(tag, cls, source);
     highlight(source).then(
-        spans => made.replaceChildren(...segments(source, spans).map(([part, name]) =>
-            name ? element('span', `lispish-${name}`, part) : part)),
+        spans => made.replaceChildren(...colouredNodes(segments(source, spans))),
         () => { });
     return made;
 }
