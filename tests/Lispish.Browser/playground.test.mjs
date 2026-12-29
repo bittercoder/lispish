@@ -120,6 +120,32 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('the page is called Try It!, and ?mode= chooses the mode it opens in', async () => {
+        const heading = page.getByRole('heading', { name: 'Try It!' });
+        const mode = () => new URL(page.url()).searchParams.get('mode');
+        const program = page.getByLabel('Lispish program');
+        const prompt = page.getByLabel('Lispish input');
+        await heading.waitFor();
+        await page.getByRole('link', { name: 'Try It!' }).first().waitFor();
+        await shows(page.locator('.lispish-mode-label'), 'Mode');
+
+        await page.goto(`${address}?mode=repl`);
+        await prompt.waitFor();
+        assert.equal(await button('REPL').getAttribute('aria-pressed'), 'true');
+        assert.equal(await program.isVisible(), false);
+
+        await button('Playground').click();
+        assert.equal(mode(), 'playground');
+        await button('REPL').click();
+        assert.equal(mode(), 'repl');
+
+        await page.goto(`${address}?mode=playground`);
+        await program.waitFor();
+        await page.goto(`${address}?mode=nonsense`);
+        await program.waitFor();
+        assert.deepEqual(errors, []);
+    });
+
     test('the doc card shows a suggestion’s kind, signature and example, coloured as code', async () => {
         await button('REPL').click();
         await page.getByRole('status').filter({ hasText: /Loading/ }).waitFor({ state: 'hidden' });

@@ -1,6 +1,6 @@
 # Browser limitations
 
-The examples and the [Playground](repl.md) run the real interpreter in your browser, compiled to WebAssembly. Most things
+The examples and the [Try It!](repl.md) page run the real interpreter in your browser, compiled to WebAssembly. Most things
 behave as they do on your own machine, apart from the limits below. An example that is only there to be read isn't an
 editor, and doesn't run.
 
@@ -91,7 +91,7 @@ long as on your own machine.
 An example that runs as you type is limited to 300,000 steps, so that an unfinished loop doesn't hold up the next run.
 It tells you when it was stopped. **Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it without the limit.
 
-In an example, **Stop** appears when a run has been going for two seconds. In the Playground, **Stop** can be pressed
+In an example, **Stop** appears when a run has been going for two seconds. In Playground mode, **Stop** can be pressed
 while code is running. It ends the code by throwing away the runtime and starting another. In the REPL, you lose what you
 had defined. The examples on a page share one runtime, so stopping one stops the others.
 

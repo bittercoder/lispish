@@ -1,5 +1,5 @@
-# Playground
+# Try It!
 
 <div class="lispish-playground">
-<p>The Playground needs JavaScript.</p>
+<p>This page needs JavaScript.</p>
 </div>

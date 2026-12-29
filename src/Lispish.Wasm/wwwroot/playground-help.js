@@ -19,7 +19,7 @@ const replIntroduction = highlight => [
     create('p', {}, 'What you define stays for your next line, so you can build something up and test each part as you write it. ' +
         'To read about a function, type ', create('code', {}, '(doc map)'), '.'),
     create('p', {}, 'Reset starts a new session with nothing defined. Stop ends code that is still running, and you lose what ' +
-        'you had defined. Reloading the page loses it too. The Playground is separate: what a program defines there isn’t ' +
+        'you had defined. Reloading the page loses it too. The Playground mode is separate: what a program defines there isn’t ' +
         'known here.'),
     create('h3', {}, 'Keys'),
 ];

@@ -61,24 +61,33 @@
     margin-left: auto;
 }
 
+.lispish-mode-label {
+    color: var(--lispish-muted);
+    font-size: 13px;
+    font-weight: 700;
+}
+
 .lispish-playground .lispish-modes {
     display: flex;
     gap: 3px;
     padding: 3px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--lispish-text) 6%, var(--lispish-background));
+    border: 1px solid var(--lispish-border);
+    border-radius: 999px;
 }
 
 .lispish-playground .lispish-modes button {
     border-color: transparent;
+    border-radius: 999px;
     background: transparent;
+    color: var(--lispish-muted);
+    padding: 0 18px;
     font-weight: 700;
     font-size: 14px;
 }
 
 .lispish-playground .lispish-modes button[aria-pressed="true"] {
-    background: var(--lispish-background);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+    background: var(--lispish-bracket1);
+    color: var(--lispish-background);
 }
 
 .lispish-playground .lispish-stop {

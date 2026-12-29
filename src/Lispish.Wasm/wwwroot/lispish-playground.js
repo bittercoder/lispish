@@ -212,8 +212,8 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     }
 
     const modes = {
-        playground: button('Playground', {}, () => switchTo('playground')),
-        repl: button('REPL', {}, () => switchTo('repl')),
+        playground: button('Playground', {}, () => pick('playground')),
+        repl: button('REPL', {}, () => pick('repl')),
     };
     const resetButton = button('Reset', { title: 'Start again' }, () => reset());
     const stopButton = button('Stop', { title: 'Ends what is running', class: 'lispish-stop' }, () => stop());
@@ -246,7 +246,9 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
 
     container.replaceChildren(
         create('div', { class: 'lispish-top' },
-            create('div', { class: 'lispish-modes', role: 'group', 'aria-label': 'Mode' }, modes.playground, modes.repl),
+            create('span', { class: 'lispish-mode-label', id: 'lispish-mode-label' }, 'Mode'),
+            create('div', { class: 'lispish-modes', role: 'group', 'aria-labelledby': 'lispish-mode-label' },
+                modes.playground, modes.repl),
             create('span', { class: 'lispish-grow' }),
             resetButton, stopButton, helpButton),
         playground,
@@ -263,6 +265,14 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         stopButton.disabled = !busy;
         runButton.disabled = debugButton.disabled = running;
         status.textContent = runtimeStatus(state, running);
+    }
+
+    // The address follows the choice, so that it can be shared: ?mode= is what the page opens in.
+    function pick(next) {
+        const address = new URL(location.href);
+        address.searchParams.set('mode', next);
+        history.replaceState(history.state, '', address);
+        switchTo(next);
     }
 
     function switchTo(next) {
@@ -313,7 +323,8 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     });
 
     choose(sample);
-    switchTo('playground');
+    const asked = new URLSearchParams(location.search).get('mode');
+    switchTo(Object.hasOwn(modes, asked) ? asked : 'playground');
     showLayout();
     code.editor.show();
     runtime.start();

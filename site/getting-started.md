@@ -36,7 +36,7 @@ stops the run, so nothing after it happens:
 
 - The first visit downloads Lispish itself, about 10 MB.
 - Each example starts fresh and can't see the others. To build something up step by step, use the
-  [Playground](repl.md)'s REPL mode.
+  REPL mode of [Try It!](repl.md).
 - Written a loop that never ends? A run started by typing gives up after a while. **Ctrl+Enter** (**Cmd+Enter** on a
   Mac) runs without that limit, and **Stop** appears after two seconds.
 - The browser has no packages, new threads, web servers or access to your disk, and deep
