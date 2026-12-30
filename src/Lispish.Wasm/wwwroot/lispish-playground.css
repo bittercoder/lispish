@@ -10,6 +10,53 @@
     font-size: 15px;
 }
 
+/* What the page holds until the script fills it. */
+.lispish-loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    min-height: 50vh;
+    color: var(--lispish-muted);
+}
+
+/* The head's script sets data-nav, so without it the page says it needs one instead. */
+html:not([data-nav]) .lispish-loading {
+    display: none;
+}
+
+.lispish-loading::before,
+.lispish-playground .lispish-busy::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    border: 2px solid var(--lispish-border);
+    border-top-color: var(--lispish-bracket1);
+    border-radius: 50%;
+}
+
+.lispish-loading::before {
+    width: 24px;
+    height: 24px;
+}
+
+.lispish-playground .lispish-busy::before {
+    margin-right: 8px;
+    vertical-align: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .lispish-loading::before,
+    .lispish-playground .lispish-busy::before {
+        animation: lispish-spin 0.8s linear infinite;
+    }
+}
+
+@keyframes lispish-spin {
+    to { transform: rotate(1turn); }
+}
+
 .lispish-playground [hidden] {
     display: none !important;
 }

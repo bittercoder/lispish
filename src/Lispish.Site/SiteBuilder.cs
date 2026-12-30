@@ -315,7 +315,8 @@ public static partial class SiteBuilder
                 styles.Append($"<link rel=\"stylesheet\" href=\"{root}{sheet}{stamp}\">\n");
         }
         if (examples) script.Append(Mount("mountExamples", "lispish-example.js"));
-        if (page.HasPlayground) script.Append(Mount("mountPlaygrounds", "lispish-playground.js"));
+        if (page.HasPlayground)
+            script.Append(Mount("mountPlaygrounds", "lispish-playground.js", onError: PlaygroundFailed));
 
         var (unlisted, banner) = released is null
             ? ("", "")
@@ -337,8 +338,8 @@ public static partial class SiteBuilder
         }
 
         // A module's address has to start with ./ or ../, or the browser does not take it to be an address.
-        string Mount(string function, string file, string argument = "") =>
-            $"<script type=\"module\">\nimport {{ {function} }} from '{(root.Length == 0 ? "./" : root)}{file}{stamp}';\n" +
+        string Mount(string function, string file, string argument = "", string onError = "") =>
+            $"<script type=\"module\"{(onError.Length == 0 ? "" : $" onerror=\"{onError}\"")}>\nimport {{ {function} }} from '{(root.Length == 0 ? "./" : root)}{file}{stamp}';\n" +
             $"{function}({argument});\n</script>\n";
 
         return $"""
@@ -457,6 +458,11 @@ public static partial class SiteBuilder
         "new ResizeObserver(()=>{const now=side.clientWidth>0;if(now&&!shown)place();shown=now}).observe(side);" +
         "addEventListener('pagehide',()=>{if(side.clientWidth)try{sessionStorage.setItem(key,side.scrollTop)}catch{}});" +
         "addEventListener('pageshow',event=>{if(event.persisted)place()})}";
+
+    // For when a module of the Playground does not arrive, which would leave it saying it is loading for good.
+    private const string PlaygroundFailed =
+        "const said=document.querySelector('.lispish-loading');" +
+        "if(said){said.className='';said.textContent='The Playground could not be loaded. Check your connection and reload the page.'}";
 
     // The theme button's icon shows the theme that is in use, from the start. theme.js, which comes later, keeps it so.
     private const string ShowThemeMode =
