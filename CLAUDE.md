@@ -14,3 +14,19 @@
 - **Editor popups.** Call the parts of the browser editor's signature panel and completion popup what
   `src/Lispish.Wasm/EDITOR-UI.md` calls them.
 - **Docs.** Before changing `site/` or the README, use the `writing-docs` skill.
+
+## Agent skills
+
+### Issue tracker
+
+Specs and tickets are GitHub issues in `bittercoder/lispish`, through the `gh` CLI. The repo is public. See
+`docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See
+`docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
