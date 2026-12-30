@@ -93,7 +93,7 @@ public sealed partial class Evaluator
 
     private static Shape ShapeOf(CallSignature signature)
     {
-        var required = signature.Parameters.Where(p => p.Kind == ParameterKind.Positional).Select(p => p.Name.Trim('"')).ToArray();
+        var required = signature.Parameters.Where(p => p.Kind == ParameterKind.Positional).Select(p => p.Name).ToArray();
         return new(required, required.Length,
             signature.Parameters.Any(p => p.Kind == ParameterKind.Rest) || signature.Words.Contains("&key")
                 ? Any : required.Length + signature.Parameters.Sum(p => p.Kind == ParameterKind.Positional ? 0 : p.Arguments));

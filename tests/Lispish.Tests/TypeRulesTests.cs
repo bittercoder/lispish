@@ -64,6 +64,10 @@ public class TypeRulesTests
     [InlineData("System.IComparable", "String", "Checked")]
     [InlineData("String", "Integer", "Never")]
     [InlineData("Order", "Invoice", "Checked")]
+    [InlineData("String", "nil", "Never")]
+    [InlineData("String", "Number", "Never")]
+    [InlineData("String", "Seq", "Never")]
+    [InlineData("Int32", "Number", "Always")]
     public void OneTypeFitsAnother(string from, string to, string fit) => Assert.Equal(fit, TypeRules.Between(T(from), T(to)).ToString());
 
     [Fact]
@@ -76,6 +80,17 @@ public class TypeRulesTests
         Assert.Equal(Fit.Never, TypeRules.Between(T("List", T("String")), T("List", T("Integer"))));
         Assert.Equal(Fit.Checked, TypeRules.Between(T("Keyword"), Strategy));
         Assert.Equal(Fit.Never, TypeRules.Between(T("String"), Strategy));
+    }
+
+    [Fact]
+    public void ASetOfStringsIsCarriedByString_AndATestIsNeverSkipped()
+    {
+        var order = new ValuesType(false, new TypeValue(new StringValue("asc")), new TypeValue(new StringValue("desc")));
+        Assert.Equal(typeof(string), TypeRules.Carry(order).Carrier);
+        Assert.Equal(Fit.Checked, TypeRules.Between(T("String"), order));
+        var even = new WhereType(T("Integer"), new Symbol("even?"), "even");
+        Assert.Equal(Fit.Checked, TypeRules.Between(new ValuesType(false, new TypeValue(new IntValue(1))), even));
+        Assert.Equal(typeof(object), TypeRules.Carry(new UnionType(T("Nothing"), TypeExpr.Nil)).Carrier);
     }
 
     [Fact]

@@ -1,0 +1,11 @@
+error: Unbound symbol
+  ┌─ swap-named-arguments.lsp:2:8
+  │
+2 │ (swap! atom-or-tref c f + 1)
+  │        ^^^^^^^^^^^^ nothing is named atom-or-tref
+
+atom-or-tref is the name of a parameter of swap!, not something to write before its value. Arguments are given by position.
+
+Did you mean:
+
+    (swap! c + 1)

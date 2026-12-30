@@ -32,6 +32,15 @@ public class SignatureRecordTests
     }
 
     [Fact]
+    public void ABuiltInsParameterNames_HaveNoQuotes()
+    {
+        using var evaluator = new Evaluator();
+
+        Assert.Equal("(\"id\" \"version\")", Eval(evaluator, "(map :name (:parameters (first (signature package))))"));
+        Assert.StartsWith("(lisp/map ", new SignatureHelper(evaluator).At("(lisp/map ", 10)!.Label);
+    }
+
+    [Fact]
     public void Signature_GivesAMapForEachWayOfCalling()
     {
         using var evaluator = new Evaluator();

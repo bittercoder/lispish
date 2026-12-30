@@ -53,13 +53,14 @@ internal static class TypeRules
             NamedType named => Find(named.Name) ?? typeof(object),
             BoundedType bounded => Carry(bounded.Type).Carrier,
             WhereType where => Carry(where.Type).Carrier,
-            ValuesType values => values.Values.Select(v => v.Value.GetType()).Distinct().ToList() is [var one] ? one : typeof(object),
+            ValuesType values => values.Values.Select(v => CarrierOf(v.Value)).Distinct().ToList() is [var one] ? one : typeof(object),
             ShapeType => typeof(MapValue),
             FunctionType => typeof(Delegate),
             UnionType union => union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one] ? Carry(one).Carrier : typeof(object),
             _ => typeof(object)
         };
-        if (type is UnionType && allowsNil && carrier.IsValueType && Nullable.GetUnderlyingType(carrier) is null)
+        if (type is UnionType && carrier == typeof(void)) carrier = typeof(object);
+        else if (type is UnionType && allowsNil && carrier.IsValueType && Nullable.GetUnderlyingType(carrier) is null)
             carrier = typeof(Nullable<>).MakeGenericType(carrier);
         return new CarriedType(carrier, allowsNil, type);
     }
@@ -90,7 +91,8 @@ internal static class TypeRules
                 return Either(union.Choices.Select(c => Between(c, to)));
             // What the values are is known, so each is asked as it would be when it arrives.
             case (ValuesType { Open: false } values, _):
-                return Either(values.Values.Select(v => Accepts(v.Value, to) ? Fit.Always : Fit.Never));
+                var each = Either(values.Values.Select(v => Accepts(v.Value, to) ? Fit.Always : Fit.Never));
+                return HasTest(to) ? AtBest(each) : each;
             case (_, UnionType union):
                 return union.Choices.Max(c => Between(from, c));
             case (_, IntersectionType all):
@@ -109,7 +111,7 @@ internal static class TypeRules
                 return AtBest(Between(from, where.Type));
             case (_, ValuesType values):
                 return values.Open ? Fit.Always
-                    : values.Values.Any(v => Carry(from).Carrier.IsInstanceOfType(v.Value)) ? Fit.Checked : Fit.Never;
+                    : values.Values.Any(v => Carry(from).Carrier.IsAssignableFrom(CarrierOf(v.Value))) ? Fit.Checked : Fit.Never;
             case (NamedType named, ShapeType):
                 return named.Name is "Map" or "Object" ? Fit.Checked : Fit.Never;
             case (ShapeType held, ShapeType asked):
@@ -125,6 +127,26 @@ internal static class TypeRules
                 return Fit.Checked;
         }
     }
+
+    private static System.Type CarrierOf(SExprBase value) => value switch
+    {
+        StringValue => typeof(string),
+        IntValue => typeof(long),
+        CharacterValue => typeof(char),
+        BooleanValue => typeof(bool),
+        DoubleValue => typeof(double),
+        _ => value.GetType()
+    };
+
+    // A test is not run here, so what has one is never certain to fit.
+    private static bool HasTest(TypeExpr type) => type switch
+    {
+        WhereType => true,
+        BoundedType bounded => HasTest(bounded.Type),
+        UnionType union => union.Choices.Any(HasTest),
+        IntersectionType all => all.All.Any(HasTest),
+        _ => false
+    };
 
     private static Fit AtBest(Fit fit) => fit == Fit.Never ? Fit.Never : Fit.Checked;
 
@@ -144,7 +166,11 @@ internal static class TypeRules
             if (to.Name is "Number" or "Single" or "Double" or "Decimal" or "Ratio") return Fit.Always;
         }
 
-        if (to.Name == "Number") return Fractional.Contains(from.Name) ? Fit.Always : Unrelated(from, to);
+        // These are not .NET types, so what .NET would take for their carriers says nothing.
+        var mayBe = from.Name == "Object" || Find(from.Name) is null ? Fit.Checked : Fit.Never;
+        if (to.Name == "nil") return Fit.Never;
+        if (to.Name == "Number") return Fractional.Contains(from.Name) ? Fit.Always : mayBe;
+        if (to.Name == "Seq" && !Sequences.Contains(from.Name)) return mayBe;
         if (Fractional.Contains(from.Name) && Whole.ContainsKey(to.Name)) return Fit.Never;
 
         if (from.Name == to.Name || to.Name == "Seq" && Sequences.Contains(from.Name))

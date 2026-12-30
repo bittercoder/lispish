@@ -83,7 +83,7 @@ public sealed record Parameter
         : written is ['[', .. var optional, ']'] ? new(written, optional, ParameterKind.Optional)
         : written.StartsWith("& ", StringComparison.Ordinal) ? new(written, written[2..], ParameterKind.Rest)
         : written.EndsWith("...", StringComparison.Ordinal) ? new(written, written[..^3], ParameterKind.Rest)
-        : new(written, written, ParameterKind.Positional);
+        : new(written, written.Trim('"'), ParameterKind.Positional);
 
     // One of a parameter list that a program or a form wrote, where brackets are a pattern and not a sign that the
     // parameter may be left out.

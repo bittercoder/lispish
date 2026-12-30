@@ -279,7 +279,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
     private CallSignature? RequiredOrSession(string text, string name)
     {
         if (RequiredLibraries.In(text).GetValueOrDefault(name)?.SignatureAs(name) is { } required) return required;
-        return evaluator.FormOf(name) is null && evaluator.SignaturesOf(name) is [var way, ..] ? way : null;
+        return evaluator.FormOf(name) is null && evaluator.SignaturesOf(name) is [var way, ..] ? way with { Name = name } : null;
     }
 
     // The parameters as written, but for what describes an &key one.
