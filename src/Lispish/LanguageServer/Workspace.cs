@@ -302,7 +302,7 @@ internal sealed class Workspace
     private void Set(string key, string text, bool open)
     {
         var info = Index(key, text, open, Forms());
-        // Text being typed often does not parse; what the file last defined is kept for an open document, and nothing for one on disk.
+        // A module form that is being typed leaves what the file last defined, for an open document.
         if (info is null)
         {
             if (!open || !_files.TryGetValue(key, out var previous)) info = new FileInfo(key, text, open, null, [], []);
@@ -314,15 +314,10 @@ internal sealed class Workspace
 
     private static FileInfo? Index(string uri, string text, bool open, FormRegistry? known = null)
     {
-        IReadOnlyList<SExprBase> forms;
-        try
-        {
-            forms = Parser.ParseAll(text);
-        }
-        catch (ParseException)
-        {
-            return null;
-        }
+        var half = HalfWritten.Of(text);
+        // Without its module form a file cannot say what it exports, so what it last said is kept.
+        if (half.Broken.Any(n => n.Head is { } h && text[h.Start..h.End] == "module")) return null;
+        var forms = Parser.ParseAll(half.Readable);
 
         string? module = null;
         var exports = new List<string>();

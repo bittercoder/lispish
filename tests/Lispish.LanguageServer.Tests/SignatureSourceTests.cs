@@ -90,4 +90,40 @@ public class SignatureSourceTests
     [InlineData("(defn add [a b] a)\n(add (|))")]
     [InlineData("(defn add [a b] a)\n(add (|")]
     public void AnEmptyListHasTheHelpOfWhatIsAroundIt(string text) => SameAsThePlayground(text);
+
+    [Theory]
+    [InlineData("(defn good \"Adds.\" [x y] x)\n(defn bad [a] (a :))\n(go|od 1 2)")]
+    [InlineData("(defn good \"Adds.\" [x y] x)\n(defn bad [a]\n  (a\n\n(go|od 1 2)")]
+    public void HoverSurvivesABrokenDefinition(string text) =>
+        Assert.Contains("(defn good", Ask("textDocument/hover", text)!.ToJsonString());
+
+    [Theory]
+    [InlineData("(require \"lib.lsp\")\n(defn bad [a] (a :))\n(area 1 |)")]
+    [InlineData("(require \"lib.lsp\")\n(defn bad [a]\n  (a\n\n(area 1 |")]
+    [InlineData("(require \"lib.lsp\")\n(defn bad []\n  (area 1 :|")]
+    public void AFunctionOfAnotherFileKeepsItsHelp(string textWithCursor)
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export area))\n(defn area [width &key (unit :m \"the unit\")] width)\n(defn broken [a] (a :))"));
+        var (text, offset) = Cursor(textWithCursor);
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("main.lsp"), text);
+        var line = text[..offset].Count(c => c == '\n');
+        var help = client.Request("textDocument/signatureHelp", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(ws.UriOf("main.lsp")),
+            ["position"] = TestClient.Position(line, offset - (text[..offset].LastIndexOf('\n') + 1))
+        })["result"];
+        Assert.Equal("(area width [:unit :m])", (string?)help?["signatures"]![0]!["label"]);
+    }
+
+    [Fact]
+    public void NothingIsJudgedAgainstADefinitionThatDoesNotParse()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export area))\n(defn area [width] (width :))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\")\n(area 1 2 3)");
+        Assert.Empty(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray());
+    }
 }

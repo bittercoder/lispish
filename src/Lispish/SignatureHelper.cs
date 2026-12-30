@@ -270,7 +270,6 @@ public sealed class SignatureHelper(Evaluator evaluator)
     {
         if (FormHelp.MemberForm(text, list) is { } member) return Ways(member.Signature);
         if (FunctionNamed(text, syntax, head, name) is { } function) return [function];
-        if (evaluator.RemovedAt(text, head.Start)(name)) return [];
         if (evaluator.Describe(name) is (_, { } signature)) return Ways(signature);
         return evaluator.FormOf(name) is { } form ? Ways(form.Signature) : [];
     }
@@ -283,7 +282,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         if (Elsewhere?.Invoke(name, at.Start) is { } elsewhere) return elsewhere;
         if (RequiredLibraries.In(text).GetValueOrDefault(name) is { Parameters: { } parameters })
             return (name, [.. parameters]);
-        return !evaluator.RemovedAt(text, at.Start)(name) && evaluator.Describe(name) is (_, { Length: > 2 } signature)
+        return evaluator.Describe(name) is (_, { Length: > 2 } signature)
             && Ways(signature) is [var way, ..] ? (name, way.Parameters) : null;
     }
 

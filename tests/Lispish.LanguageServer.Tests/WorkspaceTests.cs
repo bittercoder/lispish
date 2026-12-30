@@ -55,12 +55,12 @@ public class WorkspaceTests
     }
 
     [Fact]
-    public void SkipsFilesThatDoNotParse()
+    public void ReadsWhatItCanOfFilesThatDoNotParse()
     {
         using var ws = new TempWorkspace(("bad.lsp", "(defn oops ["), ("ok.lsp", "(def fine 1)"));
         using var client = new TestClient();
         client.Initialize(ws.RootUri);
-        Assert.Equal(["fine"], Names(Query(client, "")));
+        Assert.Equal(["fine", "oops"], Names(Query(client, "")).Order(StringComparer.Ordinal));
     }
 
     [Fact]

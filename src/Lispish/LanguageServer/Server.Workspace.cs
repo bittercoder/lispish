@@ -23,9 +23,17 @@ internal sealed partial class Server
     // Where the global name at an offset of an open document comes from, if it is defined in or imported from a file of the workspace.
     private Origin? OriginAt(string uri, int offset)
     {
-        if (_workspace.Find(uri) is not { } file || ResolverOf(uri, file.Text)?.Resolve(offset) is not { IsLocal: false } resolution)
+        if (_workspace.Find(uri) is not { } file) return null;
+        if (EditingResolverOf(uri, file.Text)?.Resolve(offset) is { } resolution)
+            return resolution.IsLocal ? null : _crossFile.OriginOf(file, resolution.Name, offset);
+        // In a form that does not parse, the name is what is written there, unless the form binds it.
+        if (!HalfWritten.Of(file.Text).Broken.Any(n => n.Start <= offset && offset <= n.End)
+            || new TextIndex(file.Text).TokenAt(offset) is not var (start, end))
             return null;
-        return _crossFile.OriginOf(file, resolution.Name, offset);
+        var name = file.Text[start..end];
+        return CompletionScope.Locals(file.Text, Syntax.Of(file.Text), offset, start, FormsFor(uri)).Any(l => l.Name == name)
+            ? null
+            : _crossFile.OriginOf(file, name, offset);
     }
 
     // As OriginAt, but a name imported under :rename is its own origin in the file that renamed it.
