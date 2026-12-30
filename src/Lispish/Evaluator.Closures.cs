@@ -215,7 +215,9 @@ public sealed partial class Evaluator
                     Secondary = closure.DefinedAt.IsKnown
                         ? [new Label(closure.DefinedAt, $"{name} takes {takes}")]
                         : [],
-                    Hint = Suggest.DidYouMean(near) ?? (keywords.Count == 1 ? $"Its only keyword is {keywords[0]}." : $"Its keywords are {Suggest.Join(keywords)}."),
+                    Hint = Suggest.DidYouMean(near) ?? (keywords.Count == 1
+                        ? $"Its only keyword is {keywords[0]}."
+                        : $"Its keywords are {Suggest.Join(keywords)}."),
                     Fixes = written.IsKnown ? FixEdits.Renames(written, ":" + keyword, near) : []
                 };
             }

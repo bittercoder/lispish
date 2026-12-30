@@ -376,8 +376,6 @@
 
 ; ---- policies
 
-(def %ft-policy-keys '(:retry :backoff :then))
-
 ; A selector that can match something: :all, a kind, a stage op, or a set of the graph's nodes.
 (defn %ft-check-selector [graph match]
   (let [known (or (equals match :all) (some (fn [k] (equals k match)) flow/kinds) (has? (flow/stages) match))]

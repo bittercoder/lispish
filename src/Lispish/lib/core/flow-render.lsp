@@ -287,7 +287,7 @@
         (list "failed" "ended with an error")
         (list "done" "finished")))
 
-; Whether the options leave the key on, which they do unless they say {:key false}.
+; The key is on unless :key is false, so nil leaves it on.
 (defn %fr-key? [key]
   (not (equals key false)))
 
