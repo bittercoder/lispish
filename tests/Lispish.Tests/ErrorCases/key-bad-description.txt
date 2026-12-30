@@ -1,0 +1,7 @@
+error: Bad parameter
+  ┌─ key-bad-description.lsp:1:26
+  │
+1 │ (defn connect [host &key (port 80 443)] host)
+  │                          ^^^^^^^^^^^^^ this is not a parameter with a default
+
+Write its name, its default and, if you like, a string that describes it, as in (port 80 "the port").

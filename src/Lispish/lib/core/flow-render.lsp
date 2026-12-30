@@ -300,8 +300,9 @@
           (list (str "    " (join " ~~~ " (map (fn [s] (str "zkey_" (first s))) %fr-states-key))) "  end")))
 
 (defn flow/->mermaid
-  "The Mermaid flowchart (left to right) of a flow graph, or of a snapshot of one, as text, each node with its name in bold and what it is in italics. A snapshot adds a class to each node (idle, running, blocked, failed or done) and the occupancy of each edge, and a key that says what the colours are, in a column before the flow, which is then a block of its own, unless the option :key false is given, as in (flow/->mermaid snapshot :key false). A docstring of a node is shown under its words."
-  [x &key (key true)]
+  "The Mermaid flowchart (left to right) of a flow graph, or of a snapshot of one, as text, each node with its name in bold and what it is in italics. A snapshot adds a class to each node (idle, running, blocked, failed or done) and the occupancy of each edge, and a key that says what the colours are, in a column before the flow, which is then a block of its own. A docstring of a node is shown under its words."
+  [x
+   &key (key true "false leaves out the key to the colours of a snapshot")]
   (let [view (%fr-view x)
         ids (%fr-mermaid-ids view)
         key? (and (get view :snapshot?) (%fr-key? key) (not (empty? (get view :nodes))))
@@ -368,8 +369,9 @@
           (list "  }")))
 
 (defn flow/->dot
-  "The Graphviz DOT digraph (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot fills each node with the colour of its state and labels each edge with its occupancy, and has a key that says what the colours are, unless the option :key false is given."
-  [x &key (key true)]
+  "The Graphviz DOT digraph (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot fills each node with the colour of its state and labels each edge with its occupancy, and has a key that says what the colours are."
+  [x
+   &key (key true "false leaves out the key to the colours of a snapshot")]
   (let [view (%fr-view x)]
     (join "\n" (concat (list (str "digraph " (%fr-dot-quote (str (get (get view :graph) :name))) " {")
                              "  rankdir=LR;"

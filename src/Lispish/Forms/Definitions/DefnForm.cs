@@ -51,7 +51,7 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
 
         Evaluator.RequireBindable(name, env);
         var closure = Evaluator.MakeClosure(name.Name, parameters, body, env, form.Position);
-        var doc = at == 3 ? ((StringValue)form[2]).Value : closure.Doc;
+        var doc = at == 3 ? OptionNotes.AddTo(((StringValue)form[2]).Value, parameters) : closure.Doc;
         return (name, closure with { DefinedAt = written.Position, Doc = doc });
     }
 

@@ -19,6 +19,10 @@ A function that takes `:name value` options declares each one after `&key`, with
 (max-restarts 3) (per 5000)]`. Editors read the list from there, show `[:max-restarts 3]` in the signature line, and
 complete the keywords. Don't take them as a bare `& options`.
 
+Describe each one after its default, `(per 5000 "the time in milliseconds that :max-restarts is counted in")`, with
+`nil` where there is no default: `(x nil "the column along the axis")`. The descriptions are added to the doc, so the
+docstring says what the function does and leaves the options to them.
+
 Where the function hands the options on as a list, such as to a .NET built-in, keep the list and name the options too:
 `[frame & options &key x y (title "")]`. `options` is what was written, so what was not given stays apart from `nil`, and
 errors still point at the item at fault. A default written there only tells the reader, so it must match the one that
