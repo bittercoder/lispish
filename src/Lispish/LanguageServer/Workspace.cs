@@ -26,6 +26,11 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     public IReadOnlyList<string> ExportList { get; init; } = [];
 
     /// <summary>
+    /// Whether a form that does not parse may have given names, exports or requires that cannot be read from it.
+    /// </summary>
+    public bool Lossy { get; init; }
+
+    /// <summary>
     /// Whether it is a module that ships in the assembly, such as lispish.frames. It is read for what it exports, and
     /// there is no file of it to go to or to change.
     /// </summary>
@@ -302,21 +307,36 @@ internal sealed class Workspace
     private void Set(string key, string text, bool open)
     {
         var info = Index(key, text, open, Forms());
-        // A module form that is being typed leaves what the file last defined, for an open document.
-        if (info is null)
-        {
-            if (!open || !_files.TryGetValue(key, out var previous)) info = new FileInfo(key, text, open, null, [], []);
-            else info = previous with { Text = text, IsOpen = true };
-        }
+        // While such a form is typed in an open document, what the file last said is not forgotten.
+        if (info.Lossy && open && _files.TryGetValue(key, out var previous)) info = Remembering(info, previous);
 
         _files[key] = info;
     }
 
-    private static FileInfo? Index(string uri, string text, bool open, FormRegistry? known = null)
+    // What can be read of a file, with what it said before that can no longer be read. Where that was written is only
+    // roughly known, so it is kept within the text and marked as broken.
+    private static FileInfo Remembering(FileInfo read, FileInfo previous)
+    {
+        var names = read.Definitions.Select(d => d.Name).ToHashSet();
+        int Within(int at) => Math.Min(at, read.Text.Length);
+        var lost = previous.Definitions.Where(d => !names.Contains(d.Name)).Select(d => d with
+        {
+            Start = Within(d.Start), End = Within(d.End), NameStart = Within(d.NameStart), NameEnd = Within(d.NameEnd), Broken = true
+        });
+        return read with
+        {
+            ModuleName = read.ModuleName ?? previous.ModuleName,
+            Definitions = [.. read.Definitions, .. lost],
+            Requires = [.. read.Requires, .. previous.Requires.Where(p => read.Requires.All(r => r.Target != p.Target || r.Alias != p.Alias))],
+            ExportList = read.ExportList.Count > 0 ? read.ExportList : previous.ExportList,
+            HasPackageForm = read.HasPackageForm || previous.HasPackageForm,
+            UnfollowedLoad = read.UnfollowedLoad || previous.UnfollowedLoad
+        };
+    }
+
+    private static FileInfo Index(string uri, string text, bool open, FormRegistry? known = null)
     {
         var half = HalfWritten.Of(text);
-        // Without its module form a file cannot say what it exports, so what it last said is kept.
-        if (half.Broken.Any(n => n.Head is { } h && text[h.Start..h.End] == "module")) return null;
         var forms = Parser.ParseAll(half.Readable);
 
         string? module = null;
@@ -338,6 +358,7 @@ internal sealed class Workspace
         return new FileInfo(uri, text, open, module, Definitions.Find(text, known), requires)
         {
             ExportList = exports,
+            Lossy = half.Broken.Any(n => n.Head is not { } h || !DefinitionHeads.IsDefinition(text[h.Start..h.End])),
             HasPackageForm = forms.Any(f => f is List { IsEmpty: false } form && Evaluator.Is(form.First, "package")),
             Deprecations = Deprecation.In(forms),
             UnfollowedLoad = forms.Sum(CountLoads) > loads

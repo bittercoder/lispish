@@ -41,4 +41,20 @@ public class HalfWrittenTests
         var help = new Completer(new Evaluator()).Help("bad", text, cursor);
         Assert.Equal("function", help?.Kind);
     }
+
+    [Fact]
+    public void ACallThatStartsLikeADefinitionStaysInside()
+    {
+        var (text, cursor) = At("(let [a 1]\n(default-value a|");
+        Assert.Contains("a", new Completer(new Evaluator()).Complete(text, cursor, all: true).Items);
+    }
+
+    [Fact]
+    public void AStringAtTheEndDoesNotCutUpTheFormsBefore()
+    {
+        const string text = "(do\n(def x 1))\n\"done\"";
+        Assert.Contains("x", new Completer(new Evaluator()).Complete(text + "\n(x", text.Length + 3, all: true).Items);
+        Assert.True(Syntax.Of(text).Top[0].Closed);
+        Assert.Equal(2, Syntax.Of(text).Top.Count);
+    }
 }

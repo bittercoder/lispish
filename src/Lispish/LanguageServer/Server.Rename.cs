@@ -30,9 +30,14 @@ internal sealed partial class Server
             && file is not null && !file.Text[alias.Start..alias.End].Contains(":as", StringComparison.Ordinal))
             throw new RpcException(RpcException.RequestFailed,
                 $"'{resolution.Name}' is the type's own name, so it cannot be renamed; to use another, write (import {alias.Aliased} :as Name)");
+        // The uses in a file that does not parse cannot all be found, the definition among them.
+        if (!resolution.IsLocal && NameOriginAt(uri, offset) is { } defined && HalfWritten.Of(defined.File.Text).Broken.Count > 0)
+            throw new RpcException(RpcException.RequestFailed,
+                $"'{resolution.Name}' cannot be renamed while {Path.GetFileName(new Uri(defined.File.Uri).LocalPath)}, which defines it, does not parse");
         // A name that other files write is renamed in all of them, so its writing is just the name after any alias.
         if (!resolution.IsLocal && AcrossFiles(parameters, offset) is { } origin)
         {
+
             // Written unqualified, even under a local name from :rename, the writing is the name as it stands.
             if (!resolution.Name.Contains('/')) return (resolution, at, index, text);
             var member = at.Range.Start + resolution.Name.Length - origin.Name.Length;

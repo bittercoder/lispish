@@ -21,7 +21,9 @@ internal sealed partial class Server
         var uri = UriOf(parameters);
         var index = new TextIndex(text);
         var result = new JsonArray();
-        foreach (var d in Definitions.Find(text, FormsFor(uri)).Where(d => d.SymbolKind != 6))
+        // References cannot be counted in a file that does not parse.
+        var counted = HalfWritten.Of(text).Broken.Count == 0 ? Definitions.Find(text, FormsFor(uri)) : [];
+        foreach (var d in counted.Where(d => d.SymbolKind != 6))
             result.Add(new JsonObject
             {
                 ["range"] = index.Range(d.NameStart, d.NameEnd),

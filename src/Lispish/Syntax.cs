@@ -43,14 +43,24 @@ internal sealed class Syntax
     public static Syntax Of(string text)
     {
         var syntax = Read(text, recover: false);
-        return syntax.Top is [.., { Closed: false } or { Kind: NodeKind.String }] ? Read(text, recover: true) : syntax;
+        return syntax.Top is [.., { Closed: false }] ? Read(text, recover: true) : syntax;
     }
 
-    // Words that a top-level form starts with, and that are seldom written at the start of a line inside another form.
-    private static bool StartsDefinition(string text, int at) =>
-        text.AsSpan(at) is ['(', .. var word]
-        && (word.StartsWith("def") || word.StartsWith("require ") || word.StartsWith("module ") || word.StartsWith("deprecate ")
-            || word.StartsWith("import "));
+    // The heads that a top-level form starts with, and that are seldom written at the start of a line inside another form.
+    private static readonly HashSet<string> TopLevelHeads = new(StringComparer.Ordinal)
+    {
+        "def", "define", "define-async", "defn", "defn-async", "defmacro", "defpattern", "defgeneric", "defmethod",
+        "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defexception", "defonce", "defserver",
+        "defstage", "defendpoints", "require", "module", "deprecate", "import"
+    };
+
+    private static bool StartsDefinition(string text, int at)
+    {
+        if (text[at] != '(') return false;
+        var end = at + 1;
+        while (end < text.Length && !Highlighter.EndsName(text, end)) end++;
+        return TopLevelHeads.Contains(text[(at + 1)..end]);
+    }
 
     private static Syntax Read(string text, bool recover)
     {
@@ -123,10 +133,10 @@ internal sealed class Syntax
             {
                 for (i++; i < text.Length && text[i] != '"'; i++)
                     if (text[i] == '\\') i++;
+                var ended = i < text.Length;
                 // A string that is never ended stops where the next definition starts.
-                if (recover && i >= text.Length && NextDefinition(text, start) is { } next) i = next;
-                else i = Math.Min(i + 1, text.Length);
-                Add(new Node(NodeKind.String, start, open) { End = i });
+                i = ended ? i + 1 : recover && NextDefinition(text, start) is { } next ? next : text.Length;
+                Add(new Node(NodeKind.String, start, open) { End = i, Closed = ended });
             }
             else if (Scanning.CharacterPrefix(text.AsSpan(i)) is var prefix and > 0)
             {
@@ -149,7 +159,7 @@ internal sealed class Syntax
     private static int? NextDefinition(string text, int from)
     {
         for (var at = text.IndexOf("\n(", from, StringComparison.Ordinal); at >= 0; at = text.IndexOf("\n(", at + 1, StringComparison.Ordinal))
-            if (StartsDefinition(text, at + 1))
+            if (at + 1 < text.Length && StartsDefinition(text, at + 1))
                 return at + 1;
         return null;
     }
@@ -166,20 +176,5 @@ internal sealed class Syntax
         }
 
         return found;
-    }
-
-    /// <summary>Whether the offset is inside a comment or a string.</summary>
-    public bool InsideCommentOrString(int offset) =>
-        Comments.Any(c => c.Start < offset && (offset < c.End || offset == c.End && !c.IsBlock)) || StringAround(Top, offset);
-
-    private static bool StringAround(List<Node> nodes, int offset)
-    {
-        foreach (var node in nodes)
-        {
-            if (node.Kind == NodeKind.String && node.Start < offset && offset < node.End) return true;
-            if (node.IsContainer && node.Start < offset && offset <= node.End && StringAround(node.Children, offset)) return true;
-        }
-
-        return false;
     }
 }

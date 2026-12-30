@@ -126,4 +126,71 @@ public class SignatureSourceTests
         client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\")\n(area 1 2 3)");
         Assert.Empty(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray());
     }
+
+    [Fact]
+    public void IndentingAfterAnUnfinishedDefinitionDoesNotFail()
+    {
+        const string text = "(defn a []\n  (foo\n\n(defn b []\n";
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, text);
+        var response = client.Request("textDocument/onTypeFormatting", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["position"] = TestClient.Position(4, 0),
+            ["ch"] = "\n",
+            ["options"] = new JsonObject()
+        });
+        Assert.Null(response["error"]);
+    }
+
+    [Fact]
+    public void AHalfWrittenFileHasNoReferenceCounts()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(defn f [] 1)\n(f)\n(defn g [] (");
+        var lenses = client.Request("textDocument/codeLens", new JsonObject { ["textDocument"] = TestClient.Uri(Uri) })["result"]!;
+        Assert.Empty(lenses.AsArray());
+    }
+
+    [Fact]
+    public void ARenameIsRefusedWhileTheDefiningFileDoesNotParse()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export area))\n(defn area [w] w)\n(defn x [a] (a :))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\")\n(area 1)");
+        var response = client.Request("textDocument/rename", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(ws.UriOf("main.lsp")),
+            ["position"] = TestClient.Position(1, 2),
+            ["newName"] = "size"
+        });
+        Assert.NotNull(response["error"]);
+    }
+
+    [Theory]
+    [InlineData("(defunion Shape (circle r) (square :)")]
+    [InlineData("(defunion Shape (circle r) (square s))\n(require :)")]
+    public void TypingInAModuleKeepsWhatItLastGaveOthers(string typed)
+    {
+        const string module = "(module lib (export circle))\n";
+        using var ws = new TempWorkspace(("lib.lsp", module + "(defunion Shape (circle r) (square s))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("lib.lsp"), module + "(defunion Shape (circle r) (square s))");
+        client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\")\n(circle 1)");
+        client.Notify("textDocument/didChange", new JsonObject
+        {
+            ["textDocument"] = new JsonObject { ["uri"] = ws.UriOf("lib.lsp"), ["version"] = 2 },
+            ["contentChanges"] = new JsonArray(new JsonObject { ["text"] = module + typed })
+        });
+        var help = client.Request("textDocument/definition", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(ws.UriOf("main.lsp")),
+            ["position"] = TestClient.Position(1, 2)
+        })["result"];
+        Assert.NotNull(help);
+    }
 }
