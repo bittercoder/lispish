@@ -41,6 +41,21 @@ metadata and the version of `lispish.abstractions`. Projects then need that vers
 It lists under "Change these too" a version that it can't change, such as one written `$(...)` or one in a
 `Directory.Packages.props` file.
 
+## From 0.6
+
+Lispish {{next}} reports mistakes in options that 0.6 ignored:
+
+- A misspelled option of `forward`, `flow/graph`, `flow/->mermaid`, `flow/->dot` or `flow/->svg` is an error.
+- An option written twice is an error for [supervisors](supervisors.md) and the flow functions too.
+
+```lisp
+(flow/graph "shop" :docs "Takes orders")
+;error> flow/graph: unknown keyword :docs
+```
+
+The messages for unknown, missing and repeated options changed, for example to `unknown keyword :sep`. Change tests
+that compare the old text.
+
 ## From 0.5
 
 Lispish 0.6 changed how code is written, to be much as Clojure is. The old forms, lists of names and literals are
