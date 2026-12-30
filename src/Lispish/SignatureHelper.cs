@@ -20,16 +20,46 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
 /// <summary>Finds the signature of the call that the cursor is inside, in source that may well be unfinished.</summary>
 public sealed class SignatureHelper(Evaluator evaluator)
 {
+    private readonly FormRegistry? _forms;
+
+    /// <summary>The forms there are, and the shapes of the macros that the text may call.</summary>
+    internal FormRegistry Forms
+    {
+        get => _forms ?? evaluator.EditingForms;
+        init => _forms = value;
+    }
+
+    /// <summary>The type names that the files which the text requires give to types.</summary>
+    internal IReadOnlyDictionary<string, string> Imported { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// The parameters of a function that another file defines, by the name at an offset of the text, where a host can see
+    /// other files.
+    /// </summary>
+    internal Func<string, int, (string Name, List<string> Parameters)?>? Elsewhere { get; init; }
+
+    private Completer Completer => new(evaluator) { Imported = Imported, Forms = Forms };
+
     /// <summary>The signature of the innermost call around the cursor, or null outside a call.</summary>
     public SignatureLine? At(string text, int cursor) =>
-        CallsAround(text, cursor).FirstOrDefault() is not { } call ? null
-        : call.Name is not { } name || DefinedIn(text, Syntax.Of(text), name) is not null ? call
-        : call with { Example = evaluator.ExampleOf(name) };
+        CallsAround(text, cursor).FirstOrDefault() is not { Lines: not null } found ? null
+        : found.Lines[found.Chosen] is var call && call.Name is { } name && DefinedIn(text, Syntax.Of(text), name) is null
+            ? call with { Example = evaluator.ExampleOf(name) }
+            : found.Lines[found.Chosen];
 
     /// <summary>The signatures of all the calls around the cursor, innermost first.</summary>
-    public IReadOnlyList<SignatureLine> Enclosing(string text, int cursor) => [.. CallsAround(text, cursor)];
+    public IReadOnlyList<SignatureLine> Enclosing(string text, int cursor) =>
+        [.. CallsAround(text, cursor).Select(c => c.Lines[c.Chosen])];
 
-    private IEnumerable<SignatureLine> CallsAround(string text, int cursor)
+    /// <summary>
+    /// The innermost call around the cursor, past its name, with a line for each way of writing it, such as each overload of a
+    /// .NET method, and which of them fits; null outside a call.
+    /// </summary>
+    internal (IReadOnlyList<SignatureLine> Lines, int Chosen)? WaysAt(string text, int cursor) =>
+        CallsAround(text, cursor).Where(c => c.Lines[c.Chosen].Active >= 0)
+            .Select(c => ((IReadOnlyList<SignatureLine>, int)?)c).FirstOrDefault();
+
+    private IEnumerable<(IReadOnlyList<SignatureLine> Lines, int Chosen)> CallsAround(string text, int cursor)
     {
         cursor = Math.Clamp(cursor, 0, text.Length);
         // In the braces of a template, what is written is code. InTemplate keeps offsets, and the calls around the
@@ -38,13 +68,13 @@ public sealed class SignatureHelper(Evaluator evaluator)
         if (Completer.InTemplate(text, cursor) is { Length: > 0 } code)
             foreach (var inner in CallsAround(code, cursor))
             {
-                found.Add(inner.Start);
+                found.Add(inner.Lines[inner.Chosen].Start);
                 yield return inner;
             }
 
         var syntax = Syntax.Of(text);
         var typing = SourceReaders.Of(text).NameStart(cursor);
-        var forms = evaluator.EditingForms;
+        var forms = Forms;
         var locals = CompletionScope.Locals(text, syntax, cursor, typing, forms).Select(l => l.Name).ToHashSet();
 
         var seen = FormsInText.Of(text, forms, syntax);
@@ -59,50 +89,65 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var name = text[head.Start..head.End];
             if (locals.Contains(name)) continue;
 
-            var completer = new Completer(evaluator);
+            var completer = Completer;
             if (FormHelp.MemberForm(text, list) is null && completer.InheritedSignature(text, list, cursor) is { } inherited)
             {
-                yield return inherited;
+                yield return ([inherited], 0);
                 continue;
             }
 
-            var ways = seen.Find(name) is { FromMacro: true } macro ? Ways(MacroShape.Named(macro, name).Signature) : WaysOf(text, syntax, list, name);
+            var ways = seen.Find(name) is { FromMacro: true } macro
+                ? Ways(MacroShape.Named(macro, name).Signature)
+                : WaysOf(text, syntax, list, head, name);
             if (ways.Count == 0)
             {
                 if (!onName && completer.MethodsNamed(name, text, cursor, list) is { } method)
                 {
                     var (lines, chosen) = DotNetLines(method, list, cursor);
-                    yield return lines[chosen] with { Start = list.Start };
+                    yield return ([.. lines.Select(l => l with { Start = list.Start })], chosen);
                 }
                 continue;
             }
             // Of two ways of writing a form, the one that fits has a list first if the first argument is one.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
-            var (written, parameters) = ways[Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList))];
-            var forwarded = DefinedIn(text, syntax, name) is not null ? null
+            var chosenWay = Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList));
+            // A function of the program's own that has the name passes nothing on that is known of.
+            var forwarded = DefinedIn(text, syntax, name) is not null || Elsewhere?.Invoke(name, head.Start) is not null ? null
                 : Forwarding.Of(name, text, list, cursor, function => text[function.Start..function.End] is var target && !locals.Contains(target)
-                    ? FunctionNamed(text, syntax, target)?.Parameters
+                    ? FunctionNamed(text, syntax, function, target)?.Parameters
                     : null);
-            if (forwarded is { } passed) parameters = passed.Parameters;
-            parameters = FormHelp.ShownOptions(parameters);
+            if (forwarded is { } passed) (ways, chosenWay) = ([(name, passed.Parameters)], 0);
+            var shownWays = ways.Select(w => (w.Name, Parameters: FormHelp.ShownOptions(w.Parameters))).ToList();
+            var fitting = shownWays[chosenWay].Parameters;
             var active = onName ? -1 : (forwarded is null ? ActivePart(seen.Find(name)?.Described, text, list, cursor) : null)
-                ?? PlaceAt(parameters, text, list, cursor);
-            if (FormHelp.Repeats(parameters)) active = Math.Min(active, parameters.Count - 1);
-
-            var label = "(" + string.Join(" ", new[] { written }.Concat(parameters)) + ")";
-            var from = written.Length + 2;
-            var ranges = new List<(int, int)>();
-            foreach (var parameter in parameters)
-            {
-                ranges.Add((from, from + parameter.Length));
-                from += parameter.Length + 1;
-            }
+                ?? PlaceAt(fitting, text, list, cursor);
+            if (FormHelp.Repeats(fitting)) active = Math.Min(active, fitting.Count - 1);
 
             // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
             if (active >= 1) hint ??= completer.StillToImplement(text, list);
-            yield return new SignatureLine(label, ranges, active, hint) { Name = forwarded?.Target ?? name, Start = list.Start };
+            var called = forwarded?.Target ?? name;
+            yield return ([.. shownWays.Select((w, i) => Line(w.Name, w.Parameters, active) with
+            {
+                Hint = i == chosenWay ? hint : null,
+                Name = called,
+                Start = list.Start
+            })], chosenWay);
         }
+    }
+
+    private static SignatureLine Line(string written, IReadOnlyList<string> parameters, int active, string prefix = "")
+    {
+        var label = $"({prefix}{string.Join(' ', parameters.Prepend(written))})";
+        var from = prefix.Length + written.Length + 2;
+        var ranges = new List<(int, int)>();
+        foreach (var parameter in parameters)
+        {
+            ranges.Add((from, from + parameter.Length));
+            from += parameter.Length + 1;
+        }
+
+        return new SignatureLine(label, ranges, active);
     }
 
     /// <summary>
@@ -216,37 +261,30 @@ public sealed class SignatureHelper(Evaluator evaluator)
         var name = (method.Skip == 1 ? "." : "") + method.Name;
         var hint = method.Overloads.Count > 1 ? $"{method.Overloads.Count} overloads" : null;
         var lines = method.Overloads.Select(parameters =>
-        {
-            var from = name.Length + 2;
-            var ranges = new List<(int, int)>();
-            foreach (var parameter in parameters)
-            {
-                ranges.Add((from, from + parameter.Length));
-                from += parameter.Length + 1;
-            }
-
-            var label = $"({name}{(parameters.Count > 0 ? " " : "")}{string.Join(" ", parameters)})";
-            return new SignatureLine(label, ranges, Math.Min(written, Math.Max(parameters.Count - 1, 0)), hint);
-        }).ToList();
+            Line(name, parameters, Math.Min(written, Math.Max(parameters.Count - 1, 0))) with { Hint = hint }).ToList();
         return (lines, chosen);
     }
 
     // The ways that the call is written: a form of a class body, what the text or the session defines, or a special form.
-    private List<(string Name, List<string> Parameters)> WaysOf(string text, Syntax syntax, Node list, string name)
+    private List<(string Name, List<string> Parameters)> WaysOf(string text, Syntax syntax, Node list, Node head, string name)
     {
         if (FormHelp.MemberForm(text, list) is { } member) return Ways(member.Signature);
-        if (FunctionNamed(text, syntax, name) is { } function) return [function];
+        if (FunctionNamed(text, syntax, head, name) is { } function) return [function];
+        if (evaluator.RemovedAt(text, head.Start)(name)) return [];
         if (evaluator.Describe(name) is (_, { } signature)) return Ways(signature);
         return evaluator.FormOf(name) is { } form ? Ways(form.Signature) : [];
     }
 
-    // How a function of that name is written: one that the text defines or requires, or one that the session has.
-    private (string Name, List<string> Parameters)? FunctionNamed(string text, Syntax syntax, string name)
+    // How a function of that name is written: one that the text defines, another file has, the text requires, or one that
+    // the session has.
+    private (string Name, List<string> Parameters)? FunctionNamed(string text, Syntax syntax, Node at, string name)
     {
         if (DefinedIn(text, syntax, name) is { } defined) return defined;
+        if (Elsewhere?.Invoke(name, at.Start) is { } elsewhere) return elsewhere;
         if (RequiredLibraries.In(text).GetValueOrDefault(name) is { Parameters: { } parameters })
             return (name, [.. parameters]);
-        return evaluator.Describe(name) is (_, { } signature) && Ways(signature) is [var way, ..] ? way : null;
+        return !evaluator.RemovedAt(text, at.Start)(name) && evaluator.Describe(name) is (_, { Length: > 2 } signature)
+            && Ways(signature) is [var way, ..] ? (name, way.Parameters) : null;
     }
 
     private static List<(string Name, List<string> Parameters)> Ways(string signature) => [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
@@ -267,23 +305,25 @@ public sealed class SignatureHelper(Evaluator evaluator)
     // The parameters of a function or macro that the text defines at its top level.
     internal static (string Name, List<string> Parameters)? DefinedIn(string text, Syntax syntax, string name)
     {
-        string Word(Node node) => text[node.Start..node.End];
         foreach (var form in syntax.Top.Where(n => n.Kind == NodeKind.List))
-        {
-            if (TextDefinition.Of(text, form) is not { } definition || Word(definition.Name) != name) continue;
-            var words = Undescribed(definition.Parameters.Children.Skip(definition.Skip), Word).ToList();
-            var joined = new List<string>();
-            var rest = false;
-            foreach (var word in words)
-            {
-                if (rest) joined[^1] += " " + word;
-                else joined.Add(word);
-                rest = word == "&" && !rest;
-            }
+            if (TextDefinition.Of(text, form) is { } definition && text[definition.Name.Start..definition.Name.End] == name)
+                return (name, ParametersOf(text, definition));
+        return null;
+    }
 
-            return (name, joined);
+    // The parameters of a definition, with "&" joined to the name after it.
+    internal static List<string> ParametersOf(string text, TextDefinition.Found definition)
+    {
+        string Word(Node node) => text[node.Start..node.End];
+        var joined = new List<string>();
+        var rest = false;
+        foreach (var word in Undescribed(definition.Parameters.Children.Skip(definition.Skip), Word))
+        {
+            if (rest) joined[^1] += " " + word;
+            else joined.Add(word);
+            rest = word == "&" && !rest;
         }
 
-        return null;
+        return joined;
     }
 }
