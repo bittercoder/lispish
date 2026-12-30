@@ -110,8 +110,9 @@ internal static class TypeRules
             case (_, WhereType where):
                 return AtBest(Between(from, where.Type));
             case (_, ValuesType values):
-                return values.Open ? Fit.Always
-                    : values.Values.Any(v => Carry(from).Carrier.IsAssignableFrom(CarrierOf(v.Value))) ? Fit.Checked : Fit.Never;
+                if (values.Open) return Fit.Always;
+                var carrier = Carry(from).Carrier;
+                return values.Values.Any(v => carrier.IsAssignableFrom(CarrierOf(v.Value))) ? Fit.Checked : Fit.Never;
             case (NamedType named, ShapeType):
                 return named.Name is "Map" or "Object" ? Fit.Checked : Fit.Never;
             case (ShapeType held, ShapeType asked):
@@ -128,15 +129,7 @@ internal static class TypeRules
         }
     }
 
-    private static System.Type CarrierOf(SExprBase value) => value switch
-    {
-        StringValue => typeof(string),
-        IntValue => typeof(long),
-        CharacterValue => typeof(char),
-        BooleanValue => typeof(bool),
-        DoubleValue => typeof(double),
-        _ => value.GetType()
-    };
+    private static System.Type CarrierOf(SExprBase value) => DotNet.Natural(value)?.GetType() ?? value.GetType();
 
     // A test is not run here, so what has one is never certain to fit.
     private static bool HasTest(TypeExpr type) => type switch

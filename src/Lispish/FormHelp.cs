@@ -94,16 +94,7 @@ internal static class FormHelp
             if (i < inner.Length && inner[i] == ' ' && depth == 0) from = i + 1;
         }
 
-        var parameters = new List<string>();
-        var rest = false;
-        foreach (var word in words.Skip(1))
-        {
-            if (rest) parameters[^1] += " " + word;
-            else parameters.Add(word);
-            rest = word == "&" && !rest;
-        }
-
-        return (words.Count > 0 ? words[0] : "", WithoutKeyHolder(parameters));
+        return (words.Count > 0 ? words[0] : "", WithoutKeyHolder(SignatureHelper.Join(words.Skip(1))));
     }
 
     // Takes out a "& options" that is followed by &key: it holds the named parameters, which are what a caller writes.

@@ -41,6 +41,15 @@ public class SignatureRecordTests
     }
 
     [Fact]
+    public void AFormsSignature_SaysWhatMayBeLeftOut()
+    {
+        using var evaluator = new Evaluator();
+
+        Assert.Equal("(:positional :positional :optional)",
+            Eval(evaluator, "(map :kind (:parameters (first (signature if))))"));
+    }
+
+    [Fact]
     public void Signature_GivesAMapForEachWayOfCalling()
     {
         using var evaluator = new Evaluator();

@@ -97,6 +97,14 @@ public sealed record Parameter
         return space < 0 ? new(written, inner, kind) : new(written, inner[..space], kind) { Default = inner[(space + 1)..] };
     }
 
+    // In a form, what may be left out or repeats is shown so. Other brackets are the vectors that the form takes.
+    internal static Parameter OfForm(string written) =>
+        written is ['[', not ':', .. var inner, ']'] && !inner.Contains(' ') && !inner.EndsWith("...", StringComparison.Ordinal)
+            ? new(written, inner, ParameterKind.Optional)
+            : written.EndsWith("...", StringComparison.Ordinal) && !written.StartsWith('[')
+                ? new(written, written[..^3], ParameterKind.Rest)
+                : Of(written, ParameterKind.Positional);
+
     internal Parameter As(ParameterKind kind) => Kind == ParameterKind.Positional ? Of(Written, kind) : this;
 }
 
@@ -165,7 +173,7 @@ public sealed record CallSignature
             var required = Parameters.Count(p => p.Kind == ParameterKind.Positional);
             return Parameters.Any(p => p.Kind == ParameterKind.Rest) || Words.Contains(KeyMarker)
                 ? (required, int.MaxValue)
-                : (required, required + Parameters.Where(p => p.Kind == ParameterKind.Optional).Sum(p => p.Arguments));
+                : (required, required + Parameters.Where(p => p.Kind != ParameterKind.Positional).Sum(p => p.Arguments));
         }
     }
 
@@ -179,22 +187,13 @@ public sealed record CallSignature
         new(name, FormHelp.Parse($"({name} {parameters})").Parameters.Select(word => (Parameter)word));
 
     // Of the words of a parameter list that was written, where "&" may stand apart from the name after it.
-    internal static CallSignature Of(string name, IEnumerable<string> words)
-    {
-        var kind = ParameterKind.Positional;
-        return new CallSignature(name, SignatureHelper.Join(words).Select(word =>
-        {
-            if (word is KeyMarker) kind = ParameterKind.Key;
-            else if (word is OptionalMarker) kind = ParameterKind.Optional;
-            return Parameter.Of(word, word is KeyMarker or OptionalMarker ? ParameterKind.Positional : kind);
-        }));
-    }
+    internal static CallSignature Of(string name, IEnumerable<string> words) =>
+        new(name, SignatureHelper.Join(words).Select(word => Parameter.Of(word, ParameterKind.Positional)));
 
     // Of a signature that a form writes out, such as "(define name expr) or (define (name parameter...) body...)".
     internal static IReadOnlyList<CallSignature> ReadAll(string written) =>
     [
-        .. FormHelp.Alternatives(written).Select(FormHelp.Parse).Select(way => Of(way.Name, way.Parameters))
+        .. FormHelp.Alternatives(written).Select(FormHelp.Parse).Select(way =>
+            new CallSignature(way.Name, way.Parameters.Select(Parameter.OfForm)))
     ];
-
-    internal static string Show(IReadOnlyList<CallSignature> ways) => string.Join(" or ", ways);
 }
