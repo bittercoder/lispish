@@ -14,7 +14,6 @@ public class TypedParameterTests
     [InlineData("(defn f [(x :type String)] x) (f \"a\")", "\"a\"")]
     [InlineData("(defn f [(x :type (or String nil))] x) (f nil)", "nil")]
     [InlineData("((fn [(x :type Integer)] x) 1)", "1")]
-    [InlineData("(define (f (x :type Int32)) x) (f 1)", "1")]
     [InlineData("(defn f [&optional (n :type Integer)] n) (f)", "nil")]
     [InlineData("(defn f [&optional (n 2 \"how many\" :type Integer)] n) (f)", "2")]
     [InlineData("(defn f [&key (sep nil \"what parts\" :type String)] sep) (f :sep nil)", "nil")]

@@ -37,9 +37,14 @@ internal static class CompletionScope
         void Parameters(Node? parameters, string detail, int skip = 0)
         {
             if (parameters is not { IsSequence: true } || cursor < parameters.End && parameters.Closed || cursor <= parameters.End && !parameters.Closed) return;
-            foreach (var parameter in parameters.Children.Skip(skip))
+            foreach (var written in parameters.Children.Skip(skip))
+            {
+                // In (name :type T), or ({:keys [a]} :type T), what comes before :type is the parameter.
+                var parameter = written is { Kind: NodeKind.List, Children: [var first, .., var keyword, _] }
+                    && text[keyword.Start..keyword.End] == ":type" ? first : written;
                 if (parameter.IsSequence) { if (parameter.Children.Count > 0) Add(parameter.Children[0], detail); }
                 else Add(parameter, detail);
+            }
         }
 
         // What a form walked by its parts has bound by the time it comes to what is at the cursor.

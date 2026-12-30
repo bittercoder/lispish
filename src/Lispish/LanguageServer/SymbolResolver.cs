@@ -343,6 +343,9 @@ internal sealed class SymbolResolver
             switch (parameters)
             {
                 case Symbol: Declare(parameters, scope, parameter: true); break;
+                case List annotated when TypeSyntax.IsAnnotated(annotated):
+                    DeclareAll(Annotated(annotated, scope), scope);
+                    break;
                 case List list:
                     foreach (var item in list) DeclareAll(item, scope);
                     break;
@@ -353,6 +356,27 @@ internal sealed class SymbolResolver
                     foreach (var name in Destructuring.Names(map)) Declare(name, scope, parameter: true);
                     break;
             }
+        }
+
+        // The parameter of (name :type T), with the names in the type as references from outside.
+        private SExprBase Annotated(List annotated, Scope outside)
+        {
+            var items = annotated.ToArray();
+            if (TypeSyntax.IsTypeKeyword(items[^1])) return items[0];
+            var (parameter, type) = TypeSyntax.Split(annotated);
+            TypeReferences(type, outside);
+            return parameter;
+        }
+
+        private void TypeReferences(SExprBase type, Scope outside)
+        {
+            if (type is Symbol) Reference(type, outside, UseKind.Type);
+            if (type is not List { IsEmpty: false, First: Symbol { Name: var head } } list) return;
+            // The test of a where is code; all else in a type names types.
+            var parts = list.Rest.ToArray();
+            for (var i = 0; i < parts.Length; i++)
+                if (head == "where" && i == 1) Walk(parts[i], outside, top: false);
+                else TypeReferences(parts[i], outside);
         }
 
         // Typed parameters, where each is a name or (name Type), with the types as references from outside.
@@ -976,8 +1000,9 @@ internal sealed class SymbolResolver
             var inner = new Scope(scope);
             if (part.Parts is null || BindingList.Items(names) is not { } list) DeclareAll(names, inner);
             else
-                foreach (var each in list)
+                foreach (var written in list)
                 {
+                    var each = written is List annotated && TypeSyntax.IsAnnotated(annotated) ? Annotated(annotated, scope) : written;
                     if (each is List { IsEmpty: false } pair)
                     {
                         DeclareAll(pair.First, inner);
