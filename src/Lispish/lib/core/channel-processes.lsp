@@ -36,8 +36,11 @@
 ; that runs forward, that takes each value of the channel and sends it to the pid, until the channel is closed, the pid
 ; ends, or the owner ends or (stop-forward pump) is called. It gives the pump's pid.
 (defn forward
-  "Starts a pump, a process linked to the one that runs this, that sends each value taken from the channel to the pid, until the channel closes, the pid ends, the owner ends, or (stop-forward pump). Options: :tell true tells (so a server gets it) rather than sends; :on-error :message (default) sends (:channel-error ch message) if the channel was closed with an error, :exit ends the pump with that reason instead; :on-close true sends (:channel-closed ch) when it closes. Gives the pump's pid."
-  [ch pid &key (tell false) (on-error :message) (on-close false)]
+  "Starts a pump, a process linked to the one that runs this, that sends each value taken from the channel to the pid, until the channel closes, the pid ends, the owner ends, or (stop-forward pump). Gives the pump's pid."
+  [ch pid
+   &key (tell false "true tells (so a server gets it) rather than sends")
+   (on-error :message ":message sends (:channel-error ch message) if the channel was closed with an error, and :exit ends the pump with that reason instead")
+   (on-close false "true sends (:channel-closed ch) when the channel closes")]
   (let [spawn-pump (if (try (pid? (self)) (catch System.Exception e false)) spawn-link spawn)]
     (unless (chan? ch) (throw (new System.ArgumentException "forward: the first argument is a channel")))
     (unless (pid? pid) (throw (new System.ArgumentException "forward: the second argument is a pid")))

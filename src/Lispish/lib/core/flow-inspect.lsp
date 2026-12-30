@@ -181,8 +181,9 @@
 ; ---- subscribing
 
 (defn flow/subscribe
-  "(flow/subscribe running f [:every ms]) calls f with a snapshot of the running flow now and every ms milliseconds (500 unless given), and once more with the last when the flow has ended, which is the end of the calls. It gives a function of no arguments that unsubscribes. It may be called from any thread, and f is called from a process of its own, one call at a time. Nothing is kept for a flow that has no subscriber."
-  [fl f &key (every 500)]
+  "(flow/subscribe running f [:every ms]) calls f with a snapshot of the running flow now and then again and again, and once more with the last when the flow has ended, which is the end of the calls. It gives a function of no arguments that unsubscribes. It may be called from any thread, and f is called from a process of its own, one call at a time. Nothing is kept for a flow that has no subscriber."
+  [fl f
+   &key (every 500 "the milliseconds between snapshots")]
   (unless (%fi-running? fl) (raise-error (str "flow/subscribe: expected a running flow, got " (pr-str fl))))
   (check-arg every (or (nil? every) (and (integer? every) (pos? every))) "a number of milliseconds above zero"
              :hint "Give the time between snapshots, such as :every 500.")
@@ -203,8 +204,9 @@
 ; ---- watching
 
 (defn watch
-  "(watch running [:every ms]) shows a running flow and keeps its display up to date, every ms milliseconds (500 unless given) and once more when it ends: each is shown with display! under the same id, so that a host replaces the one before. It gives a handle, a map with :kind :flow-watch, :id and :stop, for stop-watch. It does not keep the flow alive."
-  [fl &key (every 500)]
+  "(watch running [:every ms]) shows a running flow and keeps its display up to date, and once more when it ends: each is shown with display! under the same id, so that a host replaces the one before. It gives a handle, a map with :kind :flow-watch, :id and :stop, for stop-watch. It does not keep the flow alive."
+  [fl
+   &key (every 500 "the milliseconds between snapshots")]
   (check-arg every (or (nil? every) (and (integer? every) (pos? every))) "a number of milliseconds above zero"
              :hint "Give the time between snapshots, such as :every 500.")
   (let [ms (or every 500)

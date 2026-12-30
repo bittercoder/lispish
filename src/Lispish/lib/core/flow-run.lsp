@@ -679,7 +679,8 @@
 
 (defn flow/start
   "(flow/start graph [:name n]) checks the graph, flattens its subflows, makes a channel for each edge, starts every node, and gives the running flow: a map with :kind :running-flow, :id, :name, :graph (the graph as given), :flat (the graph with its subflows inlined, which is what runs) and the state the other flow/ functions use. Pass it to flow/status, pause, resume, drain, stop, wait, result, error and errors."
-  [graph &key name]
+  [graph
+   &key (name nil "what to call the run, in place of the graph's name")]
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let [_ (flow/check graph)
         _ (%frun-check-startable graph)
@@ -717,7 +718,8 @@
 
 (defn flow/run
   "(flow/run graph option...) starts the graph and gives a task for its result: what flow/result gives, or it throws FlowFailed."
-  [graph &key name]
+  [graph
+   &key (name nil "what to call the run, in place of the graph's name")]
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (flow/result (flow/start graph :name name)))
 

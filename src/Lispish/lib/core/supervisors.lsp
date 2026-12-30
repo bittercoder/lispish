@@ -114,7 +114,9 @@
 ; process that started it ends. (call supervisor :which-children) gives (id pid) of those that are running.
 (defn-async supervisor
   "The function of a process that starts the children, linked to it, and starts one again when it ends. The strategy is :one-for-one, :one-for-all or :rest-for-one."
-  [strategy children &key (max-restarts 3) (per 5000)]
+  [strategy children
+   &key (max-restarts 3 "how many restarts there may be within :per before the supervisor gives up")
+   (per 5000 "the time in milliseconds that :max-restarts is counted in")]
   (unless (some (fn [s] (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
     (raise-error (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy))
                  :title "Unknown strategy" :blame strategy :label "supervisor has no such strategy"

@@ -251,6 +251,19 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
     private static List<(string Name, List<string> Parameters)> Ways(string signature) => [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
 
+    // The parameters as written, but for what describes an &key one.
+    private static IEnumerable<string> Undescribed(IEnumerable<Node> parameters, Func<Node, string> word)
+    {
+        var keys = false;
+        foreach (var node in parameters)
+        {
+            if (keys && node.Children is [var name, var fallback, { Kind: NodeKind.String }])
+                yield return word(fallback) == "nil" ? word(name) : $"({word(name)} {word(fallback)})";
+            else yield return word(node);
+            keys |= word(node) == "&key";
+        }
+    }
+
     // The parameters of a function or macro that the text defines at its top level.
     internal static (string Name, List<string> Parameters)? DefinedIn(string text, Syntax syntax, string name)
     {
@@ -258,7 +271,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         foreach (var form in syntax.Top.Where(n => n.Kind == NodeKind.List))
         {
             if (TextDefinition.Of(text, form) is not { } definition || Word(definition.Name) != name) continue;
-            var words = definition.Parameters.Children.Skip(definition.Skip).Select(Word).ToList();
+            var words = Undescribed(definition.Parameters.Children.Skip(definition.Skip), Word).ToList();
             var joined = new List<string>();
             var rest = false;
             foreach (var word in words)

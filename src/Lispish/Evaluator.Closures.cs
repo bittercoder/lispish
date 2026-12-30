@@ -54,8 +54,14 @@ public sealed partial class Evaluator
             var written = parameter;
             if (section is Section.Optional or Section.Key && parameter is List pair)
             {
-                if (pair.Count != 2) throw new EvalException("A parameter with a default must be (name default)", pair.Position);
+                var described = section == Section.Key && OptionNotes.IsDescribed(pair);
+                if (pair.Count != 2 && !described)
+                    throw section == Section.Key
+                        ? BadOption(pair)
+                        : new EvalException("A parameter with a default must be (name default)", pair.Position);
                 (written, fallback) = (pair[0], pair[1]);
+                // A described option that defaults to nil is shown as one with no default.
+                if (described && fallback.ToSyntax() == "nil") fallback = null;
             }
 
             if (written is not Symbol { Package: null } symbol)
@@ -72,9 +78,19 @@ public sealed partial class Evaluator
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
-            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = doc
+            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, parameters)
         };
     }
+
+    private static EvalException BadOption(List option) =>
+        new("A &key parameter with a default must be (name default) or (name default \"description\")", option.Position)
+        {
+            Explain = _ => new Diagnostic("Bad parameter")
+            {
+                Primary = new Label(default, "this is not a parameter with a default"),
+                Hint = "Write its name, its default and, if you like, a string that describes it, as in (port 80 \"the port\")."
+            }
+        };
 
     private static readonly ConditionalWeakTable<List, Tuple<List, List, List>> Destructured = [];
 

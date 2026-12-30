@@ -350,8 +350,10 @@
            (list '() x) %fr-states-key)))
 
 (defn flow/->svg
-  "The SVG picture of a flow graph, or of a snapshot of one, as text: a standalone document with a viewBox, laid out left to right in layers, a node in the shape of its kind, an edge as a curve with an arrowhead and its port and buffer, and for a snapshot each node in the colours of its state and each bounded edge with a bar of how full it is. The same data gives the same text. A snapshot has a key under it that says what the colours are. Options: :theme, :light (the default) or :dark, and :key false to leave the key out."
-  [x &key (theme :light) (key true)]
+  "The SVG picture of a flow graph, or of a snapshot of one, as text: a standalone document with a viewBox, laid out left to right in layers, a node in the shape of its kind, an edge as a curve with an arrowhead and its port and buffer, and for a snapshot each node in the colours of its state and each bounded edge with a bar of how full it is. The same data gives the same text. A snapshot has a key under it that says what the colours are."
+  [x
+   &key (theme :light ":light or :dark")
+   (key true "false leaves out the key to the colours of a snapshot")]
   (let [view (%fr-view x)
         pal (%sv-palette theme)
         ids (%fr-mermaid-ids view)

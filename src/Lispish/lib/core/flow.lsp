@@ -284,8 +284,13 @@
             node (list (list :label label) (list :doc doc) (list :loc (get info :loc)) (list :form (get info :form))))))
 
 (defn flow/graph
-  "An empty graph of the name. Options, as keyword and value pairs, are :doc, a sentence on what the flow is for, :defaults, :policies, :inputs and :outputs."
-  [name &key doc (defaults {}) (policies []) (inputs {}) (outputs {})]
+  "An empty graph of the name."
+  [name
+   &key (doc nil "a sentence on what the flow is for")
+   (defaults {} "the policy of a node that sets none of its own")
+   (policies [] "rules of policy for several nodes")
+   (inputs {} "the inputs it has as a subflow, each a name and the node it feeds")
+   (outputs {} "the outputs it has as a subflow, each a name and the node it is from")]
   (let [graph (hash-map :name name :order [] :nodes {}
                         :defaults (or defaults {}) :policies (or policies [])
                         :inputs (or inputs {}) :outputs (or outputs {}))]

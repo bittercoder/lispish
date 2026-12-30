@@ -120,8 +120,9 @@
          :order (%flow-vec (filter (fn [x] (not (equals x id))) (get graph :order)))))
 
 (defn flow/remove-node
-  "The graph without the node. A node that is still read is an error, unless :splice true is given: then its consumers read what it read, which is allowed for a node with one input and one unnamed output."
-  [graph id &key splice]
+  "The graph without the node. A node that is still read is an error, unless :splice is given."
+  [graph id
+   &key (splice nil "true has its consumers read what it read, which is allowed for a node with one input and one unnamed output")]
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let [node (%ft-node graph id)
         readers (%ft-consumers graph id)]
@@ -390,8 +391,11 @@
           :else nil)))
 
 (defn flow/add-policy
-  "The graph with a rule for several nodes added last: match is :all, a kind, a stage op or a set of ids, and the options are :retry, :backoff and :then, as for one node."
-  [graph match &key retry backoff then]
+  "The graph with a rule for several nodes added last: match is :all, a kind, a stage op or a set of ids, and the options are as for one node."
+  [graph match
+   &key (retry nil "how many times to try an item again")
+   (backoff nil "the milliseconds to wait before a retry, or a map for a wait that grows")
+   (then nil "what to do with an item once the retries have failed")]
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let [given (reduce (fn [m option] (if (nil? (second option)) m (assoc m (first option) (second option))))
                       {} (list (list :retry retry) (list :backoff backoff) (list :then then)))]

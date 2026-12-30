@@ -71,6 +71,19 @@ Parameters after `&key` are passed as `:name value` pairs, in any order. They ca
 ;error> connect: unknown keyword :prot; it takes :port, :secure
 ```
 
+A string after the default describes the parameter. Editors and `(doc name)` show it with the function's
+documentation.
+
+```lisp
+(defn connect
+  "Connects to a host."
+  [host &key (port 80 "the port to use") (secure nil "whether to use TLS")]
+  (list host port secure))
+
+(connect "example.org" :secure true)
+;=> ("example.org" 80 true)
+```
+
 A keyword given twice, or one without a value, is an error. `&key` can follow `&optional`. A word starting with `&` that
 isn't one of these three is an error.
 

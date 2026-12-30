@@ -60,18 +60,28 @@
   (%frame-schema frame))
 
 (defn parse-csv
-  "A frame from text of separated values, whose first line names the columns. :separator is the character between fields, a comma unless given, such as \"\\t\" for TSV. Each column's type is inferred: :types {:name :string} overrides it for some, and :infer false keeps every other column as text. A record may be at most :max-record characters, 1,000,000 unless given. A row with fewer values than the header is an error unless :short-rows is :fill, which reads them as nil, or :skip, which leaves the row out. One with more is an error unless :long-rows is :truncate, which drops them, or :skip."
-  [text & options &key (separator ",") types (infer true) (max-record 1000000) short-rows long-rows]
+  "A frame from text of separated values, whose first line names the columns. Each column's type is inferred."
+  [text & options
+   &key (separator "," "the character between fields, a comma unless given, such as \"\\t\" for TSV")
+        (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
+        (infer true "false keeps every column that :types does not name as text")
+        (max-record 1000000 "the most characters a record may be")
+        (short-rows nil "a row with fewer values than the header is an error, unless this is :fill, which reads them as nil, or :skip, which leaves the row out")
+        (long-rows nil "a row with more values than the header is an error, unless this is :truncate, which drops them, or :skip")]
   (%frame-parse-csv text options))
 
 (defn to-csv
-  "The frame as CSV text, with a line of column names. :separator is the character between fields, a comma unless given."
-  [frame & options &key (separator ",")]
+  "The frame as CSV text, with a line of column names."
+  [frame & options
+   &key (separator "," "the character between fields, a comma unless given")]
   (%frame-to-csv frame options))
 
 (defn parse-markdown
-  "A frame from a pipe table in Markdown text: the first one, or the one that :table numbers, counting from 0. :types and :infer are as for parse-csv."
-  [text & options &key (table 0) types (infer true)]
+  "A frame from a pipe table in Markdown text, the first one unless :table says."
+  [text & options
+   &key (table 0 "which table, counting from 0")
+        (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
+        (infer true "false keeps every column that :types does not name as text")]
   (%frame-parse-markdown text options))
 
 (defn to-markdown
@@ -80,8 +90,11 @@
   (%frame-to-markdown frame))
 
 (defn parse-html
-  "A frame from a table element in HTML: the first one, or the one that :table picks by its number, counting from 0, or by its id or caption. The header is the rows of thead, or of th at the top, or else the first row. A cell that spans rows or columns is repeated in each. Rows of tfoot are left out. :types and :infer are as for parse-csv."
-  [text & options &key (table 0) types (infer true)]
+  "A frame from a table element in HTML, the first one unless :table says. The header is the rows of thead, or of th at the top, or else the first row. A cell that spans rows or columns is repeated in each. Rows of tfoot are left out."
+  [text & options
+   &key (table 0 "which table, by its number counting from 0, or by its id or caption")
+        (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
+        (infer true "false keeps every column that :types does not name as text")]
   (%frame-parse-html text options))
 
 (defn to-html
@@ -91,22 +104,35 @@
 
 (defn parse-json
   "A frame from JSON text, or from maps and vectors of the same shapes: an array of objects, an array of arrays whose first is the column names, an object with \"columns\" and \"rows\", or an object of each column's values by its name. Types are those of the JSON, so a string stays a string unless :types {:day :date} says otherwise."
-  [source & options &key types]
+  [source & options
+   &key (types nil "the types of some columns, such as {:day :date}, in place of those of the JSON")]
   (%frame-parse-json source options))
 
 (defn to-json
-  "The frame as JSON text: an array of an object for each row, or what :shape asks for, which is :records (that array), :rows (arrays, the first of names), :split (an object of \"columns\" and \"rows\") or :columns (an object of each column's values). NaN and the infinities are written as null."
-  [frame & options &key (shape :records)]
+  "The frame as JSON text. NaN and the infinities are written as null."
+  [frame & options
+   &key (shape :records ":records, an array of an object for each row, :rows, arrays with the names first, :split, an object of \"columns\" and \"rows\", or :columns, an object of each column's values")]
   (%frame-to-json frame options))
 
 (defn read
-  "A frame from a file, whose format is told by the end of its name: .csv, .tsv or .tab, .md or .markdown, .html or .htm, and .json. :format gives it for another, as :csv, :tsv, :markdown, :html or :json, or as a media type: \"text/csv\", \"text/tab-separated-values\", \"text/markdown\", \"text/html\", \"application/json\" or one ending +json. The other options are those of the parser for the format. A relative path is from the current folder."
-  [path & options &key format separator types infer max-record short-rows long-rows table]
+  "A frame from a file, whose format is told by the end of its name: .csv, .tsv or .tab, .md or .markdown, .html or .htm, and .json. The options are those of the parser for the format. A relative path is from the current folder."
+  [path & options
+   &key (format nil ":csv, :tsv, :markdown, :html or :json, or a media type such as \"text/csv\", where the end of the name does not say")
+        (separator nil "the character between fields, a comma unless given, such as \"\\t\" for TSV")
+        (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
+        (infer nil "false keeps every column that :types does not name as text")
+        (max-record nil "the most characters a record may be")
+        (short-rows nil "a row with fewer values than the header is an error, unless this is :fill, which reads them as nil, or :skip, which leaves the row out")
+        (long-rows nil "a row with more values than the header is an error, unless this is :truncate, which drops them, or :skip")
+        (table nil "which table of a Markdown or HTML file, counting from 0")]
   (%frame-read path options))
 
 (defn write
-  "Writes the frame to a file, in the format that the end of its name says, as for read, and returns nil. :separator is for CSV and TSV, and :shape for JSON. A file that is there is replaced."
-  [frame path & options &key format separator shape]
+  "Writes the frame to a file, in the format that the end of its name says, as for read, and returns nil. A file that is there is replaced."
+  [frame path & options
+   &key (format nil ":csv, :tsv, :markdown, :html or :json, or a media type such as \"text/csv\", where the end of the name does not say")
+        (separator nil "the character between fields of CSV or TSV")
+        (shape nil "the shape of JSON, as for to-json")]
   (%frame-write frame path options))
 
 ; The verbs that take expressions are macros: a keyword in an expression is a column, and the rest is the program's own
@@ -188,52 +214,97 @@
   (%frame-append (cons frame frames)))
 
 (defn join
-  "The rows of two frames matched where their keys are equal, as (f/join orders people :on :who :how :left). :on is a column name, a vector of names, or a map from the left frame's names to the right's. :how is :inner unless given, or :left, :right, :full, or :semi and :anti, which keep only the left frame's rows that have a match or that have none. A missing key matches nothing. A column of the right that has a name of the left gets the ending -right, or :suffix."
-  [left right & options &key on (how :inner) (suffix "-right")]
+  "The rows of two frames matched where their keys are equal, as (f/join orders people :on :who :how :left). A missing key matches nothing."
+  [left right & options
+   &key (on nil "the column of the keys: a name, a vector of names, or a map from the left frame's names to the right's")
+        (how :inner ":inner, :left, :right, :full, or :semi and :anti, which keep only the left frame's rows that have a match or that have none")
+        (suffix "-right" "the ending of a column of the right that has a name of the left")]
   (%frame-join left right options))
 
 (defn pivot-longer
-  "The frame with the named columns turned into rows: a row for each of them in each row, with its name under :names-to (:name unless given) and its value under :values-to (:value). The other columns are repeated."
-  [frame columns & options &key (names-to :name) (values-to :value)]
+  "The frame with the named columns turned into rows: a row for each of them in each row. The other columns are repeated."
+  [frame columns & options
+   &key (names-to :name "the column that holds their names")
+        (values-to :value "the column that holds their values")]
   (%frame-pivot-longer frame columns options))
 
 (defn pivot-wider
-  "The frame with a column for each different value of the :names-from column, holding the values of the :values-from column, and a row for each different combination of the other columns. Where more than one value belongs in a cell, :combine says what to do: :sum, :mean, :min, :max, :median, :count, :first, :last, or a function of a vector of them."
-  [frame & options &key names-from values-from combine]
+  "The frame with a column for each different value of one column, holding the values of another, and a row for each different combination of the other columns."
+  [frame & options
+   &key (names-from nil "the column whose values name the new columns")
+        (values-from nil "the column whose values fill them")
+        (combine nil "what to do where more than one value belongs in a cell: :sum, :mean, :min, :max, :median, :count, :first, :last, or a function of a vector of them")]
   (%frame-pivot-wider frame options))
 
 ; Charts. Each gives a picture, as SVG, with the data as its plain text.
 
 (defn bar
-  "A bar chart of a frame or lazy plan: (f/bar sales :x :fruit :y :units). :x names the column of names along the axis, one row for each, and :y a column of numbers. :series names a column whose values get a bar each, side by side. :title, :width and :height in pixels, and :theme :light or :dark are optional."
-  [frame & options &key x y series title width height theme]
+  "A bar chart of a frame or lazy plan: (f/bar sales :x :fruit :y :units)."
+  [frame & options
+   &key (x nil "the column of names along the axis, one row for each")
+        (y nil "the column of numbers")
+        (series nil "a column whose values get a bar each, side by side")
+        (title nil "the heading above the chart")
+        (width nil "how wide it is, in pixels")
+        (height nil "how tall it is, in pixels")
+        (theme nil ":light or :dark")]
   (displayed (%frame-bar frame options) nil))
 
 (defn line
-  "A line chart of a frame or lazy plan: (f/line daily :x :day :y :total :series :region). :x is a column of dates or numbers, drawn in order, or of names, drawn in the order of the rows, and :y a column of numbers. :series names a column whose values get a line each. A missing y breaks the line. The other options are those of f/bar."
-  [frame & options &key x y series title width height theme]
+  "A line chart of a frame or lazy plan: (f/line daily :x :day :y :total :series :region). A missing y breaks the line."
+  [frame & options
+   &key (x nil "a column of dates or numbers, drawn in order, or of names, drawn in the order of the rows")
+        (y nil "the column of numbers")
+        (series nil "a column whose values get a line each")
+        (title nil "the heading above the chart")
+        (width nil "how wide it is, in pixels")
+        (height nil "how tall it is, in pixels")
+        (theme nil ":light or :dark")]
   (displayed (%frame-line frame options) nil))
 
 (defn scatter
-  "A chart with a point for each row of a frame or lazy plan: (f/scatter cars :x :weight :y :mpg). :x is a column of numbers or dates and :y of numbers. :series names a column whose values get a colour and a shape each. The other options are those of f/bar."
-  [frame & options &key x y series title width height theme]
+  "A chart with a point for each row of a frame or lazy plan: (f/scatter cars :x :weight :y :mpg)."
+  [frame & options
+   &key (x nil "a column of numbers or dates")
+        (y nil "the column of numbers")
+        (series nil "a column whose values get a colour and a shape each")
+        (title nil "the heading above the chart")
+        (width nil "how wide it is, in pixels")
+        (height nil "how tall it is, in pixels")
+        (theme nil ":light or :dark")]
   (displayed (%frame-scatter frame options) nil))
 
 (defn histogram
-  "A histogram of a column of numbers of a frame or lazy plan, which shows how many values fall in each of a row of ranges: (f/histogram sales :price). :bins says how many ranges there are, and :title, :width, :height and :theme are as for f/bar."
-  [frame column & options &key bins title width height theme]
+  "A histogram of a column of numbers of a frame or lazy plan, which shows how many values fall in each of a row of ranges: (f/histogram sales :price)."
+  [frame column & options
+   &key (bins nil "how many ranges there are")
+        (title nil "the heading above the chart")
+        (width nil "how wide it is, in pixels")
+        (height nil "how tall it is, in pixels")
+        (theme nil ":light or :dark")]
   (displayed (%frame-histogram frame column options) nil))
 
 ; Lazy plans. A verb given a plan adds a step to it and does none of the work, which f/collect does.
 
 (defn sink
-  "Writes what a lazy plan gives to a CSV or TSV file, and returns the number of rows. It works a batch of rows at a time, so a file need not fit in memory, except at the steps that f/explain says hold rows. The file is replaced only once every row has been written. :batch is the number of rows in a batch, :separator the character between fields, and :format :csv or :tsv, or their media type, where the name does not say."
-  [plan path & options &key format separator (batch 20000)]
+  "Writes what a lazy plan gives to a CSV or TSV file, and returns the number of rows. It works a batch of rows at a time, so a file need not fit in memory, except at the steps that f/explain says hold rows. The file is replaced only once every row has been written."
+  [plan path & options
+   &key (format nil ":csv or :tsv, or their media type, where the name does not say")
+        (separator nil "the character between fields")
+        (batch 20000 "the number of rows in a batch")]
   (%frame-sink plan path options))
 
 (defn scan
   "A lazy plan that reads the file at a path when it is collected. The format and the options are those of read. The verbs that work on a frame work on a plan, and each gives a plan."
-  [path & options &key format separator types infer max-record short-rows long-rows table]
+  [path & options
+   &key (format nil ":csv, :tsv, :markdown, :html or :json, or a media type such as \"text/csv\", where the end of the name does not say")
+        (separator nil "the character between fields, a comma unless given, such as \"\\t\" for TSV")
+        (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
+        (infer nil "false keeps every column that :types does not name as text")
+        (max-record nil "the most characters a record may be")
+        (short-rows nil "a row with fewer values than the header is an error, unless this is :fill, which reads them as nil, or :skip, which leaves the row out")
+        (long-rows nil "a row with more values than the header is an error, unless this is :truncate, which drops them, or :skip")
+        (table nil "which table of a Markdown or HTML file, counting from 0")]
   (%frame-scan path options))
 
 (defn lazy
