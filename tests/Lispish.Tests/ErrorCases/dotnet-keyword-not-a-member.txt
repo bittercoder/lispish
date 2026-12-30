@@ -1,0 +1,16 @@
+error: No method takes these arguments
+  ┌─ dotnet-keyword-not-a-member.lsp:1:1
+  │
+1 │ (System.Environment:GetFolderPath :desktp)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ :desktp is not a System.Environment.SpecialFolder
+
+System.Environment:GetFolderPath can be given:
+
+    (System.Environment.SpecialFolder System.Environment.SpecialFolderOption)
+    (System.Environment.SpecialFolder)
+
+But it was given:
+
+    (Keyword)
+
+Did you mean :desktop?

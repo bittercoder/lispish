@@ -148,6 +148,18 @@
               "default": "warning",
               "description": "A call with the wrong number of arguments."
             },
+            "wrong-keyword": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A keyword that the function does not take, or the same one twice."
+            },
             "unknown-type": {
               "type": "string",
               "enum": [

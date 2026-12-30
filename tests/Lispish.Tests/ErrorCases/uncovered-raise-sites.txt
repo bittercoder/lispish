@@ -50,7 +50,6 @@ src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} cannot be set
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} needs an object to be used on", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} needs an object to be used on", default) #2
-src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set to {value.ToSyntax()}", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set", default) #2
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} failed: {Worded(e)}", default, e)
@@ -88,7 +87,6 @@ src/Lispish/DotNet.Collections.cs | throw EvalException.Blaming($"{form}: {value
 src/Lispish/DotNet.Collections.cs | throw new EvalException($"{form}: {NameOf(type)} cannot be the type of an item", default)
 src/Lispish/DotNet.Delegates.cs | throw Disposed()
 src/Lispish/DotNet.Delegates.cs | throw new EvalException("A delegate can only be made while code is being evaluated", default)
-src/Lispish/DotNet.Delegates.cs | throw new EvalException($"A delegate returning {NameOf(type)} was given {result.ToSyntax()}", default)
 src/Lispish/DotNet.Events.cs | throw new EvalException( $"{NameOf(type)} has no public instance event named {dotted[1..]}", default)
 src/Lispish/DotNet.Events.cs | throw new EvalException($"{name} cannot be given {handler.ToSyntax()}", default)
 src/Lispish/DotNet.Events.cs | throw new EvalException($"{symbol.Package} has no public static event named {symbol.Name}", default)

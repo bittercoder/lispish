@@ -56,8 +56,9 @@ the default. Without a default, a value that matches nothing is an error.
 ;error> no clause matches 9
 ```
 
-The constants aren't evaluated, so a name is compared as a symbol. The value has to be of the same type as the
-constant, so `1.0` doesn't match `1`.
+The constants aren't evaluated, so a name is compared as a symbol. A .NET member, such as `System.DayOfWeek:Monday`, is
+the exception: it stands for its value. The value has to be of the same type as the constant, so `1.0` doesn't match
+`1`.
 
 To choose by the shape of a value, and name its parts, use [pattern matching](pattern-matching.md).
 

@@ -550,8 +550,17 @@ internal sealed partial class Server
         {
             // Counted as it is read, as a set or a vector is more than one node of the syntax tree.
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } callee
-                || lists.At(call.Start) is not { } written || callee.Signatures.Any(s => s.Accepts(written.Count - 1)))
+                || lists.At(call.Start) is not { } written)
                 continue;
+            if (callee.Signatures.Any(s => s.Accepts(written.Count - 1)))
+            {
+                // With more than one definition, which keywords are taken depends on which of them runs.
+                if (callee is { Signatures: [var only], Kind: not (null or "defrecord") })
+                    WrongKeywords(text, use.Name, [.. only.Words], written,
+                        callee.Definition is { } at && lists.At(at) is { } defined ? DefinedAt(defined) : default, add);
+                continue;
+            }
+
             var given = written.Count - 1;
             var subject = callee.Kind switch
             {
@@ -600,6 +609,58 @@ internal sealed partial class Server
                     ? Unwritten(subject, count, given, written.Position)
                     : null);
         }
+    }
+
+    // A keyword, written as one, that the function does not take, or that it is given twice.
+    private static void WrongKeywords(
+        string text, string name, List<string> parameters, List call, SourcePosition definedAt, Report add)
+    {
+        var marker = parameters.IndexOf("&key");
+        if (marker < 0) return;
+        var positional = parameters.Take(marker).Count(p => !p.StartsWith('&'));
+        var known = parameters.Skip(marker + 1).Select(p => p.TrimStart('(', '[').Split((char[])[' ', ',', '\t', '\r', '\n', ']', ')'])[0]).ToArray();
+        var arguments = call.Rest.ToArray();
+        TextIndex? index = null; // made only where there is something to say
+        var given = new HashSet<string>();
+        for (var i = positional; i < arguments.Length; i += 2)
+        {
+            if (arguments[i] is not KeywordValue { Name: var keyword, Position: var at } || !at.IsKnown) continue;
+            var unknown = !known.Contains(keyword);
+            if (!unknown && given.Add(keyword)) continue;
+            var start = (index ??= new TextIndex(text)).Offset(at);
+            var range = new TextRange(start, start + keyword.Length + 1);
+            if (unknown)
+            {
+                var near = Suggest.Similar(keyword, known).Select(k => ":" + k).ToList();
+                var said = Evaluator.UnknownKeywordDiagnostic(name, keyword, known, at, definedAt);
+                add(range, Evaluator.UnknownKeywordMessage(name, keyword, known),
+                    Warning, "wrong-keyword", advice: new Advice(said.Hint, Advice.Renames(":" + keyword, near)),
+                    whole: () => said);
+            }
+            else
+            {
+                var said = Evaluator.GivenTwiceDiagnostic(keyword, at);
+                add(range, Evaluator.GivenTwiceMessage(name, keyword), Warning, "wrong-keyword",
+                    advice: new Advice(said.Hint, (source, written) => Removal(source, written, keyword)),
+                    whole: () => said);
+            }
+        }
+    }
+
+    // Takes out a keyword and the value after it, with the space before them.
+    private static IEnumerable<DocumentFix> Removal(string text, TextRange keyword, string name)
+    {
+        var value = keyword.End;
+        while (value < text.Length && (char.IsWhiteSpace(text[value]) || text[value] == ',')) value++;
+        if (Parser.EndOfExpression(text, value) is not { } end) return [];
+        var start = keyword.Start;
+        while (start > 0 && char.IsWhiteSpace(text[start - 1])) start--;
+        // A line break that ends a comment has to stay.
+        var line = text.LastIndexOf('\n', Math.Max(start - 1, 0)) + 1;
+        if (text.AsSpan(line, start - line).Contains(';') && text.IndexOf('\n', start) is >= 0 and var end2
+            && end2 < keyword.Start)
+            start = end2 + 1;
+        return [new DocumentFix($"Remove the second :{name}", Confidence.Suggestion, [(start, end, "")])];
     }
 
     // What is said where there is no one way of writing the call to show.

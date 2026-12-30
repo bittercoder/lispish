@@ -21,12 +21,17 @@
 (defexception NoMatchingClause :base System.ArgumentException [Value])
 
 (defmacro case [x & clauses]
-  "Compares x with each value, which is not evaluated, and gives the result of the one that matches. A list of values matches any of them. A last form with no value is the default. With no match and no default it throws NoMatchingClause."
+  "Compares x with each value, which is not evaluated unless it names a .NET member, and gives the result of the one that matches. A list of values matches any of them. A last form with no value is the default. With no match and no default it throws NoMatchingClause."
   (let [value (gensym "case")
+        ; A .NET member, such as System.DayOfWeek:Monday, stands for its value. All else is data.
+        matches (fn [constant]
+                  (if (and (symbol? constant) (.Contains (pr-str constant) ":"))
+                      `(equals ~value ~constant)
+                      `(equals ~value '~constant)))
         test (fn [constant]
                (if (list? constant)
-                   `(or ~@(map (fn [item] `(equals ~value '~item)) constant))
-                   `(equals ~value '~constant)))
+                   `(or ~@(map matches constant))
+                   (matches constant)))
         build (fn [remaining]
                 (cond (empty? remaining)
                       `(throw (new NoMatchingClause
