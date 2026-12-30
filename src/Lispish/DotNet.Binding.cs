@@ -12,7 +12,7 @@ namespace Lispish;
 internal static partial class DotNet
 {
     // One argument made ready for a parameter. A lower cost is a closer match.
-    private readonly record struct Converted(object? Value, int Cost);
+    internal readonly record struct Converted(object? Value, int Cost);
 
     // A method that can take the arguments, with what to pass it.
     private sealed record Candidate(MethodBase Method, object?[] Arguments, Converted[] Given, Type[] Targets,
@@ -64,7 +64,7 @@ internal static partial class DotNet
     // What an argument costs to pass as it is to a parameter that takes anything.
     private const int ObjectCost = 30;
 
-    private static bool TryConvert(SExprBase value, Type target, out Converted converted)
+    internal static bool TryConvert(SExprBase value, Type target, out Converted converted)
     {
         converted = default;
         if (value is TypedValue typed && !IsSpan(target)) return TryConvertTyped(typed, target, out converted);
