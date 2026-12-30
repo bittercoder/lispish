@@ -30,7 +30,7 @@ internal static class RequiredLibraries
             if (!text.AsSpan(node.Start, node.End - node.Start).Contains("require", StringComparison.Ordinal)) continue;
             try
             {
-                foreach (var form in SourceReading.ReadAll(text[node.Start..node.End], start: SourceReading.At(text, node.Start)).Forms)
+                foreach (var form in SourceReading.ReadAll(text[node.Start..node.End]))
                     if (form is List list)
                         Workspace.CollectRequires(list, requires);
             }

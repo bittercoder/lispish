@@ -117,7 +117,7 @@ internal sealed partial class Server
     private List<(string Name, List<string> Parameters)> FormSignatures(string text, Node list, string name)
     {
         var signature = FormHelp.MemberForm(text, list)?.Signature
-            ?? (Evaluator.RemovedAt(text, list.Start)(name) ? null : Evaluator.FormOf(name)?.Signature);
+            ?? (Evaluator.IsRemovedName(name) ? null : Evaluator.FormOf(name)?.Signature);
         return signature is null ? [] : [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
     }
 
@@ -141,7 +141,7 @@ internal sealed partial class Server
                     : ParametersOfDefinition(origin.File.Text, imported);
         }
 
-        if (!Evaluator.RemovedAt(text, head.Start)(bare) && Evaluator.Describe(bare) is (_, { } signature) && signature.Length > 2)
+        if (!Evaluator.IsRemovedName(bare) && Evaluator.Describe(bare) is (_, { } signature) && signature.Length > 2)
         {
             return (name, FormHelp.Parse(signature).Parameters);
         }

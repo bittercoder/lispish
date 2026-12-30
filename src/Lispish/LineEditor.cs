@@ -24,11 +24,8 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     // The forms that what is typed is coloured by, with the macros of the session; null for the language's own.
     internal Func<FormRegistry>? Forms { get; init; }
 
-    // What the reader of the entry being typed supports. A later REPL entry's text does not say which reader it is.
+    // What the reader of the entry being typed supports.
     internal Func<ReaderCapabilities>? Capabilities { get; init; }
-
-    // The reader that the line being typed starts in.
-    internal Func<ILispReader>? Reader { get; init; }
 
     private bool Supports(ReaderCapabilities capability) => Capabilities?.Invoke().HasFlag(capability) ?? true;
 
@@ -314,7 +311,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         var columns = Math.Max(width(), 1);
         var whole = earlier + text;
         var styles = color && Supports(ReaderCapabilities.Highlighting)
-            ? Highlighter.Classify(whole, names: false, Forms?.Invoke() ?? Evaluator.CoreForms, Reader?.Invoke())
+            ? Highlighter.Classify(whole, names: false, Forms?.Invoke() ?? Evaluator.CoreForms)
             : null;
 
         if (_cursorRow > 0) output.Write($"\u001b[{_cursorRow}A");

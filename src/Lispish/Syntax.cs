@@ -51,16 +51,15 @@ internal sealed class Syntax
             {
                 i++;
             }
-            // The # of a Common Lisp vector is left as it was, and any other marker is no form of its own.
-            else if (c == '#' && readers.At(i).ListMarkerAt(text, i) is var (marker, isData) && marker > 0
-                     && !(isData && marker == 1))
+            // A marker is no form of its own.
+            else if (c == '#' && readers.At(i).ListMarkerAt(text, i) is var (marker, _) && marker > 0)
             {
                 i += marker;
             }
             else if (readers.At(i).PrefixLength(text, i) is var written and > 0)
             {
                 i++;
-                // The @ of ,@ and ~@ stays on the name after it, which is how a splice is told from another unquote.
+                // The @ of ~@ stays on the name after it, which is how a splice is told from another unquote.
                 if (written == 2)
                 {
                     var name = i;

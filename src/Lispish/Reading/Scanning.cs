@@ -8,17 +8,12 @@ internal static class Scanning
     /// <summary>What ends a name, as whitespace also does.</summary>
     public static readonly SearchValues<char> Delimiters = SearchValues.Create("()[]{}\";'`,");
 
-    /// <summary>
-    /// The length of the prefix that the text starts with, such as ' or ~@, or 0. In Lispish a comma is whitespace, and
-    /// otherwise it unquotes, as , and ,@ do in Common Lisp.
-    /// </summary>
-    public static int PrefixLength(ReadOnlySpan<char> text, bool lispish) => text switch
+    /// <summary>The length of the prefix that the text starts with, such as ' or ~@, or 0. A comma is whitespace.</summary>
+    public static int PrefixLength(ReadOnlySpan<char> text) => text switch
     {
         ['\'' or '`', ..] => 1,
-        [',', '@', ..] when !lispish => 2,
-        [',', ..] when !lispish => 1,
-        ['~', '@', ..] when lispish => 2,
-        ['~' or '@', ..] when lispish => 1,
+        ['~', '@', ..] => 2,
+        ['~' or '@', ..] => 1,
         _ => 0
     };
 

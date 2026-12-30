@@ -171,9 +171,6 @@ public sealed partial class Evaluator
             return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
                 []);
 
-        if (name.StartsWith('~') && name.Length > 1)
-            return ("Common Lisp code unquotes with , and ,@ inside a ` template, not with ~.", []);
-
         if (name.StartsWith('%') && ReaderFunction.ArgumentNumber(name) is not null)
             return ($"{name} is an argument of #(...), and means nothing outside one.", []);
 
@@ -254,7 +251,7 @@ public sealed partial class Evaluator
         if (SourceStore.Find(at) is not { Text: var text } source) return first;
         try
         {
-            var forms = SourceReading.ReadAll(text, start: SourceReading.StartOf(source)).Forms;
+            var forms = SourceReading.ReadAll(text);
             if (forms is not [List { IsEmpty: false, First: Symbol { Name: "module" }, Position: var module }, ..])
                 return first;
             var end = Parser.EndOfExpression(source, Fix.OffsetOf(text, module)!.Value)!.Value;

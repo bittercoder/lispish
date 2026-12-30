@@ -85,8 +85,6 @@ It can't find three changes, so look for them yourself:
 - `#(...)` is a [short function](lambdas.md#short-functions). One that was a vector may still read as a function.
 - Vectors print as `[1 2 3]` and characters as `\a`. Change code and tests that compare printed values.
 
-Files that require [`lispish.common-lisp`](common-lisp-module.md) keep the old ways.
-
 A [library](libraries.md) package that holds modules and was made for a Lispish before 0.6 doesn't load. Its author has
 to [upgrade it](making-libraries.md), rewrite what `lispish check` shows and pack it again.
 

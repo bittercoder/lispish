@@ -45,8 +45,7 @@ public sealed partial class Evaluator
 
     /// <summary>
     /// Evaluates every expression in the text, in the global scope, and gives the last result. Each call reads its text
-    /// as a file is read: a require of a module that brings a reader, such as lispish.common-lisp, changes how the rest
-    /// of that text is read, and not the text of later calls.
+    /// as a file is read.
     /// </summary>
     public SExprBase EvalAll(string source)
     {

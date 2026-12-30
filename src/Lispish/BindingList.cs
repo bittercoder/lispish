@@ -2,8 +2,8 @@ using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
-// A form that binds names is written with a vector of them, and works from the list this gives for it. Code that keeps
-// the old forms, or was built rather than written, may give a list.
+// A form that binds names is written with a vector of them, and works from the list this gives for it. Code that was
+// built rather than written may give a list.
 internal static class BindingList
 {
     // By the vector, so that a form that is run again and again has its list made once.

@@ -44,7 +44,7 @@ internal static class Formatting
         string formatted;
         try
         {
-            formatted = Formatter.Format(old, null, forms, SourceReading.At(text, from)).TrimEnd('\n', '\r');
+            formatted = Formatter.Format(old, null, forms).TrimEnd('\n', '\r');
         }
         catch (ParseException)
         {
@@ -101,7 +101,7 @@ internal static class Formatting
                 if (!form.Closed) snippet += Closers(Syntax.Of(snippet));
                 try
                 {
-                    return Formatter.Format(snippet, null, forms, readers.At(form.Start));
+                    return Formatter.Format(snippet, null, forms);
                 }
                 catch (ParseException)
                 {

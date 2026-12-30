@@ -13,7 +13,7 @@ public static partial class Parser
     internal static (string Control, List<SExprBase> Expressions) ParseInterpolation(
         string template, SourcePosition at = default)
     {
-        var reader = at.KeepsOldForms ? Readers.CommonLisp : Readers.Lispish;
+        var reader = Readers.Lispish;
         var control = new StringBuilder();
         var expressions = new List<SExprBase>();
         var i = 0;

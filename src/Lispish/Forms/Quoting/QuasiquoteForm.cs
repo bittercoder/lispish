@@ -208,9 +208,9 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
                 items.Add(first);
         }
 
-        // A template's code is where the macro is called, and keeps the dialect of the template.
+        // A template's code is where the macro is called.
         private static SourcePosition Placed(SourcePosition written) =>
-            Evaluator.ExpandingAt?.ForCodeWrittenAt(written) ?? written;
+            Evaluator.ExpandingAt ?? written;
 
         private static string? Marker(List list) =>
             list is { Count: 2, First: Symbol { Package: null } head }

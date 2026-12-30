@@ -203,8 +203,6 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         },
         replReset: () => call('ReplReset'),
         replModuleName: () => call('ReplModuleName'),
-        /** isIncomplete for the REPL's next input, which is read as what it has run left it. */
-        replIsIncomplete: source => call('ReplIsIncomplete', source),
         isIncomplete: source => help('IsIncomplete', source),
         format: (source, width) => help('Format', source, width),
         /** The closing brackets to type at the cursor to finish what is open there, or null if something else is missing. */

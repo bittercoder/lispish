@@ -63,7 +63,7 @@ of three items.
 ## Numbers
 
 A type pattern needs the exact type, so `(long n)` doesn't fit `2.5`. `(number n)` fits a number of any type, and
-`(integer n)` any integer type. Neither fits a [complex number](numbers.md#common-lisp-spellings), and `(integer n)`
+`(integer n)` any integer type. Neither fits a [complex number](numbers.md#other-spellings), and `(integer n)`
 doesn't fit `2.0`.
 
 ```lisp

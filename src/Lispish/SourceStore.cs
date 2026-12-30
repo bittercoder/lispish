@@ -65,22 +65,12 @@ public static class SourceStore
     /// </summary>
     public static IReadOnlyList<SExprBase> Parse(string text, string? name = null)
     {
-        ILispReader reader = Readers.Lispish;
-        return Parse(text, name, ref reader);
-    }
-
-    // The reader is that to begin with, and is left as the one in force at the end, for a REPL to carry on with.
-    internal static IReadOnlyList<SExprBase> Parse(string text, string? name, ref ILispReader reader)
-    {
         // The number is wanted while parsing, so the text is kept first and dropped again if it does not parse.
         var source = new SourceText(name, text);
-        SourceReaders.Begin(source, reader);
         var entry = Add(source);
         try
         {
-            var (forms, end) = SourceReading.ReadAll(text, 0, entry, reader);
-            reader = end;
-            return forms;
+            return SourceReading.ReadAll(text, 0, entry);
         }
         catch (ParseException e)
         {

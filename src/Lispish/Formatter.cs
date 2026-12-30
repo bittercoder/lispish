@@ -13,12 +13,12 @@ public static class Formatter
     public static string Format(string text, int? width = null) => Format(text, width, Evaluator.CoreForms);
 
     /// <summary>The same, for code that may use forms that a host has added.</summary>
-    internal static string Format(string text, int? width, FormRegistry forms, ILispReader? start = null)
+    internal static string Format(string text, int? width, FormRegistry forms)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive");
         try
         {
-            SourceReading.ReadAll(text, start: start); // so that what follows can take the text to be well formed
+            SourceReading.ReadAll(text); // so that what follows can take the text to be well formed
         }
         catch (ParseException e)
         {
@@ -26,7 +26,7 @@ public static class Formatter
             throw;
         }
 
-        var readers = SourceReaders.Of(text, start);
+        var readers = SourceReaders.Of(text);
         if (!readers.Capabilities.HasFlag(ReaderCapabilities.Formatting)) return text;
 
         var nodes = SyntaxNode.Read(text, readers);
@@ -37,8 +37,8 @@ public static class Formatter
     }
 
     /// <summary>Whether all of a text is read by readers that the formatter can lay out.</summary>
-    internal static bool CanFormat(string text, ILispReader? start = null) =>
-        SourceReaders.Of(text, start).Capabilities.HasFlag(ReaderCapabilities.Formatting);
+    internal static bool CanFormat(string text) =>
+        SourceReaders.Of(text).Capabilities.HasFlag(ReaderCapabilities.Formatting);
 
     private sealed class Writer(FormStyles styles, int width)
     {

@@ -157,8 +157,7 @@ public sealed partial class Completer(Evaluator evaluator)
             written.TryAdd(name, (DetailOf(name, export), export.Kind, null));
         // Where a clause of the form around could be started, its word is offered.
         foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form", null);
-        var removed = evaluator.RemovedAt(text, start);
-        var global = evaluator.GlobalNames().Where(n => !removed(n));
+        var global = evaluator.GlobalNames().Where(n => !evaluator.IsRemovedName(n));
         var names = text[..start].Trim() == "(" ? global.Concat(ReplCommands) : global;
         names = names.Concat(written.Keys).Concat(DotNet.Children(""));
         var deprecated = DeprecationsIn(text);

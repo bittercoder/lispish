@@ -62,8 +62,7 @@ the built-in one.
 meaning its names had where the macro is written.
 
 Some names are reserved: `quote`, `quasiquote`, `unquote`, `unquote-splicing`, `module`, `needs`, `if`, `do`,
-`set!`, `defmacro`, `try`, `throw`, `await`, `require` and `import`. `define` and `lambda` are too, as
-[Common Lisp](common-lisp.md) code uses them. You can't define or bind any of these, or a name that starts `lisp/`.
+`set!`, `defmacro`, `try`, `throw`, `await`, `require` and `import`. So are `define` and `lambda`, the old names of `def` and `fn`. You can't define or bind any of these, or a name that starts `lisp/`.
 
 ```lisp
 (defn check [if] if)

@@ -31,15 +31,12 @@ public class ParseException(string message, int line, int column)
     /// <summary>The text that did not parse, when what threw this kept it.</summary>
     internal SourceText? Code { get; set; }
 
-    /// <summary>The reader that could not read it, if not the Lispish one.</summary>
-    internal ILispReader? Reader { get; set; }
-
     internal ParseErrorKind Kind { get; init; }
 
     /// <summary>The closing bracket that would take the text further, where one is what it lacks.</summary>
     internal char? Missing { get; init; }
 
-    public Diagnostic Diagnostic => (Reader ?? Readers.Lispish).Describe(this);
+    public Diagnostic Diagnostic => Readers.Lispish.Describe(this);
 }
 
 /// <summary>
@@ -71,15 +68,12 @@ public static partial class Parser
     /// <summary>Parses exactly one expression; anything other than trailing whitespace/comments is an error.</summary>
     public static SExprBase Parse(string text) => Readers.Lispish.ReadOne(text);
 
-    /// <summary>
-    /// Parses zero or more top-level expressions. A top-level require of a module that brings its own reader, such as
-    /// lispish.common-lisp, changes how what follows it is read.
-    /// </summary>
+    /// <summary>Parses zero or more top-level expressions.</summary>
     public static IReadOnlyList<SExprBase> ParseAll(string text) => ParseAll(text, 0, 0);
 
     // The positions say which file or entry the text is, as SourceStore numbers them.
     internal static IReadOnlyList<SExprBase> ParseAll(string text, int file, int entry) =>
-        SourceReading.ReadAll(text, file, entry).Forms;
+        SourceReading.ReadAll(text, file, entry);
 
     /// <summary>
     /// Where the expression starting at an index ends, or null if there is none to read there. The parser records only
@@ -187,8 +181,6 @@ public static partial class Parser
         private int _nesting;
         private Dictionary<int, string>? _arguments; // those of the #() being read, by number
 
-        private readonly bool IsLispish => reader.Dialect == Dialect.Lispish;
-
         // Far past what anyone writes, and little enough to be read and evaluated on a host's own threads.
         private const int MaxNesting = 1000;
 
@@ -201,7 +193,7 @@ public static partial class Parser
 
         public readonly TextPoint Point => new(_pos, _line, _column);
 
-        private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry, reader.KeepsOldForms);
+        private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
 
         public readonly ParseException Error(string message, ParseErrorKind kind = ParseErrorKind.Other) =>
             new(message, _line, _column) { Kind = kind };
@@ -252,7 +244,7 @@ public static partial class Parser
         private SExprBase ReadQuoted()
         {
             var (line, column) = (_line, _column);
-            var splicing = _text[_pos] is ',' or '~' && _pos + 1 < _text.Length && _text[_pos + 1] == '@';
+            var splicing = _text[_pos] == '~' && _pos + 1 < _text.Length && _text[_pos + 1] == '@';
             var head = _text[_pos] switch
             {
                 '\'' => "quote",
@@ -310,13 +302,12 @@ public static partial class Parser
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
                 case '\'' or '`': return ReadQuoted();
-                case ',' when !IsLispish: return ReadQuoted();
-                case '~' or '@' when IsLispish: return ReadQuoted();
+                case '~' or '@': return ReadQuoted();
                 case '\\': return ReadCharacter(prefix: 1);
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\':
-                    return !IsLispish ? ReadCharacter(prefix: 2) : throw HashCharacter();
+                    throw HashCharacter();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(':
-                    return IsLispish ? ReadFunction() : ReadVector();
+                    return ReadFunction();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
                     return ReadComplex();
                 // #'f is f: Lispish is a Lisp-1, so a function is named by its symbol, as it is in Common Lisp's #'.
@@ -406,14 +397,6 @@ public static partial class Parser
                     AddArgumentsInStrings(expression, arguments);
                 }
             });
-
-        // #(1 2 3) is the Common Lisp way to write [1 2 3].
-        private SExprBase ReadVector()
-        {
-            var (line, column) = (_line, _column);
-            SkipTo(_pos + 1);
-            return VectorValue.Of(((List)ReadList()).ToArray()) with { Position = Pos(line, column) };
-        }
 
         private SExprBase ReadSquareVector()
         {

@@ -249,9 +249,8 @@ public sealed record Page(
             {
                 "csharp" => new KeyValuePair<string, string>("csharp", "C#"),
                 "clojure" => new KeyValuePair<string, string>("clojure", "Clojure"),
-                "commonlisp" => new KeyValuePair<string, string>("commonlisp", "Common Lisp"),
                 var other => throw new SiteException(
-                    $"{path}:{fence.Line + 1}: a compare fence is for csharp, clojure or commonlisp, not '{other}'")
+                    $"{path}:{fence.Line + 1}: a compare fence is for csharp or clojure, not '{other}'")
             };
 
             renderer.EnsureLine();
@@ -316,7 +315,7 @@ public sealed record Page(
 
             if (block is FencedCodeBlock
                 {
-                    Info: "csharp" or "clojure" or "commonlisp" or "sh" or "bash" or "shell" or "json" or "js" or "lua"
+                    Info: "csharp" or "clojure" or "sh" or "bash" or "shell" or "json" or "js" or "lua"
                 } other)
             {
                 renderer.EnsureLine();

@@ -24,12 +24,12 @@ public static class Highlighter
     public static Style[] Classify(string text, bool names = false) => Classify(text, names, Evaluator.CoreForms);
 
     /// <summary>The same, for code that may use forms that a host has added.</summary>
-    internal static Style[] Classify(string text, bool names, FormRegistry forms, ILispReader? entry = null)
+    internal static Style[] Classify(string text, bool names, FormRegistry forms)
     {
         FormsInText? seen = null;
         var styles = new Style[text.Length];
-        if (!(entry?.Capabilities ?? SourceReading.CapabilitiesOf(text)).HasFlag(ReaderCapabilities.Highlighting)) return styles;
-        var readers = SourceReaders.Of(text, entry);
+        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Highlighting)) return styles;
+        var readers = SourceReaders.Of(text);
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
         var namesNext = false; // whether a list coming next holds names being bound, rather than being a call
@@ -136,8 +136,8 @@ public static class Highlighter
     /// <summary>The text with colour codes, starting at <paramref name="from"/> but coloured as part of the whole.</summary>
     public static string Render(string text, int from = 0) => Render(text, from, Evaluator.CoreForms);
 
-    internal static string Render(string text, int from, FormRegistry forms, ILispReader? entry = null) =>
-        Render(text, from, Classify(text, names: false, forms, entry));
+    internal static string Render(string text, int from, FormRegistry forms) =>
+        Render(text, from, Classify(text, names: false, forms));
 
     /// <summary>The same, with the styles of the text already worked out, for one that renders it in pieces.</summary>
     internal static string Render(string text, int from, Style[] styles)

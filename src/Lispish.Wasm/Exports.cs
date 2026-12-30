@@ -94,10 +94,6 @@ public static partial class Exports
     [JSExport]
     public static bool IsIncomplete(string source) => PlaygroundSession.IsIncomplete(source);
 
-    /// <summary>Whether more lines of the REPL's next input should be read, given what it has run.</summary>
-    [JSExport]
-    public static bool ReplIsIncomplete(string source) => Repl.IsUnfinished(source);
-
     /// <summary>The closing brackets to type at the cursor to finish what is open there, or null if something else is missing.</summary>
     [JSExport]
     public static string? Closers(string source, int cursor) => PlaygroundSession.Closers(source, cursor);

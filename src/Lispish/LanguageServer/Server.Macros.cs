@@ -154,15 +154,15 @@ internal sealed partial class Server
     }
 
     // The sort of unquote that an atom of a template is: ~x is written with ~ before it and ~@x with ~@, which the
-    // brackets-only syntax reads as one atom that starts with @. Common Lisp code writes commas for them.
+    // brackets-only syntax reads as one atom that starts with @.
     private enum Unquote { None, Value, Splice }
 
     private static Unquote UnquoteOf(string text, Node node)
     {
         var readers = SourceReaders.Of(text);
-        if (node.Kind == NodeKind.Atom && text[node.Start] == '@' && readers.PrefixBefore(node.Start + 1) is ",@" or "~@")
+        if (node.Kind == NodeKind.Atom && text[node.Start] == '@' && readers.PrefixBefore(node.Start + 1) is "~@")
             return Unquote.Splice;
-        return readers.PrefixBefore(node.Start) is "," or "~" ? Unquote.Value : Unquote.None;
+        return readers.PrefixBefore(node.Start) is "~" ? Unquote.Value : Unquote.None;
     }
 
     private static bool Plain(string text, List<Node> nodes, List<string> names, string? rest)
