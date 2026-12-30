@@ -217,15 +217,16 @@ public sealed partial class Evaluator
         ClosureValue closure, string keyword, string[] known, List? call, SourcePosition at)
     {
         var name = CalledName(closure, call);
-        var keywords = known.Select(k => ":" + k).ToList();
-        var takes = string.Join(", ", keywords);
-        return new EvalException($"{name}: unknown keyword :{keyword}; it takes {takes}", at)
+        return new EvalException(UnknownKeywordMessage(name, keyword, known), at)
         {
             Explain = _ => UnknownKeywordDiagnostic(name, keyword, known, WrittenKeyword(call, keyword), closure.DefinedAt)
         };
     }
 
     // What is said of a keyword that a function does not take, both when it runs and before.
+    internal static string UnknownKeywordMessage(string name, string keyword, string[] known) =>
+        $"{name}: unknown keyword :{keyword}; it takes {string.Join(", ", known.Select(k => ":" + k))}";
+
     internal static Diagnostic UnknownKeywordDiagnostic(
         string name, string keyword, string[] known, SourcePosition written, SourcePosition definedAt)
     {
@@ -276,10 +277,12 @@ public sealed partial class Evaluator
         };
 
     private static EvalException GivenTwice(string name, string keyword, List? call, SourcePosition at) =>
-        new($"{name}: keyword :{keyword} given twice", at)
+        new(GivenTwiceMessage(name, keyword), at)
         {
             Explain = _ => GivenTwiceDiagnostic(keyword, WrittenKeyword(call, keyword))
         };
+
+    internal static string GivenTwiceMessage(string name, string keyword) => $"{name}: keyword :{keyword} given twice";
 
     internal static Diagnostic GivenTwiceDiagnostic(string keyword, SourcePosition written) => new("Written twice")
     {

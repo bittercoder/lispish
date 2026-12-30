@@ -620,25 +620,27 @@ internal sealed partial class Server
         var positional = parameters.Take(marker).Count(p => !p.StartsWith('&'));
         var known = parameters.Skip(marker + 1).Select(p => p.TrimStart('(', '[').Split([' ', '\n', ']', ')'])[0]).ToArray();
         var arguments = call.Rest.ToArray();
-        var index = new TextIndex(text);
+        TextIndex? index = null; // made only where there is something to say
         var given = new HashSet<string>();
         for (var i = positional; i < arguments.Length; i += 2)
         {
             if (arguments[i] is not KeywordValue { Name: var keyword, Position: var at } || !at.IsKnown) continue;
-            var start = index.Offset(at);
+            var unknown = !known.Contains(keyword);
+            if (!unknown && given.Add(keyword)) continue;
+            var start = (index ??= new TextIndex(text)).Offset(at);
             var range = new TextRange(start, start + keyword.Length + 1);
-            if (!known.Contains(keyword))
+            if (unknown)
             {
                 var near = Suggest.Similar(keyword, known).Select(k => ":" + k).ToList();
                 var said = Evaluator.UnknownKeywordDiagnostic(name, keyword, known, at, definedAt);
-                add(range, $"{name}: unknown keyword :{keyword}; it takes {string.Join(", ", known.Select(k => ":" + k))}",
+                add(range, Evaluator.UnknownKeywordMessage(name, keyword, known),
                     Warning, "wrong-keyword", advice: new Advice(said.Hint, Advice.Renames(":" + keyword, near)),
                     whole: () => said);
             }
-            else if (!given.Add(keyword))
+            else
             {
                 var said = Evaluator.GivenTwiceDiagnostic(keyword, at);
-                add(range, $"{name}: keyword :{keyword} given twice", Warning, "wrong-keyword",
+                add(range, Evaluator.GivenTwiceMessage(name, keyword), Warning, "wrong-keyword",
                     advice: new Advice(said.Hint, (source, written) => Removal(source, written, keyword)),
                     whole: () => said);
             }
