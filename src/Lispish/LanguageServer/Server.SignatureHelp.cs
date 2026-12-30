@@ -62,6 +62,7 @@ internal sealed partial class Server
                         : null);
             if (forwarded is { } passed) written = [(name, passed.Parameters)];
             if (forwarded is not null) chosen = 0;
+            written = [.. written.Select(w => (w.Name, FormHelp.ShownOptions(w.Parameters)))];
             var active = (forwarded is null ? SignatureHelper.ActivePart(FormsInText.Of(text, FormsFor(uri), syntax).Find(name)?.Described, text, list, offset) : null)
                 ?? SignatureHelper.PlaceAt(written[chosen].Parameters, text, list, offset);
             var signatures = new JsonArray();
@@ -142,8 +143,7 @@ internal sealed partial class Server
 
         if (!Evaluator.RemovedAt(text, head.Start)(bare) && Evaluator.Describe(bare) is (_, { } signature) && signature.Length > 2)
         {
-            var words = signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return (name, Join(words.Skip(1)));
+            return (name, FormHelp.Parse(signature).Parameters);
         }
 
         return null;
