@@ -22,7 +22,7 @@ public sealed partial class Evaluator
             _ = process.Exited.ContinueWith(_ => channel.Close(), TaskScheduler.Default);
             return new ChanValue(channel);
         },
-            signature: "[tags [n]]", doc: "Makes a channel, in a process, that gets the messages that come in with one of the tags (a keyword, or a collection of them; a message has a tag if it is that keyword or a list that starts with it), or all if none are given. It holds n messages, 16 unless said, and a message that finds it full stays in the mailbox. It is closed when the process ends, so a select can wait for a channel and the mailbox together.");
+            signature: ["[tags [n]]"], doc: "Makes a channel, in a process, that gets the messages that come in with one of the tags (a keyword, or a collection of them; a message has a tag if it is that keyword or a list that starts with it), or all if none are given. It holds n messages, 16 unless said, and a message that finds it full stays in the mailbox. It is closed when the process ends, so a select can wait for a channel and the mailbox together.");
     }
 
     private static HashSet<string>? TagsOf(SExprBase tags) => tags switch

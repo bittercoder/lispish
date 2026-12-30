@@ -66,24 +66,21 @@ public sealed partial class Evaluator
 
     // An error about the number of arguments of a built-in, whose signature says how many it takes.
     private static Diagnostic ExplainShape(List? call, SourcePosition at, BuiltinFunction builtin) =>
-        ExplainShape(call, at, builtin.Name, builtin.Signature ?? "& args");
+        ExplainShape(call, at, builtin.Name, builtin.Signature ?? new CallSignature(builtin.Name, ["& args"]));
 
-    private static Diagnostic ExplainShape(List? call, SourcePosition at, string function, string signature)
+    private static Diagnostic ExplainShape(List? call, SourcePosition at, string function, CallSignature signature)
     {
         var name = call?.First is Symbol head ? head.Name : function;
-        var written = Written(name, signature);
+        var written = (signature with { Name = name }).ToString();
         const string count = "Wrong number of arguments";
         // apply's signature does not say that the last of its arguments, the list, has to be there.
         var shape = function == "apply" ? new Shape(["function", "list"], 2, Any) : ShapeOf(signature);
         // Keys and values come in pairs, so with one over it is the last key that lacks its value.
-        var unpaired = call is not null && signature.EndsWith("keys-and-values", StringComparison.Ordinal)
+        var unpaired = call is not null && signature.Words is [.., var last] && last.EndsWith("keys-and-values", StringComparison.Ordinal)
             && call.Count - 1 > shape.Min && (call.Count - 1 - shape.Min) % 2 == 1;
         return ExplainShape(call, at, name, written, shape, Examples.GetValueOrDefault(name), count, count,
             unpaired ? call![call.Count - 1] : null, unpaired ? "this key has no value" : null);
     }
-
-    private static string Written(string name, string signature) =>
-        signature.Length == 0 ? $"({name})" : $"({name} {signature})";
 
     // "(if test then [else])" is "(if test then) or (if test then else)" in a message.
     private static string WaysToWrite(string signature)
@@ -94,29 +91,12 @@ public sealed partial class Evaluator
             : $"{signature[..at]}) or {signature[..at]} {signature[(at + 2)..^2]})";
     }
 
-    // "f coll & colls", "[mode]" or "key &optional default" as the parts and how many there are of them.
-    private static Shape ShapeOf(string signature)
+    private static Shape ShapeOf(CallSignature signature)
     {
-        var required = new System.Collections.Generic.List<string>();
-        var optional = 0;
-        var rest = false;
-        var optionalFrom = false;
-        var depth = 0; // of the square brackets around what may be left out
-        var instead = false; // after a |, the word is another way to write the one before it
-        foreach (var word in signature.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var bracketed = depth > 0 || word.StartsWith('[');
-            depth += word.Count(c => c == '[') - word.Count(c => c == ']');
-            if (word is "&" || word.TrimEnd(']').EndsWith("...", StringComparison.Ordinal)) rest = true;
-            else if (word == "&optional") optionalFrom = true;
-            else if (word == "|") instead = true;
-            else if (rest) continue;
-            else if (instead) instead = false;
-            else if (optionalFrom || bracketed) optional++;
-            else required.Add(word.Trim('"'));
-        }
-
-        return new([.. required], required.Count, rest ? Any : required.Count + optional);
+        var required = signature.Parameters.Where(p => p.Kind == ParameterKind.Positional).Select(p => p.Name.Trim('"')).ToArray();
+        return new(required, required.Length,
+            signature.Parameters.Any(p => p.Kind == ParameterKind.Rest) || signature.Words.Contains("&key")
+                ? Any : required.Length + signature.Parameters.Sum(p => p.Kind == ParameterKind.Positional ? 0 : p.Arguments));
     }
 
     private static Diagnostic ExplainShape(List? call, SourcePosition at, string name, string written, Shape? shape,

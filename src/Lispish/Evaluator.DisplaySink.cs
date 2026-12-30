@@ -13,5 +13,5 @@ public sealed partial class Evaluator
         else Console.WriteLine(display.PlainText);
         return NilValue.Instance;
     },
-        signature: "value", doc: "Shows the value now, as a result would be: where it is displayable as its richest form, and with the id that update-display gave it, which replaces the display that had the same id. It goes to the host's display sink, or is printed as text where there is none. Gives nil.");
+        signature: ["value"], doc: "Shows the value now, as a result would be: where it is displayable as its richest form, and with the id that update-display gave it, which replaces the display that had the same id. It goes to the host's display sink, or is printed as text where there is none. Gives nil.");
 }

@@ -32,13 +32,13 @@ public sealed partial class Evaluator
         };
     }
 
-    private static (string Name, string Signature, string Misuse) Describe(SExprBase lookup) => lookup switch
+    private static (string Name, CallSignature Signature, string Misuse) Describe(SExprBase lookup) => lookup switch
     {
-        KeywordValue keyword => (keyword.ToSyntax(), "map &optional default",
+        KeywordValue keyword => (keyword.ToSyntax(), new(keyword.ToSyntax(), ["map", "&optional", "default"]),
             $"{keyword.ToSyntax()} takes a map, then an optional default"),
-        MapValue => ("{...}", "key &optional default", "A map takes a key, then an optional default"),
-        SetValue => ("#{...}", "item", "A set takes one item"),
-        _ => ("[...]", "index", "A vector takes one index")
+        MapValue => ("{...}", new("{...}", ["key", "&optional", "default"]), "A map takes a key, then an optional default"),
+        SetValue => ("#{...}", new("#{...}", ["item"]), "A set takes one item"),
+        _ => ("[...]", new("[...]", ["index"]), "A vector takes one index")
     };
 
     private static EvalException WrongLookupArity(SExprBase lookup, List? call, SourcePosition at)

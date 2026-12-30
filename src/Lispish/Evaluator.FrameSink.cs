@@ -9,12 +9,12 @@ public sealed partial class Evaluator
     private void DefineFrameSinks()
     {
         DefineBuiltin("%frame-sink", args => Sink(args[0], PathOf("f/sink", args[1], 1), args[2]),
-            signature: "plan path options", doc: "Writes what a lazy plan gives to a file, a batch at a time.");
+            signature: ["plan", "path", "options"], doc: "Writes what a lazy plan gives to a file, a batch at a time.");
         DefineBuiltin("%frame-plan?", args => Boolean(args[0] is LazyFrameValue),
-            signature: "x", doc: "True if x is a lazy plan.");
+            signature: ["x"], doc: "True if x is a lazy plan.");
         DefineBuiltin("%frame-plan-batches",
             args => new DotNetObject(Sized(((LazyFrameValue)args[1]).Plan, (int)((IntValue)args[0]).Value)),
-            signature: "size plan", doc: "The rows that a lazy plan gives, as frames of a number of rows.");
+            signature: ["size", "plan"], doc: "The rows that a lazy plan gives, as frames of a number of rows.");
     }
 
     // A plan of a group-by gives groups, which are not rows.

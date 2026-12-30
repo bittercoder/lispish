@@ -59,31 +59,31 @@ public sealed partial class Evaluator
             if (args.Count != 1) throw EvalException.Misused("->reader takes a channel");
             return new DotNetObject(Adapt(() => ChanAdapters.Reader(ChanArgument("->reader", args, 0))));
         },
-            signature: "ch", doc: "Gives a System.Threading.Channels.ChannelReader<object> over the channel. Its items are the values taken, as .NET values; Completion finishes when the channel is closed and drained, and faults with the error it was closed with. A promise channel has no reader.");
+            signature: ["ch"], doc: "Gives a System.Threading.Channels.ChannelReader<object> over the channel. Its items are the values taken, as .NET values; Completion finishes when the channel is closed and drained, and faults with the error it was closed with. A promise channel has no reader.");
         DefineBuiltin("->writer", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("->writer takes a channel");
             return new DotNetObject(ChanAdapters.Writer(ChanArgument("->writer", args, 0)));
         },
-            signature: "ch", doc: "Gives a System.Threading.Channels.ChannelWriter<object> over the channel. WriteAsync waits for room (so it applies backpressure), and TryComplete closes the channel, with the error if one is given. WaitToWriteAsync finishes true when a write would be accepted at once: there is room in the buffer, or, with no buffer, a taker is waiting.");
+            signature: ["ch"], doc: "Gives a System.Threading.Channels.ChannelWriter<object> over the channel. WriteAsync waits for room (so it applies backpressure), and TryComplete closes the channel, with the error if one is given. WaitToWriteAsync finishes true when a write would be accepted at once: there is room in the buffer, or, with no buffer, a taker is waiting.");
         DefineBuiltin("->async-seq", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("->async-seq takes a channel");
             return new DotNetObject(ChanAdapters.AsyncSeq(ChanArgument("->async-seq", args, 0)));
         },
-            signature: "ch", doc: "Gives an IAsyncEnumerable<object> of the values taken from the channel, until it is closed and drained, so C# can await foreach it. Each enumeration takes values from the same channel.");
+            signature: ["ch"], doc: "Gives an IAsyncEnumerable<object> of the values taken from the channel, until it is closed and drained, so C# can await foreach it. Each enumeration takes values from the same channel.");
         DefineBuiltin("chan-token", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("chan-token takes a channel");
             return new DotNetObject(ChanAdapters.TokenOf(ChanArgument("chan-token", args, 0)));
         },
-            signature: "ch", doc: "Gives a CancellationToken that is cancelled when the channel is closed, for any .NET API that takes one.");
+            signature: ["ch"], doc: "Gives a CancellationToken that is cancelled when the channel is closed, for any .NET API that takes one.");
         DefineBuiltin("chan-from-token", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("chan-from-token takes a CancellationToken");
             return new ChanValue(ChanAdapters.FromToken(TokenArgument("chan-from-token", args, 0)));
         },
-            signature: "token", doc: "Makes a channel that closes when the CancellationToken is cancelled, so it can be used with select and timeouts.");
+            signature: ["token"], doc: "Makes a channel that closes when the CancellationToken is cancelled, so it can be used with select and timeouts.");
         DefineBuiltin("from-reader", args =>
         {
             RefuseInTransaction("from-reader");
@@ -93,7 +93,7 @@ public sealed partial class Evaluator
             _ = Adapt(() => ChanAdapters.PumpFromReader(reader, chan, _adapters.Token));
             return new ChanValue(chan);
         },
-            signature: "reader [buffer]", doc: "Makes a channel fed from a ChannelReader<T>. Items are put as the channel has room (the buffer, default none, is how far ahead the reader is read); the channel is closed when the reader completes, and closed with the error if the reader faults. It stops, leaving the reader alone, when the channel is closed or the evaluator is disposed.");
+            signature: ["reader", "[buffer]"], doc: "Makes a channel fed from a ChannelReader<T>. Items are put as the channel has room (the buffer, default none, is how far ahead the reader is read); the channel is closed when the reader completes, and closed with the error if the reader faults. It stops, leaving the reader alone, when the channel is closed or the evaluator is disposed.");
         DefineBuiltin("from-async-seq", args =>
         {
             RefuseInTransaction("from-async-seq");
@@ -103,7 +103,7 @@ public sealed partial class Evaluator
             _ = Adapt(() => ChanAdapters.PumpFromAsyncSeq(sequence, chan, _adapters.Token));
             return new ChanValue(chan);
         },
-            signature: "sequence [buffer]", doc: "Makes a channel fed from an IAsyncEnumerable<T>, which is closed when the sequence ends (or with its error). The buffer, default none, is how far ahead the sequence is read. Closing the channel stops the enumeration.");
+            signature: ["sequence", "[buffer]"], doc: "Makes a channel fed from an IAsyncEnumerable<T>, which is closed when the sequence ends (or with its error). The buffer, default none, is how far ahead the sequence is read. Closing the channel stops the enumeration.");
         DefineBuiltin("to-writer", args =>
         {
             RefuseInTransaction("to-writer");
@@ -115,6 +115,6 @@ public sealed partial class Evaluator
             var keepOpen = args.Count == 3;
             return new DotNetObject(Adapt(() => ChanAdapters.PumpToWriter(chan, writer, keepOpen, _adapters.Token)));
         },
-            signature: "ch writer [:keep-open]", doc: "Writes each value taken from the channel to a ChannelWriter<T>, waiting while it has no room, and completes the writer when the channel is closed and drained (with the error if it was closed with one) unless :keep-open. If the writer refuses a value the channel is closed with that error. Gives the pump's task.");
+            signature: ["ch", "writer", "[:keep-open]"], doc: "Writes each value taken from the channel to a ChannelWriter<T>, waiting while it has no room, and completes the writer when the channel is closed and drained (with the error if it was closed with one) unless :keep-open. If the writer refuses a value the channel is closed with that error. Gives the pump's task.");
     }
 }

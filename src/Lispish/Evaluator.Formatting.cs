@@ -53,7 +53,7 @@ public partial class Evaluator
             throw new EvalException($"format-code: {e.Message}", default, e);
         }
     },
-            signature: "text [:width columns]", doc: "Gives the code in the text re-indented and tidied, keeping its comments and line breaks. With a width, lines longer than it are broken where the forms allow; with none, long lines are left as they are.");
+            signature: ["text", "[:width columns]"], doc: "Gives the code in the text re-indented and tidied, keeping its comments and line breaks. With a width, lines longer than it are broken where the forms allow; with none, long lines are left as they are.");
 
     // (parinfer-indent text), (parinfer-paren text), (parinfer-smart previous text) and (parinfer-next-indent text position)
     private void DefineParinfer()
@@ -72,7 +72,7 @@ public partial class Evaluator
                 throw EvalException.Misused("parinfer-next-indent expects (parinfer-next-indent text position)");
             return new StringValue(Parinfer.NextIndent(text.Value, (int)position.Value));
         },
-            signature: "text position", doc: "Gives the spaces to start a new line at the position in the text with: those of the body of the form that the position is in. See parinfer-indent.");
+            signature: ["text", "position"], doc: "Gives the spaces to start a new line at the position in the text with: those of the body of the form that the position is in. See parinfer-indent.");
     }
 
     private void DefineParinferMode(string name, Parinfer.Mode mode, string doc)
@@ -113,6 +113,6 @@ public partial class Evaluator
             return cursor is null ? new StringValue(result.Text)
                 : List.Cons(new StringValue(result.Text), List.Cons(new IntValue(result.Cursor), List.Empty));
         },
-            signature: smart ? "previous text [:cursor position] [:previous-cursor position]" : "text [:cursor position]", doc: doc);
+            signature: smart ? ["previous", "text", "[:cursor position]", "[:previous-cursor position]"] : ["text", "[:cursor position]"], doc: doc);
     }
 }

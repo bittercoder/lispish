@@ -12,7 +12,7 @@ public sealed partial class Evaluator
         [] => Gensym("G"),
         [StringValue prefix] => Gensym(prefix.Value),
         _ => throw EvalException.Misused("gensym expects (gensym) or (gensym \"prefix\")")
-    }, signature: "& prefix", doc: "Makes a symbol that no one has written, as far as can be arranged. Its name starts with the prefix, or G.");
+    }, signature: ["& prefix"], doc: "Makes a symbol that no one has written, as far as can be arranged. Its name starts with the prefix, or G.");
 
     // (symbol "name") is the symbol with that name, which means what that name means where it is used. It is how a macro
     // makes a name from parts, such as point-x from point and x.
@@ -25,7 +25,7 @@ public sealed partial class Evaluator
         [StringValue name] => new Symbol(name.Value),
         [var other] => throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default),
         _ => throw EvalException.Misused("symbol expects (symbol \"name\")")
-    }, signature: "name", doc: "Gives the symbol with the name, which is a string. A macro uses it to make a name from parts.");
+    }, signature: ["name"], doc: "Gives the symbol with the name, which is a string. A macro uses it to make a name from parts.");
 
     // A name that no one has written, as far as can be arranged.
     // A name that gensym made, such as message__1.

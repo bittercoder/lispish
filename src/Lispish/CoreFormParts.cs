@@ -3,7 +3,7 @@ using static Lispish.FormPart;
 namespace Lispish;
 
 /// <summary>
-/// The parts that the descriptors of the special forms are made of. A part is written as in a signature: "name...", any
+/// The parts that the descriptors of the special forms are made of. A part is written as in a signature: ["name..."], any
 /// number of them; "[name]", one that may be left out.
 /// </summary>
 internal static class CoreFormParts

@@ -15,7 +15,7 @@ public sealed partial class Evaluator
         t_site = at.IsKnown ? new FrameSite(call, at) : new FrameSite(env.Call, env.CalledAt);
 
     private void DefineFrameVerb(string builtin, string name, Func<IReadOnlyList<SExprBase>, SExprBase> run,
-        string signature, string doc)
+        Parameter[] signature, string doc)
     {
         var verb = new FrameVerb(name, run);
         _core.Define(builtin, new BuiltinFunction(builtin, (args, _) =>
@@ -23,7 +23,7 @@ public sealed partial class Evaluator
             var site = t_site;
             t_site = default;
             return FrameInputs(verb, args).Any(f => f is LazyFrameValue) ? PlanStep(verb, args, site) : run(args);
-        }) { Signature = signature, Doc = doc, KnowsSite = true });
+        }) { Signature = new CallSignature(builtin, signature), Doc = doc, KnowsSite = true });
     }
 
     private void DefineFramePlans()
@@ -31,24 +31,24 @@ public sealed partial class Evaluator
         DefineBuiltin("%frame-lazy", args => args[0] is LazyFrameValue plan
                 ? plan
                 : new LazyFrameValue(SourceOf(AsFrame("f/lazy", args[0]))),
-            signature: "frame", doc: "A lazy plan that starts from a frame.");
+            signature: ["frame"], doc: "A lazy plan that starts from a frame.");
         _core.Define("%frame-scan", new BuiltinFunction("%frame-scan", (args, _) =>
         {
             var site = t_site;
             t_site = default;
             return Scan(PathOf("f/scan", args[0], 0), args[1], site);
-        }) { Signature = "path options", Doc = "A lazy plan that reads a file.", KnowsSite = true });
+        }) { Signature = new CallSignature("%frame-scan", ["path", "options"]), Doc = "A lazy plan that reads a file.", KnowsSite = true });
         DefineBuiltin("%frame-collect", args => args[0] switch
             {
                 LazyFrameValue plan => Execute(Optimize(plan.Plan), null),
                 FrameValue or GroupedFrameValue => args[0],
                 var other => throw NotAPlan("f/collect", other)
             },
-            signature: "plan", doc: "Runs a lazy plan.");
+            signature: ["plan"], doc: "Runs a lazy plan.");
         DefineBuiltin("%frame-plan-text", args => args[0] is LazyFrameValue plan
                 ? new StringValue(Explained(Optimize(plan.Plan)))
                 : throw NotAPlan("f/explain", args[0]),
-            signature: "plan", doc: "What a lazy plan would do, as text.");
+            signature: ["plan"], doc: "What a lazy plan would do, as text.");
     }
 
     private static EvalException NotAPlan(string function, SExprBase value) =>

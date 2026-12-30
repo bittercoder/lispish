@@ -9,5 +9,5 @@ public sealed partial class Evaluator
         var at = args[0].Position;
         if (!at.IsKnown) return NilValue.Instance;
         return new StringValue($"{at.SourceId ?? "<input>"}:{at.Line}");
-    }, signature: "form", doc: "Gives where the form was written, as \"file:line\" (\"<input>\" for text in no file), or nil if it was not read from text. A macro uses it to say where its argument was.");
+    }, signature: ["form"], doc: "Gives where the form was written, as \"file:line\" (\"<input>\" for text in no file), or nil if it was not read from text. A macro uses it to say where its argument was.");
 }

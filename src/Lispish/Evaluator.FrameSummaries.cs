@@ -17,7 +17,7 @@ public sealed partial class Evaluator
                     default, "Missing columns", "no columns to group by",
                     "Name one or more after the frame.");
             return new List([.. keys.SelectMany(GroupKey)]);
-        }, signature: "keys", doc: "The names and expressions of the keys of f/group-by.");
+        }, signature: ["keys"], doc: "The names and expressions of the keys of f/group-by.");
 
         DefineBuiltin("%frame-summaries", args =>
         {
@@ -35,14 +35,14 @@ public sealed partial class Evaluator
                     pairs[^1].Position, "Name without a summary", "no summary follows this name",
                     $"Put a summary after it, as {pairs[^1].ToSyntax()} (sum :units), or as :n (count).");
             return new List([.. pairs.Select((item, i) => i % 2 == 0 ? item : Compiled(item, summary: true))]);
-        }, signature: "pairs", doc: "The names and summaries of f/agg, each summary made into code.");
+        }, signature: ["pairs"], doc: "The names and summaries of f/agg, each summary made into code.");
 
         DefineFrameVerb("%frame-group", "f/group-by", args => Grouped(args),
-            signature: "frame & keys", doc: "A frame with its rows in groups.");
+            signature: ["frame", "& keys"], doc: "A frame with its rows in groups.");
         DefineFrameVerb("%frame-agg", "f/agg", args => Aggregated(args),
-            signature: "frame & names-and-summaries", doc: "A frame with a row of summaries for each group.");
+            signature: ["frame", "& names-and-summaries"], doc: "A frame with a row of summaries for each group.");
         DefineBuiltin("%grouped-frame?", args => Boolean(One("f/grouped?", args) is GroupedFrameValue),
-            signature: "x", doc: "True if x is a grouped frame.");
+            signature: ["x"], doc: "True if x is a grouped frame.");
     }
 
     // A key as its name and the expression that gives it, or nil where it is the column of that name.

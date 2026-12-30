@@ -14,14 +14,14 @@ public sealed partial class Evaluator
             for (var i = 0; i < args.Count; i += 2) map[args[i]] = args[i + 1];
             return new MapValue(map.ToImmutable());
         },
-            signature: "& keys-and-values", doc: "Makes an immutable map from keys and values in pairs, as in (hash-map :a 1 :b 2). It is the same as {:a 1 :b 2}.");
+            signature: ["& keys-and-values"], doc: "Makes an immutable map from keys and values in pairs, as in (hash-map :a 1 :b 2). It is the same as {:a 1 :b 2}.");
         DefineBuiltin("set", args => new SetValue(
                 args is [var only] && IsSeqable(only) ? Items(only).ToImmutableHashSet() : args.ToImmutableHashSet()),
-            signature: "& items", doc: "Makes an immutable set. A single collection gives a set of its items; anything else, a set of the arguments.");
+            signature: ["& items"], doc: "Makes an immutable set. A single collection gives a set of its items; anything else, a set of the arguments.");
         DefineBuiltin("hash-map?", args => Boolean(One("hash-map?", args) is MapValue),
-            signature: "x", doc: "True if x is an immutable map.");
+            signature: ["x"], doc: "True if x is an immutable map.");
         DefineBuiltin("set?", args => Boolean(One("set?", args) is SetValue),
-            signature: "x", doc: "True if x is an immutable set.");
+            signature: ["x"], doc: "True if x is an immutable set.");
 
         DefineBuiltin("assoc", args =>
         {
@@ -34,13 +34,13 @@ public sealed partial class Evaluator
                 var other => throw Unsupported("assoc", "a map or vector", other)
             };
         },
-            signature: "coll & keys-and-values", doc: "Gives another map or vector with the keys, or indexes, given the values. A vector's index may be its count, which adds to it.");
+            signature: ["coll", "& keys-and-values"], doc: "Gives another map or vector with the keys, or indexes, given the values. A vector's index may be its count, which adds to it.");
         DefineBuiltin("dissoc", args =>
         {
             if (args.Count < 1) throw EvalException.Misused("dissoc takes a map, then keys");
             return new MapValue(Map("dissoc", args[0], 0).Items.RemoveRange(args.Skip(1)));
         },
-            signature: "map & keys", doc: "Gives another map without the keys. The map is left as it is.");
+            signature: ["map", "& keys"], doc: "Gives another map without the keys. The map is left as it is.");
         DefineBuiltin("conj", args =>
         {
             if (args.Count < 1) throw EvalException.Misused("conj takes a collection, then what to add");
@@ -55,7 +55,7 @@ public sealed partial class Evaluator
                 var other => throw Unsupported("conj", "a collection", other)
             };
         },
-            signature: "coll & items", doc: "Gives coll with the items added: at the end of a vector, at the front of a list, or into a map or set. nil counts as an empty list.");
+            signature: ["coll", "& items"], doc: "Gives coll with the items added: at the end of a vector, at the front of a list, or into a map or set. nil counts as an empty list.");
         DefineBuiltin("disj", args =>
         {
             if (args.Count < 1) throw EvalException.Misused("disj takes a set, then what to remove");
@@ -66,25 +66,25 @@ public sealed partial class Evaluator
                 var other => throw Unsupported("disj", "a set", other)
             };
         },
-            signature: "set & items", doc: "Gives another set without the items. The set is left as it is.");
+            signature: ["set", "& items"], doc: "Gives another set without the items. The set is left as it is.");
         DefineBuiltin("keys", args => new List([.. Map("keys", One("keys", args), 0).Items.Keys]),
-            signature: "map", doc: "A list of the keys of an immutable map, in no set order.");
+            signature: ["map"], doc: "A list of the keys of an immutable map, in no set order.");
         DefineBuiltin("vals", args => new List([.. Map("vals", One("vals", args), 0).Items.Values]),
-            signature: "map", doc: "A list of the values of an immutable map, in no set order.");
+            signature: ["map"], doc: "A list of the values of an immutable map, in no set order.");
         DefineBuiltin("%map-get", args =>
             args[0] switch
             {
                 MapValue map => map.Items.TryGetValue(args[1], out var value) ? value : args[2],
                 _ => args[2]
             },
-            signature: "coll key default", doc: "The value for the key in an immutable map, or the default if it is not one or has no such key.");
+            signature: ["coll", "key", "default"], doc: "The value for the key in an immutable map, or the default if it is not one or has no such key.");
         DefineBuiltin("%map-has?", args => Boolean(args[0] switch
         {
             MapValue map => map.Items.ContainsKey(args[1]),
             SetValue set => set.Items.Contains(args[1]),
             _ => false
         }),
-            signature: "coll x", doc: "True if an immutable map has the key, or an immutable set the item. It is false for anything else.");
+            signature: ["coll", "x"], doc: "True if an immutable map has the key, or an immutable set the item. It is false for anything else.");
     }
 
     private static IEnumerable<SExprBase> Items(SExprBase collection)
