@@ -9,7 +9,7 @@ internal sealed class FnForm() : KernelForm("fn")
 {
     protected override Evaluator.SpecialForm Describe() => new("(fn [parameter...] [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc.")
     {
-        CheckStatically = static (context, form) => Lambdas.Make(form, context.WrittenIn),
+        CheckStatically = static (context, form) => Lambdas.Make(Reach(context).Item1, form, context.WrittenIn, running: false),
         Example = "(fn [x] (+ x 1))",
         WrittenParts = ["parameter", "parameters", "body"],
         Fits = static f => f.Length >= 3 && Evaluator.IsSymbolList(f[1]),
@@ -17,5 +17,9 @@ internal sealed class FnForm() : KernelForm("fn")
         MakesFunction = true
     };
 
-    public override Step Evaluate(EvalContext context, List form) => Step.Value(Lambdas.Make(form, Reach(context).Item2));
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        var (evaluator, env) = Reach(context);
+        return Step.Value(Lambdas.Make(evaluator, form, env));
+    }
 }

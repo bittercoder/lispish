@@ -543,10 +543,35 @@ public sealed partial class Evaluator
             if (written is not Symbol { Package: null } symbol)
                 throw Fail($"expected a type, got {written.ToSyntax()}", written);
 
+            var expanded = ExpandTypeName(symbol, env, Names.Keys);
             return Names.GetValueOrDefault(symbol.Name)
-                ?? Resolve(ExpandTypeName(symbol, env, Names.Keys))
+                // The names that parameters are typed with, unless the program imports another type by one of them.
+                ?? (expanded == symbol.Name ? NamedByLispish(symbol.Name) : null)
+                ?? Resolve(expanded)
                 ?? throw Fail($"unknown type {symbol.Name}", symbol);
         }
+
+        private static Type? NamedByLispish(string name) => name.StartsWith("lispish/", StringComparison.Ordinal)
+            ? NamedByLispish(name["lispish/".Length..])
+            : name switch
+            {
+                "Integer" or "Int64" => typeof(long),
+                "Byte" => typeof(byte),
+                "Int16" => typeof(short),
+                "Int32" => typeof(int),
+                "BigInteger" => typeof(System.Numerics.BigInteger),
+                "Single" => typeof(float),
+                "Double" => typeof(double),
+                "Decimal" => typeof(decimal),
+                "String" => typeof(string),
+                "Char" => typeof(char),
+                "Boolean" => typeof(bool),
+                "Guid" => typeof(Guid),
+                "DateTime" => typeof(DateTime),
+                "Any" or "Object" => typeof(object),
+                "Nothing" => typeof(void),
+                _ => null
+            };
 
         // A generic type can be given the names that only mean something here.
         private Type? Resolve(string name)

@@ -288,8 +288,14 @@ public sealed class SignatureHelper(Evaluator evaluator)
         var keys = false;
         foreach (var node in parameters)
         {
-            if (keys && node.Children is [var name, var fallback, { Kind: NodeKind.String }])
-                yield return word(fallback) == "nil" ? word(name) : $"({word(name)} {word(fallback)})";
+            var type = node.Children is [.., var keyword, var written] && word(keyword) == ":type" ? word(written) : null;
+            var parts = type is null ? node.Children : [.. node.Children.SkipLast(2)];
+            if (parts is [var name, var fallback, { Kind: NodeKind.String }] && (keys || type is not null))
+            {
+                var bare = word(fallback) == "nil" ? word(name) : $"({word(name)} {word(fallback)})";
+                yield return type is null ? bare
+                    : word(fallback) == "nil" ? $"({word(name)} :type {type})" : $"({word(name)} {word(fallback)} :type {type})";
+            }
             else yield return word(node);
             keys |= word(node) == "&key";
         }

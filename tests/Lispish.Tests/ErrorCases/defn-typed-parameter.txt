@@ -2,14 +2,8 @@ error: Type on a parameter
   ┌─ defn-typed-parameter.lsp:1:32
   │
 1 │ (defn bark "Bark at someone." [(name string)]
-  │                                ^^^^^^^^^^^^^ write name without a type
+  │                                ^^^^^^^^^^^^^ this has no :type
 
-A function's parameters are names only.
+Write it as (name :type String).
 
-To require a type, start the body with:
-
-    (check-arg name (string? name) "a string")
-
-And write the parameter as its name alone:
-
-    (defn bark "Bark at someone." [name]
+    (defn bark "Bark at someone." [(name :type String)]

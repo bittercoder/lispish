@@ -47,14 +47,15 @@ public sealed partial class Evaluator
         RequireArity(generic, parameters, "defmethod");
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
-        var types = ImmutableArray.CreateBuilder<LispType?>(parameters.Count);
+        // A name such as Number stands for several kinds of value, and so for a method of each.
+        var types = ImmutableArray.CreateBuilder<LispType?[]>(parameters.Count);
         foreach (var parameter in parameters)
         {
             var (symbol, type) = parameter switch
             {
-                Symbol { Package: null } plain => (plain, null),
+                Symbol { Package: null } plain => (plain, new LispType?[] { null }),
                 List { Count: 2 } pair when pair[0] is Symbol { Package: null } first && pair[1] is Symbol or NilValue =>
-                    (first, LookupType(pair[1], env, "defmethod")),
+                    (first, LookupTypes(pair[1], env, "defmethod")),
                 _ => throw new EvalException(
                     $"defmethod: expected a parameter name or (name type), got {parameter.ToSyntax()}",
                     parameter.Position)
@@ -66,10 +67,16 @@ public sealed partial class Evaluator
             types.Add(type);
         }
 
-        var specialisers = types.MoveToImmutable();
-        RequireReplaceable(generic, specialisers, "defmethod", form.Position);
         var body = new ClosureValue(generic.Name, names.MoveToImmutable(), [..form.Rest.Rest.Rest], env);
-        generic.Add(new Method(specialisers, body, form.Position));
+        IEnumerable<ImmutableArray<LispType?>> ways = [[]];
+        foreach (var each in types) ways = [.. ways.SelectMany(way => each.Select(type => way.Add(type)))];
+        var breadth = ways.Count();
+        foreach (var specialisers in ways)
+        {
+            RequireReplaceable(generic, specialisers, "defmethod", form.Position);
+            generic.Add(new Method(specialisers, body, form.Position) { Breadth = breadth });
+        }
+
         return name;
     }
 
@@ -118,6 +125,52 @@ public sealed partial class Evaluator
         if (generic.HasBuiltInMethod(specialisers))
             throw new EvalException(
                 $"{form}: the built-in method of {generic.Name} for {specialisers[0]!.Name} cannot be replaced", at);
+    }
+
+    // The built-in kinds of value that a PascalCase name, as parameters are typed with, stands for.
+    private static LispType[]? KindsNamed(string name) => name.StartsWith("lispish/", StringComparison.Ordinal)
+        ? KindsNamed(name["lispish/".Length..])
+        : name switch
+        {
+            "Integer" => [BuiltinType.Int, BuiltinType.BigInt, BuiltinType.Byte],
+            "Number" => [BuiltinType.Int, BuiltinType.BigInt, BuiltinType.Byte, BuiltinType.Decimal, BuiltinType.Ratio, BuiltinType.Float, BuiltinType.Double],
+            "Int64" => [BuiltinType.Int],
+            "BigInteger" => [BuiltinType.BigInt],
+            "Byte" => [BuiltinType.Byte],
+            "Single" => [BuiltinType.Float],
+            "Double" => [BuiltinType.Double],
+            "Decimal" => [BuiltinType.Decimal],
+            "Ratio" => [BuiltinType.Ratio],
+            "String" => [BuiltinType.String],
+            "Char" => [BuiltinType.Char],
+            "Boolean" => [BuiltinType.Boolean],
+            "Symbol" => [BuiltinType.Symbol],
+            "Keyword" => [BuiltinType.Keyword],
+            "List" => [BuiltinType.List],
+            "LazySeq" => [BuiltinType.LazySeq],
+            "Vector" => [BuiltinType.Vector],
+            "Map" => [BuiltinType.HashMap],
+            "Set" => [BuiltinType.Set],
+            "Function" => [BuiltinType.Function],
+            "Atom" => [BuiltinType.Atom],
+            "TRef" => [BuiltinType.TRef],
+            "Pid" => [BuiltinType.Pid],
+            "Ref" => [BuiltinType.Ref],
+            _ => null
+        };
+
+    private static LispType?[] LookupTypes(SExprBase expression, Environment env, string form)
+    {
+        if (expression is Symbol { Package: null } symbol && !BuiltinType.TryFind(symbol.Name, out _)
+            && KindsNamed(symbol.Name) is { } kinds)
+        {
+            var (first, then) = ScopesOf(symbol, env);
+            // The program's own record of the name wins.
+            if (!first.TryLookupType(symbol.Name, out _) && then?.TryLookupType(symbol.Name, out _) != true)
+                return kinds;
+        }
+
+        return [LookupType(expression, env, form)];
     }
 
     // A built-in type, or a record type visible from this scope.

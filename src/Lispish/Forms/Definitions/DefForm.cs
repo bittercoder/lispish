@@ -9,7 +9,11 @@ internal sealed class DefForm() : WaitingForm("def")
 {
     protected override Evaluator.SpecialForm Describe() => new("(def name value)", "Binds name to the value in the current scope.")
     {
-        CheckStatically = static (context, form) => Target(form, context.WrittenIn),
+        CheckStatically = static (context, form) =>
+        {
+            Target(form, context.WrittenIn, out var type);
+            if (type is not null) TypeSyntax.Read(type);
+        },
         Example = "(def total 0)",
         WrittenParts = ["name", "value"],
         Fits = static f => f.Length == 3 && f[1] is Symbol,
@@ -20,31 +24,39 @@ internal sealed class DefForm() : WaitingForm("def")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        var name = Target(form, env);
-        env.DefineChecked(name.Name, evaluator.Named(evaluator.Eval(form[2], env), name.Name));
+        var name = Target(form, env, out var type);
+        var value = evaluator.Eval(form[2], env);
+        if (type is not null) evaluator.CheckDefined(name, type, value, form[2], env);
+        env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
         return Step.Value(name);
     }
 
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
     {
-        Target(form, env);
+        Target(form, env, out _);
         return Wait.For(form[2], env);
     }
 
     public override Wait Resume(
         Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
     {
-        var name = (Symbol)form[1];
+        var name = Target(form, env, out var type);
+        if (type is not null) evaluator.CheckDefined(name, type, value, form[2], env);
         env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
         return Wait.Value(name);
     }
 
-    private static Symbol Target(List form, Environment env)
+    // The name that is bound, with the type written for it, as in (def (port :type Integer) 8080).
+    private static Symbol Target(List form, Environment env, out SExprBase? type)
     {
-        if (form.Count >= 2 && form[1] is List { IsEmpty: false, First: Symbol } signature)
+        type = null;
+        var target = form.Count >= 2 ? form[1] : null;
+        if (target is List annotated && TypeSyntax.IsAnnotated(annotated))
+            (target, type) = TypeSyntax.Split(annotated);
+        else if (target is List { IsEmpty: false, First: Symbol } signature)
             throw Signature(form, signature);
         if (form.Count != 3) throw Evaluator.BadForm("def expects (def name value)", form, env);
-        if (form[1] is not Symbol { Package: null } name)
+        if (target is not Symbol { Package: null } name)
             throw Evaluator.Misshapen($"def: expected a symbol to define, got {form[1].ToSyntax()}", form, form[1],
                 "this is not a name");
         Evaluator.RequireBindable(name, env);

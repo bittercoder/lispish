@@ -1,0 +1,7 @@
+error: Unknown type
+  ┌─ types-unknown-builtin.lsp:1:26
+  │
+1 │ (defn greet [(name :type lispish/Strin)] name)
+  │                          ^^^^^^^^^^^^^ no type has this name
+
+Write a built-in type such as String or Integer, the name of a record, or a .NET type in full.

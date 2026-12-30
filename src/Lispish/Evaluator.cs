@@ -142,6 +142,7 @@ public sealed partial class Evaluator
         DefineFlowProblems();
         DefineDisplaySink();
         DefineFormLoc();
+        DefineTypeForms();
         DefineInstanceOf();
         DefineSymbol();
         DefineFormatting();

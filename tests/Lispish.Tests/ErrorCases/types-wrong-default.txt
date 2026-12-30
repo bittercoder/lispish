@@ -1,0 +1,8 @@
+error: Wrong default
+  ┌─ types-wrong-default.lsp:1:25
+  │
+1 │ (defn serve [&key (port "8080" :type Int32)] port)
+  │                         ^^^^^^ this default is a String
+  │                                      ----- port is declared here
+
+Write a default that is Int32, or change the type.

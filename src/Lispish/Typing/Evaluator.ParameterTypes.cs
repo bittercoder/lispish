@@ -1,0 +1,243 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+// The type declared for one parameter, or for a name that def binds.
+internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At);
+
+// The declared types of a function's parameters, in step with them, and the scope their tests are run in.
+internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, Environment Scope);
+
+public sealed partial class Evaluator
+{
+    private static readonly string[] BuiltInTypes =
+    [
+        "Any", "Array", "BigInteger", "Boolean", "Byte", "Char", "DateTime", "Decimal", "Double", "Function", "Guid", "Int16",
+        "Int32", "Int64", "Integer", "Keyword", "LazySeq", "List", "Map", "Nothing", "Number", "Object", "Pid", "Ratio",
+        "Ref", "Seq", "Set", "Single", "String", "Symbol", "TRef", "Atom", "Vector", "nil"
+    ];
+
+    // The names of the unions that defunion has made of records.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _unionTypes = new();
+
+    // Every type that a parameter written here can name without saying where it is from.
+    internal IEnumerable<(string Name, string? Space, string Kind)> TypesInScope(Environment env)
+    {
+        var found = new Dictionary<string, (string? Space, string Kind)>(StringComparer.Ordinal);
+        foreach (var name in BuiltInTypes) found[name] = ("lispish", "built-in");
+        foreach (var name in env.AliasNames())
+            if (env.TryLookupAlias(name, out var full) && DotNet.TryFindType(full, out var type))
+                found[name] = (type.Namespace, TypesForm.KindOf(type));
+        // But for the records that the language makes for itself.
+        foreach (var name in env.TypeNames().Except(_core.TypeNames())) found[name] = (null, "record");
+        foreach (var name in _unionTypes.Keys)
+            if (env.TryLookup(name + "?", out _)) found[name] = (null, "union");
+        return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
+    }
+
+    private void DefineTypeForms()
+    {
+        DefineBuiltin("%union-type", args =>
+        {
+            _unionTypes[((StringValue)args[0]).Value] = true;
+            return NilValue.Instance;
+        });
+        DefineBuiltin("type-of", args => args is [var value]
+                ? TypeOf(value)
+                : throw EvalException.Misused("type-of expects (type-of value)"),
+            signature: ["value"],
+            doc: "The name of the value's type, such as Integer, String, a record's name or a .NET type's. That of nil is nil.");
+    }
+
+    private static SExprBase TypeOf(SExprBase value) => value switch
+    {
+        NilValue => value,
+        ByteValue => new Symbol("Byte"),
+        IntValue or BigIntValue => new Symbol("Integer"),
+        FloatValue => new Symbol("Single"),
+        CharacterValue => new Symbol("Char"),
+        MapValue => new Symbol("Map"),
+        VectorValue => new Symbol("Vector"),
+        SetValue => new Symbol("Set"),
+        LazySeq => new Symbol("LazySeq"),
+        List => new Symbol("List"),
+        RecordValue record => new Symbol(record.Type.Name),
+        DotNetObject { Value: { } held } => new Symbol(DotNet.NameOf(held.GetType())),
+        _ when IsCallable(value) && value is ClosureValue or BuiltinFunction or GenericFunction => new Symbol("Function"),
+        _ => new Symbol(Blame.TypeName(value))
+    };
+
+    // What a name means as a type where it is written. The program's own declarations and imports come first, then the
+    // built-in types, then .NET's.
+    private TypeExpr TypeNamedBy(Symbol written, Environment env)
+    {
+        var name = written.Name;
+        if (name.StartsWith("lispish/", StringComparison.Ordinal))
+        {
+            var own = TypeSyntax.Canonical(name["lispish/".Length..]);
+            return BuiltInTypes.Contains(own) ? new NamedType(own) : throw UnknownType(written);
+        }
+
+        var (first, then) = ScopesOf(written, env);
+        SExprBase? Lookup(string bound) =>
+            first.TryLookup(bound, out var value) || then?.TryLookup(bound, out value) == true ? value : null;
+
+        if (Lookup(name + "?") is { } test)
+        {
+            if (test is BuiltinFunction { Tests: { } record }) return new DeclaredType(name, record, null);
+            if (_unionTypes.ContainsKey(name[(name.LastIndexOf('/') + 1)..])) return new DeclaredType(name, null, test);
+        }
+
+        var expanded = ExpandTypeName(written, env);
+        if (expanded != name) return new NamedType(expanded);
+        var canonical = TypeSyntax.Canonical(name);
+        if (BuiltInTypes.Contains(canonical)) return new NamedType(canonical);
+        if (DotNet.TryFindType(name, out _) || TypeNames.TrySplitGeneric(name, out var open, out _) && DotNet.TryFindType(open, out _))
+            return new NamedType(name);
+        throw UnknownType(written);
+    }
+
+    private static EvalException UnknownType(Symbol written) => new($"unknown type {written.Name}", written.Position)
+    {
+        Explain = _ =>
+        {
+            var near = Suggest.Similar(written.Name, BuiltInTypes).ToList();
+            return new Diagnostic("Unknown type")
+            {
+                Primary = new Label(default, "no type has this name"),
+                Hint = Suggest.DidYouMean(near)
+                    ?? "Write a built-in type such as String or Integer, the name of a record, or a .NET type in full.",
+                Fixes = written.Position.IsKnown ? FixEdits.Renames(written.Position, written.Name, near) : []
+            };
+        }
+    };
+
+    // Without running, what a name means is not known, so it is kept as written.
+    private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running) =>
+        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : null), type.ToSyntax(),
+            type.Position.IsKnown ? type.Position : whole.Position);
+
+    // The declared types of a macro's parameters, in step with them.
+    internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
+    {
+        var each = parameters.Select((parameter, i) => written[i] is { } type
+            ? ReadDeclared(parameter.ToSyntax(), type, parameter, env, running)
+            : null);
+        return new ParameterTypes([.. each], env);
+    }
+
+    // A default of nil, or none, means that nil is taken too.
+    private static DeclaredParameter Nullable(DeclaredParameter declared) =>
+        TypeRules.Accepts(NilValue.Instance, declared.Type)
+            ? declared
+            : declared with { Type = new UnionType(declared.Type, TypeExpr.Nil) };
+
+    private bool Fits(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
+        TypeRules.Accepts(value, type, (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy);
+
+    // The arguments that are given by their place. Named ones are checked as they are matched to their names.
+    private void CheckArguments(ClosureValue closure, ParameterTypes types, SExprBase[] args, List? call, SourcePosition at)
+    {
+        var positional = closure.Required + closure.OptionalCount;
+        for (var i = 0; i < args.Length; i++)
+        {
+            var index = i < positional ? i : closure.IsVariadic ? positional : -1;
+            if (index < 0 || types.Each[index] is not { } declared || Fits(args[i], declared.Type, types.Scope, at)) continue;
+            throw WrongType(CalledName(closure, call), declared, args[i], WrittenAt(call, args.Length, i), at);
+        }
+    }
+
+    // Where the argument was written, if the call has the arguments as they were written, as one through apply need not.
+    private static SourcePosition WrittenAt(List? call, int count, int index) =>
+        call is not null && call.Rest.Count() == count ? call.Rest.Skip(index).First().Position : default;
+
+    private EvalException WrongType(
+        string name, DeclaredParameter declared, SExprBase given, SourcePosition written, SourcePosition at)
+    {
+        var (shown, kind, expected) = Said(declared, given);
+        return new EvalException($"{name}: {declared.Name} must be {expected}, but was given {shown}, {kind}",
+            written.IsKnown ? written : at)
+        {
+            Explain = _ => new Diagnostic("Wrong type")
+            {
+                Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
+                Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                ExpectedIntro = $"{name} expects {declared.Name} to be:",
+                Expected = expected,
+                ActualIntro = "But it was given:",
+                Actual = shown,
+                Hint = Advice(declared, given)
+            }
+        };
+    }
+
+    // What was given, what it is, and what was asked for, with names in full where the short ones read alike.
+    private static (string Shown, string Kind, string Expected) Said(DeclaredParameter declared, SExprBase given)
+    {
+        var shown = Blame.ShownWithin(given, 60);
+        var kind = Blame.Describe(given);
+        var expected = Description(declared.Type) ?? declared.Written;
+        var actual = Blame.TypeName(given);
+        if (actual == expected.Split('.')[^1])
+        {
+            var full = given switch
+            {
+                DotNetObject { Value: { } value } => value.GetType().FullName,
+                _ => "lispish/" + actual
+            };
+            kind = $"a {full}";
+            if (declared.Type is NamedType named && !expected.Contains('.'))
+                expected = (BuiltInTypes.Contains(named.Name) ? "lispish/" : "") + named.Name;
+        }
+
+        return (shown, kind, expected);
+    }
+
+    // What a where test says it is, in place of how it is written.
+    private static string? Description(TypeExpr type) => type switch
+    {
+        WhereType where => where.Description,
+        UnionType union when union.Choices.OfType<WhereType>().FirstOrDefault() is { } where => $"{where.Description}, or nil",
+        _ => null
+    };
+
+    private static string Advice(DeclaredParameter declared, SExprBase given) => given is NilValue
+        ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
+        : $"Give {declared.Name} a value that fits, or change its declared type.";
+
+    private EvalException WrongDefault(string name, DeclaredParameter declared, SExprBase value, SourcePosition written)
+    {
+        var (shown, kind, expected) = Said(declared, value);
+        return new EvalException($"{name}: the default of {declared.Name} must be {expected}, but is {shown}, {kind}", written)
+        {
+            Explain = _ => new Diagnostic("Wrong default")
+            {
+                Primary = new Label(default, $"this default is {kind}"),
+                Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                Hint = $"Write a default that is {expected}, or change the type."
+            }
+        };
+    }
+
+    // A value written out in full, which can be judged without running anything.
+    private static bool IsWrittenValue(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue
+        or CharacterValue or IntValue or BigIntValue or ByteValue or RatioValue or FloatValue or DoubleValue or DecimalValue;
+
+    // (def (name :type T) value)
+    internal void CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
+    {
+        var declared = ReadDeclared(name.Name, type, name, env, running: true);
+        if (Fits(value, declared.Type, env, written.Position)) return;
+        var (shown, kind, expected) = Said(declared, value);
+        throw new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
+            written.Position.IsKnown ? written.Position : name.Position)
+        {
+            Explain = _ => new Diagnostic("Wrong type")
+            {
+                Primary = new Label(default, $"this is {kind}"),
+                Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{name.Name} is declared here")] : [],
+                Hint = Advice(declared, value)
+            }
+        };
+    }
+}

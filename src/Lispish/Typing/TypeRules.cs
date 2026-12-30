@@ -65,19 +65,25 @@ internal static class TypeRules
         return new CarriedType(carrier, allowsNil, type);
     }
 
-    /// <summary>Whether the value is of the type. A test written with where is for whoever can run it.</summary>
-    public static bool Accepts(SExprBase value, TypeExpr type) => type switch
+    /// <summary>
+    /// Whether the value is of the type. <paramref name="passes"/> runs a test that was written, as of where; without it,
+    /// such a test is taken to pass.
+    /// </summary>
+    public static bool Accepts(SExprBase value, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes = null) => type switch
     {
-        NamedType named => AcceptsNamed(value, named),
-        UnionType union => union.Choices.Any(c => Accepts(value, c)),
-        IntersectionType all => all.All.All(c => Accepts(value, c)),
+        NamedType named => AcceptsNamed(value, named, passes),
+        DeclaredType declared => declared.Record is { } own
+            ? value is RecordValue made && made.Type == own
+            : passes?.Invoke(declared.Test!, value) ?? true,
+        UnionType union => union.Choices.Any(c => Accepts(value, c, passes)),
+        IntersectionType all => all.All.All(c => Accepts(value, c, passes)),
         ValuesType values => values.Open || values.Values.Any(v => v.Value.Equals(value)),
-        BoundedType bounded => Accepts(value, bounded.Type) && bounded.Bounds.All(b => Within(value, b)),
-        WhereType where => Accepts(value, where.Type),
+        BoundedType bounded => Accepts(value, bounded.Type, passes) && bounded.Bounds.All(b => Within(value, b)),
+        WhereType where => Accepts(value, where.Type, passes) && (passes?.Invoke(where.Test, value) ?? true),
         ShapeType shape => value is MapValue map && shape.Entries.All(e =>
-            map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type) : e.Optional),
+            map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type, passes) : e.Optional),
         TupleType tuple => Items(value) is { } items && items.Count() == tuple.Items.Count
-            && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second)),
+            && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes)),
         FunctionType => Evaluator.IsCallable(value),
         _ => true
     };
@@ -189,7 +195,7 @@ internal static class TypeRules
     private static System.Type? Find(string name) =>
         Carriers.GetValueOrDefault(name) ?? (DotNet.TryFindType(name, out var type) ? type : null);
 
-    private static bool AcceptsNamed(SExprBase value, NamedType type) => type.Name switch
+    private static bool AcceptsNamed(SExprBase value, NamedType type, Func<SExprBase, SExprBase, bool>? passes) => type.Name switch
     {
         "Any" => true,
         "nil" => value is NilValue,
@@ -201,20 +207,30 @@ internal static class TypeRules
         "Number" => value is IntValue or BigIntValue or ByteValue or RatioValue or FloatValue or DoubleValue or DecimalValue,
         "Keyword" => value is KeywordValue,
         "Symbol" => value is Symbol,
-        "List" => value is List list && AllOf(list, type),
-        "Vector" => value is VectorValue && AllOf(Items(value)!, type),
-        "Set" => value is SetValue set && AllOf(set.Items, type),
+        "List" => value is List list && AllOf(list, type, passes),
+        "Vector" => value is VectorValue && AllOf(Items(value)!, type, passes),
+        "Set" => value is SetValue set && AllOf(set.Items, type, passes),
         // A lazy sequence is not run to see what is in it.
         "LazySeq" => value is LazySeq,
-        "Seq" => value is LazySeq || Items(value) is { } items && AllOf(items, type),
+        "Seq" => value is LazySeq || Items(value) is { } items && AllOf(items, type, passes),
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
-            || map.Items.All(e => Accepts(e.Key, key) && Accepts(e.Value, held))),
+            || map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes))),
+        "Function" => Evaluator.IsCallable(value),
+        "Boolean" => value is BooleanValue,
+        "String" => value is StringValue,
+        "Char" => value is CharacterValue,
+        _ when Find(type.Name) is { IsGenericTypeDefinition: true } open => value is DotNetObject { Value: { } held } && Is(held.GetType(), open),
         _ when Find(type.Name) is { } found => DotNet.TryConvert(value, found, out _),
         _ => value is RecordValue record && record.Type.Name == type.Name
     };
 
-    private static bool AllOf(IEnumerable<SExprBase> items, NamedType type) =>
-        type.Arguments is not [var item] || items.All(i => Accepts(i, item));
+    private static bool AllOf(IEnumerable<SExprBase> items, NamedType type, Func<SExprBase, SExprBase, bool>? passes) =>
+        type.Arguments is not [var item] || items.All(i => Accepts(i, item, passes));
+
+    // Whether a type is, derives from or implements a generic definition.
+    private static bool Is(System.Type type, System.Type definition) =>
+        type.GetInterfaces().Prepend(type).Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == definition)
+        || type.BaseType is { } parent && Is(parent, definition);
 
     private static IEnumerable<SExprBase>? Items(SExprBase value) => value switch
     {

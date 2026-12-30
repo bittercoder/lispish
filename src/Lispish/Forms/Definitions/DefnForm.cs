@@ -14,7 +14,7 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
             ? "Defines a function that can await, and gives a task when called."
             : "Defines a function. A string before the parameters, or before more body forms, is its doc.")
     {
-        CheckStatically = (context, form) => Make(form, context.WrittenIn),
+        CheckStatically = (context, form) => Make(Reach(context).Item1, form, context.WrittenIn, running: false),
         Example = isAsync ? "(defn-async wait [ms] (delay-async ms))" : "(defn add [a b] (+ a b))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
         Fits = static f => f.Length >= 4 && f[1] is Symbol && Evaluator.IsSymbolList(f[2]),
@@ -29,12 +29,12 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        var (name, closure) = Make(form, env);
+        var (name, closure) = Make(evaluator, form, env);
         env.DefineChecked(name.Name, isAsync ? evaluator.AsyncFunction(closure) : closure);
         return Step.Value(name);
     }
 
-    private (Symbol Name, ClosureValue Function) Make(List form, Environment env)
+    private (Symbol Name, ClosureValue Function) Make(Evaluator evaluator, List form, Environment env, bool running = true)
     {
         EvalException Wrong(SExprBase? wrong = null, string? label = null) =>
             Evaluator.BadForm($"{Name} expects ({Name} name [parameter...] body...)", form, env, wrong, label);
@@ -50,8 +50,8 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
         if (body.IsEmpty) throw NoBody(name.Name, written, form.Position);
 
         Evaluator.RequireBindable(name, env);
-        var closure = Evaluator.MakeClosure(name.Name, parameters, body, env, form.Position);
-        var doc = at == 3 ? OptionNotes.AddTo(((StringValue)form[2]).Value, parameters) : closure.Doc;
+        var closure = evaluator.MakeClosure(name.Name, parameters, body, env, form.Position, running);
+        var doc = at == 3 ? OptionNotes.AddTo(((StringValue)form[2]).Value, Evaluator.SplitTypes(parameters).Parameters) : closure.Doc;
         return (name, closure with { DefinedAt = written.Position, Doc = doc });
     }
 

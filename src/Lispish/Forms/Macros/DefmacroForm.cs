@@ -9,7 +9,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defmacro name [parameter...] [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.")
     {
-        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
+        CheckStatically = static (context, form) => Check(Reach(context).Item1, form, context.WrittenIn, running: false),
         Example = "(defmacro twice [x] `(do ~x ~x))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
         Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List or VectorValue,
@@ -20,35 +20,41 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        var (name, parameters) = Check(form, env);
+        var (name, parameters, types) = Check(evaluator, form, env, running: true);
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
         var shape = MacroShape.Take(name, parameters, ref body, doc, env.TryLookup("declare", out _), out var onlyCounts);
         env.Define(name.Name,
             new MacroValue(name.Name, parameters, [..body], env)
-                { DefinedAt = form[2].Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts });
+                { DefinedAt = form[2].Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts, Types = types });
         evaluator.MacrosChanged();
         return Step.Value(name);
     }
 
-    private static (Symbol Name, List Parameters) Check(List form, Environment env)
+    private static (Symbol Name, List Parameters, ParameterTypes? Types) Check(
+        Evaluator evaluator, List form, Environment env, bool running)
     {
-        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || Parameters(form[2]) is not { } parameters)
+        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || BindingList.Of(form[2], "defmacro") is not { } list)
         {
             var (wrong, label) = form.Count < 4 ? (null, null)
                 : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a vector of parameters");
             throw Evaluator.BadForm("defmacro expects (defmacro name [parameter...] body...)", form, env, wrong, label);
         }
 
+        var (bare, written) = Evaluator.SplitTypes(list);
+        var parameters = Lists(bare);
+        var types = written is null ? null : evaluator.DeclaredTypes(parameters, written, env, running);
         Evaluator.RequireBindable(name, env);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal), env);
-        return (name, parameters);
+        return (name, parameters, types);
     }
 
     // A pattern's vectors become lists, as that is what takes an argument apart.
-    internal static List? Parameters(SExprBase written)
+    internal static List? Parameters(SExprBase written) =>
+        BindingList.Of(written, "defmacro") is { } list ? Lists(Evaluator.SplitTypes(list).Parameters) : null;
+
+    private static List Lists(List list)
     {
-        if (BindingList.Of(written, "defmacro") is not { } list) return null;
         foreach (var parameter in list) RefuseLists(parameter);
         return (List)BindingList.Deep(list);
     }

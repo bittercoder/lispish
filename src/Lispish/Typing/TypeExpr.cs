@@ -40,6 +40,17 @@ public sealed class NamedType(string name, params TypeExpr[] arguments) : TypeEx
     public override string ToString() => Arguments.Count == 0 ? Name : Applied(Name, Arguments);
 }
 
+/// <summary>A record or union that the program declares, which is matched by what it was declared as.</summary>
+internal sealed class DeclaredType(string name, RecordType? record, SExprBase? test) : TypeExpr
+{
+    public RecordType? Record { get; } = record;
+
+    /// <summary>The function that tells a union's values apart.</summary>
+    public SExprBase? Test { get; } = test;
+
+    public override string ToString() => name;
+}
+
 /// <summary>A type variable that a signature declares, such as the <c>A</c> of <c>name&lt;A&gt;</c>.</summary>
 public sealed class TypeVariable(string name) : TypeExpr
 {

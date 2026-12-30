@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bad-map.lsp:1:31
+  │
+1 │ (defn count-up [(scores :type (Map String))] scores)
+  │                               ^^^^^^^^^^^^ this is not a type
+
+Map takes a key type and a value type, as in (Map Keyword String).

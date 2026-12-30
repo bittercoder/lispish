@@ -29,6 +29,9 @@ public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SEx
     /// <summary>Whether the shape refuses no call that the parameters take.</summary>
     internal bool ShapeOnlyCounts { get; init; }
 
+    // The declared types of its parameters, which the arguments as written are held to; null if none has one.
+    internal ParameterTypes? Types { get; init; }
+
     /// <summary>Where its parameters were written.</summary>
     internal SourcePosition DefinedAt { get; init; }
 
@@ -235,6 +238,7 @@ public sealed partial class Evaluator
         try
         {
             Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false, call);
+            if (macro.Types is { } types) CheckMacroArguments(macro, types, call);
         }
         catch (EvalException error)
         {
@@ -273,6 +277,21 @@ public sealed partial class Evaluator
         PerEvaluator<List, Expansion>.Set(call, this, new Expansion(
             macro, code, asked ? generation : null, asked ? forAsync : null, recurWaits));
         return code;
+    }
+
+    // A macro is given its arguments as code, which is what a type is asked of.
+    private void CheckMacroArguments(MacroValue macro, ParameterTypes types, List call)
+    {
+        var (required, variadic) = PatternArity(macro.Parameters);
+        var i = 0;
+        foreach (var argument in call.Rest)
+        {
+            var index = i < required ? i : variadic ? required + 1 : -1;
+            i++;
+            if (index < 0 || types.Each[index] is not { } declared || Fits(argument, declared.Type, types.Scope, call.Position))
+                continue;
+            throw WrongType(macro.Name, declared, argument, argument.Position, call.Position);
+        }
     }
 
     private static void Destructure(

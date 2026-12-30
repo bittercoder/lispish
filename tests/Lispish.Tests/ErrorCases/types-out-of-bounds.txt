@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-out-of-bounds.lsp:2:7
+  │
+1 │ (defn wait [(times :type (Integer :min 1))] times)
+  │                          ---------------- times is declared here
+2 │ (wait 0)
+  │       ^ this is an Integer
+
+wait expects times to be:
+
+    (Integer :min 1)
+
+But it was given:
+
+    0
+
+Give times a value that fits, or change its declared type.

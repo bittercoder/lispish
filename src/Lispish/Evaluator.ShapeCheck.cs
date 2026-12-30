@@ -131,10 +131,10 @@ public sealed partial class Evaluator
     }
 
     // What (define (name parameter...) body...) would refuse of the function it makes.
-    internal static void CheckSignature(List form, Environment env)
+    internal void CheckSignature(List form, Environment env)
     {
         if (form.Count >= 2 && form[1] is List { IsEmpty: false } signature)
-            MakeClosure((signature.First as Symbol)?.Name, signature.Rest, form.Rest.Rest, env, form.Position);
+            MakeClosure((signature.First as Symbol)?.Name, signature.Rest, form.Rest.Rest, env, form.Position, running: false);
     }
 
     /// <summary>How few and how many arguments a function of the core library takes, or null if the name is not one.</summary>

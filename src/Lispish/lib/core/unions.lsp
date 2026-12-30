@@ -132,5 +132,6 @@
              '()
              (list `(defn ~(symbol (str name "?")) [~x]
                       (or ~@(map (fn [c] `(~(symbol (str (first c) "?")) ~x)) cases)))))
+       ~@(if (> (count cases) 1) (list `(%union-type ~(str name))) '())
        (%union-made ~(calling-module) ~(str name) (list ~@(map (fn [c] (symbol (str (first c) "?"))) cases)))
        '~name)))

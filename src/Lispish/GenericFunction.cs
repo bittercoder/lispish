@@ -11,6 +11,9 @@ namespace Lispish;
 internal sealed record Method(ImmutableArray<LispType?> Specialisers, SExprBase Body, SourcePosition Position)
 {
     public bool IsBuiltIn => Body is BuiltinFunction;
+
+    // How many ways of kinds it was written for at once, as a method for Number is for several.
+    public int Breadth { get; init; } = 1;
 }
 
 /// <summary>
@@ -70,7 +73,8 @@ public sealed record GenericFunction : AtomBase
         {
             var existing = IndexOf(_methods, method.Specialisers);
             if (existing < 0) _table.Methods = [.. _methods, method];
-            else
+            // A method for a narrower name, such as Integer, stays over one for a wider, however they are ordered.
+            else if (method.Breadth <= _methods[existing].Breadth)
             {
                 Method[] changed = [.. _methods];
                 changed[existing] = method;
