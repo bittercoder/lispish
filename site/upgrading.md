@@ -43,7 +43,7 @@ It lists under "Change these too" a version that it can't change, such as one wr
 
 ## From 0.6
 
-Lispish {{next}} reports mistakes in options that 0.6 ignored:
+Lispish 0.7.0 reports mistakes in options that 0.6 ignored:
 
 - A misspelled option of `forward`, `flow/graph`, `flow/->mermaid`, `flow/->dot` or `flow/->svg` is an error.
 - An option written twice is an error for [supervisors](supervisors.md) and the flow functions too.

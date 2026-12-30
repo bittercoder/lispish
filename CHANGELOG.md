@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.7.0 - 2026-12-30
+
+Editors list, complete and describe the named options of functions.
+
+### Added
+
+- Inside `:implements` and `:extends` in a `defclass` or `reify`, editors now offer the members of the interface or base
+  class, and show what each one takes and returns. The members an interface still needs are listed.
+- Editors show `&key` parameters as options with their defaults, such as `[:port 80]`, mark the one being written and
+  complete their keywords.
+- A `&key` parameter can be described, as in `(port 80 "the port to use")`, and the documentation shown in editors and by
+  `doc` lists the descriptions. The library's options have them.
+- A function can take `& options` before `&key`, to get the pairs as a list as well as by name.
+
+### Changed
+
+- How a call of `spawn`, `spawn-link`, `spawn-monitor` or `child` is written now shows the parameters of the function
+  given to it, including what a `defserver`'s `init` takes.
+- Library functions that take options, such as `supervisor`, `f/bar` and `flow/graph`, now declare them by name, so editors
+  list them with their defaults and complete them. `forward`, `flow/graph` and the flow pictures now report a misspelled
+  option, which they ignored before. The other functions word an unknown option as "unknown keyword".
+
+### Fixed
+
+- A `&key` keyword with no value is reported at that keyword, and `check-arg` on a `&key` parameter points at the value
+  that was given for it.
+- The Try It! page no longer says it needs JavaScript while it loads. It shows a spinner instead, and another while the
+  runtime downloads.
+
 ## 0.6.7 - 2026-12-29
 
 Transactions that can wait, a debugger that opens up values, and more examples to try.
