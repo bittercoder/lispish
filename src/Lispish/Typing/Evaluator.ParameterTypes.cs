@@ -63,7 +63,11 @@ public sealed partial class Evaluator
         List => new Symbol("List"),
         RecordValue record => new Symbol(record.Type.Name),
         DotNetObject { Value: { } held } => new Symbol(DotNet.NameOf(held.GetType())),
-        _ when IsCallable(value) && value is ClosureValue or BuiltinFunction or GenericFunction => new Symbol("Function"),
+        ClosureValue or BuiltinFunction or GenericFunction => new Symbol("Function"),
+        AtomCell => new Symbol("Atom"),
+        TRefCell => new Symbol("TRef"),
+        PidValue => new Symbol("Pid"),
+        RefValue => new Symbol("Ref"),
         _ => new Symbol(Blame.TypeName(value))
     };
 
@@ -126,9 +130,19 @@ public sealed partial class Evaluator
         return new ParameterTypes([.. each], env);
     }
 
+    // For recur, which gives the rest parameter the sequence itself: its type is that of each item.
+    private static ParameterTypes RestAsSequence(ParameterTypes types, int rest) =>
+        types.Each[rest] is not { } declared ? types : types with
+        {
+            Each = types.Each.SetItem(rest, declared with
+            {
+                Type = new UnionType(new NamedType("Seq", declared.Type), TypeExpr.Nil), Written = $"(Seq {declared.Written})"
+            })
+        };
+
     // A default of nil, or none, means that nil is taken too.
     private static DeclaredParameter Nullable(DeclaredParameter declared) =>
-        TypeRules.Accepts(NilValue.Instance, declared.Type)
+        TypeRules.Accepts(NilValue.Instance, declared.Type, static (_, _) => false)
             ? declared
             : declared with { Type = new UnionType(declared.Type, TypeExpr.Nil) };
 
@@ -197,7 +211,7 @@ public sealed partial class Evaluator
     private static string? Description(TypeExpr type) => type switch
     {
         WhereType where => where.Description,
-        UnionType union when union.Choices.OfType<WhereType>().FirstOrDefault() is { } where => $"{where.Description}, or nil",
+        UnionType { Choices: [WhereType where, var other] } when other.Equals(TypeExpr.Nil) => $"{where.Description}, or nil",
         _ => null
     };
 

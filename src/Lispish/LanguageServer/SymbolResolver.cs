@@ -857,10 +857,12 @@ internal sealed class SymbolResolver
 
         private void Define(SExprBase[] items, Scope scope, bool top)
         {
-            var target = items[1] is List { IsEmpty: false } signature ? signature.First : items[1];
+            // (def (name :type T) value) names a value, not a function.
+            var written = items[1] is List annotated && TypeSyntax.IsAnnotated(annotated) ? Annotated(annotated, scope) : items[1];
+            var target = written is List { IsEmpty: false } signature ? signature.First : written;
             DeclareName(target, scope, top);
 
-            if (items[1] is List { IsEmpty: false } function)
+            if (written is List { IsEmpty: false } function)
             {
                 var inner = new Scope(scope);
                 foreach (var parameter in function.Rest) DeclareAll(parameter, inner);

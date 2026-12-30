@@ -31,6 +31,12 @@ public class TypedParameterTests
     [InlineData("(defn-async f [(x :type Integer)] x) (await (f 1))", "1")]
     [InlineData("(defgeneric d [x]) (defmethod d [(x Integer)] 1) (defmethod d [(x Number)] 2) (list (d 1) (d 1.5))", "(1 2)")]
     [InlineData("(defclass Foo (method Bar [this (x Int32)] Integer x)) (.Bar (new Foo) 3)", "3")]
+    [InlineData("(defn f [(a :type Atom) (p :type Pid) (t :type TRef)] 1) (f (atom 1) (spawn (fn [] 1)) (tref 1))", "1")]
+    [InlineData("(defn f [n & (xs :type Integer)] (if (> n 0) (recur (- n 1) xs) xs)) (f 1 2 3)", "(2 3)")]
+    [InlineData("(defunion S (C r) (R w)) (defn f [&key (s nil :type S)] s) (f :s nil)", "nil")]
+    [InlineData("(defunion Id (user-id v)) (defn f [(i :type Id)] 1) (f (user-id 2))", "1")]
+    [InlineData("(defn f [&key (kind :type)] kind) (f)", ":type")]
+    [InlineData("(defgeneric d [x]) (defmethod d [(x Any)] 1) (d nil)", "1")]
     public void A_value_that_fits_is_taken(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Theory]
@@ -42,6 +48,7 @@ public class TypedParameterTests
     [InlineData("(defn f [&optional (n \"a\" :type Integer)] n)", "f: the default of n must be Integer, but is \"a\", a String")]
     [InlineData("(def x (list)) (defn f [&key (n x :type Integer)] n) (f)", "f: the default of n must be Integer, but is (), a List")]
     [InlineData("(def (port :type Int32) \"1\")", "def: port must be Int32, but was given \"1\", a String")]
+    [InlineData("(defn f [(n :type (or (where Integer (fn [x] false) \"an even number\") String))] n) (f true)", "f: n must be (or (where Integer (fn [x] false) \"an even number\") String), but was given true, a Boolean")]
     public void A_value_that_does_not_fit_fails_on_entry(string code, string message) => Assert.Equal(message, Fails(code));
 
     [Theory]

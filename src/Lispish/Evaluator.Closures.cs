@@ -104,7 +104,13 @@ public sealed partial class Evaluator
     internal static (List Parameters, SExprBase?[]? Types) SplitTypes(List parameters)
     {
         var any = false;
-        for (var rest = parameters; !any && !rest.IsEmpty; rest = rest.Rest) any = TypeSyntax.IsAnnotated(rest.First);
+        var defaulted = false;
+        for (var rest = parameters; !any && !rest.IsEmpty; rest = rest.Rest)
+        {
+            defaulted |= rest.First is Symbol { Name: "&optional" or "&key" };
+            any = IsAnnotated(rest.First, defaulted);
+        }
+
         if (!any) return (parameters, null);
 
         // The same list each time, as what is made of it is kept by which list it is.
@@ -112,13 +118,22 @@ public sealed partial class Evaluator
         {
             var found = written.ToArray();
             var types = new SExprBase?[found.Length];
+            var defaulted = false;
             for (var i = 0; i < found.Length; i++)
-                if (TypeSyntax.IsAnnotated(found[i]))
+            {
+                defaulted |= found[i] is Symbol { Name: "&optional" or "&key" };
+                if (IsAnnotated(found[i], defaulted))
                     (found[i], types[i]) = TypeSyntax.Split((List)found[i]);
+            }
             return Tuple.Create(BindingList.Build(found, written.Position), (SExprBase?[]?)types);
         });
         return (split, types);
     }
+
+    // Where a parameter may have a default, (name :type) is one whose default is the keyword :type.
+    private static bool IsAnnotated(SExprBase parameter, bool defaulted) =>
+        TypeSyntax.IsAnnotated(parameter)
+        && !(defaulted && parameter is List { Count: 2 } pair && TypeSyntax.IsTypeKeyword(pair[1]));
 
     private static EvalException BadOption(List option) =>
         new("A &key parameter with a default must be (name default) or (name default \"description\")", option.Position)

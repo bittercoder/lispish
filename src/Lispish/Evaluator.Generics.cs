@@ -128,13 +128,14 @@ public sealed partial class Evaluator
     }
 
     // The built-in kinds of value that a PascalCase name, as parameters are typed with, stands for.
-    private static LispType[]? KindsNamed(string name) => name.StartsWith("lispish/", StringComparison.Ordinal)
+    private static LispType?[]? KindsNamed(string name) => name.StartsWith("lispish/", StringComparison.Ordinal)
         ? KindsNamed(name["lispish/".Length..])
         : name switch
         {
             "Integer" => [BuiltinType.Int, BuiltinType.BigInt, BuiltinType.Byte],
             "Number" => [BuiltinType.Int, BuiltinType.BigInt, BuiltinType.Byte, BuiltinType.Decimal, BuiltinType.Ratio, BuiltinType.Float, BuiltinType.Double],
             "Int64" => [BuiltinType.Int],
+            "Any" => [null],
             "BigInteger" => [BuiltinType.BigInt],
             "Byte" => [BuiltinType.Byte],
             "Single" => [BuiltinType.Float],
@@ -169,6 +170,16 @@ public sealed partial class Evaluator
             if (!first.TryLookupType(symbol.Name, out _) && then?.TryLookupType(symbol.Name, out _) != true)
                 return kinds;
         }
+
+        if (expression is Symbol { Name: "Int16" or "Int32" } narrow)
+            throw new EvalException($"{form}: a method is chosen by the kind of a value, and {narrow.Name} is a size", narrow.Position)
+            {
+                Explain = _ => new Diagnostic("Size on a method")
+                {
+                    Primary = new Label(default, "a method cannot be chosen by the size of a number"),
+                    Hint = "Write Integer for any whole number, or Int64."
+                }
+            };
 
         return [LookupType(expression, env, form)];
     }

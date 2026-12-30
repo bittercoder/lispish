@@ -69,6 +69,7 @@ default, lets the parameter be `nil`.
 After `&`, the type is that of each argument. A [pattern](destructuring.md) takes a type too, as in
 `({:keys [x y]} :type Map)`.
 
-[Methods](generics.md) and [classes](classes.md) accept the same names, such as `Integer` and `Int32`. To ask what a
+[Methods](generics.md) and [classes](classes.md) accept the same names, such as `Integer` and `String`. A method is
+chosen by the kind of a value, so it takes `Integer` or `Int64` and not `Int32`. To ask what a
 value is, call `(type-of value)`. `(types)` lists the types you can name, and `(types :record :union)` lists your
 records and unions.

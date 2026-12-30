@@ -44,12 +44,17 @@ internal static class TextDefinition
     public static string Signature(List form, string head, string name)
     {
         var macro = head == "defmacro";
-        var parameters = Parameters(form, head);
+        var (parameters, types) = Split(Parameters(form, head));
         // A list among a macro's parameters takes an argument apart, and among a function's is a name with its default.
-        var written = (macro ? parameters : OptionNotes.Without(parameters)).Select(p => macro ? BindingList.SuggestedPattern(p) : BindingList.Deep(p).ToSyntax());
+        var written = (macro ? parameters : OptionNotes.Without(parameters))
+            .Select(p => macro ? BindingList.SuggestedPattern(p) : BindingList.Deep(p).ToSyntax())
+            .Select((p, i) => types?[i] is { } type ? $"({p.TrimStart('(').TrimEnd(')')} :type {type.ToSyntax()})" : p);
         return macro && Evaluator.WrittenSignatures.TryGetValue(name, out var told) ? told
             : $"({string.Join(' ', written.Prepend(name))})";
     }
+
+    private static (IEnumerable<SExprBase> Parameters, SExprBase?[]? Types) Split(IEnumerable<SExprBase> parameters) =>
+        Evaluator.SplitTypes(parameters as List ?? BindingList.Build([.. parameters], default));
 
     private static IEnumerable<SExprBase> Parameters(List form, string head) =>
         (head == "defmacro" ? BindingList.Items(form[2])
@@ -62,12 +67,12 @@ internal static class TextDefinition
     {
         if (form is not { Count: > 3, First: Symbol head }) return null;
         var word = Evaluator.Unprefixed(head.Name);
-        if (DefinitionHeads.IsDefn(word)) return OptionNotes.AddTo(DefnLayout.Doc(form), Parameters(form, word));
+        if (DefinitionHeads.IsDefn(word)) return OptionNotes.AddTo(DefnLayout.Doc(form), Split(Parameters(form, word)).Parameters);
         var at = word == "defmacro" ? 3 : DefinitionHeads.IsDefine(word) && form[1] is List ? 2 : 0;
         if (at == 0) return null;
         var written = form.Count > at + 1 && form[at] is StringValue doc ? doc.Value : null;
         // A list among a macro's parameters takes an argument apart, so it describes nothing.
-        return word == "defmacro" ? written : OptionNotes.AddTo(written, Parameters(form, word));
+        return word == "defmacro" ? written : OptionNotes.AddTo(written, Split(Parameters(form, word)).Parameters);
     }
 
     // The parameter list of (lambda (a) ...), (fn [a] ...) and their async forms, or null.

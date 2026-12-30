@@ -9,7 +9,8 @@ public sealed partial class Evaluator
         for (var scope = env; scope is not null; scope = scope.Parent)
         {
             if (scope.Closure is { IsHelper: false } closure)
-                return closure.IsVariadic ? closure with { IsVariadic = false } : closure;
+                return !closure.IsVariadic ? closure
+                    : closure with { IsVariadic = false, Types = closure.Types is { } types ? RestAsSequence(types, closure.RestIndex) : null };
             if (scope.EndsRecur) throw RecurInTransaction(form.Position);
         }
 

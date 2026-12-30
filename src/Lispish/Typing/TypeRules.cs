@@ -216,6 +216,10 @@ internal static class TypeRules
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
             || map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes))),
         "Function" => Evaluator.IsCallable(value),
+        "Atom" => value is AtomCell,
+        "TRef" => value is TRefCell,
+        "Pid" => value is PidValue,
+        "Ref" => value is RefValue,
         "Boolean" => value is BooleanValue,
         "String" => value is StringValue,
         "Char" => value is CharacterValue,
