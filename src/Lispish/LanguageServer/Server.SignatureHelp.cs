@@ -27,6 +27,9 @@ internal sealed partial class Server
             var head = list.Children[0];
             if (offset <= head.End) continue; // on the name itself: the call is the one around it
             var name = text[head.Start..head.End];
+            var completer = new Completer(Evaluator) { Imported = ImportedAliases(uri), Forms = FormsFor(uri) };
+            if (FormHelp.MemberForm(text, list) is null && completer.InheritedSignature(text, list, offset) is { } inherited)
+                return Signatures([inherited], 0);
             // A name that a local has taken is the local's, whatever is known by it elsewhere.
             var local = CompletionScope.Locals(text, syntax, offset, head.Start, FormsFor(uri)).Any(l => l.Name == name);
             // A macro that declares its shape is written as that says, whatever its parameters are.
@@ -42,14 +45,24 @@ internal sealed partial class Server
             // Not a call that is known: the call around it is the one that is being written, if there is one.
             if (written.Count == 0)
             {
-                if (new Completer(Evaluator) { Imported = ImportedAliases(uri), Forms = FormsFor(uri) }.MethodsNamed(name, text, offset, list) is { } method) return DotNetSignatures(method, list, offset);
+                if (completer.MethodsNamed(name, text, offset, list) is { } method) return DotNetSignatures(method, list, offset);
                 continue;
             }
 
             // Of two ways of writing a form, the one that fits is the one whose first part is a list if the first argument is.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var chosen = Math.Max(0, written.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList));
-            var active = SignatureHelper.ActivePart(FormsInText.Of(text, FormsFor(uri), syntax).Find(name)?.Described, text, list, offset)
+            // A function of the program's own that has the name passes nothing on that is known of.
+            var forwarded = Definitions.Find(text, KnownForms).Any(d => d.Name == name) || OriginAt(uri, head.Start) is not null
+                ? null
+                : Forwarding.Of(name, text, list, offset,
+                    function => text[function.Start..function.End] is var target
+                        // Definitions are read only from text that parses, so what is unfinished is read as a tree.
+                        ? ParametersOf(uri, text, function, target)?.Parameters ?? SignatureHelper.DefinedIn(text, syntax, target)?.Parameters
+                        : null);
+            if (forwarded is { } passed) written = [(name, passed.Parameters)];
+            if (forwarded is not null) chosen = 0;
+            var active = (forwarded is null ? SignatureHelper.ActivePart(FormsInText.Of(text, FormsFor(uri), syntax).Find(name)?.Described, text, list, offset) : null)
                 ?? SignatureHelper.PlaceAt(written[chosen].Parameters, text, list, offset);
             var signatures = new JsonArray();
             foreach (var (written_name, shown) in written)
@@ -68,6 +81,7 @@ internal sealed partial class Server
 
             var chosenParameters = written[chosen].Parameters;
             if (FormHelp.Repeats(chosenParameters)) active = Math.Min(active, chosenParameters.Count - 1);
+            if (active >= 1 && completer.StillToImplement(text, list) is { } missing) signatures[chosen]!["documentation"] = missing;
             return new JsonObject { ["signatures"] = signatures, ["activeSignature"] = chosen, ["activeParameter"] = active };
         }
 
@@ -78,13 +92,22 @@ internal sealed partial class Server
     private static JsonObject DotNetSignatures((string Name, List<List<string>> Overloads, int Skip) method, Node list, int offset)
     {
         var (lines, chosen) = SignatureHelper.DotNetLines(method, list, offset);
+        return Signatures(lines, chosen);
+    }
+
+    private static JsonObject Signatures(IReadOnlyList<SignatureLine> lines, int chosen)
+    {
         var signatures = new JsonArray();
         foreach (var line in lines)
-            signatures.Add(new JsonObject
+        {
+            var signature = new JsonObject
             {
                 ["label"] = line.Label,
                 ["parameters"] = new JsonArray([.. line.Parameters.Select(p => (JsonNode)new JsonObject { ["label"] = new JsonArray(p.Start, p.End) })])
-            });
+            };
+            if (line.Hint is { } hint) signature["documentation"] = hint;
+            signatures.Add(signature);
+        }
 
         return new JsonObject { ["signatures"] = signatures, ["activeSignature"] = chosen, ["activeParameter"] = lines[chosen].Active };
     }

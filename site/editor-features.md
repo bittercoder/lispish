@@ -13,9 +13,13 @@ depends on which of these features your editor supports.
 - **Parameter help** shows the function you're calling after a space or `(`, and marks the current parameter. It covers
   special forms and the forms inside `defclass`, `definterface` and `reify`. A function held in a parameter or `let`
   has none.
+- **Calls that pass arguments on** show the other function's parameters. After `(spawn supervisor `, you see what
+  `supervisor` takes. This works for `spawn`, `spawn-link`, `spawn-monitor` and `child`.
 - **Types** are suggested where you write one, such as a `property`, a return type, `new` or `cast`.
 - **Class bodies** offer `property`, `method`, `static`, `constructor`, `event`, `:extends`, `:implements` and
   `:attributes` when you type `(`.
+- **Inherited members** are offered inside `:implements` and `:extends`. Parameter help shows what each one takes and
+  returns, and lists the members an interface still needs.
 - **Parameter names** are shown before the arguments of calls. They're left out for `& rest` parameters and when the
   argument has the same name.
 - **Coloring** tells functions, macros, variables, parameters and types apart, if your color theme does.

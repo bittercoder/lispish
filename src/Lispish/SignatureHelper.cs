@@ -242,7 +242,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
     private static List<(string Name, List<string> Parameters)> Ways(string signature) => [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
 
     // The parameters of a function or macro that the text defines at its top level.
-    private static (string Name, List<string> Parameters)? DefinedIn(string text, Syntax syntax, string name)
+    internal static (string Name, List<string> Parameters)? DefinedIn(string text, Syntax syntax, string name)
     {
         string Word(Node node) => text[node.Start..node.End];
         foreach (var form in syntax.Top.Where(n => n.Kind == NodeKind.List))
