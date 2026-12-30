@@ -223,9 +223,15 @@ internal static class TypeRules
         "Boolean" => value is BooleanValue,
         "String" => value is StringValue,
         "Char" => value is CharacterValue,
-        _ when Find(type.Name) is { IsGenericTypeDefinition: true } open => value is DotNetObject { Value: { } held } && Is(held.GetType(), open),
-        _ when Find(type.Name) is { } found => DotNet.TryConvert(value, found, out _),
-        _ => value is RecordValue record && record.Type.Name == type.Name
+        _ => AcceptsFound(value, type.Name)
+    };
+
+    // A .NET type, or else the name of a record.
+    private static bool AcceptsFound(SExprBase value, string name) => Find(name) switch
+    {
+        null => value is RecordValue record && record.Type.Name == name,
+        { IsGenericTypeDefinition: true } open => value is DotNetObject { Value: { } held } && Is(held.GetType(), open),
+        { } found => DotNet.TryConvert(value, found, out _)
     };
 
     private static bool AllOf(IEnumerable<SExprBase> items, NamedType type, Func<SExprBase, SExprBase, bool>? passes) =>

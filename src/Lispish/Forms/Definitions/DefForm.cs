@@ -24,11 +24,8 @@ internal sealed class DefForm() : WaitingForm("def")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        var name = Target(form, env, out var type);
-        var value = evaluator.Eval(form[2], env);
-        if (type is not null) evaluator.CheckDefined(name, type, value, form[2], env);
-        env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
-        return Step.Value(name);
+        Target(form, env, out _);
+        return Step.Value(Define(evaluator, form, evaluator.Eval(form[2], env), env));
     }
 
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
@@ -40,10 +37,15 @@ internal sealed class DefForm() : WaitingForm("def")
     public override Wait Resume(
         Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
     {
+        return Wait.Value(Define(evaluator, form, value, env));
+    }
+
+    private static Symbol Define(Evaluator evaluator, List form, SExprBase value, Environment env)
+    {
         var name = Target(form, env, out var type);
         if (type is not null) evaluator.CheckDefined(name, type, value, form[2], env);
         env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
-        return Wait.Value(name);
+        return name;
     }
 
     // The name that is bound, with the type written for it, as in (def (port :type Integer) 8080).

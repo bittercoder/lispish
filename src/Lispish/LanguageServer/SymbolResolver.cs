@@ -344,7 +344,7 @@ internal sealed class SymbolResolver
             {
                 case Symbol: Declare(parameters, scope, parameter: true); break;
                 case List annotated when TypeSyntax.IsAnnotated(annotated):
-                    DeclareAll(Annotated(annotated, scope), scope);
+                    DeclareAll(Unannotated(annotated, scope), scope);
                     break;
                 case List list:
                     foreach (var item in list) DeclareAll(item, scope);
@@ -358,9 +358,10 @@ internal sealed class SymbolResolver
             }
         }
 
-        // The parameter of (name :type T), with the names in the type as references from outside.
-        private SExprBase Annotated(List annotated, Scope outside)
+        // The parameter of (name :type T), with the names in the type as references from outside; anything else as it is.
+        private SExprBase Unannotated(SExprBase written, Scope outside)
         {
+            if (written is not List annotated || !TypeSyntax.IsAnnotated(annotated)) return written;
             var items = annotated.ToArray();
             if (TypeSyntax.IsTypeKeyword(items[^1])) return items[0];
             var (parameter, type) = TypeSyntax.Split(annotated);
@@ -858,7 +859,7 @@ internal sealed class SymbolResolver
         private void Define(SExprBase[] items, Scope scope, bool top)
         {
             // (def (name :type T) value) names a value, not a function.
-            var written = items[1] is List annotated && TypeSyntax.IsAnnotated(annotated) ? Annotated(annotated, scope) : items[1];
+            var written = Unannotated(items[1], scope);
             var target = written is List { IsEmpty: false } signature ? signature.First : written;
             DeclareName(target, scope, top);
 
@@ -1004,7 +1005,7 @@ internal sealed class SymbolResolver
             else
                 foreach (var written in list)
                 {
-                    var each = written is List annotated && TypeSyntax.IsAnnotated(annotated) ? Annotated(annotated, scope) : written;
+                    var each = Unannotated(written, scope);
                     if (each is List { IsEmpty: false } pair)
                     {
                         DeclareAll(pair.First, inner);

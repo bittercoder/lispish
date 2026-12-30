@@ -13,6 +13,10 @@ internal static class TypeSyntax
     public static bool IsAnnotated(SExprBase parameter) => parameter is List { Count: >= 2 } list
         && (list.Count >= 3 && IsTypeKeyword(list[list.Count - 2]) || IsTypeKeyword(list[list.Count - 1]));
 
+    /// <summary>A parameter with its type, as it is written: (name :type T), or (name default :type T).</summary>
+    public static string Annotate(string name, string? fallback, string type) =>
+        fallback is null ? $"({name} :type {type})" : $"({name} {fallback} :type {type})";
+
     /// <summary>The parameter without its annotation, and the type as written.</summary>
     public static (SExprBase Parameter, SExprBase Type) Split(List annotated)
     {

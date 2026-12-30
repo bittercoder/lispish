@@ -6,11 +6,15 @@ namespace Lispish;
 internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At);
 
 // The declared types of a function's parameters, in step with them, and the scope their tests are run in.
-internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, Environment Scope);
+internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, Environment Scope)
+{
+    // What recur checks against, made the first time it goes round.
+    public ParameterTypes? Recurring { get; set; }
+}
 
 public sealed partial class Evaluator
 {
-    private static readonly string[] BuiltInTypes =
+    private static readonly HashSet<string> BuiltInTypes =
     [
         "Any", "Array", "BigInteger", "Boolean", "Byte", "Char", "DateTime", "Decimal", "Double", "Function", "Guid", "Int16",
         "Int32", "Int64", "Integer", "Keyword", "LazySeq", "List", "Map", "Nothing", "Number", "Object", "Pid", "Ratio",
@@ -132,7 +136,7 @@ public sealed partial class Evaluator
 
     // For recur, which gives the rest parameter the sequence itself: its type is that of each item.
     private static ParameterTypes RestAsSequence(ParameterTypes types, int rest) =>
-        types.Each[rest] is not { } declared ? types : types with
+        types.Each[rest] is not { } declared ? types : types.Recurring ??= types with
         {
             Each = types.Each.SetItem(rest, declared with
             {

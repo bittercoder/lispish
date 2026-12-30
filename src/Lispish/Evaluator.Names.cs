@@ -142,7 +142,7 @@ public sealed partial class Evaluator
     private string MacroSignature(string name, MacroValue macro) =>
         !TakenInSession(name) && WrittenSignatures.TryGetValue(name, out var written) ? written
             : $"({string.Join(' ', macro.Parameters.Select((p, i) => macro.Types?.Each[i] is { } declared
-                    ? $"({BindingList.SuggestedPattern(p)} :type {declared.Written})"
+                    ? TypeSyntax.Annotate(BindingList.SuggestedPattern(p), null, declared.Written)
                     : BindingList.SuggestedPattern(p)).Prepend(name))})";
 
     /// <summary>How a name at the top level is written if it is called, or else what kind it is; null if not bound.</summary>

@@ -47,8 +47,14 @@ internal static class TextDefinition
         var (parameters, types) = Split(Parameters(form, head));
         // A list among a macro's parameters takes an argument apart, and among a function's is a name with its default.
         var written = (macro ? parameters : OptionNotes.Without(parameters))
-            .Select(p => macro ? BindingList.SuggestedPattern(p) : BindingList.Deep(p).ToSyntax())
-            .Select((p, i) => types?[i] is { } type ? $"({p.TrimStart('(').TrimEnd(')')} :type {type.ToSyntax()})" : p);
+            .Select((p, i) =>
+            {
+                string Shown(SExprBase part) => macro ? BindingList.SuggestedPattern(part) : BindingList.Deep(part).ToSyntax();
+                if (types?[i] is not { } type) return Shown(p);
+                return !macro && p is List { Count: 2 } pair
+                    ? TypeSyntax.Annotate(Shown(pair.First), Shown(pair.Rest.First), type.ToSyntax())
+                    : TypeSyntax.Annotate(Shown(p), null, type.ToSyntax());
+            });
         return macro && Evaluator.WrittenSignatures.TryGetValue(name, out var told) ? told
             : $"({string.Join(' ', written.Prepend(name))})";
     }
