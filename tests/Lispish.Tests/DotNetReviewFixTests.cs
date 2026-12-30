@@ -76,13 +76,11 @@ public class DotNetReviewFixTests
         "(def s (new System.IO.MemoryStream)) (try (using [w (new System.IO.StreamWriter s)] "
         + "(.Write w \"x\") (.Close s)) (catch System.ObjectDisposedException e :caught))"));
 
-    [Theory]
-    [InlineData("(new System.Collections.Generic.SortedSet<System.Object> (list 1 \"a\"))")]
-    [InlineData("(def h (new System.Collections.Generic.List<System.Collections.Generic.SortedSet<System.Object>>)) "
-        + "(.Add h (list 1 \"a\"))")]
-    public void ReportsACollectionThatCannotBeMade(string source)
+    [Fact]
+    public void ReportsACollectionThatCannotBeMade()
     {
-        var error = Assert.Throws<EvalException>(() => Eval(source));
+        var error = Assert.Throws<EvalException>(() => Eval(
+            "(new System.Collections.Generic.SortedSet<System.Object> (list 1 \"a\"))"));
         Assert.Contains("Failed to compare", error.Detail);
         Assert.True(error.Position.IsKnown);
     }

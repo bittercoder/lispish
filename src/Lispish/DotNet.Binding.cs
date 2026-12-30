@@ -69,10 +69,13 @@ internal static partial class DotNet
         converted = default;
         if (value is TypedValue typed && !IsSpan(target)) return TryConvertTyped(typed, target, out converted);
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
+        if (value is MapValue map && DictionaryTypes(target) is { } types)
+            return TryConvertToDictionary(map, types.Key, types.Value, out converted);
+        if (value is SetValue set && SetElement(target) is { } member)
+            return TryConvertToReadOnlySet(set, member, out converted);
         if (IsList(value) && ElementTypeFor(target) is { } element)
             return TryConvertToArray(value, element, out converted);
-        if (IsList(value) && CollectionFor(target) is { } collection)
-            return TryConvertToCollection(value, collection, out converted);
+        if (value is KeywordValue keyword && target.IsEnum) return TryConvertToEnum(keyword.Name, target, out converted);
         if (Evaluator.IsCallable(value) && TryConvertToDelegate(value, target, out converted)) return true;
         var natural = Natural(value);
         var underlying = Nullable.GetUnderlyingType(target);
@@ -132,7 +135,7 @@ internal static partial class DotNet
             return true;
         }
 
-        if (!target.IsInstanceOfType(natural)) return false;
+        if (!target.IsInstanceOfType(natural)) return TryImplicit(natural, natural.GetType(), target, out converted);
         converted = new(natural, target == typeof(object) ? ObjectCost : 20);
         return true;
     }
@@ -505,7 +508,7 @@ internal static partial class DotNet
 
         if (indices.Length > 0) throw new EvalException($"{name} cannot be set", default);
         if (!TryConvert(value, target, out var converted))
-            throw new EvalException($"{name} cannot be set to {value.ToSyntax()}", default);
+            throw Refused($"{name} cannot be set to {value.ToSyntax()}", value, target);
         Guard(name, () =>
         {
             set(converted.Value);

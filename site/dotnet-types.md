@@ -50,6 +50,15 @@ A whole number is a `System.Int64`, `1.5` is a `System.Double` and `1.5M` is a `
 [Numbers](numbers.md). Lispish converts a number to the type a method takes when the value fits. It doesn't convert
 a double or a decimal to a whole number, or a decimal to a double.
 
+A keyword names a member of an enum, and a `-` marks where a new word starts: `:monday` is `DayOfWeek.Monday`, and
+`:local-application-data` is `SpecialFolder.LocalApplicationData`. As in C#, a type's implicit conversion operators
+are used, so a `DateTime` can be passed where a `DateTimeOffset` is wanted.
+
+```lisp
+(.GetDayName (.DateTimeFormat System.Globalization.CultureInfo:InvariantCulture) :monday)
+;=> "Monday"
+```
+
 `(cast Type value)` converts a value yourself. A cast that can't be done is an error.
 
 ```lisp
@@ -83,8 +92,10 @@ result in a variable first.
 
 ## Collections and extension methods
 
-You can pass a Lispish list where .NET wants a collection. Functions such as `map`, `filter` and `first` work on
-.NET collections.
+You can pass a list, set or map where .NET wants a collection that it can only read, such as `IEnumerable<T>`,
+`IReadOnlyList<T>`, `IReadOnlyDictionary<K,V>` or an array. A method that takes a collection it can write to, such as
+a `List<T>` or an `IDictionary<K,V>`, would change a copy, so you make the copy yourself with `new`, `mutable-set` or
+`mutable-dict`. Functions such as `map`, `filter` and `first` work on .NET collections.
 
 ```lisp
 (import (System.Collections.Generic List))

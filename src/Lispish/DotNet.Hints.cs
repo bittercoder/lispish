@@ -79,6 +79,7 @@ internal static partial class DotNet
                     signatures = [.. signatures.Take(MaxSignatures), $"and {signatures.Count - MaxSignatures} more"];
                 // A character above FFFF is not a char to .NET, and calling it a Character would look like it was one.
                 var high = args.Any(IsAboveChar);
+                var refusal = Refusal(methods, args);
                 return new Diagnostic("No method takes these arguments")
                 {
                     // A class is registered as Name#2, to be told from an earlier one of the name.
@@ -86,9 +87,10 @@ internal static partial class DotNet
                     Expected = signatures.Count == 0 ? null : string.Join('\n', signatures),
                     ActualIntro = "But it was given:",
                     Actual = $"({string.Join(' ', args.Select(a => IsAboveChar(a) ? "Rune" : Blame.TypeName(a)))})",
+                    Primary = refusal is { } refused ? new Label(default, refused.Label) : null,
                     Hint = high
                         ? "A character above FFFF does not fit in a .NET char, so it is given as a System.Text.Rune."
-                        : null
+                        : refusal?.Hint
                 };
             }
         };

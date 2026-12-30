@@ -55,7 +55,7 @@ internal static partial class DotNet
             var value = typed.Value is char c ? (int)c : typed.Value;
             converted = new(System.Convert.ChangeType(value, target), 1 + at);
         }
-        else return false;
+        else return typed.Value is not null && TryImplicit(typed.Value, typed.Type, target, out converted, constant: false);
 
         return true;
     }
@@ -81,6 +81,14 @@ internal static partial class DotNet
         {
             if (TryCastNumber(value, natural, wanted, out result)) return true;
             if (TryConvert(value, target, out var converted))
+            {
+                result = converted.Value;
+                return true;
+            }
+
+            // A cast asks for the copy that passing a list to a mutable collection does not make.
+            if (IsList(value) && MutableFor(wanted) is { } made && CollectionFor(made) is { } collection
+                && TryConvertToCollection(value, collection, out converted))
             {
                 result = converted.Value;
                 return true;

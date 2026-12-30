@@ -1,0 +1,15 @@
+error: No method takes these arguments
+  ┌─ dotnet-copy-not-asked.lsp:1:1
+  │
+1 │ (new System.Collections.ObjectModel.ReadOnlyCollection<System.Int32> (list 1 2))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a list is not copied into a System.Collections.Generic.List<System.Int32> unasked
+
+new System.Collections.ObjectModel.ReadOnlyCollection<System.Int32> can be given:
+
+    (System.Collections.Generic.IList<System.Int32>)
+
+But it was given:
+
+    (List)
+
+Writes to a copy would be lost, so ask for one with (new System.Collections.Generic.List<System.Int32> items).
