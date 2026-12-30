@@ -20,7 +20,7 @@ public sealed record ClosureValue(
     /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>
     public string? Doc { get; init; }
 
-    /// <summary>Whether the last parameter takes any remaining arguments, as a list.</summary>
+    /// <summary>Whether a parameter takes the remaining arguments, as a list: the last one before any <c>&amp;key</c>.</summary>
     public bool IsVariadic { get; init; }
 
     /// <summary>How many parameters after the required ones are <c>&amp;optional</c>.</summary>
@@ -35,6 +35,10 @@ public sealed record ClosureValue(
     /// <summary>How many arguments must be given.</summary>
     public int Required => Parameters.Length - OptionalCount - KeyCount - (IsVariadic ? 1 : 0);
 
+    internal int RestIndex => Required + OptionalCount;
+
+    internal int FirstKeyIndex => Parameters.Length - KeyCount;
+
     /// <summary>Whether any number of arguments beyond the optional ones is accepted.</summary>
     public bool TakesMore => IsVariadic || KeyCount > 0;
 
@@ -44,8 +48,8 @@ public sealed record ClosureValue(
         for (var i = 0; i < Parameters.Length; i++)
         {
             if (i == Required && OptionalCount > 0) yield return "&optional";
-            if (i == Required + OptionalCount && IsVariadic) yield return "&";
-            if (i == Required + OptionalCount && KeyCount > 0) yield return "&key";
+            if (i == RestIndex && IsVariadic) yield return "&";
+            if (i == FirstKeyIndex && KeyCount > 0) yield return "&key";
             var fallback = Defaults.IsDefaultOrEmpty ? null : Defaults[i];
             yield return fallback is null ? Parameters[i] : $"({Parameters[i]} {fallback.ToSyntax()})";
         }

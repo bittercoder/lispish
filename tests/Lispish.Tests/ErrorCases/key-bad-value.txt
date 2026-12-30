@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ key-bad-value.lsp:4:20
+  │
+4 │ (connect "a" :port "80")
+  │                    ^^^^ this is a String
+
+The connect function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "80"

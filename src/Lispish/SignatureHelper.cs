@@ -84,6 +84,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
                     ? FunctionNamed(text, syntax, target)?.Parameters
                     : null);
             if (forwarded is { } passed) parameters = passed.Parameters;
+            parameters = FormHelp.ShownOptions(parameters);
             var active = onName ? -1 : (forwarded is null ? ActivePart(seen.Find(name)?.Described, text, list, cursor) : null)
                 ?? PlaceAt(parameters, text, list, cursor);
             if (FormHelp.Repeats(parameters)) active = Math.Min(active, parameters.Count - 1);
@@ -179,7 +180,10 @@ public sealed class SignatureHelper(Evaluator evaluator)
             for (var i = 0; i < parameters.Count; i++)
                 if (parameters[i] == $"[{keyword}]" || parameters[i].StartsWith($"[{keyword} ", StringComparison.Ordinal))
                     return i;
-            return -1;
+            // One that is still being typed is the option that it starts.
+            return item.End >= cursor
+                ? parameters.FindIndex(p => p.StartsWith($"[{keyword}", StringComparison.Ordinal))
+                : -1;
         }
 
         bool CanBe(int i, string parameter) => parameter switch

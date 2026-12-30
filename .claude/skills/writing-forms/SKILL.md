@@ -13,6 +13,23 @@ only works isn't done.
 Try `src/Lispish/lib/core/*.lsp` first, as a function or a macro. Write C# only for what Lispish can't express. A special
 form is a class of its own in `src/Lispish/Forms/<area>/`, listed in `Forms/BuiltInForms.cs`.
 
+## Named options
+
+A function that takes `:name value` options declares each one after `&key`, with its default: `[children &key
+(max-restarts 3) (per 5000)]`. Editors read the list from there, show `[:max-restarts 3]` in the signature line, and
+complete the keywords. Don't take them as a bare `& options`.
+
+Where the function hands the options on as a list, such as to a .NET built-in, keep the list and name the options too:
+`[frame & options &key x y (title "")]`. `options` is what was written, so what was not given stays apart from `nil`, and
+errors still point at the item at fault. A default written there only tells the reader, so it must match the one that
+applies.
+
+`&key` itself reports an unknown keyword, with the nearest name, and a keyword with no value. Don't write those checks
+again. Check the values with `check-arg`, which points at the value written after the keyword.
+
+A bare `&` stays for any number of like arguments, and for what `&key` can't say: a flag with no value, or options that
+come before a last argument.
+
 ## Document it
 
 Help text lives where the name is defined. Completion, hover and `(doc name)` all read it.

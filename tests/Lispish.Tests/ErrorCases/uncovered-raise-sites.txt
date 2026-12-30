@@ -149,7 +149,6 @@ src/Lispish/Evaluator.Channels.cs | throw new EvalException($"close!: expected a
 src/Lispish/Evaluator.Channels.cs | throw new EvalException($"poll!: the channel was closed with an error: {channel.Error!.Message}", default, channel.Error)
 src/Lispish/Evaluator.ClauseWords.cs | throw explained
 src/Lispish/Evaluator.Closures.cs | throw BadRestMarker(parameter.Position)
-src/Lispish/Evaluator.Closures.cs | throw new EvalException("& and &key cannot be combined", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("&optional must come before & and &key", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("A function needs at least one body expression", at)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("A parameter with a default must be (name default)", pair.Position)
@@ -158,7 +157,6 @@ src/Lispish/Evaluator.Closures.cs | throw new EvalException("Duplicate &optional
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"Unknown parameter marker: {marker.Name}", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{marker.Name} must be followed by a parameter", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at)
-src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: keyword arguments must come in :name value pairs", at)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: keyword {keyword.ToSyntax()} given twice", at)
 src/Lispish/Evaluator.Comparison.cs | throw CannotCompare(a, b, name) #3
 src/Lispish/Evaluator.Comparison.cs | throw CannotCompare(a, b, name) #4

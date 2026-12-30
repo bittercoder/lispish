@@ -106,6 +106,19 @@ internal static class FormHelp
         return (words.Count > 0 ? words[0] : "", parameters);
     }
 
+    /// <summary>
+    /// The parameters as a signature line shows them: each name after "&amp;key" is an option, such as [:port 80], and
+    /// the options take the place of a "&amp; options" that holds them.
+    /// </summary>
+    public static List<string> ShownOptions(List<string> parameters)
+    {
+        var keys = parameters.IndexOf("&key");
+        return keys < 0
+            ? parameters
+            : [.. parameters.Take(keys).Where(p => !p.StartsWith("& ", StringComparison.Ordinal)),
+                .. parameters.Skip(keys + 1).Select(p => p is ['(', .. var withDefault, ')'] ? $"[:{withDefault}]" : $"[:{p} {p}]")];
+    }
+
     /// <summary>The words that a parameter is written as when it looks like a type, for the test that holds each to being declared.</summary>
     public static bool LooksLikeAType(string parameter)
     {

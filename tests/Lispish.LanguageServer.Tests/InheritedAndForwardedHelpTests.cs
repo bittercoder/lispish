@@ -49,6 +49,19 @@ public class InheritedAndForwardedHelpTests
     public void ACallThatPassesArgumentsOnShowsTheParameters(string source, string label) =>
         Assert.Equal(label, Label(Request("textDocument/signatureHelp", source)));
 
+    [Theory]
+    [InlineData("(defn connect [host &key (port 80) secure] host)\n(connect \"a\" :secure |)", 2)]
+    [InlineData("(make-array 3 |)", 1)]
+    public void NamedParametersAreShownAsOptions(string source, int active)
+    {
+        var help = Request("textDocument/signatureHelp",
+            source.StartsWith("(make", StringComparison.Ordinal) ? "(require lispish.common-lisp)\n" + source : source);
+
+        Assert.DoesNotContain("&key", Label(help));
+        Assert.Contains(" [:", Label(help));
+        Assert.Equal(active, (int)help!["activeParameter"]!);
+    }
+
     [Fact]
     public void TheFunctionMayBeFromAnotherFile() =>
         Assert.Equal("(spawn worker a b)", Label(Request("textDocument/signatureHelp",

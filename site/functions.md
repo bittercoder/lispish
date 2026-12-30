@@ -71,8 +71,19 @@ Parameters after `&key` are passed as `:name value` pairs, in any order. They ca
 ;error> connect: unknown keyword :prot; it takes :port, :secure
 ```
 
-A keyword given twice, or one without a value, is an error. `&key` can follow `&optional`, but you can't combine it with
-`&`. A word starting with `&` that isn't one of these three is an error.
+A keyword given twice, or one without a value, is an error. `&key` can follow `&optional`. A word starting with `&` that
+isn't one of these three is an error.
+
+`&` can come before `&key`, as in Common Lisp. The `&` parameter then holds the pairs as they were written, which is
+useful for passing them on.
+
+```lisp
+(defn chart [data & options &key title (width 600)]
+  (list title width options))
+
+(chart "sales" :title "Sales")
+;=> ("Sales" 600 (:title "Sales"))
+```
 
 ## Docstrings
 
