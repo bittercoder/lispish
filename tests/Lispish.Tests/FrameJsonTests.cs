@@ -68,7 +68,7 @@ public class FrameJsonTests
     [InlineData("""{"a":[1],"b":[]}""", "", "f/parse-json: column :b needs 1 value, one per row like :a, but it has 0")]
     [InlineData("""[{"a":1,"a":2}]""", "", "f/parse-json: two columns are named :a")]
     [InlineData("""[{"a":1.5}]""", ":types {:a :int}", "f/parse-json: row 0, column :a: \"1.5\" is not of type :int")]
-    [InlineData("[]", ":infer false", "f/parse-json: there is no option :infer; the options are :types")]
+    [InlineData("[]", ":infer false", "f/parse-json: unknown keyword :infer; it takes :types")]
     public void WhatIsWrongIsSaid(string json, string options, string expected) =>
         Assert.Contains(expected, Fails(Parse(json, options)));
 

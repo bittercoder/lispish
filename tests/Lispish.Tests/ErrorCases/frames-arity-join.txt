@@ -6,4 +6,4 @@ error: Wrong number of arguments
 
 The function f/join takes at least 2 arguments:
 
-    (f/join left right & options)
+    (f/join left right &key on (how :inner) (suffix "-right"))

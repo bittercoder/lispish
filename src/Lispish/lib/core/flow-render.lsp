@@ -287,10 +287,9 @@
         (list "failed" "ended with an error")
         (list "done" "finished")))
 
-; Whether the options leave the key on, which they do unless they say {:key false}.
-(defn %fr-key? [opts]
-  (let [given (if (empty? opts) {} (apply hash-map opts))]
-    (not (equals (get given :key) false))))
+; The key is on unless :key is false, so nil leaves it on.
+(defn %fr-key? [key]
+  (not (equals key false)))
 
 ; The key is a column of its own at the left, before the flow, which is a block of its own beside it. Mermaid lays out what is
 ; not linked as blocks under one another, so the nodes of the key are chained with links that are not drawn (~~~), which also
@@ -302,10 +301,10 @@
 
 (defn flow/->mermaid
   "The Mermaid flowchart (left to right) of a flow graph, or of a snapshot of one, as text, each node with its name in bold and what it is in italics. A snapshot adds a class to each node (idle, running, blocked, failed or done) and the occupancy of each edge, and a key that says what the colours are, in a column before the flow, which is then a block of its own, unless the option :key false is given, as in (flow/->mermaid snapshot :key false). A docstring of a node is shown under its words."
-  [x & opts]
+  [x &key (key true)]
   (let [view (%fr-view x)
         ids (%fr-mermaid-ids view)
-        key? (and (get view :snapshot?) (%fr-key? opts) (not (empty? (get view :nodes))))
+        key? (and (get view :snapshot?) (%fr-key? key) (not (empty? (get view :nodes))))
         depth (if key? 2 1)
         body (concat (%fr-mm-items view ids (get view :items) depth)
                      (map (fn [e] (str (if key? "  " "") (%fr-mm-edge view ids e))) (get view :edges)))]
@@ -370,14 +369,14 @@
 
 (defn flow/->dot
   "The Graphviz DOT digraph (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot fills each node with the colour of its state and labels each edge with its occupancy, and has a key that says what the colours are, unless the option :key false is given."
-  [x & opts]
+  [x &key (key true)]
   (let [view (%fr-view x)]
     (join "\n" (concat (list (str "digraph " (%fr-dot-quote (str (get (get view :graph) :name))) " {")
                              "  rankdir=LR;"
                              "  node [shape=box];")
                        (%fr-dot-items view (get view :items) 1)
                        (map (fn [e] (%fr-dot-edge view e)) (get view :edges))
-                       (if (and (get view :snapshot?) (%fr-key? opts)) (%fr-dot-key) '())
+                       (if (and (get view :snapshot?) (%fr-key? key)) (%fr-dot-key) '())
                        (list "}")))))
 
 ; ---- ASCII

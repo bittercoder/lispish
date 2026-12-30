@@ -1,9 +1,7 @@
-error: Option without a value
+error: Missing value
   ┌─ frames-join-option-no-value.lsp:3:13
   │
 3 │ (f/join t t :on)
-  │             ^^^ no value follows this
+  │             ^^^ this option has no value
 
-f/join: the option :on has no value
-
-Put a value after :on.
+Write a value after :on.

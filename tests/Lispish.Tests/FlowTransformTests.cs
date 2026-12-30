@@ -545,7 +545,7 @@ public class FlowTransformTests
     public void AddPolicyRefusesAnUnknownKindOrOption()
     {
         Assert.Contains("is not :all, a kind or a stage op", Fail(Linear + "(flow/add-policy lin :mapp :retry 3)"));
-        Assert.Contains("has no option", Fail(Linear + "(flow/add-policy lin :map :retries 3)"));
+        Assert.Contains("unknown keyword :retries", Fail(Linear + "(flow/add-policy lin :map :retries 3)"));
         Assert.Contains("which is not a node of this flow", Fail(Linear + "(flow/add-policy lin (set 'nope) :retry 3)"));
     }
 

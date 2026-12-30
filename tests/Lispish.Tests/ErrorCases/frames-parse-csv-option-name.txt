@@ -1,9 +1,7 @@
-error: Unknown option
+error: Missing keyword
   ┌─ frames-parse-csv-option-name.lsp:2:18
   │
 2 │ (f/parse-csv "a" ",")
-  │                  ^^^ f/parse-csv has no "," option
+  │                  ^^^ this needs a keyword before it
 
-f/parse-csv: there is no option ","; the options are :separator :types :infer :max-record :short-rows :long-rows
-
-Its options are :separator, :types, :infer, :max-record, :short-rows and :long-rows.
+Name it, with one of :separator, :types, :infer, :max-record, :short-rows and :long-rows.

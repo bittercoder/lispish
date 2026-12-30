@@ -180,19 +180,13 @@
 
 ; ---- subscribing
 
-(defn %fi-every [who options]
-  (let [given (%flow-pairs options)
-        _ (doseq [k (keys given)]
-            (unless (equals k :every) (%unknown-option who k (list :every) nil)))
-        every (or (get given :every) 500)]
-    (unless (and (integer? every) (pos? every)) (raise-error (str who ": :every is a number of milliseconds greater than zero, got " (pr-str every))))
-    every))
-
 (defn flow/subscribe
   "(flow/subscribe running f [:every ms]) calls f with a snapshot of the running flow now and every ms milliseconds (500 unless given), and once more with the last when the flow has ended, which is the end of the calls. It gives a function of no arguments that unsubscribes. It may be called from any thread, and f is called from a process of its own, one call at a time. Nothing is kept for a flow that has no subscriber."
-  [fl f & options]
+  [fl f &key (every 500)]
   (unless (%fi-running? fl) (raise-error (str "flow/subscribe: expected a running flow, got " (pr-str fl))))
-  (let [every (%fi-every "flow/subscribe" options)
+  (check-arg every (or (nil? every) (and (integer? every) (pos? every))) "a number of milliseconds above zero"
+             :hint "Give the time between snapshots, such as :every 500.")
+  (let [ms (or every 500)
         stopped (atom false)
         stop (promise-chan)
         ended (promise-chan)]
@@ -203,18 +197,20 @@
                    (unless (deref stopped) (f snapshot))
                    (if (or (deref stopped) (%fi-in? (get snapshot :status) %fi-terminal))
                        (reset! live false)
-                       (await (alts (list ((deref flow/%timer) every) stop ended))))))))
+                       (await (alts (list ((deref flow/%timer) ms) stop ended))))))))
     (fn [] (reset! stopped true) (close! stop) nil)))
 
 ; ---- watching
 
 (defn watch
   "(watch running [:every ms]) shows a running flow and keeps its display up to date, every ms milliseconds (500 unless given) and once more when it ends: each is shown with display! under the same id, so that a host replaces the one before. It gives a handle, a map with :kind :flow-watch, :id and :stop, for stop-watch. It does not keep the flow alive."
-  [fl & options]
-  (let [every (%fi-every "watch" options)
+  [fl &key (every 500)]
+  (check-arg every (or (nil? every) (and (integer? every) (pos? every))) "a number of milliseconds above zero"
+             :hint "Give the time between snapshots, such as :every 500.")
+  (let [ms (or every 500)
         id (str "flow-" (get fl :id))]
     (hash-map :kind :flow-watch :id id
-              :stop (flow/subscribe fl (fn [snapshot] (display! (update-display id snapshot))) :every every))))
+              :stop (flow/subscribe fl (fn [snapshot] (display! (update-display id snapshot))) :every ms))))
 
 (defn stop-watch
   "Stops the watch that gave the handle, so that it shows no more."

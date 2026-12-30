@@ -103,19 +103,26 @@ internal static class FormHelp
             rest = word == "&" && !rest;
         }
 
-        return (words.Count > 0 ? words[0] : "", parameters);
+        return (words.Count > 0 ? words[0] : "", WithoutKeyHolder(parameters));
+    }
+
+    // Takes out a "& options" that is followed by &key: it holds the named parameters, which are what a caller writes.
+    private static List<string> WithoutKeyHolder(List<string> parameters)
+    {
+        var keys = parameters.IndexOf("&key");
+        if (keys > 0 && parameters[keys - 1].StartsWith("& ", StringComparison.Ordinal)) parameters.RemoveAt(keys - 1);
+        return parameters;
     }
 
     /// <summary>
-    /// The parameters as a signature line shows them: each name after "&amp;key" is an option, such as [:port 80], and
-    /// the options take the place of a "&amp; options" that holds them.
+    /// The parameters as a signature line shows them: each name after "&amp;key" is an option, such as [:port 80].
     /// </summary>
     public static List<string> ShownOptions(List<string> parameters)
     {
         var keys = parameters.IndexOf("&key");
         return keys < 0
             ? parameters
-            : [.. parameters.Take(keys).Where(p => !p.StartsWith("& ", StringComparison.Ordinal)),
+            : [.. WithoutKeyHolder([.. parameters]).TakeWhile(p => p != "&key"),
                 .. parameters.Skip(keys + 1).Select(p => p is ['(', .. var withDefault, ')'] ? $"[:{withDefault}]" : $"[:{p} {p}]")];
     }
 

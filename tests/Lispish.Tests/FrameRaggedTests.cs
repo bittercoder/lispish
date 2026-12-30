@@ -126,8 +126,8 @@ public sealed class FrameRaggedTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(f/parse-markdown \"|a|\\n|-|\\n|1|\" :short-rows :fill)", "there is no option :short-rows")]
-    [InlineData("(f/sink (f/columns :a [1]) \"x.csv\" :long-rows :skip)", "f/sink: :long-rows is for reading a file")]
+    [InlineData("(f/parse-markdown \"|a|\\n|-|\\n|1|\" :short-rows :fill)", "unknown keyword :short-rows")]
+    [InlineData("(f/sink (f/columns :a [1]) \"x.csv\" :long-rows :skip)", "f/sink: unknown keyword :long-rows")]
     public void OnlyWhatReadsSeparatedValuesTakesThem(string source, string message) =>
         Assert.Contains(message, Error(source).Message);
 }

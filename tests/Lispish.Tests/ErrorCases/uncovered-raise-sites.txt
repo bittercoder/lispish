@@ -156,8 +156,6 @@ src/Lispish/Evaluator.Closures.cs | throw new EvalException("Duplicate &key", ma
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("Duplicate &optional", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"Unknown parameter marker: {marker.Name}", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{marker.Name} must be followed by a parameter", marker.Position)
-src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at)
-src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: keyword {keyword.ToSyntax()} given twice", at)
 src/Lispish/Evaluator.Comparison.cs | throw CannotCompare(a, b, name) #3
 src/Lispish/Evaluator.Comparison.cs | throw CannotCompare(a, b, name) #4
 src/Lispish/Evaluator.Conversion.cs | throw new InvalidOperationException()
@@ -455,7 +453,6 @@ src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str "flow/inspect: expecte
 src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str "flow/subscribe: expected a running flow, got " (pr-str fl)))
 src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str "flow/why-stuck: expected a running flow or a snapshot, got " (pr-str x)))
 src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str "stop-watch: expected the handle that watch gave, got " (pr-str handle)))
-src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str who ": :every is a number of milliseconds greater than zero, got " (pr-str every)))
 src/Lispish/lib/core/flow-render.lsp | (raise-error (str "expected a flow graph or a snapshot of one, got " (pr-str x)))
 src/Lispish/lib/core/flow-run.lsp | (raise-error "a step is already under way: wait for the flow to say where the item is")
 src/Lispish/lib/core/flow-run.lsp | (raise-error "flow/%step!: stepping needs a debugger")

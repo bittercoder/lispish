@@ -1,0 +1,10 @@
+error: Option given twice
+  ┌─ atom-option-twice.lsp:1:36
+  │
+1 │ (def total (atom 1 :validator pos? :validator odd?))
+  │                    ---------- it was given here
+  │                                    ^^^^^^^^^^ this is here again
+
+atom: the option :validator is given twice
+
+Keep one :validator.

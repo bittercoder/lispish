@@ -71,7 +71,7 @@
 
 (defn show-frame
   "A value that is shown as a data frame with options: (show-frame frame :limit 100) shows its first 100 rows, and :limit nil all of them. Without show-frame, a frame shows its first 50. A page draws a table that sorts, and elsewhere it is ruled text."
-  [frame & options]
+  [frame & options &key (limit 50)]
   (displayed (%frame-bundle frame options) nil))
 
 ; Pictures from bytes. A picture is told by the first bytes of it, and its data in a bundle is base64, as media types that

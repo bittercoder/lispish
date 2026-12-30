@@ -34,12 +34,12 @@ public class RequiredModuleHelpTests
         Assert.Equal(["f/bar", "f/batch"], found.Items);
         Assert.Equal("function", found.Kind(0));
         Assert.Equal(AsF.Length + 1, found.Start);
-        Assert.StartsWith("(f/bar frame & options) - A bar chart", found.Detail(0));
+        Assert.StartsWith("(f/bar frame &key x y series title width height theme) - A bar chart", found.Detail(0));
     }
 
     [Theory]
-    [InlineData("(f/bar |stock)", "(f/bar frame & options)", 0)]
-    [InlineData("(f/bar stock :x |:fruit)", "(f/bar frame & options)", 1)]
+    [InlineData("(f/bar |stock)", "(f/bar frame [:x x] [:y y] [:series series] [:title title] [:width width] [:height height] [:theme theme])", 0)]
+    [InlineData("(f/bar stock :x |:fruit)", "(f/bar frame [:x x] [:y y] [:series series] [:title title] [:width width] [:height height] [:theme theme])", 1)]
     [InlineData("(f/columns |)", "(f/columns & names-and-values)", 0)]
     public void ACallThroughAnAliasShowsItsSignature(string call, string label, int active)
     {
@@ -55,7 +55,7 @@ public class RequiredModuleHelpTests
         const string refer = "(require lispish.frames :refer (histogram) :rename ((histogram hist)))\n";
 
         Assert.Contains("hist", Complete(refer + "(his|)").Items);
-        Assert.Equal("(hist frame column & options)", Signature(refer + "(hist |)")!.Label);
+        Assert.Equal("(hist frame column [:bins bins] [:title title] [:width width] [:height height] [:theme theme])", Signature(refer + "(hist |)")!.Label);
     }
 
     [Theory]
@@ -70,7 +70,7 @@ public class RequiredModuleHelpTests
 
         var help = new Completer(evaluator).Help("f/line", AsF)!;
 
-        Assert.Equal("(f/line frame & options)", help.Signature);
+        Assert.Equal("(f/line frame &key x y series title width height theme)", help.Signature);
         Assert.Equal("function", help.Kind);
         Assert.StartsWith("A line chart", help.Doc);
     }

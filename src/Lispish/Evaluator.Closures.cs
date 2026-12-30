@@ -200,16 +200,14 @@ public sealed partial class Evaluator
     private static EvalException UnknownKeyword(
         ClosureValue closure, string keyword, string[] known, List? call, SourcePosition at)
     {
-        var name = closure.Name ?? "the function";
+        var name = CalledName(closure, call);
         var keywords = known.Select(k => ":" + k).ToList();
         var takes = string.Join(", ", keywords);
         return new EvalException($"{name}: unknown keyword :{keyword}; it takes {takes}", at)
         {
             Explain = _ =>
             {
-                // Where the keyword was written, if it was written in the call.
-                var written = call?.Rest
-                    .FirstOrDefault(item => item is KeywordValue k && k.Name == keyword)?.Position ?? default;
+                var written = WrittenKeyword(call, keyword);
                 var near = Suggest.Similar(keyword, known).Select(k => ":" + k).ToList();
                 return new Diagnostic("Unknown keyword")
                 {
@@ -217,21 +215,64 @@ public sealed partial class Evaluator
                     Secondary = closure.DefinedAt.IsKnown
                         ? [new Label(closure.DefinedAt, $"{name} takes {takes}")]
                         : [],
-                    Hint = Suggest.DidYouMean(near) ?? $"Its keywords are {Suggest.Join(keywords)}.",
+                    Hint = Suggest.DidYouMean(near) ?? (keywords.Count == 1
+                        ? $"Its only keyword is {keywords[0]}."
+                        : $"Its keywords are {Suggest.Join(keywords)}."),
                     Fixes = written.IsKnown ? FixEdits.Renames(written, ":" + keyword, near) : []
                 };
             }
         };
     }
 
+    // Where the keyword was written last, if it was written in the call.
+    private static SourcePosition WrittenKeyword(List? call, string keyword) =>
+        call?.Rest.LastOrDefault(item => item is KeywordValue k && k.Name == keyword)?.Position ?? default;
+
+    // As the call wrote it, which may be through an alias, such as f/join for join.
+    private static string CalledName(ClosureValue closure, List? call) =>
+        closure.Name is not { } name ? "the function"
+        : call?.First is Symbol { Name: var written } && written.EndsWith("/" + name, StringComparison.Ordinal) ? written
+        : name;
+
+    // Where one of the pairs was written, if the call ends in them as they were written, as one through spawn need not.
+    private static SourcePosition WrittenArgument(List? call, int pairs, int index) =>
+        call is not null && call.Rest.Count() - pairs is var before and >= 0
+            ? call.Rest.Skip(before + index).First().Position
+            : default;
+
+    private static EvalException NotAKeyword(
+        string name, SExprBase given, string[] known, SourcePosition written, SourcePosition at) =>
+        new($"{name}: expected a keyword, got {given.ToSyntax()}", at)
+        {
+            Explain = _ =>
+            {
+                var keywords = known.Select(k => ":" + k).ToList();
+                return new Diagnostic("Missing keyword")
+                {
+                    Primary = new Label(written, "this needs a keyword before it"),
+                    Hint = keywords.Count == 1
+                        ? $"Name it, with {keywords[0]}."
+                        : $"Name it, with one of {Suggest.Join(keywords)}."
+                };
+            }
+        };
+
+    private static EvalException GivenTwice(string name, string keyword, List? call, SourcePosition at) =>
+        new($"{name}: keyword :{keyword} given twice", at)
+        {
+            Explain = _ => new Diagnostic("Written twice")
+            {
+                Primary = new Label(WrittenKeyword(call, keyword), $":{keyword} is already given"),
+                Hint = $"Write :{keyword} once."
+            }
+        };
+
     private static EvalException MissingValue(string name, string keyword, List? call, SourcePosition at) =>
         new($"{name}: :{keyword} has no value", at)
         {
             Explain = _ => new Diagnostic("Missing value")
             {
-                Primary = new Label(
-                    call?.Rest.LastOrDefault(item => item is KeywordValue k && k.Name == keyword)?.Position ?? default,
-                    "this option has no value"),
+                Primary = new Label(WrittenKeyword(call, keyword), "this option has no value"),
                 Hint = $"Write a value after :{keyword}."
             }
         };
@@ -240,20 +281,20 @@ public sealed partial class Evaluator
     private void BindKeys(
         ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at, List? call)
     {
-        var name = closure.Name ?? "the function";
+        var name = CalledName(closure, call);
         var first = closure.FirstKeyIndex;
         var known = closure.Parameters[first..];
         var given = new Dictionary<string, SExprBase>();
         for (var i = 0; i < pairs.Length; i += 2)
         {
             if (pairs[i] is not KeywordValue keyword)
-                throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at);
+                throw NotAKeyword(name, pairs[i], known.ToArray(), WrittenArgument(call, pairs.Length, i), at);
             if (!known.Contains(keyword.Name))
                 throw UnknownKeyword(closure, keyword.Name, known.ToArray(), call, at);
             if (i + 1 == pairs.Length)
                 throw MissingValue(name, keyword.Name, call, at);
             if (!given.TryAdd(keyword.Name, pairs[i + 1]))
-                throw new EvalException($"{name}: keyword {keyword.ToSyntax()} given twice", at);
+                throw GivenTwice(name, keyword.Name, call, at);
         }
 
         for (var i = first; i < closure.Parameters.Length; i++)

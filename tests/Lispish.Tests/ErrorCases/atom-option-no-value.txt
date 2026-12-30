@@ -1,0 +1,9 @@
+error: Option without a value
+  ┌─ atom-option-no-value.lsp:1:20
+  │
+1 │ (def total (atom 0 :validator))
+  │                    ^^^^^^^^^^ no value follows this
+
+atom: the option :validator has no value
+
+Put a value after :validator.

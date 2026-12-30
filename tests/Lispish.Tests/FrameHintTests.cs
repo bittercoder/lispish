@@ -31,7 +31,7 @@ public class FrameHintTests
     public void SaysWhatToDo(string source, string hint) => Assert.Contains(hint, FrameErrors.Of(Source + source).Shown);
 
     [Theory]
-    [InlineData("(f/join t t :on :units :how :left :how :inner)", "f/join: the option :how is given twice", ":how")]
+    [InlineData("(f/join t t :on :units :how :left :how :inner)", "f/join: keyword :how given twice", ":how")]
     [InlineData("(f/pivot-longer t [:units :units])", "f/pivot-longer: :units is named twice", ":units")]
     [InlineData("(f/pivot-wider t :names-from :q :values-from :q)", "f/pivot-wider: :names-from and :values-from are both :q", ":q")]
     [InlineData("(f/agg t (count) :n)", "f/agg: expected a name for a column, but was given (count)", "(count)")]

@@ -133,7 +133,7 @@ public class FrameCombineTests
     [InlineData("(f/join orders people :on :id)", "f/join: the right frame has no column :id; its columns are :who :city", ":id")]
     [InlineData("(f/join orders people :on {:id :who})", "f/join cannot match :id, an int column, with :who, a string column", ":id")]
     [InlineData("(f/join orders people :on :who :how :outer)", "f/join: :how is :inner, :left, :right, :full, :semi or :anti, but was given :outer", ":outer")]
-    [InlineData("(f/join orders people :on :who :kind :left)", "f/join: there is no option :kind; the options are :on :how :suffix", ":kind")]
+    [InlineData("(f/join orders people :on :who :kind :left)", "f/join: unknown keyword :kind; it takes :on, :how, :suffix", ":kind")]
     [InlineData("(f/join orders 5 :on :who)", "f/join: expected a frame, but was given 5", "5")]
     [InlineData("(f/join (f/columns :id [1] :qty [1] :qty-right [1]) orders :on :id)", "f/join: two columns would be named :qty-right", "orders")]
     public void MistakesInAJoin(string source, string message, string underlined) => Mistake(source, message, underlined);

@@ -43,16 +43,6 @@
         (concat (list entry) (%children-start (rest specs))))))
 
 ; What an option's value is wrong for, or nil. The limits are only compared with, so they need not be whole.
-(defn %supervisor-wrong [key value]
-  (cond (equals key :max-restarts)
-        (unless (and (number? value) (or (pos? value) (zero? value))) "a number, 0 or more")
-        :else (unless (and (number? value) (pos? value)) "a number of milliseconds, more than 0")))
-
-(defn %supervisor-option [options key default]
-  (cond (empty? options) default
-        (equals (first options) key) (second options)
-        :else (%supervisor-option (rest (rest options)) key default)))
-
 (defn %entry-index [running pid at]
   (if (equals (second (first running)) pid) at (%entry-index (rest running) pid (+ at 1))))
 
@@ -124,31 +114,20 @@
 ; process that started it ends. (call supervisor :which-children) gives (id pid) of those that are running.
 (defn-async supervisor
   "The function of a process that starts the children, linked to it, and starts one again when it ends. The strategy is :one-for-one, :one-for-all or :rest-for-one."
-  [strategy children & options]
+  [strategy children &key (max-restarts 3) (per 5000)]
   (unless (some (fn [s] (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
     (raise-error (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy))
                  :title "Unknown strategy" :blame strategy :label "supervisor has no such strategy"
                  :hint "Use :one-for-one, :one-for-all or :rest-for-one."
                  :exception (new System.ArgumentException (str "supervisor: unknown strategy " (pr-str strategy)))))
-  (let [check (fn [left i]
-                (unless (empty? left)
-                  (let [key (first left)]
-                    (unless (some (fn [k] (equals k key)) '(:max-restarts :per))
-                      (raise-error (str "supervisor: unknown option " (pr-str key))
-                                   :title "Unknown option" :blame options :item i :label "supervisor has no such option"
-                                   :fix (if (equals key :max-restart) ":max-restarts")
-                                   :hint (str (if (equals key :max-restart) "Did you mean :max-restarts? " "")
-                                              "The options are :max-restarts and :per.")))
-                    (when (empty? (rest left))
-                      (raise-error (str "supervisor: " (pr-str key) " has no value")
-                                   :title "Missing value" :blame options :item i :label "this option has no value"
-                                   :hint (str "Write a value after " (pr-str key) ".")))
-                    (when-let [wanted (%supervisor-wrong key (second left))]
-                      (raise-error (str "supervisor: " (pr-str key) " is " wanted ", not " (pr-str (second left)))
-                                   :title "Bad option" :blame options :item (+ i 1) :label "this is the wrong value"
-                                   :hint (str "Give " (pr-str key) " " wanted ".")))
-                    (check (rest (rest left)) (+ i 2)))))]
-    (check options 0))
+  (unless (and (number? max-restarts) (or (pos? max-restarts) (zero? max-restarts)))
+    (raise-error (str "supervisor: :max-restarts is a number, 0 or more, not " (pr-str max-restarts))
+                 :title "Bad option" :blame max-restarts :label "this is the wrong value"
+                 :hint "Give :max-restarts a number, 0 or more."))
+  (unless (and (number? per) (pos? per))
+    (raise-error (str "supervisor: :per is a number of milliseconds, more than 0, not " (pr-str per))
+                 :title "Bad option" :blame per :label "this is the wrong value"
+                 :hint "Give :per a number of milliseconds, more than 0."))
   (check-arg children (%seqable? children) "a list of child specs")
   (doseq [spec children]
     (unless (%child-spec? spec)
@@ -157,6 +136,4 @@
                    :hint "Make each child with child, permanent, transient or temporary.")))
   (trap-exit true)
   (let [running (%children-start children)]
-    (await (%supervisor-loop strategy running (list)
-                             (%supervisor-option options :max-restarts 3)
-                             (%supervisor-option options :per 5000)))))
+    (await (%supervisor-loop strategy running (list) max-restarts per))))
