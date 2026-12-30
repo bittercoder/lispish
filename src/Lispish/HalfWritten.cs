@@ -38,7 +38,7 @@ internal sealed class HalfWritten
         try
         {
             // Not stored: an editor asks of every version of a text, which would push real sources out.
-            return SourceReading.ReadAll(text[start..end], start: SourceReading.At(text, start)).Forms;
+            return SourceReading.ReadAll(text[start..end]);
         }
         catch (ParseException)
         {
