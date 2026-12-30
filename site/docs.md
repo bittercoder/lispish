@@ -109,7 +109,6 @@ What carries over from the language you know, and what differs.
 
 [C#](csharp-s-expressions.md)
 [Clojure](clojure.md)
-[Common Lisp](common-lisp.md)
 
 </div>
 

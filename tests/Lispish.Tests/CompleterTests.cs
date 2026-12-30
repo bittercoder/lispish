@@ -415,12 +415,6 @@ public class CompleterTests
     [InlineData("(async-l")]
     public void DoesNotSuggestARemovedName(string source) => Assert.Empty(Complete(source).Items);
 
-    [Theory]
-    [InlineData("(define-a", "define-async")]
-    [InlineData("(lam", "lambda")]
-    public void SuggestsTheOldNamesToCommonLisp(string source, string name) =>
-        Assert.Contains(name, Complete("(require lispish.common-lisp)\n" + source).Items);
-
     [Fact]
     public void SuggestsBuiltInTypes() => Assert.Contains("bigint", Complete("(defmethod area [(x big").Items);
 

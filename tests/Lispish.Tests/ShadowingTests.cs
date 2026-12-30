@@ -93,18 +93,11 @@ public class ShadowingTests
     public void AnAsyncFunctionReadsTheNameTheSameWay(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
-    [Theory]
-    [InlineData("(require lispish.common-lisp :refer (let cond)) (let ((x 1)) (cond ((= x 1) 'one) (t 'two)))", "one")]
-    [InlineData("(require lispish.common-lisp :refer (let)) (lisp/let [x 1] x)", "1")]
-    [InlineData("(require lispish.common-lisp :refer (dotimes cond)) (def n 0) (dotimes (i 3) (set! n (+ n i))) n", "3")]
-    public void CommonLispsFormsAreOrdinaryBindings(string source, string expected) =>
-        Assert.Equal(expected, Eval(source));
-
     [Fact]
     public void ARequireCannotRenameToAReservedName()
     {
         var error = Assert.Throws<EvalException>(() =>
-            Eval("(require lispish.common-lisp :refer (cond) :rename ((cond if)))"));
+            Eval("(require lispish.testing :refer (is) :rename ((is if)))"));
         Assert.Contains("is a reserved name", error.Detail);
     }
 

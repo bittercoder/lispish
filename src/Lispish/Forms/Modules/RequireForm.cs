@@ -209,7 +209,7 @@ internal sealed class RequireForm() : WaitingForm("require")
                 Explain = _ => new Diagnostic("Reserved alias")
                 {
                     Primary = new Label(default, "lisp/ is how the built-in names are written"),
-                    Hint = "Choose another alias, such as :as cl."
+                    Hint = "Choose another alias, such as :as lib."
                 }
             };
 

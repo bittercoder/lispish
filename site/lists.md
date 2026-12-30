@@ -22,7 +22,7 @@ numbers
 ;=> (a (b 1) "c")
 ```
 
-The second argument of `cons` has to be a sequence or `nil`. There are no dotted pairs as in Common Lisp.
+The second argument of `cons` has to be a sequence or `nil`. There are no dotted pairs.
 
 ```lisp
 (cons 1 nil)

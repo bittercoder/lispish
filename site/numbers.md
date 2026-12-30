@@ -16,7 +16,7 @@ Lispish numbers are .NET numbers, plus exact ratios. How you write one decides i
 `0x` is hexadecimal. `2r1010` is 1010 in base 2, and the base can be from 2 to 36. `##Inf`, `##-Inf` and `##NaN` are
 the special doubles.
 
-## Common Lisp spellings
+## Other spellings
 
 `#x1F`, `#o17` and `#b101` are integers in base 16, 8 and 2, as are `0o17` and `0b101`. An exponent written with `d`
 makes a double. One written with `s` or `f` makes a float.

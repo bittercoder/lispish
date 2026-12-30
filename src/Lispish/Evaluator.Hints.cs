@@ -162,17 +162,9 @@ public sealed partial class Evaluator
 
         if (FieldHint(name, env, at) is { } field) return field;
         if (RequireHint(name, at) is { } required) return required;
-        if (name == "string" && SourceStore.TextFrom(at) is var (source, offset)
-            && source.Text[..offset].TrimEnd().EndsWith("(concatenate", StringComparison.Ordinal))
-            return ("The type is given by its name, so quote it: (concatenate 'string ...).",
-                Fix.Replace(at, "'string", "Did you mean 'string?") is { } quoted ? [quoted] : []);
-
         if (DotNet.TryFindType(ExpandAliases(name, env), out _))
             return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
                 []);
-
-        if (name.StartsWith('~') && name.Length > 1)
-            return ("Common Lisp code unquotes with , and ,@ inside a ` template, not with ~.", []);
 
         if (name.StartsWith('%') && ReaderFunction.ArgumentNumber(name) is not null)
             return ($"{name} is an argument of #(...), and means nothing outside one.", []);
@@ -254,7 +246,7 @@ public sealed partial class Evaluator
         if (SourceStore.Find(at) is not { Text: var text } source) return first;
         try
         {
-            var forms = SourceReading.ReadAll(text, start: SourceReading.StartOf(source)).Forms;
+            var forms = SourceReading.ReadAll(text);
             if (forms is not [List { IsEmpty: false, First: Symbol { Name: "module" }, Position: var module }, ..])
                 return first;
             var end = Parser.EndOfExpression(source, Fix.OffsetOf(text, module)!.Value)!.Value;

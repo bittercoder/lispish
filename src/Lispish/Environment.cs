@@ -71,10 +71,8 @@ public sealed class Environment(Environment? parent = null)
         public ClassScope? Class;
         public (MacroValue Macro, List Call)? Expanding;
 
-        // What the outermost scope keeps for all those inside it: the names that have been given to types in any scope,
-        // for typep to know a type's name by, those of special forms that have been bound, and who to ask before a
-        // name is taken.
-        public ConcurrentDictionary<string, bool>? Named;
+        // What the outermost scope keeps for all those inside it: the names of special forms that have been bound, and
+        // who to ask before a name is taken.
         public BoundForms? Forms;
         public Func<string, Taking, object?, bool>? MayDefine;
     }
@@ -229,7 +227,6 @@ public sealed class Environment(Environment? parent = null)
     {
         if (Refuses(name, Taking.TypeAlias, type)) return;
         LazyInitializer.EnsureInitialized(ref Extras.Aliases)[name] = type;
-        NoteType(name);
     }
 
     /// <summary>The type's name that an alias stands for, in this scope or the nearest enclosing one.</summary>
@@ -287,7 +284,6 @@ public sealed class Environment(Environment? parent = null)
     {
         if (Refuses(type.Name, Taking.Type)) return;
         LazyInitializer.EnsureInitialized(ref Extras.Types)[type.Name] = type;
-        NoteType(type.Name);
     }
 
     /// <summary>
@@ -302,11 +298,6 @@ public sealed class Environment(Environment? parent = null)
     private bool Refuses(string name, Taking taking = Taking.Value, object? meaning = null) =>
         Parent is null && _rare?.MayDefine?.Invoke(name, taking, meaning) == false;
 
-    private void NoteType(string name)
-    {
-        LazyInitializer.EnsureInitialized(ref Root.Extras.Named)[name] = true;
-    }
-
     private Environment Root
     {
         get
@@ -316,9 +307,6 @@ public sealed class Environment(Environment? parent = null)
             return scope;
         }
     }
-
-    /// <summary>Whether a type has been given this name in any scope.</summary>
-    internal bool IsTypeNamed(string name) => Root._rare?.Named?.ContainsKey(name) == true;
 
     /// <summary>Finds a record type in this scope or the nearest enclosing one that has it.</summary>
     public bool TryLookupType(string name, out RecordType type)

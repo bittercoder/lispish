@@ -1,9 +1,9 @@
 error: Not exported
-  ┌─ module-refer-missing.lsp:1:38
+  ┌─ module-refer-missing.lsp:1:34
   │
-1 │ (require lispish.common-lisp :refer (defunn))
-  │                                      ^^^^^^
+1 │ (require lispish.testing :refer (deftset))
+  │                                  ^^^^^^^
 
-Did you mean defun?
+Did you mean deftest?
 
-    (require lispish.common-lisp :refer (defun))
+    (require lispish.testing :refer (deftest))

@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ define-built-noval.lsp:2:1
+  │
+2 │ (broken)
+  │ ^^^^^^^^ define needs a value too
+
+define is written:
+
+    (define name expr) or (define (name parameter...) [doc] body...)
+
+For example: (define total 0) or (define (add a b) (+ a b))

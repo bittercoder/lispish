@@ -12,9 +12,6 @@ public class ParserTests
 
     // ---- integers
 
-    // #\a is Common Lisp's way of writing a character, which its reader still takes.
-    private static SExprBase CommonLisp(string text) => Readers.CommonLisp.ReadOne(text);
-
     [Theory]
     [InlineData("42", 42L)]
     [InlineData("-7", -7L)]
@@ -191,52 +188,51 @@ public class ParserTests
     // ---- characters
 
     [Theory]
-    [InlineData(@"#\a", 'a')]
-    [InlineData(@"#\Z", 'Z')]
-    [InlineData(@"#\1", '1')]
-    [InlineData(@"#\(", '(')]
-    [InlineData(@"#\)", ')')]
-    [InlineData(@"#\;", ';')]
-    [InlineData(@"#\""", '"')]
-    [InlineData(@"#\\", '\\')]
-    [InlineData(@"#\#", '#')]
-    [InlineData(@"#\ ", ' ')]
-    [InlineData(@"#\space", ' ')]
-    [InlineData(@"#\newline", '\n')]
-    [InlineData(@"#\tab", '\t')]
-    [InlineData(@"#\return", '\r')]
-    [InlineData(@"#\nul", '\0')]
-    [InlineData(@"#\x", 'x')]
-    [InlineData(@"#\x41", 'A')]
-    [InlineData(@"#\x7f", '\u007f')]
-    [InlineData(@"#\xFFFF", '￿')]
-    [InlineData(@"#\é", 'é')]
-    [InlineData(@"#\λ", 'λ')]
+    [InlineData(@"\a", 'a')]
+    [InlineData(@"\Z", 'Z')]
+    [InlineData(@"\1", '1')]
+    [InlineData(@"\(", '(')]
+    [InlineData(@"\)", ')')]
+    [InlineData(@"\;", ';')]
+    [InlineData(@"\""", '"')]
+    [InlineData(@"\\", '\\')]
+    [InlineData(@"\#", '#')]
+    [InlineData(@"\space", ' ')]
+    [InlineData(@"\newline", '\n')]
+    [InlineData(@"\tab", '\t')]
+    [InlineData(@"\return", '\r')]
+    [InlineData(@"\nul", '\0')]
+    [InlineData(@"\x", 'x')]
+    [InlineData(@"\x41", 'A')]
+    [InlineData(@"\x7f", '\u007f')]
+    [InlineData(@"\xFFFF", '￿')]
+    [InlineData(@"\é", 'é')]
+    [InlineData(@"\λ", 'λ')]
     public void Parses_Characters(string text, char expected) =>
-        Assert.Equal(Ch(expected), CommonLisp(text));
+        Assert.Equal(Ch(expected), Parser.Parse(text));
 
     [Theory]
-    [InlineData(@"#\😀", 0x1F600)]       // surrogate pair in UTF-16
-    [InlineData(@"#\x1F600", 0x1F600)]
-    [InlineData(@"#\x10FFFF", 0x10FFFF)]
-    [InlineData(@"#\x000041", 0x41)]
-    [InlineData(@"#\𝄞", 0x1D11E)]       // musical G clef
+    [InlineData(@"\😀", 0x1F600)]       // surrogate pair in UTF-16
+    [InlineData(@"\x1F600", 0x1F600)]
+    [InlineData(@"\x10FFFF", 0x10FFFF)]
+    [InlineData(@"\x000041", 0x41)]
+    [InlineData(@"\𝄞", 0x1D11E)]       // musical G clef
     public void Parses_CharactersOutsideTheBmp(string text, int codePoint) =>
-        Assert.Equal(Ch(codePoint), CommonLisp(text));
+        Assert.Equal(Ch(codePoint), Parser.Parse(text));
 
     [Fact]
     public void Parses_Characters_InsideLists_EndingAtDelimiters() =>
         Assert.Equal(
             new List(Ch('a'), Ch(' '), Ch('('), Ch('b'), Ch(0x1F600)),
-            CommonLisp(@"(#\a #\space #\( #\b #\😀)"));
+            Parser.Parse(@"(\a \space \( \b \😀)"));
 
     [Fact]
     public void Parses_CharacterFollowedByListClose() =>
-        Assert.Equal(new List(Ch('a')), CommonLisp(@"(#\a)"));
+        Assert.Equal(new List(Ch('a')), Parser.Parse(@"(\a)"));
 
     [Fact]
     public void Parses_EmojiCharacterFollowedByListClose() =>
-        Assert.Equal(new List(Ch(0x1F600)), CommonLisp(@"(#\😀)"));
+        Assert.Equal(new List(Ch(0x1F600)), Parser.Parse(@"(\😀)"));
 
     [Theory]
     [InlineData("#t")]
@@ -405,22 +401,22 @@ public class ParserTests
         Assert.Throws<ParseException>(() => Parser.Parse(text));
 
     [Theory]
-    [InlineData(@"#\")]
-    [InlineData(@"#\foo")]
-    [InlineData(@"#\xZZ")]
-    [InlineData(@"#\x110000")]      // beyond Unicode
-    [InlineData(@"#\x1234567")]     // too many digits
-    [InlineData(@"#\xD800")]        // lone surrogate is not a code point
-    [InlineData(@"#\space2")]
-    [InlineData("#\\\ud83d")]       // lone high surrogate
-    [InlineData("#\\\ude00")]       // lone low surrogate
+    [InlineData(@"\")]
+    [InlineData(@"\foo")]
+    [InlineData(@"\xZZ")]
+    [InlineData(@"\x110000")]      // beyond Unicode
+    [InlineData(@"\x1234567")]     // too many digits
+    [InlineData(@"\xD800")]        // lone surrogate is not a code point
+    [InlineData(@"\space2")]
+    [InlineData("\\\ud83d")]       // lone high surrogate
+    [InlineData("\\\ude00")]       // lone low surrogate
     public void Parse_BadCharacters_Throw(string text) =>
-        Assert.Throws<ParseException>(() => CommonLisp(text));
+        Assert.Throws<ParseException>(() => Parser.Parse(text));
 
     [Fact]
     public void ParseException_ReportsLineAndColumn()
     {
-        var ex = Assert.Throws<ParseException>(() => CommonLisp("(a\n  (b\n"));
+        var ex = Assert.Throws<ParseException>(() => Parser.Parse("(a\n  (b\n"));
         Assert.Equal(2, ex.Line);
         Assert.Equal(3, ex.Column);
         Assert.Contains("line 2, column 3", ex.Message);
@@ -574,8 +570,11 @@ public class ParserTests
         Assert.Equal(Form("quote", NilValue.Instance), Parser.Parse("'nil"));
         Assert.Equal(Form("quote", new StringValue("s")), Parser.Parse("'\"s\""));
         Assert.Equal(Form("quote", new KeywordValue("k")), Parser.Parse("':k"));
-        Assert.Equal(Form("quote", new CharacterValue(new Rune('a'))), CommonLisp(@"'#\a"));
+        Assert.Equal(Form("quote", new CharacterValue(new Rune('a'))), Parser.Parse(@"'\a"));
     }
+
+    [Fact]
+    public void ASharpQuoteReadsAsTheFunctionItself() => Assert.Equal(Parser.Parse("(map inc x)"), Parser.Parse("(map #'inc x)"));
 
     [Fact]
     public void Parses_NestedQuotes() =>
@@ -617,7 +616,7 @@ public class ParserTests
     public void QuoteCharacterLiterals_AreNotQuotes() =>
         Assert.Equal(
             new List(new CharacterValue(new Rune('\'')), new CharacterValue(new Rune('`')), new CharacterValue(new Rune(','))),
-            CommonLisp(@"(#\' #\` #\,)"));
+            Parser.Parse(@"(\' \` \,)"));
 
     [Fact]
     public void QuoteInsideStrings_IsLiteral() =>

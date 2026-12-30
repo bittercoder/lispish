@@ -2,22 +2,9 @@ namespace Lispish;
 
 public static partial class Parser
 {
-    /// <summary>What the s-expression reader takes differently in one dialect from another.</summary>
-    internal enum Dialect
-    {
-        Lispish,
-
-        /// <summary>~ and @ are ordinary characters of names.</summary>
-        CommonLisp
-    }
-
-    internal sealed class SExpressionReader(Dialect dialect) : ILispReader
+    internal sealed class SExpressionReader : ILispReader
     {
         public ReaderCapabilities Capabilities => ReaderCapabilities.All;
-
-        public bool KeepsOldForms => dialect == Dialect.CommonLisp;
-
-        public Dialect Dialect => dialect;
 
         public SExprBase? Read(string text, ref TextPoint at, int file, int entry)
         {
@@ -74,37 +61,26 @@ public static partial class Parser
             }
         }
 
-        public bool IsBlank(char c) => char.IsWhiteSpace(c) || c == ',' && dialect == Dialect.Lispish;
+        public bool IsBlank(char c) => char.IsWhiteSpace(c) || c == ',';
 
-        public string Unquote => dialect == Dialect.Lispish ? "~" : ",";
-
-        public string UnquoteSplicing => Unquote + "@";
-
-        // #(f %) is a function, where Common Lisp's #(1 2) is a vector, and #C(1 2) is a complex number.
+        // #(f %) is a function, and #C(1 2) is a complex number.
         public (int Length, bool IsData) ListMarkerAt(string text, int offset) => text.AsSpan(offset) switch
         {
-            ['#', '(', ..] => (1, dialect == Dialect.CommonLisp),
+            ['#', '(', ..] => (1, false),
             ['#', 'C' or 'c', '(', ..] => (2, true),
             _ => default
         };
 
-        public int PrefixLength(string text, int offset) =>
-            Scanning.PrefixLength(text.AsSpan(offset), lispish: dialect == Dialect.Lispish);
+        public int PrefixLength(string text, int offset) => Scanning.PrefixLength(text.AsSpan(offset));
 
-        public string? Spelling(string text, int offset)
+        public string? Spelling(string text, int offset) => text.AsSpan(offset) switch
         {
-            var rest = text.AsSpan(offset);
-            return rest switch
-            {
-                [',', '@', ..] when dialect == Dialect.CommonLisp => ",@",
-                ['~', '@', ..] when dialect == Dialect.Lispish => "~@",
-                [',', ..] when dialect == Dialect.CommonLisp => ",",
-                ['~', ..] when dialect == Dialect.Lispish => "~",
-                ['[', ..] => "[",
-                ['#', '(', ..] when dialect == Dialect.Lispish => "#(",
-                _ => null
-            };
-        }
+            ['~', '@', ..] => "~@",
+            ['~', ..] => "~",
+            ['[', ..] => "[",
+            ['#', '(', ..] => "#(",
+            _ => null
+        };
 
         public Diagnostic Describe(ParseException error) => ParseDiagnostics.Describe(error);
     }

@@ -36,19 +36,6 @@ public class EditorSafetyTests
     [InlineData("(f  \"[~\"  \\[  a@b) ; [", "(f \"[~\" \\[ a@b) ; [\n")]
     public void WhatUsesNoneIsStillFormatted(string text, string formatted) =>
         Assert.Equal(formatted, Formatter.Format(text));
-
-    [Fact]
-    public void TheLineEditorAddsNoBracketsWhereTheReplsReaderHasNone()
-    {
-        var keys = new Queue<ConsoleKeyInfo>(
-            "println (a\r".Select(c => new ConsoleKeyInfo(c, c == '\r' ? ConsoleKey.Enter : default, false, false, false)));
-        var editor = new LineEditor(keys.Dequeue, new StringWriter(), () => 80, parinfer: true)
-        {
-            Capabilities = () => ReaderCapabilities.None
-        };
-
-        Assert.Equal("println (a", editor.ReadLine("> "));
-    }
 }
 
 /// <summary>Editors take names and their ranges from these, so that renaming changes a name and nothing beside it.</summary>
@@ -68,10 +55,6 @@ public class EditorStructureTests
     [InlineData("(f System.Byte[] Int32[,] [x[]])", "f System.Byte[] Int32[,] x[]")]
     public void TheNamesAreOnlyTheNames(string text, string names) =>
         Assert.Equal(names, string.Join(" ", Atoms(text, Syntax.Of(text).Top)));
-
-    [Fact]
-    public void AfterRequiringCommonLispAnAtSignIsPartOfAName() =>
-        Assert.Contains("@c", Atoms("(require lispish.common-lisp)\n@c", Syntax.Of("(require lispish.common-lisp)\n@c").Top));
 
     [Theory]
     [InlineData("(f [a] \\\" b)")]

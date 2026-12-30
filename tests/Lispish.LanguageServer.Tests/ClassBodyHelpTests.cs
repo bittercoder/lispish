@@ -115,13 +115,13 @@ public class ClassBodyHelpTests
     public void ARepeatedPartStaysActive() => Assert.Equal(0, (int?)Help("(do 1 2 3 |")!["activeParameter"]);
 
     [Fact]
-    public void AFormWithTwoWaysToWriteItShowsTheOneThatFits()
+    public void AFormWithSeveralWaysToWriteItShowsTheOneThatFits()
     {
-        var plain = Help("(require lispish.common-lisp)\n(define x |")!;
+        var plain = Help("(import System.Text|")!;
         Assert.Equal(0, (int?)plain["activeSignature"]);
-        var function = Help("(require lispish.common-lisp)\n(define (f a) |")!;
-        Assert.Equal(1, (int?)function["activeSignature"]);
-        Assert.Equal(2, function["signatures"]!.AsArray().Count);
+        var grouped = Help("(import (System.Text |")!;
+        Assert.Equal(3, (int?)grouped["activeSignature"]);
+        Assert.Equal(4, grouped["signatures"]!.AsArray().Count);
     }
 
     [Fact]

@@ -22,7 +22,7 @@ public sealed class BuiltInModuleTests : IDisposable
     }
 
     [Theory]
-    [InlineData("(require lispish.common-lisp :refer (evenp)) (say (evenp 2))", "True")]
+    [InlineData("(require lispish.stm :refer (queue queue?)) (say (queue? (queue)))", "True")]
     [InlineData("(require lispish.frames :as f) (say (f/frame? 1))", "False")]
     public void ABuiltInModuleIsRequiredByItsName(string source, string said) =>
         Assert.Equal((0, said, ""), Run(source));
@@ -39,7 +39,7 @@ public sealed class BuiltInModuleTests : IDisposable
     [InlineData("lispish.nope")]
     [InlineData("lispish.frames.nope")]
     public void AnUnknownBuiltInModuleListsTheOnesThereAre(string name) =>
-        Fails($"require: there is no built-in module {name}; the built-in modules are lispish.common-lisp, lispish.duck, lispish.frames",
+        Fails($"require: there is no built-in module {name}; the built-in modules are lispish.duck, lispish.frames",
             $"(require {name})");
 
     [Fact]
@@ -51,9 +51,9 @@ public sealed class BuiltInModuleTests : IDisposable
 
     [Theory]
     [InlineData("frames", "frames")]
-    [InlineData("common-lisp", "common-lisp")]
+    [InlineData("stm", "stm")]
     [InlineData("\"frames.lsp\"", "frames")]
-    [InlineData("\"common-lisp.lsp\"", "common-lisp")]
+    [InlineData("\"stm.lsp\"", "stm")]
     [InlineData("\"lispish.frames\"", "frames")]
     public void AnOldNameSuggestsTheNewOne(string written, string module) =>
         Fails($"for the built-in module, write (require lispish.{module})", $"(require {written})");
@@ -86,7 +86,7 @@ public sealed class BuiltInModuleTests : IDisposable
     [InlineData("(require lispish.frames :as f)\n(def df (f/columns :a [1]))\n\n(f/column df :zzz)", 4)]
     [InlineData("(require lispish.frames :as f)\n(f/columns\n  :a 5)", 3)]
     [InlineData("(require lispish.frames :as f)\n\n(f/shape 5)", 3)]
-    [InlineData("(require lispish.common-lisp :as cl)\n\n(cl/elt 5 0)", 3)]
+    [InlineData("(require lispish.stm :as stm)\n\n(stm/queue 0)", 3)]
     public void AnErrorInALibraryIsShownAtTheCall(string source, int line)
     {
         using var evaluator = new Evaluator();

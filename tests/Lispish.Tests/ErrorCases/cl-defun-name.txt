@@ -1,7 +1,0 @@
-error: Wrong part
-  ┌─ cl-defun-name.lsp:2:8
-  │
-2 │ (defun 5 (x) x)
-  │        ^ this is not a name
-
-Give the function's name first, as in (defun add (a b) (+ a b)).

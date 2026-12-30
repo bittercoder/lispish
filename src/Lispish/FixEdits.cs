@@ -59,7 +59,7 @@ internal static class FixEdits
         if (WrittenAt(at, written) is not var (source, start, form, reader, read)) return null;
         var wanted = corrected.ToSyntax();
         var changes = new System.Collections.Generic.List<(int At, int Length, string Text)>();
-        if (!Changes(reader, form, read, corrected, changes) || Read(Made(form, changes), reader)?.ToSyntax() != wanted)
+        if (!Changes(reader, form, read, corrected, changes) || Read(Made(form, changes))?.ToSyntax() != wanted)
         {
             // Writing it all again loses the layout, so it is only done to what is on one line.
             if (form.Contains('\n')) return null;
@@ -113,7 +113,7 @@ internal static class FixEdits
         var wanted = new List([
             new Symbol(head), signature.First, VectorValue.Of(signature.Rest.ToArray()), .. form.Rest.Rest
         ]);
-        return Read(Made(text, changes), reader)?.ToSyntax() != wanted.ToSyntax()
+        return Read(Made(text, changes))?.ToSyntax() != wanted.ToSyntax()
             ? null
             : Made(form.Position, source, start, changes, title, Confidence.Certain);
     }
@@ -128,7 +128,7 @@ internal static class FixEdits
 
         var text = source.Text[start..end];
         var reader = SourceReading.At(source, start);
-        return Read(text, reader) is { } read && read.ToSyntax() == expected.ToSyntax()
+        return Read(text) is { } read && read.ToSyntax() == expected.ToSyntax()
             ? (source, start, text, reader, read)
             : null;
     }
@@ -156,11 +156,11 @@ internal static class FixEdits
             Confidence.Suggestion);
     }
 
-    private static SExprBase? Read(string text, ILispReader reader)
+    private static SExprBase? Read(string text)
     {
         try
         {
-            return SourceReading.ReadAll(text, start: reader).Forms is [var only] ? only : null;
+            return SourceReading.ReadAll(text) is [var only] ? only : null;
         }
         catch (ParseException)
         {

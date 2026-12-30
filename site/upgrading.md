@@ -41,6 +41,11 @@ metadata and the version of `lispish.abstractions`. Projects then need that vers
 It lists under "Change these too" a version that it can't change, such as one written `$(...)` or one in a
 `Directory.Packages.props` file.
 
+## From 0.7
+
+Lispish {{next}} has no Common Lisp module. A project that used it has to be rewritten in Lispish's own forms. Unquote
+with `~` and `~@`, write characters as `\a` and vectors as `[...]`.
+
 ## From 0.6
 
 Lispish 0.7.0 reports mistakes in options that 0.6 ignored:
@@ -84,8 +89,6 @@ It can't find three changes, so look for them yourself:
 - A comma is whitespace, so `` `(f ,x) `` now holds the name `x`. No error is reported for the template.
 - `#(...)` is a [short function](lambdas.md#short-functions). One that was a vector may still read as a function.
 - Vectors print as `[1 2 3]` and characters as `\a`. Change code and tests that compare printed values.
-
-Files that require [`lispish.common-lisp`](common-lisp-module.md) keep the old ways.
 
 A [library](libraries.md) package that holds modules and was made for a Lispish before 0.6 doesn't load. Its author has
 to [upgrade it](making-libraries.md), rewrite what `lispish check` shows and pack it again.

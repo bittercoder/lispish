@@ -40,8 +40,8 @@ these pages run in your browser, so change the code and watch the result change.
 
 If you're new to Lisp, follow the [tutorial](learn.md). It gets Lispish running and teaches the basics by example.
 
-If you know C#, start with [S-expressions for C# developers](csharp-s-expressions.md). There are also pages for
-[Clojure](clojure.md) and [Common Lisp](common-lisp.md) developers.
+If you know C#, start with [S-expressions for C# developers](csharp-s-expressions.md). There is also a page for
+[Clojure](clojure.md) developers.
 
 The [documentation home](docs.md) lists everything by topic.
 

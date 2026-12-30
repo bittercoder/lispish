@@ -45,18 +45,9 @@ public sealed partial class Evaluator
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
     }
 
-    // A name that has had another take its place is still there for code that keeps the old forms, but nothing that
-    // lists or suggests names tells of it, unless a program has given it a meaning of its own.
+    // A name that has had another take its place is not listed or suggested, unless a program has given it a meaning
+    // of its own.
     internal bool IsRemovedName(string name) => OldForms.IsOldHead(name) && !TakenInSession(name);
-
-    /// <summary>
-    /// Says which names are not to be offered at an offset of the text: none, where the old forms are kept.
-    /// </summary>
-    internal Func<string, bool> RemovedAt(string text, int offset)
-    {
-        bool? keeps = null;
-        return name => IsRemovedName(name) && !(keeps ??= SourceReading.At(text, offset).KeepsOldForms);
-    }
 
     /// <summary>What a name at the top level is bound to, if it is bound.</summary>
     internal bool TryGlobalValue(string name, out SExprBase value) => (_replScope ?? _global).TryLookup(name, out value);

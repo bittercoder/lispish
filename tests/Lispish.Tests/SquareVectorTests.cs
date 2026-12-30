@@ -10,13 +10,6 @@ public class SquareVectorTests
         return evaluator.EvalAll(text).ToSyntax();
     }
 
-    [Theory]
-    [InlineData("[1 2 3]")]
-    [InlineData("[]")]
-    [InlineData("[a [b c] {:d [e]}]")]
-    public void SquareBracketsReadAsTheSameVectorAsHashParentheses(string text) =>
-        Assert.Equal(Readers.CommonLisp.ReadOne(text.Replace("[", "#(").Replace("]", ")")), Parser.Parse(text));
-
     [Fact]
     public void TheItemsAreEvaluated() => Assert.Equal("[1 3]", Eval("(def x 1) [x (+ x 2)]"));
 
