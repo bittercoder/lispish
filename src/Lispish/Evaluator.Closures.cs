@@ -241,7 +241,7 @@ public sealed partial class Evaluator
         ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at, List? call)
     {
         var name = closure.Name ?? "the function";
-        var first = closure.Parameters.Length - closure.KeyCount;
+        var first = closure.FirstKeyIndex;
         var known = closure.Parameters[first..];
         var given = new Dictionary<string, SExprBase>();
         for (var i = 0; i < pairs.Length; i += 2)

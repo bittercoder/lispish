@@ -95,7 +95,7 @@ internal sealed record Raised
     private bool IsRest => Scope!.Expanding is { } expanding
         ? expanding.Macro.Parameters is { Count: >= 2 } all && all.Last() is Symbol last && last.Name == Parameter
           && all.Skip(all.Count - 2).First() is Symbol { Name: "&" }
-        : Scope.Closure! is { IsVariadic: true } closure && Parameter == closure.Parameters[closure.Required + closure.OptionalCount];
+        : Scope.Closure! is { IsVariadic: true } closure && Parameter == closure.Parameters[closure.RestIndex];
 
     // Where the argument for the blamed parameter was written, or else where the call was.
     private (SourcePosition At, bool Mapped) Written()
@@ -115,14 +115,14 @@ internal sealed record Raised
         var index = closure.Parameters.IndexOf(Parameter!);
 
         // A named parameter was written after its keyword, wherever that was.
-        if (index >= closure.Parameters.Length - closure.KeyCount)
+        if (index >= closure.FirstKeyIndex)
         {
             var value = call?.Rest.SkipWhile(item => item is not KeywordValue k || k.Name != Parameter).Skip(1).FirstOrDefault();
             return value is { Position.IsKnown: true } && value.Position != calledAt ? (value.Position, true) : (calledAt, false);
         }
 
         // A rest parameter is one expression only if it took one argument.
-        var rest = closure.IsVariadic && index == closure.Required + closure.OptionalCount;
+        var rest = closure.IsVariadic && index == closure.RestIndex;
         var at = index + 1 + (rest ? Item ?? 0 : 0);
         var one = index < closure.Required + closure.OptionalCount
             || (rest && (Item is not null || call?.Count == index + 2));

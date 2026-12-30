@@ -189,7 +189,7 @@ public sealed partial class Completer(Evaluator evaluator)
         var syntax = Read(text);
         var offered = new Dictionary<string, string?>();
         // The options of the call being written come first, each with how it is written.
-        if (new SignatureHelper(evaluator).Enclosing(text, cursor) is [var call, ..])
+        if (new SignatureHelper(evaluator).At(text, cursor) is { } call)
             foreach (var (from, to) in call.Parameters)
                 if (call.Label[from..to] is ['[', ':', ..] option && option.IndexOf(' ') is var space and > 0)
                     offered.TryAdd(option[1..space], option);
