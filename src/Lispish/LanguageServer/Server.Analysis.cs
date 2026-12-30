@@ -618,7 +618,7 @@ internal sealed partial class Server
         var marker = parameters.IndexOf("&key");
         if (marker < 0) return;
         var positional = parameters.Take(marker).Count(p => !p.StartsWith('&'));
-        var known = parameters.Skip(marker + 1).Select(p => p.TrimStart('(', '[').Split([' ', '\n', ']', ')'])[0]).ToArray();
+        var known = parameters.Skip(marker + 1).Select(p => p.TrimStart('(', '[').Split((char[])[' ', ',', '\t', '\r', '\n', ']', ')'])[0]).ToArray();
         var arguments = call.Rest.ToArray();
         TextIndex? index = null; // made only where there is something to say
         var given = new HashSet<string>();
@@ -655,6 +655,11 @@ internal sealed partial class Server
         if (Parser.EndOfExpression(text, value) is not { } end) return [];
         var start = keyword.Start;
         while (start > 0 && char.IsWhiteSpace(text[start - 1])) start--;
+        // A line break that ends a comment has to stay.
+        var line = text.LastIndexOf('\n', Math.Max(start - 1, 0)) + 1;
+        if (text.AsSpan(line, start - line).Contains(';') && text.IndexOf('\n', start) is >= 0 and var end2
+            && end2 < keyword.Start)
+            start = end2 + 1;
         return [new DocumentFix($"Remove the second :{name}", Confidence.Suggestion, [(start, end, "")])];
     }
 

@@ -36,10 +36,15 @@ internal static partial class DotNet
     {
         foreach (var method in methods)
         {
+            // Only a method that would otherwise be called says why it is not.
             var inputs = ProfileOf(method).Inputs;
-            for (var i = 0; i < args.Count && i < inputs.Length; i++)
-                if (Refusal(args[i], ValueType(inputs[i])) is { } refusal)
-                    return refusal;
+            if (args.Count > inputs.Length || inputs.Skip(args.Count).Any(p => !p.HasDefaultValue)) continue;
+            (string, string)? first = null;
+            var i = 0;
+            for (; i < args.Count; i++)
+                if (Refusal(args[i], ValueType(inputs[i])) is { } refusal) first ??= refusal;
+                else if (!TryConvert(args[i], ValueType(inputs[i]), out _)) break;
+            if (i == args.Count && first is not null) return first;
         }
 
         return null;
@@ -66,6 +71,17 @@ internal static partial class DotNet
         return ($"a {kind} is not copied into a {NameOf(made)} unasked",
             $"Writes to a copy would be lost, so ask for one with (new {NameOf(made)} {written}).");
     }
+
+    private static EvalException Refused(string message, SExprBase value, Type target) => new(message, default)
+    {
+        Explain = Refusal(value, target) is var (label, hint)
+            ? _ => new Diagnostic("This value does not fit")
+            {
+                Primary = new Label(default, label),
+                Hint = hint
+            }
+            : null
+    };
 
     // The class to make where a parameter wants a collection that can be written to; null for any other.
     private static Type? MutableFor(Type target)
@@ -130,7 +146,8 @@ internal static partial class DotNet
     }
 
     // As in C#, an implicit operator of either type, after a standard conversion of the value if it needs one.
-    private static bool TryImplicit(object value, Type source, Type target, out Converted converted)
+    private static bool TryImplicit(
+        object value, Type source, Type target, out Converted converted, bool constant = true)
     {
         converted = default;
         if (target == typeof(object) || target.IsInterface) return false;
@@ -138,21 +155,28 @@ internal static partial class DotNet
         {
             if (method.Name != "op_Implicit" || !target.IsAssignableFrom(method.ReturnType)
                 || ProfileOf(method).Parameters is not [var parameter]
-                || !TryStandard(value, source, parameter.ParameterType, out var from))
+                || !TryStandard(value, source, parameter.ParameterType, constant, out var from))
                 continue;
-            converted = new(Guard("conversion", () => method.Invoke(null, [from])), ImplicitCost);
-            return true;
+            try
+            {
+                converted = new(method.Invoke(null, [from]), ImplicitCost);
+                return true;
+            }
+            // Overloads are still being chosen: one that cannot take the value does not stop the others.
+            catch (TargetInvocationException)
+            {
+            }
         }
 
         return false;
     }
 
-    private static bool TryStandard(object value, Type source, Type target, out object? result)
+    private static bool TryStandard(object value, Type source, Type target, bool constant, out object? result)
     {
         result = value;
         if (target.IsAssignableFrom(source)) return true;
         // A whole number that fits, as a constant of C# would.
-        if (value is long n && Integrals.FirstOrDefault(i => i.Type == target) is { Type: not null } integral)
+        if (constant && value is long n && Integrals.FirstOrDefault(i => i.Type == target) is { Type: not null } integral)
         {
             if (n < integral.Min || n > integral.Max) return false;
             result = System.Convert.ChangeType(n, target);

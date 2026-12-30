@@ -508,16 +508,7 @@ internal static partial class DotNet
 
         if (indices.Length > 0) throw new EvalException($"{name} cannot be set", default);
         if (!TryConvert(value, target, out var converted))
-            throw new EvalException($"{name} cannot be set to {value.ToSyntax()}", default)
-            {
-                Explain = Refusal(value, target) is var (label, hint)
-                    ? _ => new Diagnostic("This value does not fit")
-                    {
-                        Primary = new Label(default, label),
-                        Hint = hint
-                    }
-                    : null
-            };
+            throw Refused($"{name} cannot be set to {value.ToSyntax()}", value, target);
         Guard(name, () =>
         {
             set(converted.Value);

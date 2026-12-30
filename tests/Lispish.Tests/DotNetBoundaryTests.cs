@@ -77,5 +77,11 @@ public class DotNetBoundaryTests
     [Theory]
     [InlineData("(Lispish.Tests.CollectionFixture:Total (new System.Collections.Generic.List<System.Int32> '(1 2)))", "3")]
     [InlineData("(Lispish.Tests.CollectionFixture:Total (cast System.Collections.Generic.List<System.Int32> '(1 2)))", "3")]
+    [InlineData("(.Count (cast System.Collections.Generic.IList<System.Int32> '(1 2)))", "2")]
     public void Copies_when_asked(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(System.Collections.Generic.CollectionExtensions:GetValueOrDefault {\"a\" 1} \"a\")", "1")]
+    [InlineData("(System.Linq.Enumerable:Count {\"a\" 1})", "1")]
+    public void Infers_type_arguments_from_maps(string source, string expected) => Assert.Equal(expected, Eval(source));
 }

@@ -157,6 +157,6 @@ internal static partial class DotNet
         if (type == typeof(void)) return null;
         if (type == typeof(bool)) return Evaluator.IsTruthy(result);
         if (TryConvert(result, type, out var converted)) return converted.Value;
-        throw new EvalException($"A delegate returning {NameOf(type)} was given {result.ToSyntax()}", default);
+        throw Refused($"A delegate returning {NameOf(type)} was given {result.ToSyntax()}", result, type);
     }
 }

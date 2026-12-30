@@ -53,7 +53,11 @@ internal static partial class DotNet
             // A string is read as a span of its characters.
             var given = IsSpan(wanted) && natural is string ? typeof(char[]) : typed ?? natural!.GetType();
             // A list stands for a collection wherever a collection is wanted, not just T.
-            if (IsList(args[i]) && !wanted.IsGenericMethodParameter)
+            if (args[i] is MapValue map && DictionaryTypes(wanted) is not null)
+                given = typeof(Dictionary<,>).MakeGenericType(SharedItemType(map.Items.Keys), SharedItemType(map.Items.Values));
+            else if (args[i] is SetValue set && SetElement(wanted) is not null)
+                given = typeof(HashSet<>).MakeGenericType(SharedItemType(set.Items));
+            else if (IsList(args[i]) && !wanted.IsGenericMethodParameter)
             {
                 if (ArrayTypeOf(args[i]) is not { } array) continue;
                 given = array;
@@ -86,6 +90,9 @@ internal static partial class DotNet
 
         return found.Any(t => t is null) ? null : (Type[])found!;
     }
+
+    private static Type SharedItemType(IEnumerable<SExprBase> items) =>
+        ArrayTypeOf(new List(items.ToArray()))?.GetElementType() ?? typeof(object);
 
     private static void FillWithObject(Type type, Type?[] found)
     {

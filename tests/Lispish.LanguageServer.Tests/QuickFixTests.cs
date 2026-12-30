@@ -51,6 +51,7 @@ public class QuickFixTests
     [Theory]
     [InlineData("(defn f [&key width] width)\n(f :widht 2)", "(defn f [&key width] width)\n(f :width 2)")]
     [InlineData("(defn f [&key width] width)\n(f :width 1 :width (+ 1 1))", "(defn f [&key width] width)\n(f :width 1)")]
+    [InlineData("(defn f [&key width] width)\n(f :width 1 ; note\n :width 2)", "(defn f [&key width] width)\n(f :width 1 ; note\n)")]
     public void AWrongKeywordHasAQuickFix(string text, string corrected) =>
         Assert.Equal(corrected, Apply(text, Assert.Single(Open(text).Actions)!));
 

@@ -1,0 +1,7 @@
+error: This value does not fit
+  ┌─ dotnet-delegate-returns-vector.lsp:2:1
+  │
+2 │ (.Invoke make)
+  │ ^^^^^^^^^^^^^^ a list is not copied into a System.Collections.Generic.List<System.Int32> unasked
+
+Writes to a copy would be lost, so ask for one with (new System.Collections.Generic.List<System.Int32> items).
