@@ -13,6 +13,8 @@ depends on which of these features your editor supports.
 - **Parameter help** shows the function you're calling after a space or `(`, and marks the current parameter. It covers
   special forms and the forms inside `defclass`, `definterface` and `reify`. A function held in a parameter or `let`
   has none.
+- **Named parameters** are shown as options with their defaults, as in `(connect host [:port 80] [:secure secure])`.
+  The option you're writing is marked, and typing `:` offers their keywords.
 - **Calls that pass arguments on** show the other function's parameters. After `(spawn supervisor `, you see what
   `supervisor` takes. This works for `spawn`, `spawn-link`, `spawn-monitor` and `child`.
 - **Types** are suggested where you write one, such as a `property`, a return type, `new` or `cast`.

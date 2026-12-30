@@ -230,6 +230,9 @@ Did you mean :width?
     (f :width 2)
 ```
 
+Keywords of a function come from `&key`, which already reports these: "unknown keyword :widht; it takes :width" and
+":width has no value". Declare the options that way (see the `writing-forms` skill) instead of writing the checks.
+
 ### Data that doesn't match
 
 Two things disagree: columns of different lengths, a repeated key, a missing union case. Mark both, give both numbers
