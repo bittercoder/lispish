@@ -44,7 +44,7 @@ Pass a function where a LINQ method takes a delegate.
 ```
 
 `.Sum`, `.Average`, `.Min` and `.Max` have a .NET overload for each type the function could return. Lispish calls your
-function once for each item, then picks the overload that suits the results. New in {{next}}.
+function once for each item, then picks the overload that suits the results. New in 0.6.7.
 
 | The function returns | The method works in |
 |---|---|

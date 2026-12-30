@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.6.7 - 2026-12-29
+
+Transactions that can wait, a debugger that opens up values, and more examples to try.
+
+### Added
+
+- `commute!` changes a tref when the transaction commits, so that transactions that all add to one total, or `conj` onto
+  one set, don't make each other run again.
+- `or-else` can end with `(after milliseconds body...)`, to give up on a `retry` that has waited too long.
+- Transactions can wait. `(retry)` in a `dosync` runs it again once a tref it has read changes, `(or-else a b)` tries `b`
+  when `a` retries, and `(await (dosync-async ...))` waits without holding a thread.
+- The Playground's "Lisp in ten seconds" panel can be dismissed with its cross, and stays dismissed.
+- The top bar of the site links to the source code on GitHub.
+- The editor's doc card marks old forms such as `define` as obsolete, and names that are deprecated as deprecated, and says what to write instead. Deprecated names are suggested after other names.
+- The Try It! page has a **More examples…** button, with programs on pipelines, pattern matching, macros, data frames,
+  charts, .NET, LINQ, reflection, classes, actors, supervisors, channels, transactions and more.
+- The Playground has examples of waiting inside a transaction, and of transactions that don't get in each other's way.
+- `(dosync :isolation :snapshot ...)` checks only the trefs a transaction changes, so one that reads many of them isn't run
+  again when others change them.
+- `lispish.stm` is a built-in module with a queue and a semaphore that wait inside transactions, so that taking from one can
+  be a single change with others.
+- `(tref-conflicts t)` says how many times transactions have had to run again because `t` changed, to find the trefs they
+  contend for.
+
+### Changed
+
+- The browser's Apply fix button has an icon, more room around it, and a tooltip that says what pressing it does.
+- Completion lists the internal helpers whose names start with `%` after everything else.
+- The CSS classes of the browser editor's popups have new names. If you style them, `lispish-signature` is now
+  `lispish-signature-line`, the examples under it are now in the signature panel, `lispish-completions` is `lispish-suggestions`, `lispish-completion-docs` is
+  `lispish-doc-card`, and `lispish-preview-*` is `lispish-doc-card-*` or `lispish-kind-badge`.
+- The Playground's help dialog is wider and has more room between its parts, and the REPL example in it is coloured as the
+  REPL colours it.
+- The Playground's REPL is taller, and its output grows as it fills, up to what the window has room for.
+- The Playground's REPL has a faint dotted line and more room between one input's output and the next input.
+- In the browser's editor, how a call is written now shows just below the cursor while you type in it, with its
+  documentation beside it and the calls around it, joined as a staircase. Click one of those to read about it, and press Esc to close the panel.
+- The site's Playground page is now called Try It!. Its Playground/REPL switch is labelled, and `?mode=repl` or
+  `?mode=playground` in the address opens it in that mode.
+- In the Playground and the VS Code debugger you can open .NET queues, stacks, linked lists, sorted, immutable and frozen
+  sets, and immutable and frozen dictionaries. Sorted sets and dictionaries are listed in their own order.
+- The VS Code debugger opens records and lazy sequences, showing only what a sequence has already produced. .NET
+  dictionaries, lists, arrays and sets open into their entries and items instead of their properties.
+- The Playground's Variables and Watch panels show values as trees that you can open, with their keys, items and fields.
+  Hover a row to watch a part of a value, or to open it in a popup as a table or laid out over several lines.
+
+### Fixed
+
+- In the browser's editor, the documentation shown for a function or macro that your program defines now includes its doc
+  string and the line it is on.
+- Signature help now marks the right part when an optional one is left out, such as the body of a `defn` without a doc
+  string.
+- The Playground's debugger colours values as the editor colours code. A quoted form shows as `'x` rather than
+  `(quote x)`, and a `#(...)` function keeps its form.
+- In the browser's editor and the REPL, a name from a module that ships with Lispish, such as `f/bar` after
+  `(require lispish.frames :as f)`, is now completed and shows how it is written before the `require` has been run.
+- `(.Sum items f)`, and `.Average`, `.Min` and `.Max` with a function, no longer need the function cast to a delegate type.
+  They failed with "More than one method fits".
+
 ## 0.6.6 - 2026-12-29
 
 Transactions, and a Playground with a debugger in the browser.

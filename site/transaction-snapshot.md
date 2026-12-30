@@ -13,7 +13,7 @@ checks only the trefs it changes when it commits. Others can change what it only
 ```
 
 Use it for a report that reads many trefs while other code keeps changing them. A transaction like that only reads, so
-it doesn't have to start over each time someone else commits. New in {{next}}.
+it doesn't have to start over each time someone else commits. New in 0.6.7.
 
 ## Old values
 

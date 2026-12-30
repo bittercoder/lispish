@@ -20,7 +20,7 @@ Some changes come out the same in any order, such as adding to a total. With `co
 ```
 
 A sale of tea and a sale of coffee have nothing in common except `sold`. With `swap!`, two that overlap collide on it, and
-one of them runs its whole body again. With `commute!` they don't. New in {{next}}.
+one of them runs its whole body again. With `commute!` they don't. New in 0.6.7.
 
 ## How it works
 
@@ -79,7 +79,7 @@ of it.
 
 `(tref-conflicts ref)` returns how many times work had to be done again because another commit changed the tref. It
 counts a transaction that runs again, and a `commute!` function that's called again. A [`retry`](transaction-waiting.md)
-isn't counted. New in {{next}}.
+isn't counted. New in 0.6.7.
 
 ```lisp
 (def total (tref 0))
