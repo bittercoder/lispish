@@ -33,10 +33,6 @@ public class CommaTests
     [Fact]
     public void TildeUnquotes() => Assert.Equal("(a 2 3 4)", Eval("`(a, ~(+ 1 1), ~@[3 4])"));
 
-    [Fact]
-    public void CommonLispStillUnquotesWithACommaAndReadsHashParenthesesAsAVector() =>
-        Assert.Equal("[1 2 3 4]", Eval("(require lispish.common-lisp)\n(def v `#(1 ,(+ 1 1) ,@[3 4]))\nv"));
-
     [Theory]
     [InlineData("'~x", "~x")]
     [InlineData("'~@x", "~@x")]
@@ -48,24 +44,4 @@ public class CommaTests
         Assert.Equal(printed, Eval(source));
         Assert.Equal(Parser.Parse(source), Parser.Parse(Parser.Parse(source).ToSyntax()));
     }
-
-    [Theory]
-    [InlineData("(def v `(a ,(5)))", "(def v `(a ,5))")]
-    [InlineData("(def v `(a ,@(5)))", "(def v `(a ,@5))")]
-    public void AFixInCommonLispCodeUnquotesWithACommaThere(string source, string corrected)
-    {
-        const string require = "(require lispish.common-lisp)\n";
-        using var evaluator = new Evaluator();
-        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(require + source));
-
-        var fix = Assert.Single(error.Diagnostic.Fixes);
-        Assert.Equal(require + corrected, Fix.Apply(require + source, fix.Edits));
-    }
-
-    [Theory]
-    [InlineData("{:a ~x}", "{:a ,x}")]
-    [InlineData("#{~@y}", "#{,@y}")]
-    [InlineData("[{~k (~a)} #{~b}]", "[{,k (,a)} #{,b}]")]
-    public void CodeInMapsAndSetsIsWrittenWithCommasForCommonLisp(string code, string written) =>
-        Assert.Equal(written, FixEdits.Write(Parser.Parse(code), Readers.CommonLisp));
 }

@@ -100,10 +100,10 @@ public sealed class CoreScopeTests
 
     [Fact]
     public void A_library_module_is_not_changed_by_what_the_program_defines() =>
-        Assert.Equal("(1)", Run("""
-            (require lispish.common-lisp :refer (mapcar 1+))
+        Assert.Equal("()", Run("""
+            (require lispish.testing :refer (registered-tests))
             (defn map [f coll] "mine")
-            (mapcar 1+ '(0))
+            (registered-tests)
             """));
 
     [Fact]

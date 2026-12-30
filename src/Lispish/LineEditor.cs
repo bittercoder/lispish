@@ -24,16 +24,6 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     // The forms that what is typed is coloured by, with the macros of the session; null for the language's own.
     internal Func<FormRegistry>? Forms { get; init; }
 
-    // What the reader of the entry being typed supports. A later REPL entry's text does not say which reader it is.
-    internal Func<ReaderCapabilities>? Capabilities { get; init; }
-
-    // The reader that the line being typed starts in.
-    internal Func<ILispReader>? Reader { get; init; }
-
-    private bool Supports(ReaderCapabilities capability) => Capabilities?.Invoke().HasFlag(capability) ?? true;
-
-    private bool Infers => parinfer && Supports(ReaderCapabilities.Parinfer);
-
     private const int MenuRows = 8;
     private const int DocumentationRows = 5;
 
@@ -58,7 +48,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         _cursor = _cursorRow = 0;
         (_seen, _seenCursor) = ("", 0);
         Close();
-        if (Infers && before.Length > 0)
+        if (parinfer && before.Length > 0)
         {
             // A line that goes on from earlier ones starts where the form that is open there has its body.
             var indent = Parinfer.NextIndent(before, before.Length);
@@ -78,14 +68,14 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             var enter = key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n';
             // Where parinfer or an input that is not finished call for it, Enter starts a new line in the input instead of ending it.
             var multiline = incomplete is not null;
-            var soft = Infers && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n'); // Alt+Enter or Ctrl+J
-            var goOn = enter && !_chosen && multiline && (soft || incomplete!(Earlier(before) + _line) || Infers && !AtEnd());
+            var soft = parinfer && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n'); // Alt+Enter or Ctrl+J
+            var goOn = enter && !_chosen && multiline && (soft || incomplete!(Earlier(before) + _line) || parinfer && !AtEnd());
             if (enter && _chosen) Accept();
             else if (goOn)
             {
                 Close();
                 NewLine(before);
-                if (Infers) Infer(before);
+                if (parinfer) Infer(before);
                 _seen = _line.ToString();
                 _seenCursor = _cursor;
                 Draw(prompt, before);
@@ -119,8 +109,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             else if (key.KeyChar == '\u001d' || control && key.Key == ConsoleKey.Oem6)
             {
                 // Ctrl+] finishes the forms that are open at the cursor, which can be open since earlier lines.
-                if (Supports(ReaderCapabilities.BracketCompletion)
-                    && Brackets.Closers(before + _line, before.Length + _cursor) is { Length: > 0 } closers)
+                if (Brackets.Closers(before + _line, before.Length + _cursor) is { Length: > 0 } closers)
                 {
                     _line.Insert(_cursor, closers);
                     _cursor += closers.Length;
@@ -188,7 +177,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
                 Close();
             }
 
-            if (edited && Infers) Infer(before);
+            if (edited && parinfer) Infer(before);
             if (edited) Suggest(before);
             _seen = _line.ToString();
             _seenCursor = _cursor;
@@ -233,7 +222,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     private void NewLine(string before)
     {
         var earlier = Earlier(before);
-        var indent = Infers ? Parinfer.NextIndent(earlier + _line, earlier.Length + _cursor) : "";
+        var indent = parinfer ? Parinfer.NextIndent(earlier + _line, earlier.Length + _cursor) : "";
         _line.Insert(_cursor, "\n" + indent);
         _cursor += 1 + indent.Length;
     }
@@ -313,8 +302,8 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         var rows = text.Split('\n');
         var columns = Math.Max(width(), 1);
         var whole = earlier + text;
-        var styles = color && Supports(ReaderCapabilities.Highlighting)
-            ? Highlighter.Classify(whole, names: false, Forms?.Invoke() ?? Evaluator.CoreForms, Reader?.Invoke())
+        var styles = color
+            ? Highlighter.Classify(whole, names: false, Forms?.Invoke() ?? Evaluator.CoreForms)
             : null;
 
         if (_cursorRow > 0) output.Write($"\u001b[{_cursorRow}A");

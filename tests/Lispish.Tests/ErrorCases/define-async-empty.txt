@@ -1,7 +1,0 @@
-error: Missing body
-  ┌─ define-async-empty.lsp:2:16
-  │
-2 │ (define-async (fetch))
-  │                ^^^^^ this function has no body
-
-Write what it does after the parameters, as in (defn-async fetch [] (delay-async 100)).

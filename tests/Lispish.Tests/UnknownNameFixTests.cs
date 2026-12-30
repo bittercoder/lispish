@@ -46,18 +46,4 @@ public sealed class UnknownNameFixTests
     [InlineData("(f/pivot-longer s (list :a) :names-too :x)", "(f/pivot-longer s (list :a) :names-to :x)")]
     public async Task A_name_given_to_a_frame_function_is_put_right(string source, string corrected) =>
         Assert.Equal(Frames + corrected, await Fixed(Frames + source));
-
-    [Fact]
-    public async Task A_type_typep_does_not_know_is_put_right()
-    {
-        const string use = "(require lispish.common-lisp :refer (typep))\n";
-        Assert.Equal(use + "(typep 1 'integer)", await Fixed(use + "(typep 1 'integr)"));
-    }
-
-    [Fact]
-    public async Task A_sequence_type_without_its_quote_is_quoted()
-    {
-        const string use = "(require lispish.common-lisp :refer (concatenate))\n";
-        Assert.Equal(use + "(concatenate 'string \"a\" \"b\")", await Fixed(use + "(concatenate string \"a\" \"b\")"));
-    }
 }

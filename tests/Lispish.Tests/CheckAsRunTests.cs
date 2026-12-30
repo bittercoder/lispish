@@ -60,8 +60,6 @@ public sealed class CheckAsRunTests
         Assert.True(differences.Count == 0, string.Join("\n", differences));
     }
 
-    private const string CommonLisp = "(require lispish.common-lisp)\n";
-
     public static TheoryData<string> Definitions =>
     [
         "(defn g [] 1)",
@@ -79,25 +77,7 @@ public sealed class CheckAsRunTests
         "(defmacro g [[a b] c] c)",
         "(defrecord g [x y])",
         "(defgeneric g [a b])",
-        "",
-        // The forms that Common Lisp code keeps.
-        CommonLisp + "(define (g) 1)",
-        CommonLisp + "(define (g a) a)",
-        CommonLisp + "(define (g a b) a)",
-        CommonLisp + "(define g (lambda (a) a))",
-        CommonLisp + "(define (g a &optional b) a)",
-        CommonLisp + "(define (g a &optional (b 2)) a)",
-        CommonLisp + "(define (g a &key b) a)",
-        CommonLisp + "(define (g a & more) a)",
-        CommonLisp + "(define (g a\n           b) a)",
-        CommonLisp + "(define-async (g a) a)",
-        CommonLisp + "(defmacro g (a) a)",
-        CommonLisp + "(defmacro g (a & more) a)",
-        CommonLisp + "(defmacro g ((a b) c) c)",
-        CommonLisp + "(defrecord g (x y))",
-        CommonLisp + "(defgeneric g (a b))",
-        CommonLisp + "(define g (fn [a] a))",
-        CommonLisp + "(def g (lambda (a) a))"
+        ""
     ];
 
     // A count that running refuses is shown by check as running shows it, and one that it takes is not reported. The

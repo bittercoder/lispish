@@ -252,7 +252,7 @@ public static class DiagnosticRenderer
 
         page.Line(new(margin), new("│", "border"));
         var styles = Highlighter.Classify(
-            source!.Text, names: true, Evaluator.CoreForms, SourceReading.StartOf(source));
+            source!.Text, names: true, Evaluator.CoreForms);
         var starts = new int[lines.Length];
         for (int i = 0, at = 0; i < lines.Length; i++)
         {

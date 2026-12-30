@@ -62,10 +62,6 @@ public sealed partial class Evaluator
             };
         });
 
-        // (%type-named? symbol): whether the program or .NET has a type of this name, wherever it may be seen from.
-        DefineBuiltin("%type-named?", args =>
-            Boolean(args[0] is Symbol symbol && (_global.IsTypeNamed(symbol.Name) || DotNet.TryFindType(symbol.Name, out _))));
-
         // (%unknown-option who word known exception): for a function that reads its own options, which are only values
         // by then. The keyword is marked where the call that fails has it written, and put right there.
         DefineBuiltin("%unknown-option", args =>

@@ -1,7 +1,0 @@
-error: Wrong part
-  ┌─ cl-defparameter-name.lsp:2:15
-  │
-2 │ (defparameter 5 1)
-  │               ^ this is not a name
-
-Give the variable's name first, as in (defparameter total 0).

@@ -10,9 +10,8 @@ namespace Lispish;
 /// </summary>
 public sealed class FlowBreakpoint
 {
-    // The condition as read for each place that an item has arrived at, as files may have different readers, or why it
-    // could not be read there.
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (SExprBase? Form, ParseException? Error)> _conditions = new();
+    // The condition as read, or why it could not be.
+    private (SExprBase? Form, ParseException? Error)? _condition;
     private int _hits;
     private int _reported;
 
@@ -43,7 +42,7 @@ public sealed class FlowBreakpoint
             {
                 try
                 {
-                    Debugger.ReaderAt(Source, Line).ReadOne(Condition);
+                    Readers.Lispish.ReadOne(Condition);
                 }
                 catch (ParseException e)
                 {
@@ -96,13 +95,11 @@ public sealed class FlowBreakpoint
         return at == line && string.Equals(file, source, StringComparison.Ordinal);
     }
 
-    private (SExprBase? Form, ParseException? Error) ReadCondition(string loc)
+    private (SExprBase? Form, ParseException? Error) ReadCondition()
     {
-        var (file, line) = Debugger.SplitLoc(loc);
-        var reader = file is null ? Debugger.ReaderAt(Source, Line) : Debugger.ReaderAt(file, line);
         try
         {
-            return (reader.ReadOne(Condition!), null);
+            return (Readers.Lispish.ReadOne(Condition!), null);
         }
         catch (ParseException e)
         {
@@ -119,7 +116,7 @@ public sealed class FlowBreakpoint
         {
             try
             {
-                var (condition, unreadable) = _conditions.GetOrAdd(loc ?? "", ReadCondition);
+                var (condition, unreadable) = _condition ??= ReadCondition();
                 if (condition is null) return Report(ConditionFailed(unreadable!), out problem);
                 var scope = new Environment(evaluator.GlobalScope);
                 scope.Define("item", item);

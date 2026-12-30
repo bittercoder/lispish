@@ -472,9 +472,6 @@ public readonly record struct SourcePosition
     private const int MaxFiles = 1 << (FileBits + 31 - PageShift);
     private const int PageMask = (MaxFiles - 1) >> FileBits;
 
-    // The line's top bit, which neither a file's number nor an entry's reaches.
-    private const int KeepsOldFormsBit = int.MinValue;
-
     // Taken from the column, which is therefore recorded only up to half of what its bits would hold.
     private const int HeldInStringBit = 1 << (ColumnBits - 1);
     private const int MaxColumn = HeldInStringBit - 1;
@@ -544,22 +541,12 @@ public readonly record struct SourcePosition
     /// A position in a file that <see cref="Intern"/> numbered, or in an entry of the source store. A line too
     /// far down an entry to be recorded with its number is left without it.
     /// </summary>
-    internal static SourcePosition At(int line, int column, int file, int entry, bool keepsOldForms = false)
+    internal static SourcePosition At(int line, int column, int file, int entry)
     {
-        var at = entry > 0 && line < 1 << LineBits
+        return entry > 0 && line < 1 << LineBits
             ? new SourcePosition(entry << LineBits | line, column, EntryFile)
             : new SourcePosition(line, column, file);
-        return at.WithKeepsOldForms(keepsOldForms);
     }
-
-    /// <summary>Whether what is here may bind names in lists, and use define and lambda, as Common Lisp does.</summary>
-    internal bool KeepsOldForms => (RawLine & KeepsOldFormsBit) != 0;
-
-    /// <summary>This place, for code that was written where <paramref name="written"/> is.</summary>
-    internal SourcePosition ForCodeWrittenAt(SourcePosition written) => WithKeepsOldForms(written.KeepsOldForms);
-
-    private SourcePosition WithKeepsOldForms(bool keeps) =>
-        this with { RawLine = keeps ? PlaceLine | KeepsOldFormsBit : PlaceLine };
 
     /// <summary>
     /// Whether this is the place of a string that holds code, given to the code, which is therefore not written here
@@ -569,14 +556,13 @@ public readonly record struct SourcePosition
 
     internal SourcePosition HeldInString() => this with { ColumnAndFile = ColumnAndFile | HeldInStringBit };
 
-    private int PlaceLine => RawLine & ~KeepsOldFormsBit;
     private int PlaceColumnAndFile => ColumnAndFile & ~HeldInStringBit;
 
-    /// <summary>Whether two positions are the same place, whichever reader read what is there.</summary>
-    public bool Equals(SourcePosition other) => PlaceLine == other.PlaceLine && PlaceColumnAndFile == other.PlaceColumnAndFile;
+    /// <summary>Whether two positions are the same place, whether or not a string holds it.</summary>
+    public bool Equals(SourcePosition other) => RawLine == other.RawLine && PlaceColumnAndFile == other.PlaceColumnAndFile;
 
     /// <summary>A hash of the place.</summary>
-    public override int GetHashCode() => HashCode.Combine(PlaceLine, PlaceColumnAndFile);
+    public override int GetHashCode() => HashCode.Combine(RawLine, PlaceColumnAndFile);
 
     /// <summary>Makes a file's text known to positions once, for every node in it to use.</summary>
     /// <returns>Its number, or 0 when there is no room for another file, so that its positions have no file.</returns>
@@ -643,11 +629,10 @@ public readonly record struct SourcePosition
 
     /// <summary>Another place in the same source.</summary>
     internal SourcePosition Moved(int line, int column) =>
-        new SourcePosition(FileId == EntryFile ? line | Entry << LineBits : line, column, FileId)
-            .WithKeepsOldForms(KeepsOldForms);
+        new SourcePosition(FileId == EntryFile ? line | Entry << LineBits : line, column, FileId);
 
     /// <summary>The same place, in a file that <see cref="Intern"/> gave a number.</summary>
-    internal SourcePosition In(int file) => new SourcePosition(Line, Column, file).WithKeepsOldForms(KeepsOldForms);
+    internal SourcePosition In(int file) => new SourcePosition(Line, Column, file);
 
     /// <summary>Whether this is a place in the program written, as errors show it. Code that ships in the assembly is not.</summary>
     public bool IsKnown => Line > 0 && !InAssembly;

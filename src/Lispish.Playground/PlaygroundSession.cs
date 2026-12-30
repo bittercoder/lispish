@@ -45,12 +45,6 @@ public sealed partial class PlaygroundSession
     /// <summary>Whether the text stops inside a list, string or comment, so that more lines should be read.</summary>
     public static bool IsIncomplete(string source) => Repl.IsIncomplete(source);
 
-    /// <summary>
-    /// <see cref="IsIncomplete"/> for the session's next input, which is read as earlier input left it, such as after a
-    /// require of lispish.common-lisp.
-    /// </summary>
-    public bool IsUnfinished(string source) => _state.IsUnfinished(source);
-
     /// <summary>The closing brackets to type at the cursor to finish what is open there; see <see cref="Brackets.Closers"/>.</summary>
     public static string? Closers(string source, int cursor) => Brackets.Closers(source, cursor);
 
@@ -145,15 +139,7 @@ public sealed partial class PlaygroundSession
         private readonly Evaluator _evaluator;
         private readonly ReplPager _pager;
 
-        public IReadOnlyList<SExprBase> Parse(string source)
-        {
-            var reader = _evaluator.ReplReader;
-            var expressions = SourceStore.Parse(source, null, ref reader);
-            _evaluator.ReplReader = reader;
-            return expressions;
-        }
-
-        public bool IsUnfinished(string source) => Repl.IsIncomplete(source, _evaluator.ReplReader);
+        public IReadOnlyList<SExprBase> Parse(string source) => SourceStore.Parse(source);
 
         public State(PlaygroundSession session)
         {

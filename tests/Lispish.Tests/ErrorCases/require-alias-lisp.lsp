@@ -1,1 +1,1 @@
-(require lispish.common-lisp :as lisp)
+(require lispish.testing :as lisp)

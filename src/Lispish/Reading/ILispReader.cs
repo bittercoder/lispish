@@ -29,9 +29,6 @@ internal interface ILispReader
 {
     ReaderCapabilities Capabilities { get; }
 
-    /// <summary>Whether what this reads goes on using the forms that bind names in lists, and define and lambda.</summary>
-    bool KeepsOldForms => false;
-
     /// <summary>
     /// The form that starts at or after a point, which is moved past it, or null when there are no more. The file and
     /// entry are those of <see cref="SourcePosition"/>.
@@ -65,7 +62,7 @@ internal interface ILispReader
     /// How long the prefix of a form is that starts at an offset, where a token may start, as 1 for ' and 2 for ~@. It is
     /// 0 where none is written.
     /// </summary>
-    int PrefixLength(string text, int offset) => Scanning.PrefixLength(text.AsSpan(offset), lispish: false);
+    int PrefixLength(string text, int offset) => Scanning.PrefixLength(text.AsSpan(offset));
 
     /// <summary>
     /// The prefix or bracket that the form at an offset was written with, where that may be one of several ways to

@@ -19,10 +19,6 @@ public class CompareTests
         Assert.Contains("<span>Clojure</span><span>Lispish</span>", Body("clojure", "[1 2]\n---\n(f [1 2])"));
 
     [Fact]
-    public void CommonLisp_IsALanguageToo() =>
-        Assert.Contains("<span>Common Lisp</span><span>Lispish</span>", Body("commonlisp", "(progn 1)\n---\n(do 1)"));
-
-    [Fact]
     public void TheLispishOfARowThatSaysWhatItGives_IsChecked()
     {
         var page = Page.Parse("index.md",
@@ -55,7 +51,7 @@ public class CompareTests
         Assert.Empty(Page.Parse("index.md", "# T\n\n```compare csharp\nx\n---\n(x)\n```\n", _ => null).Examples);
 
     [Theory]
-    [InlineData("ruby", "x\n---\n(x)", "index.md:3", "csharp, clojure or commonlisp")]
+    [InlineData("ruby", "x\n---\n(x)", "index.md:3", "csharp or clojure")]
     [InlineData("csharp", "x\n(x)", "index.md:4", "---")]
     [InlineData("csharp", "x\n---\n(x)\n===\ny", "index.md:8", "---")]
     public void AMistake_IsRefusedWithTheLine(string language, string rows, string line, string said)

@@ -29,8 +29,8 @@ public class EmbeddedSourceTests
 
     [Fact]
     public void ALibraryIsNamedTheSameWay() =>
-        Assert.Equal("lispish-embedded:/lib/common-lisp.lsp",
-            EmbeddedSources.IdOf(Libraries.PathOf("lispish.common-lisp")!));
+        Assert.Equal("lispish-embedded:/lib/stm.lsp",
+            EmbeddedSources.IdOf(Libraries.PathOf("lispish.stm")!));
 
     [Fact]
     public void AnErrorInCoreIsStillShownAtTheCall()

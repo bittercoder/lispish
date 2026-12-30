@@ -1,8 +1,8 @@
 error: Reserved name
-  ┌─ reserved-name-rename.lsp:1:38
+  ┌─ reserved-name-rename.lsp:1:34
   │
-1 │ (require lispish.common-lisp :refer (cond) :rename ((cond if)))
-  │                                      ^^^^ if cannot be defined or bound
+1 │ (require lispish.testing :refer (is) :rename ((is if)))
+  │                                  ^^ if cannot be defined or bound
 
 if always means what the language says it does, unlike most built-in names.
 

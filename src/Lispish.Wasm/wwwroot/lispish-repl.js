@@ -161,7 +161,7 @@ export function mountRepl(container, { runtime = createRuntime(), busy = () => {
         update();
         let incomplete = null;
         try {
-            incomplete = await runtime.replIsIncomplete(source);
+            incomplete = await runtime.isIncomplete(source);
         } catch (error) {
             if (!(error instanceof Stopped)) show('error', `Error: ${error.message}`);
         }

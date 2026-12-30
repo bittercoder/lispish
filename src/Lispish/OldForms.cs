@@ -29,7 +29,7 @@ internal static class OldForms
     /// <summary>
     /// Whether what is written here has to use the new forms. Code with no place was built rather than written.
     /// </summary>
-    public static bool AreRefused(SourcePosition at) => at.HasLocation && !at.KeepsOldForms;
+    public static bool AreRefused(SourcePosition at) => at.HasLocation;
 
     /// <summary>Refuses a form that starts with one of the old names.</summary>
     /// <param name="context">Where the form is written, which says what the program has by the new names.</param>
@@ -83,7 +83,7 @@ internal static class OldForms
         var names = new HashSet<string>(StringComparer.Ordinal);
         try
         {
-            foreach (var form in SourceReading.ReadAll(source.Text, start: SourceReading.StartOf(source)).Forms) Add(form);
+            foreach (var form in SourceReading.ReadAll(source.Text)) Add(form);
         }
         catch (ParseException)
         {

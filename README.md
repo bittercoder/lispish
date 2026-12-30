@@ -63,9 +63,8 @@ Then work through [the tutorial](https://lispish.bittercoder.net/learn.html).
 [Installing a release](https://lispish.bittercoder.net/installing.html) covers the web tool and the container images.
 
 If you already know another language, there are introductions for
-[C#](https://lispish.bittercoder.net/csharp-s-expressions.html),
-[Clojure](https://lispish.bittercoder.net/clojure.html) and
-[Common Lisp](https://lispish.bittercoder.net/common-lisp.html) developers.
+[C#](https://lispish.bittercoder.net/csharp-s-expressions.html) and
+[Clojure](https://lispish.bittercoder.net/clojure.html) developers.
 
 ## Folder structure
 

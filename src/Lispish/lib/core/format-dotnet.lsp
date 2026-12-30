@@ -44,7 +44,7 @@
               (%interpolation-options (rest (rest options)) bindings (list (second options)))
               (vector? option) (do (%interpolation-pairs option)
                                  (%interpolation-options (rest options) `(~@bindings ~@option) culture))
-              ; (name value), which is refused unless code built it or keeps the old forms
+              ; (name value), which is refused unless code built it
               (and (list? option) (equals (.Count (drop 0 option)) 2) (symbol? (first option)))
               (%interpolation-options (rest options) `(~@bindings ~@(%binding-list option "$")) culture)
               :else (%syntax-error option "Bad binding" (str "$: expected [name value...] or :culture, got " (pr-str option))

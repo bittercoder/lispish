@@ -55,8 +55,7 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
     internal (string Code, bool Runs) Again(SourcePosition? failedAt)
     {
         if (failedAt is not { } failed) return (Code, true);
-        var reader = SourceReading.StartOf(Written);
-        if (Forms(Written.Text, reader) is not { } before || Forms(Code, reader) is not { } after || before.Count != after.Count)
+        if (Forms(Written.Text) is not { } before || Forms(Code) is not { } after || before.Count != after.Count)
             return (Code, false);
 
         var changed = Places.Select(place => FormAt(before, place)).Where(i => i >= 0).Distinct().Order().ToList();
@@ -73,11 +72,11 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
         return (string.Join("\n", again), true);
     }
 
-    private static IReadOnlyList<SExprBase>? Forms(string text, ILispReader reader)
+    private static IReadOnlyList<SExprBase>? Forms(string text)
     {
         try
         {
-            return SourceReading.ReadAll(text, start: reader).Forms;
+            return SourceReading.ReadAll(text);
         }
         catch (ParseException)
         {

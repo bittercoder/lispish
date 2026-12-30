@@ -2,17 +2,10 @@
   "scopeName": "source.lispish",
   "name": "Lispish",
   "patterns": [
-    { "include": "#common-lisp" },
     { "include": "#code" },
     { "include": "#prefix" }
   ],
   "repository": {
-    "common-lisp": {
-      "begin": "(?=^\\s*\\(require\\s+lispish\\.common-lisp(?![^\\s()\\[\\]{}\\\"';`,]))",
-      "end": "(?!)",
-      "patterns": [{ "include": "#common-lisp-unquote" }, { "include": "#code" }]
-    },
-    "common-lisp-unquote": { "name": "keyword.operator.quote.lispish", "match": ",@|," },
     "code": {
       "patterns": [
         { "include": "#comment" },

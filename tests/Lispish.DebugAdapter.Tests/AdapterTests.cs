@@ -172,21 +172,6 @@ public sealed partial class AdapterTests : IDisposable
     }
 
     [Fact]
-    public void WhatIsEvaluatedIsReadByThePausedFilesReader()
-    {
-        var path = Program("(require lispish.common-lisp)\n(def ~x 5)\n(println ~x)\n");
-        Start(path, null, (path, [3]));
-        _client.Event("stopped");
-
-        var frame = Top()["id"]!.GetValue<int>();
-        var evaluated = _client.Request("evaluate", new JsonObject { ["expression"] = "(+ ~x 1)", ["frameId"] = frame });
-        Assert.Equal("6", evaluated["body"]?["result"]?.GetValue<string>());
-
-        _client.Request("continue");
-        _client.Event("terminated");
-    }
-
-    [Fact]
     public void SteppingMovesTheStop()
     {
         var path = Program(Add);

@@ -11,7 +11,7 @@ internal static class Lambdas
         if (list.Count < 3 || parameters is null)
         {
             var notParameters = list.Count >= 2 && parameters is null;
-            // lambda is left to code that keeps the old forms, whose parameters are written in a list.
+            // lambda's parameters are written in a list.
             var written = form.StartsWith("fn", StringComparison.Ordinal) ? "vector" : "list";
             throw Evaluator.BadForm($"{form} expects ({form} [parameter...] body...)", list, env,
                 notParameters ? list[1] : null, notParameters ? $"this is not a {written} of parameters" : null);

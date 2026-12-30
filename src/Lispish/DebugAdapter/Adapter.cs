@@ -516,7 +516,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
     {
         var evaluator = _evaluator ?? throw new InvalidOperationException("There is no program");
         var frame = FrameOf(a);
-        var code = (frame?.Reader ?? Readers.Lispish).ReadOne(a["expression"]!.GetValue<string>());
+        var code = Readers.Lispish.ReadOne(a["expression"]!.GetValue<string>());
         var result = frame is not null
             ? frame.Evaluate(evaluator, code)
             : evaluator.Eval(code);

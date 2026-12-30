@@ -245,11 +245,10 @@ internal sealed class Recorder : IDisposable
     {
         try
         {
-            ILispReader reader = Readers.Lispish;
             var forms = new FormsInText(Evaluator.CoreForms, static () => []);
             return
             [
-                .. SourceStore.Parse(source, null, ref reader)
+                .. SourceStore.Parse(source)
                     .OfType<List>()
                     .SelectMany(list => list is { Count: > 1, First: Symbol { Name: "flow" or "pipeline" } }
                         ? [list[1]]

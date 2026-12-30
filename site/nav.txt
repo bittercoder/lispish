@@ -214,11 +214,6 @@ csharp-quoting.md {from: Quoting}
 clojure.md
 clojure-data.md
 clojure-dotnet.md
-[Lispish for Common Lisp developers]
-common-lisp.md
-common-lisp-module.md
-common-lisp-forms.md
-common-lisp-classes.md
 
 @releases.md
 @repl.md

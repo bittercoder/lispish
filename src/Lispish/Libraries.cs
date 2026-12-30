@@ -2,7 +2,7 @@ namespace Lispish;
 
 /// <summary>
 /// The modules that ship inside the assembly, as the core library does, but that a program asks for with require: lib/*.lsp.
-/// A program names one <c>lispish.</c> and then its file (lispish.common-lisp is lib/common-lisp.lsp), and names that start
+/// A program names one <c>lispish.</c> and then its file (lispish.frames is lib/frames.lsp), and names that start
 /// that way are reserved for them.
 /// They have no file, so each has a made-up path in a folder of its own, which is what an error in one is shown with.
 /// </summary>
@@ -15,7 +15,7 @@ internal static class Libraries
     /// <summary>Whether a module name is one that only a library may have.</summary>
     public static bool IsReserved(string module) => module.StartsWith(Prefix, StringComparison.Ordinal);
 
-    /// <summary>The path a library is known by, if one is called this, as a module name (lispish.common-lisp).</summary>
+    /// <summary>The path a library is known by, if one is called this, as a module name (lispish.frames).</summary>
     public static string? PathOf(string module) =>
         IsReserved(module) && module.IndexOfAny(['/', '\\']) < 0 && module[Prefix.Length..] + ".lsp" is var file && Exists(file)
             ? Path.Combine(Folder, file)

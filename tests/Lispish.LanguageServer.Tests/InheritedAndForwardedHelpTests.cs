@@ -51,11 +51,9 @@ public class InheritedAndForwardedHelpTests
 
     [Theory]
     [InlineData("(defn connect [host &key (port 80) secure] host)\n(connect \"a\" :secure |)", 2)]
-    [InlineData("(make-array 3 |)", 1)]
     public void NamedParametersAreShownAsOptions(string source, int active)
     {
-        var help = Request("textDocument/signatureHelp",
-            source.StartsWith("(make", StringComparison.Ordinal) ? "(require lispish.common-lisp)\n" + source : source);
+        var help = Request("textDocument/signatureHelp", source);
 
         Assert.DoesNotContain("&key", Label(help));
         Assert.Contains(" [:", Label(help));

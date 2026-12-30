@@ -1,1 +1,1 @@
-(require lispish.common-lisp :refer (defunn))
+(require lispish.testing :refer (deftset))

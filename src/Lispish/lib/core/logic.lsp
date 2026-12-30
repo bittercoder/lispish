@@ -3,7 +3,7 @@
   [x]
   (if x false true))
 
-; nil? is true only of nil, and not of the empty list. The Common Lisp null, which is true of both, is in the lispish.common-lisp module.
+; nil? is true only of nil, and not of the empty list.
 (defn nil?
   "True only of nil."
   [x]

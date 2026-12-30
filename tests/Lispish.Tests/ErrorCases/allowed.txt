@@ -10,7 +10,6 @@ exception-bad: clr-name: audit C: constructor signatures are listed with .NET ty
 exception-bad: label: audit D: nothing is written under the caret
 foreign-slurp: clr-name: the hint is code that calls .NET, which is how Lispish does this
 exit-top-level: clr-name: the hint is code that calls .NET, which is how Lispish ends a program
-format-cl-arg: label: audit D: nothing is written under the caret
 forward-ref: next-step: audit D/F: says what is wrong, not what to do now
 interface-missing: label: audit D: nothing is written under the caret
 interface-missing: next-step: audit D/F: says what is wrong, not what to do now

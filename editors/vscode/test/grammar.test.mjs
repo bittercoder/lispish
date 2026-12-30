@@ -65,10 +65,6 @@ test("a comma is whitespace, so is not an operator", () => {
   assert.deepEqual(of("{:a 1, :b true}", "constant.other.keyword"), [":a", ":b"]);
 });
 
-test("after requiring lispish.common-lisp, ~ and @ are part of names", () => {
-  assert.deepEqual(of("(require lispish.common-lisp)\n(f ~a @b ,@c)", "keyword.operator"), [",@"]);
-});
-
 test("a name ends at a bracket or brace", () => {
   assert.deepEqual(of("[true false]{:a nil}[12]", "constant.language"), ["true", "false", "nil"]);
   assert.deepEqual(of("{:a 12}", "constant.other.keyword"), [":a"]);

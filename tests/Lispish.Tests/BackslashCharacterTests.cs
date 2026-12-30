@@ -5,25 +5,6 @@ namespace Lispish.Tests;
 public class BackslashCharacterTests
 {
     [Theory]
-    [InlineData(@"\a")]
-    [InlineData(@"\(")]
-    [InlineData(@"\)")]
-    [InlineData(@"\[")]
-    [InlineData(@"\""")]
-    [InlineData(@"\\")]
-    [InlineData(@"\;")]
-    [InlineData(@"\😀")]
-    [InlineData(@"\space")]
-    [InlineData(@"\newline")]
-    [InlineData(@"\tab")]
-    [InlineData(@"\return")]
-    [InlineData(@"\nul")]
-    [InlineData(@"\u03BB")]
-    [InlineData(@"\x41")]
-    public void ABackslashReadsTheCharacterThatHashBackslashDoes(string text) =>
-        Assert.Equal(Readers.CommonLisp.ReadOne("#" + text), Parser.Parse(text));
-
-    [Theory]
     [InlineData("a", @"\a")]
     [InlineData("(", @"\(")]
     [InlineData("[", @"\[")]
@@ -56,7 +37,7 @@ public class BackslashCharacterTests
     }
 
     [Fact]
-    public void ACharacterEndsAtADelimiter() => Assert.Equal(Readers.CommonLisp.ReadOne("#(#\\a #\\space)"), Parser.Parse(@"[\a \space]"));
+    public void ACharacterEndsAtADelimiter() => Assert.Equal(VectorValue.Of([new CharacterValue(new System.Text.Rune('a')), new CharacterValue(new System.Text.Rune(' '))]), Parser.Parse(@"[\a \space]"));
 
     [Theory]
     [InlineData(@"a\b")]
@@ -70,9 +51,4 @@ public class BackslashCharacterTests
     [InlineData(@"\ a", "Incomplete character literal")]
     public void ABadCharacterIsReportedAsItWasWritten(string text, string message) =>
         Assert.Equal(message, Assert.Throws<ParseException>(() => Parser.Parse(text)).Detail);
-
-    [Fact]
-    public void ABadCommonLispCharacterIsReportedAsItWasWritten() => Assert.Equal(
-        @"Unknown character name '#\spce'",
-        Assert.Throws<ParseException>(() => Readers.CommonLisp.ReadOne(@"#\spce")).Detail);
 }

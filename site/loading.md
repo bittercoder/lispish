@@ -45,7 +45,7 @@ A module's name must be unique in a program. A second file that declares the sam
 ### Built-in modules
 
 The modules that ship with Lispish have names that start `lispish.`. They include
-[`lispish.common-lisp`](common-lisp-module.md), [`lispish.frames`](data-frames.md),
+[`lispish.frames`](data-frames.md),
 [`lispish.duck`](frames-duckdb.md) and [`lispish.stm`](transaction-queues.md).
 
 ```lisp
