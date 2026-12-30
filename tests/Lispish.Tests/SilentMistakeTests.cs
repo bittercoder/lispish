@@ -76,9 +76,9 @@ public sealed class SilentMistakeTests
     }
 
     [Theory]
-    [InlineData(":max-restart 1", "supervisor: unknown option :max-restart", "Did you mean :max-restarts? The options are :max-restarts and :per.", 46)]
-    [InlineData(":bogus 1", "supervisor: unknown option :bogus", "The options are :max-restarts and :per.", 46)]
-    [InlineData(":max-restarts", "supervisor: :max-restarts has no value", null, 46)]
+    [InlineData(":max-restart 1", "supervisor has no :max-restart keyword", "Did you mean :max-restarts?", 46)]
+    [InlineData(":bogus 1", "supervisor has no :bogus keyword", "Its keywords are :max-restarts and :per.", 46)]
+    [InlineData(":max-restarts", "this option has no value", "Write a value after :max-restarts.", 46)]
     [InlineData(":max-restarts \"3\"", "supervisor: :max-restarts is a number, 0 or more, not \"3\"", null, 60)]
     [InlineData(":per -1", "supervisor: :per is a number of milliseconds, more than 0, not -1", null, 51)]
     public void A_supervisor_option_that_is_wrong_crashes_it_at_that_option(string options, string title, string? hint, int column)

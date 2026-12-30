@@ -1,10 +1,7 @@
-error: Option given twice
+error: Written twice
   ┌─ frames-join-option-twice.lsp:3:35
   │
 3 │ (f/join t t :on :units :how :left :how :inner)
-  │                        ---- it was given here
-  │                                   ^^^^ this is here again
+  │                                   ^^^^ :how is already given
 
-f/join: the option :how is given twice
-
-Keep one :how.
+Write :how once.

@@ -24,6 +24,8 @@ Where the function hands the options on as a list, such as to a .NET built-in, k
 errors still point at the item at fault. A default written there only tells the reader, so it must match the one that
 applies.
 
+A function with options needs a call with and without them in `Evaluator.Usages.cs`, which `UsageTests` holds it to.
+
 `&key` itself reports an unknown keyword, with the nearest name, and a keyword with no value. Don't write those checks
 again. Check the values with `check-arg`, which points at the value written after the keyword.
 

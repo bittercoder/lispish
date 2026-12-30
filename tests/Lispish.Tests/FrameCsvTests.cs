@@ -143,8 +143,8 @@ public class FrameCsvTests
     [InlineData("a\n1", ":types {:a :money}", "f/parse-csv: a type is one of :int :double :decimal :string :bool :date, but was given :money")]
     [InlineData("a\n1", ":separator \"ab\"", "f/parse-csv: :separator is one character")]
     [InlineData("a\n1", ":separator \"\\\"\"", "f/parse-csv: :separator is one character")]
-    [InlineData("a\n1", ":delimiter \",\"", "f/parse-csv: there is no option :delimiter; the options are :separator :types :infer")]
-    [InlineData("a\n1", ":infer", "f/parse-csv: the option :infer has no value")]
+    [InlineData("a\n1", ":delimiter \",\"", "f/parse-csv: unknown keyword :delimiter; it takes :separator, :types, :infer")]
+    [InlineData("a\n1", ":infer", "f/parse-csv: :infer has no value")]
     public void WhatIsWrongIsSaidWithItsLine(string csv, string options, string expected) =>
         Assert.Contains(expected, Fails(Parse(csv, options)));
 

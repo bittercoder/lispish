@@ -6,4 +6,4 @@ error: Wrong number of arguments
 
 The function f/histogram takes at least 2 arguments:
 
-    (f/histogram frame column & options)
+    (f/histogram frame column &key bins title width height theme)

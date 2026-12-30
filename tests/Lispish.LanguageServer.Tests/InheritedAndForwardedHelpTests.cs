@@ -43,7 +43,7 @@ public class InheritedAndForwardedHelpTests
             Request("textDocument/completion", ByLength + "(Com|")!["items"]!.AsArray().Select(i => (string)i!["label"]!));
 
     [Theory]
-    [InlineData("(spawn supervisor :one-for-one |", "(spawn supervisor strategy children & options)")]
+    [InlineData("(spawn supervisor :one-for-one |", "(spawn supervisor strategy children [:max-restarts 3] [:per 5000])")]
     [InlineData("(defn worker [a b] a)\n(spawn worker |", "(spawn worker a b)")]
     [InlineData("(defserver counter (init [start] start))\n(spawn counter |", "(spawn counter start)")]
     public void ACallThatPassesArgumentsOnShowsTheParameters(string source, string label) =>

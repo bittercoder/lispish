@@ -1,9 +1,7 @@
-error: Option without a value
+error: Missing value
   ┌─ frames-parse-csv-option-no-value.lsp:2:18
   │
 2 │ (f/parse-csv "a" :separator)
-  │                  ^^^^^^^^^^ no value follows this
+  │                  ^^^^^^^^^^ this option has no value
 
-f/parse-csv: the option :separator has no value
-
-Put a value after :separator.
+Write a value after :separator.

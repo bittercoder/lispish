@@ -166,7 +166,11 @@ public sealed class SignatureHelper(Evaluator evaluator)
             at++;
         }
 
-        return at;
+        // Once the last option is written, one that is not is what could come next.
+        if (at < parameters.Count || parameters.Count == 0 || !parameters[^1].StartsWith("[:", StringComparison.Ordinal)) return at;
+        var given = items.Select(item => text[item.Start..item.End]).ToHashSet();
+        var unused = parameters.FindIndex(p => p.StartsWith("[:", StringComparison.Ordinal) && !given.Contains(p[1..p.IndexOfAny([' ', ']'])]));
+        return unused >= 0 ? unused : parameters.Count - 1;
 
         bool IsDocAfterParameters(int i) =>
             items[i].Kind == NodeKind.String && i + 1 < items.Count && i > 0 && items[i - 1].IsSequence

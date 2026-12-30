@@ -285,12 +285,10 @@
 
 (defn flow/graph
   "An empty graph of the name. Options, as keyword and value pairs, are :doc, a sentence on what the flow is for, :defaults, :policies, :inputs and :outputs."
-  [name & options]
-  (let [given (%flow-pairs options)
-        graph (hash-map :name name :order [] :nodes {}
-                        :defaults (or (get given :defaults) {}) :policies (or (get given :policies) [])
-                        :inputs (or (get given :inputs) {}) :outputs (or (get given :outputs) {}))
-        doc (get given :doc)]
+  [name &key doc (defaults {}) (policies []) (inputs {}) (outputs {})]
+  (let [graph (hash-map :name name :order [] :nodes {}
+                        :defaults (or defaults {}) :policies (or policies [])
+                        :inputs (or inputs {}) :outputs (or outputs {}))]
     (when (and doc (not (string? doc)))
       (raise-error (str "a docstring is a string, but the :doc of flow " name " is " (pr-str doc))))
     (if doc (assoc graph :doc doc) graph)))

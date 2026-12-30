@@ -90,8 +90,8 @@ public class FrameDisplayTests
     [Theory]
     [InlineData("(show-frame 1)", "show-frame: expected a frame, but was given 1")]
     [InlineData("(show-frame people :limit -1)", "show-frame: :limit is a number of rows, or nil for all, but was given -1")]
-    [InlineData("(show-frame people :rows 1)", "show-frame: there is no option :rows; the options are :limit")]
-    [InlineData("(show-frame people :limit)", "show-frame: the option :limit has no value")]
+    [InlineData("(show-frame people :rows 1)", "show-frame: unknown keyword :rows; it takes :limit")]
+    [InlineData("(show-frame people :limit)", "show-frame: :limit has no value")]
     public void ShowFrameSaysWhatIsWrong(string source, string expected) =>
         Assert.Contains(expected, Assert.Throws<EvalException>(() => Show(source)).Message);
 

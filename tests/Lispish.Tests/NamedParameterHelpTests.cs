@@ -29,6 +29,7 @@ public class NamedParameterHelpTests
     [InlineData("(connect \"a\" :secure true|", 2)]
     [InlineData("(connect \"a\" :sec|", 2)]
     [InlineData("(connect \"a\" :po|", 1)]
+    [InlineData("(connect \"a\" :secure true |", 1)]
     public void TheOptionBeingWrittenIsTheCurrentPart(string source, int active)
     {
         var line = Signature(Connect + source);

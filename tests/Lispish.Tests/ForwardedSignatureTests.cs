@@ -15,10 +15,10 @@ public class ForwardedSignatureTests
     }
 
     [Theory]
-    [InlineData("(spawn supervisor :one-for-one |", "(spawn supervisor strategy children & options)", 2)]
-    [InlineData("(spawn-link supervisor |", "(spawn-link supervisor strategy children & options)", 1)]
-    [InlineData("(spawn supervisor :one-for-one (list) :per 5 |", "(spawn supervisor strategy children & options)", 3)]
-    [InlineData("(child :c supervisor |", "(child id supervisor strategy children & options)", 2)]
+    [InlineData("(spawn supervisor :one-for-one |", "(spawn supervisor strategy children [:max-restarts 3] [:per 5000])", 2)]
+    [InlineData("(spawn-link supervisor |", "(spawn-link supervisor strategy children [:max-restarts 3] [:per 5000])", 1)]
+    [InlineData("(spawn supervisor :one-for-one (list) :per 5 |", "(spawn supervisor strategy children [:max-restarts 3] [:per 5000])", 3)]
+    [InlineData("(child :c supervisor |", "(child id supervisor strategy children [:max-restarts 3] [:per 5000])", 2)]
     [InlineData("(defn worker [a b] a)\n(spawn-monitor worker 1 |", "(spawn-monitor worker a b)", 2)]
     [InlineData(Server + "(spawn counter |", "(spawn counter start)", 1)]
     public void TheParametersOfTheFunctionThatIsPassedOnToAreShown(string source, string label, int active)

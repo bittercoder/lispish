@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-watch-every.lsp:6:23
+  │
+6 │ (watch running :every 0)
+  │                       ^ this is an Integer
+
+The watch function expects this argument to be:
+
+    a number of milliseconds above zero
+
+But this argument has this value:
+
+    0
+
+Give the time between snapshots, such as :every 500.

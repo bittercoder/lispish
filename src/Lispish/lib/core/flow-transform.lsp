@@ -121,15 +121,12 @@
 
 (defn flow/remove-node
   "The graph without the node. A node that is still read is an error, unless :splice true is given: then its consumers read what it read, which is allowed for a node with one input and one unnamed output."
-  [graph id & options]
+  [graph id &key splice]
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let [node (%ft-node graph id)
-        given (%flow-pairs options)
         readers (%ft-consumers graph id)]
-    (doseq [k (keys given)]
-      (unless (equals k :splice) (%unknown-option "flow/remove-node" k (list :splice) nil)))
     (cond (empty? readers) (flow/check (%ft-drop graph id))
-          (get given :splice) (flow/check (%ft-drop (%ft-splice graph id node) id))
+          splice (flow/check (%ft-drop (%ft-splice graph id node) id))
           :else (%flow-fail (get graph :name) :has-consumers id (get node :loc)
                             (let [many (> (%flow-count readers) 1)
                                   who (%ft-phrase readers)]
@@ -396,14 +393,11 @@
 
 (defn flow/add-policy
   "The graph with a rule for several nodes added last: match is :all, a kind, a stage op or a set of ids, and the options are :retry, :backoff and :then, as for one node."
-  [graph match & options]
+  [graph match &key retry backoff then]
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
-  (let [given (%flow-pairs options)]
+  (let [given (reduce (fn [m option] (if (nil? (second option)) m (assoc m (first option) (second option))))
+                      {} (list (list :retry retry) (list :backoff backoff) (list :then then)))]
     (%ft-check-selector graph match)
-    (doseq [k (keys given)]
-      (unless (some (fn [x] (equals x k)) %ft-policy-keys)
-        (%flow-fail (get graph :name) :bad-option nil nil
-                    (str "a policy has no option " k "; its options are :retry, :backoff and :then") (hash-map :option k))))
     (flow/check (assoc graph :policies
                        (%flow-vec (append (or (get graph :policies) '()) (list (assoc given :match match))))))))
 

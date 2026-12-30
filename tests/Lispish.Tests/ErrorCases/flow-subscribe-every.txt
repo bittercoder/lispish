@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-subscribe-every.lsp:6:41
+  │
+6 │ (flow/subscribe running identity :every "soon")
+  │                                         ^^^^^^ this is a String
+
+The flow/subscribe function expects this argument to be:
+
+    a number of milliseconds above zero
+
+But this argument has this value:
+
+    "soon"
+
+Give the time between snapshots, such as :every 500.

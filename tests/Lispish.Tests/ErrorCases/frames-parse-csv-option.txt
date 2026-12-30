@@ -1,9 +1,7 @@
-error: Unknown option
+error: Unknown keyword
   ┌─ frames-parse-csv-option.lsp:2:18
   │
 2 │ (f/parse-csv "a" :sep ",")
-  │                  ^^^^ f/parse-csv has no :sep option
+  │                  ^^^^ f/parse-csv has no :sep keyword
 
-f/parse-csv: there is no option :sep; the options are :separator :types :infer :max-record :short-rows :long-rows
-
-Its options are :separator, :types, :infer, :max-record, :short-rows and :long-rows.
+Its keywords are :separator, :types, :infer, :max-record, :short-rows and :long-rows.

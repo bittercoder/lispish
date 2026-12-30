@@ -711,6 +711,72 @@ public sealed partial class Evaluator
             (deref (tref 1))                  ;=> 1
             (deref (tref 1 :validator pos?))  ;=> 1
             """,
+        ["flow/->mermaid"] = """
+            (def g (flow/graph "shop"))
+            (flow/->mermaid g)
+            (flow/->mermaid g :key false)  ; no key under a snapshot
+            """,
+        ["flow/->dot"] = """
+            (def g (flow/graph "shop"))
+            (flow/->dot g)
+            (flow/->dot g :key false)  ; no key under a snapshot
+            """,
+        ["flow/->svg"] = """
+            (def g (flow/graph "shop"))
+            (flow/->svg g)
+            (flow/->svg g :theme :dark :key false)
+            """,
+        ["flow/graph"] = """
+            (flow/graph "shop")
+            (flow/graph "shop" :doc "Takes orders")
+            """,
+        ["flow/add-policy"] = """
+            (def g (flow/graph "shop"))
+            (flow/add-policy g :all :retry 3)
+            (flow/add-policy g :all :retry 3 :backoff 100)
+            """,
+        ["flow/remove-node"] = """
+            (flow chain (xs (flow/source (list 1 2))) (a (flow/map inc) :in xs) (zs (flow/sink identity) :in a) (log (flow/sink identity) :in a))
+            (flow/remove-node chain 'log)
+            (flow/remove-node chain 'a :splice true)
+            """,
+        ["flow/start"] = """
+            (flow chain (xs (flow/source (list 1 2))) (a (flow/map inc) :in xs) (zs (flow/sink identity) :in a))
+            (flow/start chain)
+            (flow/start chain :name "nightly")
+            """,
+        ["flow/run"] = """
+            (flow chain (xs (flow/source (list 1 2))) (a (flow/map inc) :in xs) (zs (flow/sink identity) :in a))
+            (flow/run chain)
+            (flow/run chain :name "nightly")
+            """,
+        ["flow/subscribe"] = """
+            (flow chain (xs (flow/source (list 1 2))) (a (flow/map inc) :in xs) (zs (flow/sink identity) :in a))
+            (def running (flow/start chain))
+            (flow/subscribe running identity)
+            (flow/subscribe running identity :every 100)
+            """,
+        ["watch"] = """
+            (flow chain (xs (flow/source (list 1 2))) (a (flow/map inc) :in xs) (zs (flow/sink identity) :in a))
+            (def running (flow/start chain))
+            (watch running)
+            (watch running :every 100)
+            """,
+        ["forward"] = """
+            (def pid (spawn worker))
+            (forward ch pid)
+            (forward ch pid :tell true :on-close true)
+            """,
+        ["supervisor"] = """
+            (spawn supervisor :one-for-one (list))
+            (spawn supervisor :one-for-one (list) :max-restarts 5 :per 1000)
+            """,
+        ["show-frame"] = """
+            (require lispish.frames :as f)
+            (def stock (f/columns :n [1 2 3]))
+            (show-frame stock)
+            (show-frame stock :limit 2)
+            """,
         ["from-async-seq"] = """
             (from-async-seq sequence)     ; no buffer
             (from-async-seq sequence 10)  ; reads up to 10 ahead

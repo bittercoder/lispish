@@ -324,9 +324,6 @@
                 "")
      :bar (%sv-edge-bar pal view e mx my))))
 
-(defn %sv-options [opts]
-  (if (empty? opts) {} (apply hash-map opts)))
-
 ; ---- the key to the colours of a snapshot, in a row under the picture
 
 (def %sv-key-height 30)
@@ -354,9 +351,9 @@
 
 (defn flow/->svg
   "The SVG picture of a flow graph, or of a snapshot of one, as text: a standalone document with a viewBox, laid out left to right in layers, a node in the shape of its kind, an edge as a curve with an arrowhead and its port and buffer, and for a snapshot each node in the colours of its state and each bounded edge with a bar of how full it is. The same data gives the same text. A snapshot has a key under it that says what the colours are. Options: :theme, :light (the default) or :dark, and :key false to leave the key out."
-  [x & opts]
+  [x &key (theme :light) (key true)]
   (let [view (%fr-view x)
-        pal (%sv-palette (get (%sv-options opts) :theme))
+        pal (%sv-palette theme)
         ids (%fr-mermaid-ids view)
         layout (%sv-layout view)
         placed (get layout :placed)
@@ -368,7 +365,7 @@
         edges (map (fn [i] (%sv-edge pal view layout dip i (nth i (get view :edges)))) (range 0 (%flow-count (get view :edges))))
         cluster-bottom (apply max bottom (map (fn [c] (nth 3 (second c))) clusters))
         cluster-right (apply max (get layout :right) (map (fn [c] (nth 2 (second c))) clusters))
-        key? (and (get view :snapshot?) (%fr-key? opts))
+        key? (and (get view :snapshot?) (%fr-key? key))
         drawn (max cluster-bottom (if back? (+ dip 14) 0))
         width (max (+ cluster-right %sv-margin) (if key? (+ (%sv-key-total) (* 2 %sv-margin)) 0))
         height (+ drawn (if key? (+ 14 %sv-key-height) 0) %sv-margin)]

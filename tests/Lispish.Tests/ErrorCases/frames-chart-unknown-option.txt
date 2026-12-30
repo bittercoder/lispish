@@ -1,10 +1,8 @@
-error: Unknown option
+error: Unknown keyword
   ┌─ frames-chart-unknown-option.lsp:3:30
   │
 3 │ (f/bar t :x :fruit :y :units :titel "Sales")
-  │                              ^^^^^^ f/bar has no :titel option
-
-f/bar: there is no option :titel; the options are :x :y :series :title :width :height :theme
+  │                              ^^^^^^ f/bar has no :titel keyword
 
 Did you mean :title?
 

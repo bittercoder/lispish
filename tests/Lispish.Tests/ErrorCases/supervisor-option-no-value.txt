@@ -5,10 +5,4 @@ error: Missing value
 2 │ (def sup (spawn supervisor :one-for-one (list (child :a w)) :max-restarts))
   │                                                             ^^^^^^^^^^^^^ this option has no value
 
-supervisor: :max-restarts has no value
-
-This argument has this value:
-
-    :max-restarts
-
 Write a value after :max-restarts.

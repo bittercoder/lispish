@@ -20,7 +20,8 @@ public sealed partial class Evaluator
             signature: "frame options", doc: "A frame with rows turned into columns.");
     }
 
-    // The options that follow a function's other arguments, each with the place of its value among the arguments.
+    // The options that follow a function's other arguments, each with the place of its value among the arguments. The
+    // function's &key list has already refused a word it does not name, one with no value and one given twice.
     private static Dictionary<string, (SExprBase Value, int Argument)> Options(
         string function, SExprBase written, int first, params string[] known)
     {
@@ -44,16 +45,7 @@ public sealed partial class Evaluator
                     });
             }
 
-            if (i + 1 == items.Count)
-                throw About($"{function}: the option :{keyword.Name} has no value", Spot.Arg(first + i),
-                    "Option without a value", "no value follows this", $"Put a value after :{keyword.Name}.");
-            if (!options.TryAdd(keyword.Name, (items[i + 1], first + i + 1)))
-                throw EvalException.About($"{function}: the option :{keyword.Name} is given twice",
-                    new CallFault(Spot.Arg(first + i), "Option given twice", "this is here again")
-                    {
-                        Also = [(Spot.Arg(options[keyword.Name].Item2 - 1), "it was given here")],
-                        Hint = $"Keep one :{keyword.Name}."
-                    });
+            options[keyword.Name] = (items[i + 1], first + i + 1);
         }
 
         return options;

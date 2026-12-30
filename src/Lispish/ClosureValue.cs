@@ -48,7 +48,12 @@ public sealed record ClosureValue(
         for (var i = 0; i < Parameters.Length; i++)
         {
             if (i == Required && OptionalCount > 0) yield return "&optional";
-            if (i == RestIndex && IsVariadic) yield return "&";
+            // A & that only holds the named ones is of no interest to a caller.
+            if (i == RestIndex && IsVariadic)
+            {
+                if (KeyCount > 0) continue;
+                yield return "&";
+            }
             if (i == FirstKeyIndex && KeyCount > 0) yield return "&key";
             var fallback = Defaults.IsDefaultOrEmpty ? null : Defaults[i];
             yield return fallback is null ? Parameters[i] : $"({Parameters[i]} {fallback.ToSyntax()})";
