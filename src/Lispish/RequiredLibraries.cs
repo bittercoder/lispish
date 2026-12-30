@@ -28,16 +28,9 @@ internal static class RequiredLibraries
         foreach (var node in Syntax.Of(text).Top)
         {
             if (!text.AsSpan(node.Start, node.End - node.Start).Contains("require", StringComparison.Ordinal)) continue;
-            try
-            {
-                foreach (var form in SourceReading.ReadAll(text[node.Start..node.End]))
-                    if (form is List list)
-                        Workspace.CollectRequires(list, requires);
-            }
-            catch (ParseException)
-            {
-                // It is still being written.
-            }
+            foreach (var form in HalfWritten.Forms(text, node.Start, node.End) ?? [])
+                if (form is List list)
+                    Workspace.CollectRequires(list, requires);
         }
 
         var found = new Dictionary<string, Export>(StringComparer.Ordinal);

@@ -34,14 +34,7 @@ internal static class MacroShapes
                 {
                     var written = t.AsSpan(node.Start, Math.Min(node.End, t.Length) - node.Start);
                     if (!written.StartsWith("(defmacro", StringComparison.Ordinal)) continue;
-                    try
-                    {
-                        // Not stored: an editor asks of every version of a text, which would push real sources out.
-                        forms.AddRange(SourceReading.ReadAll(written.ToString()));
-                    }
-                    catch (ParseException)
-                    {
-                    }
+                    forms.AddRange(HalfWritten.Forms(t, node.Start, Math.Min(node.End, t.Length)) ?? []);
                 }
 
             return Declared(forms);

@@ -82,7 +82,7 @@ internal static class Formatting
         if (blank != offset) return []; // the cursor is not at the start of a line's text
         if (syntax.Comments.Any(c => c.Start < offset && offset < c.End) || StringContains(syntax.Top, offset)) return [];
 
-        var form = syntax.Top.FirstOrDefault(n => n.IsContainer && n.Start < offset && (offset < n.End || !n.Closed));
+        var form = syntax.Top.FirstOrDefault(n => n.IsContainer && n.Start < offset && (offset < n.End || !n.Closed && offset <= n.End));
         var indent = "";
         if (form is not null)
         {

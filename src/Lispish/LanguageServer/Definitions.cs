@@ -8,6 +8,9 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
     /// <summary>For a name that import gives to a type, the type as it is written; otherwise null.</summary>
     public string? Aliased { get; init; }
 
+    /// <summary>Whether the form does not parse, so that only its names and parameters can be relied on.</summary>
+    public bool Broken { get; init; }
+
     /// <summary>
     /// The form's first line, as the name's signature. For a defn whose parameters are below that line, its head, name and
     /// parameters.
@@ -38,21 +41,14 @@ internal static class Definitions
 {
     internal const int Class = 5, Method = 6, Interface = 11, Function = 12, Variable = 13, Struct = 23;
 
-    /// <summary>The definitions in the order written; none if the text does not parse.</summary>
-    public static IReadOnlyList<Definition> Find(string text, FormRegistry? forms = null) => TryFind(text, forms) ?? [];
-
-    /// <summary>The definitions in the order written, or null if the text does not parse.</summary>
-    public static IReadOnlyList<Definition>? TryFind(string text, FormRegistry? known = null)
+    /// <summary>
+    /// The definitions in the order written. A form that does not parse gives what can be read from it, and does not stop
+    /// the others from being read.
+    /// </summary>
+    public static IReadOnlyList<Definition> Find(string text, FormRegistry? known = null)
     {
-        IReadOnlyList<SExprBase> forms;
-        try
-        {
-            forms = Parser.ParseAll(text);
-        }
-        catch (ParseException)
-        {
-            return null;
-        }
+        var half = HalfWritten.Of(text);
+        var forms = half.Parsed;
 
         var index = new TextIndex(text);
         var found = new List<Definition>();
@@ -83,7 +79,14 @@ internal static class Definitions
             }
         }
 
-        return found;
+        if (half.IsWhole) return found;
+
+        var shapes = FormsInText.Of(text, known ?? Evaluator.CoreForms);
+        foreach (var form in half.Broken)
+            foreach (var (name, kind) in Defining.In(text, form, shapes))
+                found.Add(new Definition(text[name.Start..name.End], text[form.Children[0].Start..form.Children[0].End],
+                    SymbolKindOf(kind), name.Start, name.End, form.Start, form.End) { Broken = true });
+        return [.. found.OrderBy(d => d.Start)];
     }
 
     // A union is a name, and each case a record of its own, so that their accessors and tests are known.
