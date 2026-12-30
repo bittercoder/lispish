@@ -738,7 +738,7 @@ internal sealed partial class Server
 
         if (parameters is null && builtIns && !use.IsLocal && _crossFile.OriginOf(file, use.Name) is null
             && Evaluator.Describe(use.Name) is (_, { Length: > 2 } signature))
-            parameters = Join(signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
+            parameters = SignatureHelper.Join(signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
         return parameters is null ? null : new Callee([parameters], null, use.Name);
     }
 

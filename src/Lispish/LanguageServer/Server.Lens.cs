@@ -22,7 +22,7 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var result = new JsonArray();
         // References cannot be counted in a file that does not parse.
-        var counted = HalfWritten.Of(text).Broken.Count == 0 ? Definitions.Find(text, FormsFor(uri)) : [];
+        var counted = HalfWritten.Of(text).IsWhole ? Definitions.Find(text, FormsFor(uri)) : [];
         foreach (var d in counted.Where(d => d.SymbolKind != 6))
             result.Add(new JsonObject
             {

@@ -46,20 +46,22 @@ internal sealed class Syntax
         return syntax.Top is [.., { Closed: false }] ? Read(text, recover: true) : syntax;
     }
 
-    // The heads that a top-level form starts with, and that are seldom written at the start of a line inside another form.
+    // What a top-level form starts with, beside the heads of DefinitionHeads, and that is seldom written at the start of a
+    // line inside another form.
     private static readonly HashSet<string> TopLevelHeads = new(StringComparer.Ordinal)
     {
-        "def", "define", "define-async", "defn", "defn-async", "defmacro", "defpattern", "defgeneric", "defmethod",
-        "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defexception", "defonce", "defserver",
-        "defstage", "defendpoints", "require", "module", "deprecate", "import"
+        "defmacro", "defpattern", "defgeneric", "defmethod", "defrecord", "defunion", "defclass", "definterface",
+        "defprotocol", "defexception", "defonce", "defserver", "defstage", "defendpoints", "require", "module",
+        "deprecate", "import"
     };
 
     private static bool StartsDefinition(string text, int at)
     {
-        if (text[at] != '(') return false;
+        if (at >= text.Length || text[at] != '(') return false;
         var end = at + 1;
         while (end < text.Length && !Highlighter.EndsName(text, end)) end++;
-        return TopLevelHeads.Contains(text[(at + 1)..end]);
+        var head = text[(at + 1)..end];
+        return DefinitionHeads.IsDefinition(head) || TopLevelHeads.Contains(head);
     }
 
     private static Syntax Read(string text, bool recover)
@@ -159,7 +161,7 @@ internal sealed class Syntax
     private static int? NextDefinition(string text, int from)
     {
         for (var at = text.IndexOf("\n(", from, StringComparison.Ordinal); at >= 0; at = text.IndexOf("\n(", at + 1, StringComparison.Ordinal))
-            if (at + 1 < text.Length && StartsDefinition(text, at + 1))
+            if (StartsDefinition(text, at + 1))
                 return at + 1;
         return null;
     }

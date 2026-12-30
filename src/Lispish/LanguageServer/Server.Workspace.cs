@@ -27,7 +27,7 @@ internal sealed partial class Server
         if (EditingResolverOf(uri, file.Text)?.Resolve(offset) is { } resolution)
             return resolution.IsLocal ? null : _crossFile.OriginOf(file, resolution.Name, offset);
         // In a form that does not parse, the name is what is written there, unless the form binds it.
-        if (!HalfWritten.Of(file.Text).Broken.Any(n => n.Start <= offset && offset <= n.End)
+        if (!HalfWritten.Of(file.Text).IsBrokenAt(offset)
             || new TextIndex(file.Text).TokenAt(offset) is not var (start, end))
             return null;
         var name = file.Text[start..end];

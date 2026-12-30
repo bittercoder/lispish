@@ -48,7 +48,7 @@ internal static class Definitions
     public static IReadOnlyList<Definition> Find(string text, FormRegistry? known = null)
     {
         var half = HalfWritten.Of(text);
-        var forms = Parser.ParseAll(half.Readable);
+        var forms = half.Parsed;
 
         var index = new TextIndex(text);
         var found = new List<Definition>();
@@ -79,7 +79,7 @@ internal static class Definitions
             }
         }
 
-        if (half.Broken.Count == 0) return found;
+        if (half.IsWhole) return found;
 
         var shapes = FormsInText.Of(text, known ?? Evaluator.CoreForms);
         foreach (var form in half.Broken)

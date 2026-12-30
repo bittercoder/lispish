@@ -78,6 +78,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         var locals = CompletionScope.Locals(text, syntax, cursor, typing, forms).Select(l => l.Name).ToHashSet();
 
         var seen = FormsInText.Of(text, forms, syntax);
+        var completer = Completer;
 
         // A call is a list around the cursor whose head is something known.
         for (var list = syntax.Around(cursor); list is not null; list = list.Parent)
@@ -89,16 +90,17 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var name = text[head.Start..head.End];
             if (locals.Contains(name)) continue;
 
-            var completer = Completer;
             if (FormHelp.MemberForm(text, list) is null && completer.InheritedSignature(text, list, cursor) is { } inherited)
             {
                 yield return ([inherited], 0);
                 continue;
             }
 
+            // A function of the program's own, in this file or another.
+            var own = DefinedIn(text, syntax, name) ?? Elsewhere?.Invoke(name, head.Start);
             var ways = seen.Find(name) is { FromMacro: true } macro
                 ? Ways(MacroShape.Named(macro, name).Signature)
-                : WaysOf(text, syntax, list, head, name);
+                : WaysOf(text, list, head, name, own);
             if (ways.Count == 0)
             {
                 if (!onName && completer.MethodsNamed(name, text, cursor, list) is { } method)
@@ -112,9 +114,9 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var chosenWay = Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList));
             // A function of the program's own that has the name passes nothing on that is known of.
-            var forwarded = DefinedIn(text, syntax, name) is not null || Elsewhere?.Invoke(name, head.Start) is not null ? null
+            var forwarded = own is not null ? null
                 : Forwarding.Of(name, text, list, cursor, function => text[function.Start..function.End] is var target && !locals.Contains(target)
-                    ? FunctionNamed(text, syntax, function, target)?.Parameters
+                    ? (DefinedIn(text, syntax, target) ?? Elsewhere?.Invoke(target, function.Start) ?? RequiredOrSession(text, target))?.Parameters
                     : null);
             if (forwarded is { } passed) (ways, chosenWay) = ([(name, passed.Parameters)], 0);
             var shownWays = ways.Select(w => (w.Name, Parameters: FormHelp.ShownOptions(w.Parameters))).ToList();
@@ -266,24 +268,23 @@ public sealed class SignatureHelper(Evaluator evaluator)
     }
 
     // The ways that the call is written: a form of a class body, what the text or the session defines, or a special form.
-    private List<(string Name, List<string> Parameters)> WaysOf(string text, Syntax syntax, Node list, Node head, string name)
+    private List<(string Name, List<string> Parameters)> WaysOf(
+        string text, Node list, Node head, string name, (string Name, List<string> Parameters)? own)
     {
         if (FormHelp.MemberForm(text, list) is { } member) return Ways(member.Signature);
-        if (FunctionNamed(text, syntax, head, name) is { } function) return [function];
+        if ((own ?? RequiredOrSession(text, name)) is { } function) return [function];
         if (evaluator.Describe(name) is (_, { } signature)) return Ways(signature);
         return evaluator.FormOf(name) is { } form ? Ways(form.Signature) : [];
     }
 
-    // How a function of that name is written: one that the text defines, another file has, the text requires, or one that
-    // the session has.
-    private (string Name, List<string> Parameters)? FunctionNamed(string text, Syntax syntax, Node at, string name)
+    // How a function of that name is written: one that the text requires, or one that the session has.
+    private (string Name, List<string> Parameters)? RequiredOrSession(string text, string name)
     {
-        if (DefinedIn(text, syntax, name) is { } defined) return defined;
-        if (Elsewhere?.Invoke(name, at.Start) is { } elsewhere) return elsewhere;
         if (RequiredLibraries.In(text).GetValueOrDefault(name) is { Parameters: { } parameters })
             return (name, [.. parameters]);
-        return evaluator.Describe(name) is (_, { Length: > 2 } signature)
-            && Ways(signature) is [var way, ..] ? (name, way.Parameters) : null;
+        return evaluator.Describe(name) is (_, { Length: > 2 } signature) && Ways(signature) is [var way, ..]
+            ? (name, way.Parameters)
+            : null;
     }
 
     private static List<(string Name, List<string> Parameters)> Ways(string signature) => [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
@@ -311,12 +312,15 @@ public sealed class SignatureHelper(Evaluator evaluator)
     }
 
     // The parameters of a definition, with "&" joined to the name after it.
-    internal static List<string> ParametersOf(string text, TextDefinition.Found definition)
+    internal static List<string> ParametersOf(string text, TextDefinition.Found definition) =>
+        Join(Undescribed(definition.Parameters.Children.Skip(definition.Skip), node => text[node.Start..node.End]));
+
+    // Parameters as words, with "&" joined to the name after it.
+    internal static List<string> Join(IEnumerable<string> words)
     {
-        string Word(Node node) => text[node.Start..node.End];
         var joined = new List<string>();
         var rest = false;
-        foreach (var word in Undescribed(definition.Parameters.Children.Skip(definition.Skip), Word))
+        foreach (var word in words)
         {
             if (rest) joined[^1] += " " + word;
             else joined.Add(word);

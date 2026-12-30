@@ -76,7 +76,7 @@ internal sealed partial class Server
         var tokens = new List<Token>();
         var styles = Highlighter.Classify(text, names: false, FormsFor(uri));
         var resolver = EditingResolverOf(uri, text);
-        var broken = HalfWritten.Of(text).Broken;
+        var half = HalfWritten.Of(text);
         var covered = new HashSet<int>();
         if (resolver is not null)
         {
@@ -126,7 +126,7 @@ internal sealed partial class Server
                 Style.Keyword => "property",
                 Style.Constant => "keyword",
                 // Nothing is known of the names in a form that does not parse, so a head is guessed to be a function.
-                Style.Head when broken.Any(n => n.Start <= i && i < n.End) => "function",
+                Style.Head when half.IsBrokenAt(i) => "function",
                 _ => null
             };
             if (type is not null && !covered.Contains(i)) tokens.Add(new Token(i, end, type, 0));

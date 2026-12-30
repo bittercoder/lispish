@@ -337,7 +337,7 @@ internal sealed class Workspace
     private static FileInfo Index(string uri, string text, bool open, FormRegistry? known = null)
     {
         var half = HalfWritten.Of(text);
-        var forms = Parser.ParseAll(half.Readable);
+        var forms = half.Parsed;
 
         string? module = null;
         var exports = new List<string>();

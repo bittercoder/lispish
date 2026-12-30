@@ -45,21 +45,6 @@ internal sealed partial class Server
         return (origin.File.IsBuiltIn ? name : its.Name, its.Parameters);
     }
 
-    // Parameters as words, with "&" joined to the name after it.
-    private static List<string> Join(IEnumerable<string> words)
-    {
-        var result = new List<string>();
-        var rest = false;
-        foreach (var word in words)
-        {
-            if (rest) result[^1] += " " + word;
-            else result.Add(word);
-            rest = word == "&" && !rest;
-        }
-
-        return result;
-    }
-
     private static (string Name, List<string> Parameters)? ParametersOfDefinition(string text, Definition definition)
     {
         var form = Syntax.Of(text).Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start);
