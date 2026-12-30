@@ -551,27 +551,7 @@ public sealed partial class Evaluator
                 ?? throw Fail($"unknown type {symbol.Name}", symbol);
         }
 
-        private static Type? NamedByLispish(string name) => name.StartsWith("lispish/", StringComparison.Ordinal)
-            ? NamedByLispish(name["lispish/".Length..])
-            : name switch
-            {
-                "Integer" or "Int64" => typeof(long),
-                "Byte" => typeof(byte),
-                "Int16" => typeof(short),
-                "Int32" => typeof(int),
-                "BigInteger" => typeof(System.Numerics.BigInteger),
-                "Single" => typeof(float),
-                "Double" => typeof(double),
-                "Decimal" => typeof(decimal),
-                "String" => typeof(string),
-                "Char" => typeof(char),
-                "Boolean" => typeof(bool),
-                "Guid" => typeof(Guid),
-                "DateTime" => typeof(DateTime),
-                "Any" or "Object" => typeof(object),
-                "Nothing" => typeof(void),
-                _ => null
-            };
+        private static Type? NamedByLispish(string name) => BuiltInType.Named(name) is { Member: true } own ? own.Carrier : null;
 
         // A generic type can be given the names that only mean something here.
         private Type? Resolve(string name)

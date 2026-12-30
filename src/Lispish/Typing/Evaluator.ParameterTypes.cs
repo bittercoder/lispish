@@ -14,13 +14,6 @@ internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, E
 
 public sealed partial class Evaluator
 {
-    private static readonly HashSet<string> BuiltInTypes =
-    [
-        "Any", "Array", "BigInteger", "Boolean", "Byte", "Char", "DateTime", "Decimal", "Double", "Function", "Guid", "Int16",
-        "Int32", "Int64", "Integer", "Keyword", "LazySeq", "List", "Map", "Nothing", "Number", "Object", "Pid", "Ratio",
-        "Ref", "Seq", "Set", "Single", "String", "Symbol", "TRef", "Atom", "Vector", "nil"
-    ];
-
     // The names of the unions that defunion has made of records.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _unionTypes = new();
 
@@ -28,7 +21,7 @@ public sealed partial class Evaluator
     internal IEnumerable<(string Name, string? Space, string Kind)> TypesInScope(Environment env)
     {
         var found = new Dictionary<string, (string? Space, string Kind)>(StringComparer.Ordinal);
-        foreach (var name in BuiltInTypes) found[name] = ("lispish", "built-in");
+        foreach (var name in BuiltInType.All.Keys) found[name] = ("lispish", "built-in");
         foreach (var name in env.AliasNames())
             if (env.TryLookupAlias(name, out var full) && DotNet.TryFindType(full, out var type))
                 found[name] = (type.Namespace, TypesForm.KindOf(type));
@@ -83,7 +76,7 @@ public sealed partial class Evaluator
         if (name.StartsWith("lispish/", StringComparison.Ordinal))
         {
             var own = TypeSyntax.Canonical(name["lispish/".Length..]);
-            return BuiltInTypes.Contains(own) ? new NamedType(own) : throw UnknownType(written);
+            return BuiltInType.All.ContainsKey(own) ? new NamedType(own) : throw UnknownType(written);
         }
 
         var (first, then) = ScopesOf(written, env);
@@ -99,7 +92,7 @@ public sealed partial class Evaluator
         var expanded = ExpandTypeName(written, env);
         if (expanded != name) return new NamedType(expanded);
         var canonical = TypeSyntax.Canonical(name);
-        if (BuiltInTypes.Contains(canonical)) return new NamedType(canonical);
+        if (BuiltInType.All.ContainsKey(canonical)) return new NamedType(canonical);
         if (DotNet.TryFindType(name, out _) || TypeNames.TrySplitGeneric(name, out var open, out _) && DotNet.TryFindType(open, out _))
             return new NamedType(name);
         throw UnknownType(written);
@@ -109,7 +102,7 @@ public sealed partial class Evaluator
     {
         Explain = _ =>
         {
-            var near = Suggest.Similar(written.Name, BuiltInTypes).ToList();
+            var near = Suggest.Similar(written.Name, BuiltInType.All.Keys).ToList();
             return new Diagnostic("Unknown type")
             {
                 Primary = new Label(default, "no type has this name"),
@@ -205,7 +198,7 @@ public sealed partial class Evaluator
             };
             kind = $"a {full}";
             if (declared.Type is NamedType named && !expected.Contains('.'))
-                expected = (BuiltInTypes.Contains(named.Name) ? "lispish/" : "") + named.Name;
+                expected = (BuiltInType.All.ContainsKey(named.Name) ? "lispish/" : "") + named.Name;
         }
 
         return (shown, kind, expected);
