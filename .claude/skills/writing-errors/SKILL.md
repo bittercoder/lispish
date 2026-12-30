@@ -65,7 +65,7 @@ no member for a link and no error codes yet, so don't invent a format.
 
 | Never | Instead |
 | --- | --- |
-| `%` names (`%alts`, `%server-check`, `cl-setf-frob`) | the public form that was written |
+| `%` names (`%alts`, `%server-check`, `%fr-state`) | the public form that was written |
 | a .NET stack trace, `InvalidCastException`, `Lispish.IntValue` | a Lispish error. Check the type before you cast |
 | `LispishDefined.IntOrText`, `System.Threading.Tasks.Task<System.Object>`, "a value" | `IntOrText`, "a task", "a map". Add the case to `Blame.TypeName` |
 | a path into `lib/core` or a library | the caller's line |

@@ -13,7 +13,6 @@ public static partial class Parser
     internal static (string Control, List<SExprBase> Expressions) ParseInterpolation(
         string template, SourcePosition at = default)
     {
-        var reader = Readers.Lispish;
         var control = new StringBuilder();
         var expressions = new List<SExprBase>();
         var i = 0;
@@ -80,7 +79,7 @@ public static partial class Parser
                     return List.Cons(head, List.Cons(ReadExpression(ref at), List.Empty), default);
                 }
                 if (template[at] is '(' or '[' or '"' || template.AsSpan(at).StartsWith("#("))
-                    return ReadAt(template, ref at, reader);
+                    return ReadAt(template, ref at);
 
                 // The character after \ or #\ is taken whatever it is, and a letter may start a name such as space.
                 var prefix = Scanning.CharacterPrefix(template.AsSpan(at));
@@ -90,7 +89,7 @@ public static partial class Parser
                 if (end == at) throw new FormatException($"expected an expression in {Quoted()}");
                 var token = template[at..end];
                 at = end;
-                return reader.ReadOne(token);
+                return Readers.Lispish.ReadOne(token);
             }
             catch (ParseException e)
             {
@@ -128,12 +127,12 @@ public static partial class Parser
     }
 
     // Reads the one expression that starts at the given index, and leaves the index after it.
-    private static SExprBase ReadAt(string text, ref int at, ILispReader written)
+    private static SExprBase ReadAt(string text, ref int at)
     {
         var stack = RentStack();
         try
         {
-            var reader = new Cursor(text[at..], stack, (SExpressionReader)written, TextPoint.Start);
+            var reader = new Cursor(text[at..], stack, Readers.Lispish, TextPoint.Start);
             var result = reader.ReadExpr();
             at += reader.Offset;
             return result;
@@ -145,7 +144,7 @@ public static partial class Parser
     }
 
     // Positions within a template would point at the wrong lines, so all of an expression is placed at the string that
-    // holds it, which also says whether its old forms are kept.
+    // holds it.
     private static SExprBase Placed(SExprBase expression, SourcePosition at) => expression switch
     {
         List { IsEmpty: false } list => List.Cons(Placed(list.First, at), (List)Placed(list.Rest, at), at),

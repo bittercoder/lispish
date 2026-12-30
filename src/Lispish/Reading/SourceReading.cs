@@ -5,9 +5,9 @@ internal static class SourceReading
 {
     public static IReadOnlyList<SExprBase> ReadAll(string text, int file = 0, int entry = 0)
     {
-        var walk = new FormWalk(text, file, entry, Readers.Lispish);
+        var at = TextPoint.Start;
         var forms = new System.Collections.Generic.List<SExprBase>();
-        while (walk.Next() is { } form) forms.Add(form);
+        while (Readers.Lispish.Read(text, ref at, file, entry) is { } form) forms.Add(form);
         return forms;
     }
 
@@ -35,17 +35,4 @@ internal static class SourceReading
 
     /// <summary>What the editing tools can do with all of a text.</summary>
     public static ReaderCapabilities CapabilitiesOf(string text) => SourceReaders.Of(text).Capabilities;
-}
-
-/// <summary>Reads the forms of a text one at a time.</summary>
-internal struct FormWalk(string text, int file, int entry, ILispReader reader)
-{
-    private TextPoint _at = TextPoint.Start;
-
-    /// <summary>Where the latest form ends.</summary>
-    public readonly int End => _at.Offset;
-
-    /// <summary>The next form, or null when there are no more.</summary>
-    /// <exception cref="ParseException">The text does not read.</exception>
-    public SExprBase? Next() => reader.Read(text, ref _at, file, entry);
 }

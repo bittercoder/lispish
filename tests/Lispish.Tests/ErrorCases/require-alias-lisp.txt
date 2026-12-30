@@ -4,4 +4,4 @@ error: Reserved alias
 1 │ (require lispish.testing :as lisp)
   │                              ^^^^ lisp/ is how the built-in names are written
 
-Choose another alias, such as :as cl.
+Choose another alias, such as :as lib.

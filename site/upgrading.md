@@ -41,6 +41,11 @@ metadata and the version of `lispish.abstractions`. Projects then need that vers
 It lists under "Change these too" a version that it can't change, such as one written `$(...)` or one in a
 `Directory.Packages.props` file.
 
+## From 0.7
+
+Lispish {{next}} has no Common Lisp module. A project that used it has to be rewritten in Lispish's own forms. Unquote
+with `~` and `~@`, write characters as `\a` and vectors as `[...]`.
+
 ## From 0.6
 
 Lispish 0.7.0 reports mistakes in options that 0.6 ignored:

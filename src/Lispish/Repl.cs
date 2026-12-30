@@ -319,5 +319,5 @@ public static class Repl
         }
     }
 
-    internal static bool IsIncomplete(ParseException e) => ((ILispReader)Readers.Lispish).IsIncomplete(e);
+    internal static bool IsIncomplete(ParseException e) => e.Kind == ParseErrorKind.Incomplete;
 }
