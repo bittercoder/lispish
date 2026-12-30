@@ -349,7 +349,7 @@ internal static partial class DotNet
         float n => new FloatValue(n),
         double n => new DoubleValue(n),
         decimal n => new DecimalValue(n),
-        _ => new DotNetObject(value)
+        _ => RecordOf(value) is { } record ? record : new DotNetObject(value)
     };
 
     /// <summary>

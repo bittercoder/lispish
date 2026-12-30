@@ -82,7 +82,7 @@ public sealed class BlameTests
     [Fact]
     public void Record_accessors_name_the_record_they_expect()
     {
-        var error = Fails("(defrecord Order [id])\n(Order-id 5)");
+        var error = Fails("(defrecord Order [id])\n(:id 5)");
         Assert.Equal("Order", error.Diagnostic.Expected);
         Assert.Equal("5", error.Diagnostic.Actual);
         Assert.Equal((2, 11), (error.Position.Line, error.Position.Column));

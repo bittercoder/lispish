@@ -103,4 +103,4 @@ names: flow/->ascii flow/->mermaid flow/->dot flow/->svg flow/mermaid-id flow/me
 area: deprecation
 see: deprecating.md deprecate
 guide: deprecating.md dotnet.md dotnet-types.md modules.md loading.md embedding.md embedding-errors.md embedding-lifetime.md repl-editing.md
-names: *args* awaits? dotnet-member-kind dotnet-member-name dotnet-member-params dotnet-member-returns dotnet-member-static dotnet-member? dotnet-type-kind dotnet-type-name dotnet-type-namespace dotnet-type? doc-string form-loc gensym load package sharing-check symbol lispish-name-kind lispish-name-name lispish-name? lispish-version
+names: *args* awaits? dotnet-member? dotnet-type? doc-string form-loc gensym load package sharing-check symbol lispish-name? lispish-version

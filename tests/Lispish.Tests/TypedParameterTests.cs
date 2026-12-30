@@ -81,8 +81,8 @@ public class TypedParameterTests
     [InlineData("(type-of nil)", "nil")]
     [InlineData("(type-of +)", "Function")]
     [InlineData("(defrecord P [x]) (type-of (P 1))", "P")]
-    [InlineData("(defrecord P [x]) (map dotnet-type-name (types :record))", "(P)")]
-    [InlineData("(defunion S (C r) (R w)) (map dotnet-type-name (types :union))", "(S)")]
-    [InlineData("(map dotnet-type-name (types :match \"Integer\"))", "(BigInteger Integer)")]
+    [InlineData("(defrecord P [x]) (map :name (types :record))", "(P)")]
+    [InlineData("(defunion S (C r) (R w)) (map :name (types :union))", "(S)")]
+    [InlineData("(map :name (types :match \"Integer\"))", "(BigInteger Integer)")]
     public void Types_can_be_asked_for(string code, string expected) => Assert.Equal(expected, Run(code));
 }

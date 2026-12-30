@@ -306,7 +306,7 @@ public sealed partial class Evaluator
             """,
         ["defunion"] = """
             (defunion shape (circle radius) (square side))
-            (circle-radius (circle 2))   ;=> 2
+            (:radius (circle 2))   ;=> 2
             (defunion light (red) (green))
             (light? (red))   ;=> true
             """,
@@ -474,7 +474,7 @@ public sealed partial class Evaluator
             """,
         ["defrecord"] = """
             (defrecord book [title author])
-            (book-title (book "Emma" "Austen"))   ;=> "Emma"
+            (:title (book "Emma" "Austen"))   ;=> "Emma"
             (defrecord point [px py])
             (point? (point 1 2))   ;=> true
             """,
@@ -495,7 +495,7 @@ public sealed partial class Evaluator
             (defrecord square [side])
             (defprotocol shape (area [s]))
             (extend square shape
-              (area [s] (* (square-side s) (square-side s))))
+              (area [s] (* (:side s) (:side s))))
             (area (square 3))   ;=> 9
             (defprotocol named (label [v]))
             (extend string named

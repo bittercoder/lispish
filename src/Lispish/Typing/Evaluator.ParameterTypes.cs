@@ -41,8 +41,26 @@ public sealed partial class Evaluator
 
     private void DefineTypeForms()
     {
+        DefineBuiltin("%union-declare", args =>
+        {
+            _pendingUnions[((StringValue)args[0]).Value] = true;
+            return NilValue.Instance;
+        });
+        DefineBuiltin("%record?", args => Boolean(args[0] is RecordValue));
+        DefineBuiltin("%field", args => args[0] is RecordValue record
+            ? record.Values[record.Type.Fields.IndexOf(((StringValue)args[1]).Value)]
+            : throw EvalException.Misused("%field expects a record"));
         DefineBuiltin("%union-type", args =>
         {
+            var name = ((StringValue)args[0]).Value;
+            _pendingUnions.TryRemove(name, out _);
+            var cases = args.Skip(1).Select(test => ((BuiltinFunction)test).Tests!).ToImmutableArray();
+            if (cases.Length > 0)
+            {
+                var union = new RecordUnion(name, cases[0].Space, cases);
+                foreach (var each in cases) each.Union = union;
+                _unions[name] = union;
+            }
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });

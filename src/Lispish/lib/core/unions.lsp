@@ -59,15 +59,21 @@
         (some (fn [m] (equals m (first names))) (rest names)) (first names)
         :else (%union-first-duplicate (rest names))))
 
+; (name :type T)
+(defn %union-typed-field? [f]
+  (and (list? f) (= (count f) 3) (symbol? (first f)) (equals (second f) :type)))
+
+(defn %union-field-name [f] (str (if (symbol? f) f (first f))))
+
 ; The names of each case, and of its fields, are checked as defunion reads them.
 (defn %union-check-case [c seen]
   (unless (and (list? c) (not (empty? c)) (symbol? (first c)))
     (%union-fail "defunion" (str "expected (case field...), got " (pr-str c))))
   (let [fields (rest c)]
     (doseq [f fields]
-      (unless (symbol? f)
+      (unless (or (symbol? f) (%union-typed-field? f))
         (%union-fail "defunion" (str "field names must be symbols, got " (pr-str f)))))
-    (when-let [twice (%union-first-duplicate (map str fields))]
+    (when-let [twice (%union-first-duplicate (map %union-field-name fields))]
       (%union-fail "defunion" (str "duplicate field: " twice)))
     (when (some (fn [s] (equals s (str (first c)))) seen)
       (%union-fail "defunion" (str "duplicate case: " (str (first c)))))))
@@ -127,13 +133,14 @@
   (%union-check-name name)
   (%union-check-cases name cases '())
   (let [x (gensym "x")]
-    `(do ~@(map (fn [c] `(defrecord ~(first c) ~(rest c))) cases)
+    `(do (%union-declare ~(str name))
+       ~@(map (fn [c] `(defrecord ~(first c) [~@(rest c)])) cases)
        ~@(if (equals (str (first (first cases))) (str name))
              '()
              (list `(defn ~(symbol (str name "?")) [~x]
                       (or ~@(map (fn [c] `(~(symbol (str (first c) "?")) ~x)) cases)))))
        ~@(if (equals (str (first (first cases))) (str name))
              '()
-             (list `(%union-type ~(str name))))
+             (list `(%union-type ~(str name) ~@(map (fn [c] (symbol (str (first c) "?"))) cases))))
        (%union-made ~(calling-module) ~(str name) (list ~@(map (fn [c] (symbol (str (first c) "?"))) cases)))
        '~name)))

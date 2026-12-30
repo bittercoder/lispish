@@ -49,14 +49,14 @@ public class DotNetNamespaceTests
         Assert.Contains("#<class Lispish.Tests.Sample.Deep.Down.Bottom>", Items("(types Lispish.Tests.Sample :recursive)"));
 
     [Theory]
-    [InlineData("(dotnet-type-name t)", "Colour")]
-    [InlineData("(dotnet-type-namespace t)", "Lispish.Tests.Sample")]
-    [InlineData("(dotnet-type-kind t)", ":enum")]
+    [InlineData("(:name t)", "Colour")]
+    [InlineData("(:namespace t)", "Lispish.Tests.Sample")]
+    [InlineData("(:kind t)", ":enum")]
     [InlineData("(dotnet-type? t)", "true")]
     public void TypesAreRecords(string source, string expected) => Assert.Equal(
         expected,
         Eval($"""
-            (def t (first (filter (fn [t] (= (dotnet-type-kind t) :enum)) (types Lispish.Tests.Sample))))
+            (def t (first (filter (fn [t] (= (:kind t) :enum)) (types Lispish.Tests.Sample))))
             {source}
             """).ToSyntax());
 

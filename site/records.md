@@ -11,7 +11,7 @@ called `name-field` for each field.
 (def b (book "Dune" 412))
 b
 ;=> #<book :title "Dune" :pages 412>
-(book-title b)
+(:title b)
 ;=> "Dune"
 (book? b)
 ;=> true
@@ -27,12 +27,12 @@ You can't change a record. To get a different value, make a new one.
 (defrecord book [title pages])
 
 (defn add-pages [b n]
-  (book (book-title b) (+ (book-pages b) n)))
+  (book (:title b) (+ (:pages b) n)))
 
 (def old (book "Dune" 412))
 (add-pages old 8)
 ;=> #<book :title "Dune" :pages 420>
-(book-pages old)
+(:pages old)
 ;=> 412
 ```
 
@@ -62,8 +62,8 @@ A reader throws when it gets any other kind of value.
 (defrecord point [x y])
 (defrecord size [x y])
 
-(point-x (size 1 2))
-;error> point-x: expected a point
+(:x (size 1 2))
+;error> :x: expected a point
 ```
 
 ## Related types

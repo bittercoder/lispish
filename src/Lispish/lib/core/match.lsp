@@ -12,7 +12,7 @@
         (let [info (%match-info pattern)
               parts (map (fn [_] (gensym "part")) (rest pattern))]
           `(if (~(symbol (str (first pattern) "?")) ~v)
-               (let [~@(apply concat (map (fn [part field] (list part `(~(symbol (str (first pattern) "-" field)) ~v)))
+               (let [~@(apply concat (map (fn [part field] (list part `(%field ~v ~field)))
                                           parts (rest info)))]
                  ~(%match-test-all (rest pattern) parts bound k fail))
                ~fail))

@@ -13,7 +13,7 @@ A `scores` record holds a team's name and its points by round. Its `display-bund
 
 (extend scores Displayable
   (display-bundle [s]
-    {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))}))
+    {"text/plain" (str (:team s) ": " (join ", " (:points s)))}))
 
 (scores "red" [3 5 2])
 ;=> red: 3, 5, 2
@@ -32,12 +32,12 @@ Each example here adds one [media type](media-types.md) to the plain text.
 (defrecord scores [team points])
 
 (defn table-of [s]
-  (let [rows (map (fn [i p] (vector (inc i) p)) (range 0 (count (scores-points s))) (scores-points s))]
+  (let [rows (map (fn [i p] (vector (inc i) p)) (range 0 (count (:points s))) (:points s))]
     (get (displayed-bundle (show-frame (f/rows ["round" "points"] rows))) "application/x-lispish-table")))
 
 (extend scores Displayable
   (display-bundle [s]
-    {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))
+    {"text/plain" (str (:team s) ": " (join ", " (:points s)))
      "application/x-lispish-table" (table-of s)}))
 
 (scores "red" [3 5 2])
@@ -72,7 +72,7 @@ Put the table and the chart in one bundle. A page takes the table, and a termina
 
 (extend scores Displayable
   (display-bundle [s]
-    {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))
+    {"text/plain" (str (:team s) ": " (join ", " (:points s)))
      "application/x-lispish-table" "{\"columns\":[\"points\"],\"rows\":[[3],[5]]}"
      "image/svg+xml" "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 50'><rect y='26' width='10' height='24' fill='#36c'/><rect x='12' y='10' width='10' height='40' fill='#36c'/></svg>"}))
 
@@ -104,7 +104,7 @@ A page also [removes unsafe HTML](displayables-browser.md#what-is-removed-from-h
 (defrecord scores [team points])
 
 (extend scores Displayable
-  (display-bundle [s] {"text/plain" (str (scores-team s) ": " (join ", " (scores-points s)))}))
+  (display-bundle [s] {"text/plain" (str (:team s) ": " (join ", " (:points s)))}))
 
 (display! (update-display "live" (scores "red" [3])))
 (display! (update-display "live" (scores "red" [3 5])))

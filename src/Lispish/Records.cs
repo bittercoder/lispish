@@ -16,6 +16,48 @@ public sealed class RecordType : LispType
 
     public ImmutableArray<string> Fields { get; }
 
+    // The declared type of each field that has one, and the scope their tests are run in.
+    internal ImmutableArray<DeclaredParameter?> Types { get; set; } = [];
+
+    internal Environment? Scope { get; init; }
+
+    /// <summary>The module the record was defined in, which is its namespace in .NET, or null.</summary>
+    internal string? Space { get; init; }
+
+    /// <summary>Whether it is a value type in .NET, as <c>:struct</c> asks.</summary>
+    internal bool IsStruct { get; init; }
+
+    /// <summary>Reads what <c>:members</c> declares, for the class being made.</summary>
+    internal Func<System.Reflection.Emit.TypeBuilder, (TypeSpec, IMethodBodies)>? Members { get; init; }
+
+    /// <summary>Makes the class, for the context of the evaluator that made the record.</summary>
+    internal Action<RecordType> Emit { get; init; } = static _ => { };
+
+    /// <summary>Checks the values of an object that C# made against the types of the fields.</summary>
+    internal Func<IReadOnlyList<SExprBase>, ImmutableArray<SExprBase>> Check { get; set; } = static values => [.. values];
+
+    /// <summary>The class of a union's cases, by the union's name.</summary>
+    internal Func<string, Type?> UnionClass { get; init; } = static _ => null;
+
+    private Type? _class;
+    private readonly Lock _making = new();
+
+    /// <summary>The .NET class of the record, which is made the first time it is asked for.</summary>
+    internal Type ClrType()
+    {
+        if (_class is { } made) return made;
+        lock (_making)
+        {
+            if (_class is null) Emit(this);
+            return _class!;
+        }
+    }
+
+    internal void Made(Type type) => _class = type;
+
+    /// <summary>The union the record is a case of, or null.</summary>
+    internal RecordUnion? Union { get; set; }
+
     private static long _made;
 
     /// <summary>A number that no other record type has, to tell types of the same name apart in Lispish.</summary>
@@ -26,6 +68,19 @@ public sealed class RecordType : LispType
 
     /// <summary>The evaluator that made the type, which knows the methods that can make it a sequence.</summary>
     internal ISequenceProtocol Protocol { get; }
+}
+
+/// <summary>A union of records, whose classes extend a class of its own.</summary>
+internal sealed class RecordUnion(string name, string? space, ImmutableArray<RecordType> cases)
+{
+    public string Name { get; } = name;
+
+    public string? Space { get; } = space;
+
+    public ImmutableArray<RecordType> Cases { get; } = cases;
+
+    /// <summary>The class the cases extend, once they have been made.</summary>
+    public Type? Base { get; set; }
 }
 
 /// <summary>Finds out about record types that are sequences, which takes calls to Lispish methods.</summary>
@@ -43,6 +98,12 @@ internal interface ISequenceProtocol
 public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Values) : SExprBase, ISequence
 {
     internal override string KindName => Type.Name;
+
+    // The object that .NET is given for it, once one has been needed.
+    internal object? Object { get; set; }
+
+    /// <summary>Whether .NET is given an object of the record's class, rather than the record itself.</summary>
+    internal bool HasObject => Type.Printer is null && !IsSequence;
 
     internal override bool MayBeSequence => IsSequence;
 

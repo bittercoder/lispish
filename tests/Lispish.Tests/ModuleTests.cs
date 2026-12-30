@@ -71,10 +71,10 @@ public sealed class ModuleTests : IDisposable
 
     [Theory]
     [InlineData(":as s", "s/")]
-    [InlineData(":refer (circle circle? circle-radius square square? square-side)", "")]
+    [InlineData(":refer (circle circle? square square?)", "")]
     public void A_required_unions_cases_are_checked_however_they_are_named(string how, string prefix)
     {
-        Module("a.lsp", "a", "circle circle? circle-radius square square? square-side", Shapes);
+        Module("a.lsp", "a", "circle circle? square square?", Shapes);
         var (code, log, errors) = Run($"""
             (require "a.lsp" {how})
             (defn f [x] (match x ({prefix}circle r) r))
@@ -291,9 +291,9 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void An_exported_record_works_through_alias_and_refer()
     {
-        Module("r.lsp", "acme.shapes", "point point? point-x", "(defrecord point [x y])");
+        Module("r.lsp", "acme.shapes", "point point?", "(defrecord point [x y])");
         Assert.Equal((0, "3True", ""), Run(
-            "(require \"r.lsp\" :as r) (def p (r/point 3 4)) (say (.ToString (r/point-x p))) (say (.ToString (r/point? p)))"));
+            "(require \"r.lsp\" :as r) (def p (r/point 3 4)) (say (.ToString (:x p))) (say (.ToString (r/point? p)))"));
     }
 
     [Fact]

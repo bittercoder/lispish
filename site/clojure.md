@@ -41,7 +41,7 @@ A record's constructor has the record's own name, and each field gets a function
 (:title (->Book "Dune"))
 ---
 (defrecord book [title])
-(book-title (book "Dune"))
+(:title (book "Dune"))
 ;=> "Dune"
 ```
 

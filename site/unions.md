@@ -38,7 +38,7 @@ Each case is an ordinary record, so it has a constructor, a test and a reader fo
 
 (circle 2)
 ;=> #<circle :radius 2>
-(circle-radius (circle 2))
+(:radius (circle 2))
 ;=> 2
 (circle? (rect 1 2))
 ;=> false
@@ -137,4 +137,4 @@ Defining a union again in the same module replaces its cases. A case you leave o
 
 Two modules can use the same union or case names, and `match` checks each against its own cases. In a pattern, write a
 case's name as your code would call it, such as `s/circle` after `(require "shapes.lsp" :as s)`. If you use `:refer`
-instead, refer the case's test and readers, such as `circle?` and `circle-radius`.
+instead, refer the case's test and readers, such as `circle?` and `:radius`.

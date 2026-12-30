@@ -71,10 +71,30 @@ internal static partial class DotNet
 
         public TypeBuilder Builder { get; }
 
+        private readonly System.Collections.Generic.List<TypeBuilder> _others = [];
+
+        /// <summary>Another type in the same assembly, which is saved and loaded with the first.</summary>
+        public TypeBuilder Also(string name, TypeAttributes attributes)
+        {
+            var space = Builder.Namespace;
+            int times;
+            lock (ClassNames)
+            {
+                times = ClassNames.GetValueOrDefault($"{space}.{name}") + 1;
+                ClassNames[$"{space}.{name}"] = times;
+            }
+
+            var made = ((ModuleBuilder)Builder.Module).DefineType(
+                times == 1 ? $"{space}.{name}" : $"{space}.{name}_v{times}", attributes);
+            _others.Add(made);
+            return made;
+        }
+
         /// <summary>Saves and loads the finished type.</summary>
         public Type Load()
         {
             Builder.CreateType();
+            foreach (var other in _others) other.CreateType();
             var path = Path.Combine(SavedClasses.Value, _assemblyName + ".dll");
             _assembly.Save(path);
             if (!_context.IsCollectible) CollectibleTypes.RequireNoneUsedBy(path);
@@ -110,7 +130,7 @@ internal static partial class DotNet
             return returns == typeof(void) ? null : throw Disposed();
 
         var given = arguments.Where((_, i) => !entry.Outputs.Contains(i)).Select(ToLispish);
-        if (self is not null) given = given.Prepend(new DotNetObject(self));
+        if (self is not null) given = given.Prepend(ToLispish(self));
         var result = evaluator.CallFromDotNet(entry.Function, given.ToArray());
 
         // What the function gave may still have to be made into a delegate, which needs to know whose it is.

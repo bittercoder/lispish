@@ -19,8 +19,8 @@ public class NamesTests
         [
             "#<record-type point>",
             "#<function point>",
-            "#<function point-x>",
-            "#<function point-y>",
+            "#<function :x>",
+            "#<function :y>",
             "#<function point?>"
         ],
         Items("(defrecord point [x y]) (names :match \"point\")"));
@@ -55,8 +55,8 @@ public class NamesTests
         Items("(names :special-form :match \"def\" :skip 0 :limit 2)"));
 
     [Theory]
-    [InlineData("(lispish-name-name n)", "if")]
-    [InlineData("(lispish-name-kind n)", ":special-form")]
+    [InlineData("(:name n)", "if")]
+    [InlineData("(:kind n)", ":special-form")]
     [InlineData("(lispish-name? n)", "true")]
     public void NamesAreRecords(string source, string expected) => Assert.Equal(
         expected, Eval($"(def n (first (names :special-form :match \"if\"))) {source}").ToSyntax());

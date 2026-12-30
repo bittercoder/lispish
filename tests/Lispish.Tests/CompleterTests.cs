@@ -401,7 +401,7 @@ public class CompleterTests
 
     [Fact]
     public void SuggestsRecordTypesOnceEvenWhenAFunctionSharesTheName() => Assert.Equal(
-        ["point", "point-x", "point?"], Complete("(poi", "(defrecord point [x])").Items);
+        ["point", ":x", "point?"], Complete("(poi", "(defrecord point [x])").Items);
 
     [Theory]
     [InlineData("(defn-a", "defn-async")]
