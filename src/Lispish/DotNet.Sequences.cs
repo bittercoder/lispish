@@ -21,7 +21,8 @@ internal static partial class DotNet
     {
         if (target == typeof(object)) return null;
         var element = target.IsSZArray ? target.GetElementType()!
-            : !target.IsInterface ? null
+            // Writes to a copy would be lost, so one that can be written to has to be asked for.
+            : !target.IsInterface || IsMutableInterface(target) ? null
             : target.IsGenericType ? target.GetGenericArguments()[0]
             : typeof(object);
         return element is null || typeof(SExprBase).IsAssignableFrom(element)
