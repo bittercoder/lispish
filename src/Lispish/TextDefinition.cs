@@ -24,6 +24,12 @@ internal static class TextDefinition
                 return form.Children.Count > at && form.Children[at].IsSequence
                     ? new Found(second, form.Children[at], 0)
                     : null;
+            case "defserver" when second.Kind == NodeKind.Atom:
+                // What a process is started with is what init takes.
+                return form.Children.Skip(2).Select(clause => clause.Children)
+                    .FirstOrDefault(c => c is [var first, { IsSequence: true }, ..] && Word(text, first) == "init") is { } init
+                    ? new Found(second, init[1], 0)
+                    : null;
             case "defmacro" or "defpattern" or "defrecord" or "defgeneric" when second.Kind == NodeKind.Atom:
                 return form.Children.Count > 2 && form.Children[2].IsSequence
                     ? new Found(second, form.Children[2], 0)
