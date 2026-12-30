@@ -121,6 +121,23 @@ the return value.
 `(doc name)` prints how a function or form is written, then its docstring. It works on built-in names too.
 `doc-string` returns the same text as a string, for a quoted name.
 
+`(signature name)` gives how a name is called as data, for a program to read. It returns a list with a map for each way
+of calling the name, and each map lists the `:parameters`.
+
+```lisp
+(defn greet [name &key (greeting "Hi")]
+  (str greeting " " name))
+
+(def greet-signature (first (signature greet)))
+(map :name (:parameters greet-signature))
+;=> ("name" "greeting")
+(map :kind (:parameters greet-signature))
+;=> (:positional :key)
+```
+
+A map also has `:name`, `:doc`, `:result`, `:effect`, `:knowledge` and `:reason`, and each parameter has `:type`,
+`:default` and `:doc`. No types can be declared yet, so `:type` and `:result` are `nil` and `:knowledge` is `:unknown`.
+
 The REPL and the editors in the browser show the signature and the first line of the docstring beside each name they
 offer to complete.
 

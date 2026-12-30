@@ -77,7 +77,9 @@ public sealed record Parameter
     /// <c>&amp;optional</c> before those of that kind.
     /// </summary>
     public static implicit operator Parameter(string written) =>
-        written is ['[', ':', .. var option, ']'] ? new(written, option.Split(' ')[0], ParameterKind.Key)
+        written is ['[', not ':', ..] && written.TrimEnd(']').EndsWith("...", StringComparison.Ordinal)
+            ? new(written, written.Trim('[', ']', '.'), ParameterKind.Rest)
+        : written is ['[', ':', .. var option, ']'] ? new(written, option.Split(' ')[0], ParameterKind.Key)
         : written is ['[', .. var optional, ']'] ? new(written, optional, ParameterKind.Optional)
         : written.StartsWith("& ", StringComparison.Ordinal) ? new(written, written[2..], ParameterKind.Rest)
         : written.EndsWith("...", StringComparison.Ordinal) ? new(written, written[..^3], ParameterKind.Rest)

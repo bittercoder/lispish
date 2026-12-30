@@ -13,6 +13,7 @@
 ;; (signature name) gives how name is called as data: a map for each way of calling it, which has its parameters.
 (defmacro signature [name]
   "Gives how a name is called, as a list with a map for each way. Each map has :name, :doc, :parameters, :result, :effect, :knowledge and :reason, and each parameter :name, :kind, :type, :default and :doc."
+  (check-arg name (or (symbol? name) (string? name)) "a name, such as map")
   `(%signature '~name))
 
 (defn println

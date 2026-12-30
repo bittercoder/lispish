@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ signature-data-not-a-name.lsp:1:13
+  │
+1 │ (%signature 5)
+  │             ^ this is an Integer
+
+The signature function expects this argument to be of this type:
+
+    a name, such as map
+
+But this argument has this value:
+
+    5

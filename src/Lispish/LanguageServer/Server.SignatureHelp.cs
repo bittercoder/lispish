@@ -34,29 +34,29 @@ internal sealed partial class Server
     }
 
     // The function that a name stands for, where another file of the workspace defines it.
-    private (string Name, List<string> Parameters)? ImportedFunction(string uri, string name, int offset)
+    private CallSignature? ImportedFunction(string uri, string name, int offset)
     {
         if (_workspace.Find(uri) is not { } file || _crossFile.OriginOf(file, name, offset) is not { } origin
             || origin.File.Uri == file.Uri
             || origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind == Definitions.Function) is not { } imported
-            || ParametersOfDefinition(origin.File.Text, imported) is not { } its)
+            || SignatureOfDefinition(origin.File.Text, imported) is not { } its)
             return null;
         // A built-in module's function is named as it is written here.
-        return (origin.File.IsBuiltIn ? name : its.Name, its.Parameters);
+        return origin.File.IsBuiltIn ? its with { Name = name } : its;
     }
 
-    private static (string Name, List<string> Parameters)? ParametersOfDefinition(string text, Definition definition)
+    private static CallSignature? SignatureOfDefinition(string text, Definition definition)
     {
         var form = Syntax.Of(text).Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start);
-        return form is null ? null : ParametersOfForm(text, form, definition.Name);
+        return form is null ? null : SignatureOfForm(text, form, definition.Name);
     }
 
-    // The name and parameters of a defn, define, defmacro or similar form that is written as a list in the text.
-    private static (string Name, List<string> Parameters)? ParametersOfForm(string text, Node form, string name)
+    // The signature of a defn, define, defmacro or similar form that is written as a list in the text.
+    private static CallSignature? SignatureOfForm(string text, Node form, string name)
     {
         if (TextDefinition.Of(text, form) is not { } definition) return null;
         // (define (name parameter...) ...) says its own name.
-        return (definition.Skip == 0 ? name : text[definition.Name.Start..definition.Name.End],
-            SignatureHelper.ParametersOf(text, definition));
+        return SignatureHelper.SignatureOf(
+            definition.Skip == 0 ? name : text[definition.Name.Start..definition.Name.End], text, definition);
     }
 }

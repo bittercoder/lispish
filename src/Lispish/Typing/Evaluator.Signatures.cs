@@ -7,11 +7,18 @@ public sealed partial class Evaluator
     // (signature name) is the record that completion, help and errors read, as data.
     private void DefineSignatures() => DefineBuiltin("%signature", args =>
     {
-        var name = args is [Symbol or StringValue]
-            ? args[0] is Symbol symbol ? symbol.Name : ((StringValue)args[0]).Value
-            : throw EvalException.Misused("signature expects (signature name)");
+        var name = args[0] is Symbol symbol ? symbol.Name
+            : args[0] is StringValue text ? text.Value
+            : throw NotA(0, "signature", "a name, such as map", args[0]);
         if (FormOf(name) is null && !(_replScope ?? _global).TryLookup(name, out _))
-            throw new EvalException($"signature: {name} is not defined", default);
+            throw new EvalException($"signature: {name} is not defined", default)
+            {
+                Explain = _ => new Diagnostic("Unknown name")
+                {
+                    Primary = new Label(default, $"nothing is called {name} here"),
+                    Hint = $"Define {name} before asking for its signature, or check how it is spelled."
+                }
+            };
         return new List([.. SignaturesOf(name).Select(Data)]);
     }, signature: ["name"]);
 

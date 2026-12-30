@@ -7,7 +7,7 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private sealed record MemberCall(Node Call, string Name, List<List<string>> Signatures, List<Node> Arguments);
+    private sealed record MemberCall(Node Call, string Name, List<CallSignature> Signatures, List<Node> Arguments);
 
     private IEnumerable<MemberCall> MemberCalls(FileInfo file, string text, Syntax syntax, Spans opaque,
         Dictionary<string, Syntax> syntaxOf)
@@ -39,14 +39,14 @@ internal sealed partial class Server
         {
             var typeName = text[type.Start..type.End];
             return ClassForm(file, typeName, syntaxOf) is { } found && Constructors(found.Text, found.Form) is { } signatures
-                ? new MemberCall(call, $"new {typeName}", signatures, call.Children.Skip(2).ToList())
+                ? new MemberCall(call, $"new {typeName}", [.. signatures.Select(p => CallSignature.Of($"new {typeName}", p))], call.Children.Skip(2).ToList())
                 : null;
         }
 
         var colon = head.IndexOf(':');
         if (colon <= 0 || colon == head.Length - 1 || ClassForm(file, head[..colon], syntaxOf) is not { } owner) return null;
         return Statics(owner.Text, owner.Form, head[(colon + 1)..]) is { } statics
-            ? new MemberCall(call, head, statics, call.Children.Skip(1).ToList())
+            ? new MemberCall(call, head, [.. statics.Select(p => CallSignature.Of(head, p))], call.Children.Skip(1).ToList())
             : null;
     }
 

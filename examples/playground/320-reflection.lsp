@@ -3,14 +3,12 @@
 ;; topic: .NET
 ;; icon: reflection.svg
 
-; reflect lists the members of a type whose names match
 (reflect System.Math :match "Sqrt")
-(reflect System.String :match "Trim")
-
+; signature lists what a function takes
+(map :name (:parameters (first (signature map))))
 (defclass Person
   (property Name string)
   (property Age int))
-
 ; Reflection sees an ordinary .NET type
 (map (fn [p] (.Name p))
      (.GetProperties (.GetType (new Person "Ada" 36))))

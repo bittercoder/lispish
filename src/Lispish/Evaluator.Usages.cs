@@ -23,6 +23,7 @@ public sealed partial class Evaluator
         ["or-else"] = "(or-else branch other... [(after milliseconds body...)])",
         ["deprecate"] = "(deprecate name :since version [:use replacement])",
         ["doc"] = "(doc name)",
+        ["signature"] = "(signature name)",
         ["doto"] = "(doto x step...)",
         ["flow"] = "(flow name [doc] clause...)",
         ["fstr"] = "(fstr part...)",
@@ -321,6 +322,10 @@ public sealed partial class Evaluator
             (defn size [s] (* s s))
             (defn surface [s] (size s))
             (deprecate surface :since "0.3" :use size)
+            """,
+        ["signature"] = """
+            (signature map)
+            (signature defn)
             """,
         ["doc"] = """
             (doc map)

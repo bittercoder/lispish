@@ -56,7 +56,7 @@ public sealed partial class Evaluator
             var value when call.Count == 1 && IsValue(value) => AdviseValueAlone(diagnostic, value.ToSyntax(), at),
             _ => diagnostic with
             {
-                Hint = $"To write a list of values, use {Written("list", call.Select(i => i.ToSyntax()))} or '{call.ToSyntax()}."
+                Hint = $"To write a list of values, use {CallSignature.Of("list", call.Select(i => i.ToSyntax()))} or '{call.ToSyntax()}."
             }
         };
     }
