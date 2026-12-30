@@ -1,0 +1,11 @@
+error: Unknown keyword
+  ┌─ key-unknown-with-rest.lsp:2:10
+  │
+1 │ (defn chart [frame & options &key title] frame)
+  │             ---------------------------- chart takes :title
+2 │ (chart 1 :titel "Sales")
+  │          ^^^^^^ chart has no :titel keyword
+
+Did you mean :title?
+
+    (chart 1 :title "Sales")

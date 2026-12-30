@@ -1,0 +1,7 @@
+error: Parameters out of order
+  ┌─ key-before-rest.lsp:1:26
+  │
+1 │ (defn connect [&key port & hosts] port)
+  │                          ^ this comes after &key
+
+Write & and its name before &key, as in [frame & options &key title].

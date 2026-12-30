@@ -28,8 +28,9 @@ public sealed partial class Evaluator
             {
                 if (IsRestMarker(parameter))
                 {
-                    if (section == Section.Key) throw new EvalException("& and &key cannot be combined", marker.Position);
-                    if (rest || index != parameters.Count - 2) throw BadRestMarker(parameter.Position);
+                    if (section == Section.Key) throw RestAfterKeys(marker.Position);
+                    var keysFollow = index + 2 < parameters.Count && parameters[index + 2] is Symbol { Package: null, Name: "&key" };
+                    if (rest || index != parameters.Count - 2 && !keysFollow) throw BadRestMarker(parameter.Position);
                     (rest, section) = (true, Section.Rest);
                     continue;
                 }
@@ -151,6 +152,16 @@ public sealed partial class Evaluator
     internal static EvalException UnknownMarker(Symbol marker) =>
         new($"Unknown parameter marker: {marker.Name}", marker.Position);
 
+    private static EvalException RestAfterKeys(SourcePosition at) =>
+        new("& must come before &key", at)
+        {
+            Explain = _ => new Diagnostic("Parameters out of order")
+            {
+                Primary = new Label(default, "this comes after &key"),
+                Hint = "Write & and its name before &key, as in [frame & options &key title]."
+            }
+        };
+
     internal static EvalException BadRestMarker(SourcePosition at) =>
         new("& must be followed by exactly one parameter name", at);
 
@@ -177,7 +188,7 @@ public sealed partial class Evaluator
         for (var i = required; i < positional; i++)
             scope.Bind(closure.Parameters[i], i < args.Length ? args[i] : DefaultOf(closure, i, scope));
         if (closure.IsVariadic)
-            scope.Bind(closure.Parameters[^1], new List(args.Length > positional ? args[positional..] : []));
+            scope.Bind(closure.Parameters[positional], new List(args.Length > positional ? args[positional..] : []));
         if (closure.KeyCount > 0)
             BindKeys(closure, args.Length > positional ? args[positional..] : [], scope, at, call);
         return scope;
@@ -213,6 +224,18 @@ public sealed partial class Evaluator
         };
     }
 
+    private static EvalException MissingValue(string name, string keyword, List? call, SourcePosition at) =>
+        new($"{name}: :{keyword} has no value", at)
+        {
+            Explain = _ => new Diagnostic("Missing value")
+            {
+                Primary = new Label(
+                    call?.Rest.LastOrDefault(item => item is KeywordValue k && k.Name == keyword)?.Position ?? default,
+                    "this option has no value"),
+                Hint = $"Write a value after :{keyword}."
+            }
+        };
+
     // The arguments after the positional ones are :name value pairs.
     private void BindKeys(
         ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at, List? call)
@@ -220,9 +243,6 @@ public sealed partial class Evaluator
         var name = closure.Name ?? "the function";
         var first = closure.Parameters.Length - closure.KeyCount;
         var known = closure.Parameters[first..];
-        if (pairs.Length % 2 != 0)
-            throw new EvalException($"{name}: keyword arguments must come in :name value pairs", at);
-
         var given = new Dictionary<string, SExprBase>();
         for (var i = 0; i < pairs.Length; i += 2)
         {
@@ -230,6 +250,8 @@ public sealed partial class Evaluator
                 throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at);
             if (!known.Contains(keyword.Name))
                 throw UnknownKeyword(closure, keyword.Name, known.ToArray(), call, at);
+            if (i + 1 == pairs.Length)
+                throw MissingValue(name, keyword.Name, call, at);
             if (!given.TryAdd(keyword.Name, pairs[i + 1]))
                 throw new EvalException($"{name}: keyword {keyword.ToSyntax()} given twice", at);
         }

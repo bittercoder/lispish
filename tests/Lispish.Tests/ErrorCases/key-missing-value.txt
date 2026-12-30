@@ -1,0 +1,7 @@
+error: Missing value
+  ┌─ key-missing-value.lsp:2:14
+  │
+2 │ (connect "a" :port)
+  │              ^^^^^ this option has no value
+
+Write a value after :port.
