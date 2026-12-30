@@ -71,7 +71,7 @@ internal sealed partial class Server
         if (index.TokenAt(offset) is not var (start, end)) return null;
         var name = text[start..end];
         // A local name goes to its binding, which a global of the same name does not hide from the walk.
-        var (from, to) = ResolverOf(UriOf(parameters), text)?.Resolve(offset) is { Declaration: { } declaration }
+        var (from, to) = EditingResolverOf(UriOf(parameters), text)?.Resolve(offset) is { Declaration: { } declaration }
             ? (declaration.Range.Start, declaration.Range.End)
             : Definitions.Find(text, KnownForms).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition
                 ? (definition.NameStart, definition.NameEnd)
@@ -177,13 +177,13 @@ internal sealed partial class Server
         var uri = UriOf(parameters);
         var cursor = CursorOffset(index, parameters);
         // An alias may be only the start of what is written, as in Alias:Member.
-        if (ResolverOf(uri, text)?.Resolve(cursor) is { IsLocal: false } resolution
+        if (EditingResolverOf(uri, text)?.Resolve(cursor) is { IsLocal: false } resolution
             && resolution.Occurrences.FirstOrDefault(o => o.Range.Start <= cursor && cursor <= o.Range.End) is { } at
             && AliasNamed(uri, text, resolution.Name) is not null)
             (start, end, name) = (at.Range.Start, at.Range.End, resolution.Name);
 
         // Where an alias starts what is written, its origin is not that of the member after it.
-        var starts = ResolverOf(uri, text)?.Resolve(start);
+        var starts = EditingResolverOf(uri, text)?.Resolve(start);
         var origin = starts is not null && starts.Name != name && AliasNamed(uri, text, starts.Name) is not null
             ? null
             : OriginAt(uri, start);

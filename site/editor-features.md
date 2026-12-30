@@ -56,8 +56,8 @@ A rename that would change what some code means is refused. So is renaming a bui
 a name that a module doesn't export. A quick fix is often a guess, so check it. The editor marks one as preferred
 only when nothing else could have been meant.
 
-While a file doesn't parse, the outline and definitions are unavailable. Completion still offers the names from the
-last successful parse, and parameter help, folding and selection still work.
+A file is read one top-level form at a time, so a definition that you haven't finished doesn't stop help with the rest
+of the file. It keeps its own parameter help. Rename and references need the whole file to parse.
 
 ## Type aliases
 
@@ -71,7 +71,7 @@ uses the type's own name, so you can't rename it.
 ## Workspaces and modules
 
 The server reads every `.lsp` file in the folders you open, except under `bin`, `obj`, `node_modules` and `.git`. It
-reads an open file as it is in the editor, and leaves out a file that doesn't parse.
+reads an open file as it is in the editor. A form that doesn't parse gives only its names and parameters.
 
 It follows names between files the way [modules](modules.md) use them: export lists, `require` with `:as`, `:refer` and
 `:rename`, re-exports, and `load` of a literal path. A `require` or `load` inside a function or `let` isn't seen by the

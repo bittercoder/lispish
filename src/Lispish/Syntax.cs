@@ -36,7 +36,35 @@ internal sealed class Syntax
     public List<Node> Top { get; } = [];
     public List<Comment> Comments { get; } = [];
 
+    /// <summary>
+    /// The shape of a text. Where a top-level form is never closed, a form that defines something and starts a line is taken
+    /// to be at the top level itself, so that what is after an unfinished definition is not inside it.
+    /// </summary>
     public static Syntax Of(string text)
+    {
+        var syntax = Read(text, recover: false);
+        return syntax.Top is [.., { Closed: false }] ? Read(text, recover: true) : syntax;
+    }
+
+    // What a top-level form starts with, beside the heads of DefinitionHeads, and that is seldom written at the start of a
+    // line inside another form.
+    private static readonly HashSet<string> TopLevelHeads = new(StringComparer.Ordinal)
+    {
+        "defmacro", "defpattern", "defgeneric", "defmethod", "defrecord", "defunion", "defclass", "definterface",
+        "defprotocol", "defexception", "defonce", "defserver", "defstage", "defendpoints", "require", "module",
+        "deprecate", "import"
+    };
+
+    private static bool StartsDefinition(string text, int at)
+    {
+        if (at >= text.Length || text[at] != '(') return false;
+        var end = at + 1;
+        while (end < text.Length && !Highlighter.EndsName(text, end)) end++;
+        var head = text[(at + 1)..end];
+        return DefinitionHeads.IsDefinition(head) || TopLevelHeads.Contains(head);
+    }
+
+    private static Syntax Read(string text, bool recover)
     {
         var syntax = new Syntax();
         Node? open = null;
@@ -47,6 +75,11 @@ internal sealed class Syntax
         {
             var c = text[i];
             var start = i;
+            if (recover && open is not null && (i == 0 || text[i - 1] == '\n') && StartsDefinition(text, i))
+            {
+                for (; open is not null; open = open.Parent) open.End = i;
+            }
+
             if (readers.At(i).IsBlank(c))
             {
                 i++;
@@ -102,8 +135,10 @@ internal sealed class Syntax
             {
                 for (i++; i < text.Length && text[i] != '"'; i++)
                     if (text[i] == '\\') i++;
-                i = Math.Min(i + 1, text.Length);
-                Add(new Node(NodeKind.String, start, open) { End = i });
+                var ended = i < text.Length;
+                // A string that is never ended stops where the next definition starts.
+                i = ended ? i + 1 : recover && NextDefinition(text, start) is { } next ? next : text.Length;
+                Add(new Node(NodeKind.String, start, open) { End = i, Closed = ended });
             }
             else if (Scanning.CharacterPrefix(text.AsSpan(i)) is var prefix and > 0)
             {
@@ -123,6 +158,14 @@ internal sealed class Syntax
         return syntax;
     }
 
+    private static int? NextDefinition(string text, int from)
+    {
+        for (var at = text.IndexOf("\n(", from, StringComparison.Ordinal); at >= 0; at = text.IndexOf("\n(", at + 1, StringComparison.Ordinal))
+            if (StartsDefinition(text, at + 1))
+                return at + 1;
+        return null;
+    }
+
     /// <summary>The innermost list, vector, map or set that has the offset between its brackets, or null at the top level.</summary>
     public Node? Around(int offset)
     {
@@ -135,20 +178,5 @@ internal sealed class Syntax
         }
 
         return found;
-    }
-
-    /// <summary>Whether the offset is inside a comment or a string.</summary>
-    public bool InsideCommentOrString(int offset) =>
-        Comments.Any(c => c.Start < offset && (offset < c.End || offset == c.End && !c.IsBlock)) || StringAround(Top, offset);
-
-    private static bool StringAround(List<Node> nodes, int offset)
-    {
-        foreach (var node in nodes)
-        {
-            if (node.Kind == NodeKind.String && node.Start < offset && offset < node.End) return true;
-            if (node.IsContainer && node.Start < offset && offset <= node.End && StringAround(node.Children, offset)) return true;
-        }
-
-        return false;
     }
 }

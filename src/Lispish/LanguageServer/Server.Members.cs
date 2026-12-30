@@ -55,7 +55,7 @@ internal sealed partial class Server
     {
         if (_crossFile.OriginOf(file, typeName) is not { } origin) return null;
         var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
-        if (named is not [{ Form: "defclass" } definition]) return null;
+        if (named is not [{ Form: "defclass", Broken: false } definition]) return null;
         if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
         return other.Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start) is { } form
             ? (origin.File.Text, form)

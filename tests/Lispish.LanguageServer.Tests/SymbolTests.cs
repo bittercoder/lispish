@@ -55,11 +55,11 @@ public class SymbolTests
     }
 
     [Fact]
-    public void ADocumentThatDoesNotParseHasNoSymbols()
+    public void ADocumentThatDoesNotParseHasTheSymbolsThatCanBeRead()
     {
         using var client = Open("(def x");
         var symbols = client.Request("textDocument/documentSymbol", new JsonObject { ["textDocument"] = TestClient.Uri(Uri) })["result"]!;
-        Assert.Empty(symbols.AsArray());
+        Assert.Equal("x", (string?)Assert.Single(symbols.AsArray())!["name"]);
     }
 
     [Fact]

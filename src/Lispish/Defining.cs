@@ -101,13 +101,7 @@ internal static class Defining
                 names.Add(text[name.Start..name.End]);
             // Parsed a form at a time, as the rest of the text may not parse.
             if (text.AsSpan(form.Start, form.End - form.Start).Contains(":refer", StringComparison.Ordinal))
-                try
-                {
-                    foreach (var parsed in SourceStore.Parse(text[form.Start..form.End])) AddReferred(parsed, names);
-                }
-                catch (ParseException)
-                {
-                }
+                foreach (var parsed in HalfWritten.Forms(text, form.Start, form.End) ?? []) AddReferred(parsed, names);
         }
 
         return names;
