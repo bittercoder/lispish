@@ -11,6 +11,10 @@ internal sealed partial class Server
     private SymbolResolver? ResolverOf(string uri, string text) =>
         SymbolResolver.TryCreate(text, FormsFor(uri), ImportedAliases(uri).Keys);
 
+    // A resolver for help with a text that may be half written: it knows the names of the forms that parse. It is not for
+    // what needs every use of a name, such as renaming.
+    private SymbolResolver? EditingResolverOf(string uri, string text) => ResolverOf(uri, HalfWritten.Of(text).Readable);
+
     // The definition of a type alias that a name in a document stands for, its own or one it requires.
     private (FileInfo? File, Definition Definition)? AliasNamed(string uri, string text, string name)
     {

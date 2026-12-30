@@ -717,7 +717,7 @@ internal sealed partial class Server
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
-            if (named.Count == 0 || named.Any(d => !DefinitionHeads.IsDefinition(d.Form)
+            if (named.Count == 0 || named.Any(d => d.Broken || !DefinitionHeads.IsDefinition(d.Form)
                     && d.Form is not ("defgeneric" or "defrecord" or "defmacro")
                     || DefinitionHeads.IsDefine(d.Form) && !DefinitionHeads.IsAsync(d.Form) && d.SymbolKind != 12)) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
@@ -738,7 +738,7 @@ internal sealed partial class Server
 
         if (parameters is null && builtIns && !use.IsLocal && _crossFile.OriginOf(file, use.Name) is null
             && Evaluator.Describe(use.Name) is (_, { Length: > 2 } signature))
-            parameters = Join(signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
+            parameters = SignatureHelper.Join(signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
         return parameters is null ? null : new Callee([parameters], null, use.Name);
     }
 

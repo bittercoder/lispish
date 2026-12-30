@@ -74,7 +74,7 @@ internal sealed partial class Server
         };
     }
 
-    // The names a document defined when it last parsed, as text being typed often does not.
+    // The names that each document defines.
     private readonly Dictionary<string, string[]> _definedNames = [];
 
     // What importers depend on in each document, as of when they were last told.
@@ -97,7 +97,7 @@ internal sealed partial class Server
         _documents[uri] = text;
         _workspace.SetOpen(uri, text);
         _clientUris[Workspace.Canonical(uri)] = uri;
-        if (Definitions.TryFind(text, FormsFor(uri)) is { } found) _definedNames[uri] = [.. found.Select(d => d.Name).Distinct()];
+        _definedNames[uri] = [.. Definitions.Find(text, FormsFor(uri)).Select(d => d.Name).Distinct()];
         PublishDiagnostics(uri, Diagnose(uri, text));
         RepublishDependents(uri);
     }

@@ -392,10 +392,10 @@ public sealed partial class Completer(Evaluator evaluator)
     private IReadOnlyDictionary<string, Deprecation> DeprecationsIn(string text) => Deprecation.In(
         Read(text).Top
             .Where(n => n is { Head: { } head } && text[head.Start..head.End] == "deprecate")
-            .SelectMany(n => SourceReading.ReadSlice(new SourceText(null, text), n.Start, n.End)));
+            .SelectMany(n => HalfWritten.Forms(text, n.Start, n.End) ?? []));
 
     private static string? DocOf(string text, Node definition) =>
-        SourceReading.ReadSlice(new SourceText(null, text), definition.Start, definition.End) is [List form]
+        HalfWritten.Forms(text, definition.Start, definition.End) is [List form]
             ? TextDefinition.Doc(form)
             : null;
 
