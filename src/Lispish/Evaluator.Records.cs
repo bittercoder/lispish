@@ -123,6 +123,10 @@ public sealed partial class Evaluator
     },
             signature: ["\"name\""], doc: "The names of the fields of the record that defrecord last made with that name, as strings, or nil.");
 
+    /// <summary>The fields of each record that has been defined, for completion.</summary>
+    internal IEnumerable<(string Record, string Field)> RecordFields() =>
+        _recordTypes.Values.SelectMany(type => type.Fields.Select(field => (type.Name, field)));
+
     // (record-of x) is the record that a name stands for where the macro being expanded was called, as a list of a number
     // for its type, its name and its fields, or nil. The name is found by its test, name?, which is what the code that match
     // makes calls, so a record is seen as that code will see it. x can also be such a test itself.
@@ -182,8 +186,34 @@ public sealed partial class Evaluator
             { Signature = new CallSignature(predicate, ["x"]), Doc = $"True if x is a {type.Name}.", Tests = type });
     }
 
+    // (with record :field value...) is a copy of the record with those fields changed, as C#'s with is.
+    private void DefineWith() => DefineBuiltin("with", With,
+        signature: ["record", "& changes"],
+        doc: "A copy of the record with the named fields changed, as in (with book :pages 500).");
+
+    private SExprBase With(IReadOnlyList<SExprBase> args, SourcePosition at)
+    {
+        if (args.Count % 2 == 0) throw EvalException.Misused("with expects (with record :field value ...)");
+        if (args[0] is not RecordValue { Type.Scope: not null } record)
+            throw NotA(0, "with", "a record", args[0], "Give with the record to copy first, as in (with book :pages 500).");
+
+        var type = record.Type;
+        var values = record.Values.ToArray();
+        var from = Enumerable.Repeat(0, values.Length).ToArray();
+        for (var i = 1; i < args.Count; i += 2)
+        {
+            if (args[i] is not KeywordValue key)
+                throw NotA(i, "with", "a field name", args[i], "Name each field to change, as in (with book :pages 500).");
+            var field = type.Fields.IndexOf(key.Name);
+            if (field < 0) throw UnknownField("with", key, type, i);
+            (values[field], from[field]) = (args[i + 1], i + 1);
+        }
+
+        return new RecordValue(type, CheckFields(type, values, i => from[i])) { Position = at };
+    }
+
     // The arguments as the fields of a new record, once each has been checked against its declared type.
-    private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args)
+    private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null)
     {
         var values = args.ToArray();
         for (var i = 0; i < type.Types.Length; i++)
@@ -193,7 +223,7 @@ public sealed partial class Evaluator
             {
                 var (shown, kind, expected) = Said(declared, values[i]);
                 throw EvalException.Blaming($"{type.Name}: {declared.Name} must be {expected}, but was given {shown}, {kind}",
-                    new Blame(i, type.Name, expected, values[i])
+                    new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
                         Fault = ("Wrong type", $"this is {kind}"),
                         Hint = Advice(declared, values[i])

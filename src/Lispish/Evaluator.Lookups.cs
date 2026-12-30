@@ -60,7 +60,7 @@ public sealed partial class Evaluator
         {
             RecordValue record => record.Type.Fields.IndexOf(key.Name) is >= 0 and var field ? record.Values[field]
                 : hasDefault ? fallback
-                : throw PlaceIn(NoField(key, record), call, at),
+                : throw PlaceIn(UnknownField(key.ToSyntax(), key, record.Type, 0), call, at),
             MapValue map => map.Items.TryGetValue(key, out var found) ? found : fallback,
             NilValue => fallback,
             DotNetObject => DotNetEntry(key, collection, fallback, call, at),
@@ -92,18 +92,18 @@ public sealed partial class Evaluator
         return value;
     }
 
-    private static EvalException NoField(KeywordValue key, RecordValue record)
+    private static EvalException UnknownField(string caller, KeywordValue key, RecordType type, int argument)
     {
         var name = key.ToSyntax();
-        var fields = record.Type.Fields.Select(f => ":" + f).ToList();
+        var fields = type.Fields.Select(f => ":" + f).ToList();
         var hint = Suggest.DidYouMean(Suggest.Similar(name, fields))
-            ?? (fields.Count == 0 ? $"A {record.Type.Name} has no fields." : $"Its fields are {Suggest.Join(fields)}.");
-        return EvalException.Blaming($"{name}: {record.Type.Name} has no field {name}",
-            new Blame(0, name, record.Type.Name, record)
+            ?? (fields.Count == 0 ? $"A {type.Name} has no fields." : $"Its fields are {Suggest.Join(fields)}.");
+        return EvalException.Blaming($"{caller}: {type.Name} has no field {name}",
+            new Blame(argument, caller, type.Name, key)
             {
-                Fault = ("Unknown field", $"a {record.Type.Name} has no {name}"),
+                Fault = ("Unknown field", $"a {type.Name} has no {name}"),
                 Hint = hint,
-                LabelsCall = true
+                LabelsCall = argument == 0
             });
     }
 

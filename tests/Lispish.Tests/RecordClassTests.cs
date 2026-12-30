@@ -71,4 +71,40 @@ public class RecordClassTests
     public void FieldsThatShareADotNetNameAreRefused() => Assert.Equal(
         "defrecord: the fields read-write and readWrite are both ReadWrite in .NET",
         Fails("(defrecord p [read-write readWrite])"));
+
+    [Theory]
+    [InlineData("(with (book \"Dune\" 412) :pages 500)", "#<book :title \"Dune\" :pages 500>")]
+    [InlineData("(def b (book \"a\" 1)) (with b :title \"b\" :pages 2) b", "#<book :title \"a\" :pages 1>")]
+    public void WithMakesAChangedCopy(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(with (book \"a\" 1) :titel \"b\")", "with: book has no field :titel")]
+    [InlineData("(with (book \"a\" 1) :pages \"b\")", "book: pages must be Integer, but was given \"b\", a String")]
+    [InlineData("(with 5 :pages 1)", "with: expected a record, got 5")]
+    [InlineData("(with (book \"a\" 1) :pages)", "with expects (with record :field value ...)")]
+    public void WithIsChecked(string source, string message) => Assert.Equal(message, Fails(source));
+
+    [Fact]
+    public void AnEvaluatorWithRecordClassesUnloads()
+    {
+        var made = MakeAndDispose();
+        for (var i = 0; i < 20 && made.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(made.IsAlive);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference MakeAndDispose()
+    {
+        using var evaluator = new Evaluator();
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(
+            "(defunion shape (circle r) (dot)) (defrecord b [(s :type shape)]) (.GetType (b (circle 1)))"))
+            result = evaluator.Eval(expression);
+        return new WeakReference(((DotNetObject)result).Value);
+    }
 }

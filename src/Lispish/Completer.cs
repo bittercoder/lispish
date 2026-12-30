@@ -215,7 +215,41 @@ public sealed partial class Completer(Evaluator evaluator)
         }
 
         Gather(syntax.Top);
+        // A field is read by its name, and named to with.
+        var readsField = start > 0 && text[start - 1] == '(';
+        if (readsField || CompletionScope.Around(syntax, cursor) is [.., { Head: { } inner }] && text[inner.Start..inner.End] == "with")
+            foreach (var (record, field) in FieldsWritten(text, syntax.Top).Concat(evaluator.RecordFields()))
+                offered.TryAdd(":" + field, "field of " + record);
         return Matching(start, text[start..cursor], offered.Keys, name => offered[name], _ => "keyword");
+    }
+
+    // The fields of the records that the text defines, which need not have been run.
+    private static IEnumerable<(string Record, string Field)> FieldsWritten(string text, IEnumerable<Node> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            if (!node.IsContainer) continue;
+            var parts = node.Children;
+            var word = parts is [{ Kind: NodeKind.Atom } first, { Kind: NodeKind.Atom } second, ..]
+                ? (Head: text[first.Start..first.End], Name: text[second.Start..second.End])
+                : default;
+            if (word.Head == "defrecord" && parts.Skip(2).FirstOrDefault(p => p.IsContainer) is { } fields)
+                foreach (var field in fields.Children)
+                    if (NameOfField(field) is { } name) yield return (word.Name, name);
+
+            if (word.Head == "defunion")
+                foreach (var each in parts.Skip(2).Where(p => p.IsContainer && p.Children.Count > 0))
+                    foreach (var field in each.Children.Skip(1))
+                        if (NameOfField(field) is { } name) yield return (text[each.Children[0].Start..each.Children[0].End], name);
+
+            foreach (var found in FieldsWritten(text, parts)) yield return found;
+        }
+
+        string? NameOfField(Node field)
+        {
+            var written = field.IsContainer ? field.Children.FirstOrDefault() : field;
+            return written is { Kind: NodeKind.Atom } && text[written.Start] != ':' ? text[written.Start..written.End] : null;
+        }
     }
 
     // The forms that can be written where a list's first word is being typed, if that list is in a class body.
