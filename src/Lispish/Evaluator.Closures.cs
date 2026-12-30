@@ -217,26 +217,29 @@ public sealed partial class Evaluator
         ClosureValue closure, string keyword, string[] known, List? call, SourcePosition at)
     {
         var name = CalledName(closure, call);
-        var keywords = known.Select(k => ":" + k).ToList();
-        var takes = string.Join(", ", keywords);
-        return new EvalException($"{name}: unknown keyword :{keyword}; it takes {takes}", at)
+        return new EvalException(UnknownKeywordMessage(name, keyword, known), at)
         {
-            Explain = _ =>
-            {
-                var written = WrittenKeyword(call, keyword);
-                var near = Suggest.Similar(keyword, known).Select(k => ":" + k).ToList();
-                return new Diagnostic("Unknown keyword")
-                {
-                    Primary = new Label(written, $"{name} has no :{keyword} keyword"),
-                    Secondary = closure.DefinedAt.IsKnown
-                        ? [new Label(closure.DefinedAt, $"{name} takes {takes}")]
-                        : [],
-                    Hint = Suggest.DidYouMean(near) ?? (keywords.Count == 1
-                        ? $"Its only keyword is {keywords[0]}."
-                        : $"Its keywords are {Suggest.Join(keywords)}."),
-                    Fixes = written.IsKnown ? FixEdits.Renames(written, ":" + keyword, near) : []
-                };
-            }
+            Explain = _ => UnknownKeywordDiagnostic(name, keyword, known, WrittenKeyword(call, keyword), closure.DefinedAt)
+        };
+    }
+
+    // What is said of a keyword that a function does not take, both when it runs and before.
+    internal static string UnknownKeywordMessage(string name, string keyword, string[] known) =>
+        $"{name}: unknown keyword :{keyword}; it takes {string.Join(", ", known.Select(k => ":" + k))}";
+
+    internal static Diagnostic UnknownKeywordDiagnostic(
+        string name, string keyword, string[] known, SourcePosition written, SourcePosition definedAt)
+    {
+        var keywords = known.Select(k => ":" + k).ToList();
+        var near = Suggest.Similar(keyword, known).Select(k => ":" + k).ToList();
+        return new Diagnostic("Unknown keyword")
+        {
+            Primary = new Label(written, $"{name} has no :{keyword} keyword"),
+            Secondary = definedAt.IsKnown ? [new Label(definedAt, $"{name} takes {string.Join(", ", keywords)}")] : [],
+            Hint = Suggest.DidYouMean(near) ?? (keywords.Count == 1
+                ? $"Its only keyword is {keywords[0]}."
+                : $"Its keywords are {Suggest.Join(keywords)}."),
+            Fixes = written.IsKnown ? FixEdits.Renames(written, ":" + keyword, near) : []
         };
     }
 
@@ -274,14 +277,18 @@ public sealed partial class Evaluator
         };
 
     private static EvalException GivenTwice(string name, string keyword, List? call, SourcePosition at) =>
-        new($"{name}: keyword :{keyword} given twice", at)
+        new(GivenTwiceMessage(name, keyword), at)
         {
-            Explain = _ => new Diagnostic("Written twice")
-            {
-                Primary = new Label(WrittenKeyword(call, keyword), $":{keyword} is already given"),
-                Hint = $"Write :{keyword} once."
-            }
+            Explain = _ => GivenTwiceDiagnostic(keyword, WrittenKeyword(call, keyword))
         };
+
+    internal static string GivenTwiceMessage(string name, string keyword) => $"{name}: keyword :{keyword} given twice";
+
+    internal static Diagnostic GivenTwiceDiagnostic(string keyword, SourcePosition written) => new("Written twice")
+    {
+        Primary = new Label(written, $":{keyword} is already given"),
+        Hint = $"Write :{keyword} once."
+    };
 
     private static EvalException MissingValue(string name, string keyword, List? call, SourcePosition at) =>
         new($"{name}: :{keyword} has no value", at)

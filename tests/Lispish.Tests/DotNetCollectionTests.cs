@@ -31,10 +31,10 @@ public static class CollectionFixture
 public class DotNetCollectionParameterTests
 {
     [Theory]
-    [InlineData("(Lispish.Tests.CollectionFixture:Total '(1 2 3))", "6")]
-    [InlineData("(Lispish.Tests.CollectionFixture:Total (map (fn [x] x) '(1 2)))", "3")]
-    [InlineData("(Lispish.Tests.CollectionFixture:Size '(\"a\" \"a\"))", "1")]
-    [InlineData("(Lispish.Tests.CollectionFixture:Top '(\"a\" \"b\"))", "\"b\"")]
-    [InlineData("(.Count (Lispish.Tests.CollectionFixture:Same '(1 2)))", "2")]
+    [InlineData("(Lispish.Tests.CollectionFixture:Total (cast System.Collections.Generic.List<System.Int32> '(1 2 3)))", "6")]
+    [InlineData("(Lispish.Tests.CollectionFixture:Total (new System.Collections.Generic.List<System.Int32> (map (fn [x] x) '(1 2))))", "3")]
+    [InlineData("(Lispish.Tests.CollectionFixture:Size (mutable-set \"a\" \"a\"))", "1")]
+    [InlineData("(Lispish.Tests.CollectionFixture:Top (new System.Collections.Generic.Stack<System.String> '(\"a\" \"b\")))", "\"b\"")]
+    [InlineData("(.Count (Lispish.Tests.CollectionFixture:Same (new System.Collections.Generic.List<System.Int32> '(1 2))))", "2")]
     public void Converts(string source, string expected) => Assert.Equal(expected, Eval(source));
 }

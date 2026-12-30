@@ -1,0 +1,7 @@
+error: This value does not fit
+  ┌─ dotnet-set-keyword-not-a-member.lsp:1:1
+  │
+1 │ (set! System.Console:ForegroundColor :gren)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ :gren is not a System.ConsoleColor
+
+Did you mean :green?

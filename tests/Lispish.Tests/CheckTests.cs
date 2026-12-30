@@ -46,6 +46,32 @@ public sealed class CheckTests : IDisposable
         Assert.Contains("other.lsp", problems);
     }
 
+    [Theory]
+    [InlineData("(defn f [&key width] width)\n(f :widht 2)", "f has no :widht keyword", "Did you mean :width?")]
+    [InlineData("(defn f [a &optional b &key (width 1)] width)\n(f 1 2 :heigth 2)", "f has no :heigth keyword", "Its only keyword is :width.")]
+    [InlineData("(defn f [&key width] width)\n(f :width 1 :width 2)",  ":width is already given", "Write :width once.")]
+    public void A_wrong_keyword_is_reported_before_running(string source, string label, string hint)
+    {
+        Project(source);
+
+        var (code, output, problems) = Check();
+
+        Assert.Equal((1, "Checked 1 file: 1 warning."), (code, output));
+        Assert.Contains(label, problems);
+        Assert.Contains(hint, problems);
+    }
+
+    [Theory]
+    [InlineData("(defn f [a &key width] [a width])\n(f :other :width 2)")]
+    [InlineData("(defn f [&key width] width)\n(def k :width)\n(f k 2)")]
+    [InlineData("(defn f [& xs &key width] [xs width])\n(f :width 2)")]
+    public void A_keyword_that_may_be_right_is_not_reported(string source)
+    {
+        Project(source);
+
+        Assert.Equal((0, "Checked 1 file: no problems."), (Check().Code, Check().Output));
+    }
+
     [Fact]
     public void A_sound_project_has_no_problems()
     {
