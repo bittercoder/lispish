@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ define-built-bad.lsp:1:45
+  │
+1 │ (defmacro broken [] (list (symbol "define") 1 2))
+  │                                             ^ this is not a name
+
+define is written:
+
+    (define name expr) or (define (name parameter...) [doc] body...)
+
+For example: (define total 0) or (define (add a b) (+ a b))

@@ -1,11 +1,9 @@
 namespace Lispish.Tests;
 
-/// <summary>The forms from before 0.6.0 are refused, with what to write, but where the code keeps them.</summary>
+/// <summary>The forms from before 0.6.0 are refused, with what to write.</summary>
 [TestClass(DisableParallelization = true)]
 public class RefusedOldFormTests
 {
-    private const string CommonLisp = "(require lispish.common-lisp)\n";
-
     private static EvalException Fails(string source)
     {
         using var evaluator = new Evaluator();
@@ -136,19 +134,6 @@ public class RefusedOldFormTests
         Assert.Equal(result, Eval(source));
 
     [Theory]
-    [InlineData("(define x 1) x", "1")]
-    [InlineData("(define (f a) a) (f 1)", "1")]
-    [InlineData("((lambda (a) a) 1)", "1")]
-    [InlineData("((=> x x) 1)", "1")]
-    [InlineData("(let (x 1) x)", "1")]
-    [InlineData("((fn () 1))", "1")]
-    [InlineData("($ (x 1) \"{x}\")", "\"1\"")]
-    [InlineData("($ \"{(let (a 1) a)}\")", "\"1\"")]
-    [InlineData("($ \"{#\\\\a}\")", "\"a\"")]
-    public void TheCommonLispReaderKeepsTheOldForms(string source, string result) =>
-        Assert.Equal(result, Eval(CommonLisp + source));
-
-    [Theory]
     [InlineData("(def c #\\a)", "(def c \\a)", "Old character")]
     [InlineData("(def c #\\space)", "(def c \\space)", "Old character")]
     [InlineData("(def c #\\()", "(def c \\()", "Old character")]
@@ -160,9 +145,6 @@ public class RefusedOldFormTests
         Assert.Equal(title, error.Diagnostic.Title);
         Assert.Equal(corrected, Fix.Apply(source, Assert.Single(error.Diagnostic.Fixes).Edits));
     }
-
-    [Fact]
-    public void OldLiteralsReadAsCommonLisp() => Assert.Equal("[1 \\a]", Eval(CommonLisp + "#(1 #\\a)"));
 
     [Theory]
     [InlineData("($ \"{#\\\\a}\")")]

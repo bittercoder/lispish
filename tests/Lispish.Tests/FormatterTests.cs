@@ -8,8 +8,6 @@ public class FormatterTests
 {
     private static string Lines(params string[] lines) => string.Join("\n", lines) + "\n";
 
-    private const string Require = "(require lispish.common-lisp)\n";
-
     private static void Formats(string source, string expected)
     {
         var formatted = Formatter.Format(source);
@@ -38,11 +36,9 @@ public class FormatterTests
         Formats(Lines("(project frame :a", ":b)"), Lines("(project frame :a", "         :b)"));
 
     [Theory]
-    [InlineData("(f  #(1   2)  #C(1 2)  #c(3 4))", "(f #(1 2) #C(1 2) #c(3 4))\n")]
-    [InlineData("(f #x1F #b101 0b11 3d0 #\\u03BB)", "(f #x1F #b101 0b11 3d0 #\\u03BB)\n")]
-    [InlineData("#(  1\n2 )", "#(1\n  2)\n")]
-    public void TheCommonLispReaderSyntaxIsKept(string source, string expected) =>
-        Formats(Require + source, Require + expected);
+    [InlineData("(f  #C(1 2)  #c(3 4))", "(f #C(1 2) #c(3 4))\n")]
+    [InlineData("(f #x1F #b101 0b11 3d0 \\u03BB)", "(f #x1F #b101 0b11 3d0 \\u03BB)\n")]
+    public void NumberSpellingsAreKept(string source, string expected) => Formats(source, expected);
 
     [Theory]
     [InlineData("  (  +   1\t2  )  ", "(+ 1 2)\n")]

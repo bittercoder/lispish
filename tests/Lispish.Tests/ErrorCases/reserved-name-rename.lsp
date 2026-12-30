@@ -1,1 +1,1 @@
-(require lispish.common-lisp :refer (cond) :rename ((cond if)))
+(require lispish.testing :refer (is) :rename ((is if)))

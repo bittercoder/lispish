@@ -8,8 +8,6 @@ namespace Lispish.Tests;
 /// </summary>
 public class ShadowedFormNamesTests
 {
-    private const string Cl = "(require lispish.common-lisp :refer (defvar defparameter defun defstruct defclass make-instance))\n";
-
     private const string Frames = """
         (require lispish.frames :as f)
         (def sales (f/columns :units [3 0]))
@@ -33,11 +31,6 @@ public class ShadowedFormNamesTests
         ("(defn-async f [NAME] (match 1 x (NAME (await (System.Threading.Tasks.Task:FromResult x)))))", "(await (f inc))", "2"),
         (Frames, "(f/column (f/with sales :x (let [k 1] [k :units])) :x)", "[[1 :units] [1 :units]]"),
         (Frames, "(f/column (f/with sales :x (.Day (new System.DateOnly 2026 1 (NAME 1)))) :x)", "[2 2]"),
-        (Cl, "(defvar v (NAME 1)) v", "2"),
-        (Cl, "(defparameter p (NAME 1)) p", "2"),
-        (Cl, "(defun g (x) (NAME x)) (g 1)", "2"),
-        (Cl, "(defstruct pt x) (pt-x (make-pt :x (NAME 1)))", "2"),
-        (Cl, "(defclass c () ((a :initarg :a :initform (NAME 1) :reader c-a))) (c-a (make-instance 'c))", "2"),
     ];
 
     private static readonly string[] Names = ["fn", "def", "defn", "defn-async", "fn-async"];

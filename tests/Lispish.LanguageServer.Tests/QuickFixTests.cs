@@ -101,9 +101,9 @@ public class QuickFixTests
     [Fact]
     public void ANameThatABuiltInModuleExportsOffersTheRequire()
     {
-        var (message, titles, fixedText) = Warned("(print (mapcar (fn [x] x) (list 1)))", "undefined-symbol");
-        Assert.Contains("(require lispish.common-lisp :refer (mapcar))", titles[0]);
-        Assert.StartsWith("(require lispish.common-lisp :refer (mapcar))\n(print", fixedText);
+        var (message, titles, fixedText) = Warned("(print (with-permit 1 2))", "undefined-symbol");
+        Assert.Contains("(require lispish.stm :refer (with-permit))", titles[0]);
+        Assert.StartsWith("(require lispish.stm :refer (with-permit))\n(print", fixedText);
     }
 
     private static string[] Messages(string text)
@@ -145,7 +145,7 @@ public class QuickFixTests
     [InlineData("(print (count))", "The function count takes 1 argument but is given 0")]
     [InlineData("(require lispish.frame :as f)", "require: there is no built-in module lispish.frame\nDid you mean lispish.frames?")]
     [InlineData("(require lispish.frames :as f)\n(print (f/colums 1))", "lispish.frames does not export colums\nDid you mean f/column or f/columns?")]
-    [InlineData("(require lispish.common-lisp :refer (defunn))", "lispish.common-lisp does not export defunn\nDid you mean defun?")]
+    [InlineData("(require lispish.testing :refer (deftset))", "lispish.testing does not export deftset\nDid you mean deftest?")]
     [InlineData("(flow f\n  (a))", "flow f: a node is written (id descriptor [:in ref...])")]
     [InlineData("(flow f a)", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
     [InlineData("(flow f\n  [a (flow/source (range 3))])", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]

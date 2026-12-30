@@ -53,9 +53,4 @@ public class OldFormQuickFixTests
         Assert.Equal(1, (int)Assert.Single(diagnostics)!["severity"]!);
         Assert.Equal(corrected, Apply(text, Assert.Single(actions)!));
     }
-
-    [Theory]
-    [InlineData("(require lispish.common-lisp)\n(define (f x) x)")]
-    [InlineData("(require lispish.common-lisp)\n(print #(1 2))")]
-    public void CommonLispKeepsThem(string text) => Assert.Empty(Open(text).Diagnostics);
 }

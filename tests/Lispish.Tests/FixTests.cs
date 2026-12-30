@@ -59,7 +59,7 @@ public class FixTests
 
     [Theory]
     [InlineData("(defrecord book [title])\n(book-titel 1)", "(defrecord book [title])\n(book-title 1)")]
-    [InlineData("(require lispish.common-lisp :refer (defunn))", "(require lispish.common-lisp :refer (defun))")]
+    [InlineData("(require lispish.testing :refer (deftset))", "(require lispish.testing :refer (deftest))")]
     [InlineData("(def s \"abc\")\ns.Lenght", "(def s \"abc\")\ns.Length")]
     [InlineData("(def s \"abc\")\n(.ToUper s)", "(def s \"abc\")\n(.ToUpper s)")]
     [InlineData("(new System.StringBuilder)", "(new System.Text.StringBuilder)")]
@@ -73,13 +73,13 @@ public class FixTests
     [Fact]
     public void A_name_a_module_exports_is_fixed_by_requiring_it()
     {
-        const string source = "(require lispish.common-lisp :as cl)\n(defun f () 1)";
+        const string source = "(require lispish.testing :as t)\n(deftest \"one\" (is true))";
 
         var fix = Assert.Single(Fails(source).Diagnostic.Fixes);
 
         Assert.Equal(Confidence.Likely, fix.Confidence);
         var corrected = Applied(source, fix);
-        Assert.Equal("(require lispish.common-lisp :refer (defun))\n" + source, corrected);
+        Assert.Equal("(require lispish.testing :refer (deftest))\n" + source, corrected);
         using var evaluator = new Evaluator();
         evaluator.EvalAll(corrected);
     }

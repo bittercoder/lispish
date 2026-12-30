@@ -1,2 +1,2 @@
-(require lispish.common-lisp :as cl)
-(defun twice (x) (* 2 x))
+(require lispish.testing :as t)
+(deftest "adds" (is (= (+ 1 1) 2)))

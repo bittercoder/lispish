@@ -69,10 +69,6 @@ public class EditorStructureTests
     public void TheNamesAreOnlyTheNames(string text, string names) =>
         Assert.Equal(names, string.Join(" ", Atoms(text, Syntax.Of(text).Top)));
 
-    [Fact]
-    public void AfterRequiringCommonLispAnAtSignIsPartOfAName() =>
-        Assert.Contains("@c", Atoms("(require lispish.common-lisp)\n@c", Syntax.Of("(require lispish.common-lisp)\n@c").Top));
-
     [Theory]
     [InlineData("(f [a] \\\" b)")]
     [InlineData("]")]

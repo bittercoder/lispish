@@ -4,8 +4,6 @@ namespace Lispish.Tests;
 
 public class NewSyntaxEditingTests
 {
-    private const string CommonLisp = "(require lispish.common-lisp)\n";
-
     private static (string Source, int Cursor) At(string marked)
     {
         var cursor = marked.IndexOf('|');
@@ -67,15 +65,6 @@ public class NewSyntaxEditingTests
     [InlineData("(def total 1) (f @tot|")]
     [InlineData("(def total 1) [tot|")]
     public void ANameAfterAPrefixOrBracketIsCompleted(string source) => Assert.Contains("total", Complete(source));
-
-    [Theory]
-    [InlineData("(~abc)", "1....1", "1hhhh1")]
-    [InlineData("(@a)", "1..1", "1hh1")]
-    public void TildeAndAtArePartOfANameInCommonLisp(string text, string lispish, string commonLisp)
-    {
-        Assert.Equal(lispish, Styles(text));
-        Assert.Equal(commonLisp, Styles(CommonLisp + text)[CommonLisp.Length..]);
-    }
 }
 
 public class SetEditingTests
@@ -127,11 +116,6 @@ public class NewSyntaxFormattingTests
     [InlineData("{:aaa 1 :bbb 2}", "{:aaa 1\n :bbb 2}")]
     public void ALineThatIsTooLongIsBroken(string source, string expected) =>
         Assert.Equal(expected + "\n", Formatter.Format(source, 10));
-
-    [Fact]
-    public void TildeAndAtArePartOfANameInCommonLisp() =>
-        Assert.Equal("(require lispish.common-lisp)\n(f ~ a @b ,@c [1] \\d)\n",
-            Formatter.Format("(require lispish.common-lisp)\n(f ~  a   @b ,@c [1]   \\d)"));
 }
 
 public class NewSyntaxParinferTests
@@ -179,24 +163,4 @@ public sealed class BreakpointReaderTests : IDisposable
     private readonly string _file = Path.Combine(Path.GetTempPath(), $"lispish-{Guid.NewGuid():N}.lsp");
 
     public void Dispose() => File.Delete(_file);
-
-    [Fact]
-    public void AConditionOfACommonLispFileIsReadByItsReader()
-    {
-        File.WriteAllText(_file, "(require lispish.common-lisp)\n(flow f)\n");
-        using var evaluator = new Evaluator();
-        evaluator.EvalAll("(require lispish.common-lisp)\n(def ~ true)");
-        var breakpoint = FlowBreakpoint.AtLine(_file, 2, "~");
-
-        Assert.Null(breakpoint.Problem);
-        Assert.True(breakpoint.Stops(evaluator, new IntValue(1), $"{_file}:2", out var problem));
-        Assert.Null(problem);
-    }
-}
-
-public class LaterEntryHighlightingTests
-{
-    [Fact]
-    public void ALineTypedAfterRequiringCommonLispIsColouredByItsReader() =>
-        Assert.Contains("\u001b[94m~abc", Highlighter.Render("(~abc)", 0, Evaluator.CoreForms, Readers.CommonLisp));
 }
