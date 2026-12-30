@@ -45,6 +45,7 @@ export function mountRepl(container, { runtime = createRuntime(), busy = () => {
         promptText.textContent = prompt(module);
         busy(running || deciding);
         status.textContent = runtimeStatus(state, running || state === 'loading');
+        status.classList.toggle('lispish-busy', state === 'loading');
     }
 
     // Keeps the end in view, unless the reader has scrolled back from it.

@@ -1,7 +1,10 @@
 // The Playground: a program that is run, or stepped through in a debugger, and the REPL, as two modes of one page. The
 // page has only
-//   <div class="lispish-playground"><p>The Playground needs JavaScript.</p></div>
-// and mountPlaygrounds() fills it.
+//   <div class="lispish-playground">
+//   <noscript><p>This page needs JavaScript.</p></noscript>
+//   <p class="lispish-loading" role="status">Loading…</p>
+//   </div>
+// and mountPlaygrounds() replaces what is in it.
 import { createRuntime, runtimeStatus, Stopped } from './lispish-client.js';
 import { button, create } from './lispish-editor.js';
 import { mountRepl } from './lispish-repl.js';
@@ -313,7 +316,8 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
         const busy = mode === 'repl' ? replBusy : running;
         stopButton.disabled = !busy;
         runButton.disabled = debugButton.disabled = running;
-        status.textContent = runtimeStatus(state, running);
+        status.textContent = runtimeStatus(state, running || state === 'loading');
+        status.classList.toggle('lispish-busy', state === 'loading');
     }
 
     // The address follows the choice, so that it can be shared: ?mode= is what the page opens in.
