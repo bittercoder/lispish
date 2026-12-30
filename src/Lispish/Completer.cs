@@ -92,14 +92,23 @@ public sealed partial class Completer(Evaluator evaluator)
         if (!text[start..cursor].Contains(':') && !text[start..cursor].Contains('/') && !text[start..cursor].Contains('.') && IsTypePlace(text, start) is { } typeKind)
             return Types(text, start, cursor, typeKind) with { Exclusive = true };
 
+        if (!text[start..cursor].Contains('/') && !text[start..cursor].Contains(':') && InheritedCompletions(text, start, cursor) is { Items.Count: > 0 } inherited)
+            return inherited;
+
         // Where a member of a class could be written, its forms are what is offered.
         if (!text[start..cursor].Contains('/') && !text[start..cursor].Contains(':') && MemberFormsAt(text, Read(text), start, cursor) is { Count: > 0 } members)
             return Matching(start, text[start..cursor], members.Select(m => m.Head).Where(h => !h.StartsWith(':')).Concat(start == cursor ? members.Select(m => m.Head).Where(h => h.StartsWith(':')) : []),
                 name => members.First(m => m.Head == name).Signature, _ => "member-form") with { Exclusive = true };
 
         // Where a member of a class could be written, with no bracket typed yet, each form is offered with its bracket.
-        if (start == cursor && cursor > 0 && SourceReading.At(text, cursor - 1).IsBlank(text[cursor - 1]) && BodyAround(text, Read(text), cursor) is { Count: > 0 } body)
-            return Matching(start, "", body.Select(m => "(" + m.Head), name => body.First(m => "(" + m.Head == name).Signature, _ => "member-form") with { Exclusive = true };
+        if (start == cursor && cursor > 0 && SourceReading.At(text, cursor - 1).IsBlank(text[cursor - 1]) && CompletionScope.Around(Read(text), cursor) is [.., var within])
+        {
+            var offered = (BodyAround(text, Read(text), cursor) ?? []).ToDictionary(m => "(" + m.Head, m => (m.Signature, Kind: "member-form"));
+            foreach (var member in Missing(text, within).Where(m => m.Kind == MemberKind.Method))
+                offered.TryAdd("(" + member.Name, (member.Written, "member"));
+            if (offered.Count > 0)
+                return Matching(start, "", offered.Keys, name => offered[name].Signature, name => offered[name].Kind) with { Exclusive = true };
+        }
 
         // Numbers and characters are not names.
         if (start == cursor ? !all : text[start] is '#' || char.IsAsciiDigit(text[start])) return Completions.None;
