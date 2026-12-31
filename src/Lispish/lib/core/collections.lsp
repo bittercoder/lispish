@@ -19,29 +19,29 @@
   (cond (equals coll nil) false
         (or (hash-map? coll) (set? coll)) (%map-has? coll x)
         (%sequence-or-string? coll) (raise-error nil :blame coll :expected "a dictionary or set")
-        (as System.Collections.Generic.IDictionary<string,object> coll)
+        (some? (as System.Collections.Generic.IDictionary<string,object> coll))
         (and (not (equals x nil)) (.ContainsKey (as System.Collections.Generic.IDictionary<string,object> coll) x))
-        (.GetMethod (.GetType coll) "ContainsKey") (and (not (equals x nil)) (.ContainsKey coll x))
+        (some? (.GetMethod (.GetType coll) "ContainsKey")) (and (not (equals x nil)) (.ContainsKey coll x))
         ; A set, or a dictionary such as OrderedDictionary.
-        :else (check-on-error coll (as System.Collections.IEnumerable coll) "a dictionary or set"
+        :else (check-on-error coll (some? (as System.Collections.IEnumerable coll)) "a dictionary or set"
                               (.Contains coll x))))
 
 ; Whether a .NET object is read by key.
 (defn %dictionary? [x]
-  (or (as System.Collections.IDictionary x)
-      (as System.Collections.Generic.IDictionary<string,object> x)
-      (.GetMethod (.GetType x) "ContainsKey")))
+  (or (some? (as System.Collections.IDictionary x))
+      (some? (as System.Collections.Generic.IDictionary<string,object> x))
+      (some? (.GetMethod (.GetType x) "ContainsKey"))))
 
 ; Which kind of mutable collection a .NET object is, or nil, for the error when one is called.
 (defn %mutable-kind [x]
   (cond (%dictionary? x) "dictionary"
-        (.GetMethod (.GetType x) "IsSubsetOf") "set"))
+        (some? (.GetMethod (.GetType x) "IsSubsetOf")) "set"))
 
 ; A .NET set or list has Contains, as some dictionaries do, so get turns them away. OrderedDictionary<K,V> is a list too.
 (defn %set-or-list? [x]
-  (and (as System.Collections.IEnumerable x)
+  (and (some? (as System.Collections.IEnumerable x))
        (not (%dictionary? x))
-       (or (as System.Collections.IList x) (.GetMethod (.GetType x) "IsSubsetOf"))))
+       (or (some? (as System.Collections.IList x)) (some? (.GetMethod (.GetType x) "IsSubsetOf")))))
 
 ; The value for a key, or else the default, which is nil if none is given. A vector or string is read by index.
 (defn get
@@ -52,9 +52,9 @@
         (set? dictionary) (if (%map-has? dictionary key) key default)
         (or (%sequence-or-string? dictionary) (%set-or-list? dictionary))
         (raise-error nil :blame dictionary :expected "a dictionary")
-        (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
+        (check-on-error dictionary (some? (as System.Collections.IEnumerable dictionary)) "a dictionary"
                         (has? dictionary key))
-        (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
+        (if (some? (as System.Collections.Generic.IDictionary<string,object> dictionary))
             (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
             (.Item dictionary key))
         :else default))
@@ -64,8 +64,8 @@
   "Adds the key to a dictionary or replaces its value, and gives back the value."
   [dictionary key value]
   (when (equals key nil) (raise-error nil :blame key :expected "a key other than nil"))
-  (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
+  (if (some? (as System.Collections.Generic.IDictionary<string,object> dictionary))
       (set! (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key) value)
-      (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
+      (check-on-error dictionary (some? (as System.Collections.IEnumerable dictionary)) "a dictionary"
                       (set! (.Item dictionary key) value)))
   value)

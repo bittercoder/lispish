@@ -1,0 +1,7 @@
+error: No result to use
+  ┌─ no-result.lsp:1:15
+  │
+1 │ (def greeting (println "hi"))
+  │               ^^^^^^^^^^^^^^ println gives no result to use
+
+Call println on its own, and bind the value that it writes if you need that.

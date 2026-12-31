@@ -190,7 +190,7 @@ public sealed partial class Evaluator
             : declared with { Type = new UnionType(declared.Type, TypeExpr.Nil) };
 
     private bool Fits(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
-        TypeRules.Accepts(value, type, (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy);
+        TypeRules.Accepts(value, type, (test, given) => Answer(Invoke(Eval(test, scope), [given], at), "satisfies", at));
 
     // Keywords, written for a value of an enum, are made that value where one is asked for.
     private static SExprBase Converted(SExprBase value, TypeExpr type) =>

@@ -110,13 +110,13 @@ public sealed partial class Evaluator
         foreach (var item in form)
         {
             if (!IsCondWord(item, env)) kept.Add(Unwrapped(item));
-            else if (((Symbol)item).Name == "else") kept.Add(BooleanValue.True);
+            else if (((Symbol)item).Name == "else") kept.Add(new KeywordValue("else"));
         }
 
         var diagnostic = new Diagnostic("cond expects pairs of a test and a result")
         {
             Text = "cond takes a test and then its result, over and over, with no words to say which is which. "
-                + "For a result when no other test is true, make the last test true."
+                + "For a result when no other test is true, write :else as the last test."
         };
         return kept.Count >= 3 && kept.Count % 2 == 1
             ? Corrected(diagnostic, formAt, form, new List([.. kept]), Confidence.Certain,

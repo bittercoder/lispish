@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ has-not-collection.lsp:1:7
+  │
+1 │ (has? 5 1)
+  │       ^ this is an Integer
+
+The has? function expects this argument to be:
+
+    a dictionary or set
+
+But this argument has this value:
+
+    5

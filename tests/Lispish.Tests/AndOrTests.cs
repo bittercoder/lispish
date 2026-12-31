@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary><c>and</c> and <c>or</c> stop as soon as the answer is known, and give the value that decided it.</summary>
+/// <summary><c>and</c> and <c>or</c> stop as soon as the answer is known, take and give Booleans.</summary>
 public class AndOrTests
 {
     private static string Eval(string source, int maxDepth = 10_000)
@@ -15,18 +15,16 @@ public class AndOrTests
 
     [Theory]
     [InlineData("(and)", "true")]
-    [InlineData("(and 1)", "1")]
-    [InlineData("(and 1 2 3)", "3")]
-    [InlineData("(and 1 nil 3)", "nil")]
+    [InlineData("(and true)", "true")]
+    [InlineData("(and true true true)", "true")]
+    [InlineData("(and true false true)", "false")]
     [InlineData("(and false (missing))", "false")]
-    [InlineData("(or)", "nil")]
-    [InlineData("(or 1)", "1")]
-    [InlineData("(or nil false 3)", "3")]
-    [InlineData("(or false nil)", "nil")]
-    [InlineData("(or nil false)", "false")]
-    [InlineData("(or 1 (missing))", "1")]
-    [InlineData("(and 0 \"\" '())", "()")] // only nil and false are false
-    public void GivesTheDecidingValue(string source, string expected) => Assert.Equal(expected, Eval(source));
+    [InlineData("(or)", "false")]
+    [InlineData("(or true)", "true")]
+    [InlineData("(or false false true)", "true")]
+    [InlineData("(or false false)", "false")]
+    [InlineData("(or true (missing))", "true")]
+    public void TakesAndGivesBooleans(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
     [InlineData("(defn f [n] (and true (if (= n 0) 'done (f (- n 1))))) (f 10000)")]

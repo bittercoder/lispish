@@ -436,8 +436,6 @@ src/Lispish/lib/core/ch.lsp | (throw (new System.InvalidOperationException (str 
 src/Lispish/lib/core/channel-processes.lsp | (throw (new System.ArgumentException "forward: the first argument is a channel"))
 src/Lispish/lib/core/channel-processes.lsp | (throw (new System.ArgumentException "forward: the second argument is a pid"))
 src/Lispish/lib/core/channels.lsp | (throw (new System.InvalidOperationException "select: no clause was chosen"))
-src/Lispish/lib/core/collections.lsp | (check-on-error coll (as System.Collections.IEnumerable coll) "a dictionary or set" (.Contains coll x))
-src/Lispish/lib/core/collections.lsp | (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary" (set! (.Item dictionary key) value))
 src/Lispish/lib/core/collections.lsp | (raise-error nil :blame coll :expected "a dictionary or set")
 src/Lispish/lib/core/collections.lsp | (raise-error nil :blame dictionary :expected "a dictionary")
 src/Lispish/lib/core/display.lsp | (raise-error "show-image: an SVG is text, not base64; show it with show-svg")
@@ -464,7 +462,6 @@ src/Lispish/lib/core/flow-run.lsp | (throw (new System.InvalidOperationException
 src/Lispish/lib/core/flow-run.lsp | (throw (nth 1 r))
 src/Lispish/lib/core/flow-run.lsp | (throw e)
 src/Lispish/lib/core/flow-run.lsp | (throw e) #3
-src/Lispish/lib/core/flow.lsp | (raise-error (str "a docstring is a string, but the :doc of " (if (get info :id) (str "node " (get info :id)) "a node") " is " (pr-str doc)))
 src/Lispish/lib/core/flow.lsp | (raise-error (str "a docstring is a string, but the :doc of flow " name " is " (pr-str doc)))
 src/Lispish/lib/core/flow.lsp | (raise-error (str "flow/" (%flow-kw-name (get entry :op)) " needs " n " argument(s): " (join " " names)))
 src/Lispish/lib/core/flow.lsp | (raise-error (str "flow: an option has no value: " (pr-str (first xs))))

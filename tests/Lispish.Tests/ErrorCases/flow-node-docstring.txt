@@ -1,0 +1,7 @@
+error: a docstring is a string, but the :doc of node :double is 5
+  ┌─ flow-node-docstring.lsp:1:1
+  │
+1 │ (flow/node {:kind :map} [] {:id :double :doc 5})
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the :doc is not a string
+
+Write the :doc in quotes, or leave it out.

@@ -59,7 +59,7 @@ public class ReplControlFormTests
     [Fact]
     public void FormsCanBeTypedOverSeveralLines()
     {
-        var output = Run("(defn f [& xs]", "  (let [a (first xs)]", "    (cond (and a (or false a)) a", "          :else 'none)))",
+        var output = Run("(defn f [& xs]", "  (let [a (first xs)]", "    (cond (and (some? a) (or false (some? a))) a", "          :else 'none)))",
             "(f 7 8)", "(f)");
         Assert.Contains("> 7", output);
         Assert.Contains("> none", output);

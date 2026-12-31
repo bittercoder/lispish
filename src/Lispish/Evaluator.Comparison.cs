@@ -19,6 +19,18 @@ public sealed partial class Evaluator
         DefineChain(">=", Order, c => c >= 0, "True if each argument is greater than or equal to the next. Only numbers and characters can be ordered.");
         DefineBuiltin("/=", AllDifferent, signature: ["x", "& more"], doc: "True if no two arguments are equal, not just neighbouring ones.");
         // Node equality already means "same type and value" (ignoring source position); all sequences are one type.
+        DefineBuiltin("not", args => args switch
+            {
+                [BooleanValue value] => Boolean(!value.Value),
+                [var value] => throw EvalException.Blaming($"not: expected a Boolean, got {Blame.Shown(value)}",
+                    new Blame(0, "not", "Boolean", value)
+                    {
+                        Fault = ("Condition is not a Boolean", $"this is {Blame.Describe(value)}"),
+                        Hint = "To ask whether there is no value, use nil?."
+                    }),
+                _ => throw EvalException.Misused("not expects (not x)")
+            },
+            signature: ["x"], doc: "True if x is false, and false if x is true.");
         DefineBuiltin("equals", args => args.Count == 2
             ? Boolean(Sequences.AreEqual(args[0], args[1]))
             : throw EvalException.Misused("equals takes exactly two arguments"),

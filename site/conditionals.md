@@ -1,7 +1,7 @@
 # Conditionals
 
-`if` takes a test, what to do if it's true, and optionally what to do if it isn't. Only `false` and `nil` are
-[false](truth.md). `if` returns the value of the branch it takes.
+`if` takes a test, what to do if it's true, and optionally what to do if it isn't. The test must be [`true` or
+`false`](truth.md). `if` returns the value of the branch it takes.
 
 ```lisp
 (if (> 2 1) "yes" "no")
@@ -27,8 +27,7 @@ expressions. They return `nil` when the body doesn't run.
 
 ## cond and case
 
-`cond` tries tests in order, and returns `nil` if none is true. Use `:else` for the last test. It's true, like any
-keyword.
+`cond` tries tests in order, and returns `nil` if none is true. Write `:else` as the last test for the other cases.
 
 ```lisp
 (defn size [n]
@@ -64,24 +63,24 @@ To choose by the shape of a value, and name its parts, use [pattern matching](pa
 
 ## and, or
 
-`and` and `or` stop as soon as the answer is known, and return the value that decided it.
+`and` and `or` take `true` and `false`, and stop as soon as the answer is known.
 
 ```lisp
-(or nil "fallback")
-;=> "fallback"
-(and 1 2)
-;=> 2
-(and false (/ 1 0))
+(or false true)
+;=> true
+(and true false)
+;=> false
+(and false (= (/ 1 0) 1))
 ;=> false
 ```
 
 ## Naming a value you test
 
-`if-let` and `when-let` name a value and test it at the same time.
+`if-let` and `when-let` name a value and run their code unless it is `nil`. A `false` value is bound like any other.
 
 ```lisp
 (defn first-big [numbers]
-  (if-let [n (some (fn [x] (when (> x 10) x)) numbers)]
+  (if-let [n (some (fn [x] (if (> x 10) x nil)) numbers)]
     n
     "none"))
 

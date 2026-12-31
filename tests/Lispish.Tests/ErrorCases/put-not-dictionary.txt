@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ put-not-dictionary.lsp:1:7
+  │
+1 │ (put! 5 "a" 1)
+  │       ^ this is an Integer
+
+The put! function expects this argument to be:
+
+    a dictionary
+
+But this argument has this value:
+
+    5

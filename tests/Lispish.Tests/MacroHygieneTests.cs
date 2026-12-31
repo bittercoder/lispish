@@ -28,7 +28,7 @@ public class MacroHygieneTests
     // a fresh name captures nothing
     [InlineData("(defmacro or2 [a b] `(let [v# ~a] (if v# v# ~b))) (let [v 5] (or2 false v))", "5")]
     // and unquoting a quoted name captures on purpose
-    [InlineData("(defmacro aif [test then] `(let [~'it ~test] (if ~'it ~then nil))) (aif 5 (+ it 1))", "6")]
+    [InlineData("(defmacro aif [test then] `(let [~'it ~test] (if (some? ~'it) ~then nil))) (aif 5 (+ it 1))", "6")]
     [InlineData("(defmacro m [] `'(a b)) (m)", "(a b)")]
     [InlineData("(= `a 'a)", "true")]
     // a lambda written in a macro, or in a function, is part of it

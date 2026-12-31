@@ -22,12 +22,12 @@
   (swap! %frun-registry
          (fn [m]
            (let [added (assoc m (get fl :id) fl)
-                 ended (filter (fn [id] (some (fn [s] (equals s (deref (get (get added id) :status)))) '(:completed :stopped :failed))) (sort (keys added)))]
+                 ended (filter (fn [id] (any? (fn [s] (equals s (deref (get (get added id) :status)))) '(:completed :stopped :failed))) (sort (keys added)))]
              (reduce dissoc added (take (max 0 (- (count ended) %frun-keep)) ended))))))
 
 (defn %frun-now [] (.ToUnixTimeMilliseconds System.DateTimeOffset:UtcNow))
 
-(defn %frun-in? [x xs] (some (fn [y] (equals x y)) xs))
+(defn %frun-in? [x xs] (any? (fn [y] (equals x y)) xs))
 
 (defn %frun-task? [x] (instance? (typeof System.Threading.Tasks.Task) x))
 
@@ -40,30 +40,30 @@
 ; ---- settings of a node: its options, then the matching policy, then the graph's defaults
 
 (defn %frun-eff [fl node k]
-  (let [opts (or (get node :opts) {}) defaults (or (get (get fl :flat) :defaults) {})]
+  (let [opts (?? (get node :opts) {}) defaults (?? (get (get fl :flat) :defaults) {})]
     (cond (has? opts k) (get opts k)
           (has? defaults k) (get defaults k)
           :else (get flow/default-options k))))
 
 ; k is the key of the option on the node, pk the key of the same thing in a policy.
 (defn %frun-resolve [fl id node k pk]
-  (let [opts (or (get node :opts) {}) flat (get fl :flat)]
+  (let [opts (?? (get node :opts) {}) flat (get fl :flat)]
     (if (has? opts k)
         (get opts k)
-        (let [p (first (filter (fn [p] (and (has? p pk) (%ft-policy-matches? p node id))) (or (get flat :policies) '())))]
-          (cond p (get p pk)
-                (has? (or (get flat :defaults) {}) k) (get (get flat :defaults) k)
+        (let [p (first (filter (fn [p] (and (has? p pk) (%ft-policy-matches? p node id))) (?? (get flat :policies) '())))]
+          (cond (some? p) (get p pk)
+                (has? (?? (get flat :defaults) {}) k) (get (get flat :defaults) k)
                 :else (get flow/default-options k))))))
 
 (defn %frun-policy [fl id node]
-  (hash-map :retry (or (%frun-resolve fl id node :retry :retry) 0)
+  (hash-map :retry (?? (%frun-resolve fl id node :retry :retry) 0)
             :backoff (%frun-resolve fl id node :backoff :backoff)
-            :action (or (%frun-resolve fl id node :on-error :then) :fail-flow)))
+            :action (?? (%frun-resolve fl id node :on-error :then) :fail-flow)))
 
 ; The buffer and overflow of an edge: its own, else the producer's, else the defaults. Without a buffer there is no overflow.
 (defn %frun-size [fl producer e]
-  (let [buffer (or (and e (get e :buffer)) (%frun-eff fl producer :buffer))
-        overflow (or (and e (get e :overflow)) (%frun-eff fl producer :overflow))]
+  (let [buffer (?? (if (some? e) (get e :buffer) nil) (%frun-eff fl producer :buffer))
+        overflow (?? (if (some? e) (get e :overflow) nil) (%frun-eff fl producer :overflow))]
     (list buffer (if (zero? buffer) :block overflow))))
 
 (defn %frun-chan [size]
@@ -80,7 +80,7 @@
   (%flow-vec
    (apply concat
           (map (fn [id]
-                 (let [ins (or (get (get (get flat :nodes) id) :in) [])]
+                 (let [ins (?? (get (get (get flat :nodes) id) :in) [])]
                    (map (fn [i]
                           (let [e (nth i ins)]
                             (assoc (assoc (assoc e :to id) :idx i) :key (%frun-key id i))))
@@ -104,11 +104,11 @@
 ; ---- failure, and shutting down
 
 (defn %frun-discard! [c]
-  (try (while (poll! c) nil) (catch System.Exception e nil)))
+  (try (while (some? (poll! c)) nil) (catch System.Exception e nil)))
 
 (defn %frun-open-pause-gate! [fl]
   (let [g (deref (get fl :gate))]
-    (when g (reset! (get fl :gate) nil) (close! g))))
+    (when (some? g) (reset! (get fl :gate) nil) (close! g))))
 
 ; Opens the gate of a pause, and ends the stepping of items, which was the gate that was left once the pause was lifted.
 (defn %frun-open-gate! [fl]
@@ -123,7 +123,7 @@
   (close! (get fl :cancel))
   (%frun-open-gate! fl)
   (let [chans (%frun-all-chans fl)]
-    (doseq [c chans] (if err (close! c err) (close! c)))
+    (doseq [c chans] (if (some? err) (close! c err) (close! c)))
     (doseq [c chans] (%frun-discard! c))))
 
 (defn %frun-note-error! [ns x e attempt]
@@ -135,13 +135,13 @@
   (unless (deref (get fl :stop-requested))
     (let [err (new FlowFailed (str "flow " (get fl :name) ": node " id ": " (.Message e)) id x attempts e)]
       (swap! (get fl :errors) (fn [xs] (append xs (list err))))
-      (when (get (get fl :ns) id) (reset! (get (get (get fl :ns) id) :failed) true))
+      (when (some? (get (get fl :ns) id)) (reset! (get (get (get fl :ns) id) :failed) true))
       (when (compare-and-set! (get fl :error) nil err)
         (%flow-failed! (get fl :seen) (str (get fl :name)) (str id) x e (get (get (get (get fl :flat) :nodes) id) :loc))
         (%frun-shutdown! fl err)))))
 
 (defn %frun-finish! [fl]
-  (let [status (cond (deref (get fl :error)) :failed
+  (let [status (cond (some? (deref (get fl :error))) :failed
                      (deref (get fl :stop-requested)) :stopped
                      :else :completed)]
     (flow/%metrics-close! (get fl :id))
@@ -170,7 +170,7 @@
 (defn %frun-gated? [node]
   (let [k (get node :kind) f (get node :fn)]
     (or (equals k :source)
-        (and (%frun-in? k '(:stage :split :sink)) f (not (chan? f))))))
+        (and (%frun-in? k '(:stage :split :sink)) (some? f) (not (chan? f))))))
 
 ; The nodes at which an item that has been through this one can next wait, past the nodes at which none waits.
 (defn %frun-landing [fl id]
@@ -184,7 +184,7 @@
 ; the flow is not being stepped.
 (defn-async %frun-step-gate [fl id x]
   (let [s (deref (get fl :step))]
-    (if s
+    (if (some? s)
         (let [ticket (promise-chan)]
           (if (offer! (get s :events) (hash-map :op :arrive :node id :item x :ticket ticket))
               (do (<! ticket) ticket)
@@ -192,9 +192,9 @@
         nil)))
 
 (defn %frun-step-done! [fl ticket]
-  (when ticket
+  (when (some? ticket)
     (let [s (deref (get fl :step))]
-      (when s (offer! (get s :events) (hash-map :op :done :ticket ticket))))))
+      (when (some? s) (offer! (get s :events) (hash-map :op :done :ticket ticket))))))
 
 ; An item enters a node, its turn come if the flow is stepped: the debugger may stop at it.
 (defn %frun-debug-enter [fl id node x]
@@ -204,7 +204,7 @@
 ; Ends the stepping: every item that waits is let through, and nothing waits again.
 (defn %frun-step-release! [fl]
   (let [s (deref (get fl :step))]
-    (when s
+    (when (some? s)
       (reset! (get fl :step) nil)
       (close! (get s :events)))))
 
@@ -226,32 +226,32 @@
   (close! (get a :ticket)))
 
 (defn %frun-step-try! [s]
-  (when (and (deref (get s :armed)) (nil? (deref (get s :current))))
+  (when (and (some? (deref (get s :armed))) (nil? (deref (get s :current))))
     (let [a (%frun-step-pick s) mode (deref (get s :armed))]
-      (when a
+      (when (some? a)
         (reset! (get s :armed) nil)
         (%frun-step-admit! s a mode '())))))
 
 (defn %frun-step-finish! [s cur landed]
   (reset! (get s :current) nil)
-  (flow/%debug-stepped (get (get s :fl) :id) (get cur :node) (if landed (get landed :node) nil)
-                       (if landed (get landed :item) (get cur :item)) (%flow-vec (get cur :path))))
+  (flow/%debug-stepped (get (get s :fl) :id) (get cur :node) (if (some? landed) (get landed :node) nil)
+                       (if (some? landed) (get landed :item) (get cur :item)) (%flow-vec (get cur :path))))
 
 ; Once the item has been through its node, the next arrival at a node it can go on to is the item: a step by node stops
 ; there, and a step by item lets it through.
 (defn %frun-step-check! [s]
   (let [cur (deref (get s :current))]
-    (when (and cur (get cur :completed))
+    (when (and (some? cur) (get cur :completed))
       (let [landed (first (filter (fn [a] (and (> (get a :seq) (get cur :after)) (%frun-in? (get a :node) (get cur :land))))
                                   (deref (get s :queue))))]
-        (when landed
+        (when (some? landed)
           (if (equals (get cur :mode) :item)
               (%frun-step-admit! s landed :item (get cur :path))
               (%frun-step-finish! s cur landed)))))))
 
 (defn %frun-step-done-event! [s ev]
   (let [cur (deref (get s :current))]
-    (when (and cur (equals (get ev :ticket) (get cur :ticket)))
+    (when (and (some? cur) (equals (get ev :ticket) (get cur :ticket)))
       (let [land (%frun-landing (get s :fl) (get cur :node))]
         (reset! (get s :current)
                 (assoc (assoc (assoc cur :completed true) :land land)
@@ -270,7 +270,7 @@
           (equals op :done) (%frun-step-done-event! s ev)
           (equals op :settle)
           (let [cur (deref (get s :current))]
-            (when (and cur (get cur :completed) (equals (get cur :n) (get ev :n)))
+            (when (and (some? cur) (get cur :completed) (equals (get cur :n) (get ev :n)))
               (%frun-step-finish! s cur nil))))
     (%frun-step-try! s)))
 
@@ -300,8 +300,8 @@
     (raise-error (str "flow " (get fl :name) " is " (flow/status fl) ": only a paused flow can be stepped, so pause it first")))
   (unless (flow/%debug-stepping!)
     (raise-error "flow/%step!: stepping needs a debugger"))
-  (let [s (or (deref (get fl :step)) (%frun-step-begin! fl))]
-    (when (or (deref (get s :armed)) (deref (get s :current)))
+  (let [s (?? (deref (get fl :step)) (%frun-step-begin! fl))]
+    (when (or (some? (deref (get s :armed))) (some? (deref (get s :current))))
       (raise-error "a step is already under way: wait for the flow to say where the item is"))
     (reset! (get s :armed) mode)
     (offer! (get s :events) (hash-map :op :kick))
@@ -311,7 +311,7 @@
 
 (defn-async %frun-wait-gate [fl]
   (let [g (deref (get fl :gate))]
-    (when g (<! g))))
+    (when (some? g) (<! g))))
 
 ; Waits for the result of a task, or for the flow to be cancelled.
 (defn-async %frun-await-or-cancel [fl task]
@@ -331,7 +331,7 @@
 
 (defn-async %frun-dead-letter! [fl id x e]
   (let [dl (get fl :dl) record (hash-map :node id :value x :error e)]
-    (when dl (await (%frun-put! fl dl record)))))
+    (when (some? dl) (await (%frun-put! fl dl record)))))
 
 ; What a node does once its retries are used up.
 (defn-async %frun-exhausted! [fl id ns x e attempts policy]
@@ -397,7 +397,7 @@
             (reset! result (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r)))
           (catch System.Exception e (reset! failure e)))
         (let [e (deref failure)]
-          (if (and e (not (%frun-cancelled? fl e)))
+          (if (and (some? e) (not (%frun-cancelled? fl e)))
               (do (%frun-note-error! ns x e 1)
                 (await (%frun-exhausted! fl id ns x e 1 policy))
                 true)
@@ -408,14 +408,14 @@
 (def %frun-reserved '(:id :label :retry :backoff :on-error :drop-if :buffer :overflow :parallel :ordered :dead-letter))
 
 (defn %frun-run-args [fl id node ns size f validate]
-  (let [op (or (get node :op) (get node :kind))
+  (let [op (?? (get node :op) (get node :kind))
         entry (flow/stage op)
         allowed (get entry :opts)
         names (get entry :args)
         fn-arg (get entry :fn-arg)
-        opts (or (get node :opts) {})
+        opts (?? (get node :opts) {})
         excluded (concat %frun-reserved (map %flow-kw names))
-        wrapped (if (and f (not (chan? f))) (%frun-wrap fl id node ns f validate) f)
+        wrapped (if (and (some? f) (not (chan? f))) (%frun-wrap fl id node ns f validate) f)
         positional (map (fn [n] (if (equals n fn-arg) wrapped (get opts (%flow-kw n)))) names)
         plain (filter (fn [k] (and (%frun-in? k allowed) (not (%frun-in? k excluded)))) (keys opts))
         pairs (apply concat (map (fn [k] (list k (get opts k))) plain))
@@ -425,7 +425,7 @@
               (if (and (%frun-in? :overflow allowed) (not (equals (second size) :block))) (list :overflow (second size)) '())
               (if (%frun-in? :parallel allowed) (list :parallel (%frun-eff fl node :parallel)) '())
               (if (%frun-in? :ordered allowed) (list :ordered (%frun-eff fl node :ordered)) '())
-              (if (and drop-if (%frun-in? :drop-if allowed)) (list :drop-if (%frun-wrap-drop-if fl id node ns drop-if)) '())
+              (if (and (some? drop-if) (%frun-in? :drop-if allowed)) (list :drop-if (%frun-wrap-drop-if fl id node ns drop-if)) '())
               (if (%frun-in? :on-error allowed) (list :on-error :skip) '()))]
     (hash-map :run (get entry :run) :positional positional :options (concat pairs mine))))
 
@@ -445,7 +445,7 @@
             (%frun-fail! fl id nil e 1))))
       (reset! (get ns :ended) true)
       (when main?
-        (when (and (zero? (swap! (get fl :main-remaining) dec)) (get fl :dl-sink))
+        (when (and (zero? (swap! (get fl :main-remaining) dec)) (some? (get fl :dl-sink)))
           (close! (get fl :dl))))
       (when (zero? (swap! (get fl :remaining) dec))
         (%frun-finish! fl))))
@@ -461,7 +461,7 @@
           (catch System.Exception e nil)))))
 
 (defn %frun-attach! [fl ns e ch]
-  (if e (%frun-register! fl e ch) (%frun-discard-unread! fl ns ch)))
+  (if (some? e) (%frun-register! fl e ch) (%frun-discard-unread! fl ns ch)))
 
 (defn %frun-clr-type-names [t]
   (if (nil? t)
@@ -471,8 +471,8 @@
 ; A channel for a .NET object that is a ChannelReader or an IAsyncEnumerable, else nil.
 (defn %frun-clr-channel [x]
   (let [names (%frun-clr-type-names (.GetType x))]
-    (cond (some (fn [n] (.StartsWith n "ChannelReader")) names) (from-reader x)
-          (some (fn [n] (.StartsWith n "IAsyncEnumerable")) names) (from-async-seq x)
+    (cond (any? (fn [n] (.StartsWith n "ChannelReader")) names) (from-reader x)
+          (any? (fn [n] (.StartsWith n "IAsyncEnumerable")) names) (from-async-seq x)
           :else nil)))
 
 (defn %frun-chan-pull [fl src]
@@ -515,10 +515,10 @@
                              (unless taken (reset! going false)))))))))
       (catch System.Exception e (reset! failure e)))
     (reset! (get ns :waiting) false)
-    (when owned (close! owned))
-    (when (and closing (not (deref (get fl :cancelled)))) (close! closing))
+    (when (some? owned) (close! owned))
+    (when (and (some? closing) (not (deref (get fl :cancelled)))) (close! closing))
     (let [e (deref failure)]
-      (if (and e (not (deref (get fl :cancelled))))
+      (if (and (some? e) (not (deref (get fl :cancelled))))
           (%frun-fail! fl id nil e 1)
           (close! out)))))
 
@@ -526,11 +526,11 @@
   (let [x (get node :fn)
         e (first out-edges)
         out (%frun-chan (%frun-size fl node e))
-        close-source? (equals (get (or (get node :opts) {}) :close-source) true)
+        close-source? (equals (get (?? (get node :opts) {}) :close-source) true)
         clr (if (or (%flow-code? x) (chan? x)) nil (try (%frun-clr-channel x) (catch System.Exception e nil)))
-        src (cond clr clr (chan? x) x :else nil)
-        closing (if (and src close-source? (not clr)) src nil)
-        pull (cond src (%frun-chan-pull fl src)
+        src (cond (some? clr) clr (chan? x) x :else nil)
+        closing (if (and (some? src) close-source? (nil? clr)) src nil)
+        pull (cond (some? src) (%frun-chan-pull fl src)
                    (%flow-code? x) (%frun-fn-pull x)
                    :else (%frun-seq-pull x))]
     (%frun-attach! fl ns e out)
@@ -551,12 +551,12 @@
                      (throw (new System.InvalidOperationException
                                  (str "classify gave " (pr-str r) ", which is not one of the ports " (pr-str ports)))))
                    r)
-        size (%frun-size fl node (first (filter (fn [e] (get e :buffer)) out-edges)))
+        size (%frun-size fl node (first (filter (fn [e] (some? (get e :buffer))) out-edges)))
         args (%frun-run-args fl id node ns size (get node :fn) validate)
         outs (apply (get args :run) (concat (get args :positional) (list :ports ports) (get args :options) (list (first ins))))]
     (doseq [e out-edges] (%frun-register! fl e (get outs (get e :port))))
     (doseq [p ports]
-      (unless (some (fn [e] (equals (get e :port) p)) out-edges)
+      (unless (any? (fn [e] (equals (get e :port) p)) out-edges)
         (%frun-discard-unread! fl ns (get outs p))))))
 
 (defn %frun-start-merge! [fl id node ns ins out-edges]
@@ -576,7 +576,7 @@
   (let [taps (%frun-taps fl node out-edges)
         topics (reduce (fn [m i]
                          (let [topic (get (nth i out-edges) :port)]
-                           (assoc m topic (%flow-vec (append (or (get m topic) '()) (list (nth i taps)))))))
+                           (assoc m topic (%flow-vec (append (?? (get m topic) '()) (list (nth i taps)))))))
                        {} (range (%flow-count out-edges)))]
     (reset! (get ns :object) ((get (flow/stage :pub) :run) node (first ins) topics))))
 
@@ -592,8 +592,8 @@
                    (unless (await (%frun-put! fl to x)) (reset! going false) (close! in)))))
       (catch System.Exception e (reset! failure e)))
     (when (and close? (not (deref (get fl :cancelled))))
-      (if (deref failure) (close! to (deref failure)) (close! to)))
-    (when (deref failure) (throw (deref failure)))
+      (if (some? (deref failure)) (close! to (deref failure)) (close! to)))
+    (when (some? (deref failure)) (throw (deref failure)))
     nil))
 
 (defn %frun-start-sink! [fl id node ns ins out-edges]
@@ -603,7 +603,7 @@
         x (get node :fn)
         args (%frun-run-args fl id node ns (list 0 :block) x (fn [r] r))
         result (if (chan? x)
-                   (%frun-sink-pump fl x in (equals (get (or (get node :opts) {}) :close-sink) true))
+                   (%frun-sink-pump fl x in (equals (get (?? (get node :opts) {}) :close-sink) true))
                    (apply (get args :run) (concat (get args :positional) (get args :options) (list in))))]
     (%frun-watch! fl id ns result (not (equals id (get fl :dl-sink))))))
 
@@ -655,14 +655,14 @@
                  :title "Empty flow" :label "this flow has no nodes" :hint "Add a source and a sink to the flow."))
   (doseq [id (get graph :order)]
     (%frun-check-callable graph id (get (get graph :nodes) id)))
-  (when (or (not (empty? (or (get graph :inputs) {}))) (not (empty? (or (get graph :outputs) {}))))
+  (when (or (not (empty? (?? (get graph :inputs) {}))) (not (empty? (?? (get graph :outputs) {}))))
     (%flow-fail (get graph :name) :not-startable nil nil
                 "has open :inputs or :outputs, so it is meant to be a subflow, and cannot be started by itself" {})))
 
 (defn %frun-dead-letter-of [flat]
-  (let [dl (get (or (get flat :defaults) {}) :dead-letter)]
+  (let [dl (get (?? (get flat :defaults) {}) :dead-letter)]
     (cond (chan? dl) (hash-map :dl dl :sink nil)
-          dl (hash-map :dl (chan 16) :sink dl)
+          (some? dl) (hash-map :dl (chan 16) :sink dl)
           :else (hash-map :dl nil :sink nil))))
 
 ; What the flow meter is told (see FlowMetrics): each node with the atoms of its state, and each edge with its channel.
@@ -690,21 +690,21 @@
         dead (%frun-dead-letter-of flat)
         fl (hash-map :kind :running-flow
                      :id (swap! %frun-ids inc)
-                     :name (or name (get graph :name))
+                     :name (?? name (get graph :name))
                      :graph graph :flat flat :edges edges
                      :started-at (%frun-now)
                      :status (atom :running) :halt (promise-chan) :cancel (promise-chan) :done (promise-chan)
                      :halted (atom false) :cancelled (atom false) :cancelled-error (new System.OperationCanceledException "the flow was stopped") :stop-requested (atom false)
                      :gate (atom nil) :step (atom nil) :error (atom nil) :errors (atom '()) :results (atom {})
-                     :chans (atom {}) :extra (atom (if (get dead :sink) (list (get dead :dl)) '()))
+                     :chans (atom {}) :extra (atom (if (some? (get dead :sink)) (list (get dead :dl)) '()))
                      :started (atom {}) :samples (atom '())
                      ; Set once something waits for the flow or looks at it, which is what a failure needs.
                      :seen (atom false)
                      :dl (get dead :dl) :dl-sink (get dead :sink)
                      :remaining (atom (%flow-count terminals))
-                     :main-remaining (atom (- (%flow-count terminals) (if (get dead :sink) 1 0)))
+                     :main-remaining (atom (- (%flow-count terminals) (if (some? (get dead :sink)) 1 0)))
                      :ns (reduce (fn [m id] (assoc m id (%frun-node-state (get (get flat :nodes) id)))) {} (get flat :order)))]
-    (when (and (get dead :sink) (zero? (deref (get fl :main-remaining)))) (close! (get dead :dl)))
+    (when (and (some? (get dead :sink)) (zero? (deref (get fl :main-remaining)))) (close! (get dead :dl)))
     (%frun-keep-flow! fl)
     (flow/%metrics-open! (get fl :id) (get fl :name) (get fl :status) (%frun-metric-nodes fl))
     (try
@@ -808,8 +808,8 @@
 (defn %frun-edge-view [fl]
   (reduce (fn [v e]
             (let [info (chan-info (%frun-edge-chan fl e))]
-              (hash-map :ins (assoc (get v :ins) (get e :to) (append (or (get (get v :ins) (get e :to)) '()) (list info)))
-                        :outs (assoc (get v :outs) (get e :from) (append (or (get (get v :outs) (get e :from)) '()) (list info))))))
+              (hash-map :ins (assoc (get v :ins) (get e :to) (append (?? (get (get v :ins) (get e :to)) '()) (list info)))
+                        :outs (assoc (get v :outs) (get e :from) (append (?? (get (get v :outs) (get e :from)) '()) (list info))))))
           (hash-map :ins {} :outs {})
           (get fl :edges)))
 
@@ -820,15 +820,15 @@
           (or (if (empty? outs) (deref (get ns :ended)) (every? closed? outs)) (%frun-in? status '(:completed :stopped :failed))) :done
           (equals status :paused) :idle
           (> (deref (get ns :busy)) 0) :running
-          (some (fn [i] (> (get i :pending-puts) 0)) outs) :blocked-on-put
-          (or (deref (get ns :waiting)) (some (fn [i] (> (get i :pending-takes) 0)) ins)) :blocked-on-take
+          (any? (fn [i] (> (get i :pending-puts) 0)) outs) :blocked-on-put
+          (or (deref (get ns :waiting)) (any? (fn [i] (> (get i :pending-takes) 0)) ins)) :blocked-on-take
           :else :running)))
 
 (defn %frun-node-stats-of [fl id view]
   (let [node (%frun-node fl id)
         ns (get (get fl :ns) id)
-        ins (or (get (get view :ins) id) '())
-        outs (or (get (get view :outs) id) '())
+        ins (?? (get (get view :ins) id) '())
+        outs (?? (get (get view :outs) id) '())
         object (deref (get ns :object))
         total (if (> (get ns :total) 0) (get ns :total) (%frun-eff fl node :parallel))]
     (hash-map :kind (get node :kind)
@@ -838,7 +838,7 @@
               :in (if (equals (get node :kind) :source) (deref (get ns :pulled)) (%frun-sum (fn [i] (get i :out)) ins))
               :out (%frun-sum (fn [i] (get i :in)) outs)
               :dropped (+ (deref (get ns :dropped)) (%frun-sum (fn [i] (get i :dropped)) outs)
-                          (if (and object (equals (get object :kind) :pub)) (ch/dropped object) 0))
+                          (if (and (some? object) (equals (get object :kind) :pub)) (ch/dropped object) 0))
               :errors (deref (get ns :errors))
               :last-error (deref (get ns :last-error)))))
 

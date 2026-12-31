@@ -2,16 +2,32 @@
 
 ## true, false and nil
 
-Only `false` and `nil` count as false. Everything else is true, including `0`, `""` and the empty list.
+A condition is `true` or `false`. `if`, `when`, `unless`, `cond`, `while`, `not`, `and`, `or`, `:when` and `:while` in
+`for` and `doseq`, and the functions that functions such as `filter` call, all need one of the two. Anything else is an
+error, including `nil`, `0` and `""`.
 
 ```lisp
 (if 0 "true" "false")
-;=> "true"
-(if () "true" "false")
-;=> "true"
-(if nil "true" "false")
-;=> "false"
+;error> not a Boolean
 ```
+
+To ask whether there is a value, use `some?`, and to take the first value that there is, use `??`.
+
+```lisp
+(def coupon nil)
+
+(if (some? coupon) "discount" "full price")
+;=> "full price"
+(?? coupon "none")
+;=> "none"
+(?? false true)
+;=> false
+```
+
+`??` skips only `nil`, so `false` is kept. It stops at the first value that isn't `nil`.
+
+Where the editor or `lispish check` knows the type of a condition, such as a literal or a parameter declared `String`,
+it reports the error before the code runs.
 
 `nil` means no value, and is .NET's `null`. Unlike Common Lisp, it isn't the same as the empty list `()`,
 although the sequence functions treat it as empty.
@@ -107,11 +123,11 @@ an integer or a byte. A big integer can't be compared with a float or double.
 
 ## Not equal, not and xor
 
-`not` returns `true` for `false` and `nil`, and `false` for everything else. `xor` returns `true` when exactly one of
+`not` returns `true` for `false` and `false` for `true`. `xor` returns `true` when exactly one of
 its two arguments is true.
 
 ```lisp
-(not nil)
+(not false)
 ;=> true
 (xor true false)
 ;=> true

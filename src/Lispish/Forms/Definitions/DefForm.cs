@@ -46,6 +46,7 @@ internal sealed class DefForm() : WaitingForm("def")
     private static Symbol Define(Evaluator evaluator, List form, List? clause, SExprBase value, Environment env)
     {
         var name = Target(form, env, out var type);
+        if (value is NilValue && evaluator.CallsForNothing(form[2], env)) throw Evaluator.NoResult(form[2]);
         if (type is not null) value = evaluator.CheckDefined(name, type, value, form[2], env);
         var meta = new MetaSet();
         evaluator.ReadMeta(clause, meta, "value", env);

@@ -10,7 +10,7 @@
                                        (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 clause))))
                                        (list `(fn-async [] "%helper" ~(second clause)))))
                              parsed))
-          (if (some %match-else? parsed) '() (list :else false))))
+          (if (any? %match-else? parsed) '() (list :else false))))
 
 ; (receive pattern result... [(after milliseconds body...)]) waits, in a process, for the first message that a pattern
 ; fits, and gives the value of its result. The patterns are those of match, and a guard may follow a pattern, as in
@@ -51,7 +51,7 @@
         after-body (if timed? (rest (rest final)) '())
         message (gensym "message")
         each (gensym "each")]
-    (when (some (fn [clause] (and (not (empty? (nth 2 clause))) (awaits? (first (nth 2 clause)))))
+    (when (any? (fn [clause] (and (not (empty? (nth 2 clause))) (awaits? (first (nth 2 clause)))))
                 (%match-clauses arms "receive"))
       (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
     (when (and timed? (< (count final) 2)) (raise-error "receive: after expects (after milliseconds body...)"
@@ -135,7 +135,7 @@
                      :exception (new System.InvalidOperationException message)))))
 
 (defn-async %call [server request timeout]
-  (let [pid (if (pid? server) server (or (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
+  (let [pid (if (pid? server) server (?? (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
         ref (monitor pid)]
     (send pid (list :call (self) ref request))
     (receive (list :reply r value) :when (equals r ref) (do (demonitor ref) (vector true value))

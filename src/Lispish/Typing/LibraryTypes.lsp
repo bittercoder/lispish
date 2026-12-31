@@ -37,9 +37,10 @@
 (byte [x Any] Byte)
 
 ; logic and predicates
-(not [x Any] Boolean)
+(not [x Boolean] Boolean)
 (xor [a Any b Any] Boolean)
 (nil? [x Any] Boolean)
+(some? [x Any] Boolean)
 (identity [x Any] Any)
 (number? [x Any] Boolean)
 (integer? [x Any] Boolean)
@@ -103,6 +104,7 @@
 (reduce [f Function x Any more (or Seq nil)])
 (some [pred Function coll (or Seq nil)])
 (every? [pred Function coll (or Seq nil)] Boolean)
+(any? [pred Function coll (or Seq nil)] Boolean)
 (take [n Number coll (or Seq nil)] (or Seq nil))
 (drop [n Number coll (or Seq nil)] (or Seq nil))
 (take-while [pred Function coll (or Seq nil)] (or Seq nil))

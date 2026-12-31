@@ -41,16 +41,16 @@
 (defn %format-value [conversion commas precision x]
   (case conversion
     "s" (let [text (if (equals x nil) "nil" (str x))]
-          (if precision (.Substring text 0 (System.Math:Min (.Length text) precision)) text))
+          (if (some? precision) (.Substring text 0 (System.Math:Min (.Length text) precision)) text))
     "S" (.ToUpperInvariant (%format-value "s" commas precision x))
     "c" (str x)
     "d" (net-format (if commas "N0" "D") (%needs-integer "%d" x))
     "x" (%java-radix (%needs-integer "%x" x) 16)
     "X" (.ToUpperInvariant (%java-radix (%needs-integer "%X" x) 16))
     "o" (%java-radix (%needs-integer "%o" x) 8)
-    "b" (if x "true" "false")
-    "f" (net-format (str (if commas "N" "F") (or precision 6)) (%needs-number "%f" x))
-    "e" (net-format (str "0." (.PadLeft "" (or precision 6) \0) "e+00") (%needs-number "%e" x))
+    "b" (if (not (or (equals x nil) (equals x false))) "true" "false")
+    "f" (net-format (str (if commas "N" "F") (?? precision 6)) (%needs-number "%f" x))
+    "e" (net-format (str "0." (.PadLeft "" (?? precision 6) \0) "e+00") (%needs-number "%e" x))
     (%format-fail "cj-format: unknown directive %" conversion)))
 
 ; One directive, such as "%-8.2f". Returns what it writes and the arguments it has left.

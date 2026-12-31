@@ -103,7 +103,7 @@ public class FrameExpressionTests
 
     [Theory]
     [InlineData("(def limit 2) (f/column (f/where sales (> :units limit)) :units)", "[3 8]")]
-    [InlineData("(defn big? [n] (> (or n 0) 2)) (f/column (f/where sales (big? :units)) :units)", "[3 8]")]
+    [InlineData("(defn big? [n] (> (?? n 0) 2)) (f/column (f/where sales (big? :units)) :units)", "[3 8]")]
     [InlineData("(f/column (f/where sales (fn [r] (= (get r :region) \"south\"))) :units)", "[0]")]
     [InlineData("(defn south? [r] (= (get r :region) \"south\")) (f/column (f/where sales south?) :units)", "[0]")]
     [InlineData("(f/column (f/with sales :x (fn [r] (count (keys r)))) :x)", "[4 4 4 4]")]

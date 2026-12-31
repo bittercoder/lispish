@@ -27,9 +27,8 @@
 (defn %last [items]
   (if (empty? (rest items)) (first items) (%last (rest items))))
 
-; The first true value that pred gives, or nil if there is none.
 (defn some
-  "The first true value that pred gives for an item of coll, or nil if there is none."
+  "The first value other than nil and false that pred gives for an item of coll, or nil if there is none."
   [pred coll]
   (check-arg pred (%function? pred) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
@@ -38,7 +37,22 @@
 (defn %some [pred items]
   (if (empty? items)
       nil
-      (or (pred (first items)) (%some pred (rest items)))))
+      (let [found (pred (first items))]
+        (if (or (equals found nil) (equals found false))
+            (%some pred (rest items))
+            found))))
+
+(defn any?
+  "True if pred is true of an item of coll, and false if there is none."
+  [pred coll]
+  (check-arg pred (%function? pred) "a function")
+  (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
+  (%any? pred (cached-seq coll)))
+
+(defn %any? [pred items]
+  (cond (empty? items) false
+        (%answer "any?" (pred (first items))) true
+        :else (%any? pred (rest items))))
 
 (defn every?
   "True if pred is true of every item of coll, as it is of none."
@@ -49,7 +63,7 @@
 
 (defn %every? [pred items]
   (cond (empty? items) true
-        (pred (first items)) (%every? pred (rest items))
+        (%answer "every?" (pred (first items))) (%every? pred (rest items))
         :else false))
 
 ; (reduce f items) or (reduce f initial items) folds the items into one value: f is given the total so far and the next
@@ -115,7 +129,7 @@
   "How many items x has: nil has none, and a string has its characters.")
 
 (defmethod count [x]
-  (check-on-error x (as System.Collections.IEnumerable x) "a collection" (System.Linq.Enumerable:Count x)))
+  (check-on-error x (some? (as System.Collections.IEnumerable x)) "a collection" (System.Linq.Enumerable:Count x)))
 
 (defmethod count [(x nil)] 0)
 
@@ -197,7 +211,7 @@
   [pred coll]
   (check-arg pred (%function? pred) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
-  (filter (fn [x] (not (pred x))) coll))
+  (filter (fn [x] (not (%answer "remove" (pred x)))) coll))
 
 (defn mapcat
   "The items of the collections that f gives for the items of coll, one after another. With more colls, f is given one item from each."
@@ -249,7 +263,7 @@
 
 (defn %take-while [pred items]
   (lazy-seq
-   (when (and (not (empty? items)) (pred (first items)))
+   (when (and (not (empty? items)) (%answer "take-while" (pred (first items))))
      (cons (first items) (%take-while pred (rest items))))))
 
 (defn distinct

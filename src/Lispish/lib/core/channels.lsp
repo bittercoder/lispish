@@ -130,8 +130,8 @@
       (%select-fail (second defaults) "there is one :default at most"))
     `(let [~result (await (%alts (list ~@(map (fn [c] (%select-operation (first c))) operations))
                                  ~@(if priority? '(:priority true) '())
-                                 ~@(if default '(:default nil) '())))
+                                 ~@(if (some? default) '(:default nil) '())))
            ~chosen (nth 0 ~result)]
        (cond
         ~@(apply concat (map (fn [i c] `((equals ~chosen ~i) ~(%select-body (second c) result (rest (rest c))))) (range (count operations)) operations))
-        true ~(if default `(do ~@(rest default)) `(throw (new System.InvalidOperationException "select: no clause was chosen")))))))
+        true ~(if (some? default) `(do ~@(rest default)) `(throw (new System.InvalidOperationException "select: no clause was chosen")))))))

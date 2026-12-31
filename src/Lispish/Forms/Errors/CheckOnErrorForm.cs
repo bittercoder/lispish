@@ -27,7 +27,7 @@ internal sealed class CheckOnErrorForm() : WaitingForm("check-on-error")
         // An error that .NET threw is left as it is, to be caught by its type.
         catch (EvalException e) when (e.InnerException is null)
         {
-            if (Evaluator.IsTruthy(context.Eval(form[2]))) throw;
+            if (Evaluator.Condition(context.Eval(form[2]), form[2], form)) throw;
             return Step.Value(BlameArgument(evaluator, form, context.Eval(form[3]), env));
         }
     }
@@ -45,7 +45,7 @@ internal sealed class CheckOnErrorForm() : WaitingForm("check-on-error")
     {
         if (progress.State is not Failing failing) return Wait.Value(value);
         if (failing.Tested) return Wait.Value(BlameArgument(evaluator, form, value, env));
-        if (Evaluator.IsTruthy(value)) ExceptionDispatchInfo.Throw(failing.Error);
+        if (Evaluator.Condition(value, form[2], form)) ExceptionDispatchInfo.Throw(failing.Error);
         failing.Tested = true;
         return Wait.For(form[3], env);
     }

@@ -57,7 +57,7 @@ public class DotNetReviewFixTests
     [Theory]
     [InlineData("(map " + Count + " (list (list 1 2 3)))", "(2)")]
     [InlineData("(lazy-seq (list (" + Count + " (list 1 2 3))))", "(2)")]
-    [InlineData("(filter " + Count + " (list (list 1 2 3)))", "((1 2 3))")]
+    [InlineData("(filter (fn [xs] (> (" + Count + " xs) 1)) (list (list 1 2 3)))", "((1 2 3))")]
     [InlineData("(defrecord box [n]) (defmethod empty? [(b box)] (= (:n b) 0)) "
         + "(defmethod first [(b box)] (" + Count + " (list 1 2 3))) "
         + "(defmethod rest [(b box)] (box (- (:n b) 1))) (box 1)", "(2)")]

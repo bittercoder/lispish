@@ -41,7 +41,7 @@ public sealed partial class Evaluator : ISequenceProtocol
 
     bool ISequenceProtocol.TryUncons(RecordValue record, out SExprBase first, out ISequence rest)
     {
-        if (IsTruthy(CallMethod(_empty, record)))
+        if (Answer(CallMethod(_empty, record), "empty?", default))
         {
             (first, rest) = (null!, List.Empty);
             return false;

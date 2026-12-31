@@ -7,7 +7,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class IfForm() : WaitingForm("if")
 {
-    protected override Evaluator.SpecialForm Describe() => Evaluator.CheckedByParts(new("(if test then [else])", "Evaluates then if test is true, which is anything but false and nil, and otherwise else. With no else, gives nil when the test is not true.")
+    protected override Evaluator.SpecialForm Describe() => Evaluator.CheckedByParts(new("(if test then [else])", "Evaluates then if test is true, and otherwise else. The test must be true or false. With no else, gives nil when the test is false.")
     {
         Example = "(if (> x 0) \"more\" \"none\")",
         Parts = [P.Value("test"), FormPart.Code("value for when it is true") with { Word = "then" }, FormPart.Code("[value for when it is not]") with { Word = "else" }],
@@ -26,7 +26,7 @@ internal sealed class IfForm() : WaitingForm("if")
     // The branch that the test chooses. A missing else is nil.
     private static SExprBase Branch(List form, SExprBase test)
     {
-        if (Evaluator.IsTruthy(test)) return form[2];
+        if (Evaluator.Condition(test, form[1], form)) return form[2];
         return form.Count == 4 ? form[3] : NilValue.Instance;
     }
 }

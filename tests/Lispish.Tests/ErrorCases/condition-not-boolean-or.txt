@@ -1,0 +1,9 @@
+error: Condition is not a Boolean
+  ┌─ condition-not-boolean-or.lsp:2:17
+  │
+2 │ (def chosen (or port 8080))
+  │                 ^^^^ this is nil
+
+To take the first value that is not nil, write (?? port 8080).
+
+    (def chosen (?? port 8080))

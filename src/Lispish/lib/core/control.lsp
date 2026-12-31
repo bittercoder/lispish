@@ -15,6 +15,13 @@
                   (:example (unless (> n 0) (println "none")))))
   `(if ~test nil (do ~@body)))
 
+(defmacro ?? [x & others]
+  "Gives the first of the values that is not nil, so false is kept. What comes after it is not evaluated."
+  (if (empty? others)
+      x
+      `(let [value# ~x]
+         (if (equals value# nil) (?? ~@others) value#))))
+
 ; For a function that takes one optional argument by way of & more, which would otherwise ignore the rest.
 (defn %too-many [who shape]
   (raise-error (str who ": too many arguments")

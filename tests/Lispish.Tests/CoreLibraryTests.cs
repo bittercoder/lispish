@@ -103,7 +103,7 @@ public class CoreLibraryTests
     [InlineData("(xor true false)", "true")]
     [InlineData("(xor true true)", "false")]
     [InlineData("(xor false false)", "false")]
-    [InlineData("(xor nil 1)", "true")]
+    [InlineData("(xor false true)", "true")]
     public void Logic(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]

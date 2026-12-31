@@ -86,7 +86,7 @@ internal sealed class RequireForm() : WaitingForm("require")
             switch (form[i], form[i + 1])
             {
                 case (KeywordValue { Name: "reload" }, var flag):
-                    reload = Evaluator.IsTruthy(evaluator.Eval(flag, env));
+                    reload = Evaluator.Condition(evaluator.Eval(flag, env), flag, form);
                     break;
                 case (KeywordValue { Name: "as" }, Symbol { Package: null } name):
                     alias = name;

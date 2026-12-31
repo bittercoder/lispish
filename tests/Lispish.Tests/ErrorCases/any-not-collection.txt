@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ any-not-collection.lsp:1:13
+  │
+1 │ (any? even? 5)
+  │             ^ this is an Integer
+
+The any? function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    5

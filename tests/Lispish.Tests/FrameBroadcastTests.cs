@@ -27,7 +27,7 @@ public class FrameBroadcastTests
     [InlineData("(mean (* :units 2))", "[6.666666666666667 6.666666666666667 6.666666666666667 6.666666666666667]")]
     [InlineData("(n-distinct :fruit)", "[4 4 4 4]")]
     [InlineData("(if (> :units 2) (sum :units) 0)", "[10 10 0 0]")]
-    [InlineData("(let [u (or :units 0)] (/ u (sum u)))", "[0.6 0.3 0.0 0.1]")]
+    [InlineData("(let [u (?? :units 0)] (/ u (sum u)))", "[0.6 0.3 0.0 0.1]")]
     [InlineData("(let [u :units] (if (> u 2) (sum u) 0))", "[10 10 0 0]")]
     [InlineData("(min :units 2)", "[2 2 nil 1]")]
     // Each of these is of what a row holds, not of the column.
@@ -42,7 +42,7 @@ public class FrameBroadcastTests
 
     [Fact]
     public void AProgramsOwnSumIsCalledForEachRow() => Assert.Equal("[7 4 nil 2]",
-        Eval("(defn sum [x] (if x (+ x 1)))\n(f/column (f/with sales :x (sum :units)) :x)"));
+        Eval("(defn sum [x] (if (some? x) (+ x 1)))\n(f/column (f/with sales :x (sum :units)) :x)"));
 
     [Fact]
     public void MaxOfAVariableIsNoSummaryOfTheFrame() => Assert.Equal("[5 5 5 5]",

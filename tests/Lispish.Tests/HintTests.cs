@@ -234,7 +234,7 @@ public sealed class HintTests : IDisposable
 
     [Theory]
     [InlineData("(cond test false result 1 test true result 2)", "(cond false 1 true 2)")]
-    [InlineData("(cond false (1) else (2))", "(cond false 1 true 2)")]
+    [InlineData("(cond false (1) else (2))", "(cond false 1 :else 2)")]
     [InlineData("(cond true then 5)", "(cond true 5)")]
     public void Naming_the_parts_of_cond_shows_it_written_without_them(string source, string corrected)
     {

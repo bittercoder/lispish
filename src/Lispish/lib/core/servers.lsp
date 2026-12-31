@@ -5,7 +5,7 @@
 ; What a clause gave, which is an error unless it is (reply value state), (noreply state) or one of stop-server.
 (defn %server-check [result]
   (if (and (list? result)
-           (some (fn [tag] (equals (first result) tag)) (list :reply :noreply :stop :stop-reply)))
+           (any? (fn [tag] (equals (first result) tag)) (list :reply :noreply :stop :stop-reply)))
       result
       (%union-fail "defserver"
                    (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
@@ -71,7 +71,7 @@
   (%syntax-error part title (str "defserver: " message) message hint))
 
 (defn %server-article [kind]
-  (if (some (fn [k] (equals k kind)) '("init" "info")) "an" "a"))
+  (if (any? (fn [k] (equals k kind)) '("init" "info")) "an" "a"))
 
 ; The shape of each kind of clause, to show one that doesn't have it.
 (defn %server-shape [kind]
@@ -106,7 +106,7 @@
 ; A tell, or any other message, has nobody waiting for an answer.
 (defn %server-unanswered [name kind code]
   `(let [result# ~code]
-     (if (and (list? result#) (some (fn [tag#] (equals (first result#) tag#)) (list :reply :stop-reply)))
+     (if (and (list? result#) (any? (fn [tag#] (equals (first result#) tag#)) (list :reply :stop-reply)))
          (%syntax-error (quote ~name) "Reply with no caller"
                         (str ~(str "defserver: a " kind " clause has no caller to reply to, but it gave ") (pr-str result#))
                         ~(str "a " kind " clause of " name " replied")
@@ -126,18 +126,18 @@
                        (fail (str (%server-article kind) " " kind " clause takes a name for the state, not "
                                   (pr-str (nth 2 clause)))
                              (str "Write it as " (%server-shape kind) "."))))]
-    (unless (some (fn [k] (equals k kind)) %server-kinds)
+    (unless (any? (fn [k] (equals k kind)) %server-kinds)
       (%unknown-word (first clause) "Unknown clause" (str "defserver: unknown clause " kind)
                      (str "defserver has no " kind " clause") %server-kinds "clauses"))
     (cond (equals kind "init")
           (unless (and (> (count clause) 1) (list? (%binding-list (second clause) "defserver"))) (%server-misshapen clause kind))
           (equals kind "terminate")
-          (do (when (some (fn [form] (equals form :when)) (take 2 (drop 2 clause)))
+          (do (when (any? (fn [form] (equals form :when)) (take 2 (drop 2 clause)))
                 (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"
                       "Take out :when and its test."))
             (when (< (count clause) 3) (%server-misshapen clause kind))
             (state-name))
-          (some (fn [form] (equals form :when)) (take 1 (drop 2 clause)))
+          (any? (fn [form] (equals form :when)) (take 1 (drop 2 clause)))
           (fail (str "write :when after the state name: (" kind " pattern state :when test body...)")
                 "Move :when and its test so that they follow the name of the state.")
           (and (not (equals kind "call")) (%server-replies? (first (reverse clause))))
