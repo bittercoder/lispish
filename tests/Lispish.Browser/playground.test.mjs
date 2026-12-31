@@ -538,6 +538,20 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('what the REPL has defined is suggested and explained', async () => {
+        const input = await startRepl();
+        await input.fill('(defenum Shade :light :dark)\n(defn paint [(shade :type Shade)] shade)');
+        await input.press('Enter');
+        await shows(page.getByRole('log', { name: 'REPL output' }).locator('.lispish-value'), 'paint');
+        await page.locator('.lispish-repl-status .lispish-status:empty').waitFor({ state: 'attached' });
+
+        await input.pressSequentially('(paint ');
+
+        await shows(page.locator('.lispish-signature-line:visible'), '(paint (shade :type Shade))');
+        await shows(page.locator('.lispish-signature-hint:visible'), 'shade: :light  :dark');
+        assert.deepEqual(errors, []);
+    });
+
     test('types are offered and explained where they are written, closed or half written', async () => {
         const input = await startRepl();
         const list = page.locator('.lispish-suggestions:visible');

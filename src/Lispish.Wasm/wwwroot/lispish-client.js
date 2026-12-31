@@ -25,6 +25,7 @@ export function createRuntime({ createWorker = newWorker } = {}) {
     const requests = new Map(); // id to what was asked, until it is answered
     const listeners = new Map(); // id to what hears a run's output, until the run is disposed of
     const subscribers = new Set();
+    let replDefined = false; // whether this worker's REPL has run something, so may know names that no other does
 
     function setState(next, message) {
         state = next;
@@ -59,12 +60,13 @@ export function createRuntime({ createWorker = newWorker } = {}) {
                 break;
             case 'done':
                 requests.delete(id);
+                if (request?.method === 'ReplRunAsync') replDefined = true;
                 request?.resolve(result);
                 break;
             case 'error': // the runtime itself threw, so it is not to be trusted with more
                 requests.delete(id);
                 request?.reject(new Error(message));
-                restart();
+                if (!request?.editor) restart(); // a question from the editor is not worth what has been defined
                 break;
         }
     }
@@ -73,6 +75,7 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         worker?.terminate();
         if (worker) worker.onmessage = worker.onerror = null;
         worker = null;
+        replDefined = false;
         listeners.forEach((_, id) => { if (!requests.has(id)) listeners.delete(id); });
     }
 
@@ -101,19 +104,19 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         for (const [id, { method, args }] of unstarted) worker.postMessage({ id, method, args });
     }
 
-    function request(id, method, args) {
+    function request(id, method, args, editor = false) {
         start();
         return new Promise((resolve, reject) => {
-            requests.set(id, { method, args, resolve, reject, started: false });
+            requests.set(id, { method, args, editor, resolve, reject, started: false });
             worker.postMessage({ id, method, args });
         });
     }
 
     const call = (method, ...args) => request(++lastId, method, args);
 
-    // What the editor asks while someone types, which does not depend on what has been run, is answered by a worker of
-    // its own, so that it is not kept waiting by code that is running, and is not lost when that is stopped. It is
-    // started by the first question, and replaced by the next if it breaks.
+    // What the editor asks while someone types is answered by a worker of its own, so that it is not kept waiting by
+    // code that is running, and is not lost when that is stopped. It is started by the first question, and replaced by
+    // the next if it breaks.
     let helper = null;
     const helping = new Map(); // id to what was asked of the helper, until it is answered
 
@@ -149,6 +152,11 @@ export function createRuntime({ createWorker = newWorker } = {}) {
             helper.postMessage({ id, method, args });
         });
     }
+
+    // What depends on what the REPL has defined is known only to the worker that ran it, which is asked when it is idle.
+    const helpWithNames = (method, ...args) =>
+        replDefined && [...requests.values()].every(asked => asked.editor)
+            ? request(++lastId, method, args, true) : help(method, ...args);
 
     function execute(method, args, onOutput) {
         const id = ++lastId;
@@ -208,12 +216,12 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         /** The closing brackets to type at the cursor to finish what is open there, or null if something else is missing. */
         closers: (source, cursor) => help('Closers', source, cursor),
         /** What could be typed at the cursor: {start, items}, the items taking the place of the text from start. */
-        complete: async (source, cursor, all = false) => JSON.parse(await help('Complete', source, cursor, all)),
+        complete: async (source, cursor, all = false) => JSON.parse(await helpWithNames('Complete', source, cursor, all)),
         /** How the calls around the cursor are written, innermost first: [{label, parameters, active, hint, name, start}]. */
-        signatures: async (source, cursor) => JSON.parse(await help('Signatures', source, cursor)),
+        signatures: async (source, cursor) => JSON.parse(await helpWithNames('Signatures', source, cursor)),
         /** All that is written of a name that completion offered, or an empty string if nothing is known of it. */
         documentation: async (name, source, cursor) => {
-            const written = await help('Documentation', name, source, cursor);
+            const written = await helpWithNames('Documentation', name, source, cursor);
             return written ? JSON.parse(written) : null;
         },
         /**
