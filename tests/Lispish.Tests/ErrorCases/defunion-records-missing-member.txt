@@ -5,4 +5,4 @@ error: Missing member
 3 │ │   (:members (:implements Sized)))
   │ ╰─────────────────────────────────^ circle is missing Sized.Size
 
-Write it beside (:implements ...), as in (method Name [this] Type body).
+Write a method for each, as in (method Name [this] Type body).

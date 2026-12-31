@@ -593,7 +593,7 @@ internal sealed partial class Server
     // The (throws? ...) of a test, whose calls are meant to be wrong. Their names are still looked at, as a misspelled
     // one would pass the test.
     private Spans ExpectedToThrow(FileInfo file, string text, Syntax syntax) => new(Forms(text, syntax.Top,
-        word => _crossFile.OriginOf(file, word) is { Name: "throws?", File.ModuleName: "lispish.testing" }));
+        Remembered(word => _crossFile.OriginOf(file, word) is { Name: "throws?", File.ModuleName: "lispish.testing" })));
 
     private void WrongArity(FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, Report add)

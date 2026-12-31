@@ -69,10 +69,10 @@ public sealed partial class Evaluator
         type.Numbers = [.. type.Types.Select(d => d is null ? null : FractionalCarrier(d.Type))];
         // Members are read and their functions made where they are written, so the class is made there too. Those that a
         // union gives its cases are made once every case is known, so that they can match on the union.
-        type.SharedMembers = WithoutMeta(form).Clauses.Any(c => c is { Count: > 1 } && c[1] is KeywordValue { Name: "later" });
+        var (bare, clauses) = WithoutMeta(form);
+        type.SharedMembers = clauses.Any(c => c is { Count: > 1 } && c[1] is KeywordValue { Name: "later" });
         if (members is not null && !type.SharedMembers) Define(form, "defrecord", () => type.ClrType());
         var meta = new MetaSet();
-        var (bare, clauses) = WithoutMeta(form);
         // What defunion writes says what the clause is of, where that is not the record: (:meta :case entry...), and
         // (:meta :union Name entry...).
         foreach (var clause in clauses)
@@ -122,8 +122,7 @@ public sealed partial class Evaluator
         builder =>
         {
             // Asked as the class is made, when it is known whether the members are a union's.
-            var reader = new TypeReader(this, env,
-                _recordTypes.GetValueOrDefault(name) is { SharedMembers: true } ? "defunion" : "defrecord");
+            var reader = new TypeReader(this, env, _recordTypes.GetValueOrDefault(name)?.MembersForm ?? "defrecord");
             reader.Names[name] = builder;
             var spec = reader.ReadClass(members.Rest);
             var scope = new ClassScope { Type = builder };

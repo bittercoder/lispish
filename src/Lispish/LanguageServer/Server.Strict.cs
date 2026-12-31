@@ -171,16 +171,8 @@ internal sealed partial class Server
         // Each step is judged as the call that it makes, with what the steps before it give in its place.
         void Threaded(List form, bool last)
         {
-            var parts = form.ToArray();
-            if (parts.Length < 3) return;
-            var before = parts[1];
-            foreach (var step in parts.Skip(2))
-            {
-                var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
-                SExprBase[] made = last ? [.. items, before] : [items[0], before, .. items[1..]];
-                if (items[0] is Symbol head) Arguments(head, BindingList.Build(made, step.Position), before == parts[1] ? null : before);
-                before = BindingList.Build(made, step.Position);
-            }
+            foreach (var (head, call, before) in Steps(form, last))
+                if (head is Symbol function) Arguments(function, call, before);
         }
 
         // What is threaded from a step before is in no place of its own in the text.

@@ -124,7 +124,7 @@ public class BuiltInModuleTests
     [Theory]
     [InlineData("(f/column 5 :a)", "this is an Integer\nGive frame a value")]
     [InlineData("(f/column df 5)", "this is an Integer\nGive name a value")]
-    [InlineData("(inc (f/column df :a))", "this is a vector\nGive x a value")]
+    [InlineData("(defn total [(d :type Frame)] (inc (f/column d :a)))", "this is a vector\nGive x a value")]
     // Its options declare types of their own, beside those of its other parameters.
     [InlineData("(f/join 5 df :on :a)", "this is an Integer")]
     public void AnArgumentThatDoesNotFitTheTypeIsReported(string source, string message)

@@ -246,7 +246,7 @@ internal sealed partial class Server
             if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
             if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
             if (Made(use.Name) is { } made) return new Callable.Library(made);
-            if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
+            var library = LibraryOnce(use.Name);
             return library is null || !LibraryClaims ? null : new Callable.Library(library);
         };
         typeSource.Report = (message, at, label, origin, hint) => Emit(new Diagnostic("Wrong type")
@@ -355,7 +355,7 @@ internal sealed partial class Server
         var thrown = ExpectedToThrow(file, text, syntax);
         // A verb that is a macro takes code, but one that is a function takes values like any other.
         var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains)
-            .Concat(FrameVerbs(file, text, syntax.Top, name => Library(name) is not null)));
+            .Concat(FrameVerbs(file, text, syntax.Top, name => LibraryOnce(name) is not null)));
 
         foreach (var (written, _, _, _) in resolver.Calls)
         {
@@ -405,20 +405,14 @@ internal sealed partial class Server
                 && typeSource.IsLanguage(thread))
                 JudgeSteps(form, last: thread.Name == "->>");
 
-        // The calls that a threading macro makes, which are written without the value that each is given.
         void JudgeSteps(List form, bool last)
         {
-            var value = form[1];
-            foreach (var step in form.Skip(2))
+            foreach (var (head, call, _) in Steps(form, last))
             {
-                var parts = step is List list ? list.ToArray() : [step];
-                if (parts is not [Symbol { Position.IsKnown: true } function, ..]) return;
-                var call = BindingList.Build(
-                    last ? [.. parts, value] : [function, value, .. parts.Skip(1)], step.Position);
+                if (head is not Symbol { Position.IsKnown: true } function) continue;
                 var start = index.Offset(function.Position);
                 if (byStart.TryGetValue(start, out var use) && !use.IsLocal && !reassigned.Contains(use.Name))
                     JudgeCall(use.Name, call, new TextRange(start, start + function.Name.Length));
-                value = call;
             }
         }
 
@@ -438,9 +432,7 @@ internal sealed partial class Server
             }
             else if (!skipped.Holds(span))
             {
-                var library = Made(name);
-                if (library is null && !libraries.TryGetValue(name, out library))
-                    libraries[name] = library = Library(name);
+                var library = Made(name) ?? LibraryOnce(name);
                 if (library is null) return;
                 foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs))
                     Report(wrong);
@@ -506,6 +498,9 @@ internal sealed partial class Server
                 Emit(diagnostic, key.Position, diagnostic.Primary!.Text!, "unknown-field");
             }
         }
+
+        CallSignature? LibraryOnce(string name) =>
+            libraries.TryGetValue(name, out var known) ? known : libraries[name] = Library(name);
 
         // The signature of the library's function that a name calls, where the file has no other by it.
         CallSignature? Library(string name) =>
@@ -656,6 +651,21 @@ internal sealed partial class Server
 
                 return TypeExpr.Any;
             };
+        }
+    }
+
+    // The calls that a threading form's steps make, each with what the steps before it give, or null for the first.
+    private static IEnumerable<(SExprBase Head, List Call, SExprBase? Threaded)> Steps(List form, bool last)
+    {
+        var parts = form.ToArray();
+        var value = parts[1];
+        foreach (var step in parts.Skip(2))
+        {
+            var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
+            SExprBase[] made = last ? [.. items, value] : [items[0], value, .. items[1..]];
+            var call = BindingList.Build(made, step.Position);
+            yield return (items[0], call, value == parts[1] ? null : value);
+            value = call;
         }
     }
 

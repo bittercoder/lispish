@@ -125,7 +125,7 @@ internal static partial class DotNet
 
     private static void DefineRecordMembers(RecordType record, TypeBuilder builder, TypeSpec spec, IMethodBodies functions)
     {
-        var form = record.SharedMembers ? "defunion" : "defrecord";
+        var form = record.MembersForm;
         if (spec.Base is not null)
             throw RecordFaults.Of($"{form}: a record has no base class", default, "this record extends a class",
                 "Leave (:extends ...) out. Implement an interface, or use defunion for alternatives.");
