@@ -50,7 +50,9 @@ internal static class TypeHelp
         ["Set"] = "A set.", ["Map"] = "A map.", ["LazySeq"] = "A lazy sequence.", ["Array"] = "A .NET array.",
         ["Seq"] = "Anything that can be walked.", ["Function"] = "A function.", ["Atom"] = "An atom.", ["TRef"] = "A tref.",
         ["Pid"] = "A process's id.", ["Ref"] = "A reference.",
-        ["Chan"] = "A channel.", ["Agent"] = "An agent."
+        ["Chan"] = "A channel.", ["Agent"] = "An agent.",
+        ["Frame"] = "A data frame.", ["GroupedFrame"] = "A frame in groups, as f/group-by gives.",
+        ["LazyFrame"] = "A lazy plan that gives a frame."
     };
 
     public static string? DocOf(string name) =>

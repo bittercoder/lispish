@@ -141,7 +141,7 @@ public sealed partial class Evaluator
         IEnumerable<CallSignature> ways = value is MacroValue macro
             ? CallSignature.ReadAll(MacroText(name, macro)).Select(way => way.Returning(macro.Returns?.Type))
             : SignatureOfValue(name, value) is { } function
-                ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) with { CanDeclareResult = false }
+                ? [LibraryNameOf(name, value) is { } own ? LibraryTypes.Apply(own, function) with { CanDeclareResult = false }
                     : value is BuiltinFunction { Async: null } ? function with { IsFunction = false } : function]
                 : [];
         var definedAt = value is ClosureValue closure ? closure.DefinedAt
@@ -152,6 +152,13 @@ public sealed partial class Evaluator
     // Whether a value is what the language itself has by a name.
     private bool IsLibrarys(string name, SExprBase value) =>
         _core.TryLookup(name, out var library) && ReferenceEquals(library, value);
+
+    // The name that LibraryTypes has a value under, or null if it is not the language's own.
+    private string? LibraryNameOf(string name, SExprBase value) =>
+        IsLibrarys(name, value) ? name
+        : value is ClosureValue { Name: { } own, Environment.ModuleName: { } module } && Libraries.IsReserved(module)
+            ? $"{module}/{own}"
+            : null;
 
     // How a function is called, or null for a value that does not say.
     private static CallSignature? SignatureOfValue(string name, SExprBase value) => value switch

@@ -49,14 +49,40 @@ public class LibraryTypeTests
     public void Each_declared_type_is_of_a_parameter_that_the_name_has()
     {
         using var evaluator = new Evaluator();
+        evaluator.EvalAll("(require lispish.frames :as f) (require lispish.duck :as duck)");
         var wrong = LibraryTypes.Declared.SelectMany(entry =>
         {
-            var ways = evaluator.SignaturesOf(entry.Name);
+            var ways = evaluator.SignaturesOf(
+                entry.Name.Replace("lispish.frames/", "f/").Replace("lispish.duck/", "duck/"));
             if (ways.Count == 0) return [entry.Name + " (not a name)"];
             return entry.Parameters.Where(p => !ways.Any(w => w.Parameters.Any(q => q.Name == p)))
                 .Select(p => $"{entry.Name} {p}");
         }).ToList();
         Assert.Empty(wrong);
+    }
+
+    // A module's exports are not listed by names unless the module has an alias, so the allow-list does not see them.
+    [Fact]
+    public void Every_function_of_the_frame_modules_is_typed()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(require lispish.frames :as f) (require lispish.duck :as duck)");
+        var untyped = new[] { "f", "duck" }
+            .SelectMany(alias => evaluator.ExportsOfAlias(alias).Select(name => $"{alias}/{name}"))
+            .Where(name => evaluator.Describe(name) is not ("macro", _))
+            .Where(name => evaluator.SignaturesOf(name) is var ways
+                && (ways.Count == 0 || ways.Any(way => way.Parameters.Any(p => p.Type is null))));
+        Assert.Empty(untyped);
+    }
+
+    [Theory]
+    [InlineData("(infer (f/lazy nil))", "LazyFrame")]
+    [InlineData("(infer (f/shape nil))", "(Vector Integer)")]
+    public void A_module_function_says_what_it_returns(string source, string type)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(require lispish.frames :as f)");
+        Assert.Contains($":type {type}", evaluator.Eval(Parser.ParseAll(source).First()).ToSyntax());
     }
 
     [Theory]
@@ -89,6 +115,7 @@ public class LibraryTypeTests
     [InlineData("(count 5)", "count expects x to be: (or Seq String nil)")]
     [InlineData("(map inc 5)", "map expects coll to be: (or Seq nil)")]
     [InlineData("(concat [1] :a)", "concat expects colls to be: (or Seq nil)")]
+    [InlineData("(show-frame 5)", "show-frame expects frame to be: (or Frame GroupedFrame)")]
     [InlineData("(defn f [(s :type String)] (inc s))", "inc: x must be Number, but was given s, which is declared String")]
     public void Check_judges_what_a_built_in_is_given(string source, string message) =>
         Assert.Equal(message, Assert.Single(Messages(source)));
@@ -99,6 +126,7 @@ public class LibraryTypeTests
     [InlineData("(defn take [n coll] n)\n(take \"two\" [1])")]
     [InlineData("(let [count identity] (count 5))")]
     [InlineData("(chan :drop)\n(chan 2 :slide)")]
+    [InlineData("(defn f [(df :type Frame)] (count df) (map identity df))")]
     [InlineData("(format nil \"~a\" 1)\n(net-format nil 1)\n(exit \"bye\")\n(atom 0 :validator nil)\n(tref 0 :validator nil)")]
     [InlineData("(defprotocol Turns (reverse [x]))\n(extend int Turns (reverse [x] x))\n(reverse 5)")]
     [InlineData("(definterface Turns (reverse [x]))\n(reverse 5)")]

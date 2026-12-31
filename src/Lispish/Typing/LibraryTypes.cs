@@ -1,6 +1,6 @@
 namespace Lispish;
 
-// The types of what the language provides, read from LibraryTypes.lsp. They describe: each function checks its own
+// The types of what the language provides, read from the LibraryTypes*.lsp tables. They describe: each function checks its own
 // arguments, so a call pays nothing for them.
 internal static class LibraryTypes
 {
@@ -24,10 +24,8 @@ internal static class LibraryTypes
 
     private static IReadOnlyDictionary<string, Entry> Read()
     {
-        using var stream = typeof(LibraryTypes).Assembly.GetManifestResourceStream("Lispish.LibraryTypes.lsp")!;
-        using var reader = new StreamReader(stream);
         var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
-        foreach (var form in Parser.ParseAll(reader.ReadToEnd()).Cast<List>())
+        foreach (var form in new[] { "LibraryTypes", "LibraryTypes.Frames" }.SelectMany(Forms))
         {
             var items = form.ToArray();
             var pairs = BindingList.Items(items[1])!.ToArray();
@@ -37,5 +35,12 @@ internal static class LibraryTypes
         }
 
         return entries;
+    }
+
+    private static IEnumerable<List> Forms(string table)
+    {
+        using var stream = typeof(LibraryTypes).Assembly.GetManifestResourceStream($"Lispish.{table}.lsp")!;
+        using var reader = new StreamReader(stream);
+        return [.. Parser.ParseAll(reader.ReadToEnd()).Cast<List>()];
     }
 }
