@@ -136,8 +136,12 @@ public sealed partial class Completer
         var syntax = Syntax.Of(text);
         string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
 
-        foreach (var (type, _) in Narrowing.At(text, syntax, cursor, name))
-            if (MatchedType(text, type) is { } matched)
+        // A test of a name says nothing of another that is bound by it nearer the cursor.
+        int? BoundAt(int offset) => CompletionScope.Locals(text, syntax, offset, -1, Forms)
+            .Where(l => l.Name == name).Select(l => (int?)l.At.Start).FirstOrDefault();
+
+        foreach (var (type, asked) in Narrowing.At(text, syntax, cursor, name))
+            if (BoundAt(asked.Start) == BoundAt(cursor) && MatchedType(text, type) is { } matched)
                 return matched;
 
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())

@@ -12,7 +12,7 @@ internal abstract class TypeQuestionForm(string name, string signature, string d
     {
         CheckStatically = (context, form) => Require(form, context.WrittenIn),
         Example = example,
-        Parts = [P.NameOrValue("type"), Second(other)],
+        Parts = [P.Type("type"), Second(other)],
         Arity = new(2, 2, $"type and {other}")
     };
 
@@ -70,7 +70,7 @@ internal sealed class FitsForm() : TypeQuestionForm("fits?", "(fits? type other)
 {
     protected override string[] TypeParts => ["type", "other"];
 
-    protected override FormPart Second(string written) => P.NameOrValue(written);
+    protected override FormPart Second(string written) => P.Type(written);
 
     public override Step Evaluate(EvalContext context, List list)
     {

@@ -44,9 +44,7 @@ public sealed partial class Evaluator
     internal bool FitsType(SExprBase type, SExprBase other, Environment env)
     {
         var (from, to) = (ReadType(type, env), ReadType(other, env));
-        // A case of a union is a value of it.
-        return TypeRules.Between(from, to) == Fit.Always
-            || from is DeclaredType { Record.Union.Name: var union } && to is DeclaredType { Record: null } && union == to.ToString();
+        return TypeRules.Between(from, to) == Fit.Always;
     }
 
     internal SExprBase Explain(SExprBase type, SExprBase written, Environment env)
@@ -94,23 +92,28 @@ public sealed partial class Evaluator
     private SExprBase Checking(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at)
     {
         if (Mismatch.Held(declared.Type) is not NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] }
-            || value is not ISequence sequence || Remembered.LazyEnd(sequence) is not { } lazy
-            || lazy.Checked is TypeExpr mark && Remembered.Covers(mark, item))
+            || value is not ISequence sequence || Remembered.LazyEnd(sequence) is not { } lazy || IsCheckedFor(lazy, item))
             return value;
 
         // Apart, so that a check of what is not lazy allocates nothing for it.
         return CheckedAsUsed(name, declared, item, sequence, value.Position, scope, at);
     }
 
+    private static bool IsCheckedFor(LazySeq sequence, TypeExpr item) =>
+        sequence.Checked is TypeExpr mark && Remembered.Covers(mark, item);
+
     private LazySeq CheckedAsUsed(string name, DeclaredParameter declared, TypeExpr item, ISequence sequence,
         SourcePosition position, Environment scope, SourcePosition at)
     {
         return Wrapped(sequence, 0);
 
+        // What a recursive producer gives may be checked already, and another layer would make walking it quadratic.
+        ISequence Next(ISequence rest, int index) => rest is LazySeq lazy && IsCheckedFor(lazy, item) ? lazy : Wrapped(rest, index);
+
         LazySeq Wrapped(ISequence rest, int index) => new(() =>
         {
             if (!rest.TryUncons(out var first, out var next)) return List.Empty;
-            if (Fits(first, item, scope, at)) return new ConsSequence(first, Wrapped(next, index + 1));
+            if (Fits(first, item, scope, at)) return new ConsSequence(first, Next(next, index + 1));
             var wrong = Mismatch.Find(first, item, written: false,
                             (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy)
                         ?? new Mismatch(Trouble.Wrong, [], first, item);

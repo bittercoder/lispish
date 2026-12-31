@@ -27,6 +27,17 @@ public sealed class NarrowingTests
     [InlineData("(fn [x] (when (matches? String x) (set! x 1) (count-of x)))")]
     public void The_name_has_no_type_elsewhere(string form) => Assert.Equal("", Check(form));
 
+    [Fact]
+    public void Another_name_by_the_same_spelling_is_not_narrowed()
+    {
+        const string source = "(fn [x] (when (matches? System.Uri x) (let [x \"abc\"] (x.))))";
+        using var evaluator = new Evaluator();
+
+        var found = new Completer(evaluator).Complete(source, source.IndexOf("x.)", StringComparison.Ordinal) + 2);
+
+        Assert.DoesNotContain(found.Items, i => i.EndsWith("Host", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("(fn [x] (when (matches? System.Uri x) (x.Ho|")]
     [InlineData("(fn [x] (cond (matches? System.Uri x) (x.Ho|)))")]

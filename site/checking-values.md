@@ -61,8 +61,11 @@ doesn't fit throws when you reach it.
 (first (rest squares))   ;=> 1
 ```
 
-`matches?` and `explain` don't look at items a lazy sequence hasn't made.
+`matches?` and `explain` don't look at items a lazy sequence hasn't made. A lazy sequence held inside something else,
+such as under a key of a dictionary, isn't checked as it's used.
 
 A list, vector, dictionary or set remembers the type it was found to fit. A recursive function with a `(List Integer)`
-parameter that calls itself on `(rest numbers)` checks each item once. Adding to the collection checks what you add. A
-`where` test runs every time, as do checks of .NET collections, which can change.
+parameter that calls itself on `(rest numbers)` checks each item once. Adding to the collection checks what you add.
+
+A `where` test or your own `defconstraint` runs every time. So do checks of tuples and of .NET collections, which can
+change.

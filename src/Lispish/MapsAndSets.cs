@@ -29,8 +29,8 @@ public sealed partial class Evaluator
                 throw EvalException.Misused("assoc takes a map or vector, then keys and values in pairs");
             return args[0] switch
             {
-                VectorValue vector => AssocVector(vector, args),
-                MapValue or NilValue => Marked(Map("assoc", args[0], 0), AssocMap(Map("assoc", args[0], 0), args), Pairs(args)),
+                VectorValue vector => Marked(vector, AssocVector(vector, args), Pairs(args).Select(p => p.Item2!)),
+                MapValue or NilValue => Marked(Map("assoc", args[0], 0), AssocMap(Map("assoc", args[0], 0), args), () => Pairs(args)),
                 var other => throw Unsupported("assoc", "a map or vector", other)
             };
         },
@@ -40,7 +40,7 @@ public sealed partial class Evaluator
             if (args.Count < 1) throw EvalException.Misused("dissoc takes a map, then keys");
             var map = Map("dissoc", args[0], 0);
             // What is left still fits.
-            return new MapValue(map.Items.RemoveRange(args.Skip(1))) { Checked = map.Checked };
+            return Marked(map, new MapValue(map.Items.RemoveRange(args.Skip(1))), () => []);
         },
             signature: ["map", "& keys"], doc: "Gives another map without the keys. The map is left as it is.");
         DefineBuiltin("conj", args =>
@@ -50,11 +50,8 @@ public sealed partial class Evaluator
             return args[0] switch
             {
                 MapValue map => ConjMap(map, added),
-                SetValue set => new SetValue(set.Items.Union(added))
-                {
-                    Checked = Remembered.With(set.Checked, added.Select(i => (i, (SExprBase?)null)), UnionTest)
-                },
-                VectorValue vector => new VectorValue(vector.Items.AddRange(added)),
+                SetValue set => Marked(set, new SetValue(set.Items.Union(added)), added),
+                VectorValue vector => Marked(vector, new VectorValue(vector.Items.AddRange(added)), added),
                 NilValue => Prepend(List.Empty, added),
                 ISequence sequence when Sequences.IsSequence(args[0]) => Prepend(sequence, added),
                 var other => throw Unsupported("conj", "a collection", other)
@@ -66,7 +63,7 @@ public sealed partial class Evaluator
             if (args.Count < 1) throw EvalException.Misused("disj takes a set, then what to remove");
             return args[0] switch
             {
-                SetValue set => new SetValue(set.Items.Except(args.Skip(1))) { Checked = set.Checked },
+                SetValue set => Marked(set, new SetValue(set.Items.Except(args.Skip(1))), []),
                 NilValue nil => nil,
                 var other => throw Unsupported("disj", "a set", other)
             };
@@ -110,8 +107,23 @@ public sealed partial class Evaluator
 
     private bool UnionTest(SExprBase test, SExprBase value) => Invoke(test, [value], default).IsTruthy;
 
-    private MapValue Marked(MapValue from, MapValue made, IEnumerable<(SExprBase, SExprBase?)> added) =>
-        from.Checked is null ? made : made with { Checked = Remembered.With(from.Checked, added, UnionTest) };
+    private MapValue Marked(MapValue from, MapValue made, Func<IEnumerable<(SExprBase, SExprBase?)>> added)
+    {
+        Remembered.Carry(from.Items, made.Items, added, UnionTest);
+        return made;
+    }
+
+    private SetValue Marked(SetValue from, SetValue made, IEnumerable<SExprBase> added)
+    {
+        Remembered.Carry(from.Items, made.Items, () => added.Select(i => (i, (SExprBase?)null)), UnionTest);
+        return made;
+    }
+
+    private VectorValue Marked(VectorValue from, VectorValue made, IEnumerable<SExprBase> added)
+    {
+        Remembered.CarryArray(from.Items, made.Items, added, UnionTest);
+        return made;
+    }
 
     private static IEnumerable<(SExprBase, SExprBase?)> Pairs(IReadOnlyList<SExprBase> args)
     {
@@ -158,9 +170,13 @@ public sealed partial class Evaluator
             }
         }
 
-        var made = new MapValue(entries.ToImmutable());
-        return map.Checked is null ? made : Marked(map, made, made.Items.Where(e => !map.Items.Contains(e))
-            .Select(e => (e.Key, (SExprBase?)e.Value)));
+        // Only what was added is checked: the whole dictionary is not looked through for it.
+        return Marked(map, new MapValue(entries.ToImmutable()), () => added.SelectMany(item => item switch
+        {
+            VectorValue entry => [(entry[0], (SExprBase?)entry[1])],
+            MapValue other => other.Items.Select(e => (e.Key, (SExprBase?)e.Value)),
+            _ => []
+        }));
     }
 
     private static EvalException Unsupported(string name, string expected, SExprBase value) => EvalException.Blaming(

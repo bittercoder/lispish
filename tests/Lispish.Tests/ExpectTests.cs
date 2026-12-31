@@ -103,8 +103,19 @@ public class ExpectTests
 
         var changed = evaluator.EvalAll(code);
 
-        Assert.Equal(marked, (changed is MapValue map ? map.Checked : ((SetValue)changed).Checked) is not null);
+        object items = changed is MapValue map ? map.Items : ((SetValue)changed).Items;
+        Assert.Equal(marked, Remembered.MarkOf(items) is not null);
     }
+
+    [Theory]
+    // Each call of the producer is checked, and another layer for each would make this overflow.
+    [InlineData("(defn nats [n] :returns (LazySeq Integer) (lazy-seq (cons n (nats (+ n 1))))) (first (drop 100000 (nats 0)))", "100000")]
+    [InlineData("(defn-async give [v] v) (defn-async f [x] (expect (List Integer) (await (give x)))) (await (f (list 1)))", "(1)")]
+    [InlineData("(defn-async give [v] v) (defn-async f [x] (matches? {:a Integer} (await (give x)))) (await (f {:a 1}))", "true")]
+    [InlineData("(defunion Shape (Circle r) (Square s)) (list (fits? (List Circle) (List Shape)) (fits? Circle (or Shape nil)))",
+        "(true true)")]
+    [InlineData("(def v (expect (Vector Integer) [1])) (matches? (Vector Integer) (conj v \"x\"))", "false")]
+    public void What_review_found_holds(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Fact]
     public void A_recursion_over_a_list_checks_each_item_once()

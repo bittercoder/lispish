@@ -78,6 +78,10 @@ internal static class TypeRules
         if (from.Equals(to) || to.Equals(TypeExpr.Any)) return Fit.Always;
         switch (from, to)
         {
+            // A case of a union is a value of it, however the union is named.
+            case (DeclaredType { Record.Union.Name: var union }, DeclaredType { Record: null } asked)
+                when union == asked.ToString().Split('/')[^1]:
+                return Fit.Always;
             case (UnionType union, _):
                 return Either(union.Choices.Select(c => Between(c, to)));
             // What the values are is known, so each is asked as it would be when it arrives.
@@ -190,7 +194,7 @@ internal static class TypeRules
         "Vector" => value is VectorValue vector && (type.Arguments is not [var item] || Remembered.Array(vector.Items, 0, item, passes)),
         "Array" when type.Arguments.Count > 0 => value is DotNetObject { Value: System.Array } && AllOf(Items(value)!, type, passes),
         "Set" => value is SetValue set && (type.Arguments is not [var item]
-            || Remembered.Whole(ref set.Checked, type, passes, () => AllOf(set.Items, type, passes))),
+            || Remembered.Whole(set.Items, set.Count, type, passes, () => AllOf(set.Items, type, passes))),
         // A lazy sequence is not run to see what is in it.
         "LazySeq" => value is LazySeq,
         // What is walked without a list of its items is not run to see what is in it.
@@ -199,7 +203,7 @@ internal static class TypeRules
             : Items(value) is { } items ? AllOf(items, type, passes)
             : IsWalkedOnce(value) || type.Arguments.Count == 0 && Evaluator.IsSeqable(value),
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
-            || Remembered.Whole(ref map.Checked, type, passes,
+            || Remembered.Whole(map.Items, map.Count, type, passes,
                 () => map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes)))),
         "Function" => Evaluator.IsCallable(value),
         "Atom" => value is AtomCell,

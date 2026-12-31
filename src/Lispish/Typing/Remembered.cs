@@ -12,6 +12,9 @@ internal static class Remembered
 
     private static readonly ConditionalWeakTable<SExprBase[], ArrayMark> Arrays = [];
 
+    // By the immutable dictionary or set itself, so that a copy of a value with other items has no mark.
+    private static readonly ConditionalWeakTable<object, TypeExpr> Wholes = [];
+
     public static bool Cells(List list, TypeExpr item, Func<SExprBase, SExprBase, bool>? passes)
     {
         var cell = list;
@@ -42,28 +45,47 @@ internal static class Remembered
                 return false;
 
         // What is marked further on stays as narrow as it was; the whole is marked with what all of it fits.
-        if (Keeps(item, passes)) Arrays.AddOrUpdate(array, new ArrayMark(Covers(kept, item) ? item : kept, from));
+        // An empty one is shared by every evaluator, which a mark would keep what it holds alive for.
+        if (array.Length > 0 && Keeps(item, passes)) Arrays.AddOrUpdate(array, new ArrayMark(Covers(kept, item) ? item : kept, from));
         return true;
     }
 
     // A dictionary or set, which is marked as a whole with its own type.
-    public static bool Whole(ref object? marked, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes, Func<bool> check)
+    public static bool Whole(object items, int count, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes, Func<bool> check)
     {
-        if (marked is TypeExpr mark && Covers(mark, type)) return true;
+        if (Wholes.TryGetValue(items, out var mark) && Covers(mark, type)) return true;
         if (!check()) return false;
-        if (Keeps(type, passes)) marked = type;
+        if (count > 0 && Keeps(type, passes)) Wholes.AddOrUpdate(items, type);
         return true;
     }
 
-    // The mark for a dictionary or set made from a marked one by adding these, where they fit it too.
-    public static object? With(object? marked, IEnumerable<(SExprBase Key, SExprBase? Value)> added,
-        Func<SExprBase, SExprBase, bool> passes) => marked switch
+    /// <summary>The type that a dictionary's or set's items were found to fit, or null.</summary>
+    public static TypeExpr? MarkOf(object items) => Wholes.TryGetValue(items, out var mark) ? mark : null;
+
+    // A dictionary or set made from a marked one keeps the mark if what was added fits it too.
+    public static void Carry(object from, object to, Func<IEnumerable<(SExprBase Key, SExprBase? Value)>> added,
+        Func<SExprBase, SExprBase, bool> passes)
     {
-        NamedType { Arguments: [var key, var value] } => added.All(e =>
-            TypeRules.Accepts(e.Key, key, passes) && TypeRules.Accepts(e.Value!, value, passes)) ? marked : null,
-        NamedType { Arguments: [var item] } => added.All(e => TypeRules.Accepts(e.Key, item, passes)) ? marked : null,
-        _ => null
-    };
+        if (MarkOf(from) is not NamedType mark) return;
+        var fits = mark.Arguments switch
+        {
+            [var key, var value] => added().All(e =>
+                TypeRules.Accepts(e.Key, key, passes) && TypeRules.Accepts(e.Value!, value, passes)),
+            [var item] => added().All(e => TypeRules.Accepts(e.Key, item, passes)),
+            _ => false
+        };
+        if (fits) Wholes.AddOrUpdate(to, mark);
+    }
+
+    // The same of a vector, of which the whole was marked.
+    public static void CarryArray(ImmutableArray<SExprBase> from, ImmutableArray<SExprBase> to, IEnumerable<SExprBase> added,
+        Func<SExprBase, SExprBase, bool> passes)
+    {
+        var array = ImmutableCollectionsMarshal.AsArray(from)!;
+        if (to.Length > 0 && Arrays.TryGetValue(array, out var mark) && mark.From == 0
+            && added.All(i => TypeRules.Accepts(i, mark.Item, passes)))
+            Arrays.AddOrUpdate(ImmutableCollectionsMarshal.AsArray(to)!, mark);
+    }
 
     // As far as it has been made: what is yet to be made of a lazy sequence is checked as it is used.
     public static bool Sequence(ISequence sequence, TypeExpr item, Func<SExprBase, SExprBase, bool>? passes)
@@ -126,6 +148,8 @@ internal static class Remembered
         (UnionType x, UnionType y) => AllSame(x.Choices, y.Choices),
         (IntersectionType x, IntersectionType y) => AllSame(x.All, y.All),
         (ValuesType x, ValuesType y) => x.Open == y.Open && x.Values.SequenceEqual(y.Values),
+        (TupleType x, TupleType y) => AllSame(x.Items, y.Items),
+        (FunctionType x, FunctionType y) => x.ToString() == y.ToString(),
         (ShapeType x, ShapeType y) => x.Entries.Count == y.Entries.Count && x.Entries.Zip(y.Entries)
             .All(p => p.First.Key == p.Second.Key && p.First.Optional == p.Second.Optional && Same(p.First.Type, p.Second.Type)),
         (BoundedType x, BoundedType y) => x.Bounds.Count == y.Bounds.Count && Same(x.Type, y.Type)
