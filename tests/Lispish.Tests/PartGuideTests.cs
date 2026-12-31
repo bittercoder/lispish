@@ -55,6 +55,45 @@ public class PartGuideTests
     }
 
     [Theory]
+    [InlineData("(try x (catch |", "(catch pattern name [:when test] body...)")]
+    [InlineData("(try x (catch (|", "(Type [:Property value]...)")]
+    [InlineData("(try x (finally |", "(finally body...)")]
+    [InlineData("(select ((<! c) v v) (|", "(test binding body...)")]
+    [InlineData("(select ((>! |", "(>! channel value)")]
+    [InlineData("(receive x x (after |", "(after milliseconds body...)")]
+    [InlineData("(defrecord a [x (|", "(name :type Type)")]
+    [InlineData("(defunion a (b x) (|", "(case field...)")]
+    [InlineData("(mutable-dict (string int) (|", "(key value)")]
+    [InlineData("(defclass C (property X String (set [|", "[this value]")]
+    public void TheClausesAndPartsOfDefinitionsAreShown(string source, string label)
+    {
+        using var evaluator = new Evaluator();
+        var cursor = source.IndexOf('|');
+        Assert.Equal(label, new SignatureHelper(evaluator).At(source.Remove(cursor, 1), cursor)!.Label);
+    }
+
+    [Theory]
+    [InlineData("(receive x x |", "(receive [pattern result]... [(after milliseconds body...)])", "[(after milliseconds body...)]")]
+    [InlineData("(receive x x (|", "(receive [pattern result]... [(after milliseconds body...)])", "[pattern result]...")]
+    [InlineData("(or-else (a) (b) (|", "(or-else branch other... [(after milliseconds body...)])", "other...")]
+    public void OneMoreOfWhatRepeatsIsNotTheOptionalListAfterIt(string source, string label, string current)
+    {
+        using var evaluator = new Evaluator();
+        var cursor = source.IndexOf('|');
+        var line = new SignatureHelper(evaluator).At(source.Remove(cursor, 1), cursor)!;
+        Assert.Equal(label, line.Label);
+        Assert.Equal(current, Current(line));
+    }
+
+    [Fact]
+    public void TheTargetsOfAMetadataKeyAreOffered()
+    {
+        using var evaluator = new Evaluator();
+        var source = "(defmeta owner [] :on #{:enum-";
+        Assert.Contains(":enum-value", new Completer(evaluator).Complete(source, source.Length).Items);
+    }
+
+    [Theory]
     [InlineData("(defgeneric show [(x ", "(name [:type type])", "[parameter... [&optional parameter...] [&key parameter...] [& rest]]")]
     [InlineData("(let [a (inc 1)", "[name value ...]", null)]
     [InlineData("(let [x ($ \"{(inc ", "[name value ...]", "[name value ...]")]

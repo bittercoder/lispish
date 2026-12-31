@@ -347,9 +347,13 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             }
 
             while (at < parameters.Count - 1 && !CanBe(i, parameters[at])) at++;
+            // An item is one more of what repeats unless it starts as the optional list after it does.
+            if (FollowsARepeat(at) && !StartsAs(item, parameters[at])) at--;
             if (item.End >= cursor) return at;
             at++;
         }
+
+        if (items.Count > 0 && FollowsARepeat(at)) at--;
 
         // What is written next is more often the body than the result's type that may come before it.
         if (at < parameters.Count - 1 && parameters[at].StartsWith("[:returns ", StringComparison.Ordinal)) at++;
@@ -380,8 +384,18 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 : -1;
         }
 
+        // Whether a place is an optional list, such as [(after milliseconds body...)], after a word that repeats.
+        bool FollowsARepeat(int place) =>
+            place > 0 && place < parameters.Count && parameters[place].StartsWith("[(", StringComparison.Ordinal)
+            && parameters[place - 1].EndsWith("...", StringComparison.Ordinal);
+
+        bool StartsAs(Node item, string parameter) =>
+            item.Head is { } head && parameter.StartsWith($"[({text[head.Start..head.End]} ", StringComparison.Ordinal);
+
         bool CanBe(int i, string parameter) => parameter switch
         {
+            "\"doc\"?" => items[i].Kind == NodeKind.String,
+            ":struct?" => text[items[i].Start..items[i].End] == ":struct",
             // After the parameters, a string that nothing follows is the body and not its doc.
             "[doc]" => items[i].Kind == NodeKind.String && (i + 1 < items.Count || i == 0 || !items[i - 1].IsSequence),
             _ when parameter.StartsWith("[:", StringComparison.Ordinal) => false,

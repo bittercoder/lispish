@@ -197,7 +197,7 @@ public sealed partial class Completer(Evaluator evaluator)
         "types" => [.. TypesForm.Kinds, "implementing", "with", "recursive", .. Paging],
         "namespaces" => ["recursive", .. Paging],
         "reflect" => ["static", "instance", "all", .. Paging],
-        "meta-keys" => Evaluator.MetaTargets,
+        "meta-keys" or "defmeta" => Evaluator.MetaTargets,
         _ => Array.Empty<string>()
     }).Select(k => ":" + k);
 
