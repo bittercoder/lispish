@@ -62,6 +62,7 @@ declare
 def
 defclass
 defenum
+deftype
 defexception
 defgeneric
 definterface

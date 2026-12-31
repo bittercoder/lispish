@@ -7,18 +7,15 @@ public sealed partial class Evaluator
     private static EvalException Inside(string name, string subject, DeclaredParameter declared, Mismatch wrong,
         SourcePosition at, bool pointsAtIt = true)
     {
-        var where = string.Join(" of ", wrong.Path.Reverse().Select(s => s.ToString()).Append(subject));
+        var where = Where(wrong, subject);
         var (title, message, label, hint) = wrong.Trouble switch
         {
-            Trouble.MissingKey => ("Missing key", $"{name}: {where} is missing the key {wrong.Key!.ToSyntax()}",
-                $"this has no {wrong.Key!.ToSyntax()} key",
-                $"Add {wrong.Key!.ToSyntax()} with a value of type {TypeOfKey(wrong)}."),
+            Trouble.MissingKey => ("Missing key", $"{name}: {where} {Lacks(wrong)}", $"this has no {wrong.Key!.ToSyntax()} key",
+                Remedy(wrong)),
             Trouble.UnknownKey => ("Unknown key", $"{name}: {where} has no key {wrong.Key!.ToSyntax()}",
                 $"there is no {wrong.Key!.ToSyntax()} key", ""),
-            Trouble.Count => ("Wrong number of items",
-                $"{name}: {where} must have {Counted(((TupleType)wrong.Type).Items.Count)}, but has {TypeRules.Items(wrong.Value)!.Count()}",
-                $"this has {Counted(TypeRules.Items(wrong.Value)!.Count())}",
-                $"Give one item for each type of {wrong.Type}."),
+            Trouble.Count => ("Wrong number of items", $"{name}: {where} {Lacks(wrong)}",
+                $"this has {Counted(TypeRules.Items(wrong.Value)!.Count())}", Remedy(wrong)),
             _ => ("Wrong type", "", "", "")
         };
 
@@ -68,6 +65,19 @@ public sealed partial class Evaluator
             }
         };
     }
+
+    // What is at fault, from the inside out, as in "key :id of item 2 of orders".
+    private static string Where(Mismatch wrong, string subject) =>
+        string.Join(" of ", wrong.Path.Reverse().Select(s => s.ToString()).Append(subject));
+
+    // What is said of a map without a key, or of a tuple of the wrong length.
+    private static string Lacks(Mismatch wrong) => wrong.Trouble == Trouble.MissingKey
+        ? $"is missing the key {wrong.Key!.ToSyntax()}"
+        : $"must have {Counted(((TupleType)wrong.Type).Items.Count)}, but has {TypeRules.Items(wrong.Value)!.Count()}";
+
+    private static string Remedy(Mismatch wrong) => wrong.Trouble == Trouble.MissingKey
+        ? $"Add {wrong.Key!.ToSyntax()} with a value of type {TypeOfKey(wrong)}."
+        : $"Give one item for each type of {wrong.Type}.";
 
     private static string Counted(int items) => items == 1 ? "1 item" : $"{items} items";
 

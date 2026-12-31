@@ -37,7 +37,7 @@
     "number": { "name": "constant.numeric.lispish", "match": "(?<![^\\s()\\[\\]{}'`,~@])(?:#[bBoOxX][+-]?[0-9A-Fa-f]+|[+-]?\\d[\\d_]*(?:\\.\\d+)?(?:/\\d+)?(?:[eEdDsSfF][+-]?\\d+)?[A-Za-z]?)(?![^\\s()\\[\\]{}\\\"';`,])" },
     "constant": { "name": "constant.language.lispish", "match": "(?<![^\\s()\\[\\]{}'`,~@])(?:true|false|nil)(?![^\\s()\\[\\]{}\\\"';`,])" },
     "definition": {
-      "match": "(\\()(def|defn|defn-async|define|define-async|defmacro|defrecord|defexception|defclass|definterface|defgeneric|defmethod|defprotocol|defenum)\\s+\\(?([^\\s()\\[\\]{}\\\"';`,]+)",
+      "match": "(\\()(def|defn|defn-async|define|define-async|defmacro|defrecord|defexception|defclass|definterface|defgeneric|defmethod|defprotocol|defenum|deftype)\\s+\\(?([^\\s()\\[\\]{}\\\"';`,]+)",
       "captures": {
         "2": { "name": "keyword.control.lispish" },
         "3": { "name": "entity.name.function.lispish" }

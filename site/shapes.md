@@ -33,7 +33,7 @@ type a name, and errors use that name.
 `(Optional T)` means the key may be missing. `(or T nil)` means the key is there and may be `nil`.
 
 A dictionary written at the call is checked for keys that the shape doesn't have. One that comes from elsewhere, such as
-parsed JSON, may carry more keys. Your editor completes the keys as you write the dictionary, and after `(:`.
+parsed JSON, may carry more keys, as may one given to a record's field. Your editor completes the keys as you write the dictionary, and after `(:`.
 
 Shapes nest, as in `(List {:id Int32 :total Decimal})`. C# sees a shape as a dictionary.
 

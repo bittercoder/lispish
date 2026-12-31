@@ -229,12 +229,17 @@ internal static class TypeRules
         || type.BaseType is { } parent && Is(parent, definition);
 
     private static bool IsWalkedOnce(SExprBase value) =>
-        value is LazySeq || value is DotNetObject { Value: System.Collections.IEnumerable and not System.Collections.ICollection };
+        value is LazySeq || value is DotNetObject { Value: System.Collections.IEnumerable held } && !IsCollection(held);
+
+    // A HashSet is a collection only by its generic interfaces.
+    private static bool IsCollection(object value) => value is System.Collections.ICollection
+        || value.GetType().GetInterfaces().Any(i => i.IsGenericType
+            && (i.GetGenericTypeDefinition() == typeof(ICollection<>) || i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>)));
 
     // The items of what can be walked without making or using up anything, which a lazy sequence cannot.
     internal static IEnumerable<SExprBase>? Items(SExprBase value) => value switch
     {
-        DotNetObject { Value: System.Collections.ICollection held } and not { Value: System.Collections.IDictionary } =>
+        DotNetObject { Value: System.Collections.IEnumerable held and not System.Collections.IDictionary } when IsCollection(held) =>
             held.Cast<object?>().Select(DotNet.ToLispish),
         List list => list,
         VectorValue vector => vector.Items,

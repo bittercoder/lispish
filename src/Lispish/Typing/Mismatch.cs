@@ -112,6 +112,7 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
     internal static TypeExpr Held(TypeExpr type) => type switch
     {
         UnionType { Choices: [var one, var other] } when other.Equals(TypeExpr.Nil) => Held(one),
+        UnionType { Choices: [var nil, var one] } when nil.Equals(TypeExpr.Nil) => Held(one),
         BoundedType bounded => Held(bounded.Type),
         WhereType where => Held(where.Type),
         _ => type

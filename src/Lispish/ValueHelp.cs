@@ -81,14 +81,15 @@ internal static class ValueHelp
         }
     }
 
-    private static IReadOnlyList<TypeValue>? Values(Evaluator evaluator, string text, TypeExpr type) => type switch
+    // The depth is that of the names followed, which a deftype can lead back to itself.
+    private static IReadOnlyList<TypeValue>? Values(Evaluator evaluator, string text, TypeExpr type, int depth = 0) => depth > 16 ? null : type switch
     {
         ValuesType set => set.Values,
-        UnionType union => union.Choices.Select(c => Values(evaluator, text, c)).OfType<IReadOnlyList<TypeValue>>().ToList()
+        UnionType union => union.Choices.Select(c => Values(evaluator, text, c, depth + 1)).OfType<IReadOnlyList<TypeValue>>().ToList()
             is { Count: > 0 } sets ? [.. sets.SelectMany(s => s)] : null,
         NamedType { Arguments.Count: 0 } named when BuiltInType.Named(named.Name) is null =>
             Declared(text, named.Name)
-            ?? (TextTypes.Alias(text, named.Name) is { } alias ? Values(evaluator, text, alias) : evaluator.ChoicesNamed(named.Name)),
+            ?? (TextTypes.Alias(text, named.Name) is { } alias ? Values(evaluator, text, alias, depth + 1) : evaluator.ChoicesNamed(named.Name)),
         _ => null
     };
 

@@ -73,6 +73,7 @@ public sealed partial class Completer
     private TypeExpr? Expanded(string text, TypeExpr? type, int depth = 0) => depth > MaxTypeDepth ? null : type switch
     {
         UnionType { Choices: [var one, var other] } when other.Equals(TypeExpr.Nil) => Expanded(text, one, depth + 1),
+        UnionType { Choices: [var nil, var one] } when nil.Equals(TypeExpr.Nil) => Expanded(text, one, depth + 1),
         BoundedType bounded => Expanded(text, bounded.Type, depth + 1),
         WhereType where => Expanded(text, where.Type, depth + 1),
         NamedType { Arguments.Count: 0 } named when BuiltInType.Named(named.Name) is null =>

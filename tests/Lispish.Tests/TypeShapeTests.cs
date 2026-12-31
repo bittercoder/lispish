@@ -121,3 +121,39 @@ public class TypeShapeEarlyTests
         Assert.DoesNotContain(LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source),
             f => f.Code is "wrong-type" or "unknown-type");
 }
+
+public class TypeShapeEdgeTests
+{
+    private static string Fails(string code)
+    {
+        using var evaluator = new Evaluator();
+        return Assert.Throws<EvalException>(() => evaluator.EvalAll(code)).Detail;
+    }
+
+    [Theory]
+    [InlineData("(defn f [(a :type (Seq Int32 :min-length 1))] a) (f (new System.Collections.Generic.HashSet<String>))", "f: a must be (Seq Int32 :min-length 1)")]
+    [InlineData("(defn f [(a :type (or nil {:city String}))] a) (f {:city \"x\" :citi 1})", "f: a has no key :citi")]
+    [InlineData("(defrecord R [(a :type {:city String})]) (R {})", "R: a is missing the key :city")]
+    [InlineData("(defrecord R [(a :type (Tuple Int32 Int32))]) (R [1])", "R: a must have 2 items, but has 1")]
+    [InlineData("(defrecord R [(a :type {:street String :city String})]) (R 1)", "R: a must be {:street String :city String}")]
+    public void It_is_refused(string code, string message) => Assert.StartsWith(message, Fails(code));
+
+    private static IEnumerable<string> Codes(string source) =>
+        LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source)
+            .Select(f => f.Code!).Where(c => c is "wrong-type" or "unknown-type");
+
+    [Fact]
+    public void An_unknown_type_in_a_deftype_is_reported() => Assert.Equal(["unknown-type"], Codes("(deftype A {:n Strin})"));
+
+    [Fact]
+    public void A_name_for_an_enum_takes_its_members() =>
+        Assert.Empty(Codes("(defenum Colour :red :green) (deftype Shade Colour) (defn f [(c :type Shade)] c) (f :Red)"));
+
+    [Fact]
+    public void A_deftype_of_itself_does_not_overflow()
+    {
+        using var evaluator = new Evaluator();
+        const string Text = "(deftype A B) (deftype B A) (defn f [(x :type A)] x) (f ";
+        new SignatureHelper(evaluator).At(Text, Text.Length);
+    }
+}
