@@ -1,0 +1,21 @@
+error: No method takes these arguments
+  ┌─ dotnet-nil.lsp:1:1
+  │
+1 │ (new System.Uri nil)
+  │ ^^^^^^^^^^^^^^^^^^^^ uriString does not take nil
+
+new System.Uri can be given:
+
+    (String Boolean)
+    (String System.UriCreationOptions)
+    (String System.UriKind)
+    (String)
+    (System.Uri String Boolean)
+    (System.Uri String)
+    (System.Uri System.Uri)
+
+But it was given:
+
+    (nil)
+
+.NET declares uriString as never null. Give it a value, or leave the call out when there is none.

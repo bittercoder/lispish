@@ -62,7 +62,7 @@ public class SignatureHelperTests
         var help = Help("(if true ")!;
         Assert.Equal("(if test then [else])", help.Label);
         Assert.Equal(1, help.Active);
-        Assert.Equal("(defn name [doc] [parameter...] body...)", Help("(defn f [a] ")!.Label);
+        Assert.Equal("(defn name [doc] [parameter...] [:returns type] body...)", Help("(defn f [a] ")!.Label);
         Assert.Equal("(def name value)", Help("(def x ")!.Label);
     }
 

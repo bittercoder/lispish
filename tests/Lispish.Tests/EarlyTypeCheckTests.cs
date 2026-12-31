@@ -54,7 +54,7 @@ public sealed class EarlyTypeCheckTests
     [InlineData(Sleep + "(let [nap identity] (nap \"x\"))")]
     [InlineData(Sleep + "(map nap [\"x\"])")]
     [InlineData(Sleep + "(defn nap [s] s)\n(nap \"x\")")]
-    [InlineData(Sleep + "(nap (str 1))")]
+    [InlineData(Sleep + "(nap (identity \"1\"))")]
     [InlineData(Sleep + "(def x \"a\")\n(nap x)")]
     [InlineData(Sleep + "(defn f [(n :type Number)] (nap n))")]
     [InlineData(Sleep + "(defn f [&optional (n :type String)] (nap n))\n(nap")]

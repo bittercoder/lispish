@@ -46,6 +46,15 @@ internal static class TextDefinition
         }
     }
 
+    // The T of the ":returns T" that follows the parameters of a definition or a fn, or null. A doc may come first.
+    public static Node? Returns(string text, Node parameters)
+    {
+        if (parameters.Parent is not { } form) return null;
+        var at = form.Children.IndexOf(parameters) + 1;
+        if (at < form.Children.Count && form.Children[at].Kind == NodeKind.String) at++;
+        return at + 1 < form.Children.Count && Word(text, form.Children[at]) == ":returns" ? form.Children[at + 1] : null;
+    }
+
     // The name in (def (name :type T) value), which is no signature; anything else as it is.
     public static Node DefName(string text, string head, Node target) =>
         Evaluator.Unprefixed(head) == "def"
@@ -94,6 +103,7 @@ internal static class TextDefinition
         if (DefinitionHeads.IsDefn(word)) return OptionNotes.AddTo(DefnLayout.Doc(form), Split(Parameters(form, word)));
         var at = word == "defmacro" ? 3 : DefinitionHeads.IsDefine(word) && form[1] is List ? 2 : 0;
         if (at == 0) return null;
+        at = DefnLayout.AfterReturns(form, at);
         var written = form.Count > at + 1 && form[at] is StringValue doc ? doc.Value : null;
         // A list among a macro's parameters takes an argument apart, so it describes nothing.
         return word == "defmacro" ? written : OptionNotes.AddTo(written, Split(Parameters(form, word)));

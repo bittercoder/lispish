@@ -128,7 +128,7 @@ public static partial class Exports
 
     /// <summary>
     /// How the calls around the cursor are written, innermost first, as a JSON array of {label, parameters: [[start, end]...],
-    /// active, hint, name, start}. The array is empty outside a call.
+    /// active, hint, result, name, start}. The array is empty outside a call.
     /// </summary>
     [JSExport]
     public static string Signatures(string source, int cursor) => JsonSerializer.Serialize(
@@ -138,6 +138,7 @@ public static partial class Exports
             parameters = call.Parameters.Select(p => new[] { p.Start, p.End }),
             active = call.Active,
             hint = call.Hint,
+            result = call.Result,
             name = call.Name,
             start = call.Start,
         }), JsonSerializerOptions.Web);

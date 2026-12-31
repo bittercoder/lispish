@@ -1,0 +1,7 @@
+error: This value does not fit
+  ┌─ dotnet-nil-set.lsp:2:1
+  │
+2 │ (set! (.Method request) nil)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ .Method does not take nil
+
+.NET declares .Method as never null. Give it a value instead.

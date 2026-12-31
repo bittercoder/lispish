@@ -31,6 +31,9 @@ public sealed record NameHelp(string? Signature, string Kind, string? Doc, strin
 
     /// <summary>Why the name is not one to write any more; null for a name that is current.</summary>
     public Retirement? Retired { get; init; }
+
+    /// <summary>What is said of the types, such as what a call returns; null if nothing.</summary>
+    public string? Types { get; init; }
 }
 
 /// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
@@ -417,7 +420,7 @@ public sealed partial class Completer(Evaluator evaluator)
         if (Help(name, text) is not { } help) return null;
         var written = help.Signature ?? help.Kind.Replace('-', ' ');
         var retired = help.Retired is { } why ? $"\n\n{char.ToUpperInvariant(why.Status[0])}{why.Status[1..]}: {why.Advice}" : "";
-        return $"{written}\n{help.Kind}{retired}" + (help.Doc is { } doc ? $"\n\n{doc}" : "");
+        return $"{written}\n{help.Kind}{retired}" + (help.Doc is { } doc ? $"\n\n{doc}" : "") + (help.Types is { } types ? $"\n\n{types}" : "");
     }
 
     /// <summary>
@@ -433,6 +436,7 @@ public sealed partial class Completer(Evaluator evaluator)
             return new(defined.Detail, defined.Kind, DocOf(text, defined.Form!), null)
             {
                 Line = LineOf(text, defined.Form!.Start),
+                Types = SignatureHelper.DefinedIn(text, Read(text), name)?.TypeNote(),
                 Retired = DeprecationsIn(text).GetValueOrDefault(name)?.Retirement()
             };
         if (text is not null && RequiredLibraries.In(text).GetValueOrDefault(name) is { } export)
@@ -440,7 +444,8 @@ public sealed partial class Completer(Evaluator evaluator)
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name))
         {
-            Retired = evaluator.RetirementOf(name)
+            Retired = evaluator.RetirementOf(name),
+            Types = evaluator.TypeNoteOf(name)
         };
     }
 

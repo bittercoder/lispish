@@ -188,6 +188,8 @@ internal static partial class DotNet
                 && parameters[i].IsDefined(typeof(ParamArrayAttribute)))
                 return null;
             if (!TryConvert(args[next], targets[next], out given[next])) return null;
+            // (cast String nil) says that the nil is meant.
+            if (args[next] is NilValue && RefusesNil(parameters[i])) return null;
             arguments[i] = given[next].Value;
             next++;
         }
@@ -519,6 +521,7 @@ internal static partial class DotNet
         if (indices.Length > 0) throw new EvalException($"{name} cannot be set", default);
         if (!TryConvert(value, target, out var converted))
             throw Refused($"{name} cannot be set to {value.ToSyntax()}", value, target);
+        if (value is NilValue && RefusesNil(member)) throw NilNotTaken(name);
         Guard(name, () =>
         {
             set(converted.Value);

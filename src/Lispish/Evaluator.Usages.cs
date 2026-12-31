@@ -514,7 +514,12 @@ public sealed partial class Evaluator
             """,
         ["infer"] = """
             (= (:type (infer [1 2 3])) (quote Vector))   ;=> true
-            (:knowledge (infer (count [1 2])))           ;=> :unknown
+            (:knowledge (infer (first [1 2])))           ;=> :unknown
+            """,
+        ["unknowns"] = """
+            (defn answer [] 42)
+            (:in (first (unknowns)))   ;=> answer
+            (unknowns nope)            ;; an error: no module of that name
             """,
         ["defrecord"] = """
             (defrecord book [title author])

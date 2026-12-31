@@ -16,13 +16,10 @@ internal static class LibraryTypes
     public static CallSignature Apply(string name, CallSignature signature)
     {
         if (!Entries.Value.TryGetValue(name, out var entry)) return signature;
-        var typed = new CallSignature(signature.Name, signature.AsWritten.Select(p =>
-            p.Type is null && entry.Parameters.TryGetValue(p.Name, out var type) ? p with { Type = type } : p))
-        {
-            TypeVariables = signature.TypeVariables, Result = signature.Result, Effect = signature.Effect,
-            Knowledge = signature.Knowledge, Doc = signature.Doc, DefinedAt = signature.DefinedAt
-        };
-        return entry.Result is null ? typed : typed with { Result = entry.Result, Knowledge = Knowledge.Known };
+        var typed = signature.With(signature.AsWritten.Select(p =>
+            p.Type is null && entry.Parameters.TryGetValue(p.Name, out var type) ? p with { Type = type } : p));
+        // What the program could declare is not for it to write on the language's own.
+        return (typed with { CanDeclareResult = false }).Returning(entry.Result);
     }
 
     private static IReadOnlyDictionary<string, Entry> Read()

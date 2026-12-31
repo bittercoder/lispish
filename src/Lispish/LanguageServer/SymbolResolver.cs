@@ -876,7 +876,16 @@ internal sealed class SymbolResolver
         {
             var inner = new Scope(scope);
             DeclareAll(parameters, inner);
-            WalkBody(items, body, inner);
+            WalkBody(items, Returns(items, body, scope), inner);
+        }
+
+        // Past the ":returns T" of a body, which a doc may come before; the names in T are types, from outside.
+        private int Returns(SExprBase[] items, int body, Scope outside)
+        {
+            var at = body < items.Length && items[body] is StringValue ? body + 1 : body;
+            if (at + 1 >= items.Length || items[at] is not KeywordValue { Name: "returns" }) return body;
+            TypeReferences(items[at + 1], outside);
+            return at + 2;
         }
 
         private void DeclareName(SExprBase target, Scope scope, bool top)
@@ -897,7 +906,7 @@ internal sealed class SymbolResolver
             {
                 var inner = new Scope(scope);
                 foreach (var parameter in function.Rest) DeclareAll(parameter, inner);
-                WalkBody(items, 2, inner);
+                WalkBody(items, Returns(items, 2, scope), inner);
             }
             else WalkAll(items.Skip(2), scope);
         }

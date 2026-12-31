@@ -22,6 +22,7 @@ internal static partial class CoreEvalContext
         internal SExprBase Check(SExprBase form) => context.Evaluator.CheckForm(form, context.WrittenIn);
 
         internal SExprBase Infer(SExprBase expression) => context.Evaluator.Infer(expression, context.WrittenIn);
+        internal SExprBase Unknowns(Symbol? module) => context.Evaluator.Unknowns(module, context.WrittenIn);
 
         /// <summary>The value of an expression in this scope.</summary>
         internal SExprBase Eval(SExprBase expression) => context.Evaluator.Eval(expression, context.WrittenIn);
