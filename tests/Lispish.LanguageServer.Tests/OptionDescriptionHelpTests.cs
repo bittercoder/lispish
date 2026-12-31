@@ -24,4 +24,20 @@ public class OptionDescriptionHelpTests
         Assert.Contains("the port to use", hover);
         Assert.Empty(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray());
     }
+
+    [Fact]
+    public void ADefaultOfTypeKeepsItsDescriptionOutOfTheSignature()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(defn f [&key (mode :type \"what to do\")] mode)\n(f )");
+
+        var help = client.Request("textDocument/signatureHelp", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["position"] = TestClient.Position(1, 3)
+        })["result"]!;
+
+        Assert.Equal("(f [:mode :type])", (string?)help["signatures"]![0]!["label"]);
+    }
 }

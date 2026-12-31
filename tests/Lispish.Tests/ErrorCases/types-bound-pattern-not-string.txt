@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bound-pattern-not-string.lsp:1:39
+  │
+1 │ (defn wait [(names :type (List String :matches "^a"))] names)
+  │                                       ^^^^^^^^ this does not suit the type
+
+Write :matches on String, or use where.

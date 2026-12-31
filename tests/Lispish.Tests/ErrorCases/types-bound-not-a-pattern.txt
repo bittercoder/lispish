@@ -2,6 +2,6 @@ error: Bad type
   ┌─ types-bound-not-a-pattern.lsp:1:42
   │
 1 │ (defn wait [(name :type (String :matches "("))] name)
-  │                                          ^^^ this is not a pattern in a string
+  │                                          ^^^ this pattern cannot be read
 
-Write the value itself, as in :matches "^a". For one that is worked out, use where.
+Invalid pattern '(' at offset 1. Not enough )'s.

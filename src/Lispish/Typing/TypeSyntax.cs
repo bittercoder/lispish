@@ -145,10 +145,20 @@ internal static class TypeSyntax
             throw Bad($"{name} bounds a number, and {head} is not one", keyword.Position, "this does not suit the type",
                 $"Bound a length with :min-length or :max-length, or write {name} on Integer or Number.");
 
+        if (keyword.Name is "min-length" or "max-length" && head is not ("String" or "List" or "Vector" or "Set" or "Seq"))
+            throw Bad($"{name} bounds a length, and {head} has none", keyword.Position, "this does not suit the type",
+                $"Write {name} on String, List, Vector, Set or Seq, or use where.");
+        if (keyword.Name is "matches" && head is not "String")
+            throw Bad($"{name} is a pattern for a string, and {head} is not one", keyword.Position,
+                "this does not suit the type", $"Write {name} on String, or use where.");
+        if (keyword.Name is "matches" && value is StringValue written && PatternFault(written.Value) is { } fault)
+            throw Bad($"{name} cannot read the pattern {written.ToSyntax()}",
+                value.Position.IsKnown ? value.Position : list.Position, "this pattern cannot be read", fault);
+
         var (fits, takes, example) = keyword.Name switch
         {
             "min" or "max" => (IsLiteral(value) && Evaluator.IsNumber(value), "a number", "10"),
-            "matches" => (value is StringValue pattern && IsPattern(pattern.Value), "a pattern in a string", "\"^a\""),
+            "matches" => (value is StringValue, "a pattern in a string", "\"^a\""),
             _ => (value is IntValue { Value: >= 0 } or ByteValue or BigIntValue { Value.Sign: >= 0 },
                 "a whole number of 0 or more", "10")
         };
@@ -158,16 +168,17 @@ internal static class TypeSyntax
                 $"Write the value itself, as in {name} {example}. For one that is worked out, use where.");
     }
 
-    private static bool IsPattern(string pattern)
+    // Why a pattern cannot be used, or null if it can.
+    private static string? PatternFault(string pattern)
     {
         try
         {
             _ = new Regex(pattern);
-            return true;
+            return null;
         }
-        catch (ArgumentException)
+        catch (ArgumentException error)
         {
-            return false;
+            return error.Message;
         }
     }
 

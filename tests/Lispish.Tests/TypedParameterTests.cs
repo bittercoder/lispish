@@ -58,9 +58,13 @@ public class TypedParameterTests
     [InlineData("(String :min-length n)", ":min-length takes a whole number of 0 or more, but was given n")]
     [InlineData("(String :max-length -1)", ":max-length takes a whole number of 0 or more, but was given -1")]
     [InlineData("(String :matches 1)", ":matches takes a pattern in a string, but was given 1")]
-    [InlineData("(String :matches \"(\")", ":matches takes a pattern in a string, but was given \"(\"")]
+    [InlineData("(String :matches \"(\")", ":matches cannot read the pattern \"(\"")]
     [InlineData("(String :max 3)", ":max bounds a number, and String is not one")]
     [InlineData("(List String :min 1)", ":min bounds a number, and List is not one")]
+    [InlineData("(Integer :min-length 2)", ":min-length bounds a length, and Integer has none")]
+    [InlineData("(Map Keyword String :max-length 1)", ":max-length bounds a length, and Map has none")]
+    [InlineData("(List String :matches \"a\")", ":matches is a pattern for a string, and List is not one")]
+    [InlineData("(Number :matches \"a\")", ":matches is a pattern for a string, and Number is not one")]
     public void A_bound_that_cannot_be_applied_is_refused(string type, string message) =>
         Assert.Equal(message, Fails($"(defn f [(x :type {type})] x)"));
 
