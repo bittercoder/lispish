@@ -64,6 +64,10 @@ Where the argument is written out, as `:map` is, the result has that type. Where
 is any of them: `(or (List Int32) (Map Keyword Int32))`. An error says which case applied:
 
 ```lisp
+(defn totals [(as :type (one-of :list :map))]
+  :returns (match-arg as :list (List Int32) :map (Map Keyword Int32))
+  (if (= as :list) (list 3) {:tea 3}))
+
 (defn sum [(numbers :type (List Int32))]
   (reduce + 0 numbers))
 
