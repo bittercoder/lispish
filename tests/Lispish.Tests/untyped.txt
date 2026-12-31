@@ -63,7 +63,6 @@ declare
 def
 defclass
 defenum
-deftype
 defexception
 defgeneric
 definterface
@@ -77,6 +76,7 @@ defprotocol
 defrecord
 defserver
 defstage
+deftype
 defunion
 defunion-types
 delay-async
@@ -94,7 +94,10 @@ dotimes
 dotnet-member?
 dotnet-type?
 doto
+expect
+explain
 extend
+fits?
 flow
 flow/->ascii
 flow/->dot
@@ -179,6 +182,7 @@ macroexpand-1
 macroexpand-all
 mailbox->chan
 match
+matches?
 meta
 meta-of
 module

@@ -8,13 +8,16 @@ internal abstract class TypeQuestionForm(string name, string signature, string d
 {
     private readonly string _name = name;
 
-    protected override Evaluator.SpecialForm Describe() => new(signature, doc, "type " + other)
+    protected override Evaluator.SpecialForm Describe() => new(signature, doc, TypeParts)
     {
         CheckStatically = (context, form) => Require(form, context.WrittenIn),
         Example = example,
         Parts = [P.NameOrValue("type"), Second(other)],
         Arity = new(2, 2, $"type and {other}")
     };
+
+    // The parts that are written as types.
+    protected virtual string[] TypeParts => ["type"];
 
     protected virtual FormPart Second(string written) => P.Value(written);
 
@@ -65,6 +68,8 @@ internal sealed class FitsForm() : TypeQuestionForm("fits?", "(fits? type other)
     "True if every value of the first type may be used where the second is asked for.",
     "other", "(fits? Integer Number)")
 {
+    protected override string[] TypeParts => ["type", "other"];
+
     protected override FormPart Second(string written) => P.NameOrValue(written);
 
     public override Step Evaluate(EvalContext context, List list)
