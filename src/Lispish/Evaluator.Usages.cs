@@ -441,6 +441,15 @@ public sealed partial class Evaluator
               (Area [this] double)
               (Describe [this] string "a shape"))
             """,
+        ["declare"] = """
+            (defn fetch [&key path url]
+              (declare (exactly-one path url))
+              (or path url))
+            (defn paint [&key (format :plain) colour]
+              "A colour is only for rich text."
+              (declare (only colour :when format :rich))
+              [format colour])
+            """,
         ["defmacro"] = """
             (defmacro twice [form] `(do ~form ~form))
             (defmacro if-some [value & body]

@@ -10,7 +10,7 @@ internal sealed class DeclareForm() : KernelForm("declare")
         "First in a function's body, after its doc: rules between its arguments, checked when it is called and before running. "
         + "The rules are only, require, limit, exactly-one, at-most-one and together.")
     {
-        Example = "(defn fetch [&key path url] (declare (exactly-one path url)) (or path url))",
+        Example = "(declare (exactly-one path url))",
         Parts = [FormPart.Data("rule...")],
         Arity = Evaluator.Arity.Unchecked
     };
