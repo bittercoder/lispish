@@ -31,6 +31,10 @@ public sealed class MemberTypeCheckTests
     [InlineData("(defprotocol P (area [s]))\n(extend String P (area [s] (nap s)))")]
     [InlineData("(defclass C (method M [this] bool 5))")]
     [InlineData("(defclass C (method M [this] int \"a\"))")]
+    [InlineData("(defclass C (method M [this] string 1.5))")]
+    [InlineData("(defclass C (method M [this] bool [1]))")]
+    [InlineData("(reify (property Name string) (method M [this] void (nap (.Name this))))")]
+    [InlineData("(println (:base (book \"x\")))\n(defrecord book [title])")]
     public void A_wrong_value_in_a_member_is_found(string source) => Assert.Single(Found(Nap + source));
 
     [Fact]
@@ -47,6 +51,20 @@ public sealed class MemberTypeCheckTests
     [InlineData("(defclass B (constructor [this (b book)] nil))\n(defclass C (:extends B) (constructor [this (b book)] (:base b)))")]
     [InlineData("(defclass C (property Name string) (method M [this (o C)] void (println (.Name o) this)))")]
     public void Nothing_is_said_of_a_member_that_is_right(string source) => Assert.Empty(Found(Nap + Book + source));
+
+    [Theory]
+    [InlineData("(defclass C ())")]
+    [InlineData("(defclass C (:implements System.IDisposable ()))")]
+    [InlineData("(reify ())")]
+    [InlineData("(defrecord r [a] ())")]
+    [InlineData("(defunion u (c x) ())")]
+    [InlineData("(defrecord)")]
+    [InlineData("(extend)")]
+    public void A_half_written_member_does_not_stop_the_check(string source) => Found(source);
+
+    [Fact]
+    public void An_accessor_is_no_call_of_the_function_by_its_name() =>
+        Assert.Empty(Found("(defclass C (event Changed System.EventHandler (add [this h] nil) (remove [this h] 1)))"));
 
     [Fact]
     public void Strict_mode_asks_the_same_of_a_member_body() =>

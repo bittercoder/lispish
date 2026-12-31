@@ -191,7 +191,8 @@ internal sealed partial class Server
         typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
             ? new Inferred(declared.Type, $"{symbol.Name} is declared {declared.Written}", declared.At)
             : symbol.Name.Split('.') is [var owner, var property]
-                ? Property(new Symbol(owner) { Position = symbol.Position }, property)
+                && Property(new Symbol(owner) { Position = symbol.Position }, property) is { } held
+                ? held
                 : OfSession(symbol);
         typeSource.Property = Property;
         typeSource.BindingOf = DeclarationOf;
@@ -310,7 +311,8 @@ internal sealed partial class Server
         // The members of types are written as calls are, and what their parameters take is declared.
         var headers = new HashSet<int>();
         var metadata = new Spans();
-        var bodies = new System.Collections.Generic.List<(Member Member, List Form)>();
+        var bodies = new System.Collections.Generic.List<Member>();
+        var baseCalls = new HashSet<List>(ReferenceEqualityComparer.Instance);
         foreach (var (form, headIsLocal, _, _) in judged)
             if (!headIsLocal && form.First is Symbol { Name: var word } definer && MemberForms.Contains(word)
                 && typeSource.IsLanguage(definer))
@@ -323,7 +325,7 @@ internal sealed partial class Server
             var form = members.Form;
             var self = word switch
             {
-                "defrecord" when form[1] is Symbol record => quiet(record),
+                "defrecord" when form.Count > 1 && form[1] is Symbol record => quiet(record),
                 "extend" when form.Count > 1 && form[1] is Symbol extended => quiet(extended),
                 _ => TypeExpr.Any
             };
@@ -334,17 +336,18 @@ internal sealed partial class Server
                     metadata.Add(new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1));
                 }
 
+            baseCalls.UnionWith(members.BaseCalls);
             var properties = members.Properties.ToDictionary(p => p.Key, p => Read(p.Value, quiet).Type);
             foreach (var member in members.All)
             {
                 if (member.Written.Position.IsKnown) headers.Add(index.Offset(member.Written.Position));
-                bodies.Add((member, form));
+                bodies.Add(member);
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
                     var (name, type) = member.Parameters[i];
                     if (DeclarationOf(name) is not { } at) continue;
                     var isSelf = i == 0 && member.HasSelf;
-                    if (isSelf && word == "defclass" && member.Written.Position.IsKnown)
+                    if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
                     {
                         selves[at] = properties;
                         var start = index.Offset(member.Written.Position);
@@ -493,7 +496,10 @@ internal sealed partial class Server
 
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
-            if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
+            // An accessor such as (remove [this handler] ...) is no call of the function by its name.
+            if (use.IsLocal || reassigned.Contains(use.Name) || headers.Contains(call.Start)
+                || lists.At(call.Start) is not { } written)
+                continue;
             JudgeCall(use.Name, written, new TextRange(call.Start, call.End));
         }
 
@@ -550,14 +556,14 @@ internal sealed partial class Server
                 && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs) is { } wrong)
                 Report(wrong);
 
-        foreach (var (member, form) in bodies)
+        foreach (var member in bodies)
         {
-            if (member.Returns is not { } written
-                || member.Body is not [.., (Symbol or List or StringValue or IntValue or BooleanValue or KeywordValue) and var last])
+            if (member.Returns is not { } written || member.Body is not [.., var last] || !last.Position.IsKnown
+                || !member.Written.Position.IsKnown)
                 continue;
             var (meant, at) = Read(written, Named(file, lists, quiet: true));
             if (meant.Equals(TypeExpr.Any)
-                || thrown.Holds(member.Written.Position.IsKnown ? new TextRange(index.Offset(member.Written.Position), index.Offset(member.Written.Position)) : default)
+                || thrown.Holds(new TextRange(index.Offset(member.Written.Position), index.Offset(member.Written.Position)))
                 || KnownAs(last) is { } given && !ConvertsNot(given.Type, meant))
                 continue;
             if (Evaluator.Unfit(member.Name, new DeclaredParameter("returns", meant, Unify.Show(meant), at), last, member.Written,
@@ -569,7 +575,7 @@ internal sealed partial class Server
         static bool ConvertsNot(TypeExpr given, TypeExpr wanted) =>
             !given.Equals(TypeExpr.Nil) && Unify.Never(given, wanted) && !(IsNumber(given) && IsNumber(wanted));
 
-        static bool IsNumber(TypeExpr type) => Unify.Never(type, new NamedType("Number")) is false;
+        static bool IsNumber(TypeExpr type) => !Unify.Never(type, new NamedType("Number"));
 
         // What the shape of a macro says each expression of a call gives. The conditions of the language's own forms are
         // told as conditions, above.
@@ -592,7 +598,7 @@ internal sealed partial class Server
         foreach (var (form, headIsLocal, isStep, span) in judged)
             if (!headIsLocal && !isStep && !skipped.Holds(span) && !thrown.Holds(span)
                 // (:base ...) calls the base class's constructor, and reads no key.
-                && form.First is not KeywordValue { Name: "base" })
+                && !baseCalls.Contains(form))
                 inference.TypeOf(form);
 
         // One that is inside something does not turn the mode on, so it is said wherever it is.

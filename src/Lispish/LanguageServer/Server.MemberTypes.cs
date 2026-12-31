@@ -16,12 +16,13 @@ internal sealed partial class Server
     /// <summary>The members of one form.</summary>
     /// <param name="Properties">The type written for each property and field.</param>
     /// <param name="Metadata">What is not code at all.</param>
+    /// <param name="BaseCalls">The (:base ...) of each constructor, which is written as a key is read.</param>
     private sealed record Members(
-        List Form, List<Member> All, Dictionary<string, SExprBase> Properties, List<List> Metadata);
+        List Form, List<Member> All, Dictionary<string, SExprBase> Properties, List<List> Metadata, List<List> BaseCalls);
 
     private static Members MembersOf(List form)
     {
-        var members = new Members(form, [], new(StringComparer.Ordinal), []);
+        var members = new Members(form, [], new(StringComparer.Ordinal), [], []);
         var word = ((Symbol)form.First).Name;
         var parts = form.Rest.ToArray();
         if (word == "extend")
@@ -32,7 +33,8 @@ internal sealed partial class Server
         else
         {
             foreach (var part in parts.OfType<List>())
-                if (word is "defclass" or "reify" or "definterface" || part.First is KeywordValue) Visit(part);
+                if (!part.IsEmpty && (word is "defclass" or "reify" or "definterface" || part.First is KeywordValue))
+                    Visit(part);
         }
 
         return members;
@@ -68,7 +70,7 @@ internal sealed partial class Server
             var items = member.ToArray();
             members.Metadata.AddRange(items.OfType<List>().Where(MetaClause.Is));
             items = [.. items.Where(i => !MetaClause.Is(i))];
-            var bare = new List(items) { Position = member.Position };
+            if (items.Length == 0) return;
             SExprBase? At(int index) => index < items.Length ? items[index] : null;
             switch ((items[0] as Symbol)?.Name)
             {
@@ -77,6 +79,8 @@ internal sealed partial class Server
                     break;
                 case "constructor":
                     Add(member, 1, 2);
+                    members.BaseCalls.AddRange(items.Skip(2).OfType<List>()
+                        .Where(b => b is { IsEmpty: false, First: KeywordValue { Name: "base" } }));
                     break;
                 case "static" when items.Length >= 3:
                     Add(member, 2, 4, At(3), self: false);
@@ -92,7 +96,7 @@ internal sealed partial class Server
                             value: ((Symbol)accessor.First).Name is "set" or "init" ? type : null);
                     break;
                 default:
-                    if (bare.First is KeywordValue key)
+                    if (items[0] is KeywordValue key)
                     {
                         if (key.Name == "args") return;
                         members.All.Add(new(member, [], null, [], false, ""));
