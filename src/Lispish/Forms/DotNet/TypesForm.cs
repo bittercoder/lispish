@@ -8,10 +8,10 @@ namespace Lispish;
 /// </summary>
 internal sealed class TypesForm() : BuiltInForm("types")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(types [namespace] [:recursive] [option...])", "Lists the types that can be named here: built in, declared and imported; :record, :union and other kinds keep those. With a .NET namespace, lists its public types, leaving out those nested in other types, and :recursive adds those of the namespaces inside it.")
+    protected override Evaluator.SpecialForm Describe() => new("(types [namespace-or-module] [:recursive] [option...])", "Lists the types that can be named here: built in, declared and imported; :record, :union and other kinds keep those. With a module, lists the types that it exports. With a .NET namespace, lists its public types, leaving out those nested in other types, and :recursive adds those of the namespaces inside it.")
     {
         CheckNames = static form => Evaluator.CheckOptionNames(
-            HasNamespace(form) ? form.Rest.Rest : form.Rest, "types", HasNamespace(form) ? ["recursive"] : Kinds),
+            HasNamespace(form) ? form.Rest.Rest : form.Rest, "types", HasNamespace(form) ? [.. Kinds, "recursive"] : Kinds),
         Parts = [P.NameOrValue("namespace"), P.Value("[option...]")],
         Arity = new(0, int.MaxValue)
     };
@@ -19,7 +19,9 @@ internal sealed class TypesForm() : BuiltInForm("types")
     public override Step Evaluate(EvalContext context, List list)
     {
         var record = context.LanguageType("dotnet-type");
-        if (!HasNamespace(list)) return Step.Value(InScope(context, list.Rest, record));
+        if (!HasNamespace(list)) return Step.Value(InScope(context, context.TypesInScope(), list.Rest, record));
+        if (list[1] is Symbol module && context.TypesExported(module.Name) is { } exported)
+            return Step.Value(InScope(context, exported, list.Rest.Rest, record));
 
         var name = NamespaceNames.Argument(context, list[1], Usage);
         var options = context.ReadOptions(list.Rest.Rest, "types", "recursive");
@@ -40,11 +42,12 @@ internal sealed class TypesForm() : BuiltInForm("types")
 
     private static bool HasNamespace(List form) => form.Count > 1 && form.Rest.First is not KeywordValue;
 
-    private static List InScope(EvalContext context, List written, RecordType record)
+    private static List InScope(EvalContext context, IEnumerable<(string Name, string? Space, string Kind)> types, List written,
+        RecordType record)
     {
         var options = context.ReadOptions(written, "types", Kinds);
         var asked = options.Flags.Where(Kinds.Contains).ToHashSet();
-        var found = context.TypesInScope()
+        var found = types
             .Where(t => asked.Count == 0 || asked.Contains(t.Kind))
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .Select(t => new RecordValue(record,

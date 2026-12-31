@@ -212,6 +212,7 @@ public sealed partial class Evaluator
         ["types"] = """
             (types System.IO)             ; directly in System.IO
             (types System.IO :recursive)  ; and in namespaces inside it
+            (types :record)               ; the records that can be named here
             """,
         ["require"] = """
             (require "shapes.lsp")                  ; runs the file, once

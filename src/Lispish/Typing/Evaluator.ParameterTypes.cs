@@ -40,6 +40,18 @@ public sealed partial class Evaluator
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 
+    // The types among what a module exports, or null if no module of the name has been loaded.
+    internal IEnumerable<(string Name, string? Space, string Kind)>? TypesExported(string name)
+    {
+        Module? module;
+        // The program's own module of a name comes before a package's.
+        lock (_gate)
+            module = _required.Values.Select(r => r.Module).Where(m => m?.Name == name)
+                .OrderBy(m => PackagePath.Is(m!.Path)).FirstOrDefault();
+        return module is null ? null : TypesInScope(module.Scope).Where(t => module.Types.ContainsKey(t.Name)
+            || module.Exports.ContainsKey(t.Name) || module.Exports.ContainsKey(t.Name + "?"));
+    }
+
     private void DefineTypeForms()
     {
         DefineBuiltin("%union-declare", args =>
