@@ -295,7 +295,8 @@ public sealed partial class Evaluator
     private static string ExpandArgument(string written, Environment env,
         IReadOnlyCollection<string>? local, Environment? otherwise) =>
         local?.Contains(written) != true && !TryAlias(written, env, otherwise, out _)
-        && Current?.RecordClassName(written, env) is { } record
+        && (Current?.RecordClassName(written, env)
+            ?? (otherwise is null ? null : Current?.RecordClassName(written, otherwise))) is { } record
             ? record
             : ExpandAliases(written, env, local, otherwise);
 

@@ -161,11 +161,24 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
 
     internal override bool MayBeSequence => IsSequence;
 
+    private object? TryMakeJsonObject()
+    {
+        try
+        {
+            return TryMakeObject();
+        }
+        catch (EvalException) when (Values.Any(value => value is BigIntValue))
+        {
+            return null;
+        }
+    }
+
     internal override bool TryWriteJson(Utf8JsonWriter writer, JsonSerializerOptions options)
     {
         if (IsSequence) return false;
         // As .NET writes the record's object, so that what is written in a list can be read as what is written alone.
-        if (HasObject && TryMakeObject() is { } made)
+        // A BigInteger in a field of type Integer has no .NET object, and is written field by field.
+        if (HasObject && TryMakeJsonObject() is { } made)
         {
             JsonSerializer.Serialize(writer, made, DotNet.WrittenAs(made), options);
             return true;

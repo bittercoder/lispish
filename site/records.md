@@ -144,7 +144,8 @@ text
 ;=> #<drawing :shapes (#<circle :radius 2.0> #<dot>) :note [1 2]>
 ```
 
-`$type` says which case of a union was written. A case written on its own as a `shape`, or as an `object`, has it too.
+`$type` says which case of a union was written. `(Serialize (circle 1.0))` writes the case as a `circle`, without it,
+so write `Serialize<shape>` to read it back as a `shape`.
 
 JSON says less than Lispish does, so some values come back differently:
 

@@ -48,7 +48,17 @@ internal static partial class DotNet
     {
         public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            var value = ReadAs(ref reader, owner.Types[field]?.Type, owner, options);
+            SExprBase value;
+            try
+            {
+                value = ReadAs(ref reader, owner.Types[field]?.Type, owner, options);
+            }
+            catch (JsonException)
+            {
+                // An item inside a collection is of another type.
+                throw WrongJson(null);
+            }
+
             // A property of type object is given .NET's own value, where there is one.
             if (typeof(T) != typeof(object) && value is T lisp) return lisp;
             return Natural(value) switch
@@ -60,12 +70,12 @@ internal static partial class DotNet
             };
         }
 
-        private EvalException WrongJson(SExprBase value)
+        private EvalException WrongJson(SExprBase? value)
         {
             var (name, type) = (owner.Fields[field], owner.Types[field]?.Type ?? TypeExpr.Any);
             return RecordFaults.Of(
-                $"{owner.Name}: {name} is {type}, and the JSON gives {value.ToSyntax()}", default,
-                $"the JSON for {name} is {Blame.Describe(value)}",
+                $"{owner.Name}: {name} is {type}, and the JSON " + (value is null ? "holds something else" : $"gives {value.ToSyntax()}"), default,
+                value is null ? $"an item in the JSON for {name} is of another type" : $"the JSON for {name} is {Blame.Describe(value)}",
                 $"Give {MemberName(name)} JSON that reads as {type}, or change the type of {name}.");
         }
 
@@ -143,7 +153,8 @@ internal static partial class DotNet
                 return new KeywordValue(reader.GetString()!);
             case "Symbol" when token == JsonTokenType.String:
                 return new Symbol(reader.GetString()!);
-            case "BigInteger" when token == JsonTokenType.Number:
+            // Larger than a long can be written for an Integer, so it can be read.
+            case "BigInteger" or "Integer" when token == JsonTokenType.Number:
                 using (var number = JsonDocument.ParseValue(ref reader))
                     return Numbers.Integer(BigInteger.Parse(number.RootElement.GetRawText(), CultureInfo.InvariantCulture));
             default:
@@ -210,6 +221,17 @@ internal static partial class DotNet
         return new MapValue(entries.ToImmutable());
     }
 
+    private static TypeExpr? Unwrapped(TypeExpr? type) => type switch
+    {
+        BoundedType bounded => Unwrapped(bounded.Type),
+        WhereType where => Unwrapped(where.Type),
+        UnionType union when union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one] => Unwrapped(one),
+        _ => type
+    };
+
+    private static bool IsNumeric(Type type) =>
+        type == typeof(BigInteger) || Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
+
     // A key is written as its text, which for a number is the number.
     private static SExprBase ReadKey(string key, TypeExpr? type, RecordType owner, JsonSerializerOptions options)
     {
@@ -218,14 +240,14 @@ internal static partial class DotNet
             return TryConvert(new KeywordValue(key[1..]), found, out var member)
                 ? ToLispish(member.Value)
                 : new KeywordValue(key[1..]);
-        var text = type is null or NamedType { Name: "String" or "Any" };
-        if (text) return new StringValue(key);
-        var json = type is NamedType { Name: "Keyword" or "Symbol" or "Char" } or ValuesType
-            || type is NamedType other && TryFindType(other.Name, out var enumeration) && enumeration.IsEnum
-            ? JsonSerializer.Serialize(key)
-            : key;
+        var target = Unwrapped(type);
+        // Only numbers and booleans are written in a key as they are in JSON; anything else is a string.
+        var raw = target is NamedType plain && BuiltInType.All.TryGetValue(plain.Name, out var built)
+            && built.Carrier is { } carrier && (carrier == typeof(bool) || IsNumeric(carrier));
+        if (target is null or NamedType { Name: "String" or "Any" }) return new StringValue(key);
+        var json = raw ? key : JsonSerializer.Serialize(key);
         var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(json));
         reader.Read();
-        return ReadAs(ref reader, type, owner, options);
+        return ReadAs(ref reader, target, owner, options);
     }
 }

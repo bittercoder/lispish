@@ -29,6 +29,10 @@ public class JsonFieldTests
     [InlineData("(x :type (or BigInteger nil))", "nil")]
     [InlineData("(x :type (List Integer))", "(list 1 2)")]
     [InlineData("(x :type (List BigInteger))", "(list 99999999999999999999)")]
+    [InlineData("(x :type (List Integer))", "(list 99999999999999999999)")]
+    [InlineData("(x :type (Map (String :min-length 1) Integer))", "{\"abc\" 1}")]
+    [InlineData("(x :type (Map (or String nil) Integer))", "{\"abc\" 1}")]
+    [InlineData("(x :type (Map Ratio Integer))", "{1/2 1}")]
     [InlineData("(x :type (Vector Keyword))", "[:a :b]")]
     [InlineData("(x :type (Set Integer))", "#{1 2}")]
     [InlineData("(x :type (LazySeq Integer))", "(map inc [1 2])")]
@@ -82,6 +86,26 @@ public class JsonFieldTests
         (defrecord r [(x :type (List Integer))])
         (try (System.Text.Json.JsonSerializer:Deserialize<r> "{\"X\":\"a\"}")
           (catch System.Exception e e.Message))
+        """));
+
+    [Fact]
+    public void ALargeIntegerFieldIsStillWrittenInAList() => Assert.Equal("\"[{\\\"X\\\":99999999999999999999}]\"", Eval("""
+        (defrecord r [(x :type Integer)])
+        (System.Text.Json.JsonSerializer:Serialize (cast object (list (r 99999999999999999999))))
+        """));
+
+    [Fact]
+    public void AWrongItemSaysWhichField() => Assert.Contains("x is (List String), and the JSON holds", Eval("""
+        (defrecord r [(x :type (List String))])
+        (try (System.Text.Json.JsonSerializer:Deserialize<r> "{\"X\":[1]}")
+          (catch System.Exception e e.Message))
+        """));
+
+    // Its classes are not made yet, so there is nothing to name; asking for them then would not end.
+    [Fact]
+    public void AUnionsOwnMembersCannotNameItAsATypeArgument() => Assert.Throws<EvalException>(() => Eval("""
+        (defunion other (one) (two)
+          (:members (method Count [this (xs System.Collections.Generic.List<other>)] Int32 (.Count xs))))
         """));
 
     [Fact]

@@ -191,7 +191,9 @@ public sealed partial class Evaluator
     // The name that the class of a record or union of records is found by, where a .NET type's name is written.
     internal string? RecordClassName(string name, Environment env)
     {
-        if (env.TryLookupType(name, out var record) && DotNet.IsMaking(record)) return null;
+        // What is being made has no class to name yet, and asking would make it again.
+        if (env.TryLookupType(name, out var record) ? DotNet.IsMaking(record)
+            : FindUnion(name, env)?.Cases.Any(DotNet.IsMaking) == true) return null;
         return RecordClass(name, env) is { } type
             ? _recordClassNames.GetOrAdd(type, made => Made(DotNet.PublishRecord(name, made)))
             : null;
