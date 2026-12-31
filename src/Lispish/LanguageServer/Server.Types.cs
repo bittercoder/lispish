@@ -437,9 +437,7 @@ internal sealed partial class Server
         // told as conditions, above.
         foreach (var (form, headIsLocal, _, span) in judged)
         {
-            if (headIsLocal || skipped.Holds(span) || form.First is not Symbol head
-                )
-                continue;
+            if (headIsLocal || skipped.Holds(span) || thrown.Holds(span) || form.First is not Symbol head) continue;
             var tests = typeSource.IsLanguage(head) && ReadsAValue.Contains(head.Name);
             foreach (var (code, part, type) in inference.Expected(form))
                 if (!(tests && type is NamedType { Name: "Boolean" }) && Evaluator.Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form,
