@@ -1,0 +1,154 @@
+namespace Lispish;
+
+internal enum CoverKind { Sum, Record, Bool, List, Nil, Value, Type, Other }
+
+/// <summary>The constructors that are told apart together, such as the cases of one sum, or true and false.</summary>
+internal sealed class CoverFamily(string id, CoverKind kind, Func<CoverFamily, IReadOnlyList<CoverCtor>> ctors)
+{
+    private IReadOnlyList<CoverCtor>? _ctors;
+
+    public string Id => id;
+
+    public CoverKind Kind => kind;
+
+    public IReadOnlyList<CoverCtor> Ctors => _ctors ??= ctors(this);
+
+    public static readonly CoverFamily Bool = new("bool", CoverKind.Bool, f =>
+    [
+        new("bool:true", 0, f, "true") { Value = new BooleanValue(true), Type = new NamedType("Boolean") },
+        new("bool:false", 0, f, "false") { Value = new BooleanValue(false), Type = new NamedType("Boolean") }
+    ]);
+
+    public static readonly CoverFamily List = ListOf(CoverType.Unknown);
+
+    public static CoverFamily ListOf(CoverType item) => new("list", CoverKind.List, family =>
+    [
+        new("list:empty", 0, family, "empty"),
+        new("list:cons", 2, family, "cons") { Field = at => at == 0 ? item : CoverType.Of(() => ListOf(item).Ctors) }
+    ]);
+
+    /// <summary>The cases of a sum, or the one of a record.</summary>
+    /// <param name="definition">The declaration.</param>
+    /// <param name="qualifier">What is written before a case's name, such as <c>results/</c>.</param>
+    /// <param name="field">The type of a field's column, given the type the field is declared.</param>
+    /// <param name="only">The one case that the value is known to be of, or null.</param>
+    public static CoverFamily Of(TypeDef definition, string qualifier, Func<TypeExpr, CoverType> field, string? only = null)
+    {
+        var id = $"{definition.Module}/{definition.Name}";
+        var kind = definition.Kind == TypeDefKind.Record ? CoverKind.Record : CoverKind.Sum;
+        return new(id, kind, family =>
+        [
+            .. definition.Cases.Where(c => only is null || c.Name == only).Select(c => new CoverCtor(
+                $"{id}#{c.Name}", c.Fields.Count, family, c.Name)
+            {
+                Qualifier = qualifier,
+                Fields = [.. c.Fields.Select(f => f.Name)],
+                Field = at => field(c.Fields[at].Type)
+            })
+        ]);
+    }
+}
+
+/// <summary>One way that a value can be made.</summary>
+internal sealed record CoverCtor(string Key, int Arity, CoverFamily? Family, string Name)
+{
+    public CoverKind Kind => Family?.Kind ?? Sort;
+
+    // The kind of a constructor that is of no family.
+    public CoverKind Sort { get; init; } = CoverKind.Other;
+
+    public string Qualifier { get; init; } = "";
+
+    public IReadOnlyList<string> Fields { get; init; } = [];
+
+    public Func<int, CoverType> Field { get; init; } = static _ => CoverType.Unknown;
+
+    public SExprBase? Value { get; init; }
+
+    // What a type pattern is asked of.
+    public TypeExpr? Type { get; init; }
+
+    public bool IsEnum { get; init; }
+
+    public static readonly CoverCtor Nil = new("nil", 0, null, "nil") { Sort = CoverKind.Nil, Value = NilValue.Instance, Type = TypeExpr.Nil };
+
+    public static CoverCtor Constant(SExprBase value, bool isEnum = false) => value switch
+    {
+        NilValue => Nil,
+        BooleanValue b => CoverFamily.Bool.Ctors[b.Value ? 0 : 1],
+        _ => new CoverCtor($"value:{value.ToSyntax()}", 0, null, value.ToSyntax())
+        {
+            Sort = CoverKind.Value, Value = value, IsEnum = isEnum,
+            Type = value is KeywordValue ? new NamedType("Keyword")
+                : Inference.LiteralName(value) is { } name ? new NamedType(name) : null
+        }
+    };
+}
+
+/// <summary>What is known of the values that a column of patterns is matched against.</summary>
+internal sealed class CoverType
+{
+    private readonly Lazy<IReadOnlyList<CoverCtor>?> _ctors;
+
+    private CoverType(Func<IReadOnlyList<CoverCtor>?> ctors) => _ctors = new(ctors);
+
+    /// <summary>The constructors that a value can have, or null where they cannot be listed.</summary>
+    public IReadOnlyList<CoverCtor>? Ctors => _ctors.Value;
+
+    public static readonly CoverType Unknown = new(static () => null);
+
+    public static CoverType Of(Func<IReadOnlyList<CoverCtor>?> ctors) => new(ctors);
+
+    public static CoverType Of(TypeExpr? type) => type is null ? Unknown : new(() => CtorsOf(type));
+
+    private static IReadOnlyList<CoverCtor>? CtorsOf(TypeExpr type)
+    {
+        if (type.Equals(TypeExpr.Nil)) return [CoverCtor.Nil];
+        if (type is UnionType union) return Between(union.Choices);
+        if (TypeDefs.Of(type) is { } use)
+        {
+            if (use.Definition.Kind == TypeDefKind.Choice) return Between(use.Definition.Members);
+            return CoverFamily.Of(use.Definition, "", field => Of(Applied(use, field)), use.CaseName).Ctors;
+        }
+
+        return type switch
+        {
+            ValuesType { Open: false } set => [.. set.Values.Select(v => CoverCtor.Constant(v.Value, set.IsEnum))],
+            NamedType { Name: "Boolean" } => CoverFamily.Bool.Ctors,
+            NamedType { Name: "List" or "Vector" } list =>
+                CoverFamily.ListOf(Of(list.Arguments is [var item] ? item : TypeExpr.Any)).Ctors,
+            NamedType named when !BuiltInType.All.ContainsKey(named.Name) && DotNet.TryFindType(named.Name, out var found)
+                && found.IsEnum => Members(found),
+            _ => null
+        };
+    }
+
+    private static TypeExpr Applied(TypeDefUse use, TypeExpr field) => TypeSubstitution.Of(field, v =>
+    {
+        var at = use.Definition.Parameters.ToList().IndexOf(v.Name);
+        return at >= 0 && at < use.Arguments.Count ? use.Arguments[at] : TypeExpr.Any;
+    });
+
+    // A .NET enum can hold a number that no member has, so only a wildcard covers it. One of defenum's cannot.
+    private static IReadOnlyList<CoverCtor> Members(Type found)
+    {
+        var values = DotNet.EnumValues(found).Select(v => CoverCtor.Constant(v.Value, isEnum: true));
+        return found.Assembly.IsDynamic
+            ? [.. values]
+            : [.. values, new CoverCtor("other", 0, null, "_") { Sort = CoverKind.Other }];
+    }
+
+    // The constructors of a choice: those of each member, or the member itself where they cannot be listed.
+    private static IReadOnlyList<CoverCtor>? Between(IReadOnlyList<TypeExpr> members)
+    {
+        var found = new Dictionary<string, CoverCtor>(StringComparer.Ordinal);
+        foreach (var member in members)
+        {
+            if (member.Equals(TypeExpr.Any)) return null;
+            foreach (var ctor in CtorsOf(member) ?? [new CoverCtor($"type:{member}", 1, null, member.ToString()) { Sort = CoverKind.Type, Type = member }])
+                found.TryAdd(ctor.Key, ctor);
+        }
+
+        return [.. found.Values];
+    }
+}

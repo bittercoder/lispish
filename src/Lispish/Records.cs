@@ -29,6 +29,9 @@ public sealed class RecordType : LispType
 
     internal TypeDef? Sum { get; set; }
 
+    // A case of a union that is now one of .NET types, so that a pattern of its name is of a type.
+    internal bool Retired { get; set; }
+
     // What a type that is this record leads to. A lone case that is named as its union is, is the union.
     internal TypeDefUse? Use => Sum is { } sum ? new(sum, [], sum.Name == Name ? null : Name)
         : Declaration is { } own ? new(own, []) : null;

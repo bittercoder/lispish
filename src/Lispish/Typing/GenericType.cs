@@ -36,6 +36,9 @@ internal static class TypeSubstitution
     public static TypeExpr Of(TypeExpr type, Func<TypeVariable, TypeExpr?> bound)
     {
         TypeExpr Each(TypeExpr t) => Of(t, bound);
+        // What a sum is applied to is kept with its declaration.
+        if (type.Declared is { Arguments.Count: > 0 } use && use.Arguments.Any(Unify.HasVariables))
+            return SumTypes.Applied(type, use with { Arguments = [.. use.Arguments.Select(Each)] });
         return type switch
         {
             TypeVariable v => bound(v) ?? v,

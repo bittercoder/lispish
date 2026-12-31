@@ -1,0 +1,125 @@
+namespace Lispish.LanguageServer;
+
+// What the patterns of a match leave out or say twice, judged as match judges them when it runs, and in a strict file
+// also by the type of what is matched.
+internal sealed partial class Server
+{
+    private sealed record MatchForm(
+        string Text, TextIndex Index, List Form, IReadOnlyDictionary<string, TypeExpr> Types, TypeExpr? Subject,
+        bool Strict);
+
+    private void MatchRules(MatchForm match, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
+    {
+        var (text, index, form, types, subject, strict) = match;
+        var written = Inference.MatchClauses(form);
+        // A form with a part left over is reported as that.
+        if (!form.Position.IsKnown || written.Count == 0
+            || written.Sum(c => c.Guard is null ? 2 : 4) != form.Count - 2)
+            return;
+
+        var clauses = written.Select(c => c.Pattern is KeywordValue { Name: "else" }
+            ? new CoverClause(CoverPattern.Wild.Instance, c.Guard is not null, Else: true)
+            : new CoverClause(CoverPatterns.Read(c.Pattern, Head), c.Guard is not null, Else: false)).ToList();
+        if (clauses.Any(c => c.Pattern.Alternated.Any(Unreadable))) return;
+        var keyword = (Symbol)form.First;
+
+        void Add(Diagnostic diagnostic, SourcePosition at, int severity, string code)
+        {
+            if (SeverityOf(code, severity) is not (> 0 and var shown)) return;
+            var found = Diagnostics.From(text, diagnostic, at, diagnostic.Text ?? diagnostic.Title, shown, code);
+            if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
+        }
+
+        if (MatchShape.Wrong(clauses) is { } wrong)
+        {
+            Add(new Diagnostic("Wrong pattern")
+            {
+                Primary = new Label(keyword.Position, wrong),
+                Text = $"match: {wrong}",
+                Hint = "Each case is matched once, and all of them are of one union."
+            }, keyword.Position, Error, "bad-form");
+            return;
+        }
+
+        var known = strict && subject is not null ? CoverType.Of(subject) : CoverType.Unknown;
+        var missing = MatchCoverage.Missing(clauses, CoverType.Unknown);
+        var code = "incomplete-match";
+        if (known.Ctors is not null && MatchCoverage.Missing(clauses, known) is { Count: > 0 } more)
+        {
+            if (missing.Count == 0) code = "strict";
+            missing = more;
+        }
+
+        if (missing.Count > 0) Incomplete();
+
+        foreach (var useless in MatchCoverage.Unreachable(clauses, known))
+        {
+            var pattern = written[useless.Clause].Pattern;
+            if (useless.Alternative is { } at && pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } any
+                && at + 1 < any.Count)
+                pattern = any[at + 1];
+            var position = pattern.Position.IsKnown ? pattern.Position : keyword.Position;
+            var said = Blame.ShownWithin(pattern, 60);
+            var why = useless.Impossible
+                ? $"no value of {subject} fits {said}"
+                : $"earlier clauses fit all that {said} does";
+            Add(new Diagnostic("Unreachable clause")
+            {
+                Primary = new Label(position, why),
+                Text = $"match: {why}",
+                Hint = "Remove it, or move it before the clause that takes its values."
+            }, position, Warning, "unreachable-clause");
+        }
+
+        void Incomplete()
+        {
+            var names = Suggest.Join([.. missing.Select(m => m.Said).Distinct()], "and");
+            var patterns = missing.Select(m => m.Pattern).Distinct().ToList();
+            var start = index.Offset(form.Position);
+            Fix[] fixes = [];
+            if (Parser.EndOfExpression(text, start) is { } end)
+            {
+                var (line, character) = index.PositionOf(end - 1);
+                fixes =
+                [
+                    new("Add the missing cases",
+                        [new Edit(new SourcePosition(line + 1, character + 1), 0, string.Concat(patterns.Select(p => $" {p} nil")))],
+                        Confidence.Suggestion)
+                ];
+            }
+
+            var one = subject is not null && TypeDefs.Of(subject) is { CaseName: { } only } ? only : null;
+            Add(new Diagnostic("Match does not cover every case")
+            {
+                Primary = new Label(keyword.Position, $"nothing here fits {names}"),
+                Text = $"match: not exhaustive, missing {names}",
+                Hint = one is null
+                    ? $"Add a clause for {string.Join(" and ", patterns)}, or :else with a result for the rest."
+                    : $"The value is always the case {one}, but match asks for every case of its union. Add :else with a result, "
+                      + "or read the fields by their keys.",
+                Fixes = fixes
+            }, keyword.Position, Error, code);
+        }
+
+        static bool Unreadable(CoverPattern pattern) => pattern switch
+        {
+            CoverPattern.Unreadable => true,
+            CoverPattern.Con con => con.Args.Any(a => a.Alternated.Any(Unreadable)),
+            CoverPattern.OfType type => type.Inner.Alternated.Any(Unreadable),
+            _ => false
+        };
+
+        PatternHead? Head(Symbol head)
+        {
+            var type = types.GetValueOrDefault(head.Name) ?? Evaluator.TypeWithoutRunning(head, Session);
+            if (type is null) return null;
+            var use = TypeDefs.Of(type);
+            var name = head.Name[(head.Name.LastIndexOf('/') + 1)..];
+            return use is { Definition.Kind: not TypeDefKind.Choice }
+                && use.Definition.Case(use.CaseName ?? use.Definition.Name) is { } found
+                && (found.Name == name || type is RecordStaticType)
+                ? new PatternHead.Case(use.Definition, found.Name)
+                : new PatternHead.Named(type);
+        }
+    }
+}

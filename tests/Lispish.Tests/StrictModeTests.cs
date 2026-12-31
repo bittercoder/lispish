@@ -10,7 +10,7 @@ public sealed class StrictModeTests
     private const string Shape = "(defunion Shape (Circle r) (Square s))\n";
 
     private static List<Finding> Found(string source) =>
-        [.. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Where(f => f.Code == "strict")];
+        [.. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Where(f => f.Code is "strict" or "incomplete-match")];
 
     private static List<Finding> Errors(string source) => [.. Found("(strict)\n" + source).Where(f => f.Severity == 1)];
 
