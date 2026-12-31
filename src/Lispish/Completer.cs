@@ -82,12 +82,10 @@ public sealed partial class Completer(Evaluator evaluator)
 
         if (MetaKeyCompletions(text, start, cursor) is { } keys) return keys;
 
-        if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
-            && AskedCompletions(text, start, cursor) is { Items.Count: > 0 } asked)
-            return asked;
+        var inCode = !(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment);
+        if (inCode && AskedCompletions(text, start, cursor) is { Items.Count: > 0 } asked) return asked;
 
-        if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
-            && TypedCompletions(text, start, cursor) is { } typedPlace)
+        if (inCode && TypedCompletions(text, start, cursor) is { } typedPlace)
             return typedPlace;
 
         if (FrameColumns(text, start, cursor) is { Items.Count: > 0 } columns) return columns;

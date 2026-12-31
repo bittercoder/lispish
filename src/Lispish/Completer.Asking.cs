@@ -40,7 +40,9 @@ public sealed partial class Completer
             names = names.Concat(evaluator.TypeNamesInScope().Select(t => t.Name)).Concat(evaluator.UnionNames());
         if (word == "doc") names = names.Concat(MetaKeys(text).Keys);
         string? Kind(string name) => written.TryGetValue(name, out var line) ? line.Kind
-            : evaluator.Describe(name) is var (kind, _) ? kind : null;
+            : evaluator.KindOf(name);
+        // What cannot match is dropped before anything is asked of it.
+        names = names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase));
         // A form's effect is not asked for.
         if (word == "effect-of") names = names.Where(n => Kind(n) is "function" or "generic");
         return Matching(start, typed, names, name => written.TryGetValue(name, out var line) ? line.Detail : Describe(name), Kind,

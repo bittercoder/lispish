@@ -251,7 +251,7 @@ internal static class TypeRules
         type.Arguments is not [var item] || items.All(i => Accepts(i, item, passes));
 
     // Whether a type is, derives from or implements a generic definition.
-    private static bool Is(System.Type type, System.Type definition) =>
+    internal static bool Is(System.Type type, System.Type definition) =>
         type.GetInterfaces().Prepend(type).Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == definition)
         || type.BaseType is { } parent && Is(parent, definition);
 

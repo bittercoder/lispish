@@ -37,7 +37,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
             .Where(t => t.Namespace == name || recursive && t.Namespace?.StartsWith(name + ".", StringComparison.Ordinal) == true)
             .Where(t => kinds.Count == 0 || kinds.Contains(KindOf(t)))
             .Where(t => target is null || Evaluator.Implements(t, target))
-            .Where(t => field is null || Evaluator.HasMember(t, field.Name))
+            .Where(t => field is null || DotNet.HasValueMember(t, field.Name))
             .OrderBy(DotNet.NameOfDefinition, StringComparer.Ordinal)
             .Select(t => Describe(record, t));
         return Step.Value(new List(options.Apply(found, t => t.Values[0].ToSyntax())));
@@ -77,8 +77,8 @@ internal sealed class TypesForm() : BuiltInForm("types")
         var asked = options.Flags.Where(Kinds.Contains).ToHashSet();
         var target = implementing is null ? null : context.ImplementedType(implementing);
         var found = types
-            .Where(t => target is null && field is null || context.TypePasses(t.Name, t.Kind, target, field?.Name))
             .Where(t => asked.Count == 0 || asked.Contains(t.Kind))
+            .Where(t => target is null && field is null || context.TypePasses(t.Name, t.Kind, target, field?.Name))
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .Select(t => new RecordValue(record,
                 [new Symbol(t.Name), t.Space is null ? NilValue.Instance : new Symbol(t.Space), new KeywordValue(t.Kind)]));

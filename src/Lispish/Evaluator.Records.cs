@@ -243,7 +243,7 @@ public sealed partial class Evaluator
             ? new RecordValue(type, CheckFields(type, args)) { Position = at }
             : throw WrongArity(type, args.Count, definedAt))
             {
-                Signature = CallSignature.Of(type.Name, type.Fields), Doc = type.Doc ?? $"Makes {("AEIOU".Contains(char.ToUpperInvariant(type.Name[0])) ? "an" : "a")} {type.Name} record from its fields.",
+                Signature = CallSignature.Of(type.Name, type.Fields), Doc = type.Doc ?? $"Makes {Inference.Article($"{type.Name} record")} from its fields.",
                 Makes = type
             });
         DefineRecordPredicate(type, env);

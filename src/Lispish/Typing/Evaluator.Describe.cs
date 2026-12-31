@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Lispish;
 
 // What doc and signature say of types, metadata keys and .NET methods, and of where a definition is.
@@ -27,7 +25,7 @@ public sealed partial class Evaluator
         if (bound && value is MetaKey key) return DescribeKey(key);
         if (!bound && BuiltInMetaKeys.TryGetValue(name, out var builtIn)) return DescribeKey(builtIn);
         if (env.TryLookupType(name, out var record))
-            return Lines(SignatureOfRecord(record),
+            return Lines(CallSignature.Of(record.Name, record.Fields).ToString(),
                 $"A record with {(record.Fields.Length == 0 ? "no fields" : "the fields " + Suggest.Join(FieldsOf(record)))}.",
                 record.Doc, MetaLine(name, env), PlaceLine(record.DefinedAt));
         if (IsUnionName(name, env) && FindUnion(name, env) is { } union)
@@ -64,9 +62,10 @@ public sealed partial class Evaluator
         .. record.Fields.Select((field, i) => record.Types.ElementAtOrDefault(i) is { } declared ? $"{field} {declared.Written}" : field)
     ];
 
-    private static string SignatureOfRecord(RecordType record) => $"({string.Join(' ', record.Fields.Prepend(record.Name))})";
-
     private static string Lines(params string?[] lines) => string.Join('\n', lines.Where(l => !string.IsNullOrEmpty(l)));
+
+    private static string? EffectLine(Effect effect) =>
+        effect == Effect.Unknown ? null : $"Effect: {effect.ToString().ToLowerInvariant()}.";
 
     // Code that was typed or given, and not read from a file, has no place worth saying.
     private static string? PlaceLine(SourcePosition at) =>
@@ -85,9 +84,7 @@ public sealed partial class Evaluator
     internal IReadOnlyList<CallSignature> TypedSignaturesOf(string name, Environment env)
     {
         var bound = TryLookupNamed(name, env, out var value);
-        var ways = bound && name.Contains('/') && !env.TryLookup(name, out _) && SignatureOfValue(name, value) is { } own
-            ? [own with { Doc = value is ClosureValue c ? c.Doc : null, DefinedAt = value is ClosureValue d ? d.DefinedAt : default }]
-            : SignaturesOf(name);
+        var ways = SignaturesOf(name);
         if (!bound || value is not BuiltinFunction { Makes: { } record }) return ways;
         return
         [
@@ -103,14 +100,16 @@ public sealed partial class Evaluator
     private IReadOnlyList<CallSignature> DotNetSignatures(string typeName, string member, Environment env)
     {
         if (!DotNet.TryFindType(ExpandAliases(typeName, env), out var type)) return [];
+        var methods = Completer.Methods(type, member, isStatic: true).Concat(Completer.Methods(type, member, isStatic: false))
+            .ToList();
+        if (methods.Count == 0) return [];
         var written = $"{typeName}:{member}";
         var walk = new EffectWalk(this, Declarations());
         walk.Code(new Symbol(member) { Package = typeName }, env, new(), written);
         var effect = walk.Found.Effect;
         return
         [
-            .. type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.FlattenHierarchy)
-                .Where(m => m.Name == member && !m.IsSpecialName)
+            .. methods
                 .Select(m => new CallSignature(written, m.GetParameters().Select(p =>
                     (Parameter)(p.Name ?? "x") with { Type = new NamedType(DotNet.NameOf(p.ParameterType)) }))
                 {

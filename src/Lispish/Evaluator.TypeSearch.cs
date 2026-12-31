@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Lispish;
 
 // The filters of types and names that go by type: :implementing, :with, :accepting and :returning.
@@ -44,25 +42,7 @@ public sealed partial class Evaluator
     }
 
     internal static bool Implements(Type type, Type target) =>
-        type != target && (target.IsAssignableFrom(type)
-            || target.IsGenericTypeDefinition && (type.GetInterfaces().Any(i => Defines(i, target))
-                || Bases(type).Any(b => Defines(b, target))));
-
-    private static bool Defines(Type type, Type definition) =>
-        type.IsGenericType && type.GetGenericTypeDefinition() == definition;
-
-    private static IEnumerable<Type> Bases(Type type)
-    {
-        for (var at = type.BaseType; at is not null; at = at.BaseType) yield return at;
-    }
-
-    // Whether a .NET type has a public field or property that a Lispish name writes.
-    internal static bool HasMember(Type type, string name)
-    {
-        var member = DotNet.MemberName(name);
-        const BindingFlags found = BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy;
-        return type.GetFields(found).Any(f => f.Name == member) || type.GetProperties(found).Any(p => p.Name == member);
-    }
+        type != target && (target.IsGenericTypeDefinition ? TypeRules.Is(type, target) : target.IsAssignableFrom(type));
 
     // Whether a type that can be named where types is written passes :implementing and :with.
     internal bool TypePasses(string name, string kind, Environment env, Type? implementing, string? field)
@@ -76,7 +56,7 @@ public sealed partial class Evaluator
             return false;
         if (field is null) return true;
         if (record is not null) return record.Fields.Contains(field);
-        if (clr is not null) return HasMember(clr, field);
+        if (clr is not null) return DotNet.HasValueMember(clr, field);
         if (kind == "union" && FindUnion(name, env) is { } union) return union.Cases.Any(c => c.Fields.Contains(field));
         return kind == "alias" && env.TryLookup(name, out var value) && value is TypeAliasValue alias
             && ComputedTypes.ShapeOf(alias.Type) is { } shape && shape.Entries.Any(e => e.Key == field);

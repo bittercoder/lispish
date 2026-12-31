@@ -34,7 +34,7 @@ public sealed partial class Evaluator
         {
             var ways = DotNetSignatures(name[..colon], name[(colon + 1)..], env);
             return ways.Count == 0 ? null
-                : Lines([.. ways.Select(DotNetText), $"Effect: {ways[0].Effect.ToString().ToLowerInvariant()}."]);
+                : Lines([.. ways.Select(DotNetText), EffectLine(ways[0].Effect)]);
         }
 
         if (FormOf(name) is null && DescribeTypeOrKey(name, env) is { } described) return described;
@@ -44,13 +44,12 @@ public sealed partial class Evaluator
             ? macro.Shape is { } shape
                 ? MacroShape.Named(shape, name).Signature
                 : $"({string.Join(" ", macro.Parameters.Select(p => p.ToSyntax()).Prepend(name))})"
-            : Brief(name) ?? (bound ? SignatureOfValue(name, value)?.ToString() : null);
+            : Brief(name);
         if (written is null) return null;
         var own = FormOf(name) is null && bound && value is ClosureValue or GenericFunction && !IsLibrarys(name, value);
         var effect = own ? EffectsOf(value, name, env).Effect : Effect.Unknown;
         return Lines(written, TypeNoteOf(name, sayUnknown: false),
-            effect == Effect.Unknown ? null : $"Effect: {effect.ToString().ToLowerInvariant()}.",
-            DocOf(name) ?? (value as ClosureValue)?.Doc, own ? MetaLine(name, env) : null,
+            EffectLine(effect), DocOf(name), own ? MetaLine(name, env) : null,
             own ? PlaceLine((value as ClosureValue)?.DefinedAt ?? (value as GenericFunction)?.DefinedAt ?? default) : null);
     }
 
@@ -65,9 +64,7 @@ public sealed partial class Evaluator
     // (names [:kind...] [option...]) lists what can be named where it is called.
     internal List EvalNames(List list, Environment env)
     {
-        var (unfiltered, written) = SplitOption(list.Rest, "meta", "names");
-        var (untaken, accepting) = SplitOption(unfiltered, "accepting", "names");
-        var (asked, returning) = SplitOption(untaken, "returning", "names");
+        var (asked, written, accepting, returning) = SplitNamesOptions(list.Rest);
         var filters = new[] { (Written: accepting, Accepting: true), (Written: returning, Accepting: false) }
             .Where(f => f.Written is not null)
             .Select(f => (Type: ReadType(TypeWritten(f.Written!, env), env), f.Accepting))
@@ -99,6 +96,15 @@ public sealed partial class Evaluator
             .ThenBy(n => n.Kind is "record-type" ? 0 : 1)
             .Select(n => new RecordValue(_nameType, [new Symbol(n.Name), new KeywordValue(n.Kind)]));
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
+    }
+
+    // The options of names without those that take a value, and the values.
+    internal static (List Options, SExprBase? Meta, SExprBase? Accepting, SExprBase? Returning) SplitNamesOptions(List written)
+    {
+        var (first, meta) = SplitOption(written, "meta", "names");
+        var (second, accepting) = SplitOption(first, "accepting", "names");
+        var (options, returning) = SplitOption(second, "returning", "names");
+        return (options, meta, accepting, returning);
     }
 
     // A name that has had another take its place is not listed or suggested, unless a program has given it a meaning
@@ -156,11 +162,16 @@ public sealed partial class Evaluator
     {
         if (FormOf(name) is not null) return ("special-form", null);
         // Looked up as written, so that lisp/name is the language's own whatever the program has defined.
-        if (!(_replScope ?? _global).TryLookup(name, out var value)) return null;
+        if (!TryLookupNamed(name, _replScope ?? _global, out var value)) return null;
         name = Unprefixed(name);
         if (value is MacroValue macro) return ("macro", MacroText(name, macro));
         return (NameKindOf(value), SignatureOfValue(name, value)?.ToString());
     }
+
+    // What Describe gives as the kind, without building a signature.
+    internal string? KindOf(string name) => FormOf(name) is not null ? "special-form"
+        : TryLookupNamed(name, _replScope ?? _global, out var value) ? NameKindOf(value)
+        : null;
 
     /// <summary>
     /// How a form, macro or function at the top level is called, a signature for each way; none if it cannot be called or
@@ -171,7 +182,7 @@ public sealed partial class Evaluator
         var doc = DocOf(name);
         if (FormOf(name) is { } form)
             return [.. form.Signatures.Select(s => LibraryTypes.Apply(Unprefixed(name), s) with { Doc = doc })];
-        if (!(_replScope ?? _global).TryLookup(name, out var value)) return [];
+        if (!TryLookupNamed(name, _replScope ?? _global, out var value)) return [];
         name = Unprefixed(name);
         IEnumerable<CallSignature> ways = value is MacroValue macro
             ? CallSignature.ReadAll(MacroText(name, macro))
@@ -243,7 +254,7 @@ public sealed partial class Evaluator
     {
         if (FormOf(name) is { } form) return form.Doc;
         var scope = _replScope ?? _global;
-        if (!scope.TryLookup(name, out var value)) return null;
+        if (!TryLookupNamed(name, scope, out var value)) return null;
         return (value switch
         {
             ClosureValue closure => closure.Doc,
