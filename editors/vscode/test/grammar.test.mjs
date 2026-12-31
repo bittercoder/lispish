@@ -95,3 +95,7 @@ test("the values of a set and the test of a where are not types, and defenum nam
   assert.deepEqual(of("(defn f [(x :type (one-of :a :b)) (n :type (where Integer even? \"even\"))] x)", "support.type"), ["Integer"]);
   assert.deepEqual(of("(defenum Colour :red)", "entity.name"), ["Colour"]);
 });
+
+test("a :type that is a key or a value colours nothing as a type", () => {
+  assert.deepEqual(of("(:type person) (assoc m :type (get x y))", "support.type"), []);
+});

@@ -25,9 +25,22 @@ internal static class TypePlace
     /// <param name="List">The list in the type that the cursor is in, or null.</param>
     internal sealed record Found(Part Part, string Head = "", Node? Written = null, Node? List = null);
 
+    public const string Defaulted = "default";
+
+    // The test of a where is code, though it is written in a type.
+    private static bool IsInTest(string text, Node list)
+    {
+        for (var child = list; child.Parent is { } parent; child = parent)
+            if (parent.Head is { } head && Word(text, head) == "where" && parent.Children.IndexOf(child) == 2
+                && IsWrittenInType(text, parent))
+                return true;
+        return false;
+    }
+
     public static Found? At(string text, Syntax syntax, int start, int cursor)
     {
         var chain = CompletionScope.Around(syntax, cursor);
+        if (chain.Count > 0 && IsInTest(text, chain[^1])) return null;
         for (var depth = chain.Count - 1; depth >= 0; depth--)
         {
             var parameter = chain[depth];
@@ -37,7 +50,14 @@ internal static class TypePlace
             var marker = parameter.Children.FindIndex(c => Word(text, c) == ":type");
             var innermost = depth == chain.Count - 1;
             if (marker < 0)
-                return innermost && before is 1 or 2 ? new(Part.Marker) : null;
+            {
+                // Where the parameter may have a default, a value can be written here as well as :type.
+                var defaulted = parameter.Parent!.Children.TakeWhile(c => c != parameter)
+                    .Any(c => Word(text, c) is "&key" or "&optional");
+                return innermost && before is 1 or 2
+                    ? new(Part.Marker, defaulted && before == 1 ? Defaulted : "")
+                    : null;
+            }
             if (before <= marker)
                 return innermost && before == 1 && marker + 1 < parameter.Children.Count
                     ? new(Part.Default, Written: parameter.Children[marker + 1])
@@ -50,7 +70,9 @@ internal static class TypePlace
     }
 
     // Whether a list is part of a type that a parameter is written with.
-    public static bool IsInType(string text, Node list)
+    public static bool IsInType(string text, Node list) => !IsInTest(text, list) && IsWrittenInType(text, list);
+
+    private static bool IsWrittenInType(string text, Node list)
     {
         for (var child = list; child.Parent is { } parent; child = parent)
             if (parent.Kind == NodeKind.List && IsParameter(text, parent)
@@ -81,7 +103,8 @@ internal static class TypePlace
         if (type.Kind == NodeKind.Atom)
         {
             var word = Word(text, type);
-            return word is "nil" || word.Length == 0 || word[0] is ':' or '"' or '#' || char.IsAsciiDigit(word[0]) ? [] : [type];
+            var number = char.IsAsciiDigit(word[0]) || word is ['-' or '+', var digit, ..] && char.IsAsciiDigit(digit);
+            return word is "nil" || word[0] is ':' or '"' or '#' || number ? [] : [type];
         }
 
         if (type is not { Head: { } head }) return [];

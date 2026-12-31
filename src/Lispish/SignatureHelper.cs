@@ -182,7 +182,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         const int most = 12;
         var values = argument.Values.Where(v => v.Value is not NilValue).Select(v => v.Value.ToSyntax()).ToList();
         var listed = string.Join("  ", values.Take(most));
-        return $"{argument.Parameter}: {listed}" + (values.Count > most ? $"  and {values.Count - most} more" : "");
+        return $"{argument.Label}: {listed}" + (values.Count > most ? $"  and {values.Count - most} more" : "");
     }
 
     private static SignatureLine Line(string written, IReadOnlyList<string> parameters, int active, string prefix = "")

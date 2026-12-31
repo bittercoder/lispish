@@ -5,6 +5,9 @@ public sealed partial class Completer
     /// <summary>The signature of a function that another file defines, where a host can see other files.</summary>
     internal Func<string, int, CallSignature?>? Elsewhere { get; init; }
 
+    private ValueHelp.Argument? ArgumentAt(string text, int cursor) =>
+        new SignatureHelper(evaluator) { Imported = Imported, Forms = Forms, Elsewhere = Elsewhere }.ArgumentAt(text, cursor);
+
     // What can be written at the cursor of a parameter's type, or as an argument that takes one of a set of values.
     private Completions? TypedCompletions(string text, int start, int cursor)
     {
@@ -13,9 +16,11 @@ public sealed partial class Completer
         if (TypePlace.At(text, Read(text), start, cursor) is { } place) return InType(text, start, cursor, place);
         if (typed.Length > 0 && typed[0] != ':') return null;
 
-        var argument = new SignatureHelper(evaluator) { Imported = Imported, Forms = Forms, Elsewhere = Elsewhere }
-            .ArgumentAt(text, cursor);
-        return argument is null ? null : ValueCompletions(start, typed, argument.Values);
+        var argument = ArgumentAt(text, cursor);
+        if (argument is null) return null;
+        var offered = ValueCompletions(start, typed, argument.Values);
+        // Where other types are allowed too, what matches no value is completed as anything else is.
+        return offered.Items.Count == 0 && !argument.Closed ? null : offered;
     }
 
     private Completions? InType(string text, int start, int cursor, TypePlace.Found place)
@@ -25,15 +30,18 @@ public sealed partial class Completer
             return null;
         switch (place.Part)
         {
+            case TypePlace.Part.Marker when place.Head == TypePlace.Defaulted && typed.Length > 0:
+                var keywords = Keywords(text, start, cursor).Items;
+                return Matching(start, typed, [.. keywords, ":type"], kind: _ => "keyword");
             case TypePlace.Part.Marker when typed.Length == 0 || typed[0] == ':':
                 return Matching(start, typed, [":type"], _ => "The type of the parameter", _ => "keyword") with { Exclusive = true };
             case TypePlace.Part.Type:
-                var types = Types(text, start, cursor);
+                var named = Types(text, start, start);
+                var kinds = named.Items.Select((item, i) => (item, kind: named.Kind(i))).ToDictionary(p => p.item, p => p.kind);
                 string[] operators = ["or", "one-of", "where"];
-                var found = Matching(start, typed, [.. Types(text, start, start).Items, .. BuiltInType.All.Keys, .. operators],
-                    name => TypeHelp.DocOf(name), name => KindOfType(types, name),
-                    name => operators.Contains(name) ? 3 : TypeRank(types, name));
-                return found with { Exclusive = true };
+                return Matching(start, typed, [.. named.Items, .. BuiltInType.All.Keys, .. operators],
+                    TypeHelp.DocOf, name => kinds.GetValueOrDefault(name) ?? "built-in-type",
+                    name => operators.Contains(name) ? 2 : kinds.ContainsKey(name) ? 0 : 1) with { Exclusive = true };
             case TypePlace.Part.Operator:
                 return Matching(start, typed, TypeHelp.Operators.Keys, name => TypeHelp.Operators[name].Doc, _ => "type") with { Exclusive = true };
             case TypePlace.Part.Bounds:
@@ -53,22 +61,6 @@ public sealed partial class Completer
             default:
                 return null;
         }
-    }
-
-    private static string KindOfType(Completions types, string name)
-    {
-        for (var i = 0; i < types.Items.Count; i++)
-            if (types.Items[i] == name)
-                return types.Kind(i) ?? "type";
-        return "built-in-type";
-    }
-
-    private static int TypeRank(Completions types, string name)
-    {
-        for (var i = 0; i < types.Items.Count; i++)
-            if (types.Items[i] == name)
-                return 1;
-        return 2;
     }
 
     private static Completions ValueCompletions(int start, string typed, IReadOnlyList<TypeValue> values)
@@ -94,7 +86,7 @@ public sealed partial class Completer
                 || place.Part == TypePlace.Part.Type && name is "or" or "where" or "one-of" or "suggest";
             if (asOperator && TypeHelp.Operators.TryGetValue(name, out var op))
                 return new(op.Signature, "type", op.Doc, op.Example);
-            if (place.Part == TypePlace.Part.Type && TypeHelp.DocOf(name) is { } doc && !Written(text, Read(text), -1, Forms).ContainsKey(name))
+            if (place.Part == TypePlace.Part.Type && TypeHelp.DocOf(name) is { } doc && !IsOwnType(name, text))
                 return new(null, "built-in-type", doc, null);
             if (place.Part == TypePlace.Part.Default && ValueHelp.ValuesWritten(evaluator, text, text[place.Written!.Start..place.Written.End]) is { } defaults)
                 return HelpOfValue(defaults, name);
@@ -102,10 +94,14 @@ public sealed partial class Completer
         }
 
         if (!name.StartsWith(':')) return null;
-        var argument = new SignatureHelper(evaluator) { Imported = Imported, Forms = Forms, Elsewhere = Elsewhere }
-            .ArgumentAt(text, cursor);
+        var argument = ArgumentAt(text, cursor);
         return argument is null ? null : HelpOfValue(argument.Values, name);
     }
+
+    // A record or class of the program's own has the name before a built-in type does.
+    private bool IsOwnType(string name, string text) =>
+        Written(text, Read(text), -1, Forms).ContainsKey(name) || RequiredLibraries.In(text).ContainsKey(name)
+        || evaluator.TypeNamesInScope().Any(t => t.Name == name);
 
     private static NameHelp? HelpOfValue(IReadOnlyList<TypeValue> values, string name) =>
         values.FirstOrDefault(v => v.Value.ToSyntax() == name) is { } value

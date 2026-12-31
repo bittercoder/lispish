@@ -92,4 +92,68 @@ public class TypeSignatureHelpTests
 
         Assert.DoesNotContain(":port", found.Items);
     }
+
+    private static IReadOnlyList<string> Offered(string source, string setup = "")
+    {
+        using var evaluator = new Evaluator();
+        foreach (var form in Parser.ParseAll(setup)) evaluator.Eval(form);
+        var cursor = source.IndexOf('|');
+        return new Completer(evaluator).Complete(source.Remove(cursor, 1), cursor).Items;
+    }
+
+    [Theory]
+    [InlineData("(defn f [(n :type (where Integer (fn [x] (mod x |")]
+    [InlineData("(defn f [(n :type (where Integer (fn [x] (mod x |)) \"even\"))] n)")]
+    public void The_test_of_a_where_is_code(string source) => Assert.StartsWith("(mod ", At(source)!.Label);
+
+    [Theory]
+    [InlineData("(defn f [(n :type (where Integer (fn [x] (or str|")]
+    [InlineData("(defn f [(n :type (where Integer (fn [x] (or str|)) \"even\"))] n)")]
+    public void Names_complete_in_the_test_of_a_where(string source) => Assert.Contains("string?", Offered(source));
+
+    [Theory]
+    [InlineData("(chan 1 |")]
+    [InlineData("(chan 1 |)")]
+    public void The_hint_of_chan_names_what_is_written(string source) => Assert.Equal("policy: :drop  :slide", At(source)!.Hint);
+
+    [Theory]
+    [InlineData("(f :|", ":a :b :c")]
+    [InlineData("(f :c|)", ":c")]
+    public void Each_set_of_a_union_is_offered(string source, string values)
+    {
+        var found = Offered(source, "(defn f [(x :type (or (one-of :a :b) (one-of :cc :c)))] x)");
+
+        Assert.All(values.Split(' '), value => Assert.Contains(value, found));
+    }
+
+    [Theory]
+    [InlineData("(def k :zed)\n(f :z|")]
+    [InlineData("(def k :zed)\n(f :z|)")]
+    public void A_union_with_another_type_leaves_other_keywords(string source) =>
+        Assert.Contains(":zed", Offered(source, "(defn f [(x :type (or (one-of :a) Keyword))] x)"));
+
+    [Theory]
+    [InlineData("(def k :fast)\n(defn f [&key (mode :fa|")]
+    [InlineData("(def k :fast)\n(defn f [&key (mode :fa|)] mode)")]
+    public void A_keyword_default_of_an_untyped_parameter_completes(string source) => Assert.Contains(":fast", Offered(source));
+
+    [Theory]
+    [InlineData("(defn f [(r :type Ref|")]
+    [InlineData("(defn f [(r :type Ref|)] r)")]
+    public void A_record_is_not_described_as_the_built_in_type_of_its_name(string source)
+    {
+        using var evaluator = new Evaluator();
+        foreach (var form in Parser.ParseAll("(defrecord Ref [id])")) evaluator.Eval(form);
+        var cursor = source.IndexOf('|');
+
+        var help = new Completer(evaluator).Help("Ref", source.Remove(cursor, 1), cursor);
+
+        Assert.NotEqual("A reference.", help?.Doc);
+    }
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Integer :min -10))] x)")]
+    [InlineData("(defn f [(x :type (Integer :min -10")]
+    public void A_negative_bound_is_not_coloured_as_a_type(string source) =>
+        Assert.DoesNotContain(Style.Type, Highlighter.Classify(source)[source.IndexOf('-')..]);
 }

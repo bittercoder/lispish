@@ -3,7 +3,10 @@ namespace Lispish;
 // Which parameter the argument at the cursor is for, and the set of values that its type lists.
 internal static class ValueHelp
 {
-    internal sealed record Argument(string Parameter, IReadOnlyList<TypeValue> Values);
+    /// <param name="Parameter">The name, as a signature writes it.</param>
+    /// <param name="Label">What the hint calls it.</param>
+    /// <param name="Closed">Whether nothing but the values can be given.</param>
+    internal sealed record Argument(string Parameter, string Label, IReadOnlyList<TypeValue> Values, bool Closed);
 
     // The options that forms and macros take from a set, which their signatures do not type.
     private static readonly Dictionary<(string Form, string Option), ValuesType> Options = new()
@@ -52,20 +55,33 @@ internal static class ValueHelp
             way.Parameters.Any(p => p.Kind == ParameterKind.Key && p.Name == name) || Options.ContainsKey((way.Name, name));
 
         Argument? Option(string name) =>
-            Options.TryGetValue((way.Name, name), out var set) ? new(name, set.Values)
+            Options.TryGetValue((way.Name, name), out var set) ? new(name, name, set.Values, Closed: true)
             : way.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key && p.Name == name) is { } key ? Of(key) : null;
 
-        Argument? Of(Parameter parameter) =>
-            parameter.Type is { } type && Values(evaluator, text, type) is { } values ? new(parameter.Name, values) : null;
+        Argument? Of(Parameter parameter)
+        {
+            if (parameter.Type is not { } type || Values(evaluator, text, type) is not { } values) return null;
+            // One written as [n [:drop | :slide]] is named for its first argument, and the values are of its second.
+            var name = parameter.Name.Split(' ')[0];
+            return new(name, parameter.Arguments == 2 ? "policy" : name, values, IsClosed(evaluator, text, type));
+        }
     }
 
     private static IReadOnlyList<TypeValue>? Values(Evaluator evaluator, string text, TypeExpr type) => type switch
     {
         ValuesType set => set.Values,
-        UnionType union => union.Choices.Select(c => Values(evaluator, text, c)).FirstOrDefault(v => v is not null),
+        UnionType union => union.Choices.Select(c => Values(evaluator, text, c)).OfType<IReadOnlyList<TypeValue>>().ToList()
+            is { Count: > 0 } sets ? [.. sets.SelectMany(s => s)] : null,
         NamedType { Arguments.Count: 0 } named when BuiltInType.Named(named.Name) is null =>
             Declared(text, named.Name) ?? evaluator.ChoicesNamed(named.Name),
         _ => null
+    };
+
+    private static bool IsClosed(Evaluator evaluator, string text, TypeExpr type) => type switch
+    {
+        ValuesType set => !set.Open,
+        UnionType union => union.Choices.All(c => c.Equals(TypeExpr.Nil) || IsClosed(evaluator, text, c)),
+        _ => Values(evaluator, text, type) is not null
     };
 
     /// <summary>The values of a type as the text writes it.</summary>

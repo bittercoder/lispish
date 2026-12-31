@@ -50,7 +50,7 @@
     "type-annotation": {
       "patterns": [
         {
-          "begin": "(?<![^\\s()\\[\\]{}'`,~@])(:type)\\s+\\(\\s*(where)(?![^\\s()\\[\\]{}])\\s*([^\\s()\\[\\]{}\\\"';`,]*)",
+          "begin": "(?<![^\\s\\[\\]{})'`,~@])(:type)\\s+\\(\\s*(where)(?![^\\s()\\[\\]{}])\\s*([^\\s()\\[\\]{}\\\"';`,]*)",
           "beginCaptures": {
             "1": { "name": "constant.other.keyword.lispish" },
             "2": { "name": "keyword.operator.type.lispish" },
@@ -60,13 +60,13 @@
           "patterns": [{ "include": "#code" }]
         },
         {
-          "begin": "(?<![^\\s()\\[\\]{}'`,~@])(:type)\\s+(?=\\()",
+          "begin": "(?<![^\\s\\[\\]{})'`,~@])(:type)\\s+(?=\\(\\s*(?:or|one-of|suggest|Integer|Number|String|List|Vector|Set|LazySeq|Array|Seq|Map)(?![A-Za-z0-9_?!-]))",
           "beginCaptures": { "1": { "name": "constant.other.keyword.lispish" } },
           "end": "(?<=\\))",
           "patterns": [{ "include": "#type-list" }]
         },
         {
-          "match": "(?<![^\\s()\\[\\]{}'`,~@])(:type)\\s+(?!nil(?![^\\s()\\[\\]{}\\\"';`,]))([^\\s()\\[\\]{}\\\"';`,:]+)",
+          "match": "(?<![^\\s\\[\\]{})'`,~@])(:type)\\s+(?!nil(?![^\\s()\\[\\]{}\\\"';`,]))([^\\s()\\[\\]{}\\\"';`,:]+)(?=\\s*(?:\\)|$))",
           "captures": { "1": { "name": "constant.other.keyword.lispish" }, "2": { "name": "support.type.lispish" } }
         }
       ]
