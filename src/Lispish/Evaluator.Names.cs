@@ -16,7 +16,9 @@ public sealed partial class Evaluator
             var name = args.Count != 1 ? null
                 : args[0] is Symbol symbol ? symbol.Package is null ? symbol.Name : $"{symbol.Package}:{symbol.Name}"
                 : args[0] is StringValue text ? text.Value
-                : NameOfTypeValue(args[0], env)?.Name;
+                : null;
+            if (name is null && args.Count == 1 && TypeNamedByValue(args[0], env) is var (typed, scope))
+                (name, env) = (typed.Name, scope);
             if (name is null) throw EvalException.Misused("doc-string expects (doc-string 'name)");
             return new StringValue(DocText(name, env)
                 ?? throw new EvalException($"doc-string: {name} is not defined", default));
@@ -29,11 +31,12 @@ public sealed partial class Evaluator
 
     private string? DocText(string name, Environment env)
     {
-        if (env.TryLookup(name, out var held) && NameOfTypeValue(held, env) is { } typed) name = typed.Name;
+        if (env.TryLookup(name, out var held) && TypeNamedByValue(held, env) is var (typed, scope))
+            (name, env) = (typed.Name, scope);
         if (name.IndexOf(':') is var colon and > 0)
         {
             var ways = DotNetSignatures(name[..colon], name[(colon + 1)..], env);
-            return ways.Count == 0 ? null
+            return ways.Count == 0 ? DescribeMember(name[..colon], name[(colon + 1)..], env)
                 : Lines([.. ways.Select(DotNetText), EffectLine(ways[0].Effect)]);
         }
 
@@ -67,7 +70,11 @@ public sealed partial class Evaluator
         var (asked, written, accepting, returning) = SplitNamesOptions(list.Rest);
         var filters = new[] { (Written: accepting, Accepting: true), (Written: returning, Accepting: false) }
             .Where(f => f.Written is not null)
-            .Select(f => (Type: ReadType(TypeWritten(f.Written!, env), env), f.Accepting))
+            .Select(f =>
+            {
+                var (type, scope) = TypeWritten(f.Written!, env);
+                return (Type: ReadType(type, scope), f.Accepting);
+            })
             .ToList();
         var carried = written is null ? null : KeyWritten(written, env);
 

@@ -24,7 +24,8 @@ internal sealed class ValuesOfForm() : BuiltInForm("values-of")
     {
         Require(list, context.WrittenIn);
         var written = list[1];
-        var values = context.ValuesOf(context.TypeWritten(written))
+        var (type, scope) = context.TypeWritten(written);
+        var values = context.ValuesOf(type, scope)
                      ?? throw new EvalException($"values-of: {written.ToSyntax()} has no set of values", written.Position)
                      {
                          Explain = _ => new Diagnostic("No set of values")

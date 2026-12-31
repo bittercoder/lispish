@@ -24,11 +24,11 @@ public sealed partial class Evaluator
     // The .NET type that :implementing names: an interface or a base class.
     internal Type ImplementedType(SExprBase written, Environment env)
     {
-        var named = TypeWritten(written, env);
+        var (named, scope) = TypeWritten(written, env);
         if (named is Symbol symbol)
         {
-            if (env.TryLookupType(symbol.Name, out var record)) return record.ClrType();
-            if (DotNet.TryFindType(ExpandTypeName(symbol, env), out var type)) return type;
+            if (scope.TryLookupType(symbol.Name, out var record)) return record.ClrType();
+            if (DotNet.TryFindType(ExpandTypeName(symbol, scope), out var type)) return type;
         }
 
         throw new EvalException($"types: {written.ToSyntax()} is not an interface or a class", written.Position)
@@ -44,6 +44,19 @@ public sealed partial class Evaluator
     internal static bool Implements(Type type, Type target) =>
         type != target && (target.IsGenericTypeDefinition ? TypeRules.Is(type, target) : target.IsAssignableFrom(type));
 
+    // The field that :with names.
+    internal string AskedField(SExprBase written, Environment env) =>
+        Eval(written, env) is KeywordValue field
+            ? field.Name
+            : throw new EvalException($"types: :with expects the name of a field, such as :total, got {written.ToSyntax()}", written.Position)
+            {
+                Explain = _ => new Diagnostic("Wrong type")
+                {
+                    Primary = new Label(default, "this is not a keyword"),
+                    Hint = "Write the field as a keyword, as in (types :with :total)."
+                }
+            };
+
     // Whether a type that can be named where types is written passes :implementing and :with.
     internal bool TypePasses(string name, string kind, Environment env, Type? implementing, string? field)
     {
@@ -52,6 +65,8 @@ public sealed partial class Evaluator
         // A record's class is made when it is first needed, and one with no members implements only what every record does.
         if (implementing is not null
             && !(record is { Members: not null } && Implements(record.ClrType(), implementing)
+                 || kind == "union" && FindUnion(name, env) is { } shared
+                     && shared.Cases.Any(c => c.Members is not null && Implements(c.ClrType(), implementing))
                  || clr is not null && Implements(clr, implementing)))
             return false;
         if (field is null) return true;

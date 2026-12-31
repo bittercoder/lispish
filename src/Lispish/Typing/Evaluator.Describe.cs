@@ -24,7 +24,9 @@ public sealed partial class Evaluator
             return Lines($"type {alias.Name}", alias.Type.WorkedOut, alias.Doc, MetaLine(name, env), PlaceLine(alias.DefinedAt));
         if (bound && value is MetaKey key) return DescribeKey(key);
         if (!bound && BuiltInMetaKeys.TryGetValue(name, out var builtIn)) return DescribeKey(builtIn);
-        if (env.TryLookupType(name, out var record))
+        // A record's name may have been given to something else since.
+        if (env.TryLookupType(name, out var record)
+            && (!bound || value is BuiltinFunction { Makes: { } made } && made == record))
             return Lines(CallSignature.Of(record.Name, record.Fields).ToString(),
                 $"A record with {(record.Fields.Length == 0 ? "no fields" : "the fields " + Suggest.Join(FieldsOf(record)))}.",
                 record.Doc, MetaLine(name, env), PlaceLine(record.DefinedAt));
@@ -122,28 +124,48 @@ public sealed partial class Evaluator
     private static string DotNetText(CallSignature way) =>
         $"({string.Join(' ', way.Parameters.Select(p => $"({p.Name} {p.Type})").Prepend(way.Name))}) -> {way.Result}";
 
-    // The name of the type that a value which types gave stands for, or null for any other value.
-    private Symbol? NameOfTypeValue(SExprBase value, Environment env)
+    // The name of the type that a value which types gave stands for, and the scope that the name means it in: the one
+    // asked from, or else that of a module which has a type of that name and namespace. Null for any other value.
+    private (Symbol Name, Environment Scope)? TypeNamedByValue(SExprBase value, Environment env)
     {
         if (value is not RecordValue { Type: var type } record || type != LanguageType("dotnet-type")) return null;
         var name = record.Values[0].ToSyntax();
-        var known = record.Values[1] is NilValue || env.TryLookupAlias(name, out _) || env.TryLookupType(name, out _)
-            || BuiltInType.All.ContainsKey(name);
-        return new Symbol(known ? name : $"{record.Values[1].ToSyntax()}.{name}") { Position = record.Position };
+        var space = record.Values[1] is NilValue ? null : record.Values[1].ToSyntax();
+        System.Collections.Generic.List<Environment> modules;
+        lock (_gate) modules = [env, .. _required.Values.Select(r => r.Module?.Scope).OfType<Environment>()];
+        foreach (var scope in modules)
+            if (Means(name, space, scope))
+                return (new Symbol(name) { Position = record.Position }, scope);
+        return (new Symbol(space is null ? name : $"{space}.{name}") { Position = record.Position }, env);
     }
 
-    // The type that code stands for where it gives a type as a value, such as (first (types :enum)); else the code.
-    internal SExprBase TypeWritten(SExprBase written, Environment env)
+    private bool Means(string name, string? space, Environment scope) =>
+        space is null ? scope.TryLookupType(name, out _) || IsUnionName(name, scope) || scope.TryLookup(name, out _)
+        : space == "lispish" ? BuiltInType.All.ContainsKey(name)
+        : scope.TryLookupAlias(name, out var full) && DotNet.TryFindType(full, out var type) && type.Namespace == space;
+
+    // The type that code stands for where it gives a type as a value, such as (first (types :enum)), and the scope it is
+    // named in; else the code as it is.
+    internal (SExprBase Written, Environment Scope) TypeWritten(SExprBase written, Environment env)
     {
-        switch (written)
+        var value = written switch
         {
-            case Symbol symbol when env.TryLookup(symbol.Name, out var held):
-                return NameOfTypeValue(held, env) ?? written;
-            case List { IsEmpty: false, First: Symbol head } when !TypeHelp.Operators.ContainsKey(head.Name)
-                && env.TryLookup(head.Name, out var called) && called is ClosureValue or BuiltinFunction or GenericFunction:
-                return NameOfTypeValue(Eval(written, env), env) is { } named ? named with { Position = written.Position } : written;
-            default:
-                return written;
-        }
+            Symbol symbol when env.TryLookup(symbol.Name, out var held) => held,
+            List { IsEmpty: false, First: Symbol head } when !TypeHelp.Operators.ContainsKey(head.Name)
+                && env.TryLookup(head.Name, out var called) && called is ClosureValue or BuiltinFunction or GenericFunction
+                => Eval(written, env),
+            _ => null
+        };
+        return value is not null && TypeNamedByValue(value, env) is var (name, scope)
+            ? (name with { Position = written.Position }, scope)
+            : (written, env);
     }
+
+    // What doc says of a field or property of a .NET type, which has no signature; null if there is none.
+    private string? DescribeMember(string typeName, string member, Environment env) =>
+        DotNet.TryFindType(ExpandAliases(typeName, env), out var type)
+        && type.GetMember(member).FirstOrDefault(m => m is System.Reflection.FieldInfo or System.Reflection.PropertyInfo) is { } found
+            ? Lines($"{(found is System.Reflection.FieldInfo ? "field" : "property")} {typeName}:{member} " + DotNet.NameOf(
+                found is System.Reflection.FieldInfo field ? field.FieldType : ((System.Reflection.PropertyInfo)found).PropertyType))
+            : null;
 }

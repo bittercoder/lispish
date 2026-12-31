@@ -55,6 +55,9 @@ public sealed partial class Evaluator
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 
+    // The scope of a loaded module, the program's own before a package's.
+    internal Environment? ModuleScope(string name) => ModuleNamed(name)?.Scope;
+
     // The types among what a module exports, or null if no module of the name has been loaded.
     internal IEnumerable<(string Name, string? Space, string Kind)>? TypesExported(string name)
     {

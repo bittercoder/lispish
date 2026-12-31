@@ -141,4 +141,40 @@ public class TypeQueryTests
 
         Assert.Contains(expected, new Completer(evaluator).Complete(text, text.Length).Items);
     }
+
+    [Fact]
+    public void A_modules_types_are_filtered_and_described()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("shop.lsp", "(module shop (export Order))\n(defrecord Order [total])");
+        var file = folder.Write("main.lsp", """
+            (require "shop.lsp")
+            (defn check [ok] (if ok nil (throw (new System.Exception "no"))))
+            (check (= (count (types shop :with :total)) 1))
+            (check (.Contains (doc-string (first (types shop))) "A record"))
+            """);
+
+        var run = folder.Run(file);
+
+        Assert.True(run.Code == 0, run.Errors);
+    }
+
+    [Theory]
+    [InlineData("(defn having [f] (types :with f))\n(count (having :total))", "1")]
+    [InlineData("(defrecord point [x])\n(defn point \"Makes a pair.\" [a] a)\n(.Contains (doc-string 'point) \"Makes a pair.\")", "true")]
+    [InlineData("(import System.Math)\n(doc-string 'Math:PI)", "\"field Math:PI System.Double\"")]
+    public void What_is_asked_about_is_followed(string program, string expected)
+    {
+        var order = program.Contains("having") ? "(defrecord Order [total])\n" : "";
+
+        Assert.Equal(expected, Run(order + program));
+    }
+
+    [Fact]
+    public void A_union_is_listed_as_implementing_what_its_members_do() =>
+        Assert.Equal("1", Run("""
+            (defunion Shape (circle r) (square s)
+              (:members (:implements System.IDisposable (Dispose [this] nil))))
+            (count (types :union :implementing System.IDisposable))
+            """));
 }

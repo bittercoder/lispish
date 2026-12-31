@@ -8,12 +8,15 @@ public sealed partial class Evaluator
     private void DefineSignatures() => DefineBuiltin("%signature", args =>
     {
         var scope = _replScope ?? _global;
-        if (NameOfTypeValue(args[0], scope) is { } typed) args = [typed];
+        if (TypeNamedByValue(args[0], scope) is var (typed, home)) (args, scope) = ([typed], home);
         if (args[0] is Symbol { Package: { } package } method)
         {
             var overloads = DotNetSignatures(package, method.Name, scope);
             if (overloads.Count > 0) return new List([.. overloads.Select(Data)]);
-            throw NothingCalled($"{package}:{method.Name}", $"{package} has no method {method.Name}",
+            throw NothingCalled($"{package}:{method.Name}",
+                DescribeMember(package, method.Name, scope) is null
+                    ? $"{package} has no method {method.Name}"
+                    : $"{method.Name} is not a method, so it has no signature",
                 "Check how it is spelled; (reflect " + package + ") lists its members.");
         }
 
