@@ -37,7 +37,7 @@ internal sealed class CondForm() : WaitingForm("cond")
     }
 
     private static bool Holds(SExprBase value, SExprBase test, List form) =>
-        value is KeywordValue { Name: "else" } && test is KeywordValue || Evaluator.Condition(value, test, form);
+        test is KeywordValue { Name: "else" } || Evaluator.Condition(value, test, form);
 
     private static Wait Test(List clauses, Environment env, ref Progress progress)
     {

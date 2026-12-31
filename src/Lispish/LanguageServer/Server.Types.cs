@@ -86,6 +86,7 @@ internal sealed partial class Server
             var span = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
             if (opaque.Holds(span) || skipped.Holds(span)
                 || lists.At(start) is not { IsEmpty: false, First: Symbol head } form
+                || !ReadsAValue.Contains(head.Name)
                 || file.Definitions.Any(d => d.Name == head.Name))
                 continue;
 
@@ -256,6 +257,10 @@ internal sealed partial class Server
                 ?.Value ?? value;
         }
     }
+
+    // The forms that bind or test a value.
+    private static readonly HashSet<string> ReadsAValue =
+        new(StringComparer.Ordinal) { "def", "let", "if", "when", "unless", "while", "not", "and", "or", "cond", "for", "doseq" };
 
     // The expressions that a form tests.
     private static IEnumerable<SExprBase> ConditionsOf(string head, List form)

@@ -210,7 +210,7 @@
                 (let [kind (%flowm-kind name clause)]
                   (cond (equals kind :node) (list (first clause))
                         (equals kind :pipeline)
-                        (filter (fn [id] (some? id))
+                        (filter some?
                                 (map (fn [s] (get s :explicit)) (second (%flowm-read-pipeline name clause))))
                         :else '())))
               clauses)))
@@ -290,7 +290,7 @@
 (defn %flow-find [form wanted?]
   (cond (wanted? form) form
         (or (list? form) (vector? form))
-        (first (filter (fn [x] (some? x)) (map (fn [part] (%flow-find part wanted?)) form)))
+        (first (filter some? (map (fn [part] (%flow-find part wanted?)) form)))
         :else nil))
 
 ; The code a problem is in, given the (id form) pairs of the nodes and the clauses of the flow, with the misspelt name

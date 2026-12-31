@@ -153,7 +153,7 @@
 
 ; The words of an edge that its ends and buffer give: the port, then the buffer.
 (defn %fr-edge-base [e]
-  (let [parts (filter (fn [s] (some? s)) (list (if (some? (get e :port)) (%flow-kw-name (get e :port)) nil) (%fr-buffer-text e)))]
+  (let [parts (filter some? (list (if (some? (get e :port)) (%flow-kw-name (get e :port)) nil) (%fr-buffer-text e)))]
     (if (empty? parts) nil (join ", " parts))))
 
 ; The label of an edge: those words, then the occupancy after a semicolon.

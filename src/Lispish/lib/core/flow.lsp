@@ -304,7 +304,7 @@
 
 (def %flow-reserved-ids '(defaults on-error flow))
 
-(defn %flow-where [loc] (if (some? loc) loc "an unknown place"))
+(defn %flow-where [loc] (?? loc "an unknown place"))
 
 (defn flow/append-node
   "The graph with the node added last, under the id. A duplicate or reserved id fails at once, as these make the graph ill-defined."

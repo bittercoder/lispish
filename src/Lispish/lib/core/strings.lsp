@@ -9,7 +9,7 @@
 
 (defmethod to-str [(x nil)] "")
 
-(defmethod to-str [(x boolean)] (if (not (or (equals x nil) (equals x false))) "true" "false"))
+(defmethod to-str [(x boolean)] (if x "true" "false"))
 
 (defmethod to-str [(x list)] (pr-str x))
 

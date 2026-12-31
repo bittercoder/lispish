@@ -307,7 +307,7 @@
 
 ; The inner policies, aimed at the prefixed ids of the nodes they matched.
 (defn %ft-inner-policies [inner pre]
-  (filter (fn [p] (some? p))
+  (filter some?
           (map (fn [policy]
                  (let [ids (filter (fn [id] (%ft-policy-matches? policy (get (get inner :nodes) id) id)) (get inner :order))]
                    (if (empty? ids) nil (assoc policy :match (apply set (map pre ids))))))

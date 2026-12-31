@@ -80,8 +80,7 @@ public sealed partial class Evaluator
 
     // Whether the code calls one of the core functions that are named here, and not another of the same name.
     internal bool CallsForNothing(SExprBase code, Environment env) =>
-        GivesNothing(code) && ((List)code).First is Symbol head && env.TryLookup(head.Name, out var called)
-        && _core.TryLookup(head.Name, out var own) && ReferenceEquals(called, own);
+        GivesNothing(code) && ((List)code).First is Symbol head && !HidesBuiltIn(head.Name, env);
 
     internal static EvalException NoResult(SExprBase code)
     {

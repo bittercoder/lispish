@@ -56,7 +56,7 @@
   (if (= n 0)
       (not (empty? rows))
       (let [rows (%match-rows rows)
-            ctors (filter (fn [c] (some? c)) (map (fn [r] (%match-ctor (first r))) rows))]
+            ctors (filter some? (map (fn [r] (%match-ctor (first r))) rows))]
         (if (empty? ctors)
             (%match-exhaustive? (map rest (filter (fn [r] (symbol? (first r))) rows)) (- n 1))
             (every? (fn [c] (%match-case-exhaustive? c rows n)) (%match-family (first (first ctors))))))))
@@ -82,7 +82,7 @@
 ; The families that are not a union's, which only a match that tells the cases apart has to cover: true and false, and
 ; an empty and a non-empty sequence. One clause of them is only taking a value apart, and throws if it does not fit.
 (defn %match-check-families [alternatives rows catch-all?]
-  (let [ctors (filter (fn [c] (some? c)) (map %match-ctor alternatives))]
+  (let [ctors (filter some? (map %match-ctor alternatives))]
     (doseq [family (list "bool" "list")]
       (when (and (not catch-all?)
                  (>= (count (filter (fn [c] (equals (first c) family)) ctors)) 2))
