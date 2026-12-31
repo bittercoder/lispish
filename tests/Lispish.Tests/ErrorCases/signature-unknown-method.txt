@@ -1,0 +1,7 @@
+error: Unknown name
+  ┌─ signature-unknown-method.lsp:2:1
+  │
+2 │ (signature Math:Abz)
+  │ ^^^^^^^^^^^^^^^^^^^^ Math has no method Abz
+
+Check how it is spelled; (reflect Math) lists its members.

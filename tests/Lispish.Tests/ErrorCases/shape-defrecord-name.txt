@@ -6,6 +6,6 @@ error: Wrong part
 
 defrecord is written:
 
-    (defrecord name :struct? [field...] (:members member...)?)
+    (defrecord name "doc"? :struct? [field...] (:members member...)?)
 
 For example: (defrecord book [title (pages :type Integer)])

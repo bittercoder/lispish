@@ -1,0 +1,7 @@
+error: Missing value
+  ┌─ names-accepting-no-value.lsp:1:18
+  │
+1 │ (names :function :accepting)
+  │                  ^^^^^^^^^^ nothing is written after this
+
+Write what to look for after :accepting.

@@ -12,7 +12,14 @@ public sealed partial class Evaluator
         var at = Array.FindIndex(items, i => i is KeywordValue keyword && keyword.Name == name);
         if (at < 0) return (options, null);
         if (at + 1 == items.Length)
-            throw new EvalException($"{form}: :{name} needs a value", items[at].Position);
+            throw new EvalException($"{form}: :{name} needs a value", items[at].Position)
+            {
+                Explain = _ => new Diagnostic("Missing value")
+                {
+                    Primary = new Label(default, "nothing is written after this"),
+                    Hint = $"Write what to look for after :{name}."
+                }
+            };
         return (new List([.. items[..at], .. items[(at + 2)..]]) { Position = options.Position }, items[at + 1]);
     }
 
@@ -31,7 +38,7 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic("Unknown type")
             {
                 Primary = new Label(default, "no interface or class has this name"),
-                Hint = "Name a .NET interface or class in full, as in (types System :implementing System.IDisposable)."
+                Hint = "Write the name of a .NET interface or class in full, with its namespace."
             }
         };
     }
