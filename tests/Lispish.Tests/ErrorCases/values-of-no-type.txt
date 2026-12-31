@@ -8,4 +8,4 @@ values-of is written:
 
     (values-of type)
 
-For example: (values-of System.DayOfWeek)
+For example: (values-of (one-of :light :dark))

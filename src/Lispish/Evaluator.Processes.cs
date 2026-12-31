@@ -180,9 +180,8 @@ public sealed partial class Evaluator
                     : throw EvalException.About($"sharing-check: expected {Choices.SharingModes.Spelled()}, got {args[0].ToSyntax()}",
                         new CallFault(Spot.Arg(0), "Unknown sharing mode", "sharing-check has no such mode")
                         {
-                            Hint = (args[0] is KeywordValue near
-                                    ? Suggest.DidYouMeanKeyword(near.Name, [.. Choices.SharingModes.Written().Select(m => m[1..])])
-                                    : null) ?? $"Use {Choices.SharingModes.Spelled()}."
+                            Hint = Suggest.DidYouMean(Suggest.Similar(args[0].ToSyntax(), Choices.SharingModes.Written()).ToList())
+                                ?? $"Use {Choices.SharingModes.Spelled()}."
                         });
             return new KeywordValue(SharingCheck.ToString().ToLowerInvariant());
         },

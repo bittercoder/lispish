@@ -16,19 +16,14 @@ internal static partial class DotNet
     /// <summary>Makes an enum of the values, each a keyword, and gives the key it is found by.</summary>
     public static string DefineEnum(string? space, string name, TypeValue[] values, bool collectible)
     {
-        // A module of its own, so that a name can be defined again.
-        var module = AssemblyBuilder
-            .DefineDynamicAssembly(new AssemblyName(DefinedAssemblyName), collectible ? AssemblyBuilderAccess.RunAndCollect : AssemblyBuilderAccess.Run)
-            .DefineDynamicModule(DefinedAssemblyName);
+        var module = DefinedModule(collectible);
         var builder = module.DefineEnum(space is null ? name : $"{space}.{name}", TypeAttributes.Public, typeof(int));
         for (var i = 0; i < values.Length; i++)
             builder.DefineLiteral(MemberNameOf(((KeywordValue)values[i].Value).Name), i);
 
         var type = builder.CreateType();
         Written.AddOrUpdate(type, values);
-        var key = $"{name}#{Interlocked.Increment(ref _definitions)}";
-        Types[key] = type;
-        return key;
+        return Register(name, type);
     }
 
     /// <summary>The values of an enum as they are written, each with what was said of it.</summary>
@@ -55,7 +50,7 @@ internal static partial class DotNet
 
         // As .NET writes it, which is null-like digits where a bit has no name.
         var names = value.ToString().Split(", ");
-        return Enum.TryParse(type, names[0], out _) && !char.IsAsciiDigit(names[0][0]) && names[0][0] != '-'
+        return !char.IsAsciiDigit(names[0][0]) && names[0][0] != '-'
             ? $"#{{{string.Join(' ', names.Select(n => ":" + KeywordOf(n)))}}}"
             : null;
     }

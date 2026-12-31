@@ -274,9 +274,10 @@ public sealed partial class Evaluator
     {
         if (closure.Defaults[index] is not { } expression) return NilValue.Instance;
         var value = Eval(expression, scope);
-        if (closure.Types?.Each[index] is { } declared && !Fits(value, declared.Type, closure.Types.Scope, expression.Position))
-            throw WrongDefault(closure.Name ?? "the function", declared, value, expression.Position);
-        return closure.Types?.Each[index] is { } typed ? Converted(value, typed.Type) : value;
+        if (closure.Types?.Each[index] is not { } declared) return value;
+        return TryAdmit(value, declared.Type, closure.Types.Scope, expression.Position, out var bound)
+            ? bound
+            : throw WrongDefault(closure.Name ?? "the function", declared, value, expression.Position);
     }
 
     private static EvalException UnknownKeyword(
@@ -400,8 +401,8 @@ public sealed partial class Evaluator
             var parameter = closure.Parameters[i];
             if (!given.TryGetValue(parameter, out var value)) value = DefaultOf(closure, i, scope);
             else if (closure.Types is { } types && types.Each[i] is { } declared)
-                value = Fits(value, declared.Type, types.Scope, at)
-                    ? Converted(value, declared.Type)
+                value = TryAdmit(value, declared.Type, types.Scope, at, out var bound)
+                    ? bound
                     : throw WrongType(name, declared, value, WrittenValue(call, parameter), at);
             scope.Bind(parameter, value);
         }

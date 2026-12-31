@@ -160,12 +160,24 @@ public sealed partial class Evaluator
             ? new DotNetObject(converted.Value!)
             : value;
 
-    private static Type? EnumOf(TypeExpr type) => type switch
+    // None of the built-in names is an enum, and looking for a .NET type by one of them is slow.
+    private static Type? EnumOf(TypeExpr type) =>
+        WithoutNil(type) is NamedType { Name: var name } && !BuiltInType.All.ContainsKey(name)
+        && DotNet.TryFindType(name, out var found) && found.IsEnum
+            ? found
+            : null;
+
+    // T for (or T nil), and any other type as it is.
+    private static TypeExpr WithoutNil(TypeExpr type) =>
+        type is UnionType { Choices: [var one, var other] } && other.Equals(TypeExpr.Nil) ? one : type;
+
+    // Whether a value fits, and what is bound for it.
+    private bool TryAdmit(SExprBase value, TypeExpr type, Environment scope, SourcePosition at, out SExprBase bound)
     {
-        NamedType { Name: var name } => DotNet.TryFindType(name, out var found) && found.IsEnum ? found : null,
-        UnionType { Choices: [var one, var other] } when other.Equals(TypeExpr.Nil) => EnumOf(one),
-        _ => null
-    };
+        var fits = Fits(value, type, scope, at);
+        bound = fits ? Converted(value, type) : value;
+        return fits;
+    }
 
     // The arguments that are given by their place, as they are to be bound, which is a copy where any is converted. Named
     // ones are checked as they are matched to their names.
@@ -177,10 +189,9 @@ public sealed partial class Evaluator
         {
             var index = i < positional ? i : closure.IsVariadic ? positional : -1;
             if (index < 0 || types.Each[index] is not { } declared) continue;
-            if (!Fits(args[i], declared.Type, types.Scope, at))
+            if (!TryAdmit(args[i], declared.Type, types.Scope, at, out var converted))
                 throw WrongType(CalledName(closure, call), declared, args[i], WrittenAt(call, args.Length, i), at);
 
-            var converted = Converted(args[i], declared.Type);
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;
@@ -268,7 +279,7 @@ public sealed partial class Evaluator
     internal SExprBase CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
     {
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
-        if (Fits(value, declared.Type, env, written.Position)) return Converted(value, declared.Type);
+        if (TryAdmit(value, declared.Type, env, written.Position, out var bound)) return bound;
         var (shown, kind, expected) = Said(declared, value);
         throw new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
             written.Position.IsKnown ? written.Position : name.Position)

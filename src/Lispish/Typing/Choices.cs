@@ -19,10 +19,7 @@ internal static class Choices
     public static string[] Written(this ValuesType set) => [.. set.Values.Select(v => v.Value.ToSyntax())];
 
     /// <summary>The values as a sentence names them: <c>:a, :b or :c</c>.</summary>
-    public static string Spelled(this ValuesType set) => OneOf(set.Written());
-
-    public static string OneOf(IReadOnlyList<string> values) =>
-        values.Count == 1 ? values[0] : $"{string.Join(", ", values.Take(values.Count - 1))} or {values[^1]}";
+    public static string Spelled(this ValuesType set) => Suggest.Join(set.Written(), "or");
 
     private static ValuesType Keywords(params string[] names) =>
         new(open: false, [.. names.Select(n => new TypeValue(new KeywordValue(n)))]);

@@ -6,14 +6,9 @@ public sealed partial class Evaluator
     // An enum from .NET can have hundreds of members, which would bury what is said.
     private const int MaxListed = 20;
 
-    private static string Sentence(IReadOnlyList<string> values) => values.Count > MaxListed
-        ? $"{string.Join(", ", values.Take(MaxListed))} or {values.Count - MaxListed} more"
-        : Choices.OneOf(values);
-
     private static IReadOnlyList<TypeValue>? ChoicesOf(TypeExpr type) => type switch
     {
-        ValuesType { Open: false } values => values.Values,
-        UnionType { Choices: [var one, var other] } when other.Equals(TypeExpr.Nil) => ChoicesOf(one),
+        _ when WithoutNil(type) is ValuesType { Open: false } values => values.Values,
         _ => EnumOf(type) is { } found ? DotNet.EnumValues(found) : null
     };
 
@@ -27,7 +22,7 @@ public sealed partial class Evaluator
     {
         var values = choices.Select(c => c.Value.ToSyntax()).ToList();
         var shown = Blame.ShownWithin(given, 60);
-        return new EvalException($"{function}: {parameter} must be one of {Sentence(values)}, but was given {shown}", at)
+        return new EvalException($"{function}: {parameter} must be one of {Suggest.Join(values, "or")}, but was given {shown}", at)
         {
             Explain = _ =>
             {
@@ -66,7 +61,7 @@ public sealed partial class Evaluator
         var unknown = written is SetValue set
             ? set.Items.FirstOrDefault(i => !values.Contains(i.ToSyntax())) ?? written
             : written;
-        var message = $"{form}: {DotNet.NameOf(type)} is one of {Sentence(values)}, not {unknown.ToSyntax()}";
+        var message = $"{form}: {DotNet.NameOf(type)} is one of {Suggest.Join(values, "or")}, not {unknown.ToSyntax()}";
         throw new EvalException(message, default)
         {
             Explain = _ => new Diagnostic($"Unknown {DotNet.NameOf(type)}")
