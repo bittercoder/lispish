@@ -11,6 +11,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
 
     // Why the type is what it is, where it was worked out and not declared.
     public string? Why { get; init; }
+
+    // The type as a signature writes it. An error says "a list" of a (List A), which cannot be written.
+    public string InSignature => Type is not MatchType && Unify.HasVariables(Type) ? Type.ToString() : Written;
 }
 
 // The declared types of a function's parameters, in step with them, and the scope their tests are run in.
@@ -97,7 +100,16 @@ public sealed partial class Evaluator
         {
             Define(new List([]), "defunion", () =>
             {
-                foreach (var test in args) ((BuiltinFunction)test).Tests!.ClrType();
+                try
+                {
+                    foreach (var test in args) ((BuiltinFunction)test).Tests!.ClrType();
+                }
+                catch
+                {
+                    // The cases are already defined, so none of them may be made without the members.
+                    foreach (var test in args) ((BuiltinFunction)test).Tests!.MembersFailed = true;
+                    throw;
+                }
             });
             return NilValue.Instance;
         });
@@ -213,7 +225,11 @@ public sealed partial class Evaluator
         }
 
         var expanded = ExpandTypeName(written, env);
-        if (expanded != name) return new NamedType(expanded);
+        // A defenum's .NET type has a number in its name, which is not shown.
+        if (expanded != name)
+            return DotNet.TryFindType(expanded, out var made) && made is { IsEnum: true, Assembly.IsDynamic: true }
+                ? new NamedType(expanded).Named(name)
+                : new NamedType(expanded);
         var canonical = TypeSyntax.Canonical(name);
         if (BuiltInType.All.ContainsKey(canonical)) return new NamedType(canonical);
         if (DotNet.TryFindType(name, out _) || TypeNames.TrySplitGeneric(name, out var open, out _) && DotNet.TryFindType(open, out _))

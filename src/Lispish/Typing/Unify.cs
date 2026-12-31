@@ -108,6 +108,9 @@ internal static class Unify
         // What a sequence function gives is no single value.
         if (given.Name == "Seq") return IsPlain(wanted.Name) && !SequenceNames.Contains(wanted.Name) && wanted.Name != "nil";
         if (!IsPlain(given.Name) || !IsPlain(wanted.Name)) return false;
+        // What one kind of collection holds does not make it another kind.
+        if (given.Arguments.Count > 0 || wanted.Arguments.Count > 0)
+            (given, wanted) = (new NamedType(given.Name), new NamedType(wanted.Name));
         if (NumberNames.Contains(given.Name) && wanted.Name is "String" or "Boolean" or "Keyword" or "List" or "Vector" or "Set" or "Map")
             return true;
         return Evaluator.NeverFits(given, wanted);

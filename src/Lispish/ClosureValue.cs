@@ -75,7 +75,7 @@ public sealed record ClosureValue(
             var declared = Types?.Each[i];
             var name = declared is null ? Parameters[i] : Parameters[i].TrimEnd();
             yield return declared is not null
-                ? TypeSyntax.Annotate(name, fallback?.ToSyntax(), declared.Written)
+                ? TypeSyntax.Annotate(name, fallback?.ToSyntax(), declared.InSignature)
                 : fallback is null ? name : $"({name} {fallback.ToSyntax()})";
         }
     }

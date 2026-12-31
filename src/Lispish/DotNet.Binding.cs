@@ -384,6 +384,9 @@ internal static partial class DotNet
         }
 
         if (methods.Length > 0) Choose([], rest, dotted, methods); // which says why none of them will do
+        // GetType works on collections too, which otherwise expose no .NET members.
+        if (receiver is null && name == "GetType" && rest.Length == 0 && args[0] is not NilValue)
+            return ToLispish(args[0].GetType());
         if (receiver is null) throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default);
         if (value is not null) throw new EvalException($"{NameOf(type!)}.{name} is not a method", default);
         throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");
