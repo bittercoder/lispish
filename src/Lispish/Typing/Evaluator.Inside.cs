@@ -29,6 +29,9 @@ public sealed partial class Evaluator
             };
         }
 
+        if (wrong.Trouble is Trouble.MissingColumn or Trouble.ExtraColumn or Trouble.ColumnType or Trouble.MissingCell)
+            return Column(name, subject, declared, wrong, at);
+
         var (title, message, label, hint) = wrong.Trouble switch
         {
             Trouble.MissingKey => ("Missing key", $"{name}: {where} {Lacks(wrong)}", $"this has no {wrong.Key!.ToSyntax()} key",
@@ -61,6 +64,45 @@ public sealed partial class Evaluator
                     Hint = hint,
                     Fixes = fixes
                 };
+            }
+        };
+    }
+
+    // A frame whose columns are not those that its type says.
+    private static EvalException Column(string name, string subject, DeclaredParameter declared, Mismatch wrong,
+        SourcePosition at)
+    {
+        var column = wrong.Key!.ToSyntax();
+        // The last step of what is wrong with a cell is its row, and those before it say which frame it is.
+        var cell = wrong.Trouble is Trouble.ColumnType or Trouble.MissingCell;
+        if (wrong.Path.Count > (cell ? 1 : 0))
+            subject = Where(wrong with { Path = [.. wrong.Path.SkipLast(cell ? 1 : 0)] }, subject);
+        var names = wrong.Value is FrameValue frame ? frame.Columns.Select(c => c.Name).ToList() : [];
+        var (title, message, label, hint) = wrong.Trouble switch
+        {
+            Trouble.MissingColumn => ("Missing column",
+                $"{name}: {subject} has no column {column}; its columns are {string.Join(' ', names.Select(n => ":" + n))}",
+                $"this has no {column} column",
+                Suggest.DidYouMeanKeyword(((KeywordValue)wrong.Key).Name, names) ?? $"Add the column, with f/with for one."),
+            Trouble.ExtraColumn => ("Unknown column", $"{name}: {subject} has a column {column}, which its type does not",
+                $"this has a {column} column",
+                "Pick its columns with f/select, or write (open {...}) for a frame that may have more."),
+            Trouble.ColumnType => ("Wrong column type",
+                $"{name}: column {column} of {subject} must be {wrong.Type}, but is {((KeywordValue)wrong.Value).Name}",
+                $"column {column} is of {((KeywordValue)wrong.Value).Name}",
+                "Make the column that type with f/with, or change the declared type."),
+            _ => ("Missing values",
+                $"{name}: column {column} of {subject} must have no missing values, but row {wrong.Path[^1].Index + 1} has none",
+                $"column {column} has a missing value",
+                $"Fill them with f/fill-missing or leave the rows out with f/drop-missing, or declare it as (or {wrong.Type} nil).")
+        };
+        return new EvalException(message, at)
+        {
+            Explain = _ => new Diagnostic(title)
+            {
+                Primary = new Label(default, label),
+                Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                Hint = hint
             }
         };
     }

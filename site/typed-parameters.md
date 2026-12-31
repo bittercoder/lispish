@@ -111,7 +111,7 @@ special forms and macros. The types of the data frame and DuckDB libraries show 
 | `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Array`, `Seq` | A collection. `(List Int32)` checks [the items](shapes.md) too |
 | `{:street String}`, `(Tuple A B)`, `(fn [A] B)` | A [shape](shapes.md), a fixed list, or a function |
 | `Pid`, `Ref`, `Atom`, `TRef`, `Agent`, `Chan` | A process's id, a reference, an atom, a tref, an agent or a channel |
-| `Frame`, `GroupedFrame`, `LazyFrame` | A [data frame](data-frames.md), its groups, or a lazy plan |
+| `Frame`, `GroupedFrame`, `Plan` | A [data frame](data-frames.md), its groups, or a lazy plan. See [column types](frames-types.md) |
 | `Any`, `Object` | Anything, or anything but `nil` |
 | `(one-of :a :b)`, `(suggest :a :b)` | [One of the values](value-sets.md), or any value with those offered |
 | An enum, a record, a union, or a .NET type | A value of it |

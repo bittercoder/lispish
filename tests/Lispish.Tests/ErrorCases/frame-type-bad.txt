@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ frame-type-bad.lsp:1:24
+  │
+1 │ (defn total [(df :type (Frame Int32 Int64))] df)
+  │                        ^^^^^^^^^^^^^^^^^^^ this is not a type
+
+Write the columns and their types, as in (Frame {:units Int64}), or the name of a record.

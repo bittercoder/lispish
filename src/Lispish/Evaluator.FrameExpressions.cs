@@ -276,6 +276,8 @@ public sealed partial class Evaluator
         return Make(member ? MemberMaker : CallMaker, [function, AsQuoted(list), .. values]);
     }
 
+    internal static bool IsSummary(string name) => Summaries.ContainsKey(name);
+
     private static readonly Dictionary<string, FrameSummaryKind> Summaries = new(StringComparer.Ordinal)
     {
         ["count"] = FrameSummaryKind.Count, ["sum"] = FrameSummaryKind.Sum, ["mean"] = FrameSummaryKind.Mean,

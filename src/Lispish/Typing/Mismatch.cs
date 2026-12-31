@@ -8,7 +8,7 @@ internal readonly record struct PathStep(int Index, SExprBase? Key = null, bool 
         : Key is KeywordValue ? $"key {Key.ToSyntax()}" : $"the value at {Key.ToSyntax()}";
 }
 
-internal enum Trouble { Wrong, MissingKey, UnknownKey, Count }
+internal enum Trouble { Wrong, MissingKey, UnknownKey, Count, MissingColumn, ExtraColumn, ColumnType, MissingCell }
 
 // What in a value does not fit its type, and where. A value is either one that was evaluated, or code as it is written,
 // of which only the literals are judged and only there are the keys that a shape does not have refused.
@@ -135,6 +135,9 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
         var held = Held(type);
         switch (value, held)
         {
+            case (FrameValue frame, NamedType { Name: "Frame", Arguments: [var applied] }) when FrameSchema.Columns(applied) is { } columns:
+                if (FrameSchema.Find(frame, columns, held, passes) is { } column) yield return column;
+                break;
             case (MapValue map, ShapeType shape):
                 // A key that is worked out may be any of them.
                 var computed = written && map.Items.Keys.Any(k => k is Symbol or List);
