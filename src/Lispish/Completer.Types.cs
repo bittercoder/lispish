@@ -143,7 +143,7 @@ public sealed partial class Completer
         var before = list.Children.Skip(1).Count(c => c.Start < start && c.End <= start);
         if (place.Head != MatchArg.Word)
         {
-            var shape = ReadInText(text, list.Children[1]) is { } type ? ComputedTypes.ShapeOf(type) : null;
+            var shape = ReadInText(text, list.Children[1], TextTypes.Named(text, evaluator)) is { } type ? ComputedTypes.ShapeOf(type) : null;
             var entries = (shape?.Entries ?? []).ToDictionary(e => ":" + e.Key, e => e.Type.ToString());
             return Matching(start, typed, entries.Keys.Where(k => !written.Contains(k)), k => entries[k], _ => "keyword")
                 with { Exclusive = true };
@@ -163,26 +163,11 @@ public sealed partial class Completer
             : null;
     }
 
-    // The type that is written at a node, worked out as far as the text and the session say; null if it cannot be read.
-    private TypeExpr? ReadInText(string text, Node node)
-    {
-        try
-        {
-            return Parser.ParseAll(text[node.Start..Math.Min(node.End, text.Length)]) is [var one]
-                ? TypeSyntax.Read(one, TextTypes.Named(text, evaluator))
-                : null;
-        }
-        catch (Exception e) when (e is ParseException or EvalException)
-        {
-            return null;
-        }
-    }
-
     // What a computed type, or a name that was given to one, works out to where the cursor is.
     private NameHelp? ComputedHelp(string name, string text, TypePlace.Found place)
     {
         if (place.List is { Children: [var head, ..] } list && text[head.Start..head.End] == name
-            && ReadInText(text, list) is { Rule: not null } worked)
+            && ReadInText(text, list, TextTypes.Named(text, evaluator)) is { Rule: not null } worked)
         {
             var op = TypeHelp.Operators.GetValueOrDefault(name);
             var here = $"Here it is `{worked}`.";

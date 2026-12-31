@@ -422,13 +422,10 @@ public sealed partial class Evaluator
             ? bound
             : throw (WrongInside(name, TheResult, returns, value, scope, null, at) ?? WrongResult(name, returns, value, at));
 
-    private SExprBase CheckResult(ClosureValue closure, SExprBase value, SourcePosition at) =>
-        CheckResult(closure.Name ?? "the function", closure.Returns!, value, closure.Environment, at);
-
     // The declared result of one call, which the value of an argument may pick.
     private static DeclaredParameter ResultFor(ClosureValue closure, Environment call) =>
         closure.Returns!.Type.Match is { } match && call.TryLookup(match.Parameter, out var given)
-            && match.For(closure.Returns.Type, given) is var chosen
+            && match.For(closure.Returns.Type, given) is var chosen && !ReferenceEquals(chosen, closure.Returns.Type)
             ? closure.Returns with { Type = chosen, Written = chosen.ToString() }
             : closure.Returns!;
 

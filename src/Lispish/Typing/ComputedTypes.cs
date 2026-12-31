@@ -15,14 +15,8 @@ internal static class ComputedTypes
     }
 
     /// <summary>Whether a computed type is written anywhere in the type.</summary>
-    public static bool IsIn(SExprBase written) => written switch
-    {
-        List { IsEmpty: false, First: Symbol head } when Operators.Contains(head.Name) || head.Name == MatchType.Word => true,
-        List list => list.Any(IsIn),
-        VectorValue vector => vector.Items.Any(IsIn),
-        MapValue map => map.Items.Values.Any(IsIn),
-        _ => false
-    };
+    public static bool IsIn(SExprBase written) => TypeSyntax.Holds(written, part =>
+        part is List { IsEmpty: false, First: Symbol head } && (Operators.Contains(head.Name) || head.Name == MatchType.Word));
 
     /// <summary>The signature with its computed types worked out, now that more names are known.</summary>
     public static CallSignature Resolve(CallSignature signature, Lazy<Func<Symbol, TypeExpr>> named)
@@ -98,10 +92,7 @@ internal static class ComputedTypes
             "Partial" => new ShapeType([.. first.Entries.Select(e => e with { Optional = true })]),
             "Merge" => shapes.Aggregate(Merged),
             "Get" => Held(Keys(name, first, rest[1..], list)[0]),
-            _ => first.Entries.Count > 0
-                ? new ValuesType(open: false, [.. first.Entries.Select(e => new TypeValue(new KeywordValue(e.Key)))])
-                : throw Said("KeysOf: the shape has no keys", list.Position, "this has no keys",
-                    "Give KeysOf a shape with one key or more.")
+            _ => KeysOf(first, list)
         };
         return worked.Computed(list.ToSyntax());
     }
@@ -148,12 +139,34 @@ internal static class ComputedTypes
         if (!fits) throw TypeSyntax.Wrong(list, hint);
     }
 
-    private static ShapeEntry[] Keys(string name, ShapeType shape, SExprBase[] written, List list) =>
-    [
-        .. written.Select(item => item is not KeywordValue key
-            ? throw TypeSyntax.Wrong(list, $"Write each key as a keyword, as in ({name} Order :id).")
-            : shape.Entries.FirstOrDefault(e => e.Key == key.Name) ?? throw NoKey(name, shape, key, list)).Distinct()
-    ];
+    private static ShapeEntry[] Keys(string name, ShapeType shape, SExprBase[] written, List list)
+    {
+        var found = new System.Collections.Generic.List<ShapeEntry>();
+        foreach (var item in written)
+        {
+            if (item is not KeywordValue key)
+                throw TypeSyntax.Wrong(list, $"Write each key as a keyword, as in ({name} Order :id).");
+            if (shape.Entries.FirstOrDefault(e => e.Key == key.Name) is not { } entry)
+            {
+                throw NoKey(name, shape, key, list);
+            }
+
+            if (!found.Contains(entry)) found.Add(entry);
+        }
+
+        return [.. found];
+    }
+
+    private static ValuesType KeysOf(ShapeType shape, List list)
+    {
+        if (shape.Entries.Count == 0)
+        {
+            throw Said("KeysOf: the shape has no keys", list.Position, "this has no keys",
+                "Give KeysOf a shape with one key or more.");
+        }
+
+        return new ValuesType(open: false, [.. shape.Entries.Select(e => new TypeValue(new KeywordValue(e.Key)))]);
+    }
 
     private static ShapeType Without(ShapeType shape, ShapeEntry[] left) =>
         new([.. shape.Entries.Where(e => !left.Contains(e))]);

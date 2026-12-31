@@ -136,8 +136,7 @@ internal sealed class Inference(ITypeSource source)
                 if (closure.IsAsync) return null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call);
-                if (closure.Returns is { Type.Match: { } match } all && match.ArgumentOf(closure, call) is { } given
-                    && match.For(all.Type, given) is { Because: not null } chosen)
+                if (closure.Returns is { Type.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
                     return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Because}", all.At);
                 return closure.Returns is { } returns
                     ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At)

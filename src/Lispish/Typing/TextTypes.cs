@@ -39,8 +39,11 @@ internal static class TextTypes
         return (aliases, known);
     }
 
-    // The fields of a record as a defrecord writes them; a type that cannot be read is Any.
-    private static List<RecordStaticType.Field> Fields(List form, Func<Symbol, TypeExpr> named)
+    /// <summary>
+    /// The fields of a record as a defrecord writes them; a type that cannot be read is Any. Without
+    /// <paramref name="placed"/>, where each type is written is left out.
+    /// </summary>
+    public static List<RecordStaticType.Field> Fields(List form, Func<Symbol, TypeExpr> named, bool placed = false)
     {
         while (MetaClause.Take(form, 2) is (var left, { })) form = left;
         var at = form.Count > 2 && form[2] is KeywordValue { Name: "struct" } ? 3 : 2;
@@ -61,7 +64,8 @@ internal static class TextTypes
                 // The form's own check says what is wrong with it.
             }
 
-            read.Add(new(name.Name, meant, default));
+            // A place in another file cannot be shown beside this one.
+            read.Add(new(name.Name, meant, placed ? type?.Position ?? default : default));
         }
 
         return read;

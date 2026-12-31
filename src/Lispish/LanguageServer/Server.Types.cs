@@ -119,7 +119,9 @@ internal sealed partial class Server
         }
 
         // What is wrong with a computed type wherever one is written, which reading it in passing does not say.
-        foreach (var node in TypePlace.Written(text, syntax.Top))
+        // Most texts have none, which spares reading each type again.
+        var computes = ComputedTypes.Operators.Append(MatchType.Word).Any(word => text.Contains(word, StringComparison.Ordinal));
+        foreach (var node in computes ? TypePlace.Written(text, syntax.Top) : [])
         {
             if (opaque.Holds(new TextRange(node.Start, node.End))
                 || HalfWritten.Forms(text, node.Start, node.End) is not [var code] || !ComputedTypes.IsIn(code))
@@ -251,8 +253,8 @@ internal sealed partial class Server
 
         // What a call gives, as far as its arguments pick it.
         static DeclaredParameter? ResultOf(ClosureValue function, List call) =>
-            function.Returns is { Type.Match: { } match } all && match.ArgumentOf(function, call) is { } given
-                ? all with { Type = match.For(all.Type, given) }
+            function.Returns is { Type.Match: { } match } all && match.ResultOf(function, all.Type, call) is { } chosen
+                ? all with { Type = chosen }
                 : function.Returns;
 
         bool IsNothing(SExprBase code) => Evaluator.GivesNothing(code)
@@ -502,36 +504,9 @@ internal sealed partial class Server
             foreach (var form in forms.OfType<List>()) Visit(form, ReferenceEquals(lists, source));
         }
 
-        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record, Dictionary<string, TypeExpr> known, bool own)
-        {
-            while (MetaClause.Take(record, 2) is (var left, { })) record = left;
-            var parts = record.ToArray();
-            var at = parts.Length > 2 && parts[2] is KeywordValue { Name: "struct" } ? 3 : 2;
-            var fields = new System.Collections.Generic.List<RecordStaticType.Field>();
-            if (parts.Length <= at || BindingList.Items(parts[at]) is not { } written) return fields;
-            foreach (var item in written)
-            {
-                var bare = MetaClause.Strip(item).Bare;
-                var (field, type) = TypeSyntax.IsAnnotated(bare) ? TypeSyntax.Split((List)bare) : (bare, null);
-                if (field is not Symbol named) continue;
-                var meant = TypeExpr.Any;
-                if (type is not null)
-                    try
-                    {
-                        meant = TypeSyntax.Read(type, symbol => known.GetValueOrDefault(symbol.Name)
-                            ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any);
-                    }
-                    catch (EvalException)
-                    {
-                        // The form's own check says what is wrong with it.
-                    }
-
-                // A place in another file cannot be shown beside this one.
-                fields.Add(new(named.Name, meant, own ? type?.Position ?? default : default));
-            }
-
-            return fields;
-        }
+        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record, Dictionary<string, TypeExpr> known, bool own) =>
+            TextTypes.Fields(record, symbol => known.GetValueOrDefault(symbol.Name)
+                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any, placed: own);
 
         void Visit(List form, bool own)
         {

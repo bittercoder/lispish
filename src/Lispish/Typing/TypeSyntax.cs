@@ -5,7 +5,8 @@ namespace Lispish;
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
 internal static class TypeSyntax
 {
-    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional", "Pick", "Omit", "Merge", "Partial", "Get", "KeysOf", "match-type", "match-arg"];
+    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional",
+        .. ComputedTypes.Operators, MatchType.Word, MatchArg.Word];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
 
@@ -170,18 +171,18 @@ internal static class TypeSyntax
         return new FunctionType(parameters, Read(result, naming), more, keys);
     }
 
-    /// <summary>Whether the type that is written holds a shape, whose keys cannot be told by a map's own order.</summary>
-    private static bool HoldsMap(SExprBase written) => written switch
+    /// <summary>Whether this, or anything written within it, is what is asked for.</summary>
+    public static bool Holds(SExprBase written, Func<SExprBase, bool> sought) => sought(written) || written switch
     {
-        MapValue => true,
-        List list => list.Any(HoldsMap),
-        VectorValue vector => vector.Items.Any(HoldsMap),
+        List list => list.Any(item => Holds(item, sought)),
+        VectorValue vector => vector.Items.Any(item => Holds(item, sought)),
+        MapValue map => map.Items.Values.Any(item => Holds(item, sought)),
         _ => false
     };
 
     /// <summary>The type as a signature or an error writes it.</summary>
     public static string Written(SExprBase written, TypeExpr read) =>
-        HoldsMap(written) || ComputedTypes.IsIn(written) || read.Rule is not null ? read.ToString() : Undescribed(written).ToSyntax();
+        Holds(written, w => w is MapValue) || ComputedTypes.IsIn(written) || read.Rule is not null ? read.ToString() : Undescribed(written).ToSyntax();
 
     /// <summary>A value written out in full, which can be judged without running anything.</summary>
     public static bool IsLiteral(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue

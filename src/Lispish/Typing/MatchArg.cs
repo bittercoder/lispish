@@ -26,8 +26,12 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
             ? type.Chosen($"{Parameter} is {given.ToSyntax()}")
             : all;
 
+    /// <summary>The type that a call, as it is written, gets from the case its argument picks; null if it cannot be told.</summary>
+    public TypeExpr? ResultOf(ClosureValue closure, TypeExpr all, List call) =>
+        ArgumentOf(closure, call) is { } given && For(all, given) is { Because: not null } chosen ? chosen : null;
+
     /// <summary>The argument that a call, as it is written, gives the parameter, or its default; null if it cannot be told.</summary>
-    public SExprBase? ArgumentOf(ClosureValue closure, List call)
+    private SExprBase? ArgumentOf(ClosureValue closure, List call)
     {
         var index = closure.Parameters.IndexOf(Parameter);
         if (index < 0) return null;
@@ -49,19 +53,11 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
     public static void RequireResult(SExprBase written, bool isResult)
     {
         var within = isResult && written is List { IsEmpty: false, First: Symbol { Name: Word } } whole ? whole.Rest.ToArray() : new[] { written };
-        if (within.FirstOrDefault(Holds) is { } found)
+        if (within.FirstOrDefault(part => TypeSyntax.Holds(part, p => p is List { IsEmpty: false, First: Symbol { Name: Word } }))
+            is { } found)
             throw TypeSyntax.Bad($"{Word} is the type of a function's result", found.Position, "this is not a function's result",
                 "Write match-arg as the whole type after :returns, and here write (or A B).");
     }
-
-    private static bool Holds(SExprBase written) => written switch
-    {
-        List { IsEmpty: false, First: Symbol { Name: Word } } => true,
-        List list => list.Any(Holds),
-        VectorValue vector => vector.Items.Any(Holds),
-        MapValue map => map.Items.Values.Any(Holds),
-        _ => false
-    };
 
     // That the parameter is one of the function's, and that the cases are its values.
     public void Check(SExprBase written, IReadOnlyList<string> parameters, TypeExpr? declared, string function)
@@ -74,7 +70,7 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
                 ?? "Name one of the function's parameters after match-arg.");
 
         if (declared is not ValuesType { Open: false } set) return;
-        var cases = list.Rest.Skip(1).Where((_, i) => i % 2 == 0).ToList();
+        var cases = Cases.Select(c => c.Value).ToList();
         if (cases.FirstOrDefault(value => !set.Values.Any(v => v.Value.Equals(value))) is { } never)
             throw TypeSyntax.Bad($"{Word}: {Parameter} is never {never.ToSyntax()}", never.Position,
                 $"{Parameter} has no such value",

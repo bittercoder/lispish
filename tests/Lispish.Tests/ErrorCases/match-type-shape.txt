@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-type-shape.lsp:1:21
+  │
+1 │ (deftype Element<T> (match-type T [E] (List E)))
+  │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not a type
+
+match-type takes a type, the variables of its patterns, and then each pattern with its result, as in (match-type T [E] (List E) E _ T).

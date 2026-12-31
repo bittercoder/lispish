@@ -86,7 +86,7 @@ internal sealed class MatchType : TypeExpr
                 return filled.TryAdd(variable.Name, given) || filled[variable.Name].Equals(given);
             case NamedType { Arguments.Count: > 0 } wanted:
                 return given is NamedType held && held.Arguments.Count == wanted.Arguments.Count
-                    && (held.Name == wanted.Name || wanted.Name == "Seq" && held.Name is "List" or "Vector" or "Set" or "LazySeq" or "Array")
+                    && (held.Name == wanted.Name || wanted.Name == "Seq" && TypeRules.Sequences.Contains(held.Name))
                     && wanted.Arguments.Zip(held.Arguments).All(p => Fits(p.First, p.Second, filled));
             case TupleType tuple:
                 return given is TupleType other && other.Items.Count == tuple.Items.Count
