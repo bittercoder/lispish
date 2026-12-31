@@ -5,7 +5,26 @@ public sealed partial class Completer
     /// <summary>The signature of a function that another file defines, where a host can see other files.</summary>
     internal Func<string, int, CallSignature?>? Elsewhere { get; init; }
 
-    private SignatureHelper Signatures => new(evaluator) { Imported = Imported, Forms = Forms, Elsewhere = Elsewhere };
+    /// <summary>The constraints that other files bring, where a host can see them.</summary>
+    internal Func<IEnumerable<(string Name, Constraint Constraint)>>? RequiredConstraints { get; init; }
+
+    private SignatureHelper Signatures => new(evaluator)
+    {
+        Imported = Imported, Forms = Forms, Elsewhere = Elsewhere, RequiredConstraints = RequiredConstraints
+    };
+
+    // Every constraint that a type in the text can name, built in or not.
+    internal IReadOnlyDictionary<string, Constraint> ConstraintsSeen(string text)
+    {
+        var found = new Dictionary<string, Constraint>(StringComparer.Ordinal);
+        foreach (var constraint in Constraint.BuiltIns) found[constraint.Name] = constraint;
+        foreach (var (name, constraint) in evaluator.ConstraintsInSession()) found[name] = constraint;
+        foreach (var (name, export) in RequiredLibraries.In(text))
+            if (export.Constraint is { } constraint) found[name] = constraint;
+        foreach (var (name, constraint) in RequiredConstraints?.Invoke() ?? []) found[name] = constraint;
+        foreach (var (name, constraint) in TextTypes.Constraints(text)) found[name] = constraint;
+        return found;
+    }
 
     private ValueHelp.Argument? ArgumentAt(string text, int cursor) => Signatures.ArgumentAt(text, cursor);
 
@@ -92,15 +111,12 @@ public sealed partial class Completer
             case TypePlace.Part.Operator:
                 return Matching(start, typed, TypeHelp.Operators.Keys, name => TypeHelp.Operators[name].Doc, _ => "type") with { Exclusive = true };
             case TypePlace.Part.Bounds:
-                string[] bounds = place.Head switch
-                {
-                    "Integer" or "Number" => [":min", ":max"],
-                    "String" => [":min-length", ":max-length", ":matches"],
-                    _ => [":min-length", ":max-length"]
-                };
+                var narrowing = ConstraintsSeen(text).Where(c => c.Value.Narrows(new NamedType(place.Head!), place.Head!))
+                    .ToDictionary(c => ":" + c.Key, c => c.Value.Doc);
                 var written = place.List!.Children.Where(c => c.Start != start).Select(c => text[c.Start..c.End]).ToHashSet();
                 return typed.Length == 0 || typed[0] == ':'
-                    ? Matching(start, typed, bounds.Where(b => !written.Contains(b)), _ => null, _ => "keyword") with { Exclusive = true }
+                    ? Matching(start, typed, narrowing.Keys.Where(b => !written.Contains(b)),
+                        name => narrowing[name], _ => "keyword") with { Exclusive = true }
                     : null;
             case TypePlace.Part.Default when typed.Length == 0 || typed[0] == ':':
                 var type = text[place.Written!.Start..place.Written.End];
@@ -129,6 +145,9 @@ public sealed partial class Completer
         var start = SourceReaders.Of(text).NameStart(cursor);
         if (TypePlace.At(text, Read(text), start, cursor) is { } place)
         {
+            if (place.Part == TypePlace.Part.Bounds && name.StartsWith(':')
+                && ConstraintsSeen(text).GetValueOrDefault(name[1..]) is { } constraint)
+                return new(constraint.Signature, "constraint", constraint.Doc, null);
             var asOperator = place.Part == TypePlace.Part.Operator || name == place.Head
                 || place.Part == TypePlace.Part.Type && name is "or" or "where" or "one-of" or "suggest";
             if (asOperator && TypeHelp.Operators.TryGetValue(name, out var op))

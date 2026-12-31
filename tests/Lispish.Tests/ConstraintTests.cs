@@ -1,0 +1,116 @@
+using Lispish.LanguageServer;
+
+namespace Lispish.Tests;
+
+/// <summary>What <c>defconstraint</c> declares, when a program runs.</summary>
+public sealed class ConstraintTests
+{
+    private const string Multiple =
+        "(defconstraint multiple-of \"A multiple.\" :on Integer [(n :type Integer)]\n"
+        + "  :check (fn [value n] (= 0 (mod value n)))\n"
+        + "  :error (fn [value n] (str \"has to be a multiple of \" n)))\n";
+
+    private static string Fails(string code)
+    {
+        using var evaluator = new Evaluator();
+        return Assert.Throws<EvalException>(() => evaluator.EvalAll(code)).Detail;
+    }
+
+    private static string Value(string code)
+    {
+        using var evaluator = new Evaluator();
+        return evaluator.EvalAll(code).ToSyntax();
+    }
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Integer :multiple-of 5 :min 1))] x) (f 10)", "10")]
+    [InlineData("(deftype Even (Integer :multiple-of 2)) (defn f [(x :type (List Even))] (count x)) (f (list 2 4))", "2")]
+    [InlineData("(defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3))) (defn f [(x :type (String :short))] x) (f \"ab\")", "\"ab\"")]
+    [InlineData("(defrecord Order [total]) (defconstraint paid :on Order [] :check (fn [o] true)) (defn f [(x :type (Order :paid))] 1) (f (Order 1))", "1")]
+    public void A_value_that_the_check_takes_is_taken(string code, string value) =>
+        Assert.Equal(value, Value(Multiple + code));
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Integer :multiple-of 5))] x) (f 7)", "f: x has to be a multiple of 5, but was given 7, an Integer")]
+    [InlineData("(def (x :type (or (Integer :multiple-of 2) nil)) 3)", "def: x has to be a multiple of 2, or be nil, but was given 3, an Integer")]
+    [InlineData("(defn f [x] :returns (Integer :multiple-of 2) x) (f 1)", "f: the result has to be a multiple of 2, but is 1, an Integer")]
+    [InlineData("(defn f [(x :type (List (Integer :multiple-of 2)))] x) (f (list 2 3))", "f: item 2 of x has to be a multiple of 2, but is 3, an Integer")]
+    [InlineData("(defconstraint yes :on Integer [] :check (fn [v] false)) (defn f [(x :type (Integer :yes))] x) (f 1)", "f: x must be (Integer :yes), but was given 1, an Integer")]
+    [InlineData("(defn f [(x :type (Int32 :min 5))] x) (f 1)", ":min bounds a number, and Int32 is not one")]
+    [InlineData("(defn f [(x :type (String :multiple-of 2))] x)", ":multiple-of is a constraint on Integer, and String is not one")]
+    [InlineData("(defn f [(x :type (Integer :multiple-of \"2\"))] x)", ":multiple-of takes a value of type Integer for n, but was given \"2\"")]
+    [InlineData("(defn f [(x :type (Integer :multiple-of))] x)", ":multiple-of takes 1 value")]
+    [InlineData("(defconstraint min :on Integer [] :check even?)", "defconstraint: min is a built-in constraint")]
+    [InlineData("(defconstraint c :on Integer [])", "defconstraint: c needs :check")]
+    [InlineData("(defconstraint c :on Integer [] :check 1)", "defconstraint: the :check of c must be a function")]
+    public void What_cannot_be_is_said(string code, string message) =>
+        Assert.Equal(message, Fails(Multiple + code));
+
+    [Fact]
+    public void A_constraint_is_exported_and_required_like_any_name()
+    {
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        File.WriteAllText(Path.Combine(directory, "v.lsp"), "(module v (export multiple-of))\n" + Multiple);
+        using var evaluator = new Evaluator();
+
+        var result = evaluator.EvalAll(
+            $"(require \"{directory}/v.lsp\" :as v) (defn f [(x :type (Integer :v/multiple-of 2))] x) (f 4)");
+
+        Assert.Equal("4", result.ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Integer :|))] x)")]
+    [InlineData("(defn f [(x :type (Integer :|")]
+    public void A_constraint_is_completed_with_the_code_closed_and_open(string source)
+    {
+        using var evaluator = new Evaluator();
+        var text = Multiple + source.Replace("|", "");
+
+        var found = new Completer(evaluator).Complete(text, Multiple.Length + source.IndexOf('|'));
+
+        Assert.Equal([":max", ":min", ":multiple-of"], found.Items);
+    }
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Integer :multiple-of |))] x)")]
+    [InlineData("(defn f [(x :type (Integer :multiple-of |")]
+    public void The_values_of_a_constraint_are_shown_with_the_code_closed_and_open(string source)
+    {
+        using var evaluator = new Evaluator();
+        var text = Multiple + source.Replace("|", "");
+
+        var line = new SignatureHelper(evaluator).At(text, Multiple.Length + source.IndexOf('|'));
+
+        Assert.Equal("(:multiple-of (n :type Integer))", line?.Label);
+    }
+
+    [Fact]
+    public void A_constraint_is_described()
+    {
+        using var evaluator = new Evaluator();
+        var text = Multiple + "(defn f [(x :type (Integer :multiple-of 2))] x)";
+
+        var help = new Completer(evaluator).Help(":multiple-of", text, text.LastIndexOf(":multiple-of", StringComparison.Ordinal) + 3);
+
+        Assert.Equal(("(:multiple-of (n :type Integer))", "A multiple."), (help?.Signature, help?.Doc));
+    }
+
+    private static List<string> Found(string source) =>
+    [
+        .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source)
+            .Select(f => f.Message)
+    ];
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Integer :multiple-of 2))] x)\n(f 4)")]
+    [InlineData("(defn f [(x :type (Integer :multiple-of 2))] x)\n(f 3)")]
+    public void The_editor_does_not_run_a_check_and_counts_a_use(string source) => Assert.Empty(Found(Multiple + source));
+
+    [Theory]
+    [InlineData("(defn f [(x :type (String :multiple-of 2))] x)\n(f \"a\")", "this does not suit the type")]
+    [InlineData("(defn f [(x :type (Integer :multiple-of \"2\"))] x)\n(f 1)", "this is not a value of type Integer for n")]
+    [InlineData("(defn f [x] :returns (Integer :multiple-off 2) x)\n(f 1)", "this is not a type")]
+    public void The_editor_reports_a_constraint_that_is_used_wrongly(string source, string message) =>
+        Assert.Contains(Found(Multiple + source), m => m.Contains(message, StringComparison.Ordinal));
+}

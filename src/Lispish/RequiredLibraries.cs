@@ -10,6 +10,8 @@ internal static class RequiredLibraries
 {
     public sealed record Export(string Kind, CallSignature? Signature, string? Doc)
     {
+        internal Constraint? Constraint { get; init; }
+
         public CallSignature? SignatureAs(string name) => Signature is null ? null : Signature with { Name = name, Doc = Doc };
     }
 
@@ -59,7 +61,7 @@ internal static class RequiredLibraries
         foreach (var definition in module.Definitions.Where(d => module.ExportList.Contains(d.Name)))
         {
             if (SourceReading.ReadSlice(source, definition.Start, definition.End) is not [List form]) continue;
-            var kind = definition.Form == "defmacro" ? "macro" : definition.SymbolKind switch
+            var kind = definition.Form == "defmacro" ? "macro" : definition.Form == "defconstraint" ? "constraint" : definition.SymbolKind switch
             {
                 Definitions.Function => "function",
                 Definitions.Struct => "record-type",
@@ -71,7 +73,10 @@ internal static class RequiredLibraries
                 ? CallSignature.ReadAll(TextDefinition.Signature(form, definition.Form, definition.Name))[0]
                 : null;
             // A later method of a generic does not replace what the generic says.
-            found.TryAdd(definition.Name, new(kind, signature, TextDefinition.Doc(form)));
+            found.TryAdd(definition.Name, new(kind, signature, TextDefinition.Doc(form))
+            {
+                Constraint = kind == "constraint" ? TextTypes.Constraint(form) : null
+            });
         }
 
         return found;
