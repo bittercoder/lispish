@@ -13,9 +13,16 @@ internal static partial class DotNet
     public static string MemberNameOf(string keyword) => string.Concat(
         keyword.Split('-', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
 
-    /// <summary>Whether two keywords name the same member of an enum, which is found however it is written.</summary>
+    /// <summary>
+    /// Whether two keywords name the same member of an enum, which is found whatever the case of its letters and wherever
+    /// its hyphens are.
+    /// </summary>
     public static bool SameMember(string first, string second) =>
         string.Equals(MemberNameOf(first), MemberNameOf(second), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether two values are keywords that name the same member of an enum.</summary>
+    public static bool SameMember(SExprBase first, SExprBase second) =>
+        first is KeywordValue one && second is KeywordValue other && SameMember(one.Name, other.Name);
 
     /// <summary>Makes an enum of the values, each a keyword, and gives the key it is found by.</summary>
     public static string DefineEnum(string? space, string name, TypeValue[] values, bool collectible)
@@ -33,14 +40,12 @@ internal static partial class DotNet
     /// <summary>The values of an enum as they are written, each with what was said of it.</summary>
     public static IReadOnlyList<TypeValue> EnumValues(Type type) => Written.TryGetValue(type, out var written)
         ? written
-        : [.. Enum.GetNames(type).Select(n => new TypeValue(new KeywordValue(KeywordOf(n))))];
-
-    private static string KeywordOf(string member) => WordBoundary().Replace(member, "-").ToLowerInvariant();
+        : [.. Enum.GetNames(type).Select(n => new TypeValue(new KeywordValue(n)))];
 
     private static string KeywordOf(Enum value, string member) =>
         Written.TryGetValue(value.GetType(), out var written)
             ? ((KeywordValue)written[Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture)].Value).Name
-            : KeywordOf(member);
+            : member;
 
     /// <summary>
     /// An enum's value as a keyword, or as a set of them for one of a <c>[Flags]</c> enum that is several; null where no
@@ -55,7 +60,7 @@ internal static partial class DotNet
         // As .NET writes it, which is null-like digits where a bit has no name.
         var names = value.ToString().Split(", ");
         return !char.IsAsciiDigit(names[0][0]) && names[0][0] != '-'
-            ? $"#{{{string.Join(' ', names.Select(n => ":" + KeywordOf(n)))}}}"
+            ? $"#{{{string.Join(' ', names.Select(n => ":" + n))}}}"
             : null;
     }
 }

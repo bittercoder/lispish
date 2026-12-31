@@ -12,6 +12,9 @@ public sealed partial class Evaluator
         _ => EnumOf(type) is { } found ? DotNet.EnumValues(found) : null
     };
 
+    internal static bool TakesEnum(TypeExpr type) =>
+        TypeSubstitution.WithoutNil(type) is ValuesType { IsEnum: true } || EnumOf(type) is not null;
+
     // The values of the enum or set that a name stands for in the session, if it stands for one.
     internal IReadOnlyList<TypeValue>? ChoicesNamed(string name)
     {
@@ -40,11 +43,13 @@ public sealed partial class Evaluator
             Explain = _ =>
             {
                 var near = given is KeywordValue ? Suggest.Similar(shown, values).ToList() : [];
-                return new Diagnostic($"Unknown {parameter}")
+                // A member of an enum may be near only once case and hyphens are set aside.
+                if (given is KeywordValue && near.Count == 0) near = [.. Suggest.SimilarMembers(shown, values)];
+                return new Diagnostic("Unknown value")
                 {
-                    Primary = new Label(default, atArgument ? $"{function} has no such {parameter}" : $"{function} is given {shown}"),
+                    Primary = new Label(default, atArgument ? $"{parameter} cannot be {shown}" : $"{function} is given {shown}"),
                     Secondary = declaredAt.IsKnown ? [new Label(declaredAt, $"{parameter} is declared here")] : [],
-                    ExpectedIntro = $"{function}: the {parameter} is one of",
+                    ExpectedIntro = $"{function}: {parameter} is one of",
                     Expected = Listed(choices),
                     Hint = Suggest.DidYouMean(near) ?? "Use one of those.",
                     Fixes = atArgument ? FixEdits.Renames(at, shown, near) : []
@@ -60,11 +65,11 @@ public sealed partial class Evaluator
         var values = set.Written();
         var shown = Blame.ShownWithin(given, 60);
         var near = given is KeywordValue ? Suggest.Similar(shown, values).ToList() : [];
-        var title = $"Unknown {parameter}";
+        const string title = "Unknown value";
         return EvalException.About($"{function}: {parameter} must be one of {set.Spelled()}, but was given {shown}",
-            new CallFault(at, title, $"{function} has no such {parameter}")
+            new CallFault(at, title, $"{parameter} cannot be {shown}")
             {
-                Whole = new Diagnostic(title) { ExpectedIntro = $"{function}: the {parameter} is one of", Expected = Listed(set.Values) },
+                Whole = new Diagnostic(title) { ExpectedIntro = $"{function}: {parameter} is one of", Expected = Listed(set.Values) },
                 Hint = Suggest.DidYouMean(near) ?? "Use one of those.",
                 Rename = (shown, near)
             });
@@ -90,10 +95,10 @@ public sealed partial class Evaluator
 
         var values = DotNet.EnumValues(type).Select(v => v.Value.ToSyntax()).ToList();
         var unknown = written is SetValue set
-            ? set.Items.FirstOrDefault(i => !values.Contains(i.ToSyntax())) ?? written
+            ? set.Items.FirstOrDefault(i => i is not KeywordValue k || DotNet.EnumMember(k.Name, type) is null) ?? written
             : written;
         var message = $"{form}: {DotNet.NameOf(type)} is one of {Suggest.Join(values, "or")}, not {unknown.ToSyntax()}";
-        var near = () => Suggest.Similar(unknown.ToSyntax(), values).ToList();
+        var near = () => Suggest.SimilarMembers(unknown.ToSyntax(), values).ToList();
         var title = $"Unknown {DotNet.NameOf(type)}";
         var label = $"{unknown.ToSyntax()} is not a {DotNet.NameOf(type)}";
         if (compared is { } at)

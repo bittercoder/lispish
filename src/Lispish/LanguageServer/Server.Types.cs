@@ -799,7 +799,7 @@ internal sealed partial class Server
                     case "defenum":
                         try
                         {
-                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values);
+                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values) { IsEnum = true };
                             types.TryAdd(name, set);
                         }
                         catch (EvalException)

@@ -182,6 +182,13 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
     /// <summary>The values, in the order written.</summary>
     public IReadOnlyList<TypeValue> Values { get; } = values;
 
+    // Whether these are the values of a defenum, read before it has run.
+    internal bool IsEnum { get; init; }
+
+    // Whether this is one of the values. A value of an enum is found however it is spelled.
+    internal bool Has(SExprBase value) =>
+        Values.Any(v => v.Value.Equals(value) || IsEnum && DotNet.SameMember(v.Value, value));
+
     /// <inheritdoc/>
     private protected override string Spelled() => Applied(Open ? "suggest" : "one-of",
         Values.Select(v => v.Description is null ? v.Value.ToSyntax() : $"({v.Value.ToSyntax()} {new StringValue(v.Description).ToSyntax()})"));

@@ -22,7 +22,9 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
 
     /// <summary>The type for an argument of this value; <paramref name="all"/> where no case is for it.</summary>
     public TypeExpr For(TypeExpr all, SExprBase given) =>
-        Cases.FirstOrDefault(c => c.Value.Equals(given)) is { Type: { } type }
+        Cases.FirstOrDefault(c => c.Value.Equals(given)
+            || given is DotNetObject { Value: Enum held } && DotNet.SameMember(c.Value, new KeywordValue(held.ToString())))
+            is { Type: { } type }
             ? type.Chosen($"{Parameter} is {given.ToSyntax()}")
             : all;
 
@@ -46,7 +48,11 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
         else if (index < arguments.Length) given = arguments[index];
 
         given ??= closure.Defaults.IsDefaultOrEmpty ? null : closure.Defaults[index];
-        return given is not null && TypeSyntax.IsLiteral(given) ? given : null;
+        if (given is null || !TypeSyntax.IsLiteral(given)) return null;
+        // For an enum, a keyword picks the case that names the same member.
+        return closure.Types?.Each.FirstOrDefault(d => d?.Name == Parameter) is { } declared && Evaluator.TakesEnum(declared.Type)
+            ? Cases.Select(c => c.Value).FirstOrDefault(v => DotNet.SameMember(v, given)) ?? given
+            : given;
     }
 
     // A match-arg is the whole of a result, and nowhere else.
@@ -71,11 +77,11 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
 
         if (declared is not ValuesType { Open: false } set) return;
         var cases = Cases.Select(c => c.Value).ToList();
-        if (cases.FirstOrDefault(value => !set.Values.Any(v => v.Value.Equals(value))) is { } never)
+        if (cases.FirstOrDefault(value => !set.Has(value)) is { } never)
             throw TypeSyntax.Bad($"{Word}: {Parameter} is never {never.ToSyntax()}", never.Position,
                 $"{Parameter} has no such value",
                 $"Its values are {Suggest.Join([.. set.Values.Select(v => v.Value.ToSyntax())], "and")}.");
-        if (set.Values.Select(v => v.Value).FirstOrDefault(v => !cases.Contains(v)) is { } missing)
+        if (set.Values.Select(v => v.Value).FirstOrDefault(v => !cases.Any(c => c.Equals(v) || set.IsEnum && DotNet.SameMember(c, v))) is { } missing)
             throw TypeSyntax.Bad($"{Word}: no case says what {missing.ToSyntax()} gives", list.Position,
                 $"there is no case for {missing.ToSyntax()}", $"Add {missing.ToSyntax()} and then the type it gives.");
     }

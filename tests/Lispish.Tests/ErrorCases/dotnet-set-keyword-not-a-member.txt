@@ -4,4 +4,4 @@ error: This value does not fit
 1 │ (set! System.Console:ForegroundColor :gren)
   │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ :gren is not a System.ConsoleColor
 
-Did you mean :green?
+Did you mean :Green?

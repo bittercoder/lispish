@@ -14,12 +14,12 @@ internal static partial class DotNet
         || target.IsGenericType && target.GetGenericTypeDefinition() is var definition
         && (definition == typeof(IList<>) || definition == typeof(ICollection<>));
 
-    /// <summary>The member that a keyword names, as <c>:read-write</c> names <c>ReadWrite</c>; null if none does.</summary>
+    /// <summary>
+    /// The member that a keyword names, as <c>:ReadWrite</c>, <c>:readwrite</c> and <c>:read-write</c> name
+    /// <c>ReadWrite</c>; null if none does.
+    /// </summary>
     internal static string? EnumMember(string keyword, Type type)
     {
-        if (Written.TryGetValue(type, out var values))
-            return values.Any(v => ((KeywordValue)v.Value).Name == keyword) ? MemberNameOf(keyword) : null;
-
         var written = keyword.Replace("-", "");
         var names = Enum.GetNames(type);
         var alike = Array.FindAll(names, n => n.Equals(written, StringComparison.OrdinalIgnoreCase));
@@ -80,7 +80,7 @@ internal static partial class DotNet
         if (value is KeywordValue keyword && type.IsEnum && EnumMember(keyword.Name, type) is null)
         {
             var names = EnumValues(type).Select(v => v.Value.ToSyntax()).ToList();
-            var near = Suggest.Similar(":" + keyword.Name, names);
+            var near = Suggest.SimilarMembers(":" + keyword.Name, names);
             return ($":{keyword.Name} is not a {NameOf(type)}", Suggest.DidYouMean(near)
                 ?? $"{NameOf(type)} is one of {Suggest.Join(names.Take(MaxSignatures).ToList())}.");
         }
@@ -128,9 +128,6 @@ internal static partial class DotNet
             : null;
         return made?.MakeGenericType(target.GetGenericArguments());
     }
-
-    [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])")]
-    private static partial Regex WordBoundary();
 
     // The key and value types of the dictionary to make for a parameter that can only read a map.
     private static (Type Key, Type Value)? DictionaryTypes(Type target)

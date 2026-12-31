@@ -28,7 +28,7 @@ public class DotNetGenericMethodTests
     [InlineData("(Lispish.Tests.GenericFixture:Pair<System.String,System.Int32> \"a\" 1)",
         "\"String Int32\"")]
     [InlineData("(Lispish.Tests.GenericFixture:Name<System.Int32> 1)", "\"Int32\"")]
-    [InlineData("(System.Enum:TryParse<System.DayOfWeek> \"Friday\")", "(true :friday)")]
+    [InlineData("(System.Enum:TryParse<System.DayOfWeek> \"Friday\")", "(true :Friday)")]
     [InlineData("(.Make<System.Int32> (new Lispish.Tests.GenericFixture))", "0")] // an instance method
     // type arguments inferred
     [InlineData("(Lispish.Tests.GenericFixture:Name 1)", "\"Int64\"")]

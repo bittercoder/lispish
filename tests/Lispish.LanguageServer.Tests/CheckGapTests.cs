@@ -7,14 +7,26 @@ public class CheckGapTests
     private static string[] Codes(string text) =>
         [.. Server.ForCheck(() => new Evaluator()).CheckText("file:///main.lsp", text).Select(f => f.Code!)];
 
-    // Running refuses each of these, as a declared type takes a member only as it is written.
     [Theory]
-    [InlineData("(paint :seagreen)")]
-    [InlineData("(paint :Red)")]
-    [InlineData("(def (c :type Colour) :Red)")]
-    [InlineData("(defn mix [] :returns Colour :Red)")]
+    [InlineData("(paint :seagren)")]
+    [InlineData("(paint :Blue)")]
+    [InlineData("(def (c :type Colour) :Rde)")]
+    [InlineData("(defn mix [] :returns Colour :Blue)")]
     public void A_misspelled_enum_keyword_is_reported(string source) =>
         Assert.Contains("wrong-type", Codes(Paint + source));
+
+    // Running takes each of these, whatever the case and hyphens of a member.
+    [Theory]
+    [InlineData("(paint :seagreen)")]
+    [InlineData("(paint :SeaGreen)")]
+    [InlineData("(def (c :type Colour) :Red)")]
+    [InlineData("(defn mix [] :returns Colour :Red)")]
+    public void Any_spelling_of_an_enum_keyword_is_accepted(string source)
+    {
+        Assert.Empty(Codes(Paint + source));
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(Paint + source);
+    }
 
     [Theory]
     [InlineData("(-> :blue paint)")]

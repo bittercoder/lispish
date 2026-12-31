@@ -25,7 +25,7 @@ internal static class RuleCheck
                     foreach (var name in rule.Names.Where(n => !given(n))) yield return new(rule, name);
                     break;
                 case RuleKind.Limit when applies == true && given(rule.Names[0]):
-                    if (valueOf(rule.Names[0]) is { } taken && !rule.Allowed.Any(a => Same(taken, a)))
+                    if (valueOf(rule.Names[0]) is { } taken && !rule.Allowed.Any(a => Same(taken, a, rule.AllowsEnum)))
                         yield return new(rule, rule.Names[0]);
                     break;
                 case RuleKind.ExactlyOne or RuleKind.AtMostOne or RuleKind.Together:
@@ -92,7 +92,7 @@ internal static class RuleCheck
     }
 
     public static bool Applies(ArgumentRule rule, SExprBase? value) =>
-        value is not null && rule.Matches.Any(m => Same(value, m));
+        value is not null && rule.Matches.Any(m => Same(value, m, rule.MatchesEnum));
 
     // The names that a call, as far as it is written, can no longer be given.
     public static HashSet<string> Excluded(IReadOnlyList<ArgumentRule> rules, Func<string, bool> given,
@@ -106,11 +106,16 @@ internal static class RuleCheck
         return excluded;
     }
 
-    // A keyword written for an enum has become that member by the time a default is looked at.
-    private static bool Same(SExprBase value, SExprBase written) =>
+    // A keyword written for an enum has become that member by the time a default is looked at, and two spellings of a
+    // member are still keywords as a call is read.
+    private static bool Same(SExprBase value, SExprBase written, bool isEnum) =>
         value.Equals(written)
-        || value is DotNetObject { Value: Enum member } && written is KeywordValue keyword
-            && string.Equals(member.ToString(), DotNet.MemberNameOf(keyword.Name), StringComparison.OrdinalIgnoreCase);
+        || written is KeywordValue keyword && value switch
+        {
+            DotNetObject { Value: Enum member } => DotNet.SameMember(member.ToString(), keyword.Name),
+            KeywordValue other => isEnum && DotNet.SameMember(other.Name, keyword.Name),
+            _ => false
+        };
 
     public static EvalException Error(string function, Broken broken, Func<string, bool> isKey,
         Func<string, bool> given, Func<string, SExprBase?> valueOf, SourcePosition written, SourcePosition at)

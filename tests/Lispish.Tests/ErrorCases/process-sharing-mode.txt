@@ -1,12 +1,12 @@
-error: Unknown mode
+error: Unknown value
   ┌─ process-sharing-mode.lsp:1:16
   │
 1 │ (sharing-check :on)
-  │                ^^^ sharing-check has no such mode
+  │                ^^^ mode cannot be :on
 
 sharing-check: mode must be one of :off, :warn or :strict, but was given :on
 
-sharing-check: the mode is one of
+sharing-check: mode is one of
 
     :off
     :warn

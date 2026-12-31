@@ -20,8 +20,8 @@ public sealed class CheckFormTests
     [Fact]
     public void Check_gives_what_check_would_report_of_a_form()
     {
-        Assert.Equal("\"Unknown colour\"", Eval("(:title (first (check (paint :gren))))"));
-        Assert.Equal("\"paint has no such colour\"", Eval("(:message (first (check (paint :gren))))"));
+        Assert.Equal("\"Unknown value\"", Eval("(:title (first (check (paint :gren))))"));
+        Assert.Equal("\"colour cannot be :gren\"", Eval("(:message (first (check (paint :gren))))"));
         Assert.Equal(":green", Eval("(:meant (first (check (paint :gren))))"));
     }
 
@@ -30,7 +30,7 @@ public sealed class CheckFormTests
     [InlineData("(check (-> :gren paint))")]
     [InlineData("(check (match 1 1 (paint :gren)))")]
     public void Check_looks_inside_the_macros_of_the_language(string form) =>
-        Assert.Equal("\"Unknown colour\"", Eval($"(:title (first {form}))"));
+        Assert.Equal("\"Unknown value\"", Eval($"(:title (first {form}))"));
 
     [Theory]
     [InlineData("(= c k)")]

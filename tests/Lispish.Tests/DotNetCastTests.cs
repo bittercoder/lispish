@@ -22,7 +22,7 @@ public class DotNetCastTests
     [InlineData("(cast System.Double 1/4)", "0.25")]
     [InlineData("(cast System.Char 65)", "\\A")]
     [InlineData("(cast System.Int32 \\A)", "65")]
-    [InlineData("(cast System.DayOfWeek 1)", ":monday")]
+    [InlineData("(cast System.DayOfWeek 1)", ":Monday")]
     [InlineData("(cast System.Int32 (cast System.DayOfWeek 2))", "2")]
     [InlineData("(cast System.String nil)", "nil")]
     [InlineData("(cast System.String \"a\")", "\"a\"")]

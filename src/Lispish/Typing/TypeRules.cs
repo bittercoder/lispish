@@ -62,7 +62,7 @@ internal static class TypeRules
             : passes?.Invoke(declared.Test!, value) ?? true,
         UnionType union => union.Choices.Any(c => Accepts(value, c, passes)),
         IntersectionType all => all.All.All(c => Accepts(value, c, passes)),
-        ValuesType values => values.Open || values.Values.Any(v => v.Value.Equals(value)),
+        ValuesType values => values.Open || values.Has(value),
         BoundedType bounded => Accepts(value, bounded.Type, passes) && bounded.Bounds.All(b => Within(value, b, passes)),
         WhereType where => Accepts(value, where.Type, passes) && (passes?.Invoke(where.Test, value) ?? true),
         ShapeType shape => value is MapValue map && shape.Entries.All(e =>

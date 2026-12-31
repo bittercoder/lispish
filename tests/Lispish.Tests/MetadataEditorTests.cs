@@ -28,7 +28,7 @@ public sealed class MetadataEditorTests
     [InlineData(Route + "(defn f (:meta (rout :get \"/o\")) [] 1)", "no metadata key is named rout")]
     [InlineData(Route + "(def x (:meta (route :get \"/o\")) 1)", "this cannot go on a value")]
     [InlineData(Route + "(defn f (:meta (route :get \"/o\") (route :get \"/p\")) [] 1)", "route is already given")]
-    [InlineData(Route + "(defn f (:meta (route :put \"/o\")) [] 1)", "route has no such method")]
+    [InlineData(Route + "(defn f (:meta (route :put \"/o\")) [] 1)", "method cannot be ")]
     [InlineData(Route + "(defn f (:meta (route :get (str 1))) [] 1)", "this would have to be run")]
     [InlineData("(defmeta tag [] :on #{:fnction})", "metadata cannot go on this")]
     public void Metadata_that_is_wrong_is_reported(string source, string message) =>

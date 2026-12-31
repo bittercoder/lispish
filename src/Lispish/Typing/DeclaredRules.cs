@@ -52,18 +52,17 @@ internal static class DeclaredRules
                 "Write a rule, as in (declare (exactly-one path url)).");
         IReadOnlyList<ArgumentRule> rules = [.. declaration.Rest.Where(rule => !IsPure(rule)).Select(rule => ReadRule(rule, declaration, parameters, variables))];
         if (choices is null) return rules;
-        foreach (var rule in rules)
+        return [.. rules.Select(rule => rule with
         {
-            if (rule.When is { } deciding) Among(deciding, rule.Matches);
-            if (rule.Kind == RuleKind.Limit) Among(rule.Names[0], rule.Allowed);
-        }
-
-        return rules;
+            MatchesEnum = rule.When is { } deciding && Among(deciding, rule.Matches),
+            AllowsEnum = rule.Kind == RuleKind.Limit && Among(rule.Names[0], rule.Allowed)
+        })];
 
         // A value that the parameter never has would leave the rule saying nothing, without saying so.
-        void Among(string parameter, IReadOnlyList<SExprBase> values)
+        // Gives whether the parameter takes an enum.
+        bool Among(string parameter, IReadOnlyList<SExprBase> values)
         {
-            if (choices(parameter) is not var (takes, isEnum)) return;
+            if (choices(parameter) is not var (takes, isEnum)) return false;
             // As a call is compared with a rule: only a member of an enum is found however it is written.
             bool Is(KeywordValue written, KeywordValue taken) => isEnum
                 ? DotNet.SameMember(taken.Name, written.Name)
@@ -72,6 +71,7 @@ internal static class DeclaredRules
                 if (value is KeywordValue keyword && !takes.Any(t => t.Value is KeywordValue taken && Is(keyword, taken)))
                     throw Evaluator.WrongChoice(function, parameter, takes, value,
                         value.Position.IsKnown ? value.Position : declaration.Position, atArgument: value.Position.IsKnown);
+            return isEnum;
         }
     }
 

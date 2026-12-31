@@ -1,10 +1,10 @@
-error: Unknown mode
+error: Unknown value
   ┌─ declare-value-not-taken.lsp:2:33
   │
 2 │   (declare (only sep :when mode :fsat))
-  │                                 ^^^^^ f has no such mode
+  │                                 ^^^^^ mode cannot be :fsat
 
-f: the mode is one of
+f: mode is one of
 
     :fast
     :safe

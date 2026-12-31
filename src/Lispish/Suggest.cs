@@ -28,6 +28,15 @@ internal static class Suggest
             .Take(MaxSimilar).ToList();
     }
 
+    // A member of an enum is found whatever its case and hyphens, so a slip in one is judged without them.
+    public static IReadOnlyList<string> SimilarMembers(string written, IEnumerable<string> members)
+    {
+        static string Plain(string name) => name.Replace("-", "").ToLowerInvariant();
+        var byPlain = members.DistinctBy(Plain).ToDictionary(Plain);
+        if (byPlain.TryGetValue(Plain(written), out var same) && same != written) return [same];
+        return [.. Similar(Plain(written), byPlain.Keys).Select(plain => byPlain[plain])];
+    }
+
     public static string? DidYouMean(IReadOnlyList<string> names) =>
         names.Count == 0 ? null : $"Did you mean {Join(names, "or")}?";
 

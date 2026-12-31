@@ -127,7 +127,7 @@ public class LibraryProcessEdgeTests : IDisposable
     [InlineData("(def p (spawn (fn-async [] (receive :a 1 (after \"5\" 2)))))", "\"5\"", "receive: after")]
     [InlineData("(def s (spawn supervisor :one-for-one (list 5)))", "(list 5)", "supervisor: a child is made with")]
     [InlineData("(def s (spawn supervisor :one-for-one 5))", "5", "supervisor: expected a list of child specs")]
-    [InlineData("(def s (spawn supervisor :one-for-onee (list)))", ":one-for-onee", "supervisor: the strategy")]
+    [InlineData("(def s (spawn supervisor :one-for-onee (list)))", ":one-for-onee", "supervisor: strategy")]
     [InlineData("(def s (spawn supervisor :one-for-one (list) :max-restart 1))", ":max-restart", "unknown keyword")]
     [InlineData("(def s (spawn supervisor :one-for-one (list) :max-restarts -1))", "-1", "supervisor: :max-restarts")]
     [InlineData("(defserver s (init [] 1) (tell :go n (reply 1 n)))", "(reply 1 n)", "no caller to reply to")]

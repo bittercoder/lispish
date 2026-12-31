@@ -14,7 +14,7 @@ public sealed partial class Evaluator
         RequireIdentifier(name.Name, name, "defenum");
 
         var values = new System.Collections.Generic.List<TypeValue>();
-        var members = new Dictionary<string, string>(StringComparer.Ordinal);
+        var members = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var annotated in form.ToArray()[first..])
         {
             var written = MetaClause.Strip(annotated).Bare;

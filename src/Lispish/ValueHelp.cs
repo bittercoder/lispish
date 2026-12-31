@@ -73,7 +73,9 @@ internal static class ValueHelp
             var limit = written is null ? null : way.Rules.FirstOrDefault(r => r.Kind == RuleKind.Limit
                 && r.Names[0] == parameter.Name && RuleCheck.Applies(r, RuleCheck.ValueOf(way, written, r.When!, complete: false)));
             if (limit is not null)
-                values = [.. limit.Allowed.Select(a => values?.FirstOrDefault(v => v.Value.Equals(a)) ?? new TypeValue(a))];
+                values = [.. limit.Allowed.Select(a => values?.FirstOrDefault(v => v.Value.Equals(a)
+                    || limit.AllowsEnum && DotNet.SameMember(v.Value, a))
+                    ?? new TypeValue(a))];
             if (values is null) return null;
             // One written as [n [:drop | :slide]] is named for its first argument, and the values are of its second.
             var name = parameter.Name.Split(' ')[0];

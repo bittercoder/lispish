@@ -1,12 +1,12 @@
-error: Unknown colour
+error: Unknown value
   ┌─ value-set-enum.lsp:3:8
   │
 2 │ (defn paint [(colour :type Colour)] colour)
   │                            ------ colour is declared here
 3 │ (paint :gren)
-  │        ^^^^^ paint has no such colour
+  │        ^^^^^ colour cannot be :gren
 
-paint: the colour is one of
+paint: colour is one of
 
     :red    stop
     :green  go

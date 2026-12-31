@@ -1,12 +1,12 @@
-error: Unknown mode
+error: Unknown value
   ┌─ agent-error-mode.lsp:1:28
   │
 1 │ (set-error-mode! (agent 1) :ignore)
-  │                            ^^^^^^^ set-error-mode! has no such mode
+  │                            ^^^^^^^ mode cannot be :ignore
 
 set-error-mode!: mode must be one of :fail or :continue, but was given :ignore
 
-set-error-mode!: the mode is one of
+set-error-mode!: mode is one of
 
     :fail
     :continue
