@@ -72,3 +72,28 @@ public sealed class DotNetDeclarationTests
             (defn f [] (System.Environment:Exit 1))
             """, "f"));
 }
+
+/// <summary>What is offered while a declaration is typed, closed or not.</summary>
+public sealed class DotNetDeclarationCompletionTests
+{
+    private static IReadOnlyList<string> Offered(string source)
+    {
+        using var evaluator = new Evaluator();
+        return new Completer(evaluator).Complete(source.Replace("|", ""), source.IndexOf('|')).Items;
+    }
+
+    [Theory]
+    [InlineData("(declare-dotnet System.Guid (member NewG|))")]
+    [InlineData("(declare-dotnet System.Guid (member NewG|")]
+    public void Members_of_the_type_are_completed(string source) => Assert.Equal(["NewGuid"], Offered(source));
+
+    [Theory]
+    [InlineData("(declare-dotnet System.Guid :effect :re|)")]
+    [InlineData("(declare-dotnet System.Guid (member NewGuid :effect :re|")]
+    public void Effects_are_completed(string source) => Assert.Equal([":reads"], Offered(source));
+
+    [Theory]
+    [InlineData("(declare-dotnet System.Gui|)")]
+    [InlineData("(declare-dotnet System.Gui|")]
+    public void Type_names_are_completed(string source) => Assert.Contains("Guid", Offered(source));
+}
