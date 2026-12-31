@@ -47,7 +47,9 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
         new("Atom", null, [BuiltinType.Atom]),
         new("TRef", null, [BuiltinType.TRef]),
         new("Pid", null, [BuiltinType.Pid]),
-        new("Ref", null, [BuiltinType.Ref])
+        new("Ref", null, [BuiltinType.Ref]),
+        new("Chan", null),
+        new("Agent", null)
     }.ToDictionary(t => t.Name, StringComparer.Ordinal);
 
     /// <summary>The type that a name stands for, which may be written as <c>lispish/Name</c>.</summary>

@@ -43,7 +43,8 @@ internal static class TypeHelp
         ["Keyword"] = "A keyword, such as :name.", ["Symbol"] = "A symbol.", ["List"] = "A list.", ["Vector"] = "A vector.",
         ["Set"] = "A set.", ["Map"] = "A map.", ["LazySeq"] = "A lazy sequence.", ["Array"] = "A .NET array.",
         ["Seq"] = "Anything that can be walked.", ["Function"] = "A function.", ["Atom"] = "An atom.", ["TRef"] = "A tref.",
-        ["Pid"] = "A process's id.", ["Ref"] = "A reference."
+        ["Pid"] = "A process's id.", ["Ref"] = "A reference.",
+        ["Chan"] = "A channel.", ["Agent"] = "An agent."
     };
 
     public static string? DocOf(string name) =>

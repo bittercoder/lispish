@@ -42,6 +42,21 @@ would give. Neither runs what you give it:
 ;=> :unknown
 ```
 
+## Types of the core library
+
+The functions of the core library have types too, and `doc` shows them:
+
+```lisp
+(doc take)
+;out> (take n coll)
+;out> Types: n Number, coll (or Seq nil). Returns (or Seq nil).
+;out> Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.
+```
+
+Your editor and `lispish check` judge a call of one as they judge yours, so `(take "two" [1 2])` is reported. These
+types add no check as the program runs: each function checks its own arguments. Some names have no types yet, such as
+special forms, macros and the data frame library.
+
 ## Which types there are
 
 | Written | Takes |
@@ -50,6 +65,7 @@ would give. Neither runs what you give it:
 | `Byte`, `Int16`, `Int32`, `Int64`, `Single`, `Double`, `Decimal` | A number that .NET would take as that type |
 | `String`, `Char`, `Boolean`, `Keyword`, `Symbol`, `Function` | A value of that kind |
 | `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Seq` | A collection. `(List Int32)` checks the items too |
+| `Pid`, `Ref`, `Atom`, `TRef`, `Agent`, `Chan` | A process's id, a reference, an atom, a tref, an agent or a channel |
 | `Any`, `Object` | Anything, or anything but `nil` |
 | `(one-of :a :b)`, `(suggest :a :b)` | [One of the values](value-sets.md), or any value with those offered |
 | An enum, a record, a union, or a .NET type | A value of it |

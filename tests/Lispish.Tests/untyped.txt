@@ -229,7 +229,6 @@ stop-forward
 stop-server
 stop-watch
 supervisor
-symbol
 temporary
 throw
 to-writer

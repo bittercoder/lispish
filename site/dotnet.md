@@ -112,5 +112,12 @@ read it. `doto` runs several steps on one object and returns the object.
 (reflect System.Math :match "Sqrt")
 ```
 
+A member that may give or take `null` in C# is shown with `(or T nil)`. A `params` parameter is shown after `&`, and
+one that C# lets you leave out after `optional`.
+
+```lisp
+(reflect System.Environment :match "GetEnvironmentVariable")
+```
+
 You can use only public types and members. To define your own types, see [Classes](classes.md), and
 [`defexception`](exceptions.md) for exception types. To call Lispish from C#, see [Embedding Lispish](embedding.md).

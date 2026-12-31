@@ -1,6 +1,7 @@
 ; The types of what the language provides: (name [parameter Type ...] Result), with the result left out where no one
 ; type says it. Nothing here is checked at run time, as each function checks its own arguments, so a type must take
-; everything that its function does. A name that is not here, or lacks a parameter, is on tests/Lispish.Tests/untyped.txt.
+; everything that its function does; arithmetic also takes .NET values with operators, which have no name here.
+; A name that is not here, or lacks a parameter, is on tests/Lispish.Tests/untyped.txt.
 
 ; numbers
 (+ [numbers Number] Number)
@@ -170,7 +171,7 @@
 (spawn-monitor [f Function args Any])
 (sharing-check [] Keyword)
 (self [] Pid)
-(send [pid (or Pid Keyword) message Any args Any])
+(send [pid (or Pid Keyword Agent) message Any args Any])
 (whereis [name Keyword] (or Pid nil))
 (registered [] List)
 (register [name Keyword pid Pid])

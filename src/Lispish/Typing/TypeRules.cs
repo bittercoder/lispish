@@ -30,7 +30,7 @@ internal static class TypeRules
 
     private static readonly HashSet<string> Fractional = ["Single", "Double", "Decimal", "Ratio"];
 
-    private static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "LazySeq", "Array", "Seq"];
+    private static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "Map", "LazySeq", "Array", "Seq"];
 
     public static CarriedType Carry(TypeExpr type)
     {
@@ -199,7 +199,8 @@ internal static class TypeRules
         "Set" => value is SetValue set && AllOf(set.Items, type, passes),
         // A lazy sequence is not run to see what is in it.
         "LazySeq" => value is LazySeq,
-        "Seq" => value is LazySeq || Items(value) is { } items && AllOf(items, type, passes),
+        // What is walked without a list of its items is not run to see what is in it.
+        "Seq" => Items(value) is { } items ? AllOf(items, type, passes) : Evaluator.IsSeqable(value),
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
             || map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes))),
         "Function" => Evaluator.IsCallable(value),
@@ -207,6 +208,8 @@ internal static class TypeRules
         "TRef" => value is TRefCell,
         "Pid" => value is PidValue,
         "Ref" => value is RefValue,
+        "Chan" => value is ChanValue,
+        "Agent" => value is AgentCell,
         "Boolean" => value is BooleanValue,
         "String" => value is StringValue,
         "Char" => value is CharacterValue,

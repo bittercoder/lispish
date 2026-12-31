@@ -66,6 +66,8 @@ public sealed partial class Evaluator
         TRefCell => new Symbol("TRef"),
         PidValue => new Symbol("Pid"),
         RefValue => new Symbol("Ref"),
+        ChanValue => new Symbol("Chan"),
+        AgentCell => new Symbol("Agent"),
         _ => new Symbol(Blame.TypeName(value))
     };
 

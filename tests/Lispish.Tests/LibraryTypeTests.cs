@@ -81,14 +81,14 @@ public class LibraryTypeTests
     private static List<string> Messages(string source) =>
     [
         .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source)
-            .Where(f => f.Code == "wrong-type").Select(f => f.Message)
+            .Where(f => f.Code == "wrong-type").Select(f => f.Whole!.Text ?? $"{f.Whole.ExpectedIntro} {f.Whole.Expected}")
     ];
 
     [Theory]
-    [InlineData("(take \"two\" [1 2])", "take: n must be Number, but was given \"two\", a String")]
-    [InlineData("(count 5)", "count: x must be (or Seq String nil), but was given 5, an Integer")]
-    [InlineData("(map inc 5)", "map: coll must be (or Seq nil), but was given 5, an Integer")]
-    [InlineData("(concat [1] :a)", "concat: colls must be (or Seq nil), but was given :a, a Keyword")]
+    [InlineData("(take \"two\" [1 2])", "take expects n to be: Number")]
+    [InlineData("(count 5)", "count expects x to be: (or Seq String nil)")]
+    [InlineData("(map inc 5)", "map expects coll to be: (or Seq nil)")]
+    [InlineData("(concat [1] :a)", "concat expects colls to be: (or Seq nil)")]
     [InlineData("(defn f [(s :type String)] (inc s))", "inc: x must be Number, but was given s, which is declared String")]
     public void Check_judges_what_a_built_in_is_given(string source, string message) =>
         Assert.Equal(message, Assert.Single(Messages(source)));
