@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
 namespace Lispish;
@@ -106,10 +107,10 @@ public sealed partial class Evaluator
         static bool Asks(string name) => name == "awaits?";
 
         // Looked at for every macro of the library as each evaluator starts, so it makes nothing as it goes.
-        static bool Any(IReadOnlyList<SExprBase> body, Func<string, bool> wanted)
+        static bool Any(ImmutableArray<SExprBase> body, Func<string, bool> wanted)
         {
-            for (var i = 0; i < body.Count; i++)
-                if (Mentions(body[i], wanted))
+            foreach (var form in body)
+                if (Mentions(form, wanted))
                     return true;
             return false;
         }

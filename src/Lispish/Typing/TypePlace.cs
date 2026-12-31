@@ -116,14 +116,20 @@ internal static class TypePlace
 
     // Whether this is the type that follows the :returns of a form.
     private static bool IsResult(string text, Node form, Node child) =>
-        form.Kind == NodeKind.List && form.Children.IndexOf(child) is > 1 and var at
-        && Word(text, form.Children[at - 1]) == ":returns" && IsResultMarker(text, form, at - 1);
+        IsResultAt(text, form, form.Children.IndexOf(child));
+
+    private static bool IsResultAt(string text, Node form, int at) =>
+        at > 1 && form.Kind == NodeKind.List && Is(text, form.Children[at - 1], ":returns")
+        && IsResultMarker(text, form, at - 1);
 
     private static bool IsDeftype(string text, Node form) => form.Head is { } head && Is(text, head, "deftype");
 
     // Whether this is the type that a deftype gives its name to.
     private static bool IsAliased(string text, Node form, Node child) =>
-        IsDeftype(text, form) && form.Children.IndexOf(child) >= 2 && child.Kind != NodeKind.String;
+        IsDeftype(text, form) && IsAliasedAt(form, form.Children.IndexOf(child));
+
+    // Of a deftype.
+    private static bool IsAliasedAt(Node form, int at) => at >= 2 && form.Children[at].Kind != NodeKind.String;
 
     // Whether a list is part of a type that a parameter, a result or a deftype is written with.
     public static bool IsInType(string text, Node list) => !IsInTest(text, list) && IsWrittenInType(text, list);
@@ -151,17 +157,19 @@ internal static class TypePlace
         return written;
     }
 
-    // It visits every node of a document at each change to it, so it makes nothing for one that has no type.
+    // Every node of a document is visited at each change, so a node with no type allocates nothing here.
     private static void Gather(string text, Node node, List<Node> written)
     {
         var children = node.Children;
         if (children.Count == 0) return;
 
         var marker = -1;
-        if (node.Kind == NodeKind.List && IsParameter(text, node))
+        if (node.Kind == NodeKind.List)
             for (var i = 0; marker < 0 && i < children.Count; i++)
                 if (Is(text, children[i], ":type"))
                     marker = i;
+        // Asked only of a list with a :type in it, as it takes words from the text.
+        if (marker >= 0 && !IsParameter(text, node)) marker = -1;
 
         for (var i = 0; i < (marker < 0 ? children.Count : marker); i++) Gather(text, children[i], written);
         for (var i = marker < 0 ? children.Count : marker + 1; i < children.Count; i++) written.Add(children[i]);
@@ -169,8 +177,7 @@ internal static class TypePlace
         // Those of the result are found again by the walk above, which takes it for code.
         var deftype = IsDeftype(text, node);
         for (var i = 1; i < children.Count; i++)
-            if (i > 1 && Is(text, children[i - 1], ":returns") && node.Kind == NodeKind.List && IsResultMarker(text, node, i - 1)
-                || deftype && i >= 2 && children[i].Kind != NodeKind.String)
+            if (IsResultAt(text, node, i) || deftype && IsAliasedAt(node, i))
                 written.Add(children[i]);
     }
 

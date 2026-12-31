@@ -81,7 +81,7 @@ internal sealed class CrossFile(Workspace workspace)
         }
 
         if (Defines(file, name)) return new Origin(file, name);
-        // It is asked at every call of a name from elsewhere, so nothing is made for a require that says nothing of it.
+        // Every call of a name from elsewhere comes here, so a require that does not refer the name allocates nothing.
         foreach (var require in file.Requires)
             for (var i = 0; i < require.Refer.Count; i++)
                 if (require.Refer[i] is var referred
@@ -108,7 +108,7 @@ internal sealed class CrossFile(Workspace workspace)
     /// </summary>
     public Origin? LocalNameOf(FileInfo file, string name) =>
         !name.Contains('/') && file.Requires.Any(r => r.Refer.Any(x => x.Local == name && x.Name != name))
-        && !file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6)
+        && !Defines(file, name)
             ? new Origin(file, name)
             : null;
 
@@ -151,7 +151,7 @@ internal sealed class CrossFile(Workspace workspace)
                     if (file.ExportList.Contains(referred.Local)) Visit(file, referred.Local, editable && referred.Local == name);
                 }
 
-                if (require.Alias is null && require.Refer.Count == 0 && !file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6))
+                if (require.Alias is null && require.Refer.Count == 0 && !Defines(file, name))
                     foreach (var o in resolver.Globals(name)) Add(file, o.Range, false, editable);
 
                 // A name a loaded file defines is global, so it is also there for whatever loads the file that loads it.

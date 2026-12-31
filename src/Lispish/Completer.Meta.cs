@@ -7,7 +7,7 @@ public sealed partial class Completer
     // Where the key of an entry of (:meta ...) is written, the keys that fit what the clause is on are offered.
     private Completions? MetaKeyCompletions(string text, int start, int cursor)
     {
-        var chain = CompletionScope.Around(Read(text), cursor);
+        var chain = CompletionScope.Around(Syntax.Of(text), cursor);
         if (chain is not [.., var clause, var entry] || Head(clause) != ":meta"
             || entry.Children.Any(c => c.Start < start && c.End <= start))
             return null;
@@ -15,7 +15,7 @@ public sealed partial class Completer
         var keys = evaluator.BuiltInMetaKeys.Values.ToDictionary(
             k => k.Name, k => (Targets: k.Targets.ToArray(), k.Doc), StringComparer.Ordinal);
         foreach (var key in evaluator.GlobalMetaKeys()) keys[key.Name] = ([.. key.Targets], key.Doc);
-        foreach (var node in Read(text).Top)
+        foreach (var node in Syntax.Of(text).Top)
         {
             if (Head(node) != "defmeta") continue;
             try

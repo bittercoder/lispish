@@ -48,10 +48,7 @@ internal sealed class Syntax
     // is. No one changes a shape once it has been read.
     private static readonly ConditionalWeakTable<string, Syntax> Shapes = [];
 
-    /// <summary>
-    /// The same of a piece cut from a document to be asked about once, which there is one of for each definition and
-    /// is not worth keeping.
-    /// </summary>
+    // For a piece cut from a document, such as one definition: there are too many of them to keep a shape for each.
     public static Syntax OfPiece(string text)
     {
         var syntax = Read(text, recover: false);

@@ -6,8 +6,8 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // The rules that a declaration makes between arguments. It is apart from MakeClosure so that a function with none
-    // makes nothing for them.
+    // The rules that a declaration makes between arguments. Apart from MakeClosure, so that a function with no
+    // declaration allocates nothing for the lambda here.
     private IReadOnlyList<ArgumentRule>? ReadRules(List declaration, ImmutableArray<string>.Builder names, int required, int restAt,
         ImmutableArray<DeclaredParameter?>.Builder? declared, IReadOnlyList<string>? typeVariables, string? name) =>
         DeclaredRules.Read(declaration,
