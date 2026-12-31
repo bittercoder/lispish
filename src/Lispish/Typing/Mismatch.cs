@@ -7,7 +7,7 @@ internal readonly record struct PathStep(int Index, SExprBase? Key = null, bool 
     public string? Field { get; init; }
 
     public override string ToString() => Field is not null ? $"field {Field}"
-        : Key is null ? $"item {Index + 1}"
+        : Key is null ? Index < 0 ? "an item" : $"item {Index + 1}"
         : IsKey ? $"the key {Key.ToSyntax()}"
         : Key is KeywordValue ? $"key {Key.ToSyntax()}" : $"the value at {Key.ToSyntax()}";
 }

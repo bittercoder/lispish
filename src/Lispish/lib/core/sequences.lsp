@@ -278,7 +278,7 @@
 ; Passing over an item already seen is a tail call, so a long run of them takes no stack.
 (defn %distinct-from [seen items]
   (cond (empty? items) '()
-        (%map-has? seen (first items)) (%distinct-from seen (rest items))
+        (%seen? seen (first items)) (%distinct-from seen (rest items))
         :else (cons (first items) (%distinct (conj seen (first items)) (rest items)))))
 
 ; What the patterns of let and of parameters are written out as.

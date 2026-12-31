@@ -26,8 +26,8 @@ public sealed partial class Evaluator
         return lookup switch
         {
             KeywordValue keyword => Entry(keyword, args[0], fallback, args.Length == 2, call, at),
-            MapValue map => map.Items.TryGetValue(args[0], out var found) ? found : fallback,
-            SetValue set => set.Items.Contains(args[0]) ? args[0] : NilValue.Instance,
+            MapValue map => TryLookUp(map, args[0], out var found) ? found : fallback,
+            SetValue set => Holds(set, args[0]) ? args[0] : NilValue.Instance,
             _ => ItemAt((VectorValue)lookup, args[0], call, at)
         };
     }
@@ -52,6 +52,39 @@ public sealed partial class Evaluator
             diagnostic = AdviseValueAlone(diagnostic, call.First.ToSyntax(), call.First.Position);
         return error.Placed(at, diagnostic);
     }
+
+    // An enum's value also finds the keyword that it is written as, so that a lookup is the same before and after a
+    // keyword is made that value.
+    private static bool TryLookUp(MapValue map, SExprBase key, out SExprBase value) =>
+        map.Items.TryGetValue(key, out value!) || WrittenAs(key) is { } keyword && map.Items.TryGetValue(keyword, out value!);
+
+    private static bool Holds(SetValue set, SExprBase item) =>
+        set.Items.Contains(item) || WrittenAs(item) is { } keyword && set.Items.Contains(keyword);
+
+    // The key that a change is made to: the keyword that an enum's value finds, where that is what is held.
+    private static SExprBase HeldAs(SExprBase key, Func<SExprBase, bool> holds) =>
+        WrittenAs(key) is { } keyword && !holds(key) && holds(keyword) ? keyword : key;
+
+    // The arguments of a change to a map or set, with each key after the first argument as it is held.
+    private static IReadOnlyList<SExprBase> WithHeldKeys(
+        IReadOnlyList<SExprBase> args, int step, Func<SExprBase, bool> holds)
+    {
+        SExprBase[]? changed = null;
+        for (var i = 1; i < args.Count; i += step)
+        {
+            var key = HeldAs(args[i], holds);
+            if (ReferenceEquals(key, args[i])) continue;
+            changed ??= [.. args];
+            changed[i] = key;
+        }
+
+        return changed ?? args;
+    }
+
+    private static KeywordValue? WrittenAs(SExprBase key) =>
+        key is DotNetObject { Value: System.Enum value } && DotNet.EnumSyntax(value) is [':', .. var name]
+            ? new KeywordValue(name)
+            : null;
 
     // What (get collection key default) gives, except that nil has no entries.
     private SExprBase Entry(
