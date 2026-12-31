@@ -574,11 +574,17 @@ internal sealed partial class Inference(ITypeSource source)
                         : $"{only.Name} has {Suggest.Join([.. all.Select(f => ":" + f)])}."));
             else
             {
-                Action<string, SourcePosition, string, Inferred, string> report =
-                    lacking.Count == cases.Count ? source.Report : source.ReportStrict;
-                report($"{names} {(lacking.Count == 1 ? "has" : "have")} no key :{key.Name}", at,
-                    $"{Said(written)} may be {Article(lacking[0].Name)}, which has no :{key.Name}", target,
-                    hint ?? $"Take {Said(written)} apart with match, or ask with {lacking[0].Name}? first.");
+                var said = Said(written);
+                var message = $"{names} {(lacking.Count == 1 ? "has" : "have")} no key :{key.Name}";
+                // Where no case has it, running always throws, and no test of the case would help.
+                if (lacking.Count == cases.Count)
+                    source.Report(message, at, $"nothing that {said} can be has :{key.Name}", target,
+                        hint ?? (all.Count == 0
+                            ? "None of its cases has keys."
+                            : $"Its cases have {Suggest.Join([.. all.Select(f => ":" + f)], "and")}."));
+                else
+                    source.ReportStrict(message, at, $"{said} may be {Article(lacking[0].Name)}, which has no :{key.Name}",
+                        target, hint ?? $"Take {said} apart with match, or ask with {lacking[0].Name}? first.");
             }
 
             return null;

@@ -1,0 +1,12 @@
+error: Wrong type
+  ┌─ main.lsp:4:3
+  │
+3 │ (defn size [(s :type Shape)]
+  │                      ----- s is declared Shape
+4 │   (:width s))
+  │   ^^^^^^^^^^ s may be a circle, which has no :width
+
+circle and square have no key :width
+
+Take s apart with match, or ask with circle? first.
+Checked 1 file: 1 error.
