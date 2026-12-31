@@ -268,24 +268,20 @@ internal sealed partial class Server
             var library = LibraryOnce(use.Name);
             return library is null || !LibraryClaims ? null : new Callable.Library(library);
         };
-        typeSource.Report = (message, at, label, origin, hint) => Emit(new Diagnostic("Wrong type")
-        {
-            Primary = new Label(at, label),
-            Secondary = origin.At.IsKnown && origin.Why is not null ? [new Label(origin.At, origin.Why)] : [],
-            Text = message,
-            Hint = hint
-        }, at, message, "wrong-type");
-
-        typeSource.ReportStrict = (message, at, label, origin, hint) =>
-        {
-            if (!strict) return;
-            Emit(new Diagnostic("Unknown field")
+        void Judged(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            Emit(new Diagnostic(title)
             {
                 Primary = new Label(at, label),
                 Secondary = origin.At.IsKnown && origin.Why is not null ? [new Label(origin.At, origin.Why)] : [],
                 Text = message,
                 Hint = hint
-            }, at, message, "strict");
+            }, at, message, code);
+
+        typeSource.Report = (message, at, label, origin, hint) =>
+            Judged("Wrong type", "wrong-type", message, at, label, origin, hint);
+        typeSource.ReportStrict = (message, at, label, origin, hint) =>
+        {
+            if (strict) Judged("Unknown field", "strict", message, at, label, origin, hint);
         };
 
         int? DeclarationOf(Symbol symbol) =>

@@ -50,7 +50,7 @@ internal sealed partial class Inference
                 if (source.ReadType(type, []) is { } read)
                     yield return (name, passed ? new(Holds.Is, read, Matched: true) : new(Holds.IsNot, read));
                 break;
-            case "=" or "/=" when arguments is [var one, var other]:
+            case "=" or "/=" or "!=" or "not=" when arguments is [var one, var other]:
                 var (tested, value) = one is Symbol first && TypeSyntax.IsLiteral(other) ? (first, other)
                     : other is Symbol second && TypeSyntax.IsLiteral(one) ? (second, one)
                     : (null, null);
@@ -161,8 +161,10 @@ internal sealed partial class Inference
                 // The members that are of the type say more than it does, such as what a union is applied to.
                 if (found is not null && Kept(found.Type, m => Within(m, fact.Type), out var within))
                     return found with { Type = within, Matched = fact.Matched };
-                // A predicate such as list? holds of values of more than one type.
-                if (fact.Value is not null) return found;
+                // What is known to pass already may say more than the test. A predicate such as list? holds of values of
+                // more than one type, so it says no type at all.
+                if (found is not null && Members(found.Type).All(m => Within(m, fact.Type)) || fact.Value is not null)
+                    return found;
                 return new(Keeping(fact.Type, found?.Type), found?.Why, found?.At ?? default) { Matched = fact.Matched };
             case Holds.IsNot:
                 return found is not null && Kept(found.Type, m => !Within(m, fact.Type!), out var others)
@@ -172,7 +174,7 @@ internal sealed partial class Inference
                 if (found is null || !Kept(found.Type, m => CanHold(m, fact.Value!), out var holding)) holding = found?.Type;
                 return holding switch
                 {
-                    ValuesType { Open: false } set when set.Has(fact.Value!) => found! with { Type = OneOf(set, v => v.Equals(fact.Value)) },
+                    ValuesType { Open: false } set when set.Has(fact.Value!) => found! with { Type = OneOf(set, v => Same(set, v, fact.Value!)) },
                     NamedType { Name: "Boolean" } when fact.Value is BooleanValue =>
                         found! with { Type = new ValuesType(false, new TypeValue(fact.Value)) },
                     null => null,
@@ -184,7 +186,7 @@ internal sealed partial class Inference
                 var ways = fact.Ways!.Select(way => Given(way, found)).ToList();
                 if (ways.Any(w => w is null || ReferenceEquals(w, found))) return found;
                 var either = ways.Select(w => w!.Type).Distinct().ToArray();
-                return ways[0]! with { Type = either is [var one] ? one : TypeSubstitution.Union(either) };
+                return ways[0]! with { Type = TypeSubstitution.Union(either) };
         }
     }
 
@@ -227,9 +229,7 @@ internal sealed partial class Inference
             kept.AddRange(passed.Count == members.Count ? [choice] : passed);
         }
 
-        left = !dropped || kept.Count == 0 ? type
-            : kept is [var one] ? one
-            : TypeSubstitution.Union([.. kept]);
+        left = !dropped || kept.Count == 0 ? type : TypeSubstitution.Union([.. kept]);
         return !ReferenceEquals(left, type);
     }
 
@@ -242,7 +242,8 @@ internal sealed partial class Inference
             return member.Declared is { } use && SumTypes.SameDefinition(use.Definition, asked.Definition)
                 && (asked.CaseName is null || asked.CaseName == use.CaseName)
                 && (asked.Arguments.Count == 0 || asked.Arguments.SequenceEqual(use.Arguments));
-        return member.Declared is null && TypeRules.Between(member, type) == Fit.Always;
+        // A constraint that deftype named is a choice of one, which its base type speaks for.
+        return member.Declared is null or { Definition.Kind: TypeDefKind.Choice } && TypeRules.Between(member, type) == Fit.Always;
     }
 
     private static bool CanHold(TypeExpr member, SExprBase value) => member switch
@@ -257,7 +258,11 @@ internal sealed partial class Inference
     };
 
     private static TypeExpr OneOf(ValuesType set, Func<SExprBase, bool> keep) =>
-        new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]);
+        new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]) { IsEnum = set.IsEnum };
+
+    // A value of an enum is the same however it is spelled.
+    private static bool Same(ValuesType set, SExprBase one, SExprBase other) =>
+        one.Equals(other) || set.IsEnum && DotNet.SameMember(one, other);
 
     // The type without one value, where it lists its values.
     private static TypeExpr Without(TypeExpr type, SExprBase value)
@@ -267,14 +272,14 @@ internal sealed partial class Inference
             case NamedType { Name: "Boolean" } when value is BooleanValue b:
                 return new ValuesType(false, new TypeValue(new BooleanValue(!b.Value)));
             case ValuesType { Open: false } set when set.Has(value) && set.Values.Count > 1:
-                return OneOf(set, v => !v.Equals(value));
+                return OneOf(set, v => !Same(set, v, value));
             case UnionType union:
                 var left = union.Choices
                     .Where(c => c is not ValuesType { Open: false, Values: [var only] } || !only.Value.Equals(value))
                     .Select(c => Without(c, value)).ToArray();
                 if (left.Length == union.Choices.Count && left.Zip(union.Choices).All(p => ReferenceEquals(p.First, p.Second)))
                     return type;
-                return left is [var one] ? one : TypeSubstitution.Union(left);
+                return TypeSubstitution.Union(left);
             default:
                 return type;
         }

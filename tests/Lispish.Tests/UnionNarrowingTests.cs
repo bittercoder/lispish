@@ -8,6 +8,8 @@ public sealed class UnionNarrowingTests
     private const string Types = """
         (strict)
         (defunion Result<A> (ok (v :type A)) (err (why :type String)))
+        (deftype Email (where String (fn [s] true) "an address"))
+        (defenum Colour :red :green)
         (defunion Shape (circle (name :type String) (r :type Integer)) (square (name :type Keyword) (side :type Integer)) (dot))
         (defn text [(s :type String)] :returns Integer 1)
         (defn number [(n :type Integer)] :returns Integer 1)
@@ -50,6 +52,9 @@ public sealed class UnionNarrowingTests
     [InlineData(Mode, "(if (= m :on) 1 (match m :off 2))")]
     [InlineData(Mode, "(if (/= m :on) (match m :off 2) 1)")]
     [InlineData(Mode, "(match m :on 1 other (match other :off 2))")]
+    [InlineData("(x :type (or String nil))", "(if (not= x nil) (text x) 0)")]
+    [InlineData("(x :type (or Email Integer))", "(if (string? x) 1 (number x))")]
+    [InlineData("(c :type Colour)", "(if (= c :Red) (match c :red 1) 0)")]
     [InlineData("(b :type Boolean)", "(if (= b true) 1 (match b false 2))")]
     public void A_test_says_something_in_both_branches(string parameter, string body) =>
         Assert.Empty(Errors(In(parameter, body)));
@@ -58,6 +63,7 @@ public sealed class UnionNarrowingTests
     [InlineData(R, "(if (ok? r) 1 (good r))", "err")]
     [InlineData(Either, "(if (string? x) 1 (text x))", "Integer")]
     [InlineData(Either, "(if (= x \"a\") (number x) 1)", "String")]
+    [InlineData(Mode, "(if (keyword? m) (match m :on 1) 2)", ":off")]
     public void What_is_left_is_judged(string parameter, string body, string said) =>
         Assert.Contains(said, Assert.Single(Errors(In(parameter, body))));
 

@@ -79,7 +79,11 @@ internal sealed partial class Inference(ITypeSource source)
         TypeOf(value) is not { } found
             ? null
             // What a test has found a name to be is not widened again.
-            : found with { Type = value is Symbol tested && Narrows(tested) ? found.Type : SumTypes.Widened(found.Type), Why = found.Why ?? $"{name.Name} is {Said(value)}" });
+            : found with
+            {
+                Type = value is Symbol tested && Narrows(tested) ? found.Type : SumTypes.Widened(found.Type),
+                Why = found.Why ?? $"{name.Name} is {Said(value)}"
+            });
 
     // The names that were worked out, with where each is declared.
     public IEnumerable<(int Declaration, TypeExpr Type)> Bound()

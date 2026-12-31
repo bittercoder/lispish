@@ -79,7 +79,7 @@ internal sealed partial class Inference
     }
 
     // What a value is where it is known not to be nil.
-    public Inferred Some(Inferred found) => found with { Type = NotNil(found.Type) };
+    private static Inferred Some(Inferred found) => found with { Type = NotNil(found.Type) };
 
     private static TypeExpr NotNil(TypeExpr type) =>
         type is UnionType union && union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToArray() is { Length: > 0 } rest
