@@ -87,6 +87,23 @@ public class ExpectTests
         + "(defrecord P [x]) (list before (matches? (List P) ps))", "(true false)")]
     public void A_remembered_check_answers_as_a_new_one_would(string code, string expected) => Assert.Equal(expected, Run(code));
 
+    [Theory]
+    [InlineData("(assoc (expect (Map Keyword Integer) {:a 1}) :b 2)", true)]
+    [InlineData("(assoc (expect (Map Keyword Integer) {:a 1}) :b \"x\")", false)]
+    [InlineData("(dissoc (expect (Map Keyword Integer) {:a 1}) :a)", true)]
+    [InlineData("(conj (expect (Map Keyword Integer) {:a 1}) [:b 2])", true)]
+    [InlineData("(conj (expect (Set Integer) #{1}) 2)", true)]
+    [InlineData("(conj (expect (Set Integer) #{1}) \"x\")", false)]
+    [InlineData("(disj (expect (Set Integer) #{1}) 1)", true)]
+    public void A_changed_dictionary_or_set_keeps_its_mark_if_what_is_added_fits(string code, bool marked)
+    {
+        using var evaluator = new Evaluator();
+
+        var changed = evaluator.EvalAll(code);
+
+        Assert.Equal(marked, (changed is MapValue map ? map.Checked : ((SetValue)changed).Checked) is not null);
+    }
+
     [Fact]
     public void A_recursion_over_a_list_checks_each_item_once()
     {

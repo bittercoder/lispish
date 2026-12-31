@@ -55,6 +55,16 @@ internal static class Remembered
         return true;
     }
 
+    // The mark for a dictionary or set made from a marked one by adding these, where they fit it too.
+    public static object? With(object? marked, IEnumerable<(SExprBase Key, SExprBase? Value)> added,
+        Func<SExprBase, SExprBase, bool> passes) => marked switch
+    {
+        NamedType { Arguments: [var key, var value] } => added.All(e =>
+            TypeRules.Accepts(e.Key, key, passes) && TypeRules.Accepts(e.Value!, value, passes)) ? marked : null,
+        NamedType { Arguments: [var item] } => added.All(e => TypeRules.Accepts(e.Key, item, passes)) ? marked : null,
+        _ => null
+    };
+
     // As far as it has been made: what is yet to be made of a lazy sequence is checked as it is used.
     public static bool Sequence(ISequence sequence, TypeExpr item, Func<SExprBase, SExprBase, bool>? passes)
     {
