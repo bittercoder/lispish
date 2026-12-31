@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ effect-of-not-a-name.lsp:1:12
+  │
+1 │ (effect-of 1)
+  │            ^ this is an Integer
+
+The effect-of macro expects this argument to be:
+
+    a function, or its name
+
+But this argument has this value:
+
+    1

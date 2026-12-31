@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ effect-of-not-a-function.lsp:2:1
+  │
+2 │ (effect-of x)
+  │ ^^^^^^^^^^^^^
+
+The effect-of function expects this argument to be of this type:
+
+    a function, or its name
+
+But it was given this value:
+
+    1

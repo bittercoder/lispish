@@ -30,6 +30,7 @@ value-sets.md
 shapes.md
 constraints.md
 argument-rules.md
+effects.md
 destructuring.md
 quoting.md
 [Values]
