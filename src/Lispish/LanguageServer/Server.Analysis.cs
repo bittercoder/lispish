@@ -666,6 +666,41 @@ internal sealed partial class Server
                 () => Evaluator.CoreArityDiagnostic(written, use.Name, Session) ?? Unwritten(subject, count, given, written.Position));
         }
 
+        // A step of a thread is a call with one more argument than is written in it.
+        foreach (var (form, headIsLocal, _, _) in resolver.Calls)
+        {
+            if (headIsLocal || form is not { Count: > 2, First: Symbol { Name: "->" or "->>", Position.IsKnown: true } thread }
+                || file.Definitions.Any(d => d.Name == thread.Name))
+                continue;
+            var at = new TextIndex(text).Offset(form.Position);
+            var whole = new TextRange(at, Parser.EndOfExpression(text, at) ?? at + 1);
+            if (opaque.Holds(whole) || thrown.Holds(whole)) continue;
+            foreach (var (head, call, _) in Steps(form, thread.Name == "->>"))
+            {
+                if (head is not Symbol { Position.IsKnown: true } function) continue;
+                var start = new TextIndex(text).Offset(function.Position);
+                if (!byStart.TryGetValue(start, out var use) || use.IsLocal) continue;
+                var given = call.Count - 1;
+                string subject, count;
+                if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is { } callee)
+                {
+                    if (callee.Signatures.Any(s => s.Accepts(given))) continue;
+                    (subject, count) = ($"The function {callee.Name}", Range(callee.Signatures));
+                }
+                else
+                {
+                    if (file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
+                        || Evaluator.CoreArity(use.Name, Session) is not var (required, most)
+                        || given >= required && given <= most)
+                        continue;
+                    (subject, count) = ($"The function {use.Name}", Evaluator.ArgumentRange(required, most));
+                }
+
+                Wrong(new TextRange(start, start + function.Name.Length), subject, count, given,
+                    () => Unwritten(subject, count, given, function.Position));
+            }
+        }
+
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))
         {
             var given = member.Arguments.Count;
