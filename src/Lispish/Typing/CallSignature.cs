@@ -98,6 +98,9 @@ public sealed record Parameter
         return space < 0 ? new(written, inner, kind) : new(written, inner[..space], kind) { Default = inner[(space + 1)..] };
     }
 
+    private static bool IsSet(TypeExpr type) =>
+        type is ValuesType || type is UnionType { Choices: [var one, var other] } && other.Equals(TypeExpr.Nil) && IsSet(one);
+
     // (name :type T) or (name default :type T), and "& (name :type T)". Null for any other writing.
     private static Parameter? Annotated(string written, ParameterKind kind)
     {
@@ -110,11 +113,12 @@ public sealed record Parameter
             var (bare, type) = TypeSyntax.Split(annotated);
             var pair = kind is ParameterKind.Optional or ParameterKind.Key ? bare as List : null;
             var name = pair?.First ?? bare;
-            return new(written, name.ToSyntax(), rest ? ParameterKind.Rest : kind)
-            {
-                Default = pair is { Count: >= 2 } ? pair.Rest.First.ToSyntax() : null,
-                Type = TypeSyntax.Read(type)
-            };
+            var fallback = pair is { Count: >= 2 } ? pair.Rest.First.ToSyntax() : null;
+            var read = TypeSyntax.Read(type);
+            // A set of values is too long for a signature, which keeps the name; the values are offered beside it.
+            if (IsSet(read))
+                written = (rest ? "& " : "") + (fallback is null ? name.ToSyntax() : $"({name.ToSyntax()} {fallback})");
+            return new(written, name.ToSyntax(), rest ? ParameterKind.Rest : kind) { Default = fallback, Type = read };
         }
         catch (Exception e) when (e is ParseException or EvalException)
         {

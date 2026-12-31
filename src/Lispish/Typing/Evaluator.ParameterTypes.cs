@@ -39,6 +39,7 @@ public sealed partial class Evaluator
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });
+        DefineBuiltin("%matches", args => Boolean(Matches(args[0], args[1], ((StringValue)args[2]).Value)));
         DefineBuiltin("type-of", args => args is [var value]
                 ? TypeOf(value)
                 : throw EvalException.Misused("type-of expects (type-of value)"),
@@ -67,6 +68,12 @@ public sealed partial class Evaluator
         RefValue => new Symbol("Ref"),
         _ => new Symbol(Blame.TypeName(value))
     };
+
+    // The values of the set or enum that is written, or null for a type with neither.
+    internal IReadOnlyList<TypeValue>? ValuesOf(SExprBase written, Environment env) =>
+        TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env)) is var type && type is ValuesType set
+            ? set.Values
+            : ChoicesOf(type);
 
     // What a name means as a type where it is written. The program's own declarations and imports come first, then the
     // built-in types, then .NET's.
@@ -115,7 +122,8 @@ public sealed partial class Evaluator
 
     // Without running, what a name means is not known, so it is kept as written.
     private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running) =>
-        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : null), type.ToSyntax(),
+        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : null),
+            TypeSyntax.Undescribed(type).ToSyntax(),
             type.Position.IsKnown ? type.Position : whole.Position);
 
     // The declared types of a macro's parameters, in step with them.
@@ -146,16 +154,39 @@ public sealed partial class Evaluator
     private bool Fits(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
         TypeRules.Accepts(value, type, (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy);
 
-    // The arguments that are given by their place. Named ones are checked as they are matched to their names.
-    private void CheckArguments(ClosureValue closure, ParameterTypes types, SExprBase[] args, List? call, SourcePosition at)
+    // Keywords, written for a value of an enum, are made that value where one is asked for.
+    private static SExprBase Converted(SExprBase value, TypeExpr type) =>
+        value is KeywordValue or SetValue && EnumOf(type) is { } found && DotNet.TryConvert(value, found, out var converted)
+            ? new DotNetObject(converted.Value!)
+            : value;
+
+    private static Type? EnumOf(TypeExpr type) => type switch
     {
+        NamedType { Name: var name } => DotNet.TryFindType(name, out var found) && found.IsEnum ? found : null,
+        UnionType { Choices: [var one, var other] } when other.Equals(TypeExpr.Nil) => EnumOf(one),
+        _ => null
+    };
+
+    // The arguments that are given by their place, as they are to be bound, which is a copy where any is converted. Named
+    // ones are checked as they are matched to their names.
+    private SExprBase[] CheckArguments(ClosureValue closure, ParameterTypes types, SExprBase[] args, List? call, SourcePosition at)
+    {
+        var bound = args;
         var positional = closure.Required + closure.OptionalCount;
         for (var i = 0; i < args.Length; i++)
         {
             var index = i < positional ? i : closure.IsVariadic ? positional : -1;
-            if (index < 0 || types.Each[index] is not { } declared || Fits(args[i], declared.Type, types.Scope, at)) continue;
-            throw WrongType(CalledName(closure, call), declared, args[i], WrittenAt(call, args.Length, i), at);
+            if (index < 0 || types.Each[index] is not { } declared) continue;
+            if (!Fits(args[i], declared.Type, types.Scope, at))
+                throw WrongType(CalledName(closure, call), declared, args[i], WrittenAt(call, args.Length, i), at);
+
+            var converted = Converted(args[i], declared.Type);
+            if (ReferenceEquals(converted, args[i])) continue;
+            if (ReferenceEquals(bound, args)) bound = [.. args];
+            bound[i] = converted;
         }
+
+        return bound;
     }
 
     // Where the argument was written, if the call has the arguments as they were written, as one through apply need not.
@@ -165,6 +196,9 @@ public sealed partial class Evaluator
     private EvalException WrongType(
         string name, DeclaredParameter declared, SExprBase given, SourcePosition written, SourcePosition at)
     {
+        if (ChoicesOf(declared.Type) is { } choices)
+            return WrongChoice(name, declared, choices, given, written, at);
+
         var (shown, kind, expected) = Said(declared, given);
         return new EvalException($"{name}: {declared.Name} must be {expected}, but was given {shown}, {kind}",
             written.IsKnown ? written : at)
@@ -230,15 +264,11 @@ public sealed partial class Evaluator
         };
     }
 
-    // A value written out in full, which can be judged without running anything.
-    private static bool IsWrittenValue(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue
-        or CharacterValue or IntValue or BigIntValue or ByteValue or RatioValue or FloatValue or DoubleValue or DecimalValue;
-
     // (def (name :type T) value)
-    internal void CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
+    internal SExprBase CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
     {
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
-        if (Fits(value, declared.Type, env, written.Position)) return;
+        if (Fits(value, declared.Type, env, written.Position)) return Converted(value, declared.Type);
         var (shown, kind, expected) = Said(declared, value);
         throw new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
             written.Position.IsKnown ? written.Position : name.Position)

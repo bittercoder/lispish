@@ -35,7 +35,7 @@ public class DotNetStaticMemberTests
     [Theory]
     [InlineData("System.Text.Encoding:UTF8", "#<System.Text.UTF8Encoding>")]
     [InlineData("System.TimeSpan:Zero", "#<System.TimeSpan>")]
-    [InlineData("System.DayOfWeek:Friday", "#<System.DayOfWeek>")]
+    [InlineData("System.DayOfWeek:Friday", ":friday")]
     public void OtherValuesAreWrapped(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]

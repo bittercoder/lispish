@@ -187,7 +187,7 @@ public sealed partial class Evaluator
         {
             KeywordValue { Name: "drop" } => new ChanValue(Chan.Dropping(count)),
             KeywordValue { Name: "slide" } => new ChanValue(Chan.Sliding(count)),
-            _ => throw BadOperand($"chan: expected :drop or :slide, got {args[1].ToSyntax()}", 1, "chan", args[1],
+            _ => throw BadOperand($"chan: expected {Choices.ChannelPolicies.Spelled()}, got {args[1].ToSyntax()}", 1, "chan", args[1],
                 "chan has no such policy", "Use :drop to drop a new value when it is full, or :slide to drop the oldest.")
         };
     }

@@ -1,0 +1,46 @@
+namespace Lispish;
+
+// (defenum Name "doc" value...) makes a .NET enum, which Name stands for in the current scope. A value is a keyword, or
+// (keyword "description").
+public sealed partial class Evaluator
+{
+    private const string DefenumUsage = "defenum expects (defenum Name \"doc\" value...)";
+
+    internal static (Symbol Name, string? Doc, TypeValue[] Values) ReadDefenum(List form)
+    {
+        var first = form.Count > 2 && form[2] is StringValue ? 3 : 2;
+        if (form.Count <= first || form[1] is not Symbol { Package: null } name) throw Misshapen(DefenumUsage, form);
+        RequireIdentifier(name.Name, name, "defenum");
+
+        var values = new System.Collections.Generic.List<TypeValue>();
+        var members = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var written in form.ToArray()[first..])
+        {
+            var (keyword, said) = written switch
+            {
+                KeywordValue alone => (alone, null),
+                List { Count: 2 } pair when pair.First is KeywordValue of && pair[1] is StringValue text => (of, text.Value),
+                _ => throw new EvalException(
+                    $"defenum: a value is a keyword, or (keyword \"description\"), got {written.ToSyntax()}", written.Position)
+            };
+            var member = DotNet.MemberNameOf(keyword.Name);
+            if (member.Length == 0 || char.IsDigit(member[0]) || !member.All(c => c == '_' || char.IsLetterOrDigit(c)))
+                throw new EvalException($"defenum: {keyword.ToSyntax()} does not make a valid C# name", keyword.Position);
+            if (!members.TryAdd(member, keyword.ToSyntax()))
+                throw new EvalException(
+                    $"defenum: {keyword.ToSyntax()} is the same member of {name.Name} as {members[member]}", keyword.Position);
+            values.Add(new TypeValue(keyword, said));
+        }
+
+        return (name, first == 3 ? ((StringValue)form[2]).Value : null, [.. values]);
+    }
+
+    internal Symbol EvalDefenum(List form, Environment env)
+    {
+        var (name, _, values) = ReadDefenum(form);
+        RequireBindable(name, env);
+        var collectible = !_loadingCore && DefaultAssemblyLoadContext == AssemblyLoadContextKind.Collectible;
+        env.DefineAlias(name.Name, Made(DotNet.DefineEnum(env.ModuleName, name.Name, values, collectible)));
+        return name;
+    }
+}
