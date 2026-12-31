@@ -1,0 +1,9 @@
+error: Wrong number of items
+  ┌─ types-tuple-count.lsp:2:7
+  │
+1 │ (defn show [(pair :type (Tuple Boolean Int32))] pair)
+  │                         --------------------- pair is declared here
+2 │ (show [true])
+  │       ^^^^^^ this has 1 item
+
+Give one item for each type of (Tuple Boolean Int32).

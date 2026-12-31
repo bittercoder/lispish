@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-shape-key.lsp:1:24
+  │
+1 │ (defn ship [(to :type {"city" String})] to)
+  │                        ^^^^^^ this is not a keyword
+
+Write the key as a keyword and then its type, as in {:city String}.

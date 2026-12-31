@@ -4,4 +4,4 @@ error: Bad type
 1 │ (defn wait [(times :type (Integer :min-length 2))] times)
   │                                   ^^^^^^^^^^^ this does not suit the type
 
-Write :min-length on String, List, Vector, Set or Seq, or use where.
+Write :min-length on String, List, Vector, Set, Map, Array or Seq, or use where.

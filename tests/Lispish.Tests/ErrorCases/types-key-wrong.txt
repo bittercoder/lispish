@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-key-wrong.lsp:3:38
+  │
+2 │ (defn ship [(to :type Address)] to)
+  │                       ------- to is declared here
+3 │ (ship {:street "1 High Street" :city 5})
+  │                                      ^ this is an Integer
+
+ship expects key :city of to to be:
+
+    String
+
+But it was given:
+
+    5
+
+Give a value that fits, or change the declared type.

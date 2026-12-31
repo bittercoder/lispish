@@ -10,7 +10,8 @@ internal sealed class DeftypeForm() : DefinitionForm("deftype")
         CheckStatically = static (_, form) => TypeSyntax.Read(Evaluator.ReadDeftype(form).Type),
         Example = "(deftype Address {:street String :city String})",
         Parts = [FormPart.Defines("name", DefinitionKind.Class), FormPart.Data("[rest...]")],
-        Arity = new(2, 3, "name", "type")
+        Arity = new(2, 3, "name", "type"),
+        Types = ["type"]
     };
 
     protected override SExprBase Define(Evaluator evaluator, List form, Environment env) =>

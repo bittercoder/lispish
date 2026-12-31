@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-result-item.lsp:2:1
+  │
+1 │ (defn names [] :returns (List String) (list "a" 2))
+  │                         ------------- the result is declared here
+2 │ (names)
+  │ ^^^^^^^ item 2 of the result is an Integer
+
+names expects item 2 of the result to be:
+
+    String
+
+But it was given:
+
+    2
+
+Give a value that fits, or change the declared type.

@@ -20,8 +20,12 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
     private Mismatch Within(PathStep step) => this with { Path = [step, .. Path] };
 
     /// <summary>Where the trouble is in what is written for the whole value, as far as that can be followed.</summary>
-    public SourcePosition PositionIn(SExprBase written)
+    public SourcePosition PositionIn(SExprBase written) => PositionIn(written, out _);
+
+    /// <summary>As the other, and says whether the value itself was reached.</summary>
+    public SourcePosition PositionIn(SExprBase written, out bool reached)
     {
+        reached = true;
         var at = written;
         foreach (var step in Path)
         {
@@ -34,7 +38,12 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
                     step.IsKey ? key : map.Items[key],
                 _ => null
             };
-            if (next is null) break;
+            if (next is null)
+            {
+                reached = false;
+                break;
+            }
+
             at = next;
         }
 
@@ -103,7 +112,7 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
             .FirstOrDefault(m => m is not null);
 
     // T for (or T nil), and what a bound or a test is put on.
-    private static TypeExpr Held(TypeExpr type) => type switch
+    internal static TypeExpr Held(TypeExpr type) => type switch
     {
         UnionType { Choices: [var one, var other] } when other.Equals(TypeExpr.Nil) => Held(one),
         BoundedType bounded => Held(bounded.Type),

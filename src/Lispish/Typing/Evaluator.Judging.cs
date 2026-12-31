@@ -145,8 +145,8 @@ public sealed partial class Evaluator
 
         if (found is null) return null;
         if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();
-        var position = found.PositionIn(code);
-        return Inside(name, subject, declared, found, position.IsKnown ? position : at);
+        var position = found.PositionIn(code, out var reached);
+        return Inside(name, subject, declared, found, position.IsKnown ? position : at, reached && position.IsKnown);
     }
 
     // A test that was written is not run, so it is taken to pass.

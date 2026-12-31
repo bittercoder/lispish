@@ -5,7 +5,7 @@ public sealed partial class Evaluator
 {
     // Subject is what the value is called, such as a parameter's name or "the result".
     private static EvalException Inside(string name, string subject, DeclaredParameter declared, Mismatch wrong,
-        SourcePosition at)
+        SourcePosition at, bool pointsAtIt = true)
     {
         var where = string.Join(" of ", wrong.Path.Reverse().Select(s => s.ToString()).Append(subject));
         var (title, message, label, hint) = wrong.Trouble switch
@@ -30,7 +30,7 @@ public sealed partial class Evaluator
             {
                 Explain = _ => new Diagnostic("Wrong type")
                 {
-                    Primary = new Label(default, $"this is {kind}"),
+                    Primary = new Label(default, pointsAtIt ? $"this is {kind}" : $"{where} is {kind}"),
                     Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                     ExpectedIntro = $"{name} expects {where} to be:",
                     Expected = expected,
@@ -51,7 +51,9 @@ public sealed partial class Evaluator
                 if (wrong.Trouble == Trouble.UnknownKey)
                 {
                     var keys = ShapeOf(wrong.Type).Entries.Select(e => ":" + e.Key).ToList();
-                    var near = Suggest.Similar(wrong.Key!.ToSyntax(), keys).ToList();
+                    // A key that the map already has cannot be what was meant.
+                    var written = ((MapValue)wrong.Value).Items.Keys.Select(k => k.ToSyntax()).ToHashSet();
+                    var near = Suggest.Similar(wrong.Key!.ToSyntax(), keys.Where(k => !written.Contains(k))).ToList();
                     hint = Suggest.DidYouMean(near) ?? $"Its keys are {Suggest.Join(keys)}.";
                     if (at.IsKnown) fixes = [.. FixEdits.Renames(at, wrong.Key!.ToSyntax(), near)];
                 }
@@ -70,14 +72,7 @@ public sealed partial class Evaluator
     private static string Counted(int items) => items == 1 ? "1 item" : $"{items} items";
 
     // The shape that a mismatch is of, which may be within (or T nil), a bound or a test.
-    private static ShapeType ShapeOf(TypeExpr type) => type switch
-    {
-        ShapeType shape => shape,
-        UnionType union => ShapeOf(union.Choices[0]),
-        BoundedType bounded => ShapeOf(bounded.Type),
-        WhereType where => ShapeOf(where.Type),
-        _ => throw new InvalidOperationException($"{type} is not a shape")
-    };
+    private static ShapeType ShapeOf(TypeExpr type) => (ShapeType)Mismatch.Held(type);
 
     private static TypeExpr TypeOfKey(Mismatch wrong) =>
         ShapeOf(wrong.Type).Entries.First(e => e.Key == ((KeywordValue)wrong.Key!).Name).Type;
@@ -89,8 +84,9 @@ public sealed partial class Evaluator
         var found = Mismatch.Find(value, declared.Type, written: false,
             (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy);
         if (found is null || found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return null;
-        var position = written is null ? default : found.PositionIn(written);
-        return Inside(name, subject, declared, found, position.IsKnown ? position : at);
+        var reached = false;
+        var position = written is null ? default : found.PositionIn(written, out reached);
+        return Inside(name, subject, declared, found, position.IsKnown ? position : at, reached && position.IsKnown);
     }
 
     // A key that a map written at the call has and its shape does not, which is most likely a spelling mistake.

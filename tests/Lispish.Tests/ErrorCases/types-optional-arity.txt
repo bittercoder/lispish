@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-optional-arity.lsp:1:29
+  │
+1 │ (defn ship [(to :type {:zip (Optional String Int32)})] to)
+  │                             ^^^^^^^^^^^^^^^^^^^^^^^ this is not a type
+
+Optional takes one type, as in (Optional String).

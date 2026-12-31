@@ -55,8 +55,10 @@ internal static class ValueHelp
         bool IsOption(string name) =>
             Key(name) is not null || Options.ContainsKey((way.Name, name));
 
-        Parameter? Key(string name) => way.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key && p.Name == name)
-            ?? (Options.TryGetValue((way.Name, name), out var set) ? Parameter.Of(name, ParameterKind.Key) with { Type = set } : null);
+        // The options that are taken from a set come before what the signature says of them.
+        Parameter? Key(string name) => Options.TryGetValue((way.Name, name), out var set)
+            ? Parameter.Of(name, ParameterKind.Key) with { Type = set }
+            : way.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key && p.Name == name);
     }
 
     public static Argument? At(Evaluator evaluator, CallSignature way, string text, Node call, int cursor)

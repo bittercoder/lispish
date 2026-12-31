@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-optional-outside-shape.lsp:1:24
+  │
+1 │ (defn ship [(to :type (Optional String))] to)
+  │                        ^^^^^^^^ no key of a shape holds this
+
+Write (or T nil) for a value that may be nil.

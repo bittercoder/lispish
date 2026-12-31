@@ -1,0 +1,11 @@
+error: Unknown key
+  ┌─ types-key-unknown.lsp:3:8
+  │
+2 │ (defn ship [(to :type Address)] to)
+  │                       ------- to is declared here
+3 │ (ship {:stret "1 High Street" :city "Leeds"})
+  │        ^^^^^^ there is no :stret key
+
+Did you mean :street?
+
+    (ship {:street "1 High Street" :city "Leeds"})
