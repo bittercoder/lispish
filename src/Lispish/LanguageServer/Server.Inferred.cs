@@ -26,7 +26,7 @@ internal sealed partial class Server
         // What a closure has of its own cannot be read from its text.
         Session is not null && Evaluator.ValueWithoutRunning(name, Session) is ClosureValue closure
         && (ReferenceEquals(closure.Environment, Session) || closure.Environment.Parent is null)
-        && !Evaluator.IsLibrarys(name, closure)
+        && Evaluator.LibraryNameOf(name, closure) is null
             ? ResultOfClosure(name, closure)
             : null;
 

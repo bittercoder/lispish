@@ -70,7 +70,7 @@
 (meta [name Any])
 (meta-of [name Any key Any])
 (names ["kind..." Keyword option Any])
-(types [namespace (or Symbol List) recursive Keyword option Any])
+(types [namespace-or-module (or Symbol List) recursive Keyword option Any])
 (namespaces [namespace (or Symbol List) recursive Keyword option Any])
 (reflect [type Symbol "static|:instance|:all" Keyword option Any])
 (needs [name Symbol])

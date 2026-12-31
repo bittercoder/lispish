@@ -123,7 +123,7 @@ public class CodeActionTests
     public void AnExportedDefinitionNeedsNoExport() => Assert.Null(Titled(Actions(Module, 2, 10), "Add"));
 
     [Fact]
-    public void AFileWithoutAModuleNeedsNoExport() => Assert.Null(Titled(Actions("(defn f [] 1)", 0, 3), "Add"));
+    public void AFileWithoutAModuleNeedsNoExport() => Assert.Null(Titled(Actions("(defn f [] 1)", 0, 3), "Add '"));
 
     [Fact]
     public void AFormCanBeFormatted()

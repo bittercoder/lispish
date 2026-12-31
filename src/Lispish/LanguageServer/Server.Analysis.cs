@@ -142,6 +142,7 @@ internal sealed partial class Server
             name => !RunsItsArguments(file, name) && opaque(name));
         BadForms(file, text, lists, resolver, names, badlyFormed, unjudged, result, Add);
         ShadowedForms(text, resolver, result, Add);
+        TypeNamings(text, lists, syntax, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
         DotNetNames(file, uses, resolver, unjudged, Add);
         DeprecatedNames(file, text, uses, unjudged, Add);
@@ -151,6 +152,7 @@ internal sealed partial class Server
         _worked[uri] = (text, worked);
         WrongMetadata(file, text, lists, names, result, seen);
         WrongConstraints(uri, text, lists, names, result, seen);
+        WrongEffects(text, lists, result, seen);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);

@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-arg-missing-case.lsp:2:12
+  │
+2 │   :returns (match-arg as :n Int32)
+  │            ^^^^^^^^^^^^^^^^^^^^^^^ there is no case for :s
+
+Add :s and then the type it gives.

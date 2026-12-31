@@ -20,6 +20,13 @@ internal static class DeclaredRules
                 "A type variable of the function takes only values of the .NET type, such as System.IComparable<A>.")
         };
 
+    // "pure" says of the whole function that it only works out a result.
+    public const string Pure = "pure";
+
+    public const string PureDoc = "The function only works out a result from its arguments, which is checked.";
+
+    public static bool IsPure(SExprBase written) => written is Symbol { Package: null, Name: Pure };
+
     public static string WordOf(RuleKind kind) => Words.First(w => w.Value.Kind == kind).Key;
 
     // Macros declare their shape the same way, which is not this.
@@ -35,13 +42,37 @@ internal static class DeclaredRules
     /// <summary>
     /// The rules of a declaration. The parameters are those of the function, each with whether it may be left out.
     /// </summary>
+    /// <param name="choices">The only values that a parameter takes, or null where it takes others.</param>
     public static IReadOnlyList<ArgumentRule> Read(List declaration, IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters,
-        IReadOnlyList<string>? variables = null)
+        IReadOnlyList<string>? variables = null, Func<string, (IReadOnlyList<TypeValue> Values, bool IsEnum)?>? choices = null,
+        string function = "the function")
     {
         if (declaration.Count < 2)
             throw Wrong(declaration, "Missing part", "declare needs a rule", "nothing is declared",
                 "Write a rule, as in (declare (exactly-one path url)).");
-        return [.. declaration.Rest.Select(rule => ReadRule(rule, declaration, parameters, variables))];
+        IReadOnlyList<ArgumentRule> rules = [.. declaration.Rest.Where(rule => !IsPure(rule)).Select(rule => ReadRule(rule, declaration, parameters, variables))];
+        if (choices is null) return rules;
+        foreach (var rule in rules)
+        {
+            if (rule.When is { } deciding) Among(deciding, rule.Matches);
+            if (rule.Kind == RuleKind.Limit) Among(rule.Names[0], rule.Allowed);
+        }
+
+        return rules;
+
+        // A value that the parameter never has would leave the rule saying nothing, without saying so.
+        void Among(string parameter, IReadOnlyList<SExprBase> values)
+        {
+            if (choices(parameter) is not var (takes, isEnum)) return;
+            // As a call is compared with a rule: only a member of an enum is found however it is written.
+            bool Is(KeywordValue written, KeywordValue taken) => isEnum
+                ? DotNet.SameMember(taken.Name, written.Name)
+                : taken.Equals(written);
+            foreach (var value in values)
+                if (value is KeywordValue keyword && !takes.Any(t => t.Value is KeywordValue taken && Is(keyword, taken)))
+                    throw Evaluator.WrongChoice(function, parameter, takes, value,
+                        value.Position.IsKnown ? value.Position : declaration.Position, atArgument: value.Position.IsKnown);
+        }
     }
 
     private static ArgumentRule ReadRule(SExprBase written, List declaration,

@@ -1,0 +1,9 @@
+error: Not pure
+  ┌─ declare-pure-unknown.lsp:3:4
+  │
+3 │   (System.IO.File:ReadAllText path))
+  │    ^^^^^^^^^^^^^^^^^^^^^^^^^^ what this does is not known
+
+read-it: declared pure, but calls System.IO.File:ReadAllText
+
+Take the call out, or take pure out of the declare.

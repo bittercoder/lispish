@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-type-fallback-first.lsp:1:39
+  │
+1 │ (deftype Element<T> (match-type T [E] _ T (List E) E _ T))
+  │                                       ^ no case after this can be reached
+
+Move _ and its result to the end.

@@ -5,36 +5,19 @@ internal static class TypeHelp
 {
     public sealed record Entry(string Signature, string Doc, string Example);
 
-    public static readonly IReadOnlyDictionary<string, Entry> Operators = new Dictionary<string, Entry>
+    public static readonly IReadOnlyDictionary<string, Entry> Operators = ReadOperators();
+
+    // What TypeOperators.lsp declares.
+    private static Dictionary<string, Entry> ReadOperators()
     {
-        ["or"] = new("(or type type...)", "A value of any one of the types. (or T nil) lets nil be given.",
-            "(defn f [(x :type (or String nil))] x)"),
-        ["where"] = new("(where type test description)", "A value of the type for which the test is true. The description is what errors say was expected.",
-            "(defn f [(n :type (where Integer even? \"an even number\"))] n)"),
-        ["one-of"] = new("(one-of value...)", "One of the values listed, and no other. A value may be written (value \"description\").",
-            "(defn f [(mode :type (one-of :fast :slow))] mode)"),
-        ["suggest"] = new("(suggest value...)", "Offers the values listed, and takes any other too.",
-            "(defn f [(format :type (suggest :csv :tsv))] format)"),
-        ["Integer"] = new("(Integer [:min n] [:max n])", "A whole number, optionally bounded.",
-            "(defn f [(port :type (Integer :min 1 :max 65535))] port)"),
-        ["Number"] = new("(Number [:min n] [:max n])", "A number of any kind, optionally bounded.",
-            "(defn f [(rate :type (Number :min 0))] rate)"),
-        ["String"] = new("(String [:min-length n] [:max-length n] [:matches pattern])", "Text, optionally bounded in length or held to a pattern.",
-            "(defn f [(code :type (String :min-length 3))] code)"),
-        ["List"] = new("(List type [:min-length n] [:max-length n])", "A list of items of one type.", "(List String)"),
-        ["Vector"] = new("(Vector type [:min-length n] [:max-length n])", "A vector of items of one type.", "(Vector Integer)"),
-        ["Set"] = new("(Set type [:min-length n] [:max-length n])", "A set of items of one type.", "(Set Keyword)"),
-        ["LazySeq"] = new("(LazySeq type)", "A lazy sequence of items of one type.", "(LazySeq Integer)"),
-        ["Array"] = new("(Array type [:min-length n] [:max-length n])", "A .NET array of items of one type.", "(Array Byte)"),
-        ["Seq"] = new("(Seq type [:min-length n] [:max-length n])", "Anything that can be walked, with items of one type.", "(Seq String)"),
-        ["Map"] = new("(Map key value [:min-length n] [:max-length n])", "A map with keys and values of the types given.", "(Map Keyword String)"),
-        ["Tuple"] = new("(Tuple type...)", "A list or vector of a fixed length, with a type for each place, as a .NET method with out parameters gives.",
-            "(defn f [(pair :type (Tuple Boolean Int32))] pair)"),
-        ["fn"] = new("(fn [type...] result)", "A function. & before the last type is for any number of further arguments.",
-            "(defn f [(test :type (fn [Integer] Boolean))] (test 1))"),
-        ["Optional"] = new("(Optional type)", "For a key of a shape that may be left out.",
-            "(defn f [(to :type {:city String :zip (Optional String)})] to)"),
-    };
+        using var stream = typeof(TypeHelp).Assembly.GetManifestResourceStream("Lispish.TypeOperators.lsp")!;
+        using var reader = new StreamReader(stream);
+        return Parser.ParseAll(reader.ReadToEnd()).Cast<List>().Select(form => form.ToArray()).ToDictionary(
+            parts => ((Symbol)parts[1]).Name,
+            parts => new Entry(
+                $"({string.Join(' ', ((VectorValue)parts[3]).Items.Select(word => word.ToSyntax()).Prepend(((Symbol)parts[1]).Name))})",
+                ((StringValue)parts[2]).Value, ((StringValue)parts[4]).Value));
+    }
 
     private static readonly Dictionary<string, string> Types = new()
     {
@@ -50,7 +33,9 @@ internal static class TypeHelp
         ["Set"] = "A set.", ["Map"] = "A map.", ["LazySeq"] = "A lazy sequence.", ["Array"] = "A .NET array.",
         ["Seq"] = "Anything that can be walked.", ["Function"] = "A function.", ["Atom"] = "An atom.", ["TRef"] = "A tref.",
         ["Pid"] = "A process's id.", ["Ref"] = "A reference.",
-        ["Chan"] = "A channel.", ["Agent"] = "An agent."
+        ["Chan"] = "A channel.", ["Agent"] = "An agent.",
+        ["Frame"] = "A data frame.", ["GroupedFrame"] = "A frame in groups, as f/group-by gives.",
+        ["LazyFrame"] = "A lazy plan that gives a frame."
     };
 
     public static string? DocOf(string name) =>

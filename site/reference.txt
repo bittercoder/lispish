@@ -19,6 +19,7 @@ see: shapes.md deftype
 see: checking-values.md expect matches? explain fits?
 see: constraints.md defconstraint
 see: argument-rules.md declare
+see: effects.md effect-of
 see: typed-parameters.md check infer unknowns
 see: strict-mode.md strict strict-check
 names: type-of

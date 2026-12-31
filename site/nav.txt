@@ -29,10 +29,12 @@ typed-parameters.md
 strict-mode.md
 value-sets.md
 shapes.md
+computed-types.md
 checking-values.md
 type-variables.md
 constraints.md
 argument-rules.md
+effects.md
 destructuring.md
 quoting.md
 [Values]
