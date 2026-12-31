@@ -3,7 +3,7 @@ namespace Lispish;
 // One step from a value to one that it holds: an item by its place, or what a key of a map has, or the key itself.
 internal readonly record struct PathStep(int Index, SExprBase? Key = null, bool IsKey = false)
 {
-    public override string ToString() => Key is null ? $"item {Index + 1}"
+    public override string ToString() => Key is null ? Index < 0 ? "an item" : $"item {Index + 1}"
         : IsKey ? $"the key {Key.ToSyntax()}"
         : Key is KeywordValue ? $"key {Key.ToSyntax()}" : $"the value at {Key.ToSyntax()}";
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 
 namespace Lispish;
@@ -73,12 +74,12 @@ public sealed partial class Evaluator
     /// <paramref name="declaredAs"/> knows the type of.
     /// </summary>
     internal IEnumerable<EvalException> UnfitArguments(ClosureValue closure, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage)
     {
         if (closure.Types is not { } types) yield break;
         var name = CalledName(closure, call);
         foreach (var (index, argument) in Placed(closure, call))
-            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, declaredAs) is { } wrong)
+            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, declaredAs, isLanguage) is { } wrong)
                 yield return wrong;
     }
 
@@ -200,14 +201,14 @@ public sealed partial class Evaluator
             ? signature
             : null;
 
-    /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, DeclaredParameter})"/>, of a library function.</summary>
+    /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, DeclaredParameter}, Func{Symbol, bool})"/>, of a library function.</summary>
     internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage)
     {
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default);
-            if (Unfit(signature.Name, declared, argument, call, declaredAs) is { } wrong) yield return wrong;
+            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage) is { } wrong) yield return wrong;
         }
     }
 
@@ -249,38 +250,106 @@ public sealed partial class Evaluator
     };
 
     internal EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs) =>
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage) =>
         Judged(function, declared.Name, declared, given, call.Position,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
-        : JudgedConstructorItems(function, declared, given, declaredAs) is { } item ? item
-        : given is Symbol or List && declaredAs(given) is { } from
-          && (Unify.Never(from.Type, declared.Type)
-              || from.Type.Because is not null && Unify.Never(Head(from.Type), Head(declared.Type)))
+        : JudgedItems(function, declared, given, given, declared.Type, [], declaredAs, isLanguage) is { } item ? item
+        : declaredAs(given) is { } from
+          && (given is VectorValue or SetValue or MapValue
+              // What a written collection holds has been judged item by item, so only its kind is left.
+              ? Unify.Never(Head(from.Type), Head(declared.Type))
+              : given is Symbol or List && Unify.Never(from.Type, declared.Type)
+              || given is Symbol or List && from.Type.Because is not null
+                  && Unify.Never(Head(from.Type), Head(declared.Type)))
             ? from.Why is null ? WrongName(function, declared, given, from) : WrongInferred(function, declared, given, from)
             : null;
 
-    private EvalException? JudgedConstructorItems(string function, DeclaredParameter declared, SExprBase given,
-        Func<SExprBase, DeclaredParameter?> declaredAs)
+    // An item of a collection that is written out, or made by one of the language's functions, that no value of its
+    // type can be. Literals in [..] and {..} are Judged's to find, which leaves sets, calls and what is worked out.
+    private EvalException? JudgedItems(string function, DeclaredParameter declared, SExprBase given, SExprBase code,
+        TypeExpr wanted, ImmutableArray<PathStep> path, Func<SExprBase, DeclaredParameter?> declaredAs,
+        Func<Symbol, bool> isLanguage)
     {
-        if (given is not List { Count: > 1, First: Symbol { Name: "list" or "vector" } made } call
-            || Mismatch.Held(declared.Type) is not NamedType { Arguments: [var item] } wanted
-            || wanted.Name != "Seq" && !string.Equals(wanted.Name, made.Name, StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        for (var i = 1; i < call.Count; i++)
-            if (TypeSyntax.IsLiteral(call[i]) && IsRefused(call[i], declared with { Type = item }))
+        foreach (var (step, item, type) in WrittenItems(code, wanted, isLanguage))
+        {
+            var within = path.Add(step);
+            if (JudgedItems(function, declared, given, item, type, within, declaredAs, isLanguage) is { } inner) return inner;
+            var found = new Mismatch(Trouble.Wrong, within, item, type);
+            var expected = declared with { Type = type, Written = type.ToString() };
+            if (TypeSyntax.IsLiteral(item))
             {
-                // A function of the program's may have the name list or vector.
-                if (declaredAs(given)?.Type is not NamedType { Name: var gives }
-                    || !string.Equals(gives, made.Name, StringComparison.OrdinalIgnoreCase))
-                    return null;
-
-                var found = new Mismatch(Trouble.Wrong, [new PathStep(i - 1)], call[i], item);
-                var at = call[i].Position.IsKnown ? call[i].Position : call.Position;
-                return Inside(function, declared.Name, declared, found, at, call[i].Position.IsKnown);
+                if (!IsRefused(item, expected)) continue;
+                return Inside(function, declared.Name, declared, found,
+                    item.Position.IsKnown ? item.Position : given.Position, item.Position.IsKnown);
             }
 
+            if (item is Symbol or List && declaredAs(item) is { } from && Unify.Never(from.Type, type))
+            {
+                var named = expected with { Name = Where(found, declared.Name), At = default };
+                return from.Why is null ? WrongName(function, named, item, from) : WrongInferred(function, named, item, from);
+            }
+        }
+
         return null;
+    }
+
+    // What each place of a written collection holds, and the type that is asked of it.
+    private static IEnumerable<(PathStep Step, SExprBase Item, TypeExpr Type)> WrittenItems(
+        SExprBase code, TypeExpr wanted, Func<Symbol, bool> isLanguage)
+    {
+        wanted = Mismatch.Held(wanted);
+
+        IEnumerable<(PathStep, SExprBase, TypeExpr)> Sequence(string container, IEnumerable<SExprBase> items) =>
+            wanted switch
+            {
+                NamedType { Arguments: [var item] } named when named.Name == container || named.Name == "Seq" =>
+                    // A set has no places to name.
+                    items.Select((held, i) => (new PathStep(container == "Set" ? -1 : i), held, item)),
+                TupleType tuple when container == "Vector" && items.Count() == tuple.Items.Count =>
+                    items.Select((held, i) => (new PathStep(i), held, tuple.Items[i])),
+                _ => []
+            };
+
+        IEnumerable<(PathStep, SExprBase, TypeExpr)> Entries(IEnumerable<(SExprBase Key, SExprBase Value)> entries) =>
+            wanted switch
+            {
+                NamedType { Name: "Map" or "Seq", Arguments: [var key, var value] } => entries.SelectMany(e =>
+                    new[] { (new PathStep(0, e.Key, IsKey: true), e.Key, key), (new PathStep(0, e.Key), e.Value, value) }),
+                ShapeType shape => entries.SelectMany(e => shape.Entries
+                    .Where(entry => e.Key is KeywordValue keyword && keyword.Name == entry.Key)
+                    .Select(entry => (new PathStep(0, e.Key), e.Value, entry.Type))),
+                _ => []
+            };
+
+        switch (code)
+        {
+            case VectorValue vector: return Sequence("Vector", vector.Items);
+            case SetValue set: return Sequence("Set", set.Items);
+            case MapValue map: return Entries(map.Items.Select(e => (e.Key, e.Value)));
+            case List { Count: > 1, First: Symbol head } call:
+                var made = head.Name switch
+                {
+                    "list" => "List",
+                    "vector" => "Vector",
+                    "set" => "Set",
+                    "hash-map" => "Map",
+                    _ => null
+                };
+                // A function of the program's may have one of these names.
+                if (made is null || !isLanguage(head)) return [];
+                var arguments = call.Rest.ToArray();
+                // One collection given to set is what holds its items.
+                if (made == "Set" && arguments is [var only])
+                    return only is VectorValue held ? Sequence("Set", held.Items) : [];
+                return made == "Map"
+                    // Only the last of a key that is written twice is kept.
+                    ? Entries(arguments.Chunk(2)
+                        .Where((pair, i) => pair.Length == 2 && !(TypeSyntax.IsLiteral(pair[0])
+                            && arguments.Chunk(2).Skip(i + 1).Any(later => later[0].Equals(pair[0]))))
+                        .Select(pair => (pair[0], pair[1])))
+                    : Sequence(made, arguments);
+            default: return [];
+        }
     }
 
     // A container without what it holds, as one case of a match-arg that is a List is never a Map.
