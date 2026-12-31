@@ -6,8 +6,8 @@ namespace Lispish;
 
 /// <summary>
 /// How System.Text.Json writes Lispish's values, wherever one reaches it, as in a web response or an <c>object</c>
-/// parameter: as the data they hold, without the interpreter's own fields. A map or record is an object, a list or other
-/// sequence is an array, a keyword or symbol is its name, and a value with no JSON form, such as a function, is the
+/// parameter: as the data they hold, without the interpreter's own fields. A map is an object, a record is written as its
+/// .NET object is, a list or other sequence is an array, a keyword or symbol is its name, and a value with no JSON form, such as a function, is the
 /// text it prints as. Every concrete type of value has to name this, as the attribute is not inherited.
 /// </summary>
 internal sealed class LispJson : JsonConverterFactory

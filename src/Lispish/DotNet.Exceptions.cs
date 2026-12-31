@@ -2,19 +2,16 @@ using System.Runtime.CompilerServices;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.Loader;
 
 namespace Lispish;
 
 // The exception types that programs define, which are real .NET classes made as the program runs.
 internal static partial class DotNet
 {
-    private const string DefinedAssemblyName = "Lispish.Defined";
-
     // The types of the values each defined exception's constructor takes after the message, which a type derived from
     // it has to pass on.
     private static readonly ConditionalWeakTable<Type, Type[]> DefinedExceptions = new();
-
-    private static int _definitions;
 
     /// <summary>
     /// Makes a public class derived from <paramref name="baseType"/> with a read-only property for each field. Its
@@ -22,10 +19,10 @@ internal static partial class DotNet
     /// no fields at all can also be made with no arguments. Returns the name that finds the type, which is not its own
     /// name, so that only code that has been given it can refer to the type.
     /// </summary>
-    public static string DefineException(string name, Type baseType, IReadOnlyList<(string Name, Type Type)> fields,
-        bool collectible)
+    public static string DefineException(AssemblyLoadContext context, string? space, string name, Type baseType,
+        IReadOnlyList<(string Name, Type Type)> fields)
     {
-        if (!collectible
+        if (!context.IsCollectible
             && fields.Select(f => f.Type).Prepend(baseType).FirstOrDefault(t => t.IsCollectible) is { } used)
             throw CollectibleTypes.CannotUse(used.Name);
 
@@ -36,8 +33,11 @@ internal static partial class DotNet
         var wrapping = BaseConstructor(baseType, [..passedOn, typeof(Exception)])
             ?? throw Lacks(baseType, "a message and an inner exception");
 
-        var module = DefinedModule(collectible);
-        var builder = module.DefineType(name, TypeAttributes.Public | TypeAttributes.Class, baseType);
+        // A dot in the name is the end of the namespace that it says.
+        if (name.LastIndexOf('.') is var dot and >= 0) (space, name) = (name[..dot], name[(dot + 1)..]);
+        var assembly = new NewAssembly(context, space, name, TypeAttributes.Public | TypeAttributes.Class);
+        var builder = assembly.Builder;
+        builder.SetParent(baseType);
         var backing = fields.Select(field => DefineReadOnlyProperty(builder, field.Name, field.Type)).ToArray();
 
         var own = passedOn.Concat(fields.Select(f => f.Type)).ToArray();
@@ -46,22 +46,9 @@ internal static partial class DotNet
         if (own.Length == 1 && BaseConstructor(baseType, []) is { } empty)
             DefineConstructor(builder, [], empty, 0, backing, inner: false);
 
-        var type = builder.CreateType();
+        var type = assembly.Load();
         DefinedExceptions.AddOrUpdate(type, [..inherited, ..fields.Select(f => f.Type)]);
-        return Register(name, type);
-    }
-
-    // A module of its own, so that a name can be defined again.
-    private static ModuleBuilder DefinedModule(bool collectible) => AssemblyBuilder
-        .DefineDynamicAssembly(new AssemblyName(DefinedAssemblyName), collectible ? AssemblyBuilderAccess.RunAndCollect : AssemblyBuilderAccess.Run)
-        .DefineDynamicModule(DefinedAssemblyName);
-
-    // The key that a type a program defined is found by.
-    private static string Register(string name, Type type)
-    {
-        var key = $"{name}#{Interlocked.Increment(ref _definitions)}";
-        Types[key] = type;
-        return key;
+        return assembly.Publish(type);
     }
 
     private static EvalException Lacks(Type baseType, string taking) =>

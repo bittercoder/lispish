@@ -42,11 +42,11 @@ public sealed class TypeSoundnessTests
         Assert.Equal(expected, Run(Sizes + source));
 
     [Fact]
-    public void A_host_writes_the_field_of_an_enum_as_its_keyword()
+    public void A_host_writes_the_field_of_an_enum_as_a_number()
     {
         using var evaluator = new Evaluator();
         var drink = evaluator.EvalAll(Sizes + "(Drink :LARGE)");
-        Assert.Equal("{\"size\":\"large\"}", System.Text.Json.JsonSerializer.Serialize<object>(drink));
+        Assert.Equal("{\"Size\":1}", System.Text.Json.JsonSerializer.Serialize<object>(drink));
     }
 
     [Theory]

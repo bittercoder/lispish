@@ -46,9 +46,10 @@ internal static partial class DotNet
         private readonly string _name;
         private readonly int _number;
         private readonly AssemblyLoadContext _context;
+        private readonly EnumBuilder? _enum;
 
         public NewAssembly(AssemblyLoadContext context, string? space, string name, TypeAttributes attributes,
-            int arity = 0)
+            int arity = 0, Type? enumOf = null)
         {
             _context = context;
             space ??= ClassNamespace;
@@ -58,7 +59,8 @@ internal static partial class DotNet
             _assembly = new PersistedAssemblyBuilder(new AssemblyName(_assemblyName), typeof(object).Assembly);
             var module = _assembly.DefineDynamicModule(_assemblyName);
             var full = Unused(space, name);
-            Builder = module.DefineType(arity == 0 ? full : $"{full}`{arity}", attributes);
+            if (enumOf is null) Builder = module.DefineType(arity == 0 ? full : $"{full}`{arity}", attributes);
+            else _enum = module.DefineEnum(full, attributes, enumOf);
         }
 
         // The full name for a type, with a number after it where one has had the name before.
@@ -73,7 +75,11 @@ internal static partial class DotNet
             }
         }
 
-        public TypeBuilder Builder { get; }
+        /// <summary>The type being made, unless it is an enum.</summary>
+        public TypeBuilder Builder { get; } = null!;
+
+        /// <summary>The enum being made, where one is.</summary>
+        public EnumBuilder Enum => _enum!;
 
         private readonly System.Collections.Generic.List<TypeBuilder> _others = [];
 
@@ -88,12 +94,12 @@ internal static partial class DotNet
         /// <summary>Saves and loads the finished type.</summary>
         public Type Load()
         {
-            Builder.CreateType();
+            var name = _enum?.CreateTypeInfo().FullName ?? Builder.CreateType().FullName!;
             foreach (var other in _others) other.CreateType();
             var path = Path.Combine(SavedClasses.Value, _assemblyName + ".dll");
             _assembly.Save(path);
             if (!_context.IsCollectible) CollectibleTypes.RequireNoneUsedBy(path);
-            return _context.LoadFromAssemblyPath(path).GetType(Builder.FullName!)!;
+            return _context.LoadFromAssemblyPath(path).GetType(name)!;
         }
 
         /// <summary>Gives the name to find the loaded type by.</summary>
