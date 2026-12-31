@@ -9,7 +9,7 @@ public sealed partial class Evaluator
     // Without running, the types written are read but their names are not looked up, and defaults are not judged.
     internal ClosureValue MakeClosure(
         string? name, List parameters, List body, Environment env, SourcePosition at, bool running = true,
-        Func<Symbol, TypeExpr>? named = null)
+        Func<Symbol, TypeExpr>? named = null, IReadOnlyList<string>? typeVariables = null)
     {
         var doc = TakeDoc(ref body);
         var result = TakeReturns(ref body);
@@ -20,6 +20,7 @@ public sealed partial class Evaluator
         var isHelper = doc == HelperMark;
         if (isHelper) doc = null;
         var declaration = TakeDeclaration(ref body, env);
+        var variables = TypeVariablesOf(typeVariables, declaration);
         (parameters, var written) = SplitTypes(parameters);
         var shownParameters = parameters;
         (parameters, body) = DestructureParameters(parameters, body, at);
@@ -85,7 +86,7 @@ public sealed partial class Evaluator
             DeclaredParameter? type = null;
             if (typed is not null)
             {
-                type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running, named);
+                type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running, named, variables);
                 if (section is Section.Optional or Section.Key && fallback is null or NilValue) type = Nullable(type);
                 if (running && fallback is not null && TypeSyntax.IsLiteral(fallback) && !Fits(fallback, type.Type, env, fallback.Position))
                     throw WrongDefault(name ?? "the function", type, fallback, fallback.Position);
@@ -98,16 +99,28 @@ public sealed partial class Evaluator
 
         var required = names.Count - optional - keys - (rest ? 1 : 0);
         var rules = declaration is null ? null : DeclaredRules.Read(declaration,
-            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: rest && i == required + optional))]);
+            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: rest && i == required + optional))], typeVariables ?? []);
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
             Rules = rules,
             IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
             Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env),
-            Returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named)
+            Returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables),
+            TypeVariables = typeVariables ?? []
         };
     }
+
+    // Each variable with what a where-type holds it to.
+    private static Dictionary<string, TypeExpr>? TypeVariablesOf(IReadOnlyList<string>? names, List? declaration) =>
+        names is not { Count: > 0 }
+            ? null
+            : names.ToDictionary(n => n, TypeExpr (n) => new TypeVariable(n)
+            {
+                Constraints = declaration is null ? [] : [.. declaration.Rest.OfType<List>()
+                    .Where(r => r is { Count: 3, First: Symbol { Name: "where-type" } } && r[1] is Symbol of && of.Name == n)
+                    .Select(r => r[2].ToSyntax())]
+            }, StringComparer.Ordinal);
 
     // Takes the (declare rule...) off the start of a body.
     private static List? TakeDeclaration(ref List body, Environment env)

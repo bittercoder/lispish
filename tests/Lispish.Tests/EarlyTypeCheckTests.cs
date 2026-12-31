@@ -52,10 +52,7 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(defn show [(theme :type (suggest :light :dark))] theme)\n(show :lihgt)")]
     [InlineData(Sleep + "(defn f [nap] (nap \"x\"))")]
     [InlineData(Sleep + "(let [nap identity] (nap \"x\"))")]
-    [InlineData(Sleep + "(map nap [\"x\"])")]
     [InlineData(Sleep + "(defn nap [s] s)\n(nap \"x\")")]
-    [InlineData(Sleep + "(nap (identity \"1\"))")]
-    [InlineData(Sleep + "(def x \"a\")\n(nap x)")]
     [InlineData(Sleep + "(defn f [(n :type Number)] (nap n))")]
     [InlineData(Sleep + "(defn f [&optional (n :type String)] (nap n))\n(nap")]
     [InlineData("(mystery-nap \"x\")")]
@@ -67,6 +64,12 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(defunion Shape (Dot))\n(defn f [(s :type Shape) (r :type (or Shape nil))] s)\n(f (Dot) nil)")]
     [InlineData("(defn f [(n :type (where Integer even? \"even\"))] n)\n(f 3)")]
     public void Nothing_is_said_where_it_is_not_certain(string source) => Assert.Empty(Found(source));
+
+    [Theory]
+    [InlineData(Sleep + "(map nap [\"x\"])")]
+    [InlineData(Sleep + "(nap (identity \"1\"))")]
+    [InlineData(Sleep + "(def x \"a\")\n(nap x)")]
+    public void What_can_be_worked_out_is_judged(string source) => Assert.Single(Found(source));
 
     [Theory]
     [InlineData(Sleep + "(defn f [(s :type String)] (nap s))", "nap: seconds must be Integer, but was given s, which is declared String")]

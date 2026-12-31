@@ -86,7 +86,7 @@ public class LibraryTypeTests
     }
 
     [Theory]
-    [InlineData("take", "(take n coll)\nTypes: n Number, coll (or Seq nil). Returns (or Seq nil).\n")]
+    [InlineData("take", "(take n coll)\nTypes: n Number, coll (or (Seq A) nil). Returns (Seq A).\n")]
     [InlineData("println", "(println & xs)\n")]
     public void Doc_shows_the_types_that_say_something(string name, string start)
     {

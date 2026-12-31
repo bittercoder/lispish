@@ -42,7 +42,9 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
             Evaluator.BadForm($"{Name} expects ({Name} name [parameter...] body...)", form, env, wrong, label);
 
         if (form.Count < 3) throw Wrong();
-        if (form[1] is not Symbol { Package: null } name) throw Wrong(form[1], "this is not a name");
+        if (form[1] is not Symbol { Package: null } written_name) throw Wrong(form[1], "this is not a name");
+        var typeVariables = GenericName.Split(written_name.Name).Variables;
+        var name = GenericName.Bare(written_name);
 
         var at = DefnLayout.ParametersAt(form);
         var written = form[at];
@@ -52,7 +54,8 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
         if (body.IsEmpty) throw NoBody(name.Name, written, form.Position);
 
         Evaluator.RequireBindable(name, env);
-        var closure = evaluator.MakeClosure(name.Name, parameters, body, env, form.Position, running);
+        var closure = evaluator.MakeClosure(name.Name, parameters, body, env, form.Position, running,
+            typeVariables: typeVariables);
         var doc = form[2] is StringValue written_ ? OptionNotes.AddTo(written_.Value, Evaluator.SplitTypes(parameters)) : closure.Doc;
         return (name, closure with { DefinedAt = written.Position, Doc = doc });
     }

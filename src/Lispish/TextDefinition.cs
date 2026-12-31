@@ -12,6 +12,7 @@ internal static class TextDefinition
     {
         if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..]) return null;
         second = DefName(text, Word(text, head), second);
+        if (second.Kind == NodeKind.Atom) second = GenericName.Bare(text, second);
         // (def name (:meta ...) value), where the value is last.
         var value = form.Children.Count > 3 && form.Children[2].Children is [var said, ..] && Word(text, said) == ":meta" ? 3 : 2;
         switch (Word(text, head))

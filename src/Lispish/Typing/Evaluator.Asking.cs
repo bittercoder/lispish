@@ -34,6 +34,13 @@ public sealed partial class Evaluator
         SExprBase Unknown(string because) => Entries(("type", new Symbol("Any")), ("knowledge", new KeywordValue("unknown")),
             ("because", new StringValue(because)));
 
+        // What goes through the type variables of a signature is worked out from what is given.
+        if (code is List { IsEmpty: false, First: Symbol called } call && ResultOfCall(called, env)?.Result is { } generic
+            && Unify.HasVariables(generic))
+            return new Inference(new SessionTypes(this, env)).TypeOf(call) is { } worked
+                ? Known(Parser.ParseAll(worked.Type.ToString())[0])
+                : Unknown($"what {called.Name} gives depends on what it is given, which is not known");
+
         return code switch
         {
             Symbol symbol => env.TryLookup(symbol.Name, out var value)
@@ -49,6 +56,30 @@ public sealed partial class Evaluator
             List { IsEmpty: false } => Unknown("what is called is only known when it runs"),
             _ => Known(TypeOf(code))
         };
+    }
+
+    // The names of a session as inference asks of them.
+    private sealed class SessionTypes(Evaluator evaluator, Environment env) : ITypeSource
+    {
+        public Inferred? Declared(Symbol name) =>
+            env.TryLookup(name.Name, out var value) && TypeOf(value) is Symbol type && BuiltInType.All.ContainsKey(type.Name)
+                ? new(new NamedType(type.Name))
+                : null;
+
+        public int? BindingOf(Symbol name) => null;
+
+        public Callable? CalleeOf(Symbol head)
+        {
+            if (SpecialFormOf(head.Name) is not null || !env.TryLookup(head.Name, out var value)) return null;
+            if (evaluator.ResultOfCall(head, env) is not { } signature) return null;
+            return value is ClosureValue closure && !evaluator.IsLibrarys(Unprefixed(head.Name), value)
+                ? new Callable.Program(closure)
+                : new Callable.Library(signature);
+        }
+
+        public void Report(string message, SourcePosition at, string label, Inferred origin, string hint)
+        {
+        }
     }
 
     // The signature of what a name calls, where it says what it returns.
