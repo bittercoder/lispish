@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ fits-one-type.lsp:1:1
+  │
+1 │ (fits? Integer)
+  │ ^^^^^^^^^^^^^^^ fits? needs more than this
+
+fits? is written:
+
+    (fits? type other)
+
+For example: (fits? Integer Number)

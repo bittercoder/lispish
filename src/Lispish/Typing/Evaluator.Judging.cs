@@ -255,15 +255,18 @@ public sealed partial class Evaluator
     private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? declared.Written;
-        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which is declared {from.Written}";
+        var how = from.Matched ? "matches? has found to be" : "is declared";
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which {how} {from.Written}";
         return new EvalException(message, given.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Primary = new Label(default, $"this is declared {from.Written}"),
+                Primary = new Label(default, from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Text = message,
-                Hint = $"Give {declared.Name} a value that fits, or change one of the declared types."
+                Hint = from.Matched
+                    ? $"Give {declared.Name} a value that fits, or change the test."
+                    : $"Give {declared.Name} a value that fits, or change one of the declared types."
             }
         };
     }

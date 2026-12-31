@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ expect-no-value.lsp:1:1
+  │
+1 │ (expect Integer)
+  │ ^^^^^^^^^^^^^^^^ expect needs more than this
+
+expect is written:
+
+    (expect type value)
+
+For example: (expect (List Integer) (list 1 2 3))
