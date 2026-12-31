@@ -38,6 +38,33 @@ The type can be a record or a built-in type such as `int`. `extend` checks that 
 ;error> dot is missing scale from protocol shape
 ```
 
+## Protocols as types
+
+A protocol's name is a type, which takes whatever `satisfies?` it. A signature may say the types of the parameters after
+the first, which chooses the method, and `:returns` says what every method gives:
+
+```lisp
+(defprotocol Show
+  (show [x (indent :type Integer)] :returns String))
+
+(extend int Show
+  (show [x indent] (str indent ": " x)))
+
+(defn print-all [(xs :type (List Show))]
+  (map (fn [x] (show x 2)) xs))
+
+(print-all (list 1 2))
+;=> ("2: 1" "2: 2")
+(print-all (list "a"))
+;error> item 1 of xs must be a value that satisfies Show
+```
+
+The types are checked on every call of the protocol's functions, and a method that returns something else is reported
+with the line of the protocol that declares the result. Your editor and `lispish check` find such a method before the
+program runs. Since `extend` can add a type at any time, they say that a value does not satisfy a protocol only in
+[strict mode](strict-mode.md). .NET sees a value of a protocol type as `object`; for an interface, use
+[`definterface`](interfaces.md).
+
 ## Making a record a sequence
 
 `seq` is a built-in protocol with the functions `empty?`, `first` and `rest`. A record you extend with it works wherever

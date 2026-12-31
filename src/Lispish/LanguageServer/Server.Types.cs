@@ -342,7 +342,13 @@ internal sealed partial class Server
             foreach (var member in members.All)
             {
                 if (member.Written.Position.IsKnown) headers.Add(index.Offset(member.Written.Position));
-                bodies.Add(member);
+                // A method of extend returns what the protocol says that its function does.
+                if (word == "extend" && form is { Count: > 2 } && form[2] is Symbol protocol)
+                {
+                    var (returns, own) = ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name);
+                    bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
+                }
+                else bodies.Add(member);
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
                     var (name, type) = member.Parameters[i];
@@ -568,7 +574,7 @@ internal sealed partial class Server
                 || thrown.Holds(new TextRange(index.Offset(member.Written.Position), index.Offset(member.Written.Position)))
                 || KnownAs(last) is { } given && !ConvertsNot(given.Type, meant))
                 continue;
-            if (Evaluator.Unfit(member.Name, new DeclaredParameter("returns", meant, Unify.Show(meant), at), last, member.Written,
+            if (Evaluator.Unfit(member.Name, new DeclaredParameter("returns", meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written,
                     KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
         }

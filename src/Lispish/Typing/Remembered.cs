@@ -175,7 +175,7 @@ internal static class Remembered
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.Keeps(use.Definition, use.Arguments, passes),
         NamedType named => KeepsName(named.Name) && named.Arguments.All(a => Keeps(a, passes)),
         // Without what runs them, a union's test is taken to pass.
-        DeclaredType declared => (declared.Record is not null || passes is not null)
+        DeclaredType declared => declared.Protocol is null && (declared.Record is not null || passes is not null)
             && (declared.Arguments.Count == 0 || declared.Declared is { } of
                 && TypeArguments.Keeps(of.Definition, declared.Arguments, passes)),
         UnionType union => union.Choices.All(c => Keeps(c, passes)),

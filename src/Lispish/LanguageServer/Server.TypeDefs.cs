@@ -61,7 +61,7 @@ internal sealed partial class Server
             foreach (var exported in required.Exports)
             {
                 var name = exported.TrimEnd('?');
-                if (!theirs.All.TryGetValue(name, out var type) || TypeDefs.Of(type) is null) continue;
+                if (!theirs.All.TryGetValue(name, out var type) || TypeDefs.Of(type) is null && type is not DeclaredType { Protocol: not null }) continue;
                 foreach (var referred in require.Refer)
                     if (referred.Name == exported) types.TryAdd(referred.Local.TrimEnd('?'), type);
                 if (require.Alias is { } alias) types.TryAdd($"{alias}/{name}", type);
@@ -188,8 +188,13 @@ internal sealed partial class Server
                     case "defunion":
                         Union(form, name, variables);
                         break;
-                    case "defclass" or "definterface" or "defexception" or "defprotocol":
+                    case "defclass" or "definterface" or "defexception":
                         types.TryAdd(name, TypeExpr.Any);
+                        break;
+                    // What satisfies it can be added to, so only strict mode says that a value does not.
+                    case "defprotocol":
+                        types.TryAdd(name, new DeclaredType(name, null,
+                            new BuiltinFunction(name, (_, _) => BooleanValue.True)) { Protocol = name });
                         break;
                 }
             }

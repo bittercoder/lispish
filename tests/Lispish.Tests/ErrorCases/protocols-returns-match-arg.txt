@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ protocols-returns-match-arg.lsp:1:32
+  │
+1 │ (defprotocol p (f [x] :returns (match-arg x :s String)))
+  │                                ^^^^^^^^^^^^^^^^^^^^^^^ a protocol's result does not depend on its arguments
+
+Write the types that it may be with or, as in :returns (or String Integer).

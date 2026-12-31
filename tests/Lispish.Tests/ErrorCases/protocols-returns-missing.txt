@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ protocols-returns-missing.lsp:1:29
+  │
+1 │ (defprotocol Show (show [x] :returns))
+  │                             ^^^^^^^^ no type follows this
+
+Write the type after it, as in (show [x] :returns String).

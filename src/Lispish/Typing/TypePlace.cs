@@ -111,6 +111,7 @@ internal static class TypePlace
     {
         var parameters = at > 1 && form.Children[at - 1].Kind == NodeKind.String ? at - 2 : at - 1;
         if (parameters < 1 || form.Children[0].Kind != NodeKind.Atom) return false;
+        if (IsSignature(text, form, form.Children[parameters])) return true;
         var word = Evaluator.Unprefixed(Word(text, form.Children[0]));
         return (word == "defmacro" || DefinitionHeads.IsDefn(word) || DefinitionHeads.IsLambda(word))
             && form.Children[parameters].IsSequence;
@@ -250,11 +251,17 @@ internal static class TypePlace
             && Word(text, definer) == "def")
             return true;
         if (parent.Parent is not { Children: [{ Kind: NodeKind.Atom } head, ..] } form) return false;
+        if (IsSignature(text, form, parent)) return true;
         var word = Evaluator.Unprefixed(Word(text, head));
         return TextDefinition.FunctionParameters(text, form) == parent
             || word is "defmacro" or "defn" or "defn-async" && TextDefinition.Of(text, form)?.Parameters == parent
             || DefinitionHeads.IsDefine(word) && TextDefinition.Of(text, form) is { } found && found.Parameters == parent;
     }
+
+    // Whether this is the parameter vector of a function of a protocol, as (show [x] ...) in a defprotocol.
+    private static bool IsSignature(string text, Node form, Node parameters) =>
+        form.Parent is { Head: { } outer } && Word(text, outer) == "defprotocol"
+        && form.Children.IndexOf(parameters) == 1;
 
     private static string Word(string text, Node node) => text[node.Start..Math.Min(node.End, text.Length)];
 }
