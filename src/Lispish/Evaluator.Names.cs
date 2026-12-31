@@ -146,10 +146,7 @@ public sealed partial class Evaluator
                 : [];
         var definedAt = value is ClosureValue closure ? closure.DefinedAt
             : value is GenericFunction generic ? generic.DefinedAt : default;
-        var effect = value is ClosureValue or BuiltinFunction or GenericFunction
-            ? EffectsOf(value, name, _replScope ?? _global).Effect
-            : Effect.Unknown;
-        return [.. ways.Select(s => s with { Doc = doc, DefinedAt = definedAt, Effect = effect })];
+        return [.. ways.Select(s => s with { Doc = doc, DefinedAt = definedAt })];
     }
 
     // Whether a value is what the language itself has by a name.

@@ -19,7 +19,12 @@ public sealed partial class Evaluator
                     Hint = $"Define {name} before asking for its signature, or check how it is spelled."
                 }
             };
-        return new List([.. SignaturesOf(name).Select(Data)]);
+        var scope = _replScope ?? _global;
+        var effect = FormOf(name) is null && scope.TryLookup(name, out var value)
+            && value is ClosureValue or BuiltinFunction or GenericFunction
+                ? EffectsOf(value, name, scope).Effect
+                : Effect.Unknown;
+        return new List([.. SignaturesOf(name).Select(s => Data(s with { Effect = effect }))]);
     }, signature: ["name"]);
 
     private static SExprBase Data(CallSignature signature) => Entries(

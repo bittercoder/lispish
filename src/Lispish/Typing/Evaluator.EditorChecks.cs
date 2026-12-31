@@ -1,8 +1,6 @@
 namespace Lispish;
 
-// Which constraints of a program an editor runs: those whose :check is proven pure, from what is known of the built-in
-// names. A text is never run to find out. Its functions are made, which runs nothing of them, in a scope of their own
-// that holds the language and them alone, so that nothing else can be reached from what is run there.
+// Which constraints of a program an editor runs: those whose :check is proven pure. A text is never run to find out.
 public sealed partial class Evaluator
 {
     // What a text defines, as far as a check of it may use it.
@@ -75,16 +73,19 @@ public sealed partial class Evaluator
         return EffectsOf(value, name, env).IsPure ? value : null;
     }
 
-    /// <summary>
-    /// The constraint with what an editor may run of it: its own <c>:check</c> and <c>:error</c>, each only where it is
-    /// proven pure when it is asked. Without a text, they are values of the session.
-    /// </summary>
+    // The constraint with what an editor may run of it: its own :check and :error, each only where it is proven pure.
+    // Without a text, they are values of the session.
     internal Constraint Judging(Constraint constraint, TextScope? text)
     {
         if (constraint.IsBuiltIn || constraint.Source is not { } source) return constraint;
+        // A text stays as it is, so what is pure in it is worked out once. A session's functions may be defined again.
+        var proven = new Dictionary<SExprBase, SExprBase?>(ReferenceEqualityComparer.Instance);
         SExprBase? Ran(SExprBase written, SExprBase value, IReadOnlyList<SExprBase> arguments)
         {
-            if (Pure(written, text) is not { } function) return null;
+            SExprBase? function;
+            if (text is null) function = Pure(written, text);
+            else if (!proven.TryGetValue(written, out function)) proven[written] = function = Pure(written, text);
+            if (function is null) return null;
             try
             {
                 return WithinEditorLimits(() => Invoke(function, [value, .. arguments], default));
@@ -128,10 +129,10 @@ public sealed partial class Evaluator
         IReadOnlyList<SExprBase> forms, TextScope text)
     {
         var found = new System.Collections.Generic.List<(Diagnostic, SourcePosition, string)>();
-        foreach (var form in forms) Visit(form, []);
+        foreach (var form in forms) Visit(form, new());
         return found;
 
-        void Visit(SExprBase code, HashSet<string> locals)
+        void Visit(SExprBase code, Locals locals)
         {
             if (code is VectorValue vector)
                 foreach (var item in vector.Items) Visit(item, locals);
@@ -139,7 +140,7 @@ public sealed partial class Evaluator
             if (list.First is Symbol { Package: null, Name: "dosync" or "dosync-async" })
             {
                 var walk = new EffectWalk(this) { Atoms = text.Atoms };
-                foreach (var item in list.Rest) walk.Code(item, text.Env, [.. locals], "dosync");
+                foreach (var item in list.Rest) walk.Code(item, text.Env, new(locals), "dosync");
                 foreach (var cause in walk.Found.Causes.Where(c => c.Repeats))
                 {
                     var called = cause.Called;
@@ -160,9 +161,9 @@ public sealed partial class Evaluator
             // Whatever a form around it names may be what is called within.
             var inner = locals;
             if (list.First is Symbol { Name: var head }
-                && (head.StartsWith("def", StringComparison.Ordinal) || head is "fn" or "lambda" or "let" or "loop" or "for" or "doseq"))
+                && (head.StartsWith("def", StringComparison.Ordinal) || DefinitionHeads.IsLambda(head) || head is "let" or "loop" or "for" or "doseq"))
             {
-                inner = [.. locals];
+                inner = new(locals);
                 foreach (var part in list.Rest.Take(head.StartsWith("def", StringComparison.Ordinal) ? 3 : 1))
                     if (part is VectorValue or List) EffectWalk.Bind(part, inner);
             }

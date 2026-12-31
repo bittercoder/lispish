@@ -12,7 +12,7 @@ Lispish works out what a function does besides returning a result. You don't wri
 (:effect (effect-of shout))
 ;=> :effects
 (:effect (effect-of total))
-;=> :unknown
+;=> :pure
 ```
 
 | Effect | The function |
@@ -23,8 +23,7 @@ Lispish works out what a function does besides returning a result. You don't wri
 | `:unknown` | calls something that Lispish can't tell about |
 
 A function has the effect of what it calls. `:unknown` covers most .NET calls, macros of your own, and a function that
-calls one it was given. It also covers `map`, `filter`, `reduce` and the other functions that take a function, which is
-why `total` is unknown. A pure function can still throw, or never end.
+calls a function that is only known when it runs. A pure function can still throw, or never end.
 
 `effect-of` doesn't run the function. Its `:because` names the calls:
 
@@ -33,6 +32,24 @@ why `total` is unknown. A pure function can still throw, or never end.
 (:because (effect-of report))
 ;=> ((report calls shout) (shout calls println))
 ```
+
+## Functions that take a function
+
+A function that calls what it is given has that function's effect as well. `:of` names the parameters.
+
+```lisp
+(defn each-squared [f xs] (map f (map (fn [x] (* x x)) xs)))
+(:of (effect-of each-squared))
+;=> (f)
+
+(defn show-squares [xs] (each-squared println xs))
+(:effect (effect-of show-squares))
+;=> :effects
+```
+
+This works for `map`, `filter`, `remove`, `mapcat`, `reduce`, `some`, `every?`, `any?` and `take-while`, and for functions
+of your own that call a required parameter. Other functions that take a function, such as `sort-by` and `apply`, are
+unknown.
 
 ## Saying a function is pure
 

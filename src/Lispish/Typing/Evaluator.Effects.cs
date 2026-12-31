@@ -4,6 +4,26 @@ namespace Lispish;
 // program is run: only the language's own macros are expanded. What cannot be told is unknown.
 public sealed partial class Evaluator
 {
+    // The names that code has bound, each with what is known of it.
+    private sealed class Locals
+    {
+        // A value that nothing is known of, and a function that is written where it is bound. Other numbers are the
+        // places of parameters.
+        public const int Plain = -1, Written = -2;
+
+        private readonly Dictionary<string, int> _names;
+
+        public Locals() => _names = new(StringComparer.Ordinal);
+
+        public Locals(Locals around) => _names = new(around._names, StringComparer.Ordinal);
+
+        public bool Contains(string name) => _names.ContainsKey(name);
+
+        public int this[string name] => _names[name];
+
+        public void Bind(string name, int known = Plain) => _names[name] = known;
+    }
+
     private sealed class EffectWalk(Evaluator evaluator)
     {
         // A function whose body is being looked at: the parameters that it calls, by their places, and the calls of
@@ -12,7 +32,7 @@ public sealed partial class Evaluator
         {
             public SortedSet<int> Of { get; } = [];
 
-            public List<(SExprBase[] Arguments, Environment Env, HashSet<string> Locals, string Caller)> Again { get; } = [];
+            public List<(SExprBase[] Arguments, Environment Env, Locals Locals, string Caller)> Again { get; } = [];
         }
 
         private readonly Dictionary<ClosureValue, Frame> _walking = new(ReferenceEqualityComparer.Instance);
@@ -72,8 +92,9 @@ public sealed partial class Evaluator
             if (closure.Types?.Each.Any(t => t is not null && CallSignature.IsTested(t.Type)) == true
                 || closure.Returns is { } returns && CallSignature.IsTested(returns.Type))
                 Add(Effect.Unknown, caller, "a where test", closure.DefinedAt);
-            var locals = closure.Parameters.Select(p => p.TrimEnd()).ToHashSet(StringComparer.Ordinal);
-            for (var i = 0; i < closure.Required; i++) locals.Add(Given(closure.Parameters[i].TrimEnd(), i));
+            var locals = new Locals();
+            for (var i = 0; i < closure.Parameters.Length; i++)
+                locals.Bind(closure.Parameters[i].TrimEnd(), i < closure.Required ? i : Locals.Plain);
             foreach (var fallback in closure.Defaults.IsDefaultOrEmpty ? [] : closure.Defaults)
                 if (fallback is not null) Code(fallback, closure.Environment, locals, caller);
             foreach (var form in closure.Body) Code(form, closure.Environment, locals, caller);
@@ -97,7 +118,7 @@ public sealed partial class Evaluator
 
             _walking.Remove(closure);
             _frame = outer;
-            // One of each is enough to say why, and the first is the one that is said.
+            // Keeps the first cause of each kind, for the message.
             var causes = _causes.Skip(from).DistinctBy(c => (c.Effect, c.Repeats, c.At, c.Called)).ToArray();
             _causes.RemoveRange(from, _causes.Count - from);
             _causes.AddRange(causes);
@@ -106,16 +127,8 @@ public sealed partial class Evaluator
             return frame.Of;
         }
 
-        // Marks a local that is a parameter, with its place. No name written by a program can be either mark.
-        private static string Given(string name, int place) => $"\0given {place} {name}";
-
-        private static int? PlaceOf(string name, HashSet<string> locals) => locals
-            .Where(l => l.StartsWith("\0given ", StringComparison.Ordinal) && l.EndsWith(" " + name, StringComparison.Ordinal))
-            .Select(l => (int?)int.Parse(l.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture))
-            .FirstOrDefault();
-
         // What calling a value does, where the value is what a function was given to call.
-        private void Function(SExprBase given, Environment env, HashSet<string> locals, string caller)
+        private void Function(SExprBase given, Environment env, Locals locals, string caller)
         {
             switch (given)
             {
@@ -126,8 +139,9 @@ public sealed partial class Evaluator
                     Add(Effect.Unknown, caller, "a function that is only known when it runs", list.Position);
                     break;
                 case Symbol symbol when locals.Contains(symbol.Name):
-                    if (locals.Contains(LocalFunction + symbol.Name)) break;
-                    if (_frame is not null && PlaceOf(symbol.Name, locals) is { } place) _frame.Of.Add(place);
+                    var place = locals[symbol.Name];
+                    if (place == Locals.Written) break;
+                    if (_frame is not null && place >= 0) _frame.Of.Add(place);
                     else Add(Effect.Unknown, caller, $"{symbol.Name}, which it is given", symbol.Position);
                     break;
                 // Called with nothing, so that one that is given a function in turn cannot be told.
@@ -138,7 +152,7 @@ public sealed partial class Evaluator
         }
 
         // The functions that a call passes where the function called will call them.
-        private void Passed(IEnumerable<int> places, List call, Environment env, HashSet<string> locals, string caller)
+        private void Passed(IEnumerable<int> places, List call, Environment env, Locals locals, string caller)
         {
             var arguments = call.Rest.ToArray();
             foreach (var place in places)
@@ -149,7 +163,7 @@ public sealed partial class Evaluator
         private void Add(Effect effect, string caller, string callee, SourcePosition at, bool repeats = false) =>
             _causes.Add(new Cause(effect, repeats, [(caller, callee)], at));
 
-        public void Code(SExprBase code, Environment env, HashSet<string> locals, string caller)
+        public void Code(SExprBase code, Environment env, Locals locals, string caller)
         {
             if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
             {
@@ -188,7 +202,7 @@ public sealed partial class Evaluator
         private static bool IsDotNet(string name) =>
             name.Contains(':') || name.Contains('.') && name != "..." || name.Length > 0 && char.IsUpper(name[0]);
 
-        private void Call(List call, Environment env, HashSet<string> locals, string caller)
+        private void Call(List call, Environment env, Locals locals, string caller)
         {
             var at = call.Position;
             var arguments = call.Rest;
@@ -219,13 +233,6 @@ public sealed partial class Evaluator
 
             if (locals.Contains(name))
             {
-                // Its body was looked at where it was written.
-                if (locals.Contains(LocalFunction + name))
-                {
-                    Arguments();
-                    return;
-                }
-
                 Function(head, env, locals, caller);
                 Arguments();
                 return;
@@ -258,7 +265,7 @@ public sealed partial class Evaluator
                 return;
             }
 
-            var library = evaluator._core.TryLookup(Unprefixed(name), out var own) && ReferenceEquals(own, value);
+            var library = evaluator.IsLibrarys(Unprefixed(name), value);
             // A method that a program adds to one of the language's generic functions is run by it.
             if (value is GenericFunction generic)
                 foreach (var body in generic.ClosureBodies)
@@ -274,7 +281,7 @@ public sealed partial class Evaluator
             Arguments();
         }
 
-        private void Marked(string mark, List call, Environment env, HashSet<string> locals, string caller, string name,
+        private void Marked(string mark, List call, Environment env, Locals locals, string caller, string name,
             SourcePosition at)
         {
             // The function that changes what is held is called here.
@@ -294,7 +301,7 @@ public sealed partial class Evaluator
         }
 
         // The causes within a function, each as reached through the call of it.
-        private void Named(ClosureValue closure, string name, List call, Environment env, HashSet<string> locals,
+        private void Named(ClosureValue closure, string name, List call, Environment env, Locals locals,
             string caller, SourcePosition at)
         {
             if (_walking.TryGetValue(closure, out var walked))
@@ -314,7 +321,7 @@ public sealed partial class Evaluator
             Passed(places, call, env, locals, caller);
         }
 
-        private void Expanded(MacroValue macro, List call, Environment env, HashSet<string> locals, string caller,
+        private void Expanded(MacroValue macro, List call, Environment env, Locals locals, string caller,
             string name, SourcePosition at)
         {
             if (!IsBuiltInMacro(macro))
@@ -343,7 +350,7 @@ public sealed partial class Evaluator
                     _causes[i] = _causes[i] with { Repeats = false };
         }
 
-        private void Form(string name, List call, Environment env, HashSet<string> locals, string caller, SourcePosition at)
+        private void Form(string name, List call, Environment env, Locals locals, string caller, SourcePosition at)
         {
             var mark = EffectTable.Of(name);
             var items = call.Rest.ToArray();
@@ -355,13 +362,13 @@ public sealed partial class Evaluator
                     foreach (var item in items) Unquoted(item);
                     return;
                 case "let" when items.Length > 0 && BindingList.Items(items[0]) is { } bindings:
-                    var inner = new HashSet<string>(locals, StringComparer.Ordinal);
+                    var inner = new Locals(locals);
                     for (var i = 0; i + 1 < bindings.Count; i += 2)
                     {
                         var function = bindings[i] is Symbol
                             && bindings[i + 1] is List { IsEmpty: false, First: Symbol { Name: "fn" or "lambda" } };
                         // One that calls itself is bound before its body is looked at.
-                        if (function) BindFunction(((Symbol)bindings[i]).Name, inner);
+                        if (function) inner.Bind(((Symbol)bindings[i]).Name, Locals.Written);
                         Code(bindings[i + 1], env, inner, caller);
                         if (function) continue;
                         Bind(bindings[i], inner);
@@ -371,7 +378,7 @@ public sealed partial class Evaluator
                     foreach (var item in items.Skip(1)) Code(item, env, inner, caller);
                     return;
                 case "fn" or "lambda":
-                    var bound = new HashSet<string>(locals, StringComparer.Ordinal);
+                    var bound = new Locals(locals);
                     var first = items.Length > 1 && items[0] is Symbol ? 1 : 0;
                     if (items.Length <= first) return;
                     Bind(items[first], bound);
@@ -407,7 +414,7 @@ public sealed partial class Evaluator
 
                 // No limit on what an editor runs would end a finally that does not.
                 if (clause.Name == "finally") Add(Effect.Unknown, caller, "finally", at);
-                var within = new HashSet<string>(locals, StringComparer.Ordinal);
+                var within = new Locals(locals);
                 var parts = part.Rest.ToArray();
                 if (clause.Name == "catch" && parts.Length > 1) Bind(parts[1], within);
                 foreach (var inner in parts.Skip(clause.Name == "catch" ? 2 : 0)) Code(inner, env, within, caller);
@@ -425,7 +432,7 @@ public sealed partial class Evaluator
         }
 
         // The code in a pattern: what each name of :or is when the value has none for it.
-        private void Defaults(SExprBase pattern, Environment env, HashSet<string> locals, string caller)
+        private void Defaults(SExprBase pattern, Environment env, Locals locals, string caller)
         {
             var parts = pattern switch
             {
@@ -441,25 +448,13 @@ public sealed partial class Evaluator
             foreach (var part in parts) Defaults(part, env, locals, caller);
         }
 
-        // Marks a local that is a function written there, which no name written by a program can be.
-        private const string LocalFunction = "\0fn ";
-
-        private static void BindFunction(string name, HashSet<string> names)
-        {
-            names.Add(name);
-            names.Add(LocalFunction + name);
-        }
-
         // Every name in a pattern, or in a parameter list.
-        public static void Bind(SExprBase pattern, HashSet<string> names)
+        public static void Bind(SExprBase pattern, Locals names)
         {
             switch (pattern)
             {
                 case Symbol symbol:
-                    names.Add(symbol.Name);
-                    names.Remove(LocalFunction + symbol.Name);
-                    names.RemoveWhere(l => l.StartsWith("\0given ", StringComparison.Ordinal)
-                        && l.EndsWith(" " + symbol.Name, StringComparison.Ordinal));
+                    names.Bind(symbol.Name);
                     break;
                 case List list:
                     foreach (var item in list) Bind(item, names);
@@ -491,7 +486,7 @@ public sealed partial class Evaluator
             ClosureValue closure => closure.Name,
             _ => null
         };
-        var library = own is not null && _core.TryLookup(Unprefixed(own), out var held) && ReferenceEquals(held, value);
+        var library = own is not null && IsLibrarys(Unprefixed(own), value);
         var mark = library ? EffectTable.Of(Unprefixed(own!)) : null;
         if (value is ClosureValue written && mark is null)
         {
@@ -501,10 +496,10 @@ public sealed partial class Evaluator
 
         if (mark == "given") return new Effects([], ["f"]);
         if (library)
-            walk.Code(new List([new Symbol(own!)]), _core, [], own!);
+            walk.Code(new List([new Symbol(own!)]), _core, new(), own!);
         else if (value is BuiltinFunction { Tests: not null } or BuiltinFunction { Makes: not null }
                  || value is GenericFunction)
-            walk.Code(new List([new Symbol(name)]), env, [], name);
+            walk.Code(new List([new Symbol(name)]), env, new(), name);
         else return new Effects([new Cause(Effect.Unknown, false, [], default)], []);
         // A built-in does it itself, with no call to name.
         return new Effects([.. walk.Found.Causes.Select(c => c with { Chain = [] })], []);
