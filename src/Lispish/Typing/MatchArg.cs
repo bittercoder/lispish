@@ -77,7 +77,7 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
         var cases = list.Rest.Skip(1).Where((_, i) => i % 2 == 0).ToList();
         if (cases.FirstOrDefault(value => !set.Values.Any(v => v.Value.Equals(value))) is { } never)
             throw TypeSyntax.Bad($"{Word}: {Parameter} is never {never.ToSyntax()}", never.Position,
-                $"{Parameter} is not this",
+                $"{Parameter} has no such value",
                 $"Its values are {Suggest.Join([.. set.Values.Select(v => v.Value.ToSyntax())], "and")}.");
         if (set.Values.Select(v => v.Value).FirstOrDefault(v => !cases.Contains(v)) is { } missing)
             throw TypeSyntax.Bad($"{Word}: no case says what {missing.ToSyntax()} gives", list.Position,

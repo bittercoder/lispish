@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-arg-no-parameter.lsp:2:23
+  │
+2 │   :returns (match-arg shap :n Int32)
+  │                       ^^^^ no parameter has this name
+
+Did you mean shape?
