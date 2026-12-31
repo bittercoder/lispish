@@ -110,18 +110,6 @@ internal sealed partial class Server
             else Arguments(head, form);
         }
 
-        // The bodies of members are not among the calls, but a match in one has the same cases to cover.
-        foreach (var form in lists.Forms.OfType<List>())
-            if (form.First is Symbol { Name: "defrecord" or "defunion" or "defclass" or "reify" })
-                MatchesIn(form);
-
-        void MatchesIn(SExprBase code)
-        {
-            if (code is not List { IsEmpty: false } list) return;
-            if (list.First is Symbol { Name: "match" } head && list.Count > 3 && types.IsLanguage(head)) Match(list);
-            foreach (var inner in list) MatchesIn(inner);
-        }
-
         void Result(string word, List form)
         {
             form = MetaClause.TakeDef(form).Left;

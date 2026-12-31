@@ -581,6 +581,15 @@ internal sealed class SymbolResolver
 
                 // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
                 var form = seen.Find(head.Name);
+                // A record's members are written as a class's are, which its parts alone do not say.
+                if (form is not null && !seen.IsOwn(head.Name) && Evaluator.Unprefixed(head.Name) == "defrecord"
+                    && items is [.., List { IsEmpty: false, First: KeywordValue { Name: "members" } } members])
+                {
+                    ByParts(form, new List(items[..^1]) { Position = list.Position }, items[..^1], scope, top);
+                    Members(members.Rest, scope);
+                    return;
+                }
+
                 if (form is { ByPartsOnly: true })
                 {
                     ByParts(form, list, items, scope, top);
@@ -631,6 +640,11 @@ internal sealed class SymbolResolver
                     TypeOperand(items[1], scope);
                     if (head == "fits?") TypeOperand(items[2], scope);
                     else WalkAll(items.Skip(2), scope);
+                    return true;
+                // (typeof long) names a type as C# spells it, which is no value.
+                case "typeof" when count == 2 && items[1] is Symbol:
+                    Reference(items[0], scope);
+                    Reference(items[1], scope, UseKind.Type);
                     return true;
                 case "=>" when count >= 2:
                     Reference(items[0], scope);
