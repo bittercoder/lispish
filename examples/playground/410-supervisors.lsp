@@ -12,7 +12,8 @@
 (defn-async current [] (second (first (await (call boss :which-children)))))
 
 (await (call (await (current)) :add))
-(tell (await (current)) :break)
-(<! (timeout 100))
-; A fresh counter has taken its place
+(def old (await (current)))
+(tell old :break)
+; Wait until a fresh counter has taken its place
+(while (= old (await (current))) (<! (timeout 10)))
 (await (call (await (current)) :add))

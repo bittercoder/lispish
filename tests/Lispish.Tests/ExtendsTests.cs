@@ -21,10 +21,11 @@ public class ExtendsTests
 
     [Fact]
     public void BaseMethodsCanBeCalled() =>
-        Assert.Equal("\"> Plain\"", Eval("""
+        // The .NET name of the class depends on what else has been defined, so it is not written here.
+        Assert.Equal("true", Eval("""
             (defclass Plain
-              (method ToString [this] string (System.String:Concat "> " (.Substring (base .ToString this) 15))))
-            (.ToString (new Plain))
+              (method ToString [this] string (System.String:Concat "> " (base .ToString this))))
+            (= (.ToString (new Plain)) (System.String:Concat "> " (.FullName (.GetType (new Plain)))))
             """));
 
     [Fact]

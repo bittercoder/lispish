@@ -223,6 +223,7 @@ public sealed class MatchCoverageTests
         Assert.Equal("match: no value of a fits (b)", found.Whole!.Text);
     }
 
+#if NET11_0_OR_GREATER
     [Theory]
     [InlineData("(extend int Sh (sh [x] 1))\n(extend string Sh (sh [x] 2))", null)]
     [InlineData("(extend int Sh (sh [x] 1))", "String")]
@@ -243,4 +244,5 @@ public sealed class MatchCoverageTests
         if (expected is null) Assert.Null(ran);
         else Assert.Equal(expected, Assert.IsType<EvalException>(ran).Detail);
     }
+#endif
 }

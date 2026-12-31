@@ -20,11 +20,11 @@ public class ErrorCaseTests
             .Select(p => (p[0], p.ElementAtOrDefault(1) ?? "", p.ElementAtOrDefault(2) ?? ""))
     ];
 
-    // Unions need .NET 11, so their cases are left out on .NET 10, which shows another error for them. The checks of
+    // Unions and closed classes need .NET 11, so their cases are left out on .NET 10, which shows another error for them. The checks of
     // the allow lists, and recording, are only true of everything, so they are made on .NET 11 alone.
     public static TheoryData<string> Cases() => [.. ErrorCase.All().Select(c => c.Name)
 #if !NET11_0_OR_GREATER
-        .Where(n => !n.StartsWith("union-", StringComparison.Ordinal))
+        .Where(n => !n.StartsWith("union-", StringComparison.Ordinal) && n != "class-closed-written")
 #endif
     ];
 
