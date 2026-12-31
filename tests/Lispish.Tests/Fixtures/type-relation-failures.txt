@@ -1,7 +1,7 @@
 Between does not say Always of a type into a union with it | Values -> Where | 140 | (one-of "a") -> (or (one-of "a") (where Any nil? "nil?")): Checked
 Between says Always, a value is refused | DotNet -> .NET | 2 | System.Uri -> System.Uri: nil
 Between says Always, a value is refused | DotNet -> Union | 2 | System.Uri -> (or Char System.Uri): nil
-Between says Always, a value is refused | Shape -> Shape | 2 | {:id LazySeq} -> {:id Any :name (Optional Shape)}: {:id a lazy sequence :name nil}
+Between says Always, a value is refused | Shape -> Shape | 2 | {:id LazySeq} -> {:id Any :name (Optional Shape)}: {:id (lazy 0 1 2) :name nil}
 Between says Always, a value is refused | Union -> Union | 1 | (or Decimal nil) -> (or Number nil): \a
 Between says Always, a value is refused | Values -> Declared | 10 | (one-of "a") -> Shape: "a"
 Between says Always, a value is refused | Values -> Union | 10 | (one-of "a") -> (or Shape Int64): "a"
@@ -9,8 +9,8 @@ Between says Always, a value is refused | number -> Intersection | 1 | Decimal -
 Between says Always, a value is refused | number -> Union | 3 | Decimal -> (or Number nil): \a
 Between says Always, a value is refused | number -> number | 1 | Decimal -> Number: \a
 Between says Never, a value fits both (only empty collections) | Seq -> collection | 4 | (Seq Atom) -> Set: #{}
-Between says Never, a value fits both (only empty collections) | collection -> Seq | 6 | (Set Double) -> (Seq Keyword): #{}
-Between says Never, a value fits both (only empty collections) | collection -> collection | 2 | (Vector Single) -> (Vector String): []
+Between says Never, a value fits both (only empty collections) | collection -> Seq | 12 | (Set Double) -> (Seq Keyword): #{}
+Between says Never, a value fits both (only empty collections) | collection -> collection | 8 | (Array Char) -> (Array Int32): (array)
 Between says Never, a value fits both | .NET -> Bounded | 3 | System.IComparable -> (Number :min 0): 0
 Between says Never, a value fits both | .NET -> Intersection | 2 | System.IComparable -> (and Integer Number): 0
 Between says Never, a value fits both | .NET -> Union | 3 | System.IComparable -> (or Map Ratio): 0
@@ -43,6 +43,7 @@ Between says Never, a value fits both | atom -> Shape | 13 | Function -> {:id Ch
 Between says Never, a value fits both | atom -> Union | 1 | Char -> (or Decimal nil): \a
 Between says Never, a value fits both | atom -> number | 1 | Char -> Decimal: \a
 Between says Never, a value fits both | collection -> Seq | 5 | (Vector Single) -> (Seq Double): []
+Between says Never, a value fits both | collection -> collection | 2 | (Array Double) -> (Array Int32): (array)
 Between says Never, a value fits both | number -> .NET | 1 | Ratio -> System.IComparable: 0
 Between says Never, a value fits both | number -> Bounded | 21 | Ratio -> (Int32 :min 1): 1
 Between says Never, a value fits both | number -> Intersection | 5 | Ratio -> (and Integer Number): 0
@@ -51,8 +52,8 @@ Between says Never, a value fits both | number -> Values | 31 | Byte -> (one-of 
 Between says Never, a value fits both | number -> Where | 28 | Ratio -> (where Integer pos? "pos?"): 1
 Between says Never, a value fits both | number -> atom | 1 | Decimal -> Char: \a
 Between says Never, a value fits both | number -> number | 36 | Ratio -> Byte: 0
-Never is true, a value fits both (only empty collections) | collection -> Seq | 6 | (Set Double) -> (Seq Keyword): #{}
-Never is true, a value fits both (only empty collections) | collection -> collection | 1 | (Vector Single) -> (Vector String): []
+Never is true, a value fits both (only empty collections) | collection -> Seq | 12 | (Set Double) -> (Seq Keyword): #{}
+Never is true, a value fits both (only empty collections) | collection -> collection | 4 | (Array Char) -> (Array Int32): (array)
 Never is true, a value fits both | Bounded -> Variable | 3 | (Number :min 0) -> B: 0
 Never is true, a value fits both | Seq -> Seq | 4 | (Seq Double) -> (Seq Keyword): ()
 Never is true, a value fits both | Seq -> Union | 1 | Seq -> (or Map Ratio): {}

@@ -119,7 +119,8 @@ internal sealed class TypeSamples : IDisposable
             "List" => new(new NamedType(head, item.Type), [Holding("(list)"), Holding("(list *)")]),
             "Vector" or "Seq" => new(new NamedType(head, item.Type), [Holding("[]"), Holding("[*]")]),
             "Set" => new(new NamedType(head, item.Type), [Holding("#{}"), Holding("(set [*])")]),
-            "Array" => new(new NamedType(head, item.Type), []),
+            "Array" => new(new NamedType(head, item.Type),
+                [new DotNetObject(Array.Empty<SExprBase>()), new DotNetObject(item.Members.Take(2).ToArray())]),
             "LazySeq" => new(new NamedType(head, item.Type), none ? [] : [Holding("(map identity [*])")]),
             _ => new(new NamedType(head, new NamedType("Keyword"), item.Type),
                 none ? Values("{}") : [.. Values("{}"), Holding("{:a m0}")])

@@ -51,6 +51,7 @@ public sealed class TypeRelationPropertyTests
         private readonly TypeSample[] _samples;
         private readonly SExprBase[] _values;
         private readonly BitArray[] _admitted;
+        private readonly int[][] _taken;
         private readonly Func<SExprBase, SExprBase, bool> _passes;
         private readonly Dictionary<string, (int Count, string Example)> _failures = new(StringComparer.Ordinal);
 
@@ -60,6 +61,7 @@ public sealed class TypeRelationPropertyTests
             _samples = [.. samples.Kinds.Values.SelectMany(kind => kind())];
             _values = [.. samples.Junk().Concat(_samples.SelectMany(s => s.Members)).DistinctBy(Written)];
             _admitted = [.. _samples.Select(s => new BitArray([.. _values.Select(v => Admits(s.Type, v))]))];
+            _taken = [.. _admitted.Select(bits => Enumerable.Range(0, _values.Length).Where(i => bits[i]).ToArray())];
         }
 
         public void Check()
@@ -78,11 +80,11 @@ public sealed class TypeRelationPropertyTests
         {
             var (given, wanted) = (_samples[a].Type, _samples[b].Type);
             var (kinds, pair) = ($"{Kind(given)} -> {Kind(wanted)}", $"{given} -> {wanted}");
-            var shared = Values(a).Where(i => _admitted[b][i]).ToList();
+            var shared = _taken[a].Where(i => _admitted[b][i]).ToList();
 
-            if (Asked("Between", kinds, pair, () => TypeRules.Between(given, wanted)) is { } fit)
+            if (Asked("Between", kinds, pair, () => (Fit?)TypeRules.Between(given, wanted)) is { } fit)
             {
-                var missed = Values(a).Where(i => !_admitted[b][i]).ToList();
+                var missed = _taken[a].Where(i => !_admitted[b][i]).ToList();
                 if (fit == Fit.Always && missed.Count > 0)
                     Fail("Between says Always, a value is refused", kinds, $"{pair}: {Written(_values[missed[0]])}");
                 if (fit == Fit.Never && shared.Count > 0) Shares("Between says Never", kinds, pair, shared);
@@ -92,7 +94,7 @@ public sealed class TypeRelationPropertyTests
                 Shares("Never is true", kinds, pair, shared);
 
             var either = new UnionType(given, wanted);
-            if (Asked("Between", kinds, pair, () => TypeRules.Between(given, either)) is { } widened && widened != Fit.Always)
+            if (Asked("Between", kinds, pair, () => (Fit?)TypeRules.Between(given, either)) is { } widened && widened != Fit.Always)
                 Fail("Between does not say Always of a type into a union with it", kinds, $"{given} -> {either}: {widened}");
         }
 
@@ -107,24 +109,9 @@ public sealed class TypeRelationPropertyTests
         public string Listed() => string.Concat(_failures.OrderBy(f => f.Key, StringComparer.Ordinal)
             .Select(f => $"{f.Key} | {f.Value.Count} | {f.Value.Example}\n"));
 
-        private IEnumerable<int> Values(int sample) => Enumerable.Range(0, _values.Length).Where(i => _admitted[sample][i]);
-
         private bool Admits(TypeExpr type, SExprBase value) =>
             Asked("Accepts", Kind(type), $"{type} <- {Written(value)}",
                 () => (bool?)TypeRules.Accepts(value, type, _passes)) == true;
-
-        private T? Asked<T>(string question, string kinds, string example, Func<T> ask)
-        {
-            try
-            {
-                return ask();
-            }
-            catch (Exception e)
-            {
-                Fail($"{question} throws {e.GetType().Name}", kinds, example);
-                return default;
-            }
-        }
 
         private T? Asked<T>(string question, string kinds, string example, Func<T?> ask) where T : struct
         {
@@ -166,13 +153,16 @@ public sealed class TypeRelationPropertyTests
             SetValue set => $"#{{{string.Join(' ', set.Items.Select(Written).Order(StringComparer.Ordinal))}}}",
             VectorValue vector => $"[{string.Join(' ', vector.Items.Select(Written))}]",
             ClosureValue => "a function",
-            LazySeq => "a lazy sequence",
+            // Every sequence made here ends.
+            LazySeq lazy => $"(lazy {string.Join(' ', Lispish.Sequences.Items(lazy).Select(Written))})",
+            DotNetObject { Value: System.Array } array => $"({string.Join(' ', TypeRules.Items(array)!.Select(Written).Prepend("array"))})",
             AtomCell => "an atom",
             DotNetObject held => $"a {held.Value.GetType().Name}",
             _ => $"{value.ToSyntax()}{(value is DoubleValue ? "d" : "")}"
         };
 
         private static bool IsEmptyCollection(SExprBase value) =>
-            value is List or VectorValue or SetValue or MapValue && TypeRules.LengthOf(value) == 0;
+            value is List or VectorValue or SetValue or MapValue or DotNetObject { Value: System.Array }
+            && TypeRules.LengthOf(value) == 0;
     }
 }
