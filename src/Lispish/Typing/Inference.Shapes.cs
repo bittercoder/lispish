@@ -158,7 +158,7 @@ internal sealed partial class Inference
 
     private static TypeExpr Apply(ShapedCall shaped, TypeExpr type, Bindings bindings) => type switch
     {
-        UnionType union => union.Choices.Select(c => Apply(shaped, c, bindings)).Aggregate(Unify.Join),
+        UnionType union => TypeSubstitution.Union([.. union.Choices.Select(c => Apply(shaped, c, bindings))]),
         _ => TypeSubstitution.Of(type, v => bindings[v.Name]?.Type ?? (Left(shaped, v.Name) ? TypeExpr.Nil : TypeExpr.Any))
     };
 

@@ -1,7 +1,7 @@
 namespace Lispish;
 
-// The types of what the language provides, read from LibraryTypes.lsp for functions and FormTypes.lsp for forms and
-// macros. They describe: each checks its own arguments, so a call pays nothing for them.
+// The types of what the language provides, read from LibraryTypes.lsp for functions, FormTypes.lsp for forms and the
+// shapes of the library's macros. They describe: each checks its own arguments, so a call pays nothing for them.
 internal static class LibraryTypes
 {
     private sealed record Entry(IReadOnlyDictionary<string, TypeExpr> Parameters, TypeExpr? Result, IReadOnlyList<string> Variables);
@@ -32,7 +32,29 @@ internal static class LibraryTypes
             foreach (var form in Parser.ParseAll(reader.ReadToEnd()).Cast<List>()) Add(entries, form);
         }
 
+        foreach (var name in MacroShapes.Library)
+            if (!entries.ContainsKey(name) && MacroShapes.OfLibrary(name) is { } shape && OfShape(shape) is { } typed)
+                entries.Add(name, typed);
         return entries;
+    }
+
+    // What a macro's shape says of the parameters that a call of it writes, where it says it of each of them.
+    private static Entry? OfShape(Evaluator.SpecialForm shape)
+    {
+        if (shape.Typing is not { } typing) return null;
+        var parameters = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
+        foreach (var part in shape.Parts!)
+        {
+            if (!typing.Parts.TryGetValue(part, out var said) || said.Kind is not (PartTypeKind.Expr or PartTypeKind.Body))
+                return null;
+            parameters[part.Name] = said.Kind == PartTypeKind.Body ? TypeExpr.Any : Read(said.Type);
+        }
+
+        return new Entry(parameters, null, []);
+
+        TypeExpr Read(SExprBase type) => TypeSyntax.Read(type, symbol => typing.Variables.Contains(symbol.Name)
+            ? TypeExpr.Any
+            : new NamedType(TypeSyntax.Canonical(symbol.Name)));
     }
 
     private static void Add(Dictionary<string, Entry> entries, List form)

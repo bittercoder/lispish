@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-expr-no-type.lsp:1:33
+  │
+1 │ (defmacro m [x] (declare (shape (:expr x))) x)
+  │                                 ^^^^^^^^^ this does not give both
+
+Write (:expr name T).

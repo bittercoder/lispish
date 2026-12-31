@@ -149,13 +149,14 @@ internal sealed partial class Server
         var worked = new Dictionary<int, TypeExpr>();
         WrongTypes(file, text, lists, syntax, byStart, resolver, unjudged, names, result, seen, worked);
         _worked[uri] = (text, worked);
+        DishonestShapes(file, text, lists, Add);
         WrongMetadata(file, text, lists, names, result, seen);
         WrongConstraints(uri, text, lists, names, result, seen);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
         UnawaitedTasks(text, syntax, unjudged, Add);
-        if (expansion is not null) AnalyseExpansion(expansion, Add);
+        if (expansion is not null) AnalyseExpansion(expansion, result, Add);
         return result;
     }
 
@@ -183,7 +184,7 @@ internal sealed partial class Server
     }
 
     // The checks again on the document with its macros expanded, reporting only what lies inside an argument as written.
-    private void AnalyseExpansion(Expansion expansion, Report add)
+    private void AnalyseExpansion(Expansion expansion, List<Finding> written, Report add)
     {
         if (SymbolResolver.TryCreate(expansion.Text, FormsFor(expansion.File)) is not { } resolver) return;
         var file = expansion.File;
@@ -198,7 +199,9 @@ internal sealed partial class Server
             if (start < 0) return;
             for (var i = range.Start; i < range.End; i++)
                 if (expansion.Map[i] != start + i - range.Start) return;
-            add(new TextRange(start, start + range.End - range.Start), message, severity, code, advice: advice);
+            var at = new TextRange(start, start + range.End - range.Start);
+            // What the written code was found to have wrong is not said again in other words.
+            if (!written.Any(f => f.Code == code && f.Range == at)) add(at, message, severity, code, advice: advice);
         }
 
         var names = NamesOf(file, expansion.Text, syntax, uses, expansion);
@@ -206,6 +209,9 @@ internal sealed partial class Server
         UndefinedNames(file, expansion.Text, syntax, resolver, uses, unjudged, Mapped, names);
         DotNetNames(file, uses, resolver, unjudged, Mapped);
         WrongArity(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, Mapped);
+        var typed = new List<Finding>();
+        WrongTypes(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, names, typed, [], []);
+        foreach (var finding in typed) Mapped(finding.Range, Told(finding), finding.Severity, finding.Code!);
     }
 
     // A use of a name that is marked with deprecate, in the file that defines it or in the language's library. Its own

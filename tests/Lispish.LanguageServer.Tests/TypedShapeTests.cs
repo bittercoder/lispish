@@ -87,4 +87,42 @@ public class TypedShapeTests
         })["result"]!["items"]!.AsArray();
         Assert.Contains(":total", items.Select(i => (string)i!["label"]!));
     }
+
+    [Fact]
+    public void AnExampleThatItsShapesTypesRefuseIsReportedOnTheExample()
+    {
+        var found = Assert.Single(Problems("""
+            (defmacro shout [word]
+              (declare (shape (:expr word String) (:example (shout 5))))
+              `(str ~word "!"))
+            """));
+        Assert.Contains("is an Integer", found.Message);
+        Assert.Equal(1, found.Line);
+    }
+
+    [Fact]
+    public void ATemplateThatItsShapeContradictsIsAWarningOnTheMacro()
+    {
+        var found = Assert.Single(Problems("""
+            (defn needs-number [(n :type Integer)] n)
+            (defmacro wrong [word]
+              (declare (shape (:expr word String)))
+              `(needs-number ~word))
+            (defn f [] (wrong "a"))
+            """));
+        Assert.Contains("the shape of wrong does not agree with its template", found.Message);
+        Assert.Equal(1, found.Line);
+    }
+
+    [Fact]
+    public void AFindingInAnExpansionLandsOnlyOnWhatTheCallerWrote()
+    {
+        var found = Assert.Single(Problems("""
+            (defn needs-number [(n :type Integer)] n)
+            (defmacro twice [x] `(+ (needs-number ~x) (needs-number "mine")))
+            (defn f [] (twice "a"))
+            """));
+        Assert.Equal(2, found.Line);
+    }
+
 }

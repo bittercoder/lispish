@@ -6,9 +6,6 @@
 
 ; control: a condition is a Boolean, and cond also takes :else
 (if [test Boolean then Any else Any])
-(when [test Boolean body Any])
-(unless [test Boolean body Any])
-(while [test Boolean forms Any])
 (cond [test (or Boolean (one-of :else)) result Any])
 (case [x Any value Any result Any default Any])
 (and [expr Boolean])

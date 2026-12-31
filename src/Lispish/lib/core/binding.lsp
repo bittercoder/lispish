@@ -104,7 +104,7 @@
 
 (defmacro doseq [bindings & body]
   "Evaluates the body for each item of a collection, with a name or pattern bound to it. More names and collections nest, and :when, :let and :while work as in for. Gives nil."
-  (declare (shape (:in-turn (:binding name T) (:expr collection (or (Seq T) nil)) :when :while :let) & body (:returns nil)
+  (declare (shape (:in-turn (:binding name T) (:expr collection (or (Seq T) String (Map Any Any) nil)) :when :while :let) & body (:returns nil)
                   (:forall [T])
                   (:example (doseq [x items] (println x)))))
   (let [levels (%levels bindings)]
@@ -122,7 +122,7 @@
 
 (defmacro for [bindings body]
   "A lazy sequence of the body for each item of a collection. More names and collections nest, the last changing fastest. :when keeps items, :let binds names and :while stops a collection."
-  (declare (shape (:in-turn (:binding name T) (:expr collection (or (Seq T) nil)) :when :while :let) (:body body R)
+  (declare (shape (:in-turn (:binding name T) (:expr collection (or (Seq T) String (Map Any Any) nil)) :when :while :let) (:body body R)
                   (:forall [T R]) (:returns (Seq R))
                   (:example (for [x items :when (pos? x)] (* x x)))))
   (%for-level (%levels bindings) body))
