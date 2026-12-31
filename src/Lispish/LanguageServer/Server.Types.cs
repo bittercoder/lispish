@@ -710,7 +710,8 @@ internal sealed partial class Server
             if (!headIsLocal && !isStep && !skipped.Holds(span) && !thrown.Holds(span)
                 && form.First is Symbol { Name: "match" } match && typeSource.IsLanguage(match))
                 MatchRules(new MatchForm(text, index, form, Records(), KnownAs(form[1])?.Type,
-                    ParameterDeclared(form[1]), strict), findings, seen);
+                    ParameterDeclared(form[1]),
+                    protocol => Extended(file, lists, protocol), strict), findings, seen);
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;

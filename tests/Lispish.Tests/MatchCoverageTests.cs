@@ -220,4 +220,25 @@ public sealed class MatchCoverageTests
         var found = Assert.Single(Found(Types + "(defn f [(u :type a)] :returns Integer (match u (a x) 1 (b) 2))"));
         Assert.Equal("match: no value of a fits (b)", found.Whole!.Text);
     }
+
+    [Theory]
+    [InlineData("(extend int Sh (sh [x] 1))\n(extend string Sh (sh [x] 2))", null)]
+    [InlineData("(extend int Sh (sh [x] 1))", "String")]
+    public void A_protocol_pattern_covers_the_members_of_a_dotnet_union_that_satisfy_it(string extends, string? missing)
+    {
+        var source = $"""
+            (defprotocol Sh (sh [x]))
+            {extends}
+            (defunion V long string)
+            (defn f [(v :type V)] :returns Integer (match v (Sh s) 1))
+            """;
+        var expected = missing is null ? null : $"match: not exhaustive, missing {missing}";
+        var found = Found("(strict)\n" + source).Where(f => f.Severity == 1).Select(f => f.Whole!.Text);
+        Assert.Equal(expected is null ? [] : [expected], found);
+
+        using var evaluator = new Evaluator();
+        var ran = Record.Exception(() => evaluator.EvalAll(source + "\n(f (new V \"a\"))"));
+        if (expected is null) Assert.Null(ran);
+        else Assert.Equal(expected, Assert.IsType<EvalException>(ran).Detail);
+    }
 }

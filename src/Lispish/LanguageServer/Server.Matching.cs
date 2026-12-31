@@ -6,11 +6,11 @@ internal sealed partial class Server
 {
     private sealed record MatchForm(
         string Text, TextIndex Index, List Form, IReadOnlyDictionary<string, TypeExpr> Types, TypeExpr? Subject,
-        TypeExpr? Declared, bool Strict);
+        TypeExpr? Declared, Func<string, HashSet<string>?> Extended, bool Strict);
 
     private void MatchRules(MatchForm match, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
-        var (text, index, form, types, subject, parameter, strict) = match;
+        var (text, index, form, types, subject, parameter, extended, strict) = match;
         var written = Inference.MatchClauses(form);
         // A form with a part left over is reported as that.
         if (!form.Position.IsKnown || written.Count == 0
@@ -117,6 +117,9 @@ internal sealed partial class Server
             var type = types.GetValueOrDefault(head.Name) ?? Evaluator.TypeWithoutRunning(head, Session);
             if (type is null) return null;
             // A class or an interface of the program's is read as Any, which would fit what every other pattern does.
+            if (type is DeclaredType { Protocol: { } protocol })
+                return new PatternHead.Named(type, member => extended(protocol) is not { } names
+                    || Evaluator.Carriers(member).All(c => BuiltinType.OfDotNet(c) is { } held && names.Contains(held.Name)));
             if (type.Equals(TypeExpr.Any) && type.Declared is null)
                 return new PatternHead.Named(new NamedType(head.Name));
             var use = TypeDefs.Of(type);

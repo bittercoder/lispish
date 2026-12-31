@@ -203,7 +203,8 @@ internal static class MatchCoverage
             case CoverPattern.Con con when Is(con.Ctor, ctor):
                 yield return [.. con.Args, .. row[1..]];
                 break;
-            case CoverPattern.OfType { HasProperties: false } of when Covers(of.Type, ctor):
+            case CoverPattern.OfType { HasProperties: false } of
+                when Covers(of.Type, ctor) || ctor is { Kind: CoverKind.Type, Type: { } member } && of.Takes?.Invoke(member) == true:
                 if (ctor.Kind == CoverKind.Type) yield return [of.Inner, .. row[1..]];
                 else if (of.Inner is CoverPattern.Wild) yield return [.. wild, .. row[1..]];
                 break;

@@ -38,6 +38,8 @@ public sealed partial class Evaluator
     private void DefinePatternTypes() => DefineBuiltin("%pattern-types", args =>
     {
         if (args is not [Symbol head] || TypedByLispishOnly(head) is not { } type) return NilValue.Instance;
+        // A protocol has no .NET types to list, so union-missing is given the protocol itself.
+        if (type is DeclaredType { Protocol: not null }) return new List([new Symbol("list"), head]);
         return new List([new Symbol("list"), .. Carriers(type).Select(carrier =>
             (SExprBase)new List([new Symbol("typeof"), new Symbol(carrier.FullName!)]))]);
     });
@@ -54,7 +56,7 @@ public sealed partial class Evaluator
     }
 
     // What a .NET union can hold that is of the type.
-    private static IEnumerable<Type> Carriers(TypeExpr type) => type switch
+    internal static IEnumerable<Type> Carriers(TypeExpr type) => type switch
     {
         UnionType union => union.Choices.SelectMany(Carriers),
         NamedType { Name: "Integer" } => DotNet.WholeTypes,
