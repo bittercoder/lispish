@@ -161,6 +161,18 @@ A clause with a guard doesn't count, because it might not fit. Types, constants 
 ;error> match: not exhaustive, missing circle
 ```
 
+A parameter that's declared as some cases of a union, such as `circle`, needs clauses for those cases only.
+
+```lisp
+(defunion shape (circle radius) (dot))
+
+(defn radius-of [(c :type circle)]
+  (match c (circle r) r))
+
+(radius-of (circle 2))
+;=> 2
+```
+
 `lispish check` and the editor report a missing case without running the program. They also warn about a clause that
 never runs, because the clauses before it fit all that it does. In [strict mode](strict-mode.md#every-case) they ask
 more, from the declared type of the value.

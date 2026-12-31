@@ -24,7 +24,9 @@ internal abstract record CoverPattern
     internal sealed record Con(CoverCtor Ctor, IReadOnlyList<CoverPattern> Args) : CoverPattern;
 
     // (Type name), and with properties, which cover nothing.
-    internal sealed record OfType(string Name, TypeExpr Type, CoverPattern Inner, bool HasProperties) : CoverPattern;
+    // Takes says which members of a choice fit, where the type alone does not tell, as with a protocol.
+    internal sealed record OfType(
+        string Name, TypeExpr Type, CoverPattern Inner, bool HasProperties, Func<TypeExpr, bool>? Takes = null) : CoverPattern;
 
     internal sealed record Or(IReadOnlyList<CoverPattern> Alternatives) : CoverPattern;
 
@@ -53,7 +55,7 @@ internal abstract record PatternHead
 {
     internal sealed record Case(TypeDef Definition, string Name) : PatternHead;
 
-    internal sealed record Named(TypeExpr Type) : PatternHead;
+    internal sealed record Named(TypeExpr Type, Func<TypeExpr, bool>? Takes = null) : PatternHead;
 }
 
 // Reads patterns, as they are written or as match has rewritten them.
@@ -105,7 +107,7 @@ internal static class CoverPatterns
                             ? CoverPattern.Unreadable.Instance
                             : new CoverPattern.Con(ctor, [.. parts.Select(Next)]);
                     case PatternHead.Named named when parts.Length >= 1:
-                        return new CoverPattern.OfType(head.Name, named.Type, Next(parts[0]), parts.Length > 1);
+                        return new CoverPattern.OfType(head.Name, named.Type, Next(parts[0]), parts.Length > 1, named.Takes);
                     default:
                         return CoverPattern.Unreadable.Instance;
                 }

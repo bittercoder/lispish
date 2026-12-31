@@ -35,14 +35,18 @@ public sealed partial class Evaluator
         if (args is not [var value, var written])
             throw EvalException.Misused("union-missing expects (union-missing x types)");
         var covering = new System.Collections.Generic.List<Type>();
+        var protocols = new System.Collections.Generic.List<ProtocolValue>();
         for (var rest = AsSequence(written, "union-missing", 1); rest.TryUncons(out var item, out rest!);)
             if (item is DotNetObject { Value: Type type }) covering.Add(type);
+            else if (item is ProtocolValue protocol) protocols.Add(protocol);
 
         IEnumerable<string> missing = [];
         if (value is DotNetObject { Value: { } held })
         {
             if (DotNet.IsUnion(held.GetType()))
-                missing = DotNet.UnionCases(held.GetType()).Where(c => !covering.Any(t => t.IsAssignableFrom(c))).Select(c => c.Name);
+                missing = DotNet.UnionCases(held.GetType())
+                    .Where(c => !covering.Any(t => t.IsAssignableFrom(c)) && !protocols.Any(p => SatisfiedBy(p, c)))
+                    .Select(c => c.Name);
             else if (DotNet.ClosedRoot(held.GetType()) is { } root)
                 missing = DotNet.ClosedMissing(root, covering);
         }

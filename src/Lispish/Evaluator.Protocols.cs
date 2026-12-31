@@ -31,6 +31,12 @@ public sealed partial class Evaluator
         return protocol.Functions.All(function => function.HasMethodFor(type));
     }
 
+    // Whether every value of the .NET type satisfies the protocol, as far as the type says.
+    private bool SatisfiedBy(ProtocolValue protocol, Type type) =>
+        protocol == _sequenceProtocol
+            ? typeof(System.Collections.IEnumerable).IsAssignableFrom(type)
+            : protocol.Functions.All(function => function.HasMethodFor(BuiltinType.OfDotNet(type)));
+
     // What can be told of a defprotocol without running it: its name, and how each signature is written.
     internal static void CheckProtocol(List form, Environment env)
     {

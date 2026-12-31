@@ -49,8 +49,9 @@ A case of a generic union may end with `:as` and one instance of the union. The 
 ```
 
 A `match` on a declared `(Expr Integer)` needs no clause for `is-zero`, which can't make one. A clause for it is
-reported as unreachable. When the patterns alone show which instance is matched, as `(lit n)` and `(pick c a b)` do, the
-`match` doesn't ask for `is-zero` either.
+reported as unreachable. The declared type also applies when the program runs, so `match` asks for the same cases there.
+Where nothing is declared, the patterns show which instance is matched: with `(lit n)` and `(pick c a b)`, `match`
+doesn't ask for `is-zero`.
 
 In [strict mode](strict-mode.md), each branch of a `match` on an `(Expr T)` is checked against what its case says `T`
 is. A function that returns `T` must return an `Integer` for `lit`. The check covers the `match` that the function ends

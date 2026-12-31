@@ -78,7 +78,6 @@ public sealed class MatchCoverageTests
 
     [Theory]
     [InlineData("(defn f [(xs :type (List Integer))] :returns Integer (match xs (System.Collections.IEnumerable l) 1))")]
-    [InlineData("(defunion S (a) (b))\n(defn f [(s :type a)] :returns Integer (match s (a) 1 (b) 2))")]
     [InlineData("(defunion Box<T> (box (v :type T)))\n(defn f [(x :type (or (Box Integer) (Box String)))] :returns Integer (match x (box (System.String s)) 1 (box v) 2))")]
     public void Strict_says_nothing_of_what_it_cannot_tell(string source) => Assert.Empty(Found("(strict)\n" + source));
 
@@ -173,5 +172,75 @@ public sealed class MatchCoverageTests
     {
         using var evaluator = new Evaluator();
         Assert.Equal(expected, evaluator.EvalAll(source).ToSyntax());
+    }
+
+    private const string Exprs = """
+        (defunion Expr<T>
+          (lit (n :type Integer) :as (Expr Integer))
+          (yes :as (Expr Boolean))
+          (var (name :type String)))
+
+        """;
+
+    // What check says of the source in both modes and what running the call says.
+    private static void Judges(string source, string? missing, string call)
+    {
+        var expected = missing is null ? null : $"match: not exhaustive, missing {missing}";
+        foreach (var mode in new[] { "", "(strict)\n" })
+        {
+            var found = Found(mode + source).Where(f => f.Severity == 1).Select(f => f.Whole!.Text).ToList();
+            Assert.Equal(expected is null ? [] : [expected], found);
+        }
+
+        using var evaluator = new Evaluator();
+        var ran = Record.Exception(() => evaluator.EvalAll(source + "\n" + call));
+        if (expected is null) Assert.Null(ran);
+        else Assert.Equal(expected, Assert.IsType<EvalException>(ran).Detail);
+    }
+
+    [Theory]
+    [InlineData("(defn f [(u :type a)] :returns Integer (match u (a x) 1))", null)]
+    [InlineData("(defn f [(u :type a)] :returns Integer (let [v 1] (match u (a x) v)))", null)]
+    [InlineData("(def f (fn [(u :type a)] :returns Integer (match u (a x) 1)))", null)]
+    [InlineData("(defn f [(u :type a)] :returns Integer (let [u u] (match u (a x) 1)))", "b")]
+    [InlineData("(defn f [(u :type a)] :returns Integer (set! u u) (match u (a x) 1))", null)]
+    [InlineData("(def (u :type a) (a 1))\n(defn f [_] :returns Integer (match u (a x) 1))", "b")]
+    public void A_value_declared_as_one_case_needs_only_that_case(string source, string? missing) =>
+        Judges(Types + source, missing, "(f (a 1))");
+
+    [Theory]
+    [InlineData("(defn f [(e :type (Expr Boolean))] :returns Integer (match e (var n) 1 (yes) 2))", null, "(f (yes))")]
+    [InlineData("(defn f [(e :type (Expr Boolean))] :returns Integer (match e (var n) 1))", "yes", "(f (var \"x\"))")]
+    [InlineData("(defn f<T> [(e :type (Expr T))] :returns Integer (match e (lit n) 1 (var v) 2))", "yes", "(f (lit 1))")]
+    [InlineData("(defn f<T> [(e :type (Expr T))] :returns Integer (match e (lit n) 1))", "yes and var", "(f (lit 1))")]
+    public void A_declared_instance_says_which_cases_are_needed(string source, string? missing, string call) =>
+        Judges(Exprs + source, missing, call);
+
+    [Fact]
+    public void A_clause_for_a_case_that_the_declared_case_rules_out_warns()
+    {
+        var found = Assert.Single(Found(Types + "(defn f [(u :type a)] :returns Integer (match u (a x) 1 (b) 2))"));
+        Assert.Equal("match: no value of a fits (b)", found.Whole!.Text);
+    }
+
+    [Theory]
+    [InlineData("(extend int Sh (sh [x] 1))\n(extend string Sh (sh [x] 2))", null)]
+    [InlineData("(extend int Sh (sh [x] 1))", "String")]
+    public void A_protocol_pattern_covers_the_members_of_a_dotnet_union_that_satisfy_it(string extends, string? missing)
+    {
+        var source = $"""
+            (defprotocol Sh (sh [x]))
+            {extends}
+            (defunion V long string)
+            (defn f [(v :type V)] :returns Integer (match v (Sh s) 1))
+            """;
+        var expected = missing is null ? null : $"match: not exhaustive, missing {missing}";
+        var found = Found("(strict)\n" + source).Where(f => f.Severity == 1).Select(f => f.Whole!.Text);
+        Assert.Equal(expected is null ? [] : [expected], found);
+
+        using var evaluator = new Evaluator();
+        var ran = Record.Exception(() => evaluator.EvalAll(source + "\n(f (new V \"a\"))"));
+        if (expected is null) Assert.Null(ran);
+        else Assert.Equal(expected, Assert.IsType<EvalException>(ran).Detail);
     }
 }

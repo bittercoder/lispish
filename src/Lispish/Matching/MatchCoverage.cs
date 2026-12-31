@@ -84,6 +84,38 @@ internal static class MatchCoverage
         return [.. Missing(rows, [(subject, claimed)], written).Select(w => w[0]).Where(w => w.Ctor is not null)];
     }
 
+    /// <summary>
+    /// What the declared type of a matched parameter says of the cases that are needed, or null where the patterns alone
+    /// say as much: it is neither of some cases only nor of a sum whose cases say which instance they make.
+    /// </summary>
+    public static CoverType? Declared(TypeExpr? declared, IReadOnlyList<CoverClause> clauses)
+    {
+        if (declared is null || Sums(declared) is not { } sums) return null;
+        var indexed = sums.Any(s => SumTypes.IsIndexed(s.Definition));
+        if (!indexed && sums.All(s => s.CaseName is null)) return null;
+        if (CoverType.Of(declared).Ctors is not { } ctors) return null;
+        // Cases of another sum are judged by the patterns, which say what is wrong with them.
+        var stray = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.Con>()
+            .Any(c => c.Ctor.Kind == CoverKind.Sum && ctors.All(known => known.Family?.Id != c.Ctor.Family!.Id));
+        if (stray) return null;
+        // What the fields are declared is left to strict mode, unless it decides which cases there are.
+        return indexed
+            ? CoverType.Of(declared)
+            : CoverType.Of(() => [.. ctors.Select(c => c with { Field = static _ => CoverType.Unknown })]);
+    }
+
+    private static IReadOnlyList<TypeDefUse>? Sums(TypeExpr type)
+    {
+        IReadOnlyList<TypeExpr> members;
+        if (type is UnionType union) members = union.Choices;
+        else if (TypeDefs.Of(type) is not { } use) return null;
+        else if (use.Definition.Kind == TypeDefKind.Choice) members = use.Definition.Members;
+        else return use.Definition.Kind == TypeDefKind.Sum ? [use] : null;
+
+        var found = members.Select(Sums).ToList();
+        return found.Contains(null) ? null : [.. found.SelectMany(s => s!)];
+    }
+
     // What is matched is told apart as its guarded clauses say too, so their patterns are given for the first column.
     private static System.Collections.Generic.List<Witness[]> Missing(
         System.Collections.Generic.List<CoverPattern[]> rows, IReadOnlyList<(CoverType Type, bool Claimed)> columns,
@@ -171,7 +203,8 @@ internal static class MatchCoverage
             case CoverPattern.Con con when Is(con.Ctor, ctor):
                 yield return [.. con.Args, .. row[1..]];
                 break;
-            case CoverPattern.OfType { HasProperties: false } of when Covers(of.Type, ctor):
+            case CoverPattern.OfType { HasProperties: false } of
+                when Covers(of.Type, ctor) || ctor is { Kind: CoverKind.Type, Type: { } member } && of.Takes?.Invoke(member) == true:
                 if (ctor.Kind == CoverKind.Type) yield return [of.Inner, .. row[1..]];
                 else if (of.Inner is CoverPattern.Wild) yield return [.. wild, .. row[1..]];
                 break;
