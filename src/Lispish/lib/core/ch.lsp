@@ -107,7 +107,7 @@
     (fn-async [x]
       (let [failure (atom nil) result (atom '())]
         (try
-          (unless (and (some? drop-if) (let [d (drop-if x)] (if (%ch-task? d) (await d) d)))
+          (unless (and (some? drop-if) (let [d (drop-if x)] (%answer ":drop-if" (if (%ch-task? d) (await d) d))))
             (reset! result (shape x (await (%ch-invoke f x opts)))))
           (catch System.Exception e (reset! failure e)))
         (cond (nil? (deref failure)) (deref result)
@@ -207,7 +207,7 @@
   "(ch/filter pred option... in) gives the output channel of the items of in for which pred is true. It takes the options of ch/map."
   [pred & args]
   (check-arg pred (%function? pred) "a function")
-  (%ch-stage "filter" :filter (fn [x r] (if r (list x) '())) pred args))
+  (%ch-stage "filter" :filter (fn [x r] (if (%answer "ch/filter" r) (list x) '())) pred args))
 
 (defn ch/mapcat
   "(ch/mapcat f option... in) gives the output channel of the items of each sequence (f item), in order. It takes the options of ch/map."

@@ -51,7 +51,7 @@
 
 (defn %any? [pred items]
   (cond (empty? items) false
-        (pred (first items)) true
+        (%answer "any?" (pred (first items))) true
         :else (%any? pred (rest items))))
 
 (defn every?
@@ -63,7 +63,7 @@
 
 (defn %every? [pred items]
   (cond (empty? items) true
-        (pred (first items)) (%every? pred (rest items))
+        (%answer "every?" (pred (first items))) (%every? pred (rest items))
         :else false))
 
 ; (reduce f items) or (reduce f initial items) folds the items into one value: f is given the total so far and the next
@@ -211,7 +211,7 @@
   [pred coll]
   (check-arg pred (%function? pred) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
-  (filter (fn [x] (not (pred x))) coll))
+  (filter (fn [x] (not (%answer "remove" (pred x)))) coll))
 
 (defn mapcat
   "The items of the collections that f gives for the items of coll, one after another. With more colls, f is given one item from each."
@@ -263,7 +263,7 @@
 
 (defn %take-while [pred items]
   (lazy-seq
-   (when (and (not (empty? items)) (pred (first items)))
+   (when (and (not (empty? items)) (%answer "take-while" (pred (first items))))
      (cons (first items) (%take-while pred (rest items))))))
 
 (defn distinct

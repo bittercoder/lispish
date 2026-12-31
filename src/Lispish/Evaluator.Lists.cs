@@ -39,6 +39,7 @@ public sealed partial class Evaluator
             signature: ["x"], doc: "True if x is a list. A lazy sequence is not one.");
         DefineSequenceProtocol();
 
+        DefineBuiltin("%answer", args => Boolean(Answer(args[1], ((StringValue)args[0]).Value, default)));
         DefineBuiltin("%seqable?", args => Boolean(IsSeqable(args[0])));
         DefineBuiltin("%string?", args => Boolean(args[0] is StringValue));
         DefineSequenceFunction("take", WholeNumber, Take, ["n", "coll"], "Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.");

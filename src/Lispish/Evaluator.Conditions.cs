@@ -15,7 +15,7 @@ public sealed partial class Evaluator
     {
         var at = code.Position.IsKnown ? code.Position : form.Position;
         return NotBoolean($"the condition {Blame.ShownWithin(code, 60)} is not a Boolean: it is {Blame.Describe(value)}",
-            at, $"this is {Blame.Describe(value)}", value is not (List or VectorValue or MapValue or SetValue), code, form);
+            at, $"this is {Blame.Describe(value)}", value is not (List or ConsSequence or LazySeq or VectorValue or MapValue or SetValue), code, form);
     }
 
     // Where `nil` is false, what is asked is whether there is a value, and otherwise whether there are items.
@@ -24,7 +24,8 @@ public sealed partial class Evaluator
     {
         Explain = _ =>
         {
-            var first = form.First is Symbol { Name: "or" };
+            // ?? in place of or changes what a test among the operands means, so it is for values only.
+            var first = form.First is Symbol { Name: "or" } && !form.Rest.Any(IsTest);
             SExprBase meant = first ? new List([new Symbol("??"), .. form.Rest])
                 : nil ? new List([new Symbol("some?"), code])
                 : new List([new Symbol("not"), new List([new Symbol("empty?"), code])]);
@@ -42,6 +43,12 @@ public sealed partial class Evaluator
             };
         }
     };
+
+    private static bool IsTest(SExprBase code) =>
+        code is BooleanValue
+        || code is List { IsEmpty: false, First: Symbol { Name: var name } }
+        && (name.EndsWith('?') && name != "??" || name is "=" or "/=" or "!=" or "not=" or "equals" or "<" or "<=" or ">" or ">="
+            or "and" or "or" or "not");
 
     private static EvalException NotAnswer(SExprBase value, string function, SourcePosition at)
     {
