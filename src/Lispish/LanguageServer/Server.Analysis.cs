@@ -137,6 +137,7 @@ internal sealed partial class Server
         DotNetNames(file, uses, resolver, unjudged, Add);
         DeprecatedNames(file, text, uses, unjudged, Add);
         WrongArity(file, text, lists, syntax, byStart, resolver, unjudged, Add);
+        WrongTypes(file, text, lists, syntax, byStart, resolver, unjudged, names, result, seen);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
@@ -378,6 +379,9 @@ internal sealed partial class Server
     private bool IsOpaque(FileInfo file, string name)
     {
         if (OpaqueHeads.Contains(name)) return true;
+        // What is asked about is not run, so a mistake in it is not one of the program's.
+        if (Session?.TryLookup(name, out var held) == true && held is MacroValue) return true;
+        if (name is "check" or "infer" && file.Definitions.All(d => d.Name != name)) return true;
         if (IsReadByShape(file, name)) return false;
         if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.
@@ -445,7 +449,7 @@ internal sealed partial class Server
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
-            if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
+            if (known.Contains(name) || Session?.TryLookup(name, out _) == true || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Holds(use.Range)) continue;
             // A pattern may be named by a type, or by a defpattern of any file, so what starts one is not judged.
@@ -589,13 +593,22 @@ internal sealed partial class Server
         {
             if (use.IsLocal || skipped.Holds(new TextRange(call.Start, call.End))
                 || file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
-                || Evaluator.CoreArity(use.Name) is not var (required, most)
-                || lists.At(call.Start) is not { } written
-                || written.Count - 1 is var given && given >= required && given <= most)
+                || Evaluator.CoreArity(use.Name, Session) is not var (required, most)
+                || lists.At(call.Start) is not { } written)
                 continue;
+            var given = written.Count - 1;
+            if (given >= required && given <= most)
+            {
+                if (Session is not null && Evaluator.ValueWithoutRunning(use.Name, Session) is ClosureValue { KeyCount: > 0 } keyed)
+                    WrongKeywords(text, use.Name,
+                        [.. keyed.Parameters.Take(keyed.FirstKeyIndex), "&key", .. keyed.Parameters.Skip(keyed.FirstKeyIndex)],
+                        written, default, add);
+                continue;
+            }
+
             var (subject, count) = ($"The function {use.Name}", Evaluator.ArgumentRange(required, most));
             Wrong(new TextRange(call.Start, call.End), subject, count, given,
-                () => Evaluator.CoreArityDiagnostic(written, use.Name) ?? Unwritten(subject, count, given, written.Position));
+                () => Evaluator.CoreArityDiagnostic(written, use.Name, Session) ?? Unwritten(subject, count, given, written.Position));
         }
 
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))
