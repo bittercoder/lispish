@@ -110,12 +110,35 @@ public sealed partial class Completer
         return current;
     }
 
+    // The .NET type that a type as written is carried by, or null where that says nothing of its members.
+    private Type? MatchedType(string text, Node written)
+    {
+        try
+        {
+            var type = Parser.ParseAll(text[written.Start..Math.Min(written.End, text.Length)]) is [var one]
+                ? Mismatch.Held(TypeSyntax.Read(one))
+                : null;
+            if (type is not NamedType named) return null;
+            var carrier = BuiltInType.All.GetValueOrDefault(named.Name)?.Carrier
+                          ?? (DotNet.TryFindType(ExpandAlias(named.Name, text), out var found) ? found : null);
+            return Usable(carrier) && carrier != typeof(object) ? carrier : null;
+        }
+        catch (Exception e) when (e is ParseException or EvalException)
+        {
+            return null;
+        }
+    }
+
     // What a name is, if it is a variable: a local of the forms around the cursor, then what the text defines, then what
     // the session has.
     private Type? TypeOfVariable(string name, string text, int cursor, int depth)
     {
         var syntax = Syntax.Of(text);
         string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
+
+        foreach (var (type, _) in Narrowing.At(text, syntax, cursor, name))
+            if (MatchedType(text, type) is { } matched)
+                return matched;
 
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {

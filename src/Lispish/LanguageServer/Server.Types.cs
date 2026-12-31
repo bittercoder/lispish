@@ -108,7 +108,29 @@ internal sealed partial class Server
                 || resolver.Resolve(index.Offset(symbol.Position)) is not { } resolution
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                 return null;
-            return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
+            return MatchedAs(symbol, resolution.Declaration!.Range.Start) ?? declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
+        }
+
+        // What a matches? that has held found of this very name, and not of another by it.
+        DeclaredParameter? MatchedAs(Symbol symbol, int declaration)
+        {
+            var guards = Narrowing.At(text, syntax, index.Offset(symbol.Position), symbol.Name);
+            foreach (var (type, name) in guards)
+            {
+                if (resolver.Resolve(name.Start)?.Declaration?.Range.Start != declaration) continue;
+                try
+                {
+                    var written = Parser.ParseAll(text[type.Start..type.End]).Single();
+                    var found = TypeSyntax.Read(written, Named(file, lists));
+                    return new DeclaredParameter(symbol.Name, found, found.ToString(), default) { Matched = true };
+                }
+                catch (Exception e) when (e is ParseException or EvalException)
+                {
+                    return null;
+                }
+            }
+
+            return null;
         }
 
         var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
