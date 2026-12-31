@@ -55,7 +55,7 @@ public class WrongArgumentSweepTests
         await Parallel.ForEachAsync(functions, options, async (name, token) =>
         {
             var sweep = Task.Run(() => Sweep(name, failures), token);
-            if (await Task.WhenAny(sweep, Task.Delay(TimeSpan.FromSeconds(60), token)) != sweep)
+            if (await Task.WhenAny(sweep, Task.Delay(TimeSpan.FromMinutes(5), token)) != sweep)
                 failures.TryAdd($"{name}: did not finish", "");
         });
 

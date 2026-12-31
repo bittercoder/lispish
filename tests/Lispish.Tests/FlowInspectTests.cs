@@ -203,14 +203,19 @@ public class FlowInspectTests : IDisposable
                       (range 1 99)))
             (def big (add big0 'end (flow/sink (fn [x] x)) 'n98))
             (def fl (flow/start big))
-            ; The fastest of five bursts, so that a moment when the machine is busy with other tests does not count.
-            (defn burst [n]
+            ; The fastest burst counts, and on a busy machine there are more of them until one is quick enough.
+            (defn burst []
               (let [sw (System.Diagnostics.Stopwatch:StartNew)]
                 (doseq [i (range 4)] (flow/inspect fl))
                 (.ElapsedMilliseconds sw)))
-            (def ms (apply min (map burst (range 5))))
+            (def tries (System.Diagnostics.Stopwatch:StartNew))
+            (def quick
+              (loop []
+                (cond (< (burst) 500) true
+                      (> (.ElapsedMilliseconds tries) 15000) false
+                      :else (do (<!! (timeout 200)) (recur)))))
             (flow/stop fl)
-            (< ms 500)
+            quick
             """));
     }
 

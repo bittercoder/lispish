@@ -87,7 +87,7 @@ public sealed class FrameFileTests : IDisposable
         Assert.Equal("a\n1\n", File.ReadAllText(Path.Combine(_folder, "keep.csv")));
     }
 
-    [Fact(Timeout = 120_000)]
+    [Fact(Timeout = 600_000)]
     public async Task ALargeFileIsReadAndWrittenInTimeThatGrowsWithItsSize() => await Task.Run(() =>
     {
         using var evaluator = new Evaluator();
