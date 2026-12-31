@@ -177,7 +177,6 @@ remove!
 require
 select
 set!
-show-frame
 show-image
 stop-forward
 stop-server

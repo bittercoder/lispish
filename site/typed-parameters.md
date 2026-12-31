@@ -78,8 +78,8 @@ would give. Neither runs what you give it:
 
 (:message (first (check (wait "ten"))))
 ;=> "this is a String"
-(:knowledge (infer (wait 1)))
-;=> :unknown
+(:knowledge (infer (wait 1)))   ; worked out, as wait declares no :returns
+;=> :known
 ```
 
 ## Types of the core library
@@ -95,7 +95,8 @@ The functions of the core library have types too, and `doc` shows them:
 
 Your editor and `lispish check` judge a call of one as they judge yours, so `(take "two" [1 2])` is reported. These
 types add no check as the program runs: each function checks its own arguments. Some names have no types yet, such as
-special forms, macros and the data frame library.
+special forms and macros. The types of the data frame and DuckDB libraries show in `doc`, `signature` and `infer`, and
+`lispish check` does not yet judge calls of their functions.
 
 ## Which types there are
 
@@ -107,6 +108,7 @@ special forms, macros and the data frame library.
 | `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Array`, `Seq` | A collection. `(List Int32)` checks [the items](shapes.md) too |
 | `{:street String}`, `(Tuple A B)`, `(fn [A] B)` | A [shape](shapes.md), a fixed list, or a function |
 | `Pid`, `Ref`, `Atom`, `TRef`, `Agent`, `Chan` | A process's id, a reference, an atom, a tref, an agent or a channel |
+| `Frame`, `GroupedFrame`, `LazyFrame` | A [data frame](data-frames.md), its groups, or a lazy plan |
 | `Any`, `Object` | Anything, or anything but `nil` |
 | `(one-of :a :b)`, `(suggest :a :b)` | [One of the values](value-sets.md), or any value with those offered |
 | An enum, a record, a union, or a .NET type | A value of it |

@@ -260,9 +260,14 @@ public class AnalysisDiagnosticsTests
     [InlineData("(defn add [a b] (+ a b))\n(def g (fn [add] (add 1)))")]
     [InlineData("(defn add [a b] (+ a b))\n'(add 1)")]
     [InlineData("(defn f [a] a)\n(defn f [a b] b)\n(f 1 2)")] // defined twice: unknown which
-    [InlineData("(defn add [a b] (+ a b))\n(cond (add 1) 2 :else 3)")]
     [InlineData("(defn add [a b] (+ a b))\n(defn g [xs] (add ~@xs))")]
     public void CorrectOrUnknowableCallsAreNotFlagged(string text) => Assert.Empty(Of(text, "wrong-arity"));
+
+    [Theory]
+    [InlineData("(cond (add 1) 2 :else 3)")]
+    [InlineData("(cond true (add 1) :else 3)")]
+    public void ACallWrittenAsATestOrResultOfCondIsChecked(string call) =>
+        Assert.Single(Of("(defn add [a b] (+ a b))\n" + call, "wrong-arity"));
 
     [Fact]
     public void ALocalFunctionsArityIsChecked()
