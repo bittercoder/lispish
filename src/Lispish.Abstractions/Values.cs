@@ -272,6 +272,9 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
     /// <summary>The number of items. Each cell records it, so this does not walk the list.</summary>
     public int Count { get; }
 
+    // The type that this item and all after it were found to fit, so that they are not checked again.
+    internal object? Checked;
+
     public bool IsEmpty => _rest is null;
 
     /// <exception cref="InvalidOperationException">The list is empty.</exception>

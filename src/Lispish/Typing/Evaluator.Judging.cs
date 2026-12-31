@@ -31,7 +31,7 @@ public sealed partial class Evaluator
     /// be read.
     /// </summary>
     internal ClosureValue? ReadWithoutRunning(string name, List parameters, Func<Symbol, TypeExpr> named,
-        SExprBase? declaration = null, SExprBase? returns = null)
+        SExprBase? declaration = null, SExprBase? returns = null, IReadOnlyList<string>? typeVariables = null)
     {
         try
         {
@@ -41,7 +41,7 @@ public sealed partial class Evaluator
             if (declaration is not null) written.Add(declaration);
             written.Add(NilValue.Instance);
             var body = BindingList.Build([.. written], default);
-            return MakeClosure(name, parameters, body, _global, default, running: false, named);
+            return MakeClosure(name, parameters, body, _global, default, running: false, named, typeVariables);
         }
         catch (EvalException)
         {
@@ -167,7 +167,7 @@ public sealed partial class Evaluator
     internal static bool NeverBoolean(TypeExpr type) => NeverFits(type, new NamedType("Boolean"));
 
     // Only between types whose values are never converted, as .NET's conversions are many.
-    private static bool NeverFits(TypeExpr from, TypeExpr to) =>
+    internal static bool NeverFits(TypeExpr from, TypeExpr to) =>
         IsUnconverted(from) && IsUnconverted(to, numbers: true) && TypeRules.Between(from, to) == Fit.Never;
 
     private static bool IsUnconverted(TypeExpr type, bool numbers = false) => type switch
@@ -210,32 +210,63 @@ public sealed partial class Evaluator
             }
             else break;
 
-            if (parameter?.Type is not { } type) continue;
+            if (parameter?.Type is not { } written) continue;
+            var type = WithoutVariables(written);
             var declared = new DeclaredParameter(parameter.Name, type, type.ToString(), default);
             if (Unfit(signature.Name, declared, arguments[i], call, read, declaredAs) is { } wrong) yield return wrong;
         }
     }
 
-    private EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
+    // A library's type as an error says it, which names no variable: what has one in it is just the kind of thing it is.
+    private static TypeExpr WithoutVariables(TypeExpr type) => type switch
+    {
+        _ when !Unify.HasVariables(type) => type,
+        TypeVariable => TypeExpr.Any,
+        NamedType n => new NamedType(n.Name),
+        FunctionType => new NamedType("Function"),
+        UnionType u => TypeSubstitution.Union([.. u.Choices.Select(WithoutVariables)]),
+        _ => TypeExpr.Any
+    };
+
+    internal EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
         Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs) =>
         Judged(function, declared.Name, declared, given, call.Position, read,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
-        : given is Symbol or List && declaredAs(given) is { } from && NeverFits(from.Type, declared.Type)
-            ? WrongName(function, declared, given, from)
+        : given is Symbol or List && declaredAs(given) is { } from && Unify.Never(from.Type, declared.Type)
+            ? from.Why is null ? WrongName(function, declared, given, from) : WrongInferred(function, declared, given, from)
             : null;
 
-    private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
+    private static EvalException WrongInferred(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
-        var expected = Description(declared.Type) ?? declared.Written;
-        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which is declared {from.Written}";
+        var expected = Description(declared.Type) ?? Unify.Show(declared.Type);
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which is {Inference.Article(from.Written)}";
         return new EvalException(message, given.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Primary = new Label(default, $"this is declared {from.Written}"),
+                Primary = new Label(default, $"this is {Inference.Article(from.Written)}"),
+                Secondary = from.At.IsKnown ? [new Label(from.At, from.Why!)] : [],
+                Text = message,
+                Hint = $"Give {declared.Name} a value that fits, or change the declared type."
+            }
+        };
+    }
+
+    private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
+    {
+        var expected = Description(declared.Type) ?? declared.Written;
+        var how = from.Matched ? "matches? has found to be" : "is declared";
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which {how} {from.Written}";
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic("Wrong type")
+            {
+                Primary = new Label(default, from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Text = message,
-                Hint = $"Give {declared.Name} a value that fits, or change one of the declared types."
+                Hint = from.Matched
+                    ? $"Give {declared.Name} a value that fits, or change the test."
+                    : $"Give {declared.Name} a value that fits, or change one of the declared types."
             }
         };
     }

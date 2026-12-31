@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ matches-no-value.lsp:1:1
+  │
+1 │ (matches? Integer)
+  │ ^^^^^^^^^^^^^^^^^^ matches? needs more than this
+
+matches? is written:
+
+    (matches? type value)
+
+For example: (matches? (List Integer) (list 1 2 3))

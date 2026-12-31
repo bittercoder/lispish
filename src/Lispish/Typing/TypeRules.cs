@@ -70,14 +70,34 @@ internal static class TypeRules
         TupleType tuple => Items(value) is { } items && items.Count() == tuple.Items.Count
             && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes)),
         FunctionType => Evaluator.IsCallable(value),
+        RecordStaticType known => value is RecordValue made && made.Type.Name == known.Name,
+        TypeVariable variable => variable.Constraints.Count == 0
+            || value is not NilValue && variable.Constraints.All(c => Meets(CarrierOf(value), c)),
         _ => true
     };
+
+    // The .NET type that a constraint such as System.IComparable<A> names, generic where it takes arguments.
+    public static bool TryFindConstraint(string constraint, out System.Type found)
+    {
+        var bare = constraint.Split('<')[0];
+        var arity = constraint.Contains('<') ? constraint.Count(c => c == ',') + 1 : 0;
+        return DotNet.TryFindType(arity == 0 ? bare : $"{bare}<{new string(',', arity - 1)}>", out found);
+    }
+
+    // Whether values of a .NET type are of what a constraint names; so where nothing has the name.
+    public static bool Meets(System.Type held, string constraint) =>
+        !TryFindConstraint(constraint, out var wanted)
+        || (wanted.IsGenericTypeDefinition ? Is(held, wanted) : wanted.IsAssignableFrom(held));
 
     public static Fit Between(TypeExpr from, TypeExpr to)
     {
         if (from.Equals(to) || to.Equals(TypeExpr.Any)) return Fit.Always;
         switch (from, to)
         {
+            // A case of a union is a value of it, however the union is named.
+            case (DeclaredType { Record.Union.Name: var union }, DeclaredType { Record: null } asked)
+                when union == asked.ToString().Split('/')[^1]:
+                return Fit.Always;
             case (UnionType union, _):
                 return Either(union.Choices.Select(c => Between(c, to)));
             // What the values are is known, so each is asked as it would be when it arrives.
@@ -186,17 +206,21 @@ internal static class TypeRules
         "Number" => value is IntValue or BigIntValue or ByteValue or RatioValue or FloatValue or DoubleValue or DecimalValue,
         "Keyword" => value is KeywordValue,
         "Symbol" => value is Symbol,
-        "List" => value is List list && AllOf(list, type, passes),
-        "Vector" => value is VectorValue && AllOf(Items(value)!, type, passes),
+        "List" => value is List list && (type.Arguments is not [var item] || Remembered.Cells(list, item, passes)),
+        "Vector" => value is VectorValue vector && (type.Arguments is not [var item] || Remembered.Array(vector.Items, 0, item, passes)),
         "Array" when type.Arguments.Count > 0 => value is DotNetObject { Value: System.Array } && AllOf(Items(value)!, type, passes),
-        "Set" => value is SetValue set && AllOf(set.Items, type, passes),
+        "Set" => value is SetValue set && (type.Arguments is not [var item]
+            || Remembered.Whole(set.Items, set.Count, type, passes, () => AllOf(set.Items, type, passes))),
         // A lazy sequence is not run to see what is in it.
         "LazySeq" => value is LazySeq,
         // What is walked without a list of its items is not run to see what is in it.
-        "Seq" => Items(value) is { } items ? AllOf(items, type, passes)
+        "Seq" => type.Arguments is [var item] && value is ISequence sequence && Lispish.Sequences.IsSequence(value)
+            ? Remembered.Sequence(sequence, item, passes)
+            : Items(value) is { } items ? AllOf(items, type, passes)
             : IsWalkedOnce(value) || type.Arguments.Count == 0 && Evaluator.IsSeqable(value),
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
-            || map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes))),
+            || Remembered.Whole(map.Items, map.Count, type, passes,
+                () => map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes)))),
         "Function" => Evaluator.IsCallable(value),
         "Atom" => value is AtomCell,
         "TRef" => value is TRefCell,
@@ -242,6 +266,7 @@ internal static class TypeRules
         List list => list,
         VectorValue vector => vector.Items,
         SetValue set => set.Items,
+        ConsSequence or VectorTail when Remembered.IsMade((ISequence)value) => Lispish.Sequences.Items(value),
         _ => null
     };
 

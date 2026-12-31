@@ -52,7 +52,7 @@ internal static class TypeSyntax
             case NilValue:
                 return TypeExpr.Nil;
             case Symbol symbol:
-                return named(symbol);
+                return named(symbol) is var meant && meant is GenericType open ? open.Apply([]) : meant;
             case MapValue map:
                 return Shape(map, naming);
             case List { IsEmpty: false, First: Symbol head } list:
@@ -81,6 +81,7 @@ internal static class TypeSyntax
                 // A constraint of the program's own may narrow any other type.
                 if (rest is [KeywordValue, ..] && (char.IsUpper(head.Name[0]) || head.Name.Contains('.')))
                     return Bounded(named(head), list, rest, naming);
+                if (AppliedTo(head, rest, naming) is { } applied) return applied;
                 var near = Suggest.Similar(head.Name, Operators).ToList();
                 throw Bad($"unknown type operator {head.Name}", head.Position, "this is not a type operator",
                     Suggest.DidYouMean(near) ?? $"A type in brackets starts with one of {Suggest.Join(Operators)}.");
@@ -88,6 +89,33 @@ internal static class TypeSyntax
                 throw Bad($"expected a type, got {written.ToSyntax()}", written.Position, "this is not a type",
                     "Write the name of a type, such as String or Integer.");
         }
+    }
+
+    // (Name T...), where the name is of a type with variables; null if it is not one.
+    private static TypeExpr? AppliedTo(Symbol head, SExprBase[] rest, Naming naming)
+    {
+        TypeExpr meant;
+        try
+        {
+            meant = naming.Named(head);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+
+        TypeExpr[] Arguments() => [.. rest.Select(r => Read(r, naming))];
+        if (meant is GenericType open)
+            return rest.Length == open.Variables.Count
+                ? open.Apply(Arguments())
+                : throw Bad($"{head.Name} takes {open.Variables.Count} type{(open.Variables.Count == 1 ? "" : "s")}, got {rest.Length}",
+                    head.Position, "the wrong number of types",
+                    $"Write ({head.Name} {string.Join(' ', open.Variables)}), with a type in place of each.");
+        // One that only the program knows, as where it is read without what it requires, is taken as it stands.
+        var known = meant.Equals(TypeExpr.Any) || meant is NamedType plain && plain.Name == head.Name && char.IsAsciiLetterUpper(head.Name[0]);
+        return known && rest.Length > 0 && !BuiltInType.All.ContainsKey(Canonical(head.Name)) && head.Name.Split('/')[^1] is [>= 'A' and <= 'Z', ..]
+            ? new NamedType(head.Name, Arguments())
+            : null;
     }
 
     // In the order the keys are written, which a map does not keep.

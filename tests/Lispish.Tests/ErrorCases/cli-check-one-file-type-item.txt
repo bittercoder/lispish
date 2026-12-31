@@ -1,0 +1,12 @@
+error: Wrong type
+  ┌─ main.lsp:7:8
+  │
+6 │ (defn send-all [(people :type (List Customer))]
+  │                               --------------- people is declared (List Customer)
+7 │   (map ship people))
+  │        ^^^^ this is called with each item
+
+map: ship takes an Order, but is given a Customer
+
+Give map items of Order, or a function that takes a Customer.
+Checked 1 file: 1 error.

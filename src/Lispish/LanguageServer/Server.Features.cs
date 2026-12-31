@@ -187,6 +187,11 @@ internal sealed partial class Server
         var origin = starts is not null && starts.Name != name && AliasNamed(uri, text, starts.Name) is not null
             ? null
             : OriginAt(uri, start);
+        // What was worked out of a name that declares no type.
+        var typed = EditingResolverOf(uri, text)?.Resolve(cursor) is { Declaration: { } declared }
+                    && WorkedOut(uri, text).TryGetValue(declared.Range.Start, out var known)
+            ? $"Type: {Unify.Show(known)}"
+            : null;
         // A word of a type, or a value from a set, is described by where it is written.
         var help = CompleterFor(uri).TypedHelp(name, text, end);
         if (help is not null)
@@ -204,6 +209,7 @@ internal sealed partial class Server
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
                 : Describe(text, origin, name, FormsFor(uri))?.Markdown;
+        if (typed is not null) markdown = markdown is null ? typed : $"{markdown}\n\n{typed}";
         if (markdown is null) return null;
 
         return new JsonObject

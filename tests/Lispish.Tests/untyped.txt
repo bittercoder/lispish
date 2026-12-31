@@ -73,7 +73,10 @@ dotimes
 dotnet-member?
 dotnet-type?
 doto
+expect
+explain
 extend
+fits?
 flow
 flow/->ascii
 flow/->dot
@@ -150,6 +153,7 @@ lispish-name?
 loop
 mailbox->chan
 match
+matches?
 module
 mutable-dict
 nested?

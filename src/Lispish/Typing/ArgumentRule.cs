@@ -19,7 +19,10 @@ public enum RuleKind
     AtMostOne,
 
     /// <summary>All of the names are given, or none.</summary>
-    Together
+    Together,
+
+    /// <summary>A type variable has to be of the .NET types in <see cref="ArgumentRule.Allowed"/>.</summary>
+    WhereType
 }
 
 /// <summary>A rule between the arguments of a function, as <c>declare</c> writes it in the body.</summary>
@@ -51,6 +54,7 @@ public sealed record ArgumentRule
         var words = new List<string> { DeclaredRules.WordOf(Kind) };
         words.AddRange(Names);
         if (Kind == RuleKind.Limit) words.Add(Vector(Allowed));
+        if (Kind == RuleKind.WhereType) words.Add(Allowed[0].ToSyntax());
         if (When is not null)
             words.AddRange([":when", When, Matches is [var only] ? only.ToSyntax() : Vector(Matches)]);
         return $"({string.Join(' ', words)})";

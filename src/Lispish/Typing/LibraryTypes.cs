@@ -4,7 +4,7 @@ namespace Lispish;
 // macros. They describe: each checks its own arguments, so a call pays nothing for them.
 internal static class LibraryTypes
 {
-    private sealed record Entry(IReadOnlyDictionary<string, TypeExpr> Parameters, TypeExpr? Result);
+    private sealed record Entry(IReadOnlyDictionary<string, TypeExpr> Parameters, TypeExpr? Result, IReadOnlyList<string> Variables);
 
     private static readonly Lazy<IReadOnlyDictionary<string, Entry>> Entries = new(Read);
 
@@ -19,7 +19,7 @@ internal static class LibraryTypes
         var typed = signature.With(signature.AsWritten.Select(p =>
             p.Type is null && entry.Parameters.TryGetValue(p.Name, out var type) ? p with { Type = type } : p));
         // What the program could declare is not for it to write on the language's own.
-        return (typed with { CanDeclareResult = false }).Returning(entry.Result);
+        return (typed with { CanDeclareResult = false, TypeVariables = entry.Variables }).Returning(entry.Result);
     }
 
     private static IReadOnlyDictionary<string, Entry> Read()
@@ -40,9 +40,13 @@ internal static class LibraryTypes
         var items = form.ToArray();
         var pairs = BindingList.Items(items[1])!.ToArray();
         var parameters = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
-        // A part's name that is no symbol, such as "[body...]", is written as a string.
+        var (name, variables) = GenericName.Split(((Symbol)items[0]).Name);
+        TypeExpr Named(Symbol symbol) => variables.Contains(symbol.Name)
+            ? new TypeVariable(symbol.Name)
+            : new NamedType(TypeSyntax.Canonical(symbol.Name));
+        // A part's name that is no symbol, such as ".Method", is written as a string.
         for (var i = 0; i < pairs.Length; i += 2)
-            parameters.Add(pairs[i] is StringValue text ? text.Value : ((Symbol)pairs[i]).Name, TypeSyntax.Read(pairs[i + 1]));
-        entries.Add(((Symbol)items[0]).Name, new Entry(parameters, items.Length > 2 ? TypeSyntax.Read(items[2]) : null));
+            parameters.Add(pairs[i] is StringValue text ? text.Value : ((Symbol)pairs[i]).Name, TypeSyntax.Read(pairs[i + 1], Named));
+        entries.Add(name, new Entry(parameters, items.Length > 2 ? TypeSyntax.Read(items[2], Named) : null, variables));
     }
 }

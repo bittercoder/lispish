@@ -1,0 +1,14 @@
+error: Unknown value
+  ┌─ expect-wrong-choice.lsp:1:31
+  │
+1 │ (expect (one-of :light :dark) :drak)
+  │                               ^^^^^ expect has no such value
+
+expect: the value is one of
+
+    :light
+    :dark
+
+Did you mean :dark?
+
+    (expect (one-of :light :dark) :dark)

@@ -1,7 +1,0 @@
-error: Type variables on a type
-  ┌─ types-deftype-variables.lsp:1:10
-  │
-1 │ (deftype Pair<A,B> (Tuple A B))
-  │          ^^^^^^^^^ a type has no variables yet
-
-Write one deftype for each type that it is used with.

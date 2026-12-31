@@ -28,6 +28,8 @@ functions.md
 typed-parameters.md
 value-sets.md
 shapes.md
+checking-values.md
+type-variables.md
 constraints.md
 argument-rules.md
 destructuring.md

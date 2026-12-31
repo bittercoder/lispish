@@ -126,15 +126,19 @@ internal sealed class SymbolResolver
         return resolver;
     }
 
+    private Dictionary<int, int>? _starts;
+    private ILookup<object, Written>? _bound;
+
     /// <summary>What the name at an offset (or ending there) means, or null if there is no name.</summary>
     public Resolution? Resolve(int offset)
     {
-        var at = _written.FindIndex(w => w.Range.Start <= offset && offset <= w.Range.End);
+        // Indexed, as checks ask this of each name.
+        _starts ??= _written.Select((w, i) => (w.Range.Start, i)).GroupBy(p => p.Start).ToDictionary(g => g.Key, g => g.First().i);
+        _bound ??= _written.ToLookup(w => w.Binding is { } own ? own : (object)w.Name);
+        var at = _starts.TryGetValue(offset, out var hit) ? hit : _written.FindIndex(w => w.Range.Start <= offset && offset <= w.Range.End);
         if (at < 0) return null;
         var target = _written[at];
-        var same = target.Binding is { } binding
-            ? _written.Where(w => w.Binding == binding)
-            : _written.Where(w => w.Binding is null && w.Name == target.Name);
+        var same = _bound[target.Binding is { } binding ? binding : target.Name];
         var occurrences = same.Select(w => new Occurrence(w.Range, w.IsDeclaration)).ToList();
         return new Resolution(target.Name, target.Binding is not null, occurrences.FirstOrDefault(o => o.IsDeclaration), occurrences);
     }
@@ -333,8 +337,8 @@ internal sealed class SymbolResolver
         // A name that a top-level form defines for the whole document.
         private void DeclareGlobal(SExprBase node, bool declaration)
         {
-            if (node is Symbol symbol && RangeOf(symbol) is { } range)
-                written.Add(new Written(range, symbol.Name, null, declaration));
+            if (node is Symbol symbol && (declaration ? GenericName.Bare(symbol) : symbol) is var named && RangeOf(named) is { } range)
+                written.Add(new Written(range, named.Name, null, declaration));
         }
 
         // Parameters, which are all the names in them: (a b), a, or (a (b c) & more) for a macro.
@@ -892,7 +896,7 @@ internal sealed class SymbolResolver
         {
             if (top) DeclareGlobal(target, declaration: true);
             else if (!(target is Symbol name && RangeOf(name) is { } range && _hoisted.Contains(range.Start)))
-                Declare(target, scope);
+                Declare(target is Symbol generic ? GenericName.Bare(generic) : target, scope);
         }
 
         private void Define(SExprBase[] items, Scope scope, bool top)

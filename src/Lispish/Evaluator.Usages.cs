@@ -517,13 +517,30 @@ public sealed partial class Evaluator
             (count (values-of System.DayOfWeek))  ;=> 7
             (values-of (one-of :light :dark))    ;=> ([:light nil] [:dark nil])
             """,
+        ["expect"] = """
+            (expect (List Integer) (list 1 2))   ;=> (1 2)
+            (expect Integer "ten")               ;; an error: the value must be an Integer
+            """,
+        ["matches?"] = """
+            (matches? (List Integer) (list 1 2))   ;=> true
+            (matches? Integer "ten")               ;=> false
+            """,
+        ["explain"] = """
+            (:at (first (explain (List Integer) (list 1 "two"))))   ;=> [1]
+            (explain Integer 1)                                     ;=> ()
+            """,
+        ["fits?"] = """
+            (fits? Integer Number)   ;=> true
+            (fits? Number Integer)   ;=> false
+            """,
         ["check"] = """
             (defn wait [(seconds :type Integer)] seconds)
             (:title (first (check (wait "ten"))))   ;=> "Wrong type"
             """,
         ["infer"] = """
             (= (:type (infer [1 2 3])) (quote Vector))   ;=> true
-            (:knowledge (infer (first [1 2])))           ;=> :unknown
+            (= (:type (infer (first [1 2]))) (quote (or Integer nil)))   ;=> true
+            (:knowledge (infer (get {} :a)))             ;=> :unknown
             """,
         ["unknowns"] = """
             (defn answer [] 42)
