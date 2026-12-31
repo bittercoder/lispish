@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ computed-type-key-not-keyword.lsp:2:17
+  │
+2 │ (deftype Totals (Pick Order total))
+  │                 ^^^^^^^^^^^^^^^^^^ this is not a type
+
+Write each key as a keyword, as in (Pick Order :id).

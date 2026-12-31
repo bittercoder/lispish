@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-arg-not-result.lsp:1:22
+  │
+1 │ (defn f [as (x :type (match-arg as :n Int32))] x)
+  │                      ^^^^^^^^^^^^^^^^^^^^^^^ this is not a function's result
+
+Write match-arg as the whole type after :returns, and here write (or A B).

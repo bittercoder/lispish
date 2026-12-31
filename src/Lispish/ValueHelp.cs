@@ -85,6 +85,7 @@ internal static class ValueHelp
     private static IReadOnlyList<TypeValue>? Values(Evaluator evaluator, string text, TypeExpr type, int depth = 0) => depth > 16 ? null : type switch
     {
         ValuesType set => set.Values,
+        GenericType generic => Values(evaluator, text, generic.Body, depth + 1),
         UnionType union => union.Choices.Select(c => Values(evaluator, text, c, depth + 1)).OfType<IReadOnlyList<TypeValue>>().ToList()
             is { Count: > 0 } sets ? [.. sets.SelectMany(s => s)] : null,
         NamedType { Arguments.Count: 0 } named when BuiltInType.Named(named.Name) is null =>

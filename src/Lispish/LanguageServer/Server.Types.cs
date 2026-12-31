@@ -16,6 +16,8 @@ internal sealed partial class Server
         // The names whose types say more than the value written beside them.
         var obvious = new HashSet<int>();
         var index = new TextIndex(text);
+        var constraints = JudgingConstraints(file, text, lists);
+        Func<string, Constraint?> constraint = name => constraints.GetValueOrDefault(name);
         var enums = new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance);
         var programs = new Dictionary<string, Dictionary<string, TypeExpr>>();
         var declaredAt = new Dictionary<int, DeclaredParameter>();
@@ -65,11 +67,11 @@ internal sealed partial class Server
                 && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
                 && TypeSyntax.Split(annotated) is (Symbol name, var type))
             {
-                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), Read) is { } wrong)
+                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), Read, constraint) is { } wrong)
                     Report(wrong);
                 if (resolver.Resolve(index.Offset(name.Position)) is not null
                     && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
-                        Named(file, lists)) is { Types.Each: [{ } defined] })
+                        Named(file, lists), constraints: constraint) is { Types.Each: [{ } defined] })
                     declaredAt[index.Offset(name.Position)] = defined;
                 continue;
             }
@@ -135,7 +137,7 @@ internal sealed partial class Server
                 if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
                 // An async function gives a task, not what it declares.
                 return found is var (function, _) && !function.IsAsync && function.TypeVariables.Count == 0
-                    ? function.Returns
+                    ? ResultOf(function, made)
                     : null;
             }
 
@@ -145,6 +147,24 @@ internal sealed partial class Server
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                 return null;
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
+        }
+
+        // What is wrong with a computed type wherever one is written, which reading it in passing does not say.
+        // Most texts have none, which spares reading each type again.
+        var computes = ComputedTypes.Operators.Append(MatchType.Word).Any(word => text.Contains(word, StringComparison.Ordinal));
+        foreach (var node in computes ? TypePlace.Written(text, syntax.Top) : [])
+        {
+            if (opaque.Holds(new TextRange(node.Start, node.End))
+                || HalfWritten.Forms(text, node.Start, node.End) is not [var code] || !ComputedTypes.IsIn(code))
+                continue;
+            try
+            {
+                TypeSyntax.Read(code, Named(file, lists));
+            }
+            catch (EvalException error)
+            {
+                Report(error);
+            }
         }
 
         // What is declared, or else what can be worked out. Where a test narrows a name, what is worked out says more.
@@ -359,6 +379,12 @@ internal sealed partial class Server
                     Report(Evaluator.NotConditionType(test, form, tested));
         }
 
+        // What a call gives, as far as its arguments pick it.
+        static DeclaredParameter? ResultOf(ClosureValue function, List call) =>
+            function.Returns is { Type.Match: { } match } all && match.ResultOf(function, all.Type, call) is { } chosen
+                ? all with { Type = chosen }
+                : function.Returns;
+
         bool IsNothing(SExprBase code) => Evaluator.GivesNothing(code)
             && file.Definitions.All(d => d.Name != ((Symbol)((List)code).First).Name);
 
@@ -457,7 +483,7 @@ internal sealed partial class Server
         {
             if (members is not null) return members;
             members = new HashSet<string>(StringComparer.Ordinal);
-            TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members);
+            TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members, constraints);
             return members;
         }
 
@@ -537,7 +563,7 @@ internal sealed partial class Server
             // (def name (fn ...)) declares its rules inside the fn.
             var function = DefinitionHeads.IsDefine(word) && form is { Count: 3 } && form[2] is List lambdaForm ? lambdaForm : form;
             return Evaluator.ReadWithoutRunning(bare ?? "the function", list, Named(from, source, unknown),
-                    function.FirstOrDefault(DeclaredRules.IsDeclaration), ResultIn(word, form), typeVariables) is { } read
+                    function.FirstOrDefault(DeclaredRules.IsDeclaration), ResultIn(word, form), typeVariables, constraint) is { } read
                     && (read.Types is not null || read.Rules is not null || read.Returns is not null || typeVariables.Count > 0)
                 ? (read with
                 {
@@ -556,7 +582,7 @@ internal sealed partial class Server
                     && TypeSyntax.Canonical(written.Name) is var spelled && spelled != written.Name)
                     Spelled(written, spelled);
                 if (!programs.TryGetValue(from.Uri, out var types))
-                    programs[from.Uri] = types = TypesOf(from, source, enums);
+                    programs[from.Uri] = types = TypesOf(from, source, enums, constraints: constraints);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, Session) is { } known) return known;
                 var name = written.Name;
@@ -664,7 +690,7 @@ internal sealed partial class Server
 
     // The types that a file and what it requires declare, as read from their text.
     private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums,
-        HashSet<string>? members = null)
+        HashSet<string>? members = null, IReadOnlyDictionary<string, Constraint>? constraints = null)
     {
         var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
         Declared(source);
@@ -690,36 +716,9 @@ internal sealed partial class Server
             foreach (var form in forms.OfType<List>()) Visit(form, ReferenceEquals(lists, source));
         }
 
-        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record, Dictionary<string, TypeExpr> known, bool own)
-        {
-            while (MetaClause.Take(record, 2) is (var left, { })) record = left;
-            var parts = record.ToArray();
-            var at = parts.Length > 2 && parts[2] is KeywordValue { Name: "struct" } ? 3 : 2;
-            var fields = new System.Collections.Generic.List<RecordStaticType.Field>();
-            if (parts.Length <= at || BindingList.Items(parts[at]) is not { } written) return fields;
-            foreach (var item in written)
-            {
-                var bare = MetaClause.Strip(item).Bare;
-                var (field, type) = TypeSyntax.IsAnnotated(bare) ? TypeSyntax.Split((List)bare) : (bare, null);
-                if (field is not Symbol named) continue;
-                var meant = TypeExpr.Any;
-                if (type is not null)
-                    try
-                    {
-                        meant = TypeSyntax.Read(type, symbol => known.GetValueOrDefault(symbol.Name)
-                            ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any);
-                    }
-                    catch (EvalException)
-                    {
-                        // The form's own check says what is wrong with it.
-                    }
-
-                // A place in another file cannot be shown beside this one.
-                fields.Add(new(named.Name, meant, own ? type?.Position ?? default : default));
-            }
-
-            return fields;
-        }
+        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record, Dictionary<string, TypeExpr> known, bool own) =>
+            TextTypes.Fields(record, symbol => known.GetValueOrDefault(symbol.Name)
+                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any, placed: own);
 
         static RecordStaticType CaseRecord(string name, List written) => new(name,
             new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => [.. written.Rest
@@ -756,7 +755,8 @@ internal sealed partial class Server
                             var meant = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)
                                 ? new TypeVariable(symbol.Name)
                                 : types.GetValueOrDefault(symbol.Name)
-                                  ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any);
+                                  ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any,
+                                name => constraints?.GetValueOrDefault(name), _ => { });
                             if (variables.Count > 0)
                             {
                                 types.TryAdd(name, new GenericType(name, variables, meant));

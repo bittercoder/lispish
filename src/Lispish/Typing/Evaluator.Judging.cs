@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Lispish;
 
 // What is said before running of the values that declared types refuse. Each error is made by what makes it at run time,
@@ -31,7 +33,8 @@ public sealed partial class Evaluator
     /// be read.
     /// </summary>
     internal ClosureValue? ReadWithoutRunning(string name, List parameters, Func<Symbol, TypeExpr> named,
-        SExprBase? declaration = null, SExprBase? returns = null, IReadOnlyList<string>? typeVariables = null)
+        SExprBase? declaration = null, SExprBase? returns = null, IReadOnlyList<string>? typeVariables = null,
+        Func<string, Constraint?>? constraints = null)
     {
         try
         {
@@ -41,7 +44,7 @@ public sealed partial class Evaluator
             if (declaration is not null) written.Add(declaration);
             written.Add(NilValue.Instance);
             var body = BindingList.Build([.. written], default);
-            return MakeClosure(name, parameters, body, _global, default, running: false, named, typeVariables);
+            return MakeClosure(name, parameters, body, _global, default, running: false, named, typeVariables, constraints);
         }
         catch (EvalException)
         {
@@ -113,11 +116,12 @@ public sealed partial class Evaluator
 
     /// <summary>The error of (def (name :type T) literal) where the literal is not of the type, or null.</summary>
     internal EvalException? UnfitDefinition(Symbol name, SExprBase type, SExprBase value,
-        Func<Symbol, TypeExpr> named, Func<SExprBase, TypeExpr, SExprBase> read)
+        Func<Symbol, TypeExpr> named, Func<SExprBase, TypeExpr, SExprBase> read,
+        Func<string, Constraint?>? constraints = null)
     {
         try
         {
-            var declared = ReadDeclared(name.Name, type, name, _global, running: false, named);
+            var declared = ReadDeclared(name.Name, type, name, _global, running: false, named, constraints: constraints);
             return Judged("def", declared.Name, declared, value, value.Position, read,
                 () => WrongDefinition(name, declared, value, value));
         }
@@ -133,11 +137,12 @@ public sealed partial class Evaluator
     {
         if (!TypeSyntax.IsLiteral(code) && code is not (MapValue or VectorValue or SetValue)) return null;
         Mismatch? found;
+        using var reading = EditorLimits.Reading();
         try
         {
             found = Mismatch.Find(code, declared.Type, written: true, passes: null, read);
         }
-        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException)
+        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
             // A bound that is not written out, or a pattern that is not one, is left to running.
             return null;
@@ -153,11 +158,12 @@ public sealed partial class Evaluator
     private static bool IsRefused(SExprBase value, DeclaredParameter declared, Func<SExprBase, TypeExpr, SExprBase> read)
     {
         if (!TypeSyntax.IsLiteral(value)) return false;
+        using var reading = EditorLimits.Reading();
         try
         {
             return !TypeRules.Accepts(read(value, declared.Type), declared.Type);
         }
-        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException)
+        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
             // A bound that is not written out, or a pattern that is not one, is left to running.
             return false;
@@ -232,9 +238,15 @@ public sealed partial class Evaluator
         Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs) =>
         Judged(function, declared.Name, declared, given, call.Position, read,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
-        : given is Symbol or List && declaredAs(given) is { } from && Unify.Never(from.Type, declared.Type)
+        : given is Symbol or List && declaredAs(given) is { } from
+          && (Unify.Never(from.Type, declared.Type)
+              || from.Type.Because is not null && Unify.Never(Head(from.Type), Head(declared.Type)))
             ? from.Why is null ? WrongName(function, declared, given, from) : WrongInferred(function, declared, given, from)
             : null;
+
+    // A container without what it holds, as one case of a match-arg that is a List is never a Map.
+    private static TypeExpr Head(TypeExpr type) =>
+        type is NamedType { Arguments.Count: > 0 } named ? new NamedType(named.Name) : type;
 
     private static EvalException WrongInferred(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
@@ -255,13 +267,17 @@ public sealed partial class Evaluator
     private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? declared.Written;
-        var how = from.Matched ? "matches? has found to be" : "is declared";
-        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which {how} {from.Written}";
+        var source = from.Type.Because is { } because
+            ? $"which gives {from.Type}, as {because}"
+            : $"which {(from.Matched ? "matches? has found to be" : "is declared")} {from.Written}";
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, {source}";
         return new EvalException(message, given.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Primary = new Label(default, from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
+                Primary = new Label(default, from.Type.Because is { } why
+                    ? $"{why}, so this gives {from.Type}, not {expected}"
+                    : from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Text = message,
                 Hint = from.Matched

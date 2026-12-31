@@ -25,6 +25,7 @@ doseq
 doseq-chan
 dotimes
 doto
+effect-of
 expect
 explain
 extend

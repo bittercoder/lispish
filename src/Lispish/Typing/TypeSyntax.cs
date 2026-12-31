@@ -5,7 +5,8 @@ namespace Lispish;
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
 internal static class TypeSyntax
 {
-    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional"];
+    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional",
+        .. ComputedTypes.Operators, MatchType.Word, MatchArg.Word];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
 
@@ -72,6 +73,14 @@ internal static class TypeSyntax
                 if (head.Name == "Optional")
                     throw Bad("Optional is written for a key of a shape", head.Position, "no key of a shape holds this",
                         "Write (or T nil) for a value that may be nil.");
+                if (ComputedTypes.Operators.Contains(head.Name))
+                    return ComputedTypes.Read(head, list, c => Read(c, naming), running: naming.Constraints is not null);
+                if (head.Name == MatchType.Word)
+                    return MatchType.Read(list, (c, variables) => Read(c, variables.Count == 0
+                        ? naming
+                        : naming with { Named = s => variables.Contains(s.Name) ? new TypeVariable(s.Name) : naming.Named(s) }));
+                if (head.Name == MatchArg.Word)
+                    return MatchArg.Read(list, c => Read(c, naming));
                 if (head.Name is "one-of" or "suggest")
                     return Values(head.Name, list, rest);
                 if (head.Name is "Frame" or "Plan")
@@ -187,18 +196,18 @@ internal static class TypeSyntax
         return new FunctionType(parameters, Read(result, naming), more, keys);
     }
 
-    /// <summary>Whether the type that is written holds a shape, whose keys cannot be told by a map's own order.</summary>
-    private static bool HoldsMap(SExprBase written) => written switch
+    /// <summary>Whether this, or anything written within it, is what is asked for.</summary>
+    public static bool Holds(SExprBase written, Func<SExprBase, bool> sought) => sought(written) || written switch
     {
-        MapValue => true,
-        List list => list.Any(HoldsMap),
-        VectorValue vector => vector.Items.Any(HoldsMap),
+        List list => list.Any(item => Holds(item, sought)),
+        VectorValue vector => vector.Items.Any(item => Holds(item, sought)),
+        MapValue map => map.Items.Values.Any(item => Holds(item, sought)),
         _ => false
     };
 
     /// <summary>The type as a signature or an error writes it.</summary>
     public static string Written(SExprBase written, TypeExpr read) =>
-        HoldsMap(written) ? read.ToString() : Undescribed(written).ToSyntax();
+        Holds(written, w => w is MapValue) || ComputedTypes.IsIn(written) || read.Rule is not null ? read.ToString() : Undescribed(written).ToSyntax();
 
     /// <summary>A value written out in full, which can be judged without running anything.</summary>
     public static bool IsLiteral(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue
@@ -368,10 +377,10 @@ internal static class TypeSyntax
         }
     }
 
-    private static EvalException Wrong(List list, string hint) =>
+    internal static EvalException Wrong(List list, string hint) =>
         Bad($"{list.ToSyntax()} is not a type", list.Position, "this is not a type", hint);
 
-    private static EvalException Bad(string message, SourcePosition at, string label, string hint) => new(message, at)
+    internal static EvalException Bad(string message, SourcePosition at, string label, string hint) => new(message, at)
     {
         Explain = _ => new Diagnostic("Bad type") { Primary = new Label(default, label), Hint = hint }
     };

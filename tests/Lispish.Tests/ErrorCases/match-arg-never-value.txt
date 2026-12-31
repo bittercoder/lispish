@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-arg-never-value.lsp:2:35
+  │
+2 │   :returns (match-arg as :n Int32 :s String)
+  │                                   ^^ as has no such value
+
+Its values are :n.

@@ -20,6 +20,13 @@ internal static class DeclaredRules
                 "A type variable of the function takes only values of the .NET type, such as System.IComparable<A>.")
         };
 
+    // "pure" says of the whole function that it only works out a result.
+    public const string Pure = "pure";
+
+    public const string PureDoc = "The function only works out a result from its arguments, which is checked.";
+
+    public static bool IsPure(SExprBase written) => written is Symbol { Package: null, Name: Pure };
+
     public static string WordOf(RuleKind kind) => Words.First(w => w.Value.Kind == kind).Key;
 
     // Macros declare their shape the same way, which is not this.
@@ -43,7 +50,7 @@ internal static class DeclaredRules
         if (declaration.Count < 2)
             throw Wrong(declaration, "Missing part", "declare needs a rule", "nothing is declared",
                 "Write a rule, as in (declare (exactly-one path url)).");
-        IReadOnlyList<ArgumentRule> rules = [.. declaration.Rest.Select(rule => ReadRule(rule, declaration, parameters, variables))];
+        IReadOnlyList<ArgumentRule> rules = [.. declaration.Rest.Where(rule => !IsPure(rule)).Select(rule => ReadRule(rule, declaration, parameters, variables))];
         if (choices is null) return rules;
         foreach (var rule in rules)
         {

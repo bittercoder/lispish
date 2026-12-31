@@ -153,6 +153,7 @@ internal sealed partial class Server
         DishonestShapes(file, text, lists, Add);
         WrongMetadata(file, text, lists, names, result, seen);
         WrongConstraints(uri, text, lists, names, result, seen);
+        WrongEffects(text, lists, result, seen);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);

@@ -1,0 +1,7 @@
+error: Not a function
+  ┌─ effect-of-not-a-function.lsp:2:12
+  │
+2 │ (effect-of x)
+  │            ^ this is an Integer
+
+Ask of a function, as in (effect-of map).

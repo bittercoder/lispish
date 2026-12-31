@@ -226,7 +226,9 @@ public sealed partial class Evaluator
             throw e.At(at);
         }
 
-        return closure.Returns is null ? result : CheckResult(closure, result, at);
+        return closure.Returns is null
+            ? result
+            : CheckResult(closure.Name ?? "the function", ResultFor(closure, scope), result, closure.Environment, at);
     }
 
     private SExprBase InvokeMethod(

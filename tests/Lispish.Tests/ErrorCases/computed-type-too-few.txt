@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ computed-type-too-few.lsp:2:17
+  │
+2 │ (deftype Totals (Pick Order))
+  │                 ^^^^^^^^^^^^ this is not a type
+
+Pick takes a shape and then keys, as in (Pick Order :id :total).
