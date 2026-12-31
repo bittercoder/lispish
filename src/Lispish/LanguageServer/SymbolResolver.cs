@@ -501,7 +501,7 @@ internal sealed class SymbolResolver
 
         private void WalkList(List list, Scope scope, bool top)
         {
-            if (MetaClause.Is(list))
+            if (MetaClause.IsClause(list))
             {
                 MetaEntries(list, scope);
                 return;
@@ -513,8 +513,9 @@ internal sealed class SymbolResolver
                 // Taken out before the form is read by its parts, which count from the name.
                 if (head.Name is "defn" or "defn-async" or "def" or "defmacro" or "defrecord" or "defenum" or "defunion")
                 {
-                    foreach (var clause in items.Where(MetaClause.Is)) Walk(clause, scope, top: false);
-                    items = [.. items.Where(i => !MetaClause.Is(i))];
+                    var clauses = items.Skip(2).Take(items.Length > 3 ? 2 : 0).Where(MetaClause.IsClause).ToHashSet(ReferenceEqualityComparer.Instance);
+                    foreach (var clause in clauses.Cast<SExprBase>()) Walk(clause, scope, top: false);
+                    items = [.. items.Where(i => !clauses.Contains(i))];
                 }
 
                 // What a macro declares of its shape is data, not a call.

@@ -303,8 +303,10 @@ public sealed partial class Evaluator
         private MemberSpec ReadMethod(string name, Symbol at, List parameters, Symbol? returns, List rest,
             bool instance, bool typed, bool optionalBody = false)
         {
-            var (self, read) = ReadParameters(at, parameters, instance, typed, Meta.Member(name));
-            var (attributes, body) = ReadBodyAttributes(rest, optionalBody, Meta.Member(name));
+            var said = new MetaSet();
+            var (self, read) = ReadParameters(at, parameters, instance, typed, said);
+            var (attributes, body) = ReadBodyAttributes(rest, optionalBody, said);
+            Meta.Member(name).Add(said);
             if (body.IsEmpty && !optionalBody) throw Fail($"{at.Name} has no body", at);
 
             var returned = returns is null ? null : TypeNamed(returns);
@@ -524,8 +526,10 @@ public sealed partial class Evaluator
         private void ReadConstructor(List form, List parameters)
         {
             var at = (Symbol)form[0];
-            var (self, read) = ReadParameters(at, parameters, instance: true, typed: true, Meta.Member("constructor"));
-            var (attributes, body) = ReadBodyAttributes(form.Rest.Rest, optionalBody: true, Meta.Member("constructor"));
+            var said = new MetaSet();
+            var (self, read) = ReadParameters(at, parameters, instance: true, typed: true, said);
+            var (attributes, body) = ReadBodyAttributes(form.Rest.Rest, optionalBody: true, said);
+            Meta.Member("constructor").Add(said);
             RequireBoxable(at, read.Select(p => p.Type));
 
             var baseFunction = -1;

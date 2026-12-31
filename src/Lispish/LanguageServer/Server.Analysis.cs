@@ -701,7 +701,7 @@ internal sealed partial class Server
                 lambda[1].Position,
             [Symbol { Name: var head }, _, _, ..] when DefinitionHeads.IsDefn(head) && definition.Count > DefnLayout.ParametersAt(definition) =>
                 definition[DefnLayout.ParametersAt(definition)].Position,
-            [Symbol { Name: "defmacro" }, _, var parameters, ..] => parameters.Position,
+            [Symbol { Name: "defmacro" }, _, ..] when MetaClause.Take(definition, 2).Left is [_, _, var parameters, ..] => parameters.Position,
             [Symbol { Name: "defrecord" or "defgeneric" }, ..] => definition.Position,
             _ => default
         };

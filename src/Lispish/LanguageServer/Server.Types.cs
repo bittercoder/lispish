@@ -40,6 +40,7 @@ internal sealed partial class Server
             var start = index.Offset(written.Position);
             var range = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
             if (opaque.Holds(range) || lists.At(start) is not { } form) continue;
+            form = MetaClause.TakeDef(form).Left;
 
             if (form is { Count: 3, First: Symbol { Name: "def" } } && form[1] is List annotated
                 && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
@@ -160,6 +161,8 @@ internal sealed partial class Server
         {
             if (form is not { Count: >= 2, First: Symbol head }) return null;
             var word = Evaluator.Unprefixed(head.Name);
+            if (word is "def") form = MetaClause.TakeDef(form).Left;
+            if (word is "defmacro") form = MetaClause.Take(form, 2).Left;
             var (name, parameters) = word switch
             {
                 _ when DefinitionHeads.IsDefn(word) && form.Count > DefnLayout.ParametersAt(form) =>

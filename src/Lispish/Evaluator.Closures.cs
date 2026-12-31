@@ -109,7 +109,7 @@ public sealed partial class Evaluator
         for (var rest = parameters; !any && !rest.IsEmpty; rest = rest.Rest)
         {
             defaulted |= rest.First is Symbol { Name: "&optional" or "&key" };
-            any = IsAnnotated(rest.First, defaulted) || MetaClause.Strip(rest.First).Clause is not null;
+            any = IsAnnotated(rest.First, defaulted) || HasMeta(rest.First, defaulted);
         }
 
         if (!any) return (parameters, null);
@@ -123,7 +123,7 @@ public sealed partial class Evaluator
             for (var i = 0; i < found.Length; i++)
             {
                 defaulted |= found[i] is Symbol { Name: "&optional" or "&key" };
-                found[i] = MetaClause.Strip(found[i]).Bare;
+                if (HasMeta(found[i], defaulted)) found[i] = MetaClause.Strip(found[i]).Bare;
                 if (IsAnnotated(found[i], defaulted))
                     (found[i], types[i]) = TypeSyntax.Split((List)found[i]);
             }
@@ -131,6 +131,10 @@ public sealed partial class Evaluator
         });
         return (split, types);
     }
+
+    // (name (:meta m)) after &optional or &key has a default that reads a key of a map.
+    private static bool HasMeta(SExprBase parameter, bool defaulted) =>
+        MetaClause.Strip(parameter).Clause is not null && !(defaulted && parameter is List { Count: 2 });
 
     // Where a parameter may have a default, (name :type) and (name :type "description") are ones whose default is the
     // keyword :type, as a string is no type.

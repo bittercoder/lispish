@@ -56,7 +56,7 @@ public sealed partial class Evaluator
     }
 
     private static bool IsDefiningHead(string head) =>
-        DefinitionHeads.IsDefn(head) || head is "def" or "defmacro" or "defrecord" or "defenum" or "defclass" or "definterface";
+        DefinitionHeads.IsDefn(head) || head is "def" or "defmacro" or "defrecord" or "defunion" or "defenum" or "defclass" or "definterface" or "defendpoints";
 
     // The code with the clause written in one of its definitions, after the name and any doc.
     private static SExprBase Put(SExprBase form, List definition, List clause)

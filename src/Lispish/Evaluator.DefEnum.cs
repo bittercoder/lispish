@@ -8,7 +8,7 @@ public sealed partial class Evaluator
 
     internal static (Symbol Name, string? Doc, TypeValue[] Values) ReadDefenum(List form)
     {
-        form = MetaClause.Take(form, 2).Left;
+        form = MetaClause.Take(form, form.Count > 3 && form[2] is StringValue ? 3 : 2).Left;
         var first = form.Count > 2 && form[2] is StringValue ? 3 : 2;
         if (form.Count <= first || form[1] is not Symbol { Package: null } name) throw Misshapen(DefenumUsage, form);
         RequireIdentifier(name.Name, name, "defenum");

@@ -225,7 +225,7 @@ public sealed partial class Evaluator
                 _ => value
             });
         if (value is ClosureValue or MacroValue or GenericFunction or BuiltinFunction)
-            _valueMeta.AddOrUpdate(value, set);
+            _valueMeta.TryAdd(value, set); // An alias does not change what the function says of itself.
         if (TextOf(set, "deprecated", "since") is { } since)
         {
             var use = Given(set, "deprecated", "use");
@@ -233,7 +233,7 @@ public sealed partial class Evaluator
                 { new Symbol("deprecate"), new Symbol(name), new KeywordValue("since"), new StringValue(since) };
             if (use is not (null or NilValue)) call.AddRange([new KeywordValue("use"), use]);
             Eval(new List([.. call]) { Position = at }, env);
-            if (env.TryLookup(name, out var deprecated)) _valueMeta.AddOrUpdate(deprecated, set);
+            if (env.TryLookup(name, out var deprecated)) _valueMeta.TryAdd(deprecated, set);
         }
     }
 
@@ -250,6 +250,8 @@ public sealed partial class Evaluator
 
     private MetaSet? NamedMeta(string name, Environment env)
     {
+        if (name.IndexOf('/') is var slash and > 0 && env.TryLookupModuleAlias(name[..slash], out var module))
+            return NamedMeta(name[(slash + 1)..], module.Scope);
         for (var scope = env; scope is not null; scope = scope.Parent)
         {
             if (_namedMeta.TryGetValue(scope, out var names) && names.TryGetValue(name, out var set)) return set;
@@ -272,13 +274,14 @@ public sealed partial class Evaluator
                     ?.Members.GetValueOrDefault(symbol.Name[(dot + 1)..]);
         }
 
+        if (written is Symbol defined && NamedMeta(defined.Name, env) is { } said) return said;
         var value = Eval(written, env);
         if (value is RecordValue { Type: var type } record && type == _nameType && record.Values[0] is Symbol named)
             return NamedMeta(named.Name, env);
         if (value is ClosureValue or MacroValue or GenericFunction or BuiltinFunction
             && _valueMeta.TryGetValue(value, out var found))
             return found;
-        return written is Symbol name ? NamedMeta(name.Name, env) : null;
+        return null;
     }
 
     internal MetaKey KeyWritten(SExprBase written, Environment env)

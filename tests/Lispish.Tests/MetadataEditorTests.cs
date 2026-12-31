@@ -20,6 +20,8 @@ public sealed class MetadataEditorTests
     [InlineData("(defclass J (:meta (System.Obsolete \"no\") (since \"1\")) (property T String))")]
     [InlineData("(def x (:meta (since \"1\")) 5)\n(defmacro m (:meta (since \"1\")) [a] a)\n(defrecord R (:meta (since \"1\")) [a])")]
     [InlineData("(defmeta owner [(who :type Symbol)] :on #{:function})\n(defn f (:meta (owner somebody)) [] 1)")]
+    [InlineData("(defn f [m] (:meta m))\n(def v (:meta {:meta 1}))\n(f v)")]
+    [InlineData("(def (n :type Integer) (:meta (since \"1\")) 5)\n(def g (:meta (since \"1\")) (fn [a] a))\n(g n)")]
     public void Metadata_that_is_right_is_not_reported(string source) => Assert.Empty(Found(source));
 
     [Theory]

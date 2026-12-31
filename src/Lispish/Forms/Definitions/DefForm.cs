@@ -11,7 +11,7 @@ internal sealed class DefForm() : WaitingForm("def")
     {
         CheckStatically = static (context, form) =>
         {
-            Target(MetaClause.Take(form, 2).Left, context.WrittenIn, out var type);
+            Target(MetaClause.TakeDef(form).Left, context.WrittenIn, out var type);
             if (type is not null) TypeSyntax.Read(type);
         },
         Example = "(def total 0)",
@@ -24,14 +24,14 @@ internal sealed class DefForm() : WaitingForm("def")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        var (bare, clause) = MetaClause.Take(form, 2);
+        var (bare, clause) = MetaClause.TakeDef(form);
         Target(bare, env, out _);
         return Step.Value(Define(evaluator, bare, clause, evaluator.Eval(bare[2], env), env));
     }
 
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
     {
-        var bare = MetaClause.Take(form, 2).Left;
+        var bare = MetaClause.TakeDef(form).Left;
         Target(bare, env, out _);
         return Wait.For(bare[2], env);
     }
@@ -39,7 +39,7 @@ internal sealed class DefForm() : WaitingForm("def")
     public override Wait Resume(
         Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
     {
-        var (bare, clause) = MetaClause.Take(form, 2);
+        var (bare, clause) = MetaClause.TakeDef(form);
         return Wait.Value(Define(evaluator, bare, clause, value, env));
     }
 

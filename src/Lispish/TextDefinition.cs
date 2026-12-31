@@ -12,12 +12,14 @@ internal static class TextDefinition
     {
         if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..]) return null;
         second = DefName(text, Word(text, head), second);
+        // (def name (:meta ...) value), where the value is last.
+        var value = form.Children.Count > 3 && form.Children[2].Children is [var said, ..] && Word(text, said) == ":meta" ? 3 : 2;
         switch (Word(text, head))
         {
             case var word when DefinitionHeads.IsDefine(word) && word != "def" && second.Kind == NodeKind.List:
                 return second.Children is [{ Kind: NodeKind.Atom } named, ..] ? new Found(named, second, 1) : null;
             case var word when DefinitionHeads.IsDefine(word) && second.Kind == NodeKind.Atom:
-                return form.Children.Count > 2 && FunctionParameters(text, form.Children[2]) is { } written
+                return form.Children.Count > value && FunctionParameters(text, form.Children[value]) is { } written
                     ? new Found(second, written, 0)
                     : null;
             case var word when DefinitionHeads.IsDefn(word) && second.Kind == NodeKind.Atom:
@@ -86,6 +88,8 @@ internal static class TextDefinition
     public static string? Doc(List form)
     {
         if (form is not { Count: > 3, First: Symbol head }) return null;
+        if (Evaluator.Unprefixed(head.Name) == "defmacro") form = MetaClause.Take(form, 2).Left;
+        if (form.Count <= 3) return null;
         var word = Evaluator.Unprefixed(head.Name);
         if (DefinitionHeads.IsDefn(word)) return OptionNotes.AddTo(DefnLayout.Doc(form), Split(Parameters(form, word)));
         var at = word == "defmacro" ? 3 : DefinitionHeads.IsDefine(word) && form[1] is List ? 2 : 0;

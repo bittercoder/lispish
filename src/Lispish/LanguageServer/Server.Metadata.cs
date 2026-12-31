@@ -76,7 +76,9 @@ internal sealed partial class Server
             };
             if (target is null) return;
             var items = form.ToArray();
-            foreach (var item in items.Skip(2)) Judge(item, target, attributes: target == "class");
+            // Elsewhere (:meta x) is code.
+            var after = target == "class" ? items.Skip(2) : items.Skip(2).Take(items.Length > 3 ? 2 : 0).Where(MetaClause.IsClause);
+            foreach (var item in after) Judge(item, target, attributes: target == "class");
 
             switch (head)
             {

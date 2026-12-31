@@ -27,6 +27,12 @@ public sealed class MetadataTests
     [InlineData("(defn f (:meta (doc \"What.\")) [] 1) (doc-string 'f)", "\"(f)\\nWhat.\"")]
     [InlineData("(defmacro make [name value] `(def ~name ~value)) (make y (:meta (since \"2\")) 3) (list y (:version (meta-of y since)))", "(3 \"2\")")]
     [InlineData("(defmacro make [& parts] `(do (def ~(first parts) 1))) (make y (:meta (since \"2\"))) (:version (meta-of y since))", "\"2\"")]
+    [InlineData("(def v (:meta {:meta 1})) v", "1")]
+    [InlineData("(defmacro m [x] (:meta x)) (m {:meta 2})", "2")]
+    [InlineData("(defn f [m &optional (v (:meta m))] v) (f {:meta 3})", "3")]
+    [InlineData("(defunion Box (:meta (since \"1\")) (Box value)) (:version (meta-of Box since))", "\"1\"")]
+    [InlineData("(defn old (:meta (since \"1\")) [] 0) (def other (:meta (since \"2\")) old) (list (:version (meta-of old since)) (:version (meta-of other since)))", "(\"1\" \"2\")")]
+    [InlineData("(defclass C (method M [this] int (:meta (since \"1\")) 1) (method M [this (a int)] int (:meta (since \"1\")) a)) (:version (meta-of C.M since))", "\"1\"")]
     public void Metadata_is_kept_and_read(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Theory]

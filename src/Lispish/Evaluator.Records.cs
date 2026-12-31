@@ -77,9 +77,10 @@ public sealed partial class Evaluator
             switch (clause.Count > 1 ? clause[1] : null)
             {
                 case KeywordValue { Name: "union" } when clause[2] is Symbol union:
-                    var said = new MetaSet();
+                    // A lone case may be named as its union is, and then both are said of one name.
+                    var said = union.Name == name.Name ? meta : new MetaSet();
                     ReadMeta(Entries(clause, 3), said, "union", env);
-                    Annotate(env, union.Name, said, form.Position);
+                    if (said != meta) Annotate(env, union.Name, said, form.Position);
                     break;
                 case KeywordValue { Name: "case" }:
                     ReadMeta(Entries(clause, 2), meta, "case", env);
