@@ -1,0 +1,7 @@
+error: Bad .NET declaration
+  ┌─ declare-dotnet-versions.lsp:1:53
+  │
+1 │ (declare-dotnet-assembly "Wolverine.Http" :versions "3.0")
+  │                                                     ^^^^^ this is not a name and a range of versions
+
+Write the assembly and the versions described, as in (declare-dotnet-assembly "Wolverine.Http" :versions "[3.0,4.0)").

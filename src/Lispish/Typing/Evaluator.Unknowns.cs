@@ -7,7 +7,7 @@ public sealed partial class Evaluator
 {
     internal SExprBase Unknowns(Symbol? module, Environment written)
     {
-        var scope = module is null ? ScopeAround(written) : ScopeOfModule(module.Name) ?? throw NoModule(module);
+        var scope = module is null ? ScopeAround(written) : ScopeOfModule(module.Name) ?? throw NoModule(module, "unknowns");
         var found = new System.Collections.Generic.List<(bool Worked, string In, SExprBase Entry)>();
         var certain = Certain(scope);
         foreach (var (name, value) in scope.Bindings().Where(b => !b.Name.StartsWith('%')))
@@ -66,17 +66,19 @@ public sealed partial class Evaluator
             ? null
             : found.Type.ToString();
 
-    private Environment? ScopeOfModule(string name)
+    private Environment? ScopeOfModule(string name) => ModuleNamed(name)?.Scope;
+
+    private (Environment Scope, string Path)? ModuleNamed(string name)
     {
         // The program's own module of a name comes before a package's.
         lock (_gate)
-            return _required.Values.Select(r => r.Module).Where(m => m?.Name == name)
-                .OrderBy(m => PackagePath.Is(m!.Path)).FirstOrDefault()?.Scope;
+            return _required.Values.Select(r => r.Module).OfType<Module>().Where(m => m.Name == name)
+                .OrderBy(m => PackagePath.Is(m.Path)).Select(m => ((Environment, string)?)(m.Scope, m.Path)).FirstOrDefault();
     }
 
-    private EvalException NoModule(Symbol module)
+    private EvalException NoModule(Symbol module, string form)
     {
-        var message = $"unknowns: no module named {module.Name} has been loaded";
+        var message = $"{form}: no module named {module.Name} has been loaded";
         return new EvalException(message, module.Position)
         {
             Explain = _ =>

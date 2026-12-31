@@ -1,0 +1,13 @@
+error: Match does not cover every case
+  ┌─ main.lsp:4:4
+  │
+4 │   (match c :red "R"))
+  │    ^^^^^ nothing here fits :green
+
+match: not exhaustive, missing :green
+
+Add a clause for :green, or :else with a result for the rest.
+
+    (defn name-of [(c :type Colour)] :returns String
+      (match c :red "R" :green nil))
+Checked 1 file: 1 error.

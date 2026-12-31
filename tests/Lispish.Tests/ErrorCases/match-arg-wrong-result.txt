@@ -1,0 +1,20 @@
+error: Wrong result
+  ┌─ match-arg-wrong-result.lsp:4:1
+  │
+2 │   :returns (match-arg as :n Int32 :s String)
+  │            --------------------------------- the result is declared here
+  ⋮
+4 │ (f :s)
+  │ ^^^^^^ this call of f gives an Integer
+
+as is :s, so the result is String.
+
+f declares that it returns:
+
+    String
+
+But it gave:
+
+    1
+
+Make f give a value that fits, or change its :returns.

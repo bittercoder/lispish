@@ -433,6 +433,12 @@ internal sealed class SymbolResolver
                     return;
                 case SetValue set: WalkAll(set.Items, scope); return;
                 case MapValue map: WalkAll(map.Items.SelectMany(p => new[] { p.Key, p.Value }), scope); return;
+                // A declaration names .NET's types and members, none of which is a name of the program's.
+                case List { IsEmpty: false, First: Symbol { Package: null, Name: "declare-dotnet" } head } declaration
+                    when scope.Find(head.Name) is null:
+                    if (_data == 0 && declaration.Position.IsKnown) Record(declaration, scope);
+                    Reference(head, scope);
+                    return;
                 case List { IsEmpty: false } list:
                     var canWait = _canWait;
                     var data = _asData.Contains(list);
@@ -522,6 +528,19 @@ internal sealed class SymbolResolver
                     items = [.. items.Where(i => !clauses.Contains(i))];
                 }
 
+                // The words of a rule call nothing, and its other names are the parameters.
+                if (DeclaredRules.IsDeclaration(list) && !seen.IsOwn("declare"))
+                {
+                    Reference(items[0], scope);
+                    foreach (var rule in items.Skip(1).OfType<List>().Where(r => !r.IsEmpty))
+                    {
+                        NotACall(rule);
+                        foreach (var named in rule.Rest.OfType<Symbol>()) Reference(named, scope);
+                    }
+
+                    return;
+                }
+
                 // What a macro declares of its shape is data, not a call.
                 if (MacroShape.IsShapeDeclaration(list))
                 {
@@ -529,6 +548,8 @@ internal sealed class SymbolResolver
                     if (list.Position.IsKnown) onlyData.Add(index.Offset(list.Position));
                     return;
                 }
+
+                if (DeclaredRules.IsDeclaration(list)) items = [.. items.Where(i => !DeclaredRules.IsPure(i))];
 
                 // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
                 var form = seen.Find(head.Name);

@@ -47,6 +47,20 @@ public sealed partial class Evaluator
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 
+    // The types among what a module exports, or null if no module of the name has been loaded.
+    internal IEnumerable<(string Name, string? Space, string Kind)>? TypesExported(string name)
+    {
+        Module? module;
+        // The program's own module of a name comes before a package's.
+        lock (_gate)
+            module = _required.Values.Select(r => r.Module).Where(m => m?.Name == name)
+                .OrderBy(m => PackagePath.Is(m!.Path)).FirstOrDefault();
+        // Every module sees the built-in types, and a union may be exported by its test alone.
+        return module is null ? null : TypesInScope(module.Scope).Where(t => module.Types.ContainsKey(t.Name)
+            || t.Kind != "built-in" && module.Exports.ContainsKey(t.Name)
+            || t.Kind == "union" && module.Exports.ContainsKey(t.Name + "?"));
+    }
+
     private void DefineTypeForms()
     {
         DefineBuiltin("%union-declare", args =>
@@ -216,7 +230,8 @@ public sealed partial class Evaluator
 
     // Without running, what a name means is what the caller says of it, or else it is kept as written.
     private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running,
-        Func<Symbol, TypeExpr>? named = null, Dictionary<string, TypeExpr>? variables = null)
+        Func<Symbol, TypeExpr>? named = null, Dictionary<string, TypeExpr>? variables = null,
+        Func<string, Constraint?>? constraints = null)
     {
         Func<Symbol, TypeExpr>? meaning = running ? symbol => TypeNamedBy(symbol, env) : named;
         if (variables is not null)
@@ -225,13 +240,20 @@ public sealed partial class Evaluator
             meaning = symbol => variables.GetValueOrDefault(symbol.Name) ?? others(symbol);
         }
 
-        return Declare(name, type,
-            TypeSyntax.Read(type, meaning, running ? keyword => ConstraintNamedBy(keyword, env) : null), whole);
+        // Where a constraint is not one that is known, or cannot be applied, the rest of the type still holds.
+        var read = running ? TypeSyntax.Read(type, meaning, keyword => ConstraintNamedBy(keyword, env))
+            : constraints is null ? TypeSyntax.Read(type, meaning)
+            : TypeSyntax.Read(type, meaning, constraints, _ => { });
+        return Declare(name, type, read, whole);
     }
 
-    private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole) =>
-        new(name, type, Unify.HasVariables(type) ? Unify.Show(type) : TypeSyntax.Written(written, type),
+    private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole)
+    {
+        MatchArg.RequireResult(written, isResult: name == TheResult);
+        return new(name, type,
+            type is not MatchType && Unify.HasVariables(type) ? Unify.Show(type) : TypeSyntax.Written(written, type),
             written.Position.IsKnown ? written.Position : whole.Position);
+    }
 
     // The declared types of a macro's parameters, in step with them.
     internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
@@ -333,12 +355,14 @@ public sealed partial class Evaluator
             return WrongChoice(name, declared, choices, given, written, at);
 
         var (shown, kind, expected, must) = Said(declared, given);
-        return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}",
+        var because = declared.Type.Because is { } why ? $". {why}" : "";
+        return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
+                Text = declared.Type.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 ExpectedIntro = $"{name} expects {declared.Name} to be:",
                 Expected = expected,
@@ -378,10 +402,15 @@ public sealed partial class Evaluator
     {
         if (TypeSubstitution.WithoutNil(type) is not BoundedType bounded || !TypeRules.Accepts(given, bounded.Type)) return null;
         // The first that refuses, as a later check may rely on an earlier one.
+        // What an editor says of a value runs only what has been proven pure.
+        var reading = EditorLimits.IsReading;
         var broken = bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
-            && (held.Native ?? held.Run) is { } holds ? holds(given, b.Values) : true));
-        if (broken?.Constraint?.Says is not { } says) return null;
-        var said = says(given, broken.Values);
+            && (held.Native ?? (reading ? held.Proven : held.Run)) is { } holds ? holds(given, b.Values) : true));
+        if (broken?.Constraint is not { } refused) return null;
+        var said = reading && !refused.IsBuiltIn
+            ? refused.ProvenSays?.Invoke(given, broken.Values)
+            : refused.Says?.Invoke(given, broken.Values);
+        if (said is null) return null;
         return ReferenceEquals(bounded, type) ? said : said + ", or be nil";
     }
 
@@ -420,8 +449,12 @@ public sealed partial class Evaluator
             ? bound
             : throw (WrongInside(name, TheResult, returns, value, scope, null, at) ?? WrongResult(name, returns, value, at));
 
-    private SExprBase CheckResult(ClosureValue closure, SExprBase value, SourcePosition at) =>
-        CheckResult(closure.Name ?? "the function", closure.Returns!, value, closure.Environment, at);
+    // The declared result of one call, which the value of an argument may pick.
+    private static DeclaredParameter ResultFor(ClosureValue closure, Environment call) =>
+        closure.Returns!.Type.Match is { } match && call.TryLookup(match.Parameter, out var given)
+            && match.For(closure.Returns.Type, given) is var chosen && !ReferenceEquals(chosen, closure.Returns.Type)
+            ? closure.Returns with { Type = chosen, Written = chosen.ToString() }
+            : closure.Returns!;
 
     // A result that is still to be checked, where a call in tail position has taken the place of its caller.
     private readonly record struct Pending(string Name, DeclaredParameter Returns, Environment Scope, SourcePosition At);
@@ -446,17 +479,19 @@ public sealed partial class Evaluator
     }
 
     private static void Expect(
-        ref System.Collections.Generic.List<Pending>? pending, ClosureValue closure, SourcePosition at) =>
-        Expect(ref pending, new Pending(closure.Name ?? "the function", closure.Returns!, closure.Environment, at));
+        ref System.Collections.Generic.List<Pending>? pending, ClosureValue closure, Environment call, SourcePosition at) =>
+        Expect(ref pending, new Pending(closure.Name ?? "the function", ResultFor(closure, call), closure.Environment, at));
 
     private static EvalException WrongResult(string name, DeclaredParameter returns, SExprBase given, SourcePosition at)
     {
         var (shown, kind, expected, must) = Said(returns, given);
-        return new EvalException($"{name}: the result {must}, but is {shown}, {kind}", at)
+        var because = returns.Type.Because is { } why ? $". {why}" : "";
+        return new EvalException($"{name}: the result {must}, but is {shown}, {kind}{because}", at)
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
                 Primary = new Label(default, $"this call of {name} gives {kind}"),
+                Text = returns.Type.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
                 ExpectedIntro = $"{name} declares that it returns:",
                 Expected = expected,

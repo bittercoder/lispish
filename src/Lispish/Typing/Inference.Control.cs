@@ -17,6 +17,8 @@ internal sealed partial class Inference
 
     private static readonly TypeExpr Never = new NamedType("Nothing");
 
+    public bool Strict { get; init; }
+
     // The names that set! writes to, of which a test says nothing for long.
     public IReadOnlySet<string> Reassigned { get; set; } = new HashSet<string>();
 
@@ -246,6 +248,10 @@ internal sealed partial class Inference
                 return true;
             case "->" or "->>" when parts.Length > 1:
                 result = TypeOf(Threaded(parts, last: head == "->>"));
+                return true;
+            // Only strict mode holds what expect checked to its type, as nothing else changes outside it.
+            case "expect" when Strict && parts.Length == 3:
+                result = source.ReadType(parts[1], []) is { } expected ? new(expected) : null;
                 return true;
             case "throw" or "raise-error":
                 result = new(Never);

@@ -1,0 +1,9 @@
+error: Not pure
+  ┌─ declare-pure-effects.lsp:3:4
+  │
+3 │   (println "area")
+  │    ^^^^^^^ this has an effect
+
+area: declared pure, but calls println
+
+Take the call out, or take pure out of the declare.

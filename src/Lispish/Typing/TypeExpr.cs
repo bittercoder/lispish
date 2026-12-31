@@ -29,11 +29,36 @@ public abstract class TypeExpr : IEquatable<TypeExpr>
 
     private protected abstract string Spelled();
 
+    // The type written out, whatever name it was given.
+    internal string WorkedOut => Spelled();
+
     internal TypeExpr Named(string alias)
     {
         var named = (TypeExpr)MemberwiseClone();
         named._alias = alias;
         return named;
+    }
+
+    // What a computed type is written as, where this is what it was worked out to.
+    internal string? Rule { get; private set; }
+
+    // The cases of a match-arg, where this is the union of their results.
+    internal MatchArg? Match { get; private set; }
+
+    // Which case of a match-arg gave this, as "shape is :columns".
+    internal string? Because { get; private set; }
+
+    internal TypeExpr Computed(string rule) => With(copy => copy.Rule = rule);
+
+    internal TypeExpr Matching(MatchArg match, string rule) => With(copy => (copy.Rule, copy.Match) = (rule, match));
+
+    internal TypeExpr Chosen(string because) => With(copy => (copy.Because, copy.Rule, copy.Match) = (because, null, null));
+
+    private TypeExpr With(Action<TypeExpr> change)
+    {
+        var copy = (TypeExpr)MemberwiseClone();
+        change(copy);
+        return copy;
     }
 
     private protected static string Applied(string head, IEnumerable<object> rest) => $"({string.Join(' ', rest.Prepend(head))})";

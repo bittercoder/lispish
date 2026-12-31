@@ -212,6 +212,7 @@ public sealed partial class Evaluator
         ["types"] = """
             (types System.IO)             ; directly in System.IO
             (types System.IO :recursive)  ; and in namespaces inside it
+            (types :record)               ; the records that can be named here
             """,
         ["require"] = """
             (require "shapes.lsp")                  ; runs the file, once
@@ -492,6 +493,14 @@ public sealed partial class Evaluator
               (:one-for-one "restarts the child that ended")
               (:one-for-all "restarts them all"))
             """,
+        ["declare-dotnet"] = """
+            (declare-dotnet System.Guid (member NewGuid :effect :effects))
+            (declare-dotnet System.IO.Path :effect :pure (member GetFullPath [path] :effect :reads))
+            """,
+        ["declare-dotnet-assembly"] = """
+            (declare-dotnet-assembly "System.Private.CoreLib" :versions "[9.0,)")
+            (declare-dotnet-assembly "Wolverine.Http" :versions "[3.0,4.0)")
+            """,
         ["defconstraint"] = """
             (defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3)))
             (defconstraint multiple-of "The number has to divide by n." :on Integer [(n :type Integer)]
@@ -542,10 +551,26 @@ public sealed partial class Evaluator
             (= (:type (infer (first [1 2]))) (quote (or Integer nil)))   ;=> true
             (:knowledge (infer (get {} :a)))             ;=> :unknown
             """,
+        ["effect-of"] = """
+            (defn shout [x] (println x))
+            (:effect (effect-of shout))   ;=> :effects
+            (:effect (effect-of +))       ;=> :pure
+            """,
         ["unknowns"] = """
             (defn answer [] 42)
             (:in (first (unknowns)))   ;=> answer
             (unknowns nope)            ;; an error: no module of that name
+            """,
+        ["strict"] = """
+            (strict)
+            (defn double [(n :type Integer)] (* n 2))
+            (double 2)         ;=> 4
+            (strict 1)         ;; an error: it takes nothing
+            """,
+        ["strict-check"] = """
+            (defn id [x] x)
+            (:title (first (strict-check)))   ;=> "Result of unknown type"
+            (strict-check nope)               ;; an error: no module of that name
             """,
         ["defrecord"] = """
             (defrecord book [title author])

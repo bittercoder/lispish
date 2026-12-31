@@ -74,6 +74,19 @@ internal sealed partial class Inference(ITypeSource source)
                 yield return (declaration, found.Type);
     }
 
+    /// <summary>The name of the type of a literal that has one; null for nil and for what is not a literal.</summary>
+    public static string? LiteralName(SExprBase code) => code switch
+    {
+        StringValue => "String",
+        IntValue or BigIntValue or ByteValue => "Integer",
+        DecimalValue => "Decimal",
+        DoubleValue => "Double",
+        BooleanValue => "Boolean",
+        KeywordValue => "Keyword",
+        CharacterValue => "Char",
+        _ => null
+    };
+
     public Inferred? TypeOf(SExprBase code)
     {
         if (_depth > 40) return null;
@@ -83,13 +96,7 @@ internal sealed partial class Inference(ITypeSource source)
             if (Foreign?.Invoke(code) is { } foreign) return code is Symbol written ? Refine(written, foreign) : foreign;
             return code switch
             {
-                StringValue => new(new NamedType("String")),
-                IntValue or BigIntValue or ByteValue => new(new NamedType("Integer")),
-                DecimalValue => new(new NamedType("Decimal")),
-                DoubleValue => new(new NamedType("Double")),
-                BooleanValue => new(new NamedType("Boolean")),
-                KeywordValue => new(new NamedType("Keyword")),
-                CharacterValue => new(new NamedType("Char")),
+                _ when LiteralName(code) is { } name => new(new NamedType(name)),
                 NilValue => new(TypeExpr.Nil),
                 Symbol symbol => Refine(symbol, source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null)),
                 VectorValue vector => Items("Vector", vector.Items),
@@ -160,6 +167,8 @@ internal sealed partial class Inference(ITypeSource source)
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
                         ?? (closure.Returns is null ? source.ResultOf(head) : null);
+                if (closure.Returns is { Type.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
+                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Because}", all.At);
                 return closure.Returns is { } returns
                     ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At)
                     : source.ResultOf(head);

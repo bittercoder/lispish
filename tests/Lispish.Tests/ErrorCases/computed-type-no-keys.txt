@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ computed-type-no-keys.lsp:1:15
+  │
+1 │ (deftype None (KeysOf {}))
+  │               ^^^^^^^^^^^ this has no keys
+
+Give KeysOf a shape with one key or more.

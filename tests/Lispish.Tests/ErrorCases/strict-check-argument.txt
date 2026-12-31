@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ strict-check-argument.lsp:1:15
+  │
+1 │ (strict-check "orders")
+  │               ^^^^^^^^ this is not the name of a module
+
+strict-check is written:
+
+    (strict-check [module])
+
+For example: (strict-check)

@@ -1,0 +1,9 @@
+error: Unknown key
+  ┌─ computed-type-unknown-key.lsp:2:29
+  │
+2 │ (deftype Totals (Pick Order :totl))
+  │                             ^^^^^ the shape has no such key
+
+Did you mean :total?
+
+    (deftype Totals (Pick Order :total))

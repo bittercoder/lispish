@@ -94,6 +94,15 @@
           "default": true,
           "description": "Show the parameter name before each argument of a call to a known function."
         },
+        "lispish.types.trustedPackages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "application",
+          "description": "The ids of type packages whose :effect :pure declarations are believed, so that the editor may run those .NET methods as you type. Only your user settings are read: a workspace cannot set this."
+        },
         "lispish.diagnostics.severity": {
           "type": "object",
           "additionalProperties": false,
@@ -172,6 +181,30 @@
               "default": "error",
               "description": "A call that breaks a rule that a function declares between its arguments."
             },
+            "not-pure": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "A function that is declared pure and is not."
+            },
+            "dosync-effect": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "An effect in dosync that is repeated if the transaction is retried."
+            },
             "wrong-type": {
               "type": "string",
               "enum": [
@@ -207,6 +240,18 @@
               ],
               "default": "warning",
               "description": "A .NET static member that does not exist."
+            },
+            "declarations-differ": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "Two packages declare different effects for a .NET member."
             },
             "unused": {
               "type": "string",
@@ -244,6 +289,18 @@
               "default": "warning",
               "description": "A call to an async function whose task is neither awaited nor kept."
             },
+            "strict": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "What strict mode asks of a file or project that is in it."
+            },
             "shadowed-form": {
               "type": "string",
               "enum": [
@@ -255,6 +312,54 @@
               ],
               "default": "warning",
               "description": "A definition that hides a built-in form, such as a function named and."
+            },
+            "unknown-field": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "A field name given to with that the record does not have."
+            },
+            "shadowed-type": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A type that hides a built-in type, such as a record named List."
+            },
+            "clashing-import": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "An import that gives a type a name another has."
+            },
+            "type-spelling": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "C#'s name for a type, such as int for Int32."
             },
             "deprecated": {
               "type": "string",

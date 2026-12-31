@@ -1,0 +1,7 @@
+error: Bad .NET declaration
+  ┌─ declare-dotnet-parameter.lsp:2:17
+  │
+2 │   (member Trim [5] :effect :pure))
+  │                 ^ this is not a parameter
+
+Write a name, or (name :type Type).

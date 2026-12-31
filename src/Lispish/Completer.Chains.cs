@@ -189,14 +189,11 @@ public sealed partial class Completer
 
         if (Parts(name, lastMayBeEmpty: false) is not { } parts) return null;
         var root = Bare(parts[0]);
-        if (named(root) is { } bound)
-        {
-            // A name alone is left to what is declared of it where nothing was bound to it that says more.
-            if (ClrType(bound.Type) is { } held) return Walk(held, parts.Skip(1));
-            return null;
-        }
-
-        if (evaluator.TryGlobalValue(root, out var global) && DotNet.Natural(global) is { } natural and not SExprBase)
+        var bound = named(root);
+        if (bound is not null && ClrType(bound.Type) is { } held) return Walk(held, parts.Skip(1));
+        // An alias is declared too, and nothing is known of it as a value: it is left to be read as a type's name.
+        if (bound is null && evaluator.TryGlobalValue(root, out var global)
+            && DotNet.Natural(global) is { } natural and not SExprBase)
             return Walk(natural.GetType(), parts.Skip(1));
 
         // A static member of the longest start of the name that is a type, and then what follows it. A type is not nil, so

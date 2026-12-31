@@ -7,12 +7,15 @@ namespace Lispish.LanguageServer;
 /// as initializationOptions, in a workspace/didChangeConfiguration notification, or from the client when it is asked
 /// for its "lispish" configuration. All three have the same shape:
 /// <c>{ "inlayHints": { "enabled": true }, "diagnostics": { "severity": { "unused": "off" } } }</c>.
+/// <c>{ "types": { "trustedPackages": ["id"] } }</c> names the packages whose .NET declarations are believed enough to
+/// run a member while code is typed. It is the person's to give, and nothing of a project's is read for it.
 /// </summary>
 internal sealed partial class Server
 {
-    private static readonly string[] SeverityCodes = ["undefined-symbol", "wrong-arity", "wrong-keyword", "wrong-type", "argument-rule", "unknown-type", "unknown-member", "unused", "unawaited-task", "deprecated", "shadowed-form", "flow"];
+    private static readonly string[] SeverityCodes = ["undefined-symbol", "wrong-arity", "wrong-keyword", "wrong-type", "argument-rule", "not-pure", "dosync-effect", "unknown-type", "unknown-member", "declarations-differ", "unused", "unawaited-task", "deprecated", "shadowed-form", "shadowed-type", "clashing-import", "type-spelling", "unknown-field", "flow", "strict"];
 
     private bool _inlayHintsEnabled = true, _flowLive;
+    private HashSet<string> _trustedPackages = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, int> _severities = [];
     private bool _clientPullsConfiguration, _clientRefreshesHints, _clientRefreshesLenses;
     private int _nextRequest = 100;
@@ -27,10 +30,15 @@ internal sealed partial class Server
     }
 
     // Replaces the settings with those given. What is not understood is ignored, and leaves the default.
-    private void ApplySettings(JsonNode? settings)
+    internal void ApplySettings(JsonNode? settings)
     {
         _inlayHintsEnabled = (settings?["inlayHints"] as JsonObject)?["enabled"] is JsonValue enabled && enabled.TryGetValue<bool>(out var on) ? on : true;
         _flowLive = (settings?["flow"] as JsonObject)?["live"] is JsonValue live && live.TryGetValue<bool>(out var watching) && watching;
+        _trustedPackages = new(
+            (settings?["types"] as JsonObject)?["trustedPackages"] is JsonArray trusted
+                ? trusted.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var id) ? id : null).OfType<string>()
+                : [],
+            StringComparer.OrdinalIgnoreCase);
         _severities = [];
         if ((settings?["diagnostics"] as JsonObject)?["severity"] is not JsonObject levels) return;
         foreach (var code in SeverityCodes)
