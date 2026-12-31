@@ -292,6 +292,10 @@ public sealed partial class Evaluator
         }
 
         var expanded = ExpandTypeName(written, env);
+        // A record's name that require has given, without its test.
+        if (expanded == name && (first.TryLookupType(name, out var linked) || then?.TryLookupType(name, out linked) == true)
+            && linked.Scope is not null && !BuiltInType.All.ContainsKey(name))
+            return Declaring(new DeclaredType(name, linked, null), linked.Use);
         // A union of .NET types is a type of .NET's, and a choice besides.
         var choice = declaration is { Kind: TypeDefKind.Choice } ? new TypeDefUse(declaration, []) : null;
         // A defenum's .NET type has a number in its name, which is not shown.

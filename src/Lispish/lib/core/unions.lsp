@@ -141,7 +141,7 @@
                          (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
                               ") for a case with no fields"))
             :else (%union-define-records name cases said members
-                                        as-written (map %union-case-without-meta written-cases))))))
+                                         as-written (map %union-case-without-meta written-cases))))))
 
 (defn %meta-clause? [x] (and (list? x) (not (empty? x)) (equals (first x) :meta)))
 

@@ -66,5 +66,5 @@ public sealed class TypeNameDeclarationTests : IDisposable
     [Fact]
     public void ANearerTypeOfTheNameIsWhatItMeans() => Assert.Equal("1", Run(
         "(require lispish.results :refer (Result)) (require \"mine.lsp\" :as m) (m/f)",
-        ("mine.lsp", "(module mine (export f)) (defclass Result (constructor [])) (defn f [] ((fn [(r :type Result)] 1) (Result.)))")));
+        ("mine.lsp", "(module mine (export f)) (defclass Result (property X int)) (defn f [] ((fn [(r :type Result)] 1) (new Result)))")));
 }
