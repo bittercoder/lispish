@@ -120,7 +120,8 @@ internal static class Unify
     /// <summary>A type as an error says it: what is not known is left unsaid, and no variable is named.</summary>
     public static string Show(TypeExpr type)
     {
-        var known = TypeSubstitution.Of(type, _ => TypeExpr.Any);
+        var known = TypeSubstitution.Of(type, v =>
+            v.Constraints is [var constraint, ..] ? new NamedType(constraint.Split('<')[0]) : TypeExpr.Any);
         return known switch
         {
             NamedType { Name: "List" or "Vector" or "Set" or "Seq" or "LazySeq" } list

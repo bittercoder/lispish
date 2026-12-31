@@ -1,0 +1,7 @@
+error: Wrong rule
+  ┌─ where-type-shape.lsp:2:12
+  │
+2 │   (declare (where-type A))
+  │            ^^^^^^^^^^^^^^ this does not have that shape
+
+Write it as (where-type variable type).

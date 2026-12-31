@@ -1,0 +1,7 @@
+error: Unknown type
+  ┌─ where-type-unknown.lsp:2:26
+  │
+2 │   (declare (where-type A System.Comparable<A>))
+  │                          ^^^^^^^^^^^^^^^^^^^^ no .NET type has this name
+
+Write the full name, as in System.IComparable<A>.

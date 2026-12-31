@@ -215,7 +215,8 @@ public sealed partial class Evaluator
     }
 
     private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole) =>
-        new(name, type, TypeSyntax.Written(written, type), written.Position.IsKnown ? written.Position : whole.Position);
+        new(name, type, Unify.HasVariables(type) ? Unify.Show(type) : TypeSyntax.Written(written, type),
+            written.Position.IsKnown ? written.Position : whole.Position);
 
     // The declared types of a macro's parameters, in step with them.
     internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
@@ -366,7 +367,8 @@ public sealed partial class Evaluator
         _ => null
     };
 
-    private static string Advice(DeclaredParameter declared, SExprBase given) => given is NilValue
+    private static string Advice(DeclaredParameter declared, SExprBase given) =>
+        given is NilValue && !Unify.HasVariables(declared.Type)
         ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
         : $"Give {declared.Name} a value that fits, or change its declared type.";
 

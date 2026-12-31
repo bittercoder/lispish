@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ generic-type-arity.lsp:3:26
+  │
+3 │ (defn swap [(pair :type (Pair Integer))] pair)
+  │                          ^^^^ the wrong number of types
+
+Write (Pair A B), with a type in place of each.
