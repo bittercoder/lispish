@@ -206,9 +206,9 @@ public sealed partial class Evaluator
             return definition.Kind switch
             {
                 TypeDefKind.Sum => _unions.TryGetValue((definition.Module, definition.Name), out var union)
-                                   && definition.Equals(union.Cases[0].Sum) ? ClassOf(union) : null,
+                                   && definition.Equals(union.Cases[0].Sum) && !DotNet.IsMaking(union.Cases[0]) ? ClassOf(union) : null,
                 TypeDefKind.Record => _recordTypes.TryGetValue(definition.Name, out var record)
-                                      && definition.Equals(record.Declaration) ? record.ClrType() : null,
+                                      && definition.Equals(record.Declaration) && !DotNet.IsMaking(record) ? record.ClrType() : null,
                 _ => null
             };
         }

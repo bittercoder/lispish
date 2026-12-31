@@ -19,6 +19,14 @@ public class LispishTypeAttributeTests
     [InlineData("(defrecord Inner [(v :type Integer)]) (defunion Outer (one (i :type Inner)) (two (all :type (List Inner))))", "Outer", "(.BaseType (.GetType (one (Inner 1))))")]
     [InlineData("(defunion L (end) (more (next :type L))) (defunion Holds<A> (holds (a :type A) (l :type L))) (defrecord Uses [(h :type (Holds Integer)) (c :type more)])", "Uses", "(.GetType (Uses (holds 1 (end)) (more (end))))")]
     [InlineData("(deftype Meters :distinct Double)", "Meters", "(.GetType (Meters 1.0))")]
+    [InlineData("(deftype Code String) (defrecord R [(c :type (Code :min-length 2))])", "R", "(.GetType (R \"ab\"))")]
+    [InlineData("(defrecord R [(xs :type (List String :min-length 1)) (m :type (Map Keyword Integer :max-length 3))])", "R",
+        "(.GetType (R (list \"a\") {}))")]
+    [InlineData("(defrecord R [(df :type (or nil (Frame {\"unit price\" Int64}))) (o :type (or nil (Frame (open {:units Int64}))))])", "R",
+        "(.GetType (R nil nil))")]
+    [InlineData("(defrecord R [(n :type Number)])", "R", "(.GetType (R 1))")]
+    [InlineData("(defunion Tree (leaf) (node (kids :type (List Forest)))) (defunion Forest (trees (first :type Tree)))", "Forest",
+        "(.BaseType (.GetType (trees (leaf))))")]
 #if NET11_0_OR_GREATER
     [InlineData("(defunion either System.String System.Int32)", "either", "(typeof either)")]
 #endif
@@ -48,6 +56,39 @@ public class LispishTypeAttributeTests
 
         Assert.Equal("v", field.Type.Declared?.Definition.Cases[0].Fields[0].Name);
     }
+
+    [Theory]
+    [InlineData("(defrecord Node [(next :type (or Node nil))]) (.GetType (Node nil))")]
+    [InlineData("(defunion Node (Node (next :type (or Node nil)))) (.GetType (Node nil))")]
+    public void ADeclarationThatNamesItselfIsLinked(string code)
+    {
+        using var one = new Evaluator();
+        var type = (Type)((DotNetObject)one.EvalAll(code)).Value!;
+        using var other = new Evaluator();
+
+        var field = (UnionType)other.DeclarationOf(type)!.Cases[0].Fields[0].Type;
+
+        Assert.NotNull(field.Choices[0].Declared);
+        var (member, _) = TypeSchema.OfMember(type.GetProperty("Next")!, typeof(object));
+        Assert.Equal("(or Node nil)", member.ToString());
+    }
+
+    [Fact]
+    public void BoundsAndNumbersAreKeptOnWhatHasThem()
+    {
+        using var evaluator = new Evaluator();
+        var type = (Type)((DotNetObject)evaluator.EvalAll(
+            "(defrecord R [(xs :type (List String :min-length 1)) (n :type Number)]) (.GetType (R (list \"a\") 1))")).Value!;
+        using var other = new Evaluator();
+
+        var bounded = Assert.IsType<BoundedType>(other.DeclarationOf(type)!.Cases[0].Fields[0].Type);
+        Assert.Equal("min-length", Assert.Single(bounded.Bounds).Name);
+        var property = type.GetProperty("N")!;
+        Assert.Equal("Number", TypeSchema.OfMember(property, property.PropertyType).Type.ToString());
+    }
+
+    [LispishType(1, "(record \"demo\" \"Odd\" (\"x\" %foo))")]
+    private sealed class Odd;
 
     [Fact]
     public void ACaseSaysWhatItsUnionDeclares()
@@ -103,6 +144,7 @@ public class LispishTypeAttributeTests
     [Theory]
     [InlineData(typeof(Broken), "has a broken schema")]
     [InlineData(typeof(Later), "is of version 99")]
+    [InlineData(typeof(Odd), "has a broken schema")]
     public void WhatCannotBeReadIsTheDotNetTypeAndIsSaidOnce(Type type, string said)
     {
         using var evaluator = new Evaluator();

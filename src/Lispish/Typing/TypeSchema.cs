@@ -43,10 +43,15 @@ internal static class TypeSchema
     /// <summary>The attribute for a member of a type, or null where the carrier says all there is to say.</summary>
     public static CustomAttributeBuilder? Member(TypeExpr type, TypeDef? within, Func<TypeDef, Type?> classOf)
     {
-        if (type is NamedType { Arguments.Count: 0, Declared: null } plain && plain.ToString() == plain.Name) return null;
+        if (type is NamedType { Arguments.Count: 0, Declared: null } plain && plain.ToString() == plain.Name && CarrierSaysAll(plain.Name))
+            return null;
         var writer = new Writer(within, classOf);
         return writer.Attribute(writer.Write(type));
     }
+
+    // A .NET type's name is its carrier's, and so are those of the built-in types that have one of their own.
+    private static bool CarrierSaysAll(string name) => !BuiltInType.All.TryGetValue(name, out var built)
+        || built.Carrier is { } carrier && carrier != typeof(object) && carrier.Name == name;
 
     private static IEnumerable<string> Fields(IReadOnlyList<TypeField> fields, Writer writer) =>
         fields.Select(f => $"({Text(f.Name)} {writer.Write(f.Type)})");
@@ -114,6 +119,9 @@ internal static class TypeSchema
 
         private string Named(NamedType named)
         {
+            // The columns of a frame are written where no other shape may be open, or keyed by a string.
+            if (named is { Name: "Frame" or "Plan", Arguments: [ShapeType columns] })
+                return $"({named.Name} {Shape(columns)})";
             if (named.Name == "nil" || BuiltInType.All.ContainsKey(named.Name))
                 return named.Arguments.Count == 0 ? named.Name : List(named.Name, named.Arguments);
             var found = DotNet.TryFindType(named.Name, out var type) && !type.Assembly.IsDynamic ? Index(type) : -1;
@@ -123,9 +131,9 @@ internal static class TypeSchema
         private string Shape(ShapeType shape)
         {
             var entries = shape.Entries.Select(e =>
-                $":{e.Key} {(e.Optional ? $"(Optional {Write(e.Type)})" : Write(e.Type))}");
+                $"{ShapeType.KeySpelled(e.Key)} {(e.Optional ? $"(Optional {Write(e.Type)})" : Write(e.Type))}");
             var written = $"{{{string.Join(' ', entries)}}}";
-            return shape.Open ? $"(%as {Text(shape.WorkedOut)} {written})" : written;
+            return shape.Open ? $"(open {written})" : written;
         }
 
         private string Function(FunctionType function)
@@ -140,13 +148,15 @@ internal static class TypeSchema
         {
             var bounds = bounded.Bounds.Select(b => $":{b.Name}{string.Concat(b.Values.Select(v => " " + v.ToSyntax()))}");
             var inner = Write(bounded.Type);
-            var head = bounded.Type is NamedType { Arguments.Count: 0 } named && BuiltInType.All.ContainsKey(named.Name)
-                ? inner
-                : null;
-            // Bounds are written after the name of a type, so a type that is more than a name is only shown.
-            return head is null
-                ? $"(%as {Text(bounded.WorkedOut)} {inner})"
-                : $"({string.Join(' ', bounds.Prepend(head))})";
+            // Bounds are written after a type's name and what it is applied to, whatever name deftype gave it.
+            if (bounded.Type is NamedType { Declared: null } named && BuiltInType.All.ContainsKey(named.Name))
+            {
+                var head = string.Join(' ', named.Arguments.Select(Write).Prepend(named.Name));
+                var written = $"({string.Join(' ', bounds.Prepend(head))})";
+                return bounded.Type.ToString() == bounded.Type.WorkedOut ? written : $"(%as {Text(bounded.WorkedOut)} {written})";
+            }
+
+            return $"(%bounded {inner} {string.Join(' ', bounds)})";
         }
     }
 
@@ -201,14 +211,21 @@ internal static class TypeSchema
             if (member.GetCustomAttributes(typeof(LispishTypeAttribute), inherit: false) is not [LispishTypeAttribute attribute, ..])
                 return (plain, null);
             if (attribute.Version != LispishTypeAttribute.CurrentVersion)
-                return (plain, Unknown(carrier.Name, attribute.Version).Problem);
+                return (plain, Unknown(Named(member), attribute.Version).Problem);
             return (ReadType(Parsed(attribute.Schema), new(attribute.Types, null, [])), null);
         }
         catch (Exception e) when (Broken(e))
         {
-            return (plain, $"a LispishType attribute on a member of type {carrier.Name} cannot be read: {e.Message}");
+            return (plain, $"the LispishType attribute of {Named(member)} cannot be read: {e.Message}");
         }
     }
+
+    private static string Named(ICustomAttributeProvider member) => member switch
+    {
+        ParameterInfo parameter => $"{parameter.Name} of {parameter.Member.DeclaringType?.Name}.{parameter.Member.Name}",
+        MemberInfo of => $"{of.DeclaringType?.Name}.{of.Name}",
+        _ => "a member"
+    };
 
     private static bool Broken(Exception e) => e is EvalException or ParseException or InvalidCastException
         or IndexOutOfRangeException or ArgumentException or InvalidOperationException or TypeLoadException or IOException
@@ -273,6 +290,10 @@ internal static class TypeSchema
         {
             switch (code)
             {
+                case List { IsEmpty: false, First: Symbol { Name: "%bounded" } } list:
+                    var bounded = list.ToArray();
+                    taken.Add(new BoundedType(ReadType(bounded[1], context), Bounds(bounded[2..])));
+                    return new Symbol($"%{taken.Count - 1}");
                 case List { IsEmpty: false, First: Symbol { Name: "%as" or "%net" or "%ref" } head } list:
                     var items = list.ToArray();
                     taken.Add(head.Name switch
@@ -295,16 +316,32 @@ internal static class TypeSchema
         }
 
         return TypeSyntax.Read(Take(written), symbol => symbol.Name.StartsWith('%')
-            ? taken[int.Parse(symbol.Name.AsSpan(1))]
+            ? int.TryParse(symbol.Name.AsSpan(1), out var at) && at < taken.Count
+                ? taken[at]
+                : throw new ArgumentException($"{symbol.Name} is not a type")
             : context.Self is { } self && self.Parameters.Contains(symbol.Name) ? new TypeVariable(symbol.Name)
             : BuiltInType.All.ContainsKey(symbol.Name) || symbol.Name == "nil" ? new NamedType(symbol.Name)
             : new TypeVariable(symbol.Name));
     }
 
+    private static Bound[] Bounds(SExprBase[] written)
+    {
+        var found = new System.Collections.Generic.List<Bound>();
+        for (var i = 0; i < written.Length;)
+        {
+            var name = ((KeywordValue)written[i++]).Name;
+            var values = written.Skip(i).TakeWhile(v => v is not KeywordValue).ToArray();
+            i += values.Length;
+            found.Add(new(name, values));
+        }
+
+        return [.. found];
+    }
+
     private static TypeExpr Referred(long index, string name, TypeExpr[] arguments, Context context)
     {
         var definition = index >= 0 ? Declaration(context.Types[index]).Value
-            : context.Self is { Kind: TypeDefKind.Sum } self && (self.Name == name || context.Cases.Contains(name)) ? self
+            : context.Self is { } self && (self.Name == name || context.Cases.Contains(name)) ? self
             : null;
         if (definition is null) return new NamedType(name, arguments);
         if (definition.Kind == TypeDefKind.Sum && name != definition.Name) return definition.Reference(name);

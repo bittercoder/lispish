@@ -162,9 +162,11 @@ public sealed class ShapeType(params ShapeEntry[] entries) : TypeExpr
         return Open ? $"(open {written})" : written;
 
         // A column of a frame may have a name that no keyword spells.
-        static string Key(ShapeEntry entry) =>
-            entry.Key.Any(c => char.IsWhiteSpace(c) || "()[]{}\"';".Contains(c)) ? new StringValue(entry.Key).ToSyntax() : ":" + entry.Key;
+        static string Key(ShapeEntry entry) => KeySpelled(entry.Key);
     }
+
+    internal static string KeySpelled(string key) =>
+        key.Any(c => char.IsWhiteSpace(c) || "()[]{}\"';".Contains(c)) ? new StringValue(key).ToSyntax() : ":" + key;
 }
 
 /// <summary>One of several types, in the order written. <c>(or T nil)</c> is a <c>T</c> that may be <c>nil</c>.</summary>
