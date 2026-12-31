@@ -116,7 +116,9 @@
       (%union-fail "defunion" "write the members of the union once, in one (:members ...)"))
     (cond (every? symbol? cases)
           ; The old cases' names can be types again, such as long, so they stop being records, but only when this is run.
-          `(do ~@(if (empty? said) '() (%union-fail "defunion" "only a union of records takes (:meta ...)"))
+          `(do ~@(if (empty? said) '() (raise-error "defunion: only a union of records takes (:meta ...)"
+                               :title "Wrong place for metadata" :label "a union of .NET types takes no metadata"
+                               :hint "Remove the (:meta ...), or write each case with its fields."))
              (%union-retire ~(%union-key name))
              (defunion-types ~name ~@(if struct? '(:struct) '()) ~@cases ~@members))
           (or struct? (not (empty? members)))

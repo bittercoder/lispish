@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ meta-usage.lsp:1:1
+  │
+1 │ (meta)
+  │ ^^^^^^ meta needs a name
+
+meta is written:
+
+    (meta name)
+
+For example: (meta save)

@@ -302,7 +302,9 @@ public sealed partial class Evaluator
     private void DefineMetaKeys() => DefineBuiltin("meta-keys", args =>
     {
         if (args is not [KeywordValue target] || !MetaTargets.Contains(target.Name))
-            throw EvalException.Misused($"meta-keys expects a target, such as (meta-keys :function): one of {string.Join(' ', MetaTargets.Select(t => ":" + t))}");
+            throw MetaProblem($"meta-keys expects a target, such as :function, got {string.Join(' ', args.Select(a => a.ToSyntax()))}",
+                default, "Unknown metadata target", "metadata cannot go on this",
+                $"A target is one of {string.Join(' ', MetaTargets.Select(t => ":" + t))}.");
         var scope = _replScope ?? _global;
         var declared = scope.Bindings().Select(b => b.Value).OfType<MetaKey>();
         return new List(declared.Concat(BuiltInMetaKeys.Values).Where(k => k.Targets.Contains(target.Name))

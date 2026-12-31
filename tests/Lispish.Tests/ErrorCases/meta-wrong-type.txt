@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ meta-wrong-type.lsp:2:31
+  │
+1 │ (defmeta route [(path :type String)] :on #{:function})
+  │                             ------ path is declared here
+2 │ (defn get-order (:meta (route 1)) [] 1)
+  │                               ^ this is an Integer
+
+route expects path to be:
+
+    String
+
+But it was given:
+
+    1
+
+Give path a value that fits, or change its declared type.

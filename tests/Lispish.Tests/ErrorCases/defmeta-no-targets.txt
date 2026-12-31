@@ -1,0 +1,7 @@
+error: Bad metadata key
+  ┌─ defmeta-no-targets.lsp:1:10
+  │
+1 │ (defmeta route [] :on #{} )
+  │          ^^^^^ this key goes on nothing
+
+Say what it goes on, as in :on #{:function}.

@@ -1,0 +1,7 @@
+error: Unknown attribute
+  ┌─ meta-unknown-attribute.lsp:1:21
+  │
+1 │ (defclass A (:meta (NoSuchThing)))
+  │                     ^^^^^^^^^^^ no attribute is named NoSuchThing
+
+Import its namespace, or write the attribute's full name.

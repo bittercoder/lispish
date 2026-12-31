@@ -1,0 +1,7 @@
+error: Metadata written twice
+  ┌─ meta-twice.lsp:2:38
+  │
+2 │ (defn get-order (:meta (route "/a") (route "/b")) [] 1)
+  │                                      ^^^^^ route is already given
+
+Keep one, or declare the key with :repeats true.

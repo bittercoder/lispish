@@ -24,12 +24,14 @@ internal sealed class DefmetaForm() : DefinitionForm("defmeta")
 /// </summary>
 internal sealed class MetaForm() : KernelForm("meta")
 {
+    private static void Require(List form, Environment env)
+    {
+        if (form.Count != 2) throw Evaluator.BadForm("meta expects (meta name)", form, env);
+    }
+
     protected override Evaluator.SpecialForm Describe() => new("(meta name)", "All the metadata of a definition, or of a field or parameter written as name.field, as a map; nil if it has none.")
     {
-        CheckStatically = static (context, form) =>
-        {
-            if (form.Count != 2) throw Evaluator.BadForm("meta expects (meta name)", form, context.WrittenIn);
-        },
+        CheckStatically = static (context, form) => Require(form, context.WrittenIn),
         Example = "(meta save)",
         Parts = [P.Value("name")],
         Arity = new(1, 1, "name")
@@ -38,7 +40,7 @@ internal sealed class MetaForm() : KernelForm("meta")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        if (form.Count != 2) throw Evaluator.BadForm("meta expects (meta name)", form, env);
+        Require(form, env);
         return Step.Value(evaluator.EvalMeta(form[1], env));
     }
 }
@@ -48,12 +50,14 @@ internal sealed class MetaForm() : KernelForm("meta")
 /// </summary>
 internal sealed class MetaOfForm() : KernelForm("meta-of")
 {
+    private static void Require(List form, Environment env)
+    {
+        if (form.Count != 3) throw Evaluator.BadForm("meta-of expects (meta-of name key)", form, env);
+    }
+
     protected override Evaluator.SpecialForm Describe() => new("(meta-of name key)", "What one metadata key was given on a definition, field or parameter, or nil.")
     {
-        CheckStatically = static (context, form) =>
-        {
-            if (form.Count != 3) throw Evaluator.BadForm("meta-of expects (meta-of name key)", form, context.WrittenIn);
-        },
+        CheckStatically = static (context, form) => Require(form, context.WrittenIn),
         Example = "(meta-of save since)",
         Parts = [P.Value("name"), P.Value("key")],
         Arity = new(2, 2, "name", "key")
@@ -62,7 +66,7 @@ internal sealed class MetaOfForm() : KernelForm("meta-of")
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        if (form.Count != 3) throw Evaluator.BadForm("meta-of expects (meta-of name key)", form, env);
+        Require(form, env);
         var key = evaluator.KeyWritten(form[2], env);
         return Step.Value(evaluator.MetaOf(form[1], env)?.Of(key) ?? NilValue.Instance);
     }

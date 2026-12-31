@@ -109,7 +109,9 @@ public sealed partial class Evaluator
     private IReadOnlyList<CustomAttributeBuilder> ReadAttributes(SExprBase option, Environment env, string target, MetaSet set)
     {
         if (!MetaClause.Is(option))
-            throw new EvalException($"defclass: expected (:meta ...), got {option.ToSyntax()}", option.Position);
+            throw MetaProblem($"defclass: expected (:meta ...), got {option.ToSyntax()}", option.Position,
+                "Bad metadata", "this is not a (:meta ...) clause",
+                "After the type write the entries in (:meta ...), as in (x int (:meta (FromHeader))).");
 
         var made = new System.Collections.Generic.List<CustomAttributeBuilder>();
         foreach (var attribute in ((List)option).Rest)
@@ -123,7 +125,8 @@ public sealed partial class Evaluator
 
             var type = FindAttribute(written, env)
                 ?? throw (char.IsUpper(written.Name[0])
-                    ? new EvalException($"defclass: unknown attribute {written.Name}", written.Position)
+                    ? MetaProblem($"defclass: unknown attribute {written.Name}", written.Position, "Unknown attribute",
+                        $"no attribute is named {written.Name}", "Import its namespace, or write the attribute's full name.")
                     : UnknownMetaKey(written, KeyNames(env)));
             var positional = new System.Collections.Generic.List<SExprBase>();
             var named = new System.Collections.Generic.List<(string, SExprBase)>();

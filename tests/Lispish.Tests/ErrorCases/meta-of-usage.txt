@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ meta-of-usage.lsp:1:1
+  │
+1 │ (meta-of x)
+  │ ^^^^^^^^^^^ meta-of needs a key too
+
+meta-of is written:
+
+    (meta-of name key)
+
+For example: (meta-of save since)

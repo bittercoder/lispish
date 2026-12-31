@@ -1,0 +1,7 @@
+error: Bad metadata key
+  ┌─ defmeta-unknown-option.lsp:1:19
+  │
+1 │ (defmeta route [] :for #{:function})
+  │                   ^^^^ this is not an option of defmeta
+
+After the parameters write :on with a set of targets, and :repeats true if it can be written twice.
