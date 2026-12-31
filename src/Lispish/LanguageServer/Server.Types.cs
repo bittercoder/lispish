@@ -162,13 +162,20 @@ internal sealed partial class Server
             return types;
         }
 
-        // What each name is bound to, for its type to be worked out from where it is asked.
-        foreach (var (written, headIsLocal, _, _) in resolver.Calls)
+        // The calls that are judged, with the list that each was read as.
+        var judged = new System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)>();
+        foreach (var (written, headIsLocal, isStep, _) in resolver.Calls)
         {
             if (!written.Position.IsKnown) continue;
             var start = index.Offset(written.Position);
             var span = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
-            if (opaque.Holds(span) || lists.At(start) is not { IsEmpty: false, First: Symbol head } form) continue;
+            if (!opaque.Holds(span) && lists.At(start) is { IsEmpty: false } read) judged.Add((read, headIsLocal, isStep, span));
+        }
+
+        // What each name is bound to, for its type to be worked out from where it is asked.
+        foreach (var (form, headIsLocal, _, _) in judged)
+        {
+            if (form.First is not Symbol head) continue;
             if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                 for (var i = 0; i + 1 < bindings.Count; i += 2)
                     BindValue(bindings[i], bindings[i + 1]);
@@ -252,13 +259,8 @@ internal sealed partial class Server
         }
 
         // What is wrong between the types that go through a call is found as its own type is worked out.
-        foreach (var (written, headIsLocal, isStep, _) in resolver.Calls)
-        {
-            if (headIsLocal || isStep || !written.Position.IsKnown) continue;
-            var start = index.Offset(written.Position);
-            var span = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
-            if (!opaque.Holds(span) && !skipped.Holds(span) && lists.At(start) is { } form) inference.TypeOf(form);
-        }
+        foreach (var (form, headIsLocal, isStep, span) in judged)
+            if (!headIsLocal && !isStep && !skipped.Holds(span)) inference.TypeOf(form);
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;
