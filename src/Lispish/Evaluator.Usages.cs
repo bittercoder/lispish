@@ -475,6 +475,7 @@ public sealed partial class Evaluator
             (defn add [a b] (+ a b))
             (defn greet "Says hello." [name] (str "hi " name))
             (defn total [& numbers] (reduce + numbers))
+            (defn shout [(s :type String) &optional (end "!")] :returns String (str s end))
             """,
         ["defn-async"] = """
             (defn-async wait [ms] (delay-async ms))

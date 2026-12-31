@@ -12,7 +12,9 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
         $"({Name} name [doc] [parameter...] [:returns type] body...)",
         isAsync
             ? "Defines a function that can await, and gives a task when called."
-            : "Defines a function. A string before the parameters, or before more body forms, is its doc.")
+            : "Defines a function. A string before the parameters, or before more body forms, is its doc. A parameter is a name, "
+                + "(name :type Type), or a pattern such as [x y]; &optional, &key and & start the ones that may be left out, "
+                + "are passed by name, or take the rest.")
     {
         CheckStatically = (context, form) => Make(Reach(context).Item1, form, context.WrittenIn, running: false),
         Example = isAsync ? "(defn-async wait [ms] (delay-async ms))" : "(defn add [a b] (+ a b))",
