@@ -49,7 +49,7 @@ public sealed partial class Completer
     // Within (declare-dotnet Type ...): the names of the type's members, and the effects.
     private Completions? InDotNetDeclaration(string text, int start, int cursor)
     {
-        var chain = CompletionScope.Around(Read(text), cursor);
+        var chain = CompletionScope.Around(Syntax.Of(text), cursor);
         var form = chain.FindLast(n => n.Head is { } head && text[head.Start..head.End] == "declare-dotnet");
         if (form is null || form.Children.Count < 2) return null;
         var typed = text[start..cursor];
