@@ -7,6 +7,7 @@ public class DeepValueCheckTests
     [InlineData("{:next (Chain A)}", "{:next c}")]
     [InlineData("(and {:next (Chain A)} {:n Integer})", "{:next c :n 1}")]
     [InlineData("(or {:next (Chain A)} {:other (Chain A)})", "{:next c}")]
+    [InlineData("(or {:next (Chain A) :extra Integer} {:next (Chain A)})", "{:next c}")]
     [InlineData("(or (List (Chain A)) (Vector (Chain A)))", "[c]")]
     public void AValueNestedThroughWhatHoldsItIsCheckedToTheBottom(string field, string holding)
     {

@@ -90,14 +90,22 @@ internal static partial class DotNet
         };
     }
 
-    // A .NET value is held to what .NET cannot say of it: its items, where it is a collection.
-    private static bool IsOfDeclared(SExprBase value, TypeExpr type) => (value, Mismatch.Held(type)) switch
+    // A value is held to what .NET cannot say of it: the items of a collection, whatever .NET has it as. What is only a
+    // sequence is not run to see what is in it.
+    private static bool IsOfDeclared(SExprBase value, TypeExpr type) => (value, type) switch
     {
+        (_, BoundedType bounded) => IsOfDeclared(value, bounded.Type) && TypeRules.AcceptsOwn(value, bounded, null),
+        (_, WhereType where) => IsOfDeclared(value, where.Type),
+        (NilValue, _) => TypeRules.Accepts(value, type),
+        (_, UnionType union) => union.Choices.Any(c => IsOfDeclared(value, c)),
         (DotNetObject { Value: IDictionary entries }, NamedType { Name: "Map", Arguments: [var key, var held] }) =>
             entries.Keys.Cast<object>().All(k => IsOfDeclared(ToLispish(k), key) && IsOfDeclared(ToLispish(entries[k]), held)),
         (DotNetObject { Value: IEnumerable items and not IDictionary },
                 NamedType { Name: "List" or "Vector" or "Set" or "Seq" or "Array", Arguments: [var item] }) =>
-            items.Cast<object?>().All(i => IsOfDeclared(ToLispish(i), item)),
+            !TypeRules.IsCollection(items) || items.Cast<object?>().All(i => IsOfDeclared(ToLispish(i), item)),
+        // .NET makes an array of any of these.
+        (List or VectorValue or SetValue, NamedType { Name: "Array", Arguments: [var item] }) =>
+            TypeRules.Items(value)!.All(i => IsOfDeclared(i, item)),
         // A .NET object that stands for a declared type is as much as .NET says.
         (DotNetObject, DeclaredType) => true,
         _ => TypeRules.Accepts(value, type)
@@ -113,32 +121,33 @@ internal static partial class DotNet
             ? type.GetConstructors()
             : [.. type.GetMethods(BindingFlags.Public | BindingFlags.FlattenHierarchy
                 | (instance ? BindingFlags.Instance : BindingFlags.Static)).Where(m => m.Name == member)];
-        var fitting = methods.Where(m => Takes(m.GetParameters(), count)).ToArray();
+        var fitting = methods
+            .Where(m => DotNetDeclarations.Takes([.. m.GetParameters().Where(p => !IsOutOnly(p))], count)).ToArray();
         var declared = fitting.Select(TypesDeclaredOn).ToArray();
-        if (declared.Length == 0 || declared.Any(d => d is null)) return null;
+        // An out parameter takes no argument, so which parameter an argument is for is not told by its place.
+        if (declared.Length == 0 || declared.Any(d => d is null) || fitting.Any(m => m.GetParameters().Any(IsOutOnly)))
+            return null;
 
         static TypeExpr? Agreed(IEnumerable<TypeExpr?> types) =>
             types.Distinct().ToArray() is [var one] ? one : null;
 
-        var parameters = Enumerable.Range(0, count).Select(i => (Parameter)$"arg{i}" with
-        {
-            Type = Agreed(fitting.Select((m, at) => i < m.GetParameters().Length && !IsGathering(m.GetParameters()[i])
-                ? declared[at]!.Parameters[i]
-                : null))
-        }).ToArray();
+        // A list or vector can be given where an array is declared, which only the call itself allows for.
+        static TypeExpr? Judged(TypeExpr? type) => type is NamedType { Name: "Array" } ? null : type;
+
         // The names are those of the first, which errors show.
         var names = fitting[0].GetParameters();
-        return new CallSignature(name, parameters.Select((p, i) =>
-            i < names.Length ? (Parameter)names[i].Name! with { Type = p.Type } : p))
+        var parameters = Enumerable.Range(0, count).Select(i =>
+            (Parameter)(i < names.Length ? names[i].Name! : $"arg{i}") with
+            {
+                Type = Judged(Agreed(fitting.Select((m, at) => i < m.GetParameters().Length && !IsGathering(m.GetParameters()[i])
+                    ? declared[at]!.Parameters[i]
+                    : null)))
+            });
+        return new CallSignature(name, parameters)
         {
             Result = Agreed(declared.Select(d => d!.Result))
         };
 
         static bool IsGathering(ParameterInfo parameter) => parameter.IsDefined(typeof(ParamArrayAttribute));
-
-        static bool Takes(ParameterInfo[] parameters, int count) =>
-            !parameters.Any(IsOutOnly)
-            && count >= parameters.Count(p => !p.IsOptional && !IsGathering(p))
-            && (count <= parameters.Length || parameters is [.., var last] && IsGathering(last));
     }
 }

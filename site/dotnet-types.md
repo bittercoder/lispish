@@ -156,7 +156,8 @@ public static long NextId() => 1;
 (Shop.Numbers:Twice 0)   ; error: n must be (Integer :min 1)
 ```
 
-The result of a method that returns a task isn't checked.
+The result of a method that returns a task isn't checked, nor are the values left in `out` and `ref` parameters. A
+sequence that isn't a collection isn't run to check its items.
 
 Lispish reads the attribute and never runs it. A test written with `where` isn't run for a type read this way. If the
 version is one that Lispish doesn't know, or the data is broken, Lispish warns once and uses the .NET type.

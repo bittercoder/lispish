@@ -118,7 +118,7 @@ internal sealed class DotNetDeclarations(
         return found;
     }
 
-    private static bool Takes(ParameterInfo[] parameters, int count)
+    internal static bool Takes(ParameterInfo[] parameters, int count)
     {
         var required = parameters.Count(p => !p.IsOptional && !p.IsDefined(typeof(ParamArrayAttribute)));
         return count >= required

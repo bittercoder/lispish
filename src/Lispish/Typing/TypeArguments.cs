@@ -63,14 +63,16 @@ internal static class TypeArguments
         SExprBase Value, TypeExpr? Type, IReadOnlyList<TypeExpr> Arguments, Trail? Trail, bool Own = false);
 
     // Goals of which all must hold, or, for a choice, any one.
-    private sealed class Frame(Goal of, System.Collections.Generic.List<Goal> goals, bool any = false)
+    private sealed class Frame(Goal of, System.Collections.Generic.List<Goal> goals, bool any = false, bool ordered = false)
     {
+        // Whether a goal is only for a value that has met those before it, as a test is.
+        public bool Ordered => ordered;
         public Goal Of => of;
         public System.Collections.Generic.List<Goal> Goals => goals;
         public bool Any => any;
         public int Next { get; set; }
-        public bool Failed { get; set; }
-        public bool Passed { get; set; }
+        // Set once a goal gives the answer that one is enough for: that it holds, for a choice, and else that it does not.
+        public bool Decided { get; set; }
     }
 
     // Whether all that the value holds fits. Without somewhere to put what does not, it stops at the first.
@@ -90,12 +92,11 @@ internal static class TypeArguments
         {
             if (result is { } last)
             {
-                if (!last) frame.Failed = true;
-                else frame.Passed = true;
+                if (last == frame.Any) frame.Decided = true;
                 result = null;
             }
 
-            var settled = frame.Any ? frame.Passed : frame.Failed && (found is null || trying > 0);
+            var settled = frame.Decided && (frame.Any || frame.Ordered || found is null || trying > 0);
             if (!settled && frame.Next < frame.Goals.Count)
             {
                 result = Start(frame.Goals[frame.Next++]);
@@ -103,7 +104,7 @@ internal static class TypeArguments
             }
 
             frames.Pop();
-            var fits = frame.Any ? frame.Passed : !frame.Failed;
+            var fits = frame.Any == frame.Decided;
             if (frame.Any)
             {
                 trying--;
@@ -151,11 +152,13 @@ internal static class TypeArguments
                     case (_, IntersectionType all):
                         return Push(new(goal, [.. all.All.Select(t => goal with { Type = t })]));
                     case (_, BoundedType bounded):
-                        return Push(new(goal, [goal with { Type = bounded.Type }, goal with { Own = true }]));
+                        return Push(new(goal, [goal with { Type = bounded.Type }, goal with { Own = true }], ordered: true));
                     case (_, WhereType where):
-                        return Push(new(goal, [goal with { Type = where.Type }, goal with { Own = true }]));
-                    case (MapValue map, ShapeType shape)
-                        when shape.Entries.All(e => e.Optional || map.Items.ContainsKey(new KeywordValue(e.Key))):
+                        return Push(new(goal, [goal with { Type = where.Type }, goal with { Own = true }], ordered: true));
+                    case (MapValue map, ShapeType shape):
+                        // Accepts would look into the entries before the missing one, a frame for each level.
+                        if (shape.Entries.Any(e => !e.Optional && !map.Items.ContainsKey(new KeywordValue(e.Key))))
+                            return Report(goal);
                         var entries = new System.Collections.Generic.List<Goal>();
                         foreach (var entry in shape.Entries)
                         {
@@ -221,7 +224,8 @@ internal static class TypeArguments
             switch (value, type)
             {
                 case (List list, NamedType { Name: "List" or "Seq", Arguments: [var of] }):
-                    foreach (var (each, i) in list.Select((each, i) => (each, i))) Add(each, of, new(i));
+                    var at = 0;
+                    foreach (var each in list) Add(each, of, new(at++));
                     break;
                 case (VectorValue vector, NamedType { Name: "Vector" or "Seq", Arguments: [var of] }):
                     for (var i = 0; i < vector.Items.Length; i++) Add(vector.Items[i], of, new(i));
