@@ -34,6 +34,8 @@ public sealed partial class Completer
     {
         if (list is not { Head: { } head, Parent: { } clause } || !IsMemberClause(text, clause)) return null;
         var word = head.TextIn(text);
+        // The type of the clause, as (Box Integer) is written, and the members that are no method.
+        if (word is "property" or "event" || clause.Children.IndexOf(list) < 2) return null;
         var named = word == "method" ? list.Children.ElementAtOrDefault(1) : head;
         if (named is not { Kind: NodeKind.Atom }) return null;
         var name = named.TextIn(text);

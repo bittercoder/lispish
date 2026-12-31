@@ -15,18 +15,18 @@ internal static class ProtocolText
             foreach (var written in form.Children.Skip(2))
                 if (written is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } named, { IsSequence: true } parameters, ..] }
                     && named.TextIn(text) == name)
-                    return new(protocol.TextIn(text), Read(text, name, form, written, parameters));
+                    return new(protocol.TextIn(text), Read(text, name, written, parameters));
         }
 
         return null;
     }
 
-    private static CallSignature Read(string text, string name, Node form, Node written, Node parameters)
+    private static CallSignature Read(string text, string name, Node written, Node parameters)
     {
         var signature = CallSignature.Of(name, parameters.Children.Select(p => p.TextIn(text))) with
         {
             IsFunction = true,
-            Doc = Said(text, written.Children.ElementAtOrDefault(2)) ?? Said(text, form.Children.ElementAtOrDefault(2))
+            Doc = Said(text, written.Children.ElementAtOrDefault(2))
         };
         var marker = written.Children.FindIndex(c => c.TextIn(text) == ":returns");
         if (marker > 0 && written.Children.ElementAtOrDefault(marker + 1) is { } returns)

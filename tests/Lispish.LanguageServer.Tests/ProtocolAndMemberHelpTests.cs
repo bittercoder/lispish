@@ -74,4 +74,19 @@ public class ProtocolAndMemberHelpTests
     [InlineData("(defclass C (:implements Missing (go |", "(go [this parameter...] body...)")]
     [InlineData("(defclass C (:extends Missing (method go [this] |", "(method go [this parameter...] body...)")]
     public void AMemberInAClauseHasHelp(string source, string label) => Assert.Equal(label, Label(source));
+
+    [Theory]
+    [InlineData("(defclass C (:implements Missing (property Count |")]
+    [InlineData("(defclass C (:implements Missing (event Changed |")]
+    [InlineData("(definterface (Box T) (Get [this x] T))\n(defclass C (:implements (Box |")]
+    public void WhatIsNoMethodIsNotShownAsOne(string source) =>
+        Assert.DoesNotContain("this parameter...", Label(source) ?? "");
+
+    [Fact]
+    public void ALocalNamedAsAProtocolFunctionIsNotOne() =>
+        Assert.DoesNotContain("protocol", Hover(Shape + "(defn f [area] (+ ar|ea 1))") ?? "");
+
+    [Fact]
+    public void AFunctionWithNoDescriptionIsNotGivenTheProtocols() =>
+        Assert.DoesNotContain("Shapes.", Hover("(defprotocol shape \"Shapes.\" (area [s]))\n(ar|ea 1)"));
 }
