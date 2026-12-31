@@ -62,6 +62,8 @@ internal sealed partial class Server
 
         // Judged once every name is bound.
         var writtenResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)>();
+        // Those that give a type variable, of which a case of a match may say what it is.
+        var variableResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)>();
 
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
@@ -130,6 +132,8 @@ internal sealed partial class Server
                 && body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last
                 && !(body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
                 writtenResults.Add((closure, body, last));
+            if (closure is { Returns.Type: TypeVariable } && body.Last() is List branching)
+                variableResults.Add((closure, body, branching));
             if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
@@ -563,6 +567,34 @@ internal sealed partial class Server
             if (last.Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position)))
                 && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
+
+        // In a match on a declared (Expr T), each case that says what it makes says what T is in its branch.
+        if (strict)
+            foreach (var (closure, form, last) in variableResults)
+                if (BranchResults(closure, last) is var branches)
+                    foreach (var (code, said) in branches)
+                        if (Evaluator.Unfit(closure.Name ?? "the function",
+                                new DeclaredParameter("the result", said, Unify.Show(said), closure.Returns!.At), code, form,
+                                KnownAs, typeSource.IsLanguage) is { } wrong)
+                            Report(wrong);
+
+        IEnumerable<(SExprBase Result, TypeExpr Said)> BranchResults(ClosureValue closure, List written)
+        {
+            if (closure.Returns?.Type is not TypeVariable returned
+                || written is not { Count: > 3, First: Symbol { Name: "match" }, Rest.First: Symbol matched })
+                yield break;
+            var at = closure.Parameters.IndexOf(matched.Name);
+            if (at < 0 || closure.Types?.Each[at]?.Type.Declared is not { Definition: var sum } use || !SumTypes.IsIndexed(sum))
+                yield break;
+            var place = use.Arguments.ToList().FindIndex(a => a is TypeVariable v && v.Name == returned.Name);
+            if (place < 0) yield break;
+
+            foreach (var clause in Inference.MatchClauses(written))
+                if (clause.Pattern is List { IsEmpty: false, First: Symbol head }
+                    && sum.Case(head.Name[(head.Name.LastIndexOf('/') + 1)..])?.As?.Declared is { } instance
+                    && place < instance.Arguments.Count && !Unify.HasVariables(instance.Arguments[place]))
+                    yield return (clause.Result, instance.Arguments[place]);
+        }
 
         foreach (var member in bodies)
         {

@@ -283,7 +283,7 @@ public sealed partial class Completer(Evaluator evaluator)
 
             if (word.Head == "defunion")
                 foreach (var each in parts.Skip(2).Where(p => p.IsContainer && p.Children.Count > 0))
-                    foreach (var field in each.Children.Skip(1))
+                    foreach (var field in each.Children.Skip(1).TakeWhile(f => text[f.Start..f.End] != ":as"))
                         if (field.Children is not [var said, ..] || text[said.Start..said.End] != ":meta")
                         if (NameOfField(field) is { } name) yield return (text[each.Children[0].Start..each.Children[0].End], name);
 

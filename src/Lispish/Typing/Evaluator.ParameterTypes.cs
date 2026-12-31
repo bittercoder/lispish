@@ -53,6 +53,7 @@ public sealed partial class Evaluator
         foreach (var record in records) record.Sum = sum;
         _sums[(sum.Module, name)] = sum;
         env.DefineDeclaration(name, sum);
+        CheckInstances(cases, parameters, env);
     }
 
     // A field may name a union that the file declares further down, so their names are noted before any of it runs.
@@ -209,6 +210,8 @@ public sealed partial class Evaluator
     {
         if (written is not Symbol symbol) return Pair(written, cases);
         var (name, variables) = GenericName.Split(symbol.Name);
+        // What a case says it makes is checked here and kept by %union-def; the case's record takes its fields alone.
+        if (cases is List written0) cases = WithoutInstances(written0, name, variables);
         if (variables.Count == 0)
         {
             _genericUnions.TryRemove((module, name), out _);
@@ -234,6 +237,52 @@ public sealed partial class Evaluator
         return Pair(GenericName.Bare(symbol), cases is List all ? BindingList.Build([.. all.Select(Case)], all.Position) : cases);
 
         static List Pair(SExprBase name, SExprBase cases) => new([name, cases]);
+    }
+
+    private static List WithoutInstances(List cases, string union, IReadOnlyList<string> variables)
+    {
+        var found = false;
+        var left = cases.Select(each =>
+        {
+            if (each is not List { IsEmpty: false, First: Symbol caseName } list) return each;
+            var parts = list.ToArray();
+            var at = Array.FindIndex(parts, p => p is KeywordValue { Name: "as" });
+            if (at < 0) return each;
+            var usage = variables.Count == 0
+                ? $"(defunion {union}<A> ({caseName.Name} ... :as ({union} Integer)) ...)"
+                : $"({caseName.Name} ... :as ({union} {string.Join(' ', variables.Select(_ => "Integer"))}))";
+            if (variables.Count == 0)
+                throw BadInstance($"defunion: only a union with type parameters has cases that say what they make, and {union} has none",
+                    parts[at], list, "this union has no type parameters", $"Name the parameters, as in {usage}, or remove the :as.");
+            if (at != parts.Length - 2)
+                throw BadInstance("defunion: :as and one type are written last in a case", parts[at], list,
+                    "this is not at the end of the case", $"Write the case as {usage}.");
+            if (parts[^1] is not List { First: Symbol head } instance || head.Name != union
+                || instance.Count != variables.Count + 1)
+                throw BadInstance(
+                    $"defunion: what the case {caseName.Name} makes is written ({union} {string.Join(' ', variables)}) with a type for each, not {parts[^1].ToSyntax()}",
+                    parts[^1], list, "this is not an instance of the union", $"Write the case as {usage}.");
+            found = true;
+            return BindingList.Build([.. parts[..^2]], list.Position);
+        }).ToArray();
+        return found ? (List)BindingList.Build(left, cases.Position) : cases;
+    }
+
+    private static EvalException BadInstance(string message, SExprBase at, List form, string label, string hint) =>
+        new(message, at.Position.IsKnown ? at.Position : form.Position)
+        {
+            Explain = _ => new Diagnostic("Bad case type") { Primary = new Label(default, label), Hint = hint }
+        };
+
+    // The types that the cases' :as give the union, which have to be known where it is declared.
+    private void CheckInstances(List cases, IReadOnlyList<string> parameters, Environment env)
+    {
+        foreach (var each in cases)
+            if (each is List { IsEmpty: false, First: Symbol } list && TypeDefs.SplitCase(list).As is List instance)
+                foreach (var argument in instance.Rest)
+                    TypeSyntax.Read(argument, symbol => parameters.Contains(symbol.Name)
+                        ? new TypeVariable(symbol.Name)
+                        : TypeNamedBy(symbol, env), name => ConstraintNamedBy(name, env));
     }
 
     private static SExprBase TypeOf(SExprBase value) => value switch

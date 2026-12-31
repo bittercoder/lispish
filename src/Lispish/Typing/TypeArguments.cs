@@ -23,14 +23,19 @@ internal static class TypeArguments
     public static bool Accepts(RecordValue value, IReadOnlyList<TypeExpr> arguments, Func<SExprBase, SExprBase, bool>? passes) =>
         AllowAnything(arguments)
         || value.CheckedFor is { } marked && Covers(marked, arguments)
-        || Walk(value, arguments, passes, found: null);
+        || CaseFits(value, arguments) && Walk(value, arguments, passes, found: null);
+
+    // Whether the value's case can be of the instance, where it says which it makes.
+    private static bool CaseFits(RecordValue value, IReadOnlyList<TypeExpr> arguments) =>
+        value.Type.Sum is not { } sum || sum.Case(value.Type.Name) is not { } made || SumTypes.CanBe(sum, made, arguments);
 
     // Each thing held that does not fit, and the way to it.
     public static IReadOnlyList<Mismatch> Find(RecordValue value, IReadOnlyList<TypeExpr> arguments,
         Func<SExprBase, SExprBase, bool>? passes)
     {
         var found = new System.Collections.Generic.List<Mismatch>();
-        Walk(value, arguments, passes, found);
+        // A case that is of another instance is wrong as it stands, not for what it holds.
+        if (CaseFits(value, arguments)) Walk(value, arguments, passes, found);
         return found;
     }
 
@@ -46,7 +51,8 @@ internal static class TypeArguments
 
     public static bool IsOf(SExprBase value, TypeDefUse use) =>
         value is RecordValue { Type.Sum: { } sum } record && sum.Equals(use.Definition)
-        && (use.CaseName is null || record.Type.Name == use.CaseName);
+        && (use.CaseName is null || record.Type.Name == use.CaseName)
+        && (use.Arguments.Count == 0 || CaseFits(record, use.Arguments));
 
     // As the fields of a generic union are when a value of it is made, which leaves nothing to walk down for.
     private static bool AllowAnything(IReadOnlyList<TypeExpr> arguments) => arguments.All(a => a.Equals(TypeExpr.Any));
@@ -200,8 +206,9 @@ internal static class TypeArguments
         Plans.GetOrCreateValue(arguments).GetOrAdd(record, static (record, arguments) =>
         {
             var sum = record.Sum!;
-            var fields = sum.Case(record.Name)!.Fields;
-            var bound = sum.Parameters.Zip(arguments).ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
+            var made = sum.Case(record.Name)!;
+            var fields = made.Fields;
+            var bound = SumTypes.Solve(sum, made, arguments) ?? [];
             return
             [
                 .. fields.Select((f, i) => (Index: i, f.Type))

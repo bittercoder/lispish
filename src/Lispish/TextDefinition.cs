@@ -79,7 +79,7 @@ internal static class TextDefinition
         var macro = head == "defmacro";
         if (head == "defunion"
             && form.Rest.OfType<List>().FirstOrDefault(c => c is { IsEmpty: false, First: Symbol first } && first.Name == name[(name.LastIndexOf('/') + 1)..]) is { } made)
-            return $"({string.Join(' ', made.Rest.Where(f => !MetaClause.IsClause(f)).Select(f => f.ToSyntax()).Prepend(name))})";
+            return $"({string.Join(' ', TypeDefs.SplitCase(made).Fields.Where(f => !MetaClause.IsClause(f)).Select(f => f.ToSyntax()).Prepend(name))})";
         var (parameters, types) = Split(Parameters(form, head));
         // A list among a macro's parameters takes an argument apart, and among a function's is a name with its default.
         var written = (macro ? parameters : OptionNotes.Without(parameters))

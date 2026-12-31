@@ -126,9 +126,20 @@ internal static class TypeDefs
     [
         .. written.OfType<List>()
             .Where(c => c is { IsEmpty: false, First: Symbol })
-            .Select(c => new TypeCase(((Symbol)c.First).Name, Fields(
-                c.Rest.Where(f => !MetaClause.Is(f)), parameters, named, constraints)))
+            .Select(c =>
+            {
+                var (fields, instance) = SplitCase(c);
+                return new TypeCase(((Symbol)c.First).Name, Fields(fields, parameters, named, constraints),
+                    instance is null ? null : Read(instance, parameters, named, constraints));
+            })
     ];
+
+    /// <summary>The fields of a case as written, and what follows its <c>:as</c>, or null where it has none.</summary>
+    public static (IReadOnlyList<SExprBase> Fields, SExprBase? As) SplitCase(List written)
+    {
+        var parts = written.Rest.Where(f => !MetaClause.Is(f)).ToArray();
+        return parts is [.., KeywordValue { Name: "as" }, var instance] ? (parts[..^2], instance) : (parts, null);
+    }
 
     /// <summary>The fields of a case or a record as written, each a name or <c>(name :type T)</c>.</summary>
     public static IReadOnlyList<TypeField> Fields(IEnumerable<SExprBase> written, IReadOnlyList<string> parameters,
