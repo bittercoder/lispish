@@ -33,6 +33,8 @@ public sealed partial class Completer
         if (at < 1 || chain.Count <= at + 1) return null;
         var (definition, rule) = (chain[at - 1], chain[at + 1]);
         if (rule.Kind != NodeKind.List) return null;
+        // A macro declares its shape, and no rules.
+        if (definition.Head is { } head && text[head.Start..head.End] == "defmacro") return null;
         var typed = text[start..cursor];
         var before = rule.Children.Where(c => c.Start < start && c.End <= start).Select(c => text[c.Start..c.End]).ToList();
         if (before.Count == 0)
@@ -54,6 +56,12 @@ public sealed partial class Completer
                 ? ValueCompletions(start, typed, values)
                 : null;
         }
+
+        if (before is ["limit", var limited, ..] && chain.Count > at + 2)
+            return parameters.Parameters.FirstOrDefault(p => p.Name == limited)?.Type is { } of
+                && ValueHelp.ValuesWritten(evaluator, text, of.ToString()) is { } choices
+                    ? ValueCompletions(start, typed, choices)
+                    : null;
 
         if (typed.StartsWith(':'))
             return Matching(start, typed, [":when"], _ => null, _ => "keyword") with { Exclusive = true };

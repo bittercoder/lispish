@@ -16,12 +16,12 @@ internal sealed class DeclareForm() : KernelForm("declare")
     };
 
     public override Step Evaluate(EvalContext context, List form) =>
-        throw new EvalException("declare: it goes first in the body of a function", form.Position)
+        throw new EvalException("declare: it goes first in the body of a defn or fn", form.Position)
         {
             Explain = _ => new Diagnostic("Declaration out of place")
             {
-                Primary = new Label(default, "this is not the start of a function's body"),
-                Hint = "Write declare after the parameters and doc string of a defn or fn."
+                Primary = new Label(default, "rules cannot be declared here"),
+                Hint = "Write it after the parameters and doc string of a defn or fn. A method body takes none."
             }
         };
 }

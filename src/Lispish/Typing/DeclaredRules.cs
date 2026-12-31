@@ -33,7 +33,7 @@ internal static class DeclaredRules
     /// <summary>
     /// The rules of a declaration. The parameters are those of the function, each with whether it may be left out.
     /// </summary>
-    public static IReadOnlyList<ArgumentRule> Read(List declaration, IReadOnlyList<(string Name, bool MayBeLeftOut)> parameters)
+    public static IReadOnlyList<ArgumentRule> Read(List declaration, IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters)
     {
         if (declaration.Count < 2)
             throw Wrong(declaration, "Missing part", "declare needs a rule", "nothing is declared",
@@ -42,7 +42,7 @@ internal static class DeclaredRules
     }
 
     private static ArgumentRule ReadRule(SExprBase written, List declaration,
-        IReadOnlyList<(string Name, bool MayBeLeftOut)> parameters)
+        IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters)
     {
         var at = written.Position.IsKnown ? written.Position : declaration.Position;
         if (written is not List { IsEmpty: false, First: Symbol word } list || !Words.TryGetValue(word.Name, out var rule))
@@ -75,7 +75,7 @@ internal static class DeclaredRules
         var least = conditional ? 1 : 2;
         if (named.Count < least) throw Shape();
 
-        string Name(SExprBase item, bool mayBeRequired)
+        string Name(SExprBase item, bool mayBeRequired, bool oneValue)
         {
             if (item is not Symbol symbol) throw Shape(item);
             var found = parameters.FirstOrDefault(p => p.Name == symbol.Name);
@@ -92,14 +92,21 @@ internal static class DeclaredRules
                 throw Wrong(symbol, "Parameter always given",
                     $"{symbol.Name} is always given, so {word.Name} says nothing of it", "this cannot be left out",
                     $"Declare {symbol.Name} after &optional or &key, or take it out of the rule.", fallback: at);
+            if (oneValue && found.IsRest)
+                throw Wrong(symbol, "Many arguments",
+                    $"{symbol.Name} takes several arguments, so it has no one value", "this is the rest parameter",
+                    "Check the values of a rest parameter with a type on it.", fallback: at);
             return symbol.Name;
         }
 
-        var names = named.Select(n => Name(n, rule.Kind == RuleKind.Limit)).ToList();
+        var names = named.Select(n => Name(n, rule.Kind == RuleKind.Limit, oneValue: rule.Kind == RuleKind.Limit)).ToList();
         if (!conditional) return new ArgumentRule(rule.Kind, names) { At = at };
 
-        var deciding = Name(items[when + 1], mayBeRequired: true);
+        var deciding = Name(items[when + 1], mayBeRequired: true, oneValue: true);
         if (Values(items[when + 2]) is not { Count: > 0 } matches) matches = [items[when + 2]];
+        if (allowed.Concat(matches).FirstOrDefault(v => !TypeSyntax.IsLiteral(v)) is { } unwritten)
+            throw Wrong(unwritten, "Not a value", $"{unwritten.ToSyntax()} is not a value written out",
+                "a rule cannot compare with this", "Write a value such as :file, \"file\", 1 or true.", fallback: at);
         return new ArgumentRule(rule.Kind, names) { Allowed = allowed, When = deciding, Matches = matches, At = at };
 
         static IReadOnlyList<SExprBase>? Values(SExprBase written) => written is VectorValue ? [.. BindingList.Items(written)!] : null;

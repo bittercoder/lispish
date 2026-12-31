@@ -51,13 +51,14 @@ internal static class RuleCheck
         for (var i = 0; i < items.Count; i++)
         {
             if (i < placed.Count) written[placed[i].Name.TrimEnd()] = (null, items[i]);
-            else if (rest is not null) written.TryAdd(rest.Name.TrimEnd(), (null, items[i]));
             else if (keywordName(items[i]) is { } name && signature.Parameters.Any(p => p.Kind == ParameterKind.Key && p.Name == name))
             {
                 var value = i + 1 < items.Count ? items[i + 1] : null;
                 fits &= written.TryAdd(name, (items[i], value)) && value is not null;
+                if (rest is not null) written.TryAdd(rest.Name.TrimEnd(), (null, items[i]));
                 i++;
             }
+            else if (rest is not null) written.TryAdd(rest.Name.TrimEnd(), (null, items[i]));
             else fits = false;
         }
 
@@ -137,7 +138,7 @@ internal static class RuleCheck
                 $"{Shown(name)} cannot be this {condition}",
                 $"Give {Shown(name)} as {Values(rule.Allowed)}."),
             RuleKind.ExactlyOne when present.Count == 0 => (
-                $"give exactly one of {All(rule.Names)}, but neither was given",
+                $"give exactly one of {All(rule.Names)}, but {(rule.Names.Count == 2 ? "neither" : "none")} was given",
                 $"{All(rule.Names)} are missing",
                 $"Add {Suggest.Join(rule.Names.Select(Shown).ToList(), "or")}."),
             RuleKind.ExactlyOne or RuleKind.AtMostOne => (

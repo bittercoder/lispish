@@ -95,7 +95,7 @@ public sealed partial class Evaluator
 
         var required = names.Count - optional - keys - (rest ? 1 : 0);
         var rules = declaration is null ? null : DeclaredRules.Read(declaration,
-            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required))]);
+            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: rest && i == required + optional))]);
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {

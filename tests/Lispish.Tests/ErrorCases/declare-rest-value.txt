@@ -1,0 +1,7 @@
+error: Many arguments
+  ┌─ declare-rest-value.lsp:2:19
+  │
+2 │   (declare (limit xs [:a] :when mode :strict))
+  │                   ^^ this is the rest parameter
+
+Check the values of a rest parameter with a type on it.

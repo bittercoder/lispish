@@ -56,6 +56,7 @@ internal sealed partial class Server
 
             if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
             foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong);
+            if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
                 var bare = TypeSyntax.Split(parameter).Parameter;

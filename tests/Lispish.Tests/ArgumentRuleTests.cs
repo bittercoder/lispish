@@ -81,6 +81,16 @@ public sealed class ArgumentRuleTests
     }
 
     [Theory]
+    [InlineData("(defn f [& xs &key path url] (declare (exactly-one path url)) 1)\n(f :path 1)")]
+    [InlineData("(defn f [&key (kind :type) path] (declare (only path :when kind :type)) 1)\n(f :path 1)")]
+    public void A_call_that_runs_is_not_reported(string source)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(source);
+        Assert.Empty(Found(source));
+    }
+
+    [Theory]
     [InlineData("(defn f [a] (declare (onyl a :when a 1)) a)")]
     [InlineData("(defn f [&key path] (declare (at-most-one path ulr)) 1)")]
     [InlineData("(defn f [a &key b] (declare (at-most-one a b)) 1)")]
@@ -89,6 +99,8 @@ public sealed class ArgumentRuleTests
     [InlineData("(defn f [&key a b] (declare (limit a :x :when b 1)) 1)")]
     [InlineData("(defn f [&key a] 1 (declare (exactly-one a)))")]
     [InlineData("(defn f [&key a] (declare (exactly-one a)))")]
+    [InlineData("(defn f [&key path source] (declare (require path :when source file)) 1)")]
+    [InlineData("(defn f [a & xs] (declare (limit xs [:a] :when a 1)) 1)")]
     public void A_wrong_rule_is_reported_where_the_function_is_defined(string source)
     {
         using var evaluator = new Evaluator();
@@ -147,6 +159,7 @@ public sealed class ArgumentRuleTests
     [InlineData("(defn f [&key path url] (declare (only |)) 1)", "url")]
     [InlineData("(defn f [&key path (url :a :type (one-of :a :b))] (declare (only path :when |", "url")]
     [InlineData("(defn f [&key path (url :a :type (one-of :a :b))] (declare (only path :when url |", ":b")]
+    [InlineData("(defn f [&key path (url :a :type (one-of :a :b))] (declare (limit url [|", ":b")]
     public void A_declaration_is_completed(string source, string offered)
     {
         using var evaluator = new Evaluator();

@@ -160,6 +160,18 @@
               "default": "warning",
               "description": "A keyword that the function does not take, or the same one twice."
             },
+            "argument-rule": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "A call that breaks a rule that a function declares between its arguments."
+            },
             "wrong-type": {
               "type": "string",
               "enum": [

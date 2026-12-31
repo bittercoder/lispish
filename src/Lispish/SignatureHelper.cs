@@ -407,7 +407,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             || !DeclaredRules.IsDeclaration(declaration))
             return signature;
 
-        var names = signature.Parameters.Select(p => (p.Name, p.Kind != ParameterKind.Positional)).ToList();
+        var names = signature.Parameters.Select(p => (p.Name, p.Kind != ParameterKind.Positional, p.Kind == ParameterKind.Rest)).ToList();
         var rules = new List<ArgumentRule>();
         foreach (var rule in declaration.Rest)
         {
