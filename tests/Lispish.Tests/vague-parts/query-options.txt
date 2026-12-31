@@ -1,0 +1,14 @@
+f/agg & names-and-summaries
+f/columns & names-and-values
+f/distinct & names
+f/drop & names
+f/drop-missing & names
+f/fill-missing & names-and-values
+f/rename & names
+f/select & names
+f/with & names-and-expressions
+names [:kind...]
+names [option...]
+namespaces [option...]
+reflect [option...]
+types [option...]

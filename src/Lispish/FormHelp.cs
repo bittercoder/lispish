@@ -88,8 +88,8 @@ internal static class FormHelp
         var inner = written[1..^1];
         for (var i = 0; i <= inner.Length; i++)
         {
-            if (i < inner.Length && inner[i] is '(' or '[') depth++;
-            else if (i < inner.Length && inner[i] is ')' or ']') depth--;
+            if (i < inner.Length && inner[i] is '(' or '[' or '{') depth++;
+            else if (i < inner.Length && inner[i] is ')' or ']' or '}') depth--;
             if ((i == inner.Length || inner[i] == ' ' && depth == 0) && i > from) words.Add(inner[from..i]);
             if (i < inner.Length && inner[i] == ' ' && depth == 0) from = i + 1;
         }
