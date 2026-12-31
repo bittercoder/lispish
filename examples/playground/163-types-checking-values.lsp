@@ -1,6 +1,6 @@
 ;; title: Checking values
 ;; description: Check data that arrives, and see what doesn't fit.
-;; topic: The language
+;; topic: Types
 ;; icon: types.svg
 
 (def prices (list {:total 1M} {:total "12.50"}))

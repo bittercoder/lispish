@@ -24,6 +24,24 @@ public sealed partial class Completer
             [.. entries.Select(_ => "keyword")], Exclusive: true);
     }
 
+    // The values that may be written for a key of a shape.
+    private Completions? ShapeValues(string text, int start, int cursor)
+    {
+        var typed = text[start..cursor];
+        if (typed.Length > 0 && typed[0] != ':') return null;
+        var map = Syntax.Of(text).Around(cursor);
+        if (map is { Kind: NodeKind.Atom }) map = map.Parent;
+        if (map is not { Kind: NodeKind.Braces }) return null;
+        var before = map.Children.Where(c => c.Start < start && c.End <= start).ToList();
+        if (before.Count % 2 != 1 || Expanded(text, ExpectedType(text, map, 0)) is not ShapeType shape) return null;
+
+        var key = text[before[^1].Start..before[^1].End];
+        return shape.Entries.FirstOrDefault(e => ":" + e.Key == key)?.Type is { } type
+               && ValueHelp.ValuesWritten(evaluator, text, type.ToString()) is { } values
+            ? ValueCompletions(start, typed, values)
+            : null;
+    }
+
     // What is expected where a map or vector is written: as an argument, as a def's value, or within another of them.
     private TypeExpr? ExpectedType(string text, Node node, int depth)
     {

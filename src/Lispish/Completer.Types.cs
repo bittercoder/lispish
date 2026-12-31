@@ -36,6 +36,7 @@ public sealed partial class Completer
         if (InDeclaration(text, start, cursor) is { } rule) return rule;
         if (InDotNetDeclaration(text, start, cursor) is { } member) return member;
         if (ShapeKeys(text, start, cursor) is { } keys) return keys;
+        if (ShapeValues(text, start, cursor) is { } held) return held;
         if (TypePlace.At(text, Syntax.Of(text), start, cursor) is { } place) return InType(text, start, cursor, place);
         if (typed.Length > 0 && typed[0] != ':') return null;
 

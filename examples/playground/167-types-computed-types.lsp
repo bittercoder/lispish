@@ -1,6 +1,6 @@
 ;; title: Computed types
 ;; description: Work out a type from another, or a result from an argument.
-;; topic: The language
+;; topic: Types
 ;; icon: types.svg
 
 (deftype Order {:id Int32 :total Decimal})

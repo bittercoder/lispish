@@ -29,7 +29,9 @@ destructuring.md
 quoting.md
 [Types]
 types.md
+types-tutorial.md
 typed-parameters.md
+type-names.md
 value-sets.md
 shapes.md
 checking-values.md

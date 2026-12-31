@@ -1,6 +1,6 @@
 ;; title: Type variables
 ;; description: Say how the types of a function relate, and match an Option or Result.
-;; topic: The language
+;; topic: Types
 ;; icon: types.svg
 
 (require lispish.results :as results)

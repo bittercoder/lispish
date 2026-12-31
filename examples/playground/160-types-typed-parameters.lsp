@@ -1,6 +1,6 @@
 ;; title: Typed parameters
 ;; description: Say what a function takes, and see the mistake where it is made.
-;; topic: The language
+;; topic: Types
 ;; icon: types.svg
 
 (defn order [(item :type String)
