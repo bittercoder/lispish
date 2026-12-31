@@ -116,4 +116,49 @@ public class BuiltInModuleTests
         Assert.Empty(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
             .Select(d => (string)d!["message"]!));
     }
+
+    private static IEnumerable<string> Messages(TestClient client) =>
+        client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+            .Select(d => (string)d!["message"]!);
+
+    [Theory]
+    [InlineData("(f/column 5 :a)", "this is an Integer\nGive frame a value")]
+    [InlineData("(f/column df 5)", "this is an Integer\nGive name a value")]
+    [InlineData("(inc (f/column df :a))", "this is a vector\nGive x a value")]
+    public void AnArgumentThatDoesNotFitTheTypeIsReported(string source, string message)
+    {
+        using var client = Open(Require + source);
+
+        Assert.StartsWith(message, Assert.Single(Messages(client)));
+    }
+
+    [Fact]
+    public void AReferredFunctionIsJudgedByItsTypesToo()
+    {
+        using var client = Open("(require lispish.frames :refer (column))\n(column 5 :a)");
+
+        Assert.StartsWith("this is an Integer\nGive frame a value", Assert.Single(Messages(client)));
+    }
+
+    [Fact]
+    public void SignatureHelpSaysWhatTheCallReturns()
+    {
+        using var client = Open(Require + "(f/column df )");
+
+        var help = client.Request("textDocument/signatureHelp", At(2, 13))["result"]!;
+
+        Assert.Contains("Vector", (string)help["signatures"]![0]!["documentation"]!);
+    }
+
+    [Theory]
+    [InlineData("(f/column df :a)")]
+    [InlineData("(f/column df :a)\n")]
+    public void HoverSaysTheTypes(string source)
+    {
+        using var client = Open(Require + source);
+
+        var hover = (string)client.Request("textDocument/hover", At(2, 3))["result"]!["contents"]!["value"]!;
+
+        Assert.Contains("Frame", hover);
+    }
 }

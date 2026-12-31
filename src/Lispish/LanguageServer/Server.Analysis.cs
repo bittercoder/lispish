@@ -724,13 +724,14 @@ internal sealed partial class Server
         file.Requires.Where(r => r.ByName && r.Target == "lispish/frames.lsp");
 
     // The calls of the verbs of data frames, in whose expressions words such as count are the verbs' own.
-    private static IEnumerable<TextRange> FrameVerbs(FileInfo file, string text, List<Node> nodes)
+    private static IEnumerable<TextRange> FrameVerbs(FileInfo file, string text, List<Node> nodes, Func<string, bool>? judged = null)
     {
         var required = FrameRequires(file).ToList();
         if (required.Count == 0) return [];
         var referred = required.SelectMany(r => r.Refer.Select(x => x.Local)).ToHashSet();
-        return Forms(text, nodes, word => referred.Contains(word)
-            || required.Any(r => r.Alias is { } alias && word.StartsWith(alias + "/", StringComparison.Ordinal)));
+        return Forms(text, nodes, word => (referred.Contains(word)
+            || required.Any(r => r.Alias is { } alias && word.StartsWith(alias + "/", StringComparison.Ordinal)))
+            && judged?.Invoke(word) != true);
     }
 
     // How few and how many arguments a list of parameters takes: what follows &optional may be left out, and after

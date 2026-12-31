@@ -193,6 +193,8 @@ internal sealed partial class Server
             results[use.Name] = null;
             var origin = _crossFile.OriginOf(file, use.Name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
+            // What a module that ships with Lispish gives is in its types, not in how it is written.
+            if (origin?.File.IsBuiltIn == true) return null;
             var gives = origin is null && !byName[own].Any() ? ResultInSession(own)
                 : defining.Uri != file.Uri ? ResultElsewhere(defining, own)
                 : Body(byName[own], lists) is { } body ? inference.TypeOf(body)
@@ -336,7 +338,9 @@ internal sealed partial class Server
 
         if (question is not null) return question(inference, lists);
 
-        var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
+        // A verb that is a macro takes code, but one that is a function takes values like any other.
+        var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains)
+            .Concat(FrameVerbs(file, text, syntax.Top, name => Library(name) is not null)));
 
         foreach (var (written, _, _, _) in resolver.Calls)
         {
@@ -427,11 +431,22 @@ internal sealed partial class Server
 
         // The signature of the library's function that a name calls, where the file has no other by it.
         CallSignature? Library(string name) =>
-            _crossFile.OriginOf(file, name) is null && file.Definitions.All(d => d.Name != name)
-            && (Session is null || Evaluator.ValueWithoutRunning(name, Session) == Evaluator.ValueWithoutRunning(name))
-            && Evaluator.LibrarySignature(name) is { } signature && !Members().Contains(name)
+            _crossFile.OriginOf(file, name) is { } origin ? Shipped(origin, name)
+            : file.Definitions.All(d => d.Name != name)
+              && (Session is null || Evaluator.ValueWithoutRunning(name, Session) == Evaluator.ValueWithoutRunning(name))
+              && Evaluator.LibrarySignature(name) is { } signature && !Members().Contains(name)
                 ? signature
                 : null;
+
+        // The same of a function of a module that ships with Lispish, such as f/column.
+        CallSignature? Shipped(Origin origin, string name)
+        {
+            if (!origin.File.IsBuiltIn) return null;
+            var definition = origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind == Definitions.Function);
+            if (definition is null || SignatureOfDefinition(origin.File.Text, definition) is not { } written) return null;
+            var typed = RequiredLibraries.Typed(origin.File.ModuleName!, definition, written) with { Name = name };
+            return typed.Parameters.Any(p => p.Type is not null) || typed.Result is not null ? typed : null;
+        }
 
         // What a protocol or an interface names its functions is in no list of definitions.
         HashSet<string> Members()

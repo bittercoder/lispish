@@ -443,7 +443,10 @@ public sealed partial class Completer(Evaluator evaluator)
                 Retired = DeprecationsIn(text).GetValueOrDefault(name)?.Retirement()
             };
         if (text is not null && RequiredLibraries.In(text).GetValueOrDefault(name) is { } export)
-            return new(export.SignatureAs(name)?.ToString(), export.Kind, export.Doc, null);
+            return new(export.SignatureAs(name)?.ToString(), export.Kind, export.Doc, null)
+            {
+                Types = export.SignatureAs(name)?.TypeNote()
+            };
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name))
         {

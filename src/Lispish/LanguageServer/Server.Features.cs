@@ -259,8 +259,9 @@ internal sealed partial class Server
         var macro = definition.Form == "defmacro";
         var doc = TextDefinition.Doc(form);
         var signature = TextDefinition.Signature(form, definition.Form, name);
+        var types = RequiredLibraries.Typed(module.ModuleName!, definition, CallSignature.ReadAll(signature)[0]).TypeNote(sayUnknown: false);
         return (signature, $"```lispish\n{signature}\n```\n{(macro ? "macro" : "function")} from {module.ModuleName}"
-            + (doc is null ? "" : $"\n\n{doc}"));
+            + (doc is null ? "" : $"\n\n{doc}") + (types is null ? "" : $"\n\n{types}"));
     }
 
     private JsonNode? ResolveCompletionItem(JsonNode? item)
