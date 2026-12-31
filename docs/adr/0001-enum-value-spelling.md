@@ -15,6 +15,8 @@ docs, and compared the values of a `defenum` exactly in some places and loosely 
 
 ## Consequences
 
+- A keyword becomes the enum's value in a parameter, a `def` or a record field declared as the enum. The value looks up
+  the keyword key that the enum writes it as, so that declaring a type breaks no lookup.
 - A `defenum` can't have two values that differ only by case or hyphens.
 - A .NET enum with members that differ only by case takes the exact one, and no other spelling of either.
 - The leniency is only for enums. In a map key, a set, `one-of` or `equals`, `:monday` and `:Monday` are different

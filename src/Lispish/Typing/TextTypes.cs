@@ -59,9 +59,15 @@ internal static class TextTypes
         form = Evaluator.WithoutRecordDoc(form).Left;
         while (MetaClause.Take(form, 2) is (var left, { })) form = left;
         var at = form.Count > 2 && form[2] is KeywordValue { Name: "struct" } ? 3 : 2;
-        var fields = form.Count > at ? BindingList.Items(form[at]) : null;
+        return FieldsIn(form.Count > at ? BindingList.Items(form[at]) ?? [] : [], named, placed);
+    }
+
+    /// <summary>As <see cref="Fields"/>, of the fields as they are written, such as those of a union's case.</summary>
+    public static List<RecordStaticType.Field> FieldsIn(
+        IEnumerable<SExprBase> fields, Func<Symbol, TypeExpr> named, bool placed)
+    {
         var read = new List<RecordStaticType.Field>();
-        foreach (var written in fields ?? [])
+        foreach (var written in fields)
         {
             var bare = MetaClause.Strip(written).Bare;
             var (field, type) = TypeSyntax.IsAnnotated(bare) ? TypeSyntax.Split((List)bare) : (bare, null);
