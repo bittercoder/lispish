@@ -1,0 +1,11 @@
+error: Match does not cover every case
+  ┌─ match-nested-missing.lsp:2:1
+  │
+2 │ ╭ (match (lit 1)
+3 │ │   (lit n) n
+4 │ │   (add (lit a) (lit b)) (+ a b))
+  │ ╰────────────────────────────────^ nothing here fits (add (lit _) (add _ _)) and (add (add _ _) _)
+
+match: not exhaustive, missing (add (lit _) (add _ _)) and (add (add _ _) _)
+
+Add a clause for (add (lit _) (add _ _)) and (add (add _ _) _), or :else with a result for the rest.

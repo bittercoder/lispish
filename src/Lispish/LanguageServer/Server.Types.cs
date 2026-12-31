@@ -222,7 +222,7 @@ internal sealed partial class Server
                 : null;
             return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
                 ? null
-                : new(gives.Type, $"{use.Name} gives {Unify.Show(gives.Type)}");
+                : new(SumTypes.Widened(gives.Type), $"{use.Name} gives {Unify.Show(SumTypes.Widened(gives.Type))}");
         };
         typeSource.FrameVerb = head =>
             head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && use.IsLocal
@@ -613,9 +613,14 @@ internal sealed partial class Server
             }
 
         if (strict)
-            StrictRules(new StrictFile(file, text, index, lists, resolver, inference, typeSource, KnownAs, DeclarationOf, Records,
+            StrictRules(new StrictFile(file, text, index, lists, resolver, inference, typeSource, KnownAs, DeclarationOf,
                 [.. judged.Where(j => !j.HeadIsLocal && !skipped.Holds(j.Span)).Select(j => (j.Form, j.IsStep))]),
                 findings, seen);
+
+        foreach (var (form, headIsLocal, isStep, span) in judged)
+            if (!headIsLocal && !isStep && !skipped.Holds(span) && !thrown.Holds(span)
+                && form.First is Symbol { Name: "match" } match && typeSource.IsLanguage(match))
+                MatchRules(new MatchForm(text, index, form, Records(), KnownAs(form[1])?.Type, strict), findings, seen);
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;
