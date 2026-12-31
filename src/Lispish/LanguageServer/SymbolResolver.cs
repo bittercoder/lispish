@@ -384,6 +384,33 @@ internal sealed class SymbolResolver
                 else TypeReferences(parts[i], outside);
         }
 
+        // A type written as a part of a form, as in (expect (one-of :a :b) x), where no list is a call.
+        private void TypeOperand(SExprBase type, Scope scope)
+        {
+            switch (type)
+            {
+                case Symbol:
+                    Reference(type, scope, UseKind.Type);
+                    break;
+                case VectorValue vector:
+                    foreach (var item in vector.Items) TypeOperand(item, scope);
+                    break;
+                case MapValue map:
+                    foreach (var pair in map.Items) TypeOperand(pair.Value, scope);
+                    break;
+                case List { IsEmpty: false, First: Symbol head } list:
+                    if (!TypeSyntax.Operators.Contains(head.Name)) Reference(head, scope, UseKind.Type);
+                    var parts = list.Rest.ToArray();
+                    for (var i = 0; i < parts.Length; i++)
+                        if (head.Name == "where" && i == 1) Walk(parts[i], scope, top: false);
+                        else TypeOperand(parts[i], scope);
+                    break;
+                default:
+                    Walk(type, scope, top: false);
+                    break;
+            }
+        }
+
         // Typed parameters, where each is a name or (name Type), with the types as references from outside.
         private void DeclareTyped(SExprBase parameters, Scope scope, Scope outside)
         {
@@ -595,6 +622,15 @@ internal sealed class SymbolResolver
             var count = items.Length;
             switch (head)
             {
+                // The first part is a type, as is the second of fits?, so no list in one is a call.
+                case "expect" or "matches?" or "explain" or "cast" or "as" when count == 3:
+                case "fits?" when count == 3:
+                case "values-of" when count == 2:
+                    Reference(items[0], scope);
+                    TypeOperand(items[1], scope);
+                    if (head == "fits?") TypeOperand(items[2], scope);
+                    else WalkAll(items.Skip(2), scope);
+                    return true;
                 case "=>" when count >= 2:
                     Reference(items[0], scope);
                     Function(items[1], items, 2, scope);
