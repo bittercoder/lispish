@@ -138,7 +138,11 @@ internal static class TypePlace
     }
 
     // The atoms that name types, in the types that parameters are written with.
-    public static IEnumerable<Node> Names(string text, IEnumerable<Node> nodes)
+    public static IEnumerable<Node> Names(string text, IEnumerable<Node> nodes) =>
+        Written(text, nodes).SelectMany(type => Named(text, type));
+
+    // The types that are written: of parameters, of results and of what deftype names.
+    public static IEnumerable<Node> Written(string text, IEnumerable<Node> nodes)
     {
         foreach (var node in nodes)
         {
@@ -146,13 +150,12 @@ internal static class TypePlace
                 ? node.Children.FindIndex(c => Word(text, c) == ":type")
                 : -1;
             var found = marker < 0
-                ? Names(text, node.Children)
-                : Names(text, node.Children.Take(marker)).Concat(node.Children.Skip(marker + 1).SelectMany(c => Named(text, c)));
-            foreach (var name in found) yield return name;
+                ? Written(text, node.Children)
+                : Written(text, node.Children.Take(marker)).Concat(node.Children.Skip(marker + 1));
+            foreach (var type in found) yield return type;
             // Those of the result are found again by the walk above, which takes it for code.
             foreach (var child in node.Children.Where(c => IsResult(text, node, c) || IsAliased(text, node, c)))
-                foreach (var name in Named(text, child))
-                    yield return name;
+                yield return child;
         }
     }
 
@@ -199,6 +202,8 @@ internal static class TypePlace
             "where" => before == 0 ? Part.Type : Part.Other,
             "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" => before == 0 ? Part.Type : Part.Bounds,
             "Map" => before < 2 ? Part.Type : Part.Bounds,
+            // Another type may be narrowed by a constraint of the program's own.
+            _ when head.Length > 0 && (char.IsUpper(head[0]) || head.Contains('.')) => Part.Bounds,
             _ => Part.Other
         };
         return new(part, head, List: list);

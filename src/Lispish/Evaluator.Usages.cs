@@ -492,6 +492,11 @@ public sealed partial class Evaluator
               (:one-for-one "restarts the child that ended")
               (:one-for-all "restarts them all"))
             """,
+        ["defconstraint"] = """
+            (defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3)))
+            (defconstraint multiple-of "The number has to divide by n." :on Integer [(n :type Integer)]
+              :check (fn [value n] (= 0 (mod value n))) :error (fn [value n] (str "has to be a multiple of " n)))
+            """,
         ["defmeta"] = """
             (defmeta owner [(team :type String)] :on #{:function})
             (defmeta route "Where it is served." [(path :type String)] :on #{:function} :repeats true)

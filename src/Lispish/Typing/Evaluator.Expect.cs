@@ -5,9 +5,6 @@ public sealed partial class Evaluator
 {
     private const string TheValue = "the value";
 
-    private TypeExpr ReadType(SExprBase written, Environment env) =>
-        TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env));
-
     internal SExprBase Expect(SExprBase type, SExprBase written, Environment env)
     {
         var declared = Declare(TheValue, type, ReadType(type, env), type) with { At = default };
@@ -21,8 +18,8 @@ public sealed partial class Evaluator
     {
         if (ChoicesOf(declared.Type) is { } choices) return WrongChoice("expect", declared with { Name = "value" }, choices, given, at, at);
 
-        var (shown, kind, expected) = Said(declared, given);
-        return new EvalException($"expect: {TheValue} must be {expected}, but is {shown}, {kind}", at)
+        var (shown, kind, expected, must) = Said(declared, given);
+        return new EvalException($"expect: {TheValue} {must}, but is {shown}, {kind}", at)
         {
             Explain = _ => new Diagnostic("Wrong type")
             {

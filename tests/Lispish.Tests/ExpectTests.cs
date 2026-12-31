@@ -82,6 +82,8 @@ public class ExpectTests
     // A test may answer differently the next time, so it is asked again.
     [InlineData("(def a (atom true)) (def xs (list 1)) (defn ok? [n] @a) (defn f [] (matches? (List (where Integer ok? \"ok\")) xs)) "
         + "(def before (f)) (reset! a false) (list before (f))", "(true false)")]
+    [InlineData("(def a (atom true)) (defconstraint ok :on Integer [] :check (fn [n] @a) :error (fn [n] \"ok\")) (def xs (list 1)) "
+        + "(defn f [] (matches? (List (Integer :ok)) xs)) (def before (f)) (reset! a false) (list before (f))", "(true false)")]
     [InlineData("(def xs (list 1 2)) (list (matches? (List Integer) xs) (matches? (List String) xs))", "(true false)")]
     [InlineData("(def xs (list 1 2)) (defrecord P [x]) (def ps (list (P 1))) (def before (matches? (List P) ps)) "
         + "(defrecord P [x]) (list before (matches? (List P) ps))", "(true false)")]

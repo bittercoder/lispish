@@ -255,7 +255,7 @@ public sealed record CallSignature
         IntersectionType all => all.All.Any(IsTested),
         TupleType tuple => tuple.Items.Any(IsTested),
         ShapeType shape => shape.Entries.Any(e => IsTested(e.Type)),
-        BoundedType bounded => IsTested(bounded.Type),
+        BoundedType bounded => IsTested(bounded.Type) || bounded.Bounds.Any(b => b.Constraint?.IsBuiltIn != true),
         _ => false
     };
 

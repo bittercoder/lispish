@@ -128,7 +128,8 @@ internal static class Remembered
         (ValuesType x, ValuesType y) => x.Open == y.Open && x.Values.SequenceEqual(y.Values),
         (ShapeType x, ShapeType y) => x.Entries.Count == y.Entries.Count && x.Entries.Zip(y.Entries)
             .All(p => p.First.Key == p.Second.Key && p.First.Optional == p.Second.Optional && Same(p.First.Type, p.Second.Type)),
-        (BoundedType x, BoundedType y) => x.Bounds.SequenceEqual(y.Bounds) && Same(x.Type, y.Type),
+        (BoundedType x, BoundedType y) => x.Bounds.Count == y.Bounds.Count && Same(x.Type, y.Type)
+            && x.Bounds.Zip(y.Bounds).All(p => p.First.Name == p.Second.Name && p.First.Values.SequenceEqual(p.Second.Values)),
         _ => false
     };
 
@@ -146,8 +147,9 @@ internal static class Remembered
         IntersectionType all => all.All.All(c => Keeps(c, passes)),
         ValuesType or FunctionType => true,
         ShapeType shape => shape.Entries.All(e => Keeps(e.Type, passes)),
-        // The length of what may be mutable can change.
-        BoundedType { Type: NamedType { Name: not ("Any" or "Object") } held } => Keeps(held, passes),
+        // The length of what may be mutable can change, and a program's own constraint is asked each time, as a where test is.
+        BoundedType { Type: NamedType { Name: not ("Any" or "Object") } held } bounded =>
+            bounded.Bounds.All(b => b.Constraint is { IsBuiltIn: true }) && Keeps(held, passes),
         _ => false
     };
 

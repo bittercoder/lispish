@@ -45,7 +45,7 @@ public sealed partial class Evaluator
     {
         var (name, doc, written) = ReadDeftype(form);
         RequireBindable(name, env);
-        var type = TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env)).Named(name.Name);
+        var type = ReadType(written, env).Named(name.Name);
         env.Define(name.Name, new TypeAliasValue(name.Name, type, doc));
         _aliasedTypes[name.Name] = true;
         return name;
