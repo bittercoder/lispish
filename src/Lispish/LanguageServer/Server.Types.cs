@@ -268,13 +268,21 @@ internal sealed partial class Server
             var library = LibraryOnce(use.Name);
             return library is null || !LibraryClaims ? null : new Callable.Library(library);
         };
-        typeSource.Report = (message, at, label, origin, hint) => Emit(new Diagnostic("Wrong type")
+        void Judged(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            Emit(new Diagnostic(title)
+            {
+                Primary = new Label(at, label),
+                Secondary = origin.At.IsKnown && origin.Why is not null ? [new Label(origin.At, origin.Why)] : [],
+                Text = message,
+                Hint = hint
+            }, at, message, code);
+
+        typeSource.Report = (message, at, label, origin, hint) =>
+            Judged("Wrong type", "wrong-type", message, at, label, origin, hint);
+        typeSource.ReportStrict = (message, at, label, origin, hint) =>
         {
-            Primary = new Label(at, label),
-            Secondary = origin.At.IsKnown && origin.Why is not null ? [new Label(origin.At, origin.Why)] : [],
-            Text = message,
-            Hint = hint
-        }, at, message, "wrong-type");
+            if (strict) Judged("Unknown field", "strict", message, at, label, origin, hint);
+        };
 
         int? DeclarationOf(Symbol symbol) =>
             symbol.Position.IsKnown && !reassigned.Contains(symbol.Name)
@@ -412,13 +420,11 @@ internal sealed partial class Server
             else if (language && head.Name == "match" && form.Count > 3)
             {
                 var matched = form[1];
-                var notNil = false;
-                foreach (var clause in Inference.MatchClauses(form))
+                var clauses = Inference.MatchClauses(form);
+                for (var i = 0; i < clauses.Count; i++)
                 {
-                    var some = notNil;
-                    BindPattern(clause.Pattern, () => inference.TypeOf(matched) is not { } found ? null
-                        : some ? inference.Some(found) : found);
-                    notNil |= clause is { Pattern: NilValue, Guard: null };
+                    var earlier = i;
+                    BindPattern(clauses[i].Pattern, () => inference.LeftFor(inference.TypeOf(matched), clauses.Take(earlier)));
                 }
             }
             else if (!headIsLocal)
@@ -904,6 +910,8 @@ internal sealed partial class Server
 
         public Action<string, SourcePosition, string, Inferred, string> Report { get; set; } = static (_, _, _, _, _) => { };
 
+        public Action<string, SourcePosition, string, Inferred, string> ReportStrict { get; set; } = static (_, _, _, _, _) => { };
+
         Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
 
         int? ITypeSource.BindingOf(Symbol name) => BindingOf(name);
@@ -927,5 +935,8 @@ internal sealed partial class Server
 
         void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Report(message, at, label, origin, hint);
+
+        void ITypeSource.ReportStrict(string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            ReportStrict(message, at, label, origin, hint);
     }
 }

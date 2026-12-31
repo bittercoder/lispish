@@ -4,17 +4,6 @@ namespace Lispish;
 // that it tests, in the code that runs only where it passed or failed.
 internal sealed partial class Inference
 {
-    private enum Holds
-    {
-        Some,
-        Nil,
-        Is
-    }
-
-    private sealed record Fact(Holds Kind, TypeExpr? Type = null, bool Matched = false);
-
-    private readonly Dictionary<Symbol, List<Fact>> _facts = new(ReferenceEqualityComparer.Instance);
-
     private static readonly TypeExpr Never = new NamedType("Nothing");
 
     public bool Strict { get; init; }
@@ -57,15 +46,13 @@ internal sealed partial class Inference
 
     private void NarrowMatch(Symbol tested, List<MatchClause> clauses)
     {
-        var notNil = false;
-        foreach (var clause in clauses)
+        for (var i = 0; i < clauses.Count; i++)
         {
-            var facts = new List<(Symbol, Fact)>();
+            var clause = clauses[i];
+            var facts = clauses.Take(i).Select(Taken).OfType<Fact>().Select(f => (tested, f)).ToList();
             if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
-            else if (notNil) facts.Add((tested, new(Holds.Some)));
             if (clause.Guard is not null) Say(facts, clause.Guard);
             Say(facts, clause.Result);
-            notNil |= clause is { Pattern: NilValue, Guard: null };
         }
     }
 
@@ -91,101 +78,8 @@ internal sealed partial class Inference
         return clauses;
     }
 
-    // What holds of names where a test gave true, or false.
-    private IEnumerable<(Symbol Name, Fact Fact)> Facts(SExprBase test, bool passed)
-    {
-        if (test is not List { IsEmpty: false, First: Symbol head } call || !source.IsLanguage(head) && RecordPredicate(head) is null)
-            yield break;
-        var arguments = call.Rest.ToArray();
-        switch (head.Name)
-        {
-            case "some?" or "nil?" when arguments is [Symbol name]:
-                yield return (name, new(passed == (head.Name == "some?") ? Holds.Some : Holds.Nil));
-                break;
-            case "matches?" when passed && arguments is [var type, Symbol name]:
-                if (source.ReadType(type, []) is { } read) yield return (name, new(Holds.Is, read, Matched: true));
-                break;
-            case "not" when arguments is [var inner]:
-                foreach (var fact in Facts(inner, !passed)) yield return fact;
-                break;
-            // All of an and passed where it did, and all of an or failed where it did.
-            case "and" or "or" when passed == (head.Name == "and"):
-                foreach (var part in arguments)
-                    foreach (var fact in Facts(part, passed))
-                        yield return fact;
-                break;
-            default:
-                if (passed && arguments is [Symbol target] && RecordPredicate(head) is { } record)
-                    yield return (target, new(Holds.Is, record));
-                break;
-        }
-    }
-
-    // (Order? x), where Order is a record.
-    private RecordStaticType? RecordPredicate(Symbol head) =>
-        head.Name.EndsWith('?') ? source.ReadType(new Symbol(head.Name[..^1]), []) as RecordStaticType : null;
-
-    private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, SExprBase code)
-    {
-        foreach (var (name, fact) in facts)
-            if (!Reassigned.Contains(name.Name))
-                Mark(code, name, source.BindingOf(name), fact);
-    }
-
-    // Every writing in the code of the name that the test was of, and not of another by the same spelling.
-    private void Mark(SExprBase code, Symbol tested, int? declaration, Fact fact)
-    {
-        switch (code)
-        {
-            case Symbol symbol when symbol.Name == tested.Name && source.BindingOf(symbol) == declaration:
-                if (!_facts.TryGetValue(symbol, out var held)) _facts[symbol] = held = [];
-                held.Add(fact);
-                break;
-            case List list:
-                foreach (var item in list) Mark(item, tested, declaration, fact);
-                break;
-            case VectorValue vector:
-                foreach (var item in vector.Items) Mark(item, tested, declaration, fact);
-                break;
-            case SetValue set:
-                foreach (var item in set.Items) Mark(item, tested, declaration, fact);
-                break;
-            case MapValue map:
-                foreach (var entry in map.Items)
-                {
-                    Mark(entry.Key, tested, declaration, fact);
-                    Mark(entry.Value, tested, declaration, fact);
-                }
-
-                break;
-        }
-    }
-
-    // What a name is where it is written, given what it is in general.
-    public Inferred? Refine(Symbol name, Inferred? found)
-    {
-        if (!_facts.TryGetValue(name, out var facts)) return found;
-        foreach (var fact in facts)
-            found = fact.Kind switch
-            {
-                Holds.Nil => new(TypeExpr.Nil, found?.Why, found?.At ?? default),
-                Holds.Some => found is null ? null : found with { Type = NotNil(found.Type) },
-                _ when fact.Type!.Equals(TypeExpr.Any) => found,
-                _ => new(Keeping(fact.Type, found?.Type), found?.Why, found?.At ?? default) { Matched = fact.Matched }
-            };
-        return found;
-    }
-
-    // What is found to be a case of a sum is applied as the sum was.
-    private static TypeExpr Keeping(TypeExpr narrowed, TypeExpr? general) =>
-        narrowed.Declared is { Arguments.Count: 0 } use && ArgumentsOf(general, use.Definition) is { Count: > 0 } arguments
-            ? SumTypes.Applied(narrowed, use with { Arguments = arguments })
-            : narrowed;
-
-    public bool Narrows(Symbol name) => _facts.ContainsKey(name);
-
     // What a value is where it is known not to be nil.
-    public Inferred Some(Inferred found) => found with { Type = NotNil(found.Type) };
+    private static Inferred Some(Inferred found) => found with { Type = NotNil(found.Type) };
 
     private static TypeExpr NotNil(TypeExpr type) =>
         type is UnionType union && union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToArray() is { Length: > 0 } rest

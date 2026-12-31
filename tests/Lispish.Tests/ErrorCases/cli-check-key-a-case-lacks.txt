@@ -1,0 +1,12 @@
+error: Unknown field
+  ┌─ main.lsp:6:3
+  │
+5 │ (defn show [(r :type (Result Integer))] :returns Any
+  │                      ---------------- r is declared (Result Integer)
+6 │   (:v r))
+  │   ^^^^^^ r may be an err, which has no :v
+
+err has no key :v
+
+Take r apart with match, or ask with err? first.
+Checked 1 file: 1 error.
