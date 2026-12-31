@@ -11,14 +11,10 @@ public sealed partial class Evaluator
         string? name, List parameters, List body, Environment env, SourcePosition at, bool running = true,
         Func<Symbol, TypeExpr>? named = null)
     {
-        if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
         var doc = TakeDoc(ref body);
         var result = TakeReturns(ref body);
-        if (result is not null)
-        {
-            if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
-            doc ??= TakeDoc(ref body);
-        }
+        if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
+        if (result is not null) doc ??= TakeDoc(ref body);
 
         // The macros of the language mark a function that they wrap the program's code in, which recur passes over.
         var isHelper = doc == HelperMark;

@@ -13,6 +13,9 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
     /// <summary>Where the call starts in the text.</summary>
     public int Start { get; init; }
 
+    /// <summary>What is said of the types of the call beyond what the label shows, such as what it returns; null if nothing.</summary>
+    public string? Result { get; init; }
+
     // The way of calling that the line is written from; null for a .NET method.
     internal CallSignature? Way { get; init; }
 
@@ -167,6 +170,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             {
                 Hint = i == chosenWay ? hint ?? values : null,
                 Way = ways[i],
+                Result = ways[i].TypeNote(),
                 Name = called,
                 Start = list.Start
             })], chosenWay);
@@ -259,6 +263,9 @@ public sealed class SignatureHelper(Evaluator evaluator)
             if (item.End >= cursor) return at;
             at++;
         }
+
+        // What is written next is more often the body than the result's type that may come before it.
+        if (at < parameters.Count - 1 && parameters[at].StartsWith("[:returns ", StringComparison.Ordinal)) at++;
 
         // Once the last option is written, one that is not is what could come next.
         if (at < parameters.Count || parameters.Count == 0 || !IsOption(parameters[^1])) return at;
@@ -359,8 +366,34 @@ public sealed class SignatureHelper(Evaluator evaluator)
         return null;
     }
 
-    internal static CallSignature SignatureOf(string name, string text, TextDefinition.Found definition) => CallSignature.Of(
-        name, Undescribed(definition.Parameters.Children.Skip(definition.Skip), node => text[node.Start..node.End]));
+    internal static CallSignature SignatureOf(string name, string text, TextDefinition.Found definition)
+    {
+        var signature = CallSignature.Of(
+            name, Undescribed(definition.Parameters.Children.Skip(definition.Skip), node => text[node.Start..node.End]));
+        var form = definition.Parameters.Parent;
+        var word = form is { Head: { } head } ? Evaluator.Unprefixed(text[head.Start..head.End]) : "";
+        // What a macro, a record and the like are called with is not a function of the program's to declare.
+        if (word is "defmacro" or "defpattern" or "defrecord" or "defgeneric" or "defserver")
+            return word == "defmacro" ? signature.Returning(ResultWritten(text, definition)) : signature;
+        var result = ResultWritten(text, definition);
+        return signature.Returning(result) with { IsFunction = true, CanDeclareResult = result is null };
+    }
+
+    // The type after :returns as it is written, or null where there is none or it is still being typed.
+    private static TypeExpr? ResultWritten(string text, TextDefinition.Found definition)
+    {
+        if (TextDefinition.Returns(text, definition.Parameters) is not { } written) return null;
+        try
+        {
+            return Parser.ParseAll(text[written.Start..written.End]) is [var type]
+                ? TypeSyntax.Read(TypeSyntax.Undescribed(type))
+                : null;
+        }
+        catch (Exception e) when (e is ParseException or EvalException)
+        {
+            return null;
+        }
+    }
 
     // Parameters as words, with "&" joined to the name after it.
     internal static List<string> Join(IEnumerable<string> words)

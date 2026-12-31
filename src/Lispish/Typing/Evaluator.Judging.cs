@@ -30,12 +30,14 @@ public sealed partial class Evaluator
     /// The types declared for the parameters of a function that is read and not run; null if it declares none, or cannot
     /// be read.
     /// </summary>
-    internal ClosureValue? ReadWithoutRunning(string name, List parameters, Func<Symbol, TypeExpr> named)
+    internal ClosureValue? ReadWithoutRunning(
+        string name, List parameters, Func<Symbol, TypeExpr> named, SExprBase? returns = null)
     {
         try
         {
-            if (SplitTypes(parameters).Types is null) return null;
-            var body = BindingList.Build([NilValue.Instance], default);
+            if (returns is null && SplitTypes(parameters).Types is null) return null;
+            var body = BindingList.Build(
+                returns is null ? [NilValue.Instance] : [new KeywordValue("returns"), returns, NilValue.Instance], default);
             return MakeClosure(name, parameters, body, _global, default, running: false, named);
         }
         catch (EvalException)
@@ -43,6 +45,12 @@ public sealed partial class Evaluator
             return null;
         }
     }
+
+    /// <summary>The error of a function whose last form is a literal that its :returns refuses, or null.</summary>
+    internal EvalException? UnfitResult(ClosureValue closure, SExprBase last, Func<SExprBase, TypeExpr, SExprBase> read) =>
+        closure.Returns is { } returns && IsRefused(last, returns, read)
+            ? WrongResult(closure.Name ?? "the function", returns, last, last.Position)
+            : null;
 
     /// <summary>The errors of the literal defaults of a definition that do not fit their types.</summary>
     internal IEnumerable<EvalException> UnfitDefaults(ClosureValue closure, Func<SExprBase, TypeExpr, SExprBase> read)
@@ -58,7 +66,7 @@ public sealed partial class Evaluator
     /// <paramref name="declaredAs"/> knows the type of. <paramref name="read"/> gives a literal as the type takes it.
     /// </summary>
     internal IEnumerable<EvalException> UnfitArguments(ClosureValue closure, List call,
-        Func<SExprBase, TypeExpr, SExprBase> read, Func<Symbol, DeclaredParameter?> declaredAs)
+        Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs)
     {
         if (closure.Types is not { } types) yield break;
         var arguments = call.Rest.ToArray();
@@ -132,9 +140,9 @@ public sealed partial class Evaluator
             ? signature
             : null;
 
-    /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, TypeExpr, SExprBase}, Func{Symbol, DeclaredParameter})"/>, of a library function.</summary>
+    /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, TypeExpr, SExprBase}, Func{SExprBase, DeclaredParameter})"/>, of a library function.</summary>
     internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
-        Func<SExprBase, TypeExpr, SExprBase> read, Func<Symbol, DeclaredParameter?> declaredAs)
+        Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs)
     {
         var arguments = call.Rest.ToArray();
         // A call with the wrong number of arguments is reported as that, and which was meant for which is not known.
@@ -162,16 +170,16 @@ public sealed partial class Evaluator
     }
 
     private EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
-        Func<SExprBase, TypeExpr, SExprBase> read, Func<Symbol, DeclaredParameter?> declaredAs) =>
+        Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs) =>
         IsRefused(given, declared, read) ? WrongType(function, declared, given, given.Position, call.Position)
-        : given is Symbol symbol && declaredAs(symbol) is { } from && NeverFits(from.Type, declared.Type)
-            ? WrongName(function, declared, symbol, from)
+        : given is Symbol or List && declaredAs(given) is { } from && NeverFits(from.Type, declared.Type)
+            ? WrongName(function, declared, given, from)
             : null;
 
-    private static EvalException WrongName(string function, DeclaredParameter declared, Symbol given, DeclaredParameter from)
+    private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? declared.Written;
-        var message = $"{function}: {declared.Name} must be {expected}, but was given {given.Name}, which is declared {from.Written}";
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which is declared {from.Written}";
         return new EvalException(message, given.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")

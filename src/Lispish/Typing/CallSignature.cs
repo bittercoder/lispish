@@ -212,6 +212,28 @@ public sealed record CallSignature
     // Whether it is a function of the program's, which could say what it returns and does not.
     internal bool CanDeclareResult { get; init; }
 
+    // Whether it is how a function is called, rather than a form or a macro, so that it is said what it returns.
+    internal bool IsFunction { get; init; }
+
+    // What editing help says of the types, beyond what the signature's own words show; null if there is nothing to say.
+    internal string? TypeNote(bool sayUnknown = true)
+    {
+        var said = new System.Collections.Generic.List<string>();
+        if (IsFunction && !Words.Any(w => w.Contains(":type", StringComparison.Ordinal)))
+        {
+            var typed = Parameters.Where(p => p.Type is { } type && !type.Equals(TypeExpr.Any))
+                .Select(p => $"{p.Name.Split(' ')[0]} {p.Type}").ToList();
+            if (typed.Count > 0) said.Add($"Types: {string.Join(", ", typed)}.");
+        }
+
+        if (Result is { } result && !result.Equals(TypeExpr.Any))
+            said.Add(Knowledge == Knowledge.CheckedAtRunTime ? $"Returns {result}, checked when it runs." : $"Returns {result}.");
+        else if (Result is null && IsFunction && sayUnknown)
+            said.Add($"Returns: unknown until it runs, as {Name} does not say what it returns."
+                + (CanDeclareResult ? " Write :returns and a type after its parameters." : ""));
+        return said.Count == 0 ? null : string.Join(' ', said);
+    }
+
     // A result that is declared is known, but for what only running a where test can tell.
     internal CallSignature Returning(TypeExpr? result) => result is null ? this
         : this with { Result = result, Knowledge = IsTested(result) ? Knowledge.CheckedAtRunTime : Knowledge.Known };
@@ -229,7 +251,7 @@ public sealed record CallSignature
     internal CallSignature With(IEnumerable<Parameter> written) => new(Name, written)
     {
         TypeVariables = TypeVariables, Result = Result, Effect = Effect, Knowledge = Knowledge, Doc = Doc,
-        DefinedAt = DefinedAt, CanDeclareResult = CanDeclareResult
+        DefinedAt = DefinedAt, CanDeclareResult = CanDeclareResult, IsFunction = IsFunction
     };
 
     /// <summary>What it does, or null if that was not written.</summary>

@@ -10,6 +10,11 @@ internal static class DefnLayout
     {
         var at = ParametersAt(form);
         if (at == 3) return ((StringValue)form[2]).Value;
-        return form.Count > at + 2 && form[at + 1] is StringValue after ? after.Value : null;
+        var body = AfterReturns(form, at + 1);
+        return form.Count > body + 1 && form[body] is StringValue after ? after.Value : null;
     }
+
+    // Where a body that starts at this place goes on, past a ":returns T" if it has one.
+    public static int AfterReturns(List form, int at) =>
+        form.Count > at + 1 && form[at] is KeywordValue { Name: "returns" } ? at + 2 : at;
 }

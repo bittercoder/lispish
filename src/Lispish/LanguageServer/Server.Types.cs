@@ -55,20 +55,37 @@ internal sealed partial class Server
             }
 
             if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
+            // A macro's body is what makes the code, not what a call of it gives.
+            if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
+                && Evaluator.UnfitResult(closure, form.Last(), Read) is { } result)
+                Report(result);
             foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong);
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
                 var bare = TypeSyntax.Split(parameter).Parameter;
                 if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is Symbol symbol && symbol.Position.IsKnown
-                    && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types!.Each[at] is { } declared
+                    && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types?.Each[at] is { } declared
                     // Within the body the rest parameter is a sequence, and its type is that of each item.
                     && !(closure.IsVariadic && at == closure.Required + closure.OptionalCount))
                     declaredAt[index.Offset(symbol.Position)] = declared;
             }
         }
 
-        DeclaredParameter? DeclaredAs(Symbol symbol)
+        // What is declared of a name, or of what a call gives.
+        DeclaredParameter? DeclaredAs(SExprBase given)
         {
+            if (given is List { IsEmpty: false, First: Symbol head } made)
+            {
+                if (!made.Position.IsKnown || !byStart.TryGetValue(index.Offset(head.Position), out var use)
+                    || use.IsLocal || reassigned.Contains(use.Name))
+                    return null;
+                if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
+                if (found is var (function, _)) return function.Returns;
+                if (!libraries.TryGetValue(use.Name, out var known)) libraries[use.Name] = known = Library(use.Name);
+                return known?.Result is { } result ? new DeclaredParameter("the result", result, result.ToString(), default) : null;
+            }
+
+            if (given is not Symbol symbol) return null;
             if (!symbol.Position.IsKnown || reassigned.Contains(symbol.Name)
                 || resolver.Resolve(index.Offset(symbol.Position)) is not { } resolution
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
@@ -132,7 +149,7 @@ internal sealed partial class Server
             if (definitions.Count > 0 || !names.Complete && Session is null) return null;
             return Evaluator.ValueWithoutRunning(name, Session) switch
             {
-                ClosureValue { Types: not null } closure => (Elsewhere(closure), false),
+                ClosureValue closure when closure.Types is not null || closure.Returns is not null => (Elsewhere(closure), false),
                 _ => null
             };
         }
@@ -152,7 +169,9 @@ internal sealed partial class Server
         // Where a type was declared in another text cannot be shown beside this one.
         static ClosureValue Elsewhere(ClosureValue closure) => closure with
         {
-            Types = closure.Types! with { Each = [.. closure.Types.Each.Select(d => d is null ? null : d with { At = default })] }
+            Types = closure.Types is not { } types ? null
+                : types with { Each = [.. types.Each.Select(d => d is null ? null : d with { At = default })] },
+            Returns = closure.Returns is { } returns ? returns with { At = default } : null
         };
 
         // The function that a form makes, where it declares types, with its parameters as written.
@@ -176,7 +195,8 @@ internal sealed partial class Server
             };
             if (parameters is null) return null;
             var list = parameters as List ?? BindingList.Build([.. parameters], form.Position);
-            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown)) is { Types: not null } read
+            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown), ResultIn(word, form))
+                    is { } read && (read.Types ?? (object?)read.Returns) is not null
                 ? (read, list)
                 : null;
         }
@@ -212,6 +232,17 @@ internal sealed partial class Server
                 string.Equals(DotNet.MemberNameOf(((KeywordValue)v.Value).Name), member, StringComparison.OrdinalIgnoreCase))
                 ?.Value ?? value;
         }
+    }
+
+    // The T of the ":returns T" that a definition's body starts with, perhaps after its doc.
+    private static SExprBase? ResultIn(string word, List form)
+    {
+        var body = word == "defmacro" ? 3 : DefinitionHeads.IsDefn(word) ? DefnLayout.ParametersAt(form) + 1 : 2;
+        // (def name (fn [a] :returns T a))
+        if (DefinitionHeads.IsDefine(word) && form is { Count: 3 } && form[2] is List made && form[1] is Symbol)
+            (form, body) = (made, 2);
+        if (form.Count > body + 1 && form[body] is StringValue) body++;
+        return form.Count > body + 2 && form[body] is KeywordValue { Name: "returns" } ? form[body + 1] : null;
     }
 
     // The types that a file and what it requires declare, as read from their text.

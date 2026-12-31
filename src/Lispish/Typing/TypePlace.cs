@@ -41,6 +41,22 @@ internal static class TypePlace
     {
         var chain = CompletionScope.Around(syntax, cursor);
         if (chain.Count > 0 && IsInTest(text, chain[^1])) return null;
+        // After :returns, either the type itself or inside it.
+        for (var depth = chain.Count - 1; depth >= 0; depth--)
+        {
+            var form = chain[depth];
+            var at = form.Children.FindIndex(c => c.Start < start && c.End <= start && Word(text, c) == ":returns");
+            if (at < 1 || !IsResultMarker(text, form, at)) continue;
+            var written = form.Children.Count(c => c.Start < start && c.End <= start);
+            if (depth == chain.Count - 1)
+            {
+                if (written == at + 1) return new(Part.Type);
+                continue;
+            }
+
+            if (form.Children.IndexOf(chain[depth + 1]) == at + 1) return InType(text, chain[^1], start);
+        }
+
         for (var depth = chain.Count - 1; depth >= 0; depth--)
         {
             var parameter = chain[depth];
@@ -69,13 +85,29 @@ internal static class TypePlace
         return null;
     }
 
-    // Whether a list is part of a type that a parameter is written with.
+    // Whether the :returns at this place is that of a function, following its parameters and perhaps a doc.
+    private static bool IsResultMarker(string text, Node form, int at)
+    {
+        var parameters = at > 1 && form.Children[at - 1].Kind == NodeKind.String ? at - 2 : at - 1;
+        if (parameters < 1 || form.Children[0].Kind != NodeKind.Atom) return false;
+        var word = Evaluator.Unprefixed(Word(text, form.Children[0]));
+        return (word == "defmacro" || DefinitionHeads.IsDefn(word) || DefinitionHeads.IsLambda(word))
+            && form.Children[parameters].IsSequence;
+    }
+
+    // Whether this is the type that follows the :returns of a form.
+    private static bool IsResult(string text, Node form, Node child) =>
+        form.Kind == NodeKind.List && form.Children.IndexOf(child) is > 1 and var at
+        && Word(text, form.Children[at - 1]) == ":returns" && IsResultMarker(text, form, at - 1);
+
+    // Whether a list is part of a type that a parameter or a result is written with.
     public static bool IsInType(string text, Node list) => !IsInTest(text, list) && IsWrittenInType(text, list);
 
     private static bool IsWrittenInType(string text, Node list)
     {
         for (var child = list; child.Parent is { } parent; child = parent)
-            if (parent.Kind == NodeKind.List && IsParameter(text, parent)
+            if (IsResult(text, parent, child)
+                || parent.Kind == NodeKind.List && IsParameter(text, parent)
                 && parent.Children.FindIndex(c => Word(text, c) == ":type") is var marker and >= 0
                 && parent.Children.IndexOf(child) > marker)
                 return true;
@@ -94,6 +126,10 @@ internal static class TypePlace
                 ? Names(text, node.Children)
                 : Names(text, node.Children.Take(marker)).Concat(node.Children.Skip(marker + 1).SelectMany(c => Named(text, c)));
             foreach (var name in found) yield return name;
+            // Those of the result are found again by the walk above, which takes it for code.
+            foreach (var child in node.Children.Where(c => IsResult(text, node, c)))
+                foreach (var name in Named(text, child))
+                    yield return name;
         }
     }
 

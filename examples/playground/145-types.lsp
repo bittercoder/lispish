@@ -4,7 +4,7 @@
 ;; icon: types.svg
 
 (defn order [(item :type String)
-             &key (count 1 :type (Integer :min 1))]
+             &key (count 1 :type (Integer :min 1))] :returns String
   (str count " x " item))
 
 (println (order "tea" :count 2))
@@ -14,4 +14,4 @@
 (try (order "coffee" :count 0)
   (catch System.Exception e (.Message e)))
 (println (:message (first (check (order 42))))) ; without running
-(println (:knowledge (infer (order "tea"))))
+(println (:type (infer (order "tea"))) (count (unknowns)))
