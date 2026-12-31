@@ -129,10 +129,13 @@ internal sealed partial class Server
             ? new Inferred(declared.Type, $"{symbol.Name} is declared {declared.Written}", declared.At)
             : null;
         typeSource.BindingOf = DeclarationOf;
+        // Asked of every call, so remembered by name.
+        var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && _crossFile.OriginOf(file, name) is null);
         typeSource.IsLanguage = head =>
             !(head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && use.IsLocal)
-            && file.Definitions.All(d => d.Name != head.Name) && _crossFile.OriginOf(file, head.Name) is null;
+            && languages(head.Name);
         var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
+        var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
         typeSource.ResultOf = head =>
         {
             if (!head.Position.IsKnown || !byStart.TryGetValue(index.Offset(head.Position), out var use)
@@ -143,9 +146,9 @@ internal sealed partial class Server
             results[use.Name] = null;
             var origin = _crossFile.OriginOf(file, use.Name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
-            var gives = origin is null && file.Definitions.All(d => d.Name != own) ? ResultInSession(own)
+            var gives = origin is null && !byName[own].Any() ? ResultInSession(own)
                 : defining.Uri != file.Uri ? ResultElsewhere(defining, own)
-                : Body(defining, lists, own) is { } body ? inference.TypeOf(body)
+                : Body(byName[own], lists) is { } body ? inference.TypeOf(body)
                 : null;
             return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
                 ? null

@@ -80,10 +80,12 @@ internal sealed partial class Server
     private readonly HashSet<(string Uri, string Name)> _across = [];
 
     // The last expression of the one function by a name that declares no result, where its body is what it gives.
-    private static SExprBase? Body(FileInfo file, SourceLists lists, string name)
+    private static SExprBase? Body(FileInfo file, SourceLists lists, string name) =>
+        Body(file.Definitions.Where(d => d.Name == name && d.SymbolKind != 6), lists);
+
+    private static SExprBase? Body(IEnumerable<Definition> definitions, SourceLists lists)
     {
-        var definitions = file.Definitions.Where(d => d.Name == name && d.SymbolKind != 6).Take(2).ToList();
-        if (definitions is not [{ Broken: false } definition] || lists.At(definition.Start) is not { } form
+        if (definitions.Take(2).ToList() is not [{ Broken: false } definition] || lists.At(definition.Start) is not { } form
             || form.First is not Symbol head)
             return null;
         var word = Evaluator.Unprefixed(head.Name);
