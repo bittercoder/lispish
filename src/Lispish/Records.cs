@@ -159,11 +159,20 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
         for (var i = 0; i < Values.Length; i++)
         {
             writer.WritePropertyName(Type.Fields[i]);
-            LispJson.WriteValue(writer, Values[i], options);
+            LispJson.WriteValue(writer, Type.Types.IsDefaultOrEmpty || Type.Types[i] is null ? Values[i] : AsKeywords(Values[i]), options);
         }
 
         writer.WriteEndObject();
         return true;
+    }
+
+    // The keyword, or for flags the set of them, that a declared field made an enum's value of.
+    private static SExprBase AsKeywords(SExprBase value)
+    {
+        if (value is not DotNetObject { Value: System.Enum held } || DotNet.EnumSyntax(held) is not { } written) return value;
+        var names = written.TrimStart('#').Trim('{', '}').Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var keywords = names.Select(name => (SExprBase)new KeywordValue(name.TrimStart(':'))).ToList();
+        return written.StartsWith(':') ? keywords[0] : new SetValue([.. keywords]);
     }
 
     public bool IsSequence => Type.Protocol.IsSequence(Type);

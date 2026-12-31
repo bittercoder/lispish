@@ -7,7 +7,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class NamespacesForm() : BuiltInForm("namespaces")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(namespaces [namespace] [:recursive] [option...])", "Lists the .NET namespaces directly inside one, or the top level ones.")
+    protected override Evaluator.SpecialForm Describe() => new("(namespaces [namespace] [:recursive] [option...])", "Lists the .NET namespaces directly inside one, or the top level ones. :match \"text\", :skip n and :limit n narrow the list.")
     {
         CheckNames = static form => Evaluator.CheckOptionNames(form.Rest.IsEmpty || form.Rest.First is KeywordValue ? form.Rest : form.Rest.Rest, "namespaces", "recursive"),
         Parts = [P.NameOrValue("[namespace]"), P.Value("[option...]")],

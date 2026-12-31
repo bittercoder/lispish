@@ -21,7 +21,7 @@ public sealed partial class SignatureHelper
             var name = text[head.Start..head.End];
             var guides = Guides.Of(name);
             // As for the hint at a part, the program's own function of the name has no guides.
-            if (guides.Count == 0 || locals.Contains(name)
+            if (guides.Count == 0 || locals.Contains(name) || IsOwnInSession(name)
                 || (DefinedIn(text, syntax, name) ?? Elsewhere?.Invoke(name, head.Start)) is not null)
                 continue;
             if (Follow(text, name, call, guides, path, cursor) is { } line) return line;
@@ -29,6 +29,8 @@ public sealed partial class SignatureHelper
 
         return null;
     }
+
+    private bool IsOwnInSession(string name) => Guides.OfTheLibrary && evaluator.SessionHasOwn(name);
 
     private SignatureLine? Follow(
         string text, string name, Node call, IReadOnlyList<PartGuide> guides, List<Node> path, int cursor)

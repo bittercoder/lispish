@@ -30,7 +30,9 @@ public sealed partial class Evaluator
             return args[0] switch
             {
                 VectorValue vector => Marked(vector, AssocVector(vector, args), Pairs(args).Select(p => p.Item2!)),
-                MapValue or NilValue => AssocMarked(Map("assoc", args[0], 0), args),
+                MapValue or NilValue => Map("assoc", args[0], 0) is var map
+                    ? AssocMarked(map, WithHeldKeys(args, 2, map.Items.ContainsKey))
+                    : null!,
                 var other => throw Unsupported("assoc", "a map or vector", other)
             };
         },
@@ -40,13 +42,14 @@ public sealed partial class Evaluator
             if (args.Count < 1) throw EvalException.Misused("dissoc takes a map, then keys");
             var map = Map("dissoc", args[0], 0);
             // What is left still fits.
-            return Marked(map, new MapValue(map.Items.RemoveRange(args.Skip(1))), []);
+            var keys = WithHeldKeys(args, 1, map.Items.ContainsKey).Skip(1);
+            return Marked(map, new MapValue(map.Items.RemoveRange(keys)), []);
         },
             signature: ["map", "& keys"], doc: "Gives another map without the keys. The map is left as it is.");
         DefineBuiltin("conj", args =>
         {
             if (args.Count < 1) throw EvalException.Misused("conj takes a collection, then what to add");
-            var added = args.Skip(1);
+            var added = (args[0] is SetValue into ? WithHeldKeys(args, 1, into.Items.Contains) : args).Skip(1);
             return args[0] switch
             {
                 MapValue map => ConjMap(map, added),
@@ -63,7 +66,8 @@ public sealed partial class Evaluator
             if (args.Count < 1) throw EvalException.Misused("disj takes a set, then what to remove");
             return args[0] switch
             {
-                SetValue set => Marked(set, new SetValue(set.Items.Except(args.Skip(1))), []),
+                SetValue set => Marked(set,
+                    new SetValue(set.Items.Except(WithHeldKeys(args, 1, set.Items.Contains).Skip(1))), []),
                 NilValue nil => nil,
                 var other => throw Unsupported("disj", "a set", other)
             };
@@ -76,14 +80,16 @@ public sealed partial class Evaluator
         DefineBuiltin("%map-get", args =>
             args[0] switch
             {
-                MapValue map => map.Items.TryGetValue(args[1], out var value) ? value : args[2],
+                MapValue map => TryLookUp(map, args[1], out var value) ? value : args[2],
                 _ => args[2]
             },
             signature: ["coll", "key", "default"], doc: "The value for the key in an immutable map, or the default if it is not one or has no such key.");
+        // Exact, so that what distinct keeps does not depend on the order of an enum's value and its keyword.
+        DefineBuiltin("%seen?", args => Boolean(((SetValue)args[0]).Items.Contains(args[1])));
         DefineBuiltin("%map-has?", args => Boolean(args[0] switch
         {
-            MapValue map => map.Items.ContainsKey(args[1]),
-            SetValue set => set.Items.Contains(args[1]),
+            MapValue map => TryLookUp(map, args[1], out _),
+            SetValue set => Holds(set, args[1]),
             _ => false
         }),
             signature: ["coll", "x"], doc: "True if an immutable map has the key, or an immutable set the item. It is false for anything else.");
@@ -162,10 +168,10 @@ public sealed partial class Evaluator
             switch (item)
             {
                 case VectorValue { Count: 2 } entry:
-                    entries[entry[0]] = entry[1];
+                    entries[HeldAs(entry[0], entries.ContainsKey)] = entry[1];
                     break;
                 case MapValue other:
-                    foreach (var (key, value) in other.Items) entries[key] = value;
+                    foreach (var (key, value) in other.Items) entries[HeldAs(key, entries.ContainsKey)] = value;
                     break;
                 case NilValue:
                     break;
