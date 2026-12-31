@@ -67,8 +67,8 @@ judge what is written out, such as `"ten"` or `:lihgt`, and names whose type you
 (wait "ten")   ; error: this is a String
 ```
 
-They say nothing where they can't be sure which function is called: a local of the same name, a function passed to
-another, or a name that is defined twice. A `suggest` list is never reported.
+They say nothing where they can't be sure which function is called: a local of the same name or a name that
+is defined twice. Types are also [worked out](type-variables.md) through calls. A `suggest` list is never reported.
 
 At the REPL, `(check form)` gives the same findings as data, and `(infer expression)` gives the type that an expression
 would give. Neither runs what you give it:
@@ -89,7 +89,7 @@ The functions of the core library have types too, and `doc` shows them:
 ```lisp
 (doc take)
 ;out> (take n coll)
-;out> Types: n Number, coll (or Seq nil). Returns (or Seq nil).
+;out> Types: n Number, coll (or (Seq A) nil). Returns (Seq A).
 ;out> Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.
 ```
 
