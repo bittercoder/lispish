@@ -119,7 +119,7 @@ internal static class TypePlace
         form.Kind == NodeKind.List && form.Children.IndexOf(child) is > 1 and var at
         && Word(text, form.Children[at - 1]) == ":returns" && IsResultMarker(text, form, at - 1);
 
-    private static bool IsDeftype(string text, Node form) => form.Head is { } head && Word(text, head) == "deftype";
+    private static bool IsDeftype(string text, Node form) => form.Head is { } head && Is(text, head, "deftype");
 
     // Whether this is the type that a deftype gives its name to.
     private static bool IsAliased(string text, Node form, Node child) =>
@@ -146,20 +146,36 @@ internal static class TypePlace
     // The types that are written: of parameters, of results and of what deftype names.
     public static IEnumerable<Node> Written(string text, IEnumerable<Node> nodes)
     {
-        foreach (var node in nodes)
-        {
-            var marker = node.Kind == NodeKind.List && IsParameter(text, node)
-                ? node.Children.FindIndex(c => Word(text, c) == ":type")
-                : -1;
-            var found = marker < 0
-                ? Written(text, node.Children)
-                : Written(text, node.Children.Take(marker)).Concat(node.Children.Skip(marker + 1));
-            foreach (var type in found) yield return type;
-            // Those of the result are found again by the walk above, which takes it for code.
-            foreach (var child in node.Children.Where(c => IsResult(text, node, c) || IsAliased(text, node, c)))
-                yield return child;
-        }
+        var written = new List<Node>();
+        foreach (var node in nodes) Gather(text, node, written);
+        return written;
     }
+
+    // It visits every node of a document at each change to it, so it makes nothing for one that has no type.
+    private static void Gather(string text, Node node, List<Node> written)
+    {
+        var children = node.Children;
+        if (children.Count == 0) return;
+
+        var marker = -1;
+        if (node.Kind == NodeKind.List && IsParameter(text, node))
+            for (var i = 0; marker < 0 && i < children.Count; i++)
+                if (Is(text, children[i], ":type"))
+                    marker = i;
+
+        for (var i = 0; i < (marker < 0 ? children.Count : marker); i++) Gather(text, children[i], written);
+        for (var i = marker < 0 ? children.Count : marker + 1; i < children.Count; i++) written.Add(children[i]);
+
+        // Those of the result are found again by the walk above, which takes it for code.
+        var deftype = IsDeftype(text, node);
+        for (var i = 1; i < children.Count; i++)
+            if (i > 1 && Is(text, children[i - 1], ":returns") && node.Kind == NodeKind.List && IsResultMarker(text, node, i - 1)
+                || deftype && i >= 2 && children[i].Kind != NodeKind.String)
+                written.Add(children[i]);
+    }
+
+    private static bool Is(string text, Node node, string word) =>
+        text.AsSpan(node.Start, Math.Min(node.End, text.Length) - node.Start).SequenceEqual(word);
 
     // The names of types in one type: all but the operators, the values of a set and the code of a test.
     private static IEnumerable<Node> Named(string text, Node type)
