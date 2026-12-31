@@ -60,6 +60,8 @@ public static partial class RaiseSites
             .Where(f => !f.Name.Contains("/bin/") && !f.Name.Contains("/obj/"))
             // The language server and the debug adapter report to an editor, over their protocols.
             .Where(f => !f.Name.Contains("/LanguageServer/") && !f.Name.Contains("/DebugAdapter/"))
+            // The type tables hold signatures written like calls, and run nothing.
+            .Where(f => !(f.Name.Contains("/Typing/") && f.Name.EndsWith(".lsp", StringComparison.Ordinal)))
             .OrderBy(f => f.Name, StringComparer.Ordinal)
             .SelectMany(f => f.Name.EndsWith(".cs", StringComparison.Ordinal) ? InCSharp(f.Name, File.ReadAllText(f.Path))
                 : f.Name.EndsWith(".lsp", StringComparison.Ordinal) ? InLispish(f.Name, File.ReadAllText(f.Path))
