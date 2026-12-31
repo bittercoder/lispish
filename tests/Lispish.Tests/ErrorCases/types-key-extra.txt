@@ -1,0 +1,9 @@
+error: Unknown key
+  ┌─ types-key-extra.lsp:2:22
+  │
+1 │ (defn ship [(to :type {:city String})] to)
+  │                       -------------- to is declared here
+2 │ (ship {:city "Leeds" :citty "York"})
+  │                      ^^^^^^ there is no :citty key
+
+Its keys are :city.

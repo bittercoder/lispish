@@ -77,18 +77,22 @@ public sealed class SignatureHelper(Evaluator evaluator)
     public IReadOnlyList<SignatureLine> Enclosing(string text, int cursor) =>
         [.. CallsAround(text, cursor).Select(c => c.Lines[c.Chosen])];
 
-    // The argument being written, if the innermost list is a call and the argument takes one of a set of values.
-    internal ValueHelp.Argument? ArgumentAt(string text, int cursor)
+    // The type of the parameter that the argument at the cursor is for, in the innermost call around it.
+    internal TypeExpr? ParameterTypeAt(string text, int cursor) =>
+        CallAt(text, cursor) is var (way, list) ? ValueHelp.ParameterAt(way, text, list, cursor)?.Type : null;
+
+    private (CallSignature Way, Node List)? CallAt(string text, int cursor)
     {
         if (CallsAround(text, cursor).FirstOrDefault() is not { Lines: not null } found) return null;
         var line = found.Lines[found.Chosen];
-        var syntax = Syntax.Of(text);
-        var list = syntax.Around(cursor);
+        var list = Syntax.Of(text).Around(cursor);
         while (list is not null && list.Kind != NodeKind.List) list = list.Parent;
-        return list is not null && list.Start == line.Start && line.Way is { } way && line.Active >= 0
-            ? ValueHelp.At(evaluator, way, text, list, cursor)
-            : null;
+        return list is not null && list.Start == line.Start && line.Way is { } way && line.Active >= 0 ? (way, list) : null;
     }
+
+    // The argument being written, if the innermost list is a call and the argument takes one of a set of values.
+    internal ValueHelp.Argument? ArgumentAt(string text, int cursor) =>
+        CallAt(text, cursor) is var (way, list) ? ValueHelp.At(evaluator, way, text, list, cursor) : null;
 
     /// <summary>
     /// The innermost call around the cursor, past its name, with a line for each way of writing it, such as each overload of a

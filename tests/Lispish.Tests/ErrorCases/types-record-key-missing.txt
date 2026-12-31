@@ -1,0 +1,7 @@
+error: Missing key
+  ┌─ types-record-key-missing.lsp:2:8
+  │
+2 │ (Order {})
+  │        ^^ to is missing the key :city
+
+Add :city with a value of type String.

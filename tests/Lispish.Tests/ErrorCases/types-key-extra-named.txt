@@ -1,0 +1,9 @@
+error: Unknown key
+  ┌─ types-key-extra-named.lsp:2:26
+  │
+1 │ (defn ship [&key (to {:city "Leeds"} :type {:city String})] to)
+  │                                            -------------- to is declared here
+2 │ (ship :to {:city "Leeds" :zip "LS1"})
+  │                          ^^^^ there is no :zip key
+
+Its keys are :city.

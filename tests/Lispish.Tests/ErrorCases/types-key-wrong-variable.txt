@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ types-key-wrong-variable.lsp:3:7
+  │
+1 │ (defn ship [(to :type {:city String})] to)
+  │                       -------------- to is declared here
+  ⋮
+3 │ (ship mine)
+  │       ^^^^ key :city of to is an Integer
+
+ship expects key :city of to to be:
+
+    String
+
+But it was given:
+
+    5
+
+Give a value that fits, or change the declared type.

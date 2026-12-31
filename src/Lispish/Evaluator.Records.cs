@@ -125,13 +125,15 @@ public sealed partial class Evaluator
         };
 
     // A record's field can be of the record itself, or of the union it is a case of, which have no names yet.
-    private DeclaredParameter FieldType(RecordType record, string field, SExprBase written, List form, Environment env) =>
-        new(field, TypeSyntax.Read(written, symbol => symbol.Name == record.Name
+    private DeclaredParameter FieldType(RecordType record, string field, SExprBase written, List form, Environment env)
+    {
+        var type = TypeSyntax.Read(written, symbol => symbol.Name == record.Name
             ? new DeclaredType(symbol.Name, record, null)
             : _pendingUnions.ContainsKey((env.ModuleName ?? "", symbol.Name))
                 ? new DeclaredType(symbol.Name, null, CaseTest(env.ModuleName ?? "", symbol.Name))
-                : TypeNamedBy(symbol, env)), written.ToSyntax(),
-            written.Position.IsKnown ? written.Position : form.Position);
+                : TypeNamedBy(symbol, env));
+        return Declare(field, written, type, form);
+    }
 
     private readonly ConcurrentDictionary<(string Space, string Name), bool> _pendingUnions = new();
 
@@ -281,12 +283,26 @@ public sealed partial class Evaluator
             if (type.Types[i] is not { } declared) continue;
             if (!Fits(values[i], declared.Type, type.Scope!, default))
             {
-                var (shown, kind, expected) = Said(declared, values[i]);
-                throw EvalException.Blaming($"{type.Name}: {declared.Name} must be {expected}, but was given {shown}, {kind}",
+                var found = Mismatch.Find(values[i], declared.Type, written: false);
+                if (found is { Trouble: Trouble.MissingKey or Trouble.Count })
+                    throw EvalException.Blaming(
+                        $"{type.Name}: {Where(found, declared.Name)} {Lacks(found)}",
+                        new Blame(argumentOf?.Invoke(i) ?? i, type.Name, declared.Written, values[i])
+                        {
+                            Fault = (found.Trouble == Trouble.Count ? "Wrong number of items" : "Missing key",
+                                $"{Where(found, declared.Name)} {Lacks(found)}"),
+                            Hint = Remedy(found)
+                        });
+                var inside = found is { Trouble: Trouble.Wrong, Path.Count: > 0 } ? found : null;
+                var said = inside is null ? declared : declared with { Type = inside.Type, Written = inside.Type.ToString() };
+                var given = inside?.Value ?? values[i];
+                var where = inside is null ? declared.Name : Where(inside, declared.Name);
+                var (shown, kind, expected) = Said(said, given);
+                throw EvalException.Blaming($"{type.Name}: {where} must be {expected}, but was given {shown}, {kind}",
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
-                        Fault = ("Wrong type", $"this is {kind}"),
-                        Hint = Advice(declared, values[i])
+                        Fault = ("Wrong type", inside is null ? $"this is {kind}" : $"{where} is {kind}"),
+                        Hint = Advice(said, given)
                     });
             }
 

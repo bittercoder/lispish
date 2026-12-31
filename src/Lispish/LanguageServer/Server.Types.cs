@@ -55,6 +55,21 @@ internal sealed partial class Server
                 continue;
             }
 
+            if (form is { Count: >= 3, First: Symbol { Name: "deftype" } })
+            {
+                try
+                {
+                    // Read only for the names that no type has, which are reported as they are found.
+                    TypeSyntax.Read(Evaluator.ReadDeftype(form).Type, Named(file, lists, unknown: true));
+                }
+                catch (EvalException)
+                {
+                    // The shape of the form is reported by the form's own check.
+                }
+
+                continue;
+            }
+
             if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
             // A macro's body is what makes the code, not what a call of it gives.
             if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
@@ -357,6 +372,23 @@ internal sealed partial class Server
                             var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values);
                             enums.Add(set);
                             types.TryAdd(name, set);
+                        }
+                        catch (EvalException)
+                        {
+                            types.TryAdd(name, TypeExpr.Any);
+                        }
+
+                        break;
+                    case "deftype":
+                        try
+                        {
+                            var written = Evaluator.ReadDeftype(form).Type;
+                            var meant = TypeSyntax.Read(written, symbol => types.GetValueOrDefault(symbol.Name)
+                                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any);
+                            var aliased = meant.Named(name);
+                            // A name for an enum takes its members as the enum does.
+                            if (enums.Contains(meant)) enums.Add(aliased);
+                            types.TryAdd(name, aliased);
                         }
                         catch (EvalException)
                         {

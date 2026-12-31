@@ -1,0 +1,7 @@
+error: Wrong type
+  ┌─ types-record-item.lsp:2:8
+  │
+2 │ (Order (list "a" 2))
+  │        ^^^^^^^^^^^^ item 2 of lines is an Integer
+
+Give lines a value that fits, or change its declared type.

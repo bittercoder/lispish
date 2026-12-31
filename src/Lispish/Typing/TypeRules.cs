@@ -42,7 +42,7 @@ internal static class TypeRules
             WhereType where => Carry(where.Type).Carrier,
             ValuesType values => values.Values.Select(v => CarrierOf(v.Value)).Distinct().ToList() is [var one] ? one : typeof(object),
             ShapeType => typeof(MapValue),
-            FunctionType => typeof(Delegate),
+            FunctionType => typeof(object),
             UnionType union => union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one] ? Carry(one).Carrier : typeof(object),
             _ => typeof(object)
         };
@@ -85,7 +85,8 @@ internal static class TypeRules
             // What the values are is known, so each is asked as it would be when it arrives.
             case (ValuesType { Open: false } values, _):
                 var each = Either(values.Values.Select(v => Accepts(v.Value, to) ? Fit.Always : Fit.Never));
-                return HasTest(to) ? AtBest(each) : each;
+                // A test is not run here, so what has one is never certain to fit.
+                return CallSignature.IsTested(to) ? AtBest(each) : each;
             case (_, UnionType union):
                 return union.Choices.Max(c => Between(from, c));
             case (_, IntersectionType all):
@@ -106,6 +107,9 @@ internal static class TypeRules
                 if (values.Open) return Fit.Always;
                 var carrier = Carry(from).Carrier;
                 return values.Values.Any(v => carrier.IsAssignableFrom(CarrierOf(v.Value))) ? Fit.Checked : Fit.Never;
+            case (TupleType held, TupleType asked):
+                return held.Items.Count != asked.Items.Count ? Fit.Never
+                    : held.Items.Zip(asked.Items).Select(p => Between(p.First, p.Second)).DefaultIfEmpty(Fit.Always).Min();
             case (NamedType named, ShapeType):
                 return named.Name is "Map" or "Object" ? Fit.Checked : Fit.Never;
             case (ShapeType held, ShapeType asked):
@@ -123,16 +127,6 @@ internal static class TypeRules
     }
 
     private static System.Type CarrierOf(SExprBase value) => DotNet.Natural(value)?.GetType() ?? value.GetType();
-
-    // A test is not run here, so what has one is never certain to fit.
-    private static bool HasTest(TypeExpr type) => type switch
-    {
-        WhereType => true,
-        BoundedType bounded => HasTest(bounded.Type),
-        UnionType union => union.Choices.Any(HasTest),
-        IntersectionType all => all.All.Any(HasTest),
-        _ => false
-    };
 
     private static Fit AtBest(Fit fit) => fit == Fit.Never ? Fit.Never : Fit.Checked;
 
@@ -196,12 +190,13 @@ internal static class TypeRules
         "Symbol" => value is Symbol,
         "List" => value is List list && AllOf(list, type, passes),
         "Vector" => value is VectorValue && AllOf(Items(value)!, type, passes),
+        "Array" when type.Arguments.Count > 0 => value is DotNetObject { Value: System.Array } && AllOf(Items(value)!, type, passes),
         "Set" => value is SetValue set && AllOf(set.Items, type, passes),
         // A lazy sequence is not run to see what is in it.
         "LazySeq" => value is LazySeq,
         // What is walked without a list of its items is not run to see what is in it.
         "Seq" => Items(value) is { } items ? AllOf(items, type, passes)
-            : value is LazySeq || type.Arguments.Count == 0 && Evaluator.IsSeqable(value),
+            : IsWalkedOnce(value) || type.Arguments.Count == 0 && Evaluator.IsSeqable(value),
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
             || map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes))),
         "Function" => Evaluator.IsCallable(value),
@@ -233,8 +228,19 @@ internal static class TypeRules
         type.GetInterfaces().Prepend(type).Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == definition)
         || type.BaseType is { } parent && Is(parent, definition);
 
-    private static IEnumerable<SExprBase>? Items(SExprBase value) => value switch
+    private static bool IsWalkedOnce(SExprBase value) =>
+        value is LazySeq || value is DotNetObject { Value: System.Collections.IEnumerable held } && !IsCollection(held);
+
+    // A HashSet is a collection only by its generic interfaces.
+    private static bool IsCollection(object value) => value is System.Collections.ICollection
+        || value.GetType().GetInterfaces().Any(i => i.IsGenericType
+            && (i.GetGenericTypeDefinition() == typeof(ICollection<>) || i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>)));
+
+    // The items of what can be walked without making or using up anything, which a lazy sequence cannot.
+    internal static IEnumerable<SExprBase>? Items(SExprBase value) => value switch
     {
+        DotNetObject { Value: System.Collections.IEnumerable held and not System.Collections.IDictionary } when IsCollection(held) =>
+            held.Cast<object?>().Select(DotNet.ToLispish),
         List list => list,
         VectorValue vector => vector.Items,
         SetValue set => set.Items,
@@ -243,13 +249,20 @@ internal static class TypeRules
 
     private static bool Within(SExprBase value, Bound bound)
     {
-        var length = value is StringValue text ? text.Value.Length : Items(value)?.Count();
+        var length = value switch
+        {
+            StringValue text => text.Value.Length,
+            MapValue map => map.Count,
+            DotNetObject { Value: System.Collections.ICollection held } => held.Count,
+            _ => Items(value)?.Count()
+        };
         return bound.Name switch
         {
             "min" => Compare(value, bound.Value) >= 0,
             "max" => Compare(value, bound.Value) <= 0,
-            "min-length" => length >= Evaluator.ToDouble(bound.Value),
-            "max-length" => length <= Evaluator.ToDouble(bound.Value),
+            // The length of a sequence that is made as it is walked is not known without walking it.
+            "min-length" => IsWalkedOnce(value) || length >= Evaluator.ToDouble(bound.Value),
+            "max-length" => IsWalkedOnce(value) || length <= Evaluator.ToDouble(bound.Value),
             "matches" => value is StringValue s && bound.Value is StringValue pattern && Regex.IsMatch(s.Value, pattern.Value),
             _ => true
         };

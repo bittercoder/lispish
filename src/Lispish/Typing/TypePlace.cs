@@ -43,6 +43,21 @@ internal static class TypePlace
         if (chain.Count > 0 && IsInTest(text, chain[^1])) return null;
         // What a key of metadata is given is no parameter, though it is written where one might be.
         if (chain.Any(list => list.Children is [var first, ..] && Word(text, first) == ":meta")) return null;
+        // After the name of a deftype, or its doc.
+        for (var depth = chain.Count - 1; depth >= 0; depth--)
+        {
+            var form = chain[depth];
+            if (!IsDeftype(text, form)) continue;
+            if (depth < chain.Count - 1)
+            {
+                if (IsAliased(text, form, chain[depth + 1])) return InType(text, chain[^1], start);
+                continue;
+            }
+
+            var before = form.Children.Count(c => c.Start < start && c.End <= start);
+            if (before == 2 || before == 3 && form.Children[2].Kind == NodeKind.String) return new(Part.Type);
+        }
+
         // After :returns, either the type itself or inside it.
         for (var depth = chain.Count - 1; depth >= 0; depth--)
         {
@@ -102,13 +117,19 @@ internal static class TypePlace
         form.Kind == NodeKind.List && form.Children.IndexOf(child) is > 1 and var at
         && Word(text, form.Children[at - 1]) == ":returns" && IsResultMarker(text, form, at - 1);
 
-    // Whether a list is part of a type that a parameter or a result is written with.
+    private static bool IsDeftype(string text, Node form) => form.Head is { } head && Word(text, head) == "deftype";
+
+    // Whether this is the type that a deftype gives its name to.
+    private static bool IsAliased(string text, Node form, Node child) =>
+        IsDeftype(text, form) && form.Children.IndexOf(child) >= 2 && child.Kind != NodeKind.String;
+
+    // Whether a list is part of a type that a parameter, a result or a deftype is written with.
     public static bool IsInType(string text, Node list) => !IsInTest(text, list) && IsWrittenInType(text, list);
 
     private static bool IsWrittenInType(string text, Node list)
     {
         for (var child = list; child.Parent is { } parent; child = parent)
-            if (IsResult(text, parent, child)
+            if (IsResult(text, parent, child) || IsAliased(text, parent, child)
                 || parent.Kind == NodeKind.List && IsParameter(text, parent)
                 && parent.Children.FindIndex(c => Word(text, c) == ":type") is var marker and >= 0
                 && parent.Children.IndexOf(child) > marker)
@@ -129,7 +150,7 @@ internal static class TypePlace
                 : Names(text, node.Children.Take(marker)).Concat(node.Children.Skip(marker + 1).SelectMany(c => Named(text, c)));
             foreach (var name in found) yield return name;
             // Those of the result are found again by the walk above, which takes it for code.
-            foreach (var child in node.Children.Where(c => IsResult(text, node, c)))
+            foreach (var child in node.Children.Where(c => IsResult(text, node, c) || IsAliased(text, node, c)))
                 foreach (var name in Named(text, child))
                     yield return name;
         }
@@ -145,6 +166,11 @@ internal static class TypePlace
             return word is "nil" || word[0] is ':' or '"' or '#' || number ? [] : [type];
         }
 
+        // Every second item of a shape is a type, as are the parameters of an fn.
+        if (type.Kind == NodeKind.Braces) return type.Children.Where((_, i) => i % 2 == 1).SelectMany(c => Named(text, c));
+        if (type.Kind == NodeKind.Vector)
+            return type.Children.Where(c => c.Kind != NodeKind.Atom || Word(text, c) is not ("&" or "&key"))
+                .SelectMany(c => Named(text, c));
         if (type is not { Head: { } head }) return [];
         var arguments = type.Children.Skip(1);
         return Word(text, head) switch
@@ -157,6 +183,9 @@ internal static class TypePlace
 
     private static Found InType(string text, Node list, int start)
     {
+        if (list.Kind == NodeKind.Vector) return new(Part.Type, List: list);
+        if (list.Kind == NodeKind.Braces)
+            return new(list.Children.Count(c => c.Start < start && c.End <= start) % 2 == 1 ? Part.Type : Part.Other, List: list);
         if (list.Children.Count == 0 || list.Children[0].Start >= start) return new(Part.Operator, List: list);
         var head = Word(text, list.Children[0]);
         var before = list.Children.Skip(1).Count(c => c.Start < start && c.End <= start);
@@ -165,7 +194,8 @@ internal static class TypePlace
         {
             _ when last.StartsWith(':') && last != ":type" => Part.Other,
             "Integer" or "Number" or "String" => Part.Bounds,
-            "or" => Part.Type,
+            "or" or "Tuple" or "Optional" => Part.Type,
+            "fn" => before == 1 ? Part.Type : Part.Other,
             "where" => before == 0 ? Part.Type : Part.Other,
             "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" => before == 0 ? Part.Type : Part.Bounds,
             "Map" => before < 2 ? Part.Type : Part.Bounds,

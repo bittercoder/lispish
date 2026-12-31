@@ -1,0 +1,9 @@
+error: Missing key
+  ┌─ types-key-missing.lsp:2:7
+  │
+1 │ (defn ship [(to :type {:street String :city String})] to)
+  │                       ----------------------------- to is declared here
+2 │ (ship {:street "1 High Street"})
+  │       ^^^^^^^^^^^^^^^^^^^^^^^^^ this has no :city key
+
+Add :city with a value of type String.

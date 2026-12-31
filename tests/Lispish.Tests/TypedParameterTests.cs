@@ -62,7 +62,7 @@ public class TypedParameterTests
     [InlineData("(String :max 3)", ":max bounds a number, and String is not one")]
     [InlineData("(List String :min 1)", ":min bounds a number, and List is not one")]
     [InlineData("(Integer :min-length 2)", ":min-length bounds a length, and Integer has none")]
-    [InlineData("(Map Keyword String :max-length 1)", ":max-length bounds a length, and Map has none")]
+    [InlineData("(LazySeq String :max-length 1)", ":max-length bounds a length, and LazySeq has none")]
     [InlineData("(List String :matches \"a\")", ":matches is a pattern for a string, and List is not one")]
     [InlineData("(Number :matches \"a\")", ":matches is a pattern for a string, and Number is not one")]
     public void A_bound_that_cannot_be_applied_is_refused(string type, string message) =>

@@ -27,6 +27,7 @@ naming-conventions.md
 functions.md
 typed-parameters.md
 value-sets.md
+shapes.md
 argument-rules.md
 destructuring.md
 quoting.md

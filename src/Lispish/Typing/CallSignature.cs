@@ -252,6 +252,9 @@ public sealed record CallSignature
         WhereType => true,
         NamedType named => named.Arguments.Any(IsTested),
         UnionType union => union.Choices.Any(IsTested),
+        IntersectionType all => all.All.Any(IsTested),
+        TupleType tuple => tuple.Items.Any(IsTested),
+        ShapeType shape => shape.Entries.Any(e => IsTested(e.Type)),
         BoundedType bounded => IsTested(bounded.Type),
         _ => false
     };

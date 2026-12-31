@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-fn-marker.lsp:1:26
+  │
+1 │ (defn check [(test :type (fn [String &] Boolean))] test)
+  │                          ^^^^^^^^^^^^^^^^^^^^^^^ this is not a type
+
+Write the parameter types in square brackets and then the result, as in (fn [String] Boolean).

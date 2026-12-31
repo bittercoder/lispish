@@ -1,0 +1,8 @@
+error: Unknown key
+  ┌─ types-key-extra-def.lsp:1:49
+  │
+1 │ (def (home :type {:city String}) {:city "Leeds" :zip "LS1"})
+  │                  -------------- home is declared here
+  │                                                 ^^^^ there is no :zip key
+
+Its keys are :city.

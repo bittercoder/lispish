@@ -7,7 +7,7 @@ internal static class TypeSyntax
 {
     private static readonly string[] BoundNames = ["min", "max", "min-length", "max-length", "matches"];
 
-    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map"];
+    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional"];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
 
@@ -47,6 +47,8 @@ internal static class TypeSyntax
                 return TypeExpr.Nil;
             case Symbol symbol:
                 return named(symbol);
+            case MapValue map:
+                return Shape(map, named);
             case List { IsEmpty: false, First: Symbol head } list:
                 var rest = list.Rest.ToArray();
                 if (head.Name == "or")
@@ -57,6 +59,13 @@ internal static class TypeSyntax
                     return rest is [var of, var test, StringValue description]
                         ? new WhereType(Read(of, named), test, description.Value)
                         : throw Wrong(list, "where takes a type, a test and a description, as in (where Integer even? \"an even number\").");
+                if (head.Name == "Tuple")
+                    return new TupleType([.. rest.Select(c => Read(c, named))]);
+                if (head.Name == "fn")
+                    return Function(list, rest, named);
+                if (head.Name == "Optional")
+                    throw Bad("Optional is written for a key of a shape", head.Position, "no key of a shape holds this",
+                        "Write (or T nil) for a value that may be nil.");
                 if (head.Name is "one-of" or "suggest")
                     return Values(head.Name, list, rest);
                 if (head.Name is "Integer" or "Number" or "String")
@@ -71,6 +80,63 @@ internal static class TypeSyntax
                     "Write the name of a type, such as String or Integer.");
         }
     }
+
+    // In the order the keys are written, which a map does not keep.
+    private static ShapeType Shape(MapValue map, Func<Symbol, TypeExpr> named)
+    {
+        var entries = map.Items
+            .OrderBy(e => (e.Key.Position.Line, e.Key.Position.Column))
+            .ThenBy(e => e.Key.ToSyntax(), StringComparer.Ordinal)
+            .Select(e =>
+            {
+                if (e.Key is not KeywordValue key)
+                    throw Bad($"a key of a shape is a keyword, got {e.Key.ToSyntax()}", e.Key.Position, "this is not a keyword",
+                        "Write the key as a keyword and then its type, as in {:city String}.");
+                return e.Value is List { First: Symbol { Name: "Optional" } } list
+                    ? list.Count == 2 ? new ShapeEntry(key.Name, Read(list[1], named), Optional: true)
+                        : throw Wrong(list, "Optional takes one type, as in (Optional String).")
+                    : new ShapeEntry(key.Name, Read(e.Value, named));
+            });
+        return new ShapeType([.. entries]);
+    }
+
+    // (fn [A B & C] R), with &key and a shape for the named arguments.
+    private static FunctionType Function(List list, SExprBase[] rest, Func<Symbol, TypeExpr> named)
+    {
+        const string Example = "Write the parameter types in square brackets and then the result, as in (fn [String] Boolean).";
+        if (rest is not [var written, var result] || BindingList.Items(written)?.ToArray() is not { } items)
+            throw Wrong(list, Example);
+        var parameters = new System.Collections.Generic.List<TypeExpr>();
+        TypeExpr? more = null;
+        ShapeType? keys = null;
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (items[i] is Symbol { Name: "&" } && i + 1 < items.Length) more = Read(items[++i], named);
+            else if (items[i] is Symbol { Name: "&key" } && i + 1 < items.Length && items[i + 1] is MapValue map)
+            {
+                keys = Shape(map, named);
+                i++;
+            }
+            else if (items[i] is Symbol { Name: "&" or "&key" })
+                throw Wrong(list, Example);
+            else parameters.Add(Read(items[i], named));
+        }
+
+        return new FunctionType(parameters, Read(result, named), more, keys);
+    }
+
+    /// <summary>Whether the type that is written holds a shape, whose keys cannot be told by a map's own order.</summary>
+    private static bool HoldsMap(SExprBase written) => written switch
+    {
+        MapValue => true,
+        List list => list.Any(HoldsMap),
+        VectorValue vector => vector.Items.Any(HoldsMap),
+        _ => false
+    };
+
+    /// <summary>The type as a signature or an error writes it.</summary>
+    public static string Written(SExprBase written, TypeExpr read) =>
+        HoldsMap(written) ? read.ToString() : Undescribed(written).ToSyntax();
 
     /// <summary>A value written out in full, which can be judged without running anything.</summary>
     public static bool IsLiteral(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue
@@ -145,9 +211,9 @@ internal static class TypeSyntax
             throw Bad($"{name} bounds a number, and {head} is not one", keyword.Position, "this does not suit the type",
                 $"Bound a length with :min-length or :max-length, or write {name} on Integer or Number.");
 
-        if (keyword.Name is "min-length" or "max-length" && head is not ("String" or "List" or "Vector" or "Set" or "Seq"))
+        if (keyword.Name is "min-length" or "max-length" && head is not ("String" or "List" or "Vector" or "Set" or "Seq" or "Array" or "Map"))
             throw Bad($"{name} bounds a length, and {head} has none", keyword.Position, "this does not suit the type",
-                $"Write {name} on String, List, Vector, Set or Seq, or use where.");
+                $"Write {name} on String, List, Vector, Set, Map, Array or Seq, or use where.");
         if (keyword.Name is "matches" && head is not "String")
             throw Bad($"{name} is a pattern for a string, and {head} is not one", keyword.Position,
                 "this does not suit the type", $"Write {name} on String, or use where.");

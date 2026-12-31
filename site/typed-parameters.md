@@ -104,7 +104,8 @@ special forms, macros and the data frame library.
 | `Integer`, `Number` | A whole number of any size, or a number of any kind |
 | `Byte`, `Int16`, `Int32`, `Int64`, `Single`, `Double`, `Decimal` | A number that .NET would take as that type |
 | `String`, `Char`, `Boolean`, `Keyword`, `Symbol`, `Function` | A value of that kind |
-| `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Seq` | A collection. `(List Int32)` checks the items too |
+| `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Array`, `Seq` | A collection. `(List Int32)` checks [the items](shapes.md) too |
+| `{:street String}`, `(Tuple A B)`, `(fn [A] B)` | A [shape](shapes.md), a fixed list, or a function |
 | `Pid`, `Ref`, `Atom`, `TRef`, `Agent`, `Chan` | A process's id, a reference, an atom, a tref, an agent or a channel |
 | `Any`, `Object` | Anything, or anything but `nil` |
 | `(one-of :a :b)`, `(suggest :a :b)` | [One of the values](value-sets.md), or any value with those offered |
@@ -125,7 +126,7 @@ one.
 
 ## Bounds and tests
 
-`Integer` and `Number` take `:min` and `:max`. `String`, `List`, `Vector`, `Set` and `Seq` take `:min-length` and
+`Integer` and `Number` take `:min` and `:max`. `String`, `List`, `Vector`, `Set`, `Map`, `Array` and `Seq` take `:min-length` and
 `:max-length`, and `String` also takes `:matches`. Each bound is written out as a value. For anything else, such as a limit that is worked out, `where` takes a type, a test and
 a description. The description is what the error says was expected.
 

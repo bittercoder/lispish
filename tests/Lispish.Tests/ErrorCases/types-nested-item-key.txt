@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ types-nested-item-key.lsp:3:8
+  │
+1 │ (defn total [(orders :type (Vector {:total Int32}))] orders)
+  │                            ----------------------- orders is declared here
+  ⋮
+3 │ (total mine)
+  │        ^^^^ key :total of item 2 of orders is a String
+
+total expects key :total of item 2 of orders to be:
+
+    Int32
+
+But it was given:
+
+    "2"
+
+Give a value that fits, or change the declared type.

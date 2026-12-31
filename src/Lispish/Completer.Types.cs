@@ -15,6 +15,7 @@ public sealed partial class Completer
         var typed = text[start..cursor];
         if (typed.Length > 0 && typed.IndexOfAny(['/', '.']) >= 0) return null;
         if (InDeclaration(text, start, cursor) is { } rule) return rule;
+        if (ShapeKeys(text, start, cursor) is { } keys) return keys;
         if (TypePlace.At(text, Read(text), start, cursor) is { } place) return InType(text, start, cursor, place);
         if (typed.Length > 0 && typed[0] != ':') return null;
 
@@ -84,7 +85,7 @@ public sealed partial class Completer
             case TypePlace.Part.Type:
                 var named = Types(text, start, start);
                 var kinds = named.Items.Select((item, i) => (item, kind: named.Kind(i))).ToDictionary(p => p.item, p => p.kind);
-                string[] operators = ["or", "one-of", "where"];
+                string[] operators = ["or", "one-of", "where", "Tuple", "fn"];
                 return Matching(start, typed, [.. named.Items, .. BuiltInType.All.Keys, .. operators],
                     TypeHelp.DocOf, name => kinds.GetValueOrDefault(name) ?? "built-in-type",
                     name => operators.Contains(name) ? 2 : kinds.ContainsKey(name) ? 0 : 1) with { Exclusive = true };
