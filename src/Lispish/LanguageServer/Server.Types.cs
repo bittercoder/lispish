@@ -111,20 +111,24 @@ internal sealed partial class Server
             return MatchedAs(symbol, resolution.Declaration!.Range.Start) ?? declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 
+        // Looking for tests walks the forms around every name, so is left where there is none.
+        var narrows = text.Contains("matches?", StringComparison.Ordinal);
+
         // What a matches? that has held found of this very name, and not of another by it.
         DeclaredParameter? MatchedAs(Symbol symbol, int declaration)
         {
+            if (!narrows) return null;
             var guards = Narrowing.At(text, syntax, index.Offset(symbol.Position), symbol.Name);
             foreach (var (type, name) in guards)
             {
                 if (resolver.Resolve(name.Start)?.Declaration?.Range.Start != declaration) continue;
                 try
                 {
-                    var written = Parser.ParseAll(text[type.Start..type.End]).Single();
+                    if (Narrowing.Read(text, type) is not { } written) return null;
                     var found = TypeSyntax.Read(written, Named(file, lists));
                     return new DeclaredParameter(symbol.Name, found, found.ToString(), default) { Matched = true };
                 }
-                catch (Exception e) when (e is ParseException or EvalException)
+                catch (EvalException)
                 {
                     return null;
                 }

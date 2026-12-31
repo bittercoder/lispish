@@ -115,15 +115,13 @@ public sealed partial class Completer
     {
         try
         {
-            var type = Parser.ParseAll(text[written.Start..Math.Min(written.End, text.Length)]) is [var one]
-                ? Mismatch.Held(TypeSyntax.Read(one))
-                : null;
+            var type = Narrowing.Read(text, written) is { } one ? Mismatch.Held(TypeSyntax.Read(one)) : null;
             if (type is not NamedType named) return null;
             var carrier = BuiltInType.All.GetValueOrDefault(named.Name)?.Carrier
                           ?? (DotNet.TryFindType(ExpandAlias(named.Name, text), out var found) ? found : null);
             return Usable(carrier) && carrier != typeof(object) ? carrier : null;
         }
-        catch (Exception e) when (e is ParseException or EvalException)
+        catch (EvalException)
         {
             return null;
         }

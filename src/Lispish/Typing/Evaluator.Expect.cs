@@ -52,8 +52,7 @@ public sealed partial class Evaluator
         var asked = ReadType(type, env);
         var value = Eval(written, env);
         if (Fits(value, asked, env, written.Position)) return List.Empty;
-        var found = Mismatch.All(value, asked, written: false,
-            (test, given) => Invoke(Eval(test, env), [given], written.Position).IsTruthy);
+        var found = Mismatch.All(value, asked, written: false, Passes(env, written.Position));
         return new List([.. found.Select(Explained)]);
     }
 
@@ -92,7 +91,10 @@ public sealed partial class Evaluator
     private SExprBase Checking(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at)
     {
         if (Mismatch.Held(declared.Type) is not NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] }
-            || value is not ISequence sequence || Remembered.LazyEnd(sequence) is not { } lazy || IsCheckedFor(lazy, item))
+            || value is not ISequence sequence
+            // A marked cell is of a sequence that has no lazy end, so it is not walked to look for one.
+            || value is ConsSequence { Checked: TypeExpr marked } && Remembered.Covers(marked, item)
+            || Remembered.LazyEnd(sequence) is not { } lazy || IsCheckedFor(lazy, item))
             return value;
 
         // Apart, so that a check of what is not lazy allocates nothing for it.
@@ -114,8 +116,7 @@ public sealed partial class Evaluator
         {
             if (!rest.TryUncons(out var first, out var next)) return List.Empty;
             if (Fits(first, item, scope, at)) return new ConsSequence(first, Next(next, index + 1));
-            var wrong = Mismatch.Find(first, item, written: false,
-                            (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy)
+            var wrong = Mismatch.Find(first, item, written: false, Passes(scope, at))
                         ?? new Mismatch(Trouble.Wrong, [], first, item);
             throw Inside(name, declared.Name, declared, wrong with { Path = [new PathStep(index), .. wrong.Path] }, at,
                 pointsAtIt: false);

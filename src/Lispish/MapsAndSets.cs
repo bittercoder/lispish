@@ -30,7 +30,7 @@ public sealed partial class Evaluator
             return args[0] switch
             {
                 VectorValue vector => Marked(vector, AssocVector(vector, args), Pairs(args).Select(p => p.Item2!)),
-                MapValue or NilValue => Marked(Map("assoc", args[0], 0), AssocMap(Map("assoc", args[0], 0), args), () => Pairs(args)),
+                MapValue or NilValue => AssocMarked(Map("assoc", args[0], 0), args),
                 var other => throw Unsupported("assoc", "a map or vector", other)
             };
         },
@@ -40,7 +40,7 @@ public sealed partial class Evaluator
             if (args.Count < 1) throw EvalException.Misused("dissoc takes a map, then keys");
             var map = Map("dissoc", args[0], 0);
             // What is left still fits.
-            return Marked(map, new MapValue(map.Items.RemoveRange(args.Skip(1))), () => []);
+            return Marked(map, new MapValue(map.Items.RemoveRange(args.Skip(1))), []);
         },
             signature: ["map", "& keys"], doc: "Gives another map without the keys. The map is left as it is.");
         DefineBuiltin("conj", args =>
@@ -105,9 +105,14 @@ public sealed partial class Evaluator
         return new MapValue(entries.ToImmutable());
     }
 
-    private bool UnionTest(SExprBase test, SExprBase value) => Invoke(test, [value], default).IsTruthy;
+    // The test of a union in the type of a mark, made once, as most collections have no mark to carry.
+    private Func<SExprBase, SExprBase, bool>? _unionTest;
 
-    private MapValue Marked(MapValue from, MapValue made, Func<IEnumerable<(SExprBase, SExprBase?)>> added)
+    private Func<SExprBase, SExprBase, bool> UnionTest => _unionTest ??= (test, value) => Invoke(test, [value], default).IsTruthy;
+
+    private MapValue AssocMarked(MapValue map, IReadOnlyList<SExprBase> args) => Marked(map, AssocMap(map, args), Pairs(args));
+
+    private MapValue Marked(MapValue from, MapValue made, IEnumerable<(SExprBase, SExprBase?)> added)
     {
         Remembered.Carry(from.Items, made.Items, added, UnionTest);
         return made;
@@ -115,7 +120,7 @@ public sealed partial class Evaluator
 
     private SetValue Marked(SetValue from, SetValue made, IEnumerable<SExprBase> added)
     {
-        Remembered.Carry(from.Items, made.Items, () => added.Select(i => (i, (SExprBase?)null)), UnionTest);
+        Remembered.Carry(from.Items, made.Items, added.Select(i => (i, (SExprBase?)null)), UnionTest);
         return made;
     }
 
@@ -171,7 +176,7 @@ public sealed partial class Evaluator
         }
 
         // Only what was added is checked: the whole dictionary is not looked through for it.
-        return Marked(map, new MapValue(entries.ToImmutable()), () => added.SelectMany(item => item switch
+        return Marked(map, new MapValue(entries.ToImmutable()), added.SelectMany(item => item switch
         {
             VectorValue entry => [(entry[0], (SExprBase?)entry[1])],
             MapValue other => other.Items.Select(e => (e.Key, (SExprBase?)e.Value)),

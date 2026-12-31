@@ -6,6 +6,19 @@ internal static class Narrowing
     /// <summary>A test that held: the type as written, and the name that it was asked of.</summary>
     public readonly record struct Guard(Node Type, Node Name);
 
+    /// <summary>The type of a guard as data, or null where it is half written.</summary>
+    public static SExprBase? Read(string text, Node type)
+    {
+        try
+        {
+            return Parser.ParseAll(text[type.Start..Math.Min(type.End, text.Length)]) is [var one] ? one : null;
+        }
+        catch (ParseException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The tests of <paramref name="name"/> that have held at <paramref name="offset"/>, the nearest first.</summary>
     public static IEnumerable<Guard> At(string text, Syntax syntax, int offset, string name)
     {

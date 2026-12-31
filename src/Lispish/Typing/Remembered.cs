@@ -24,7 +24,8 @@ internal static class Remembered
             if (!TypeRules.Accepts(cell.First, item, passes)) return false;
         }
 
-        if (!Keeps(item, passes)) return true;
+        // Where nothing had to be looked at there is nothing new to mark.
+        if (cell == list || !Keeps(item, passes)) return true;
         for (var passed = list; !ReferenceEquals(passed, cell); passed = passed.Rest) passed.Checked = item;
         return true;
     }
@@ -63,15 +64,15 @@ internal static class Remembered
     public static TypeExpr? MarkOf(object items) => Wholes.TryGetValue(items, out var mark) ? mark : null;
 
     // A dictionary or set made from a marked one keeps the mark if what was added fits it too.
-    public static void Carry(object from, object to, Func<IEnumerable<(SExprBase Key, SExprBase? Value)>> added,
+    public static void Carry(object from, object to, IEnumerable<(SExprBase Key, SExprBase? Value)> added,
         Func<SExprBase, SExprBase, bool> passes)
     {
         if (MarkOf(from) is not NamedType mark) return;
         var fits = mark.Arguments switch
         {
-            [var key, var value] => added().All(e =>
+            [var key, var value] => added.All(e =>
                 TypeRules.Accepts(e.Key, key, passes) && TypeRules.Accepts(e.Value!, value, passes)),
-            [var item] => added().All(e => TypeRules.Accepts(e.Key, item, passes)),
+            [var item] => added.All(e => TypeRules.Accepts(e.Key, item, passes)),
             _ => false
         };
         if (fits) Wholes.AddOrUpdate(to, mark);
@@ -112,7 +113,8 @@ internal static class Remembered
             break;
         }
 
-        if (!Keeps(item, passes) || LazyEnd(sequence) is not null) return true;
+        // The end is not looked for where nothing was walked, as that would take as long as checking does.
+        if (ReferenceEquals(at, sequence) || !Keeps(item, passes) || !IsMade(sequence)) return true;
         for (var passed = sequence; passed is ConsSequence cons && !ReferenceEquals(passed, at); passed = cons.Tail)
             cons.Checked = item;
         return true;

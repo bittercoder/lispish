@@ -359,7 +359,7 @@ public sealed partial class Evaluator
 
     // What a function or macro gave, as it is to be passed on; a result that its :returns refuses is an error.
     private SExprBase CheckResult(string name, DeclaredParameter returns, SExprBase value, Environment scope, SourcePosition at) =>
-        TryAdmit(name, returns with { Name = TheResult }, value, scope, at, out var bound)
+        TryAdmit(name, returns, value, scope, at, out var bound)
             ? bound
             : throw (WrongInside(name, TheResult, returns, value, scope, null, at) ?? WrongResult(name, returns, value, at));
 
