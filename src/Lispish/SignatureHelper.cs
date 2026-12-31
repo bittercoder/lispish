@@ -335,7 +335,9 @@ public sealed class SignatureHelper(Evaluator evaluator)
         var keys = false;
         foreach (var node in parameters)
         {
-            var type = node.Children is [.., var keyword, var written] && word(keyword) == ":type" ? word(written) : null;
+            var type = node.Children is [.., var keyword, var written] && word(keyword) == ":type"
+                // A string is no type: it describes an option whose default is :type.
+                && written.Kind != NodeKind.String ? word(written) : null;
             var parts = type is null ? node.Children : [.. node.Children.SkipLast(2)];
             if (parts is [var name, var fallback, { Kind: NodeKind.String }] && (keys || type is not null))
             {

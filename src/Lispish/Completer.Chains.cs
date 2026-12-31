@@ -132,8 +132,9 @@ public sealed partial class Completer
         }
 
         foreach (var top in syntax.Top)
-            if (top.Kind == NodeKind.List && top.End <= cursor && top.Children is [{ Kind: NodeKind.Atom } definer, { Kind: NodeKind.Atom } defined, { } value, ..]
-                && IsValueDefinition(Evaluator.Unprefixed(Word(definer))) && Word(defined) == name)
+            if (top.Kind == NodeKind.List && top.End <= cursor && top.Children is [{ Kind: NodeKind.Atom } definer, var target, { } value, ..]
+                && IsValueDefinition(Evaluator.Unprefixed(Word(definer)))
+                && TextDefinition.DefName(text, Word(definer), target) is { Kind: NodeKind.Atom } defined && Word(defined) == name)
                 return TypeOfNode(value, text, cursor, depth + 1);
 
         return evaluator.TryGlobalValue(name, out var global) && DotNet.Natural(global) is { } natural and not SExprBase
