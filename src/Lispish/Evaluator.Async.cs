@@ -63,7 +63,7 @@ public sealed partial class Evaluator
             var caller = Debugger?.BeginAsync(closure, args, call);
             try
             {
-                return new DotNetObject(RunAsync(closure, scope, awaitsResult));
+                return new DotNetObject(RunAsync(closure, scope, awaitsResult, at));
             }
             finally
             {
@@ -78,13 +78,15 @@ public sealed partial class Evaluator
     }
 
     // .NET code is given what it would be given as an object, and await turns that back.
-    private async Task<object?> RunAsync(ClosureValue closure, Environment scope, bool awaitsResult)
+    private async Task<object?> RunAsync(ClosureValue closure, Environment scope, bool awaitsResult, SourcePosition at)
     {
         var flow = Debugger.CurrentFlow; // that of this call, which began it
         try
         {
             var last = await Carry(EvalAllButLastAsync(closure.Body, scope));
-            var result = await Carry(EvalAsync(last, scope, tail: true));
+            var expected = new System.Collections.Generic.List<(ClosureValue, SourcePosition)>();
+            if (closure.Returns is not null) expected.Add((closure, at));
+            var result = await Carry(EvalAsync(last, scope, tail: true, expected));
             if (awaitsResult && TaskOf(result) is { } task)
             {
                 try
@@ -99,6 +101,8 @@ public sealed partial class Evaluator
                 result = ResultOf(task);
             }
 
+            result = CheckResults(expected, result);
+
             // A task that is the result is only passed on, to whatever awaits this one.
             // A record stays itself, so that no class is made where only Lispish awaits it.
             return result is DotNetObject passed ? passed.Value : result is RecordValue ? result : DotNet.Natural(result);
@@ -112,7 +116,8 @@ public sealed partial class Evaluator
     // Eval for code that may await. It loops in the same way for what is in tail position. "tail" says that the result
     // is that of an async function, so that awaiting a call of another can carry on with its body, and async tail calls
     // use neither stack nor a chain of tasks.
-    private async ValueTask<SExprBase> EvalAsync(SExprBase expr, Environment env, bool tail)
+    private async ValueTask<SExprBase> EvalAsync(SExprBase expr, Environment env, bool tail,
+        System.Collections.Generic.List<(ClosureValue, SourcePosition)>? expected = null)
     {
         var expansions = 0; // since a function was last called
         (string Name, SourcePosition At, bool BuiltIn)? expanded = null;
@@ -196,6 +201,7 @@ public sealed partial class Evaluator
                                 {
                                     deferred.Deprecated.Value?.Invoke(call.Position);
                                     (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
+                                    if (next.Returns is not null) Expect(ref expected, next, call.Position);
                                     expanded = null;
                                     expansions = 0;
                                     continue;
@@ -238,6 +244,7 @@ public sealed partial class Evaluator
                     if (++expansions > MaxExpansions)
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
                     expr = ExpandForAsync(macro, list, env);
+                    if (macro.Returns is not null) expr = CheckedExpansion(macro, expr, list);
                     expanded ??= (macro.Name, list.Position, IsBuiltInMacro(macro));
                     continue;
                 }

@@ -133,7 +133,7 @@ public sealed partial class Evaluator
         if (!(_replScope ?? _global).TryLookup(name, out var value)) return [];
         name = Unprefixed(name);
         IEnumerable<CallSignature> ways = value is MacroValue macro
-            ? CallSignature.ReadAll(MacroText(name, macro))
+            ? CallSignature.ReadAll(MacroText(name, macro)).Select(way => way.Returning(macro.Returns?.Type))
             : SignatureOfValue(name, value) is { } function
                 ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) : function]
                 : [];
@@ -160,11 +160,12 @@ public sealed partial class Evaluator
     // What is written of a set leaves out what is said of each value, which its declared type still has.
     private static CallSignature Described(CallSignature signature, ClosureValue closure)
     {
+        signature = signature.Returning(closure.Returns?.Type) with { CanDeclareResult = closure.Returns is null };
         if (closure.Types is not { } types) return signature;
         var sets = types.Each.OfType<DeclaredParameter>().Where(d => d.Type is ValuesType or UnionType)
             .ToDictionary(d => d.Name, d => d.Type);
-        return sets.Count == 0 ? signature : new CallSignature(signature.Name,
-            signature.AsWritten.Select(p => sets.TryGetValue(p.Name, out var type) ? p with { Type = type } : p));
+        return sets.Count == 0 ? signature
+            : signature.With(signature.AsWritten.Select(p => sets.TryGetValue(p.Name, out var type) ? p with { Type = type } : p));
     }
 
     private string MacroText(string name, MacroValue macro) =>

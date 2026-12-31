@@ -209,6 +209,29 @@ public sealed record CallSignature
     /// <summary>Why the result is not known, or null if it is.</summary>
     public string? UnknownBecause => Knowledge == Knowledge.Unknown ? $"{Name} does not say what it returns" : null;
 
+    // Whether it is a function of the program's, which could say what it returns and does not.
+    internal bool CanDeclareResult { get; init; }
+
+    // A result that is declared is known, but for what only running a where test can tell.
+    internal CallSignature Returning(TypeExpr? result) => result is null ? this
+        : this with { Result = result, Knowledge = IsTested(result) ? Knowledge.CheckedAtRunTime : Knowledge.Known };
+
+    private static bool IsTested(TypeExpr type) => type switch
+    {
+        WhereType => true,
+        NamedType named => named.Arguments.Any(IsTested),
+        UnionType union => union.Choices.Any(IsTested),
+        BoundedType bounded => IsTested(bounded.Type),
+        _ => false
+    };
+
+    // The same signature with other parameters, markers included.
+    internal CallSignature With(IEnumerable<Parameter> written) => new(Name, written)
+    {
+        TypeVariables = TypeVariables, Result = Result, Effect = Effect, Knowledge = Knowledge, Doc = Doc,
+        DefinedAt = DefinedAt, CanDeclareResult = CanDeclareResult
+    };
+
     /// <summary>What it does, or null if that was not written.</summary>
     public string? Doc { get; init; }
 

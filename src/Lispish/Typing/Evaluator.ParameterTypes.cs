@@ -169,6 +169,10 @@ public sealed partial class Evaluator
         return new ParameterTypes([.. each], env);
     }
 
+    // The :returns at the start of a macro's body, which is left without it.
+    internal DeclaredParameter? DeclaredResult(ref List body, Environment env, bool running) =>
+        TakeReturns(ref body) is { } type ? ReadDeclared(TheResult, type, type, env, running) : null;
+
     // For recur, which gives the rest parameter the sequence itself: its type is that of each item.
     private static ParameterTypes RestAsSequence(ParameterTypes types, int rest) =>
         types.Each[rest] is not { } declared ? types : types.Recurring ??= types with
@@ -308,6 +312,58 @@ public sealed partial class Evaluator
             }
         };
     }
+
+    private const string TheResult = "the result";
+
+    // What a function or macro gave, as it is to be passed on; a result that its :returns refuses is an error.
+    private SExprBase CheckResult(string name, DeclaredParameter returns, SExprBase value, Environment scope, SourcePosition at) =>
+        TryAdmit(value, returns.Type, scope, at, out var bound) ? bound : throw WrongResult(name, returns, value, at);
+
+    private SExprBase CheckResult(ClosureValue closure, SExprBase value, SourcePosition at) =>
+        CheckResult(closure.Name ?? "the function", closure.Returns!, value, closure.Environment, at);
+
+    // The results that are still to be checked, where a call in tail position has taken the place of its caller.
+    private SExprBase CheckResults(System.Collections.Generic.List<(ClosureValue Closure, SourcePosition At)> pending, SExprBase value)
+    {
+        for (var i = pending.Count - 1; i >= 0; i--) value = CheckResult(pending[i].Closure, value, pending[i].At);
+        return value;
+    }
+
+    // Once for each declaration, so that tail calls that go round do not add up.
+    private static void Expect(
+        ref System.Collections.Generic.List<(ClosureValue Closure, SourcePosition At)>? pending, ClosureValue closure, SourcePosition at)
+    {
+        pending ??= [];
+        foreach (var (other, _) in pending)
+            if (other.Returns == closure.Returns)
+                return;
+        pending.Add((closure, at));
+    }
+
+    private static EvalException WrongResult(string name, DeclaredParameter returns, SExprBase given, SourcePosition at)
+    {
+        var (shown, kind, expected) = Said(returns, given);
+        return new EvalException($"{name}: the result must be {expected}, but is {shown}, {kind}", at)
+        {
+            Explain = _ => new Diagnostic("Wrong result")
+            {
+                Primary = new Label(default, $"this call of {name} gives {kind}"),
+                Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
+                ExpectedIntro = $"{name} declares that it returns:",
+                Expected = expected,
+                ActualIntro = "But it gave:",
+                Actual = shown,
+                Hint = given is NilValue
+                    ? $"To let the result be nil, declare it as (or {returns.Written} nil)."
+                    : $"Make {name} give a value that fits, or change its :returns."
+            }
+        };
+    }
+
+    // A macro's :returns is of what the call of it gives, so the code that it is expanded to is wrapped in the check.
+    private List CheckedExpansion(MacroValue macro, SExprBase code, List call) =>
+        List.Cons(new BuiltinFunction(macro.Name, (args, at) => CheckResult(macro.Name, macro.Returns!, args[0], macro.Environment, at)),
+            new List(code), call.Position);
 
     // (def (name :type T) value)
     internal SExprBase CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)

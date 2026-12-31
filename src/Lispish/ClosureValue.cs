@@ -20,6 +20,9 @@ public sealed record ClosureValue(
     // The declared types of its parameters; null if none has one, which is all that an untyped call looks at.
     internal ParameterTypes? Types { get; init; }
 
+    // The type that :returns declares, which for an async function is that of what await gives.
+    internal DeclaredParameter? Returns { get; init; }
+
     /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>
     public string? Doc { get; init; }
 

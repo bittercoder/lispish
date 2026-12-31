@@ -23,10 +23,12 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         var (name, parameters, types) = Check(evaluator, form, env, running: true);
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
+        var returns = evaluator.DeclaredResult(ref body, env, running: true);
+        doc ??= returns is null ? null : Evaluator.TakeDoc(ref body);
         var shape = MacroShape.Take(name, parameters, ref body, doc, env.TryLookup("declare", out _), out var onlyCounts);
         env.Define(name.Name,
             new MacroValue(name.Name, parameters, [..body], env)
-                { DefinedAt = form[2].Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts, Types = types });
+                { DefinedAt = form[2].Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts, Types = types, Returns = returns });
         evaluator.MacrosChanged();
         return Step.Value(name);
     }
