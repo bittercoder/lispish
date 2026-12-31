@@ -3,7 +3,11 @@ namespace Lispish;
 // One step from a value to one that it holds: an item by its place, or what a key of a map has, or the key itself.
 internal readonly record struct PathStep(int Index, SExprBase? Key = null, bool IsKey = false)
 {
-    public override string ToString() => Key is null ? Index < 0 ? "an item" : $"item {Index + 1}"
+    // The field of a record that the step is into.
+    public string? Field { get; init; }
+
+    public override string ToString() => Field is not null ? $"field {Field}"
+        : Key is null ? Index < 0 ? "an item" : $"item {Index + 1}"
         : IsKey ? $"the key {Key.ToSyntax()}"
         : Key is KeywordValue ? $"key {Key.ToSyntax()}" : $"the value at {Key.ToSyntax()}";
 }
@@ -133,6 +137,17 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
             items.SelectMany((held, i) => Of(held, of(i)).Select(m => m.Within(new(i))));
 
         var held = Held(type);
+        // A value of another union is wrong as a whole.
+        if (value is RecordValue { Type.Sum: { } sum } node
+            && TypeArguments.Applied(held) is (var definition, { Count: > 0 } typeArguments)
+            && (definition is null || sum.Equals(definition)))
+        {
+            foreach (var deep in TypeArguments.Find(node, typeArguments, passes))
+                foreach (var wrong in Of(deep.Value, deep.Type))
+                    yield return wrong with { Path = [.. deep.Path, .. wrong.Path] };
+            yield break;
+        }
+
         switch (value, held)
         {
             case (FrameValue frame, NamedType { Name: "Frame", Arguments: [var applied] }) when FrameSchema.Columns(applied) is { } columns:

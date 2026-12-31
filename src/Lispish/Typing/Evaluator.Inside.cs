@@ -109,7 +109,12 @@ public sealed partial class Evaluator
 
     // What is at fault, from the inside out, as in "key :id of item 2 of orders".
     private static string Where(Mismatch wrong, string subject) =>
-        string.Join(" of ", wrong.Path.Reverse().Select(s => s.ToString()).Append(subject));
+        string.Join(" of ", Nearest(wrong.Path.Reverse().Select(s => s.ToString()).ToList()).Append(subject));
+
+    // A way through a deep value is cut short in the middle.
+    private static IEnumerable<string> Nearest(IReadOnlyList<string> steps) => steps.Count <= 6
+        ? steps
+        : [.. steps.Take(3), $"... ({steps.Count - 6} more)", .. steps.TakeLast(3)];
 
     // What is said of a map without a key, or of a tuple of the wrong length.
     private static string Lacks(Mismatch wrong) => wrong.Trouble == Trouble.MissingKey

@@ -141,6 +141,9 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
 {
     internal override string KindName => Type.Name;
 
+    // The type arguments that all it holds was found to fit, or null.
+    internal IReadOnlyList<TypeExpr>? CheckedFor { get; set; }
+
     // The object that .NET is given for it, once one has been needed.
     internal object? Object { get; set; }
 
