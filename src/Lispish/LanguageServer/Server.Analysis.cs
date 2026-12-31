@@ -151,6 +151,7 @@ internal sealed partial class Server
         var worked = new Dictionary<int, TypeExpr>();
         WrongTypes(file, text, lists, syntax, byStart, resolver, unjudged, names, result, seen, worked);
         _worked[uri] = (text, worked);
+        DishonestShapes(file, text, lists, Add);
         WrongMetadata(file, text, lists, names, result, seen);
         WrongConstraints(uri, text, lists, names, result, seen);
         WrongEffects(file, text, lists, result, seen);
@@ -159,7 +160,7 @@ internal sealed partial class Server
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
         UnawaitedTasks(text, syntax, unjudged, Add);
-        if (expansion is not null) AnalyseExpansion(expansion, Add);
+        if (expansion is not null) AnalyseExpansion(expansion, text, result, Add);
         return result;
     }
 
@@ -187,7 +188,7 @@ internal sealed partial class Server
     }
 
     // The checks again on the document with its macros expanded, reporting only what lies inside an argument as written.
-    private void AnalyseExpansion(Expansion expansion, Report add)
+    private void AnalyseExpansion(Expansion expansion, string original, List<Finding> written, Report add)
     {
         if (SymbolResolver.TryCreate(expansion.Text, FormsFor(expansion.File)) is not { } resolver) return;
         var file = expansion.File;
@@ -202,14 +203,38 @@ internal sealed partial class Server
             if (start < 0) return;
             for (var i = range.Start; i < range.End; i++)
                 if (expansion.Map[i] != start + i - range.Start) return;
-            add(new TextRange(start, start + range.End - range.Start), message, severity, code, advice: advice);
+            var at = new TextRange(start, start + range.End - range.Start);
+            // What the written code was found to have wrong is not said again in other words.
+            if (!written.Any(f => f.Code == code && f.Range == at))
+                add(at, message, severity, code, advice: advice, whole: whole is null ? null : () => whole() is { } said
+                    ? said with { Primary = said.Primary! with { At = PositionAt(original, at.Start), Length = at.End - at.Start } }
+                    : null);
         }
 
         var names = NamesOf(file, expansion.Text, syntax, uses, expansion);
         var unjudged = Unjudged(file, expansion.Text, syntax, byStart, names, name => IsOpaque(file, name));
         UndefinedNames(file, expansion.Text, syntax, resolver, uses, unjudged, Mapped, names);
         DotNetNames(file, uses, resolver, unjudged, Mapped);
-        WrongArity(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, Mapped);
+        var lists = new SourceLists(expansion.Text);
+        WrongArity(file, expansion.Text, lists, syntax, byStart, resolver, unjudged, Mapped);
+        var typed = new List<Finding>();
+        WrongTypes(file, expansion.Text, lists, syntax, byStart, resolver, unjudged, names, typed, [], []);
+        foreach (var finding in typed)
+            Mapped(finding.Range, finding.Message, finding.Severity, finding.Code!,
+                advice: finding.Hint is { } hint ? new Advice(hint, (_, _) => []) : null,
+                whole: Moved(finding));
+    }
+
+    // What was said of the expansion, without its places there, which are not places of the document.
+    private static Func<Diagnostic?>? Moved(Finding finding) =>
+        finding.Whole is not { Primary: { } primary } whole
+            ? null
+            : () => whole with { Primary = primary with { At = default }, Secondary = [], Fixes = [] };
+
+    private static SourcePosition PositionAt(string text, int offset)
+    {
+        var (line, character) = new TextIndex(text).PositionOf(offset);
+        return new SourcePosition(line + 1, character + 1);
     }
 
     // A use of a name that is marked with deprecate, in the file that defines it or in the language's library. Its own
@@ -389,9 +414,9 @@ internal sealed partial class Server
 
     // A macro that says how it is written, and that cannot be seen through by expanding it, is read by what it says.
     private bool IsReadByShape(FileInfo file, string name) =>
-        _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
-        && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is not null
-        && FindTemplate(file, name, []) is null;
+        ProgramShape(file, name) is { } shape
+        // With types, what is written is judged by them, and nothing need be expanded.
+        && (shape.Typing is { TypesParts: true } || FindTemplate(file, name, []) is null);
 
     private bool IsOpaque(FileInfo file, string name)
     {
@@ -723,7 +748,7 @@ internal sealed partial class Server
         };
 
     private static IEnumerable<RequireInfo> FrameRequires(FileInfo file) =>
-        file.Requires.Where(r => r.ByName && r.Target == "lispish/frames.lsp");
+        FrameVerbNames.Of(file.Requires);
 
     // The calls of the verbs of data frames, in whose expressions words such as count are the verbs' own.
     private static IEnumerable<TextRange> FrameVerbs(FileInfo file, string text, List<Node> nodes)

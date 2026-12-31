@@ -1,0 +1,16 @@
+error: Wrong type
+  ┌─ main.lsp:2:56
+  │
+2 │   (declare (shape (:expr word String) (:example (shout 5))))
+  │                                                        ^ this is an Integer
+
+shout expects word to be:
+
+    String
+
+But it was given:
+
+    5
+
+Give word a value that fits, or change its declared type.
+Checked 1 file: 1 error.

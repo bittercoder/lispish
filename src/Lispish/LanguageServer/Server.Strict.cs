@@ -160,7 +160,7 @@ internal sealed partial class Server
         {
             try
             {
-                return Parser.ParseAll(type.ToString()) is [var written] && types.ReadType(written) is not null;
+                return Parser.ParseAll(type.ToString()) is [var written] && types.ReadType(written, []) is not null;
             }
             catch (ParseException)
             {

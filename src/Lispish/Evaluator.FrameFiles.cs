@@ -454,8 +454,7 @@ public sealed partial class Evaluator
                 {
                     var name = ColumnName(function, key, Spot.Named("types"));
                     types[name] = type is KeywordValue keyword
-                        && Enum.TryParse<FrameType>(keyword.Name, ignoreCase: true, out var found)
-                        && found != FrameType.Any && keyword.Name == found.Name()
+                        && FrameTypes.TryParse(keyword.Name, out var found)
                             ? found
                             : throw BadType(function, name, type);
                 }

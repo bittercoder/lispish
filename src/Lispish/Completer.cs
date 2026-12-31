@@ -86,6 +86,8 @@ public sealed partial class Completer(Evaluator evaluator)
             && TypedCompletions(text, start, cursor) is { } typedPlace)
             return typedPlace;
 
+        if (FrameColumns(text, start, cursor) is { Items.Count: > 0 } columns) return columns;
+
         if (start < cursor && text[start] == ':' && !text[start..cursor].Skip(1).Contains(':')) return Keywords(text, start, cursor);
 
         // Where a type is written, types are what is offered; a call that gives one is completed as any call is.

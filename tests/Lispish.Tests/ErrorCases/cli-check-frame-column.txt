@@ -1,0 +1,12 @@
+error: Unknown column
+  ┌─ main.lsp:3:17
+  │
+3 │ (f/select sales :fruti)
+  │                 ^^^^^^ there is no column :fruti; the columns are :fruit :units
+
+f/select: there is no column :fruti; the columns are :fruit :units
+
+Did you mean :fruit?
+
+    (f/select sales :fruit)
+Checked 1 file: 1 error.

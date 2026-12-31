@@ -98,6 +98,9 @@ public sealed partial class Evaluator
         /// <summary>Whether it is what a macro declares of how it is written, rather than a form.</summary>
         internal bool FromMacro { get; init; }
 
+        // What a macro's shape says of the types of its parts, or null.
+        internal ShapeTyping? Typing { get; init; }
+
         /// <summary>For a macro's shape, the name it is written with.</summary>
         internal string? DeclaredName { get; init; }
 

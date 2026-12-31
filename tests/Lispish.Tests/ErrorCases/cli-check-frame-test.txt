@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ main.lsp:3:16
+  │
+3 │ (f/where sales (+ :units 1))
+  │                ^^^^^^^^^^^^ the test must be Boolean, but this is an Int64
+
+f/where: the test must be Boolean, but (+ :units 1) is an Int64
+
+Compare it with something, as in (> :units 0).
+Checked 1 file: 1 error.

@@ -83,6 +83,8 @@ internal static class TypeSyntax
                     return MatchArg.Read(list, c => Read(c, naming));
                 if (head.Name is "one-of" or "suggest")
                     return Values(head.Name, list, rest);
+                if (head.Name is "Frame" or "Plan")
+                    return Framed(head, list, rest, naming);
                 if (head.Name is "Integer" or "Number" or "String")
                     return Bounded(named(head), list, rest, naming);
                 if (head.Name is "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Map")
@@ -127,21 +129,45 @@ internal static class TypeSyntax
             : null;
     }
 
+    // (Frame columns), where the columns are a shape, (open shape), or the name of a record or a shape.
+    private static TypeExpr Framed(Symbol head, List list, SExprBase[] rest, Naming naming)
+    {
+        var example = $"Write the columns and their types, as in ({head.Name} {{:units Int64}}), or the name of a record.";
+        if (rest is not [var written]) throw Wrong(list, example);
+        if (written is List { IsEmpty: false, First: Symbol { Name: "open" } } wrapped)
+        {
+            if (wrapped is not { Count: 2 } || wrapped[1] is not MapValue more) throw Wrong(list, example);
+            return new NamedType(head.Name, new ShapeType([.. Shape(more, naming, columns: true).Entries]) { Open = true });
+        }
+        var columns = written is MapValue map ? Shape(map, naming, columns: true) : Read(written, naming);
+        // What only the program knows is taken as it stands.
+        var known = columns is ShapeType or RecordStaticType or DeclaredType or TypeVariable
+                    || columns is NamedType { Arguments.Count: 0 } named && !BuiltInType.All.ContainsKey(named.Name)
+                    || columns.Equals(TypeExpr.Any);
+        return known ? new NamedType(head.Name, columns) : throw Wrong(list, example);
+    }
+
     // In the order the keys are written, which a map does not keep.
-    private static ShapeType Shape(MapValue map, Naming naming)
+    private static ShapeType Shape(MapValue map, Naming naming, bool columns = false)
     {
         var entries = map.Items
             .OrderBy(e => (e.Key.Position.Line, e.Key.Position.Column))
             .ThenBy(e => e.Key.ToSyntax(), StringComparer.Ordinal)
             .Select(e =>
             {
-                if (e.Key is not KeywordValue key)
+                var name = e.Key switch
+                {
+                    KeywordValue keyword => keyword.Name,
+                    StringValue text when columns => text.Value,
+                    _ => null
+                };
+                if (name is null)
                     throw Bad($"a key of a shape is a keyword, got {e.Key.ToSyntax()}", e.Key.Position, "this is not a keyword",
                         "Write the key as a keyword and then its type, as in {:city String}.");
                 return e.Value is List { First: Symbol { Name: "Optional" } } list
-                    ? list.Count == 2 ? new ShapeEntry(key.Name, Read(list[1], naming), Optional: true)
+                    ? list.Count == 2 ? new ShapeEntry(name, Read(list[1], naming), Optional: true)
                         : throw Wrong(list, "Optional takes one type, as in (Optional String).")
-                    : new ShapeEntry(key.Name, Read(e.Value, naming));
+                    : new ShapeEntry(name, Read(e.Value, naming));
             });
         return new ShapeType([.. entries]);
     }
