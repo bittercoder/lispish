@@ -294,12 +294,14 @@
 
 (defn %pattern-get [value key fallback]
   (cond (equals value nil) fallback
+        (hash-map? value) (get value key fallback)
         (%record? value) (do (%pattern-field-key key) (key value fallback))
         :else (get value key fallback)))
 
 ; As %pattern-get, where no default is written, so that a name that is no field of a record is an error.
 (defn %pattern-need [value key]
   (cond (equals value nil) nil
+        (hash-map? value) (get value key nil)
         (%record? value) (do (%pattern-field-key key) (key value))
         :else (get value key nil)))
 

@@ -33,8 +33,9 @@ internal static partial class DotNet
     /// <summary>The record that an object of a record's class is, or null for any other object.</summary>
     public static RecordValue? RecordOf(object value)
     {
-        if (RecordObjects.TryGetValue(value, out var known)) return known;
+        // Most objects are not records, which looking for their class first finds out with one lookup.
         if (!RecordClasses.TryGetValue(value.GetType(), out var type)) return null;
+        if (RecordObjects.TryGetValue(value, out var known)) return known;
 
         var values = type.Fields.Select(f => ToLispish(value.GetType().GetProperty(MemberName(f))!.GetValue(value))).ToArray();
         // What C# made has only had the checks of its .NET types.
@@ -81,7 +82,7 @@ internal static partial class DotNet
         var first = records[0];
         var assembly = union is null
             ? new NewAssembly(context, first.Space, first.Name,
-                sealedClass | (first.IsStruct ? TypeAttributes.SequentialLayout : TypeAttributes.Class))
+                first.IsStruct ? sealedClass | TypeAttributes.SequentialLayout : sealedClass)
             : new NewAssembly(context, union.Space, union.Name, TypeAttributes.Public | TypeAttributes.Abstract);
 
         TypeBuilder? @base = null;
@@ -101,12 +102,11 @@ internal static partial class DotNet
         var nullable = DefineNullableAttribute((ModuleBuilder)assembly.Builder.Module);
         var builders = union is null
             ? [assembly.Builder]
-            : records.Select(r => assembly.Also(r.Name, sealedClass | TypeAttributes.Class)).ToArray();
+            : records.Select(r => assembly.Also(r.Name, sealedClass)).ToArray();
         for (var i = 0; i < records.Count; i++)
         {
             var record = records[i];
-            if (@base is not null) builders[i].SetParent(@base);
-            if (record.IsStruct) builders[i].SetParent(typeof(ValueType));
+            if ((record.IsStruct ? typeof(ValueType) : @base) is { } parent) builders[i].SetParent(parent);
             var members = record.Members?.Invoke(builders[i]);
             DefineRecord(builders[i], record, baseConstructor, nullable,
                 declared => CarrierOfField(declared, record, builders[i], union, @base, records, builders), members);

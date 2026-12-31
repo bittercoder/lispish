@@ -19,6 +19,9 @@ public sealed class RecordType : LispType
     // The declared type of each field that has one, and the scope their tests are run in.
     internal ImmutableArray<DeclaredParameter?> Types { get; set; } = [];
 
+    // For each field, the .NET type that its numbers are held as, where they are not whole numbers.
+    internal ImmutableArray<Type?> Numbers { get; set; } = [];
+
     internal Environment? Scope { get; init; }
 
     /// <summary>The module the record was defined in, which is its namespace in .NET, or null.</summary>
@@ -66,7 +69,7 @@ public sealed class RecordType : LispType
         Members is not null || type.IsAssignableFrom(typeof(object)) || type == typeof(ValueType)
         || type.IsGenericParameter || System.Nullable.GetUnderlyingType(type) is not null
         || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEquatable<>)
-        || type.Assembly.GetName().Name?.StartsWith(DotNet.ClassAssemblyPrefix, StringComparison.Ordinal) == true;
+        || type.Assembly.FullName?.StartsWith(DotNet.ClassAssemblyPrefix, StringComparison.Ordinal) == true;
 
     /// <summary>The union the record is a case of, or null.</summary>
     internal RecordUnion? Union { get; set; }
@@ -120,6 +123,9 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
 
     /// <summary>Whether .NET is given an object of the record's class, rather than the record itself.</summary>
     internal bool HasObject => Type.Printer is null && !IsSequence;
+
+    // Whether it can be told without making its object that the object would not be of the type.
+    internal bool CannotBe(Type type) => HasObject && !Type.MightBe(type) && !type.IsInstanceOfType(this);
 
     internal override bool MayBeSequence => IsSequence;
 

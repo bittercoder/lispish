@@ -60,12 +60,13 @@ public sealed partial class Evaluator
         {
             var name = ((StringValue)args[0]).Value;
             var cases = args.Skip(1).Select(test => ((BuiltinFunction)test).Tests!).ToImmutableArray();
-            if (cases.Length > 0) _pendingUnions.TryRemove((cases[0].Space ?? "", name), out _);
             if (cases.Length > 0)
             {
+                var key = (Space: cases[0].Space ?? "", name);
+                _pendingUnions.TryRemove(key, out _);
                 var union = new RecordUnion(name, cases[0].Space, cases);
                 foreach (var each in cases) each.Union = union;
-                _unions[(cases[0].Space ?? "", name)] = union;
+                _unions[key] = union;
             }
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;

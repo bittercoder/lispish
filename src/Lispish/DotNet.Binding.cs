@@ -70,9 +70,7 @@ internal static partial class DotNet
         converted = default;
         if (value is TypedValue typed && !IsSpan(target)) return TryConvertTyped(typed, target, out converted);
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
-        if (value is RecordValue { HasObject: true } record && !record.Type.MightBe(target)
-            && !target.IsInstanceOfType(record))
-            return false;
+        if (value is RecordValue record && record.CannotBe(target)) return false;
         // What takes Lispish's own values is given the record itself.
         if (value is RecordValue && target.IsInstanceOfType(value) && target != typeof(object))
         {

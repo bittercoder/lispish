@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Reflection.Emit;
 
 namespace Lispish;
@@ -64,6 +65,7 @@ public sealed partial class Evaluator
         };
         type.Check = values => CheckFields(type, values);
         type.Types = [.. written.Select((w, i) => w is null ? null : FieldType(type, fields[i], w, form, env))];
+        type.Numbers = [.. type.Types.Select(d => d is null ? null : FractionalCarrier(d.Type))];
         // Members are read and their functions made where they are written, so the class is made there too.
         if (members is not null) Define(form, "defrecord", () => type.ClrType());
         env.DefineType(type);
@@ -222,6 +224,14 @@ public sealed partial class Evaluator
         return new RecordValue(type, CheckFields(type, values, i => from[i])) { Position = at };
     }
 
+    // The .NET type of a field whose numbers are not whole, or null.
+    private static Type? FractionalCarrier(TypeExpr type)
+    {
+        var carrier = TypeRules.Carry(type).Carrier;
+        var number = System.Nullable.GetUnderlyingType(carrier) ?? carrier;
+        return number == typeof(float) || number == typeof(double) || number == typeof(decimal) ? number : null;
+    }
+
     // The arguments as the fields of a new record, once each has been checked against its declared type.
     private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null)
     {
@@ -241,14 +251,11 @@ public sealed partial class Evaluator
             }
 
             // A number is held as the kind the field declares, which is what C# is given.
-            var carrier = TypeRules.Carry(declared.Type).Carrier;
-            var number = System.Nullable.GetUnderlyingType(carrier) ?? carrier;
-            if ((number == typeof(float) || number == typeof(double) || number == typeof(decimal))
-                && DotNet.TryConvert(values[i], number, out var converted))
+            if (type.Numbers[i] is { } number && DotNet.TryConvert(values[i], number, out var converted))
                 values[i] = DotNet.ToLispish(converted.Value);
         }
 
-        return [.. values];
+        return ImmutableCollectionsMarshal.AsImmutableArray(values);
     }
 }
 

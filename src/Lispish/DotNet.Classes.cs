@@ -52,21 +52,25 @@ internal static partial class DotNet
         {
             _context = context;
             space ??= ClassNamespace;
-            string typeName;
-            lock (ClassNames)
-            {
-                _number = ++_classes;
-                var times = ClassNames.GetValueOrDefault($"{space}.{name}") + 1;
-                ClassNames[$"{space}.{name}"] = times;
-                typeName = times == 1 ? name : $"{name}_v{times}";
-            }
-
+            lock (ClassNames) _number = ++_classes;
             _name = name;
             _assemblyName = $"{ClassNamespace}.{_number}";
             _assembly = new PersistedAssemblyBuilder(new AssemblyName(_assemblyName), typeof(object).Assembly);
             var module = _assembly.DefineDynamicModule(_assemblyName);
-            var full = $"{space}.{typeName}";
+            var full = Unused(space, name);
             Builder = module.DefineType(arity == 0 ? full : $"{full}`{arity}", attributes);
+        }
+
+        // The full name for a type, with a number after it where one has had the name before.
+        private static string Unused(string space, string name)
+        {
+            lock (ClassNames)
+            {
+                var full = $"{space}.{name}";
+                var times = ClassNames.GetValueOrDefault(full) + 1;
+                ClassNames[full] = times;
+                return times == 1 ? full : $"{full}_v{times}";
+            }
         }
 
         public TypeBuilder Builder { get; }
@@ -76,16 +80,7 @@ internal static partial class DotNet
         /// <summary>Another type in the same assembly, which is saved and loaded with the first.</summary>
         public TypeBuilder Also(string name, TypeAttributes attributes)
         {
-            var space = Builder.Namespace;
-            int times;
-            lock (ClassNames)
-            {
-                times = ClassNames.GetValueOrDefault($"{space}.{name}") + 1;
-                ClassNames[$"{space}.{name}"] = times;
-            }
-
-            var made = ((ModuleBuilder)Builder.Module).DefineType(
-                times == 1 ? $"{space}.{name}" : $"{space}.{name}_v{times}", attributes);
+            var made = ((ModuleBuilder)Builder.Module).DefineType(Unused(Builder.Namespace!, name), attributes);
             _others.Add(made);
             return made;
         }
