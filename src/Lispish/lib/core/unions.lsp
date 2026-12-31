@@ -18,9 +18,10 @@
 
 ; The union that a case of the name, as seen from here, belongs to, or nil.
 (defn %union-owner [case-name]
-  (when-let [record (record-of (symbol (str case-name)))]
-    (when-let [union (get %union-of (first record))]
-      (nth 2 union))))
+  (?? (when-let [record (record-of (symbol (str case-name)))]
+        (when-let [union (get %union-of (first record))]
+          (nth 2 union)))
+      (%noted-union (str case-name))))
 
 ; Forgets the cases of an earlier union of the key, which a new one replaces.
 (defn %union-forget [key]
@@ -101,7 +102,9 @@
       (let [owner (%union-owner (first c))]
         (when (and (some? owner) (not (equals owner (str name))))
           (%union-fail "defunion" (str (first c) " is already a case of " owner))))
-      (when (and (not (equals (str (first c)) (str name))) (some? (get %union-cases (%union-key (first c)))))
+      (when (and (not (equals (str (first c)) (str name)))
+                 (or (some? (get %union-cases (%union-key (first c))))
+                     (%noted-union? (str (first c)))))
         (%union-fail "defunion" (str (first c) " is already the name of a union")))
       (%union-check-cases name (rest cases) (cons (str (first c)) seen)))))
 
@@ -162,6 +165,11 @@
     (raise-error "defunion: a union of records takes no statics"
                  :title "No place for a static" :label "these members go to each case's record"
                  :hint "Write a function beside the union instead, as in (defn unit-shape [] (circle 1))."))
+  (doseq [c written]
+    (unless (list? c)
+      (raise-error (str "defunion: expected (case field...), got " (pr-str c))
+                   :title "Not a case" :label "each case is a list"
+                   :hint "Write each case as its name and its fields in parentheses, as in (circle radius).")))
   (%union-records name (map %union-case-without-meta written)
                   (map (fn [c] (if (list? c) (filter %meta-clause? c) '())) written) said members
                   as-written declared))

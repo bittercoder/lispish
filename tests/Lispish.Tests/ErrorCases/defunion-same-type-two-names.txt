@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ defunion-same-type-two-names.lsp:1:19
+  │
+1 │ (defunion Id long System.Int64)
+  │                   ^^^^^^^^^^^^ this type is already a case
+
+Name each type once.

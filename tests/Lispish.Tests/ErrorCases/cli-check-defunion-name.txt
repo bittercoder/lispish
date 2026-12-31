@@ -1,0 +1,6 @@
+warning: defunion: expected a symbol to name the union, got (Expr T)
+  ┌─ main.lsp:1:1
+  │
+1 │ (defunion (Expr T) (lit value))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the macro defunion refused this
+Checked 1 file: 1 warning.

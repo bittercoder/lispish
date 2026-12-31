@@ -139,6 +139,7 @@ public sealed partial class Evaluator
 
     private void DefineTypeForms()
     {
+        DefineNotedUnions();
         DefineBuiltin("%union-declare", args =>
         {
             var declared = (((StringValue)args[0]).Value, ((StringValue)args[1]).Value);
@@ -214,11 +215,11 @@ public sealed partial class Evaluator
         if (cases is List written0) cases = WithoutInstances(written0, name, variables);
         if (variables.Count == 0)
         {
-            _genericUnions.TryRemove((module, name), out _);
+            if (!_checking) _genericUnions.TryRemove((module, name), out _);
             return Pair(written, cases);
         }
 
-        _genericUnions[(module, name)] = variables;
+        if (!_checking) _genericUnions[(module, name)] = variables;
 
         SExprBase Erased(SExprBase type) => type switch
         {

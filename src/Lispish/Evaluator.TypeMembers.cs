@@ -302,7 +302,9 @@ public sealed partial class Evaluator
 
     internal static void CheckRecord(List form, Environment env)
     {
-        if (ReadDefrecord(form, env).Members is { } members) CheckMembers("defrecord", members.Rest);
+        var members = ReadDefrecord(form, env).Members;
+        CheckRecordMetadata(form);
+        if (members is not null) CheckMembers("defrecord", members.Rest);
     }
 
     internal static void CheckObjectMembers(List form) => CheckMembers("reify", form.Rest);
