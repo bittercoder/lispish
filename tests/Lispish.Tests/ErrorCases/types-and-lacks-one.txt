@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-and-lacks-one.lsp:5:4
+  │
+4 │ (defn f [(x :type (and Show Size))] x)
+  │                   --------------- x is declared here
+5 │ (f 5)
+  │    ^ this is an Integer
+
+f expects x to be:
+
+    (and Show Size)
+
+But it was given:
+
+    5
+
+Give x a value that fits, or change its declared type.

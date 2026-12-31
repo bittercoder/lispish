@@ -1,0 +1,1 @@
+(deftype String :distinct Double)

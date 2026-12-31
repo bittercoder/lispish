@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ protocols-not-satisfied.lsp:3:12
+  │
+2 │ (defn print-one [(x :type Show)] (show x))
+  │                           ---- x is declared here
+3 │ (print-one "a")
+  │            ^^^ this is a String
+
+print-one expects x to be:
+
+    a value that satisfies Show
+
+But it was given:
+
+    "a"
+
+Pass a value that satisfies Show, or give its type the methods with (extend string Show ...).

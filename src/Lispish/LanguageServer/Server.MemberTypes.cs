@@ -11,7 +11,11 @@ internal sealed partial class Server
     /// <param name="Returns">The type that the body is written to give, or null.</param>
     private sealed record Member(
         List Written, IReadOnlyList<(Symbol Name, SExprBase? Type)> Parameters, SExprBase? Returns,
-        IReadOnlyList<SExprBase> Body, bool HasSelf, string Name);
+        IReadOnlyList<SExprBase> Body, bool HasSelf, string Name)
+    {
+        // Whether Returns is written in another file, where its place says nothing in this one.
+        public bool ReturnsElsewhere { get; init; }
+    }
 
     /// <summary>The members of one form.</summary>
     /// <param name="Properties">The type written for each property and field.</param>

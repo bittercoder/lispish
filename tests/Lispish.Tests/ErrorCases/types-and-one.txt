@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-and-one.lsp:1:19
+  │
+1 │ (defn f [(x :type (and String))] x)
+  │                   ^^^^^^^^^^^^ this is not a type
+
+and takes two types or more, as in (and {:id Integer} {:name String}).

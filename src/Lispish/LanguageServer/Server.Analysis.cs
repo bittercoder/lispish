@@ -523,7 +523,7 @@ internal sealed partial class Server
             {
                 if (node.Children is [{ Kind: NodeKind.Atom } head, _, ..] && Word(text, head) == "defprotocol")
                     foreach (var signature in node.Children.Skip(2))
-                        if (signature.Children is [{ Kind: NodeKind.Atom } name, { IsSequence: true } parameters] && signature.Kind == NodeKind.List)
+                        if (signature.Children is [{ Kind: NodeKind.Atom } name, { IsSequence: true } parameters, ..] && signature.Kind == NodeKind.List)
                             found[Word(text, name)] = ParameterNames(text, parameters, 0);
                 Visit(node.Children);
             }
@@ -804,6 +804,7 @@ internal sealed partial class Server
                 definition[DefnLayout.ParametersAt(definition)].Position,
             [Symbol { Name: "defmacro" }, _, ..] when MetaClause.Take(definition, 2).Left is [_, _, var parameters, ..] => parameters.Position,
             [Symbol { Name: "defrecord" or "defgeneric" }, ..] => definition.Position,
+            _ when DistinctTypes.Is(definition) => definition.Position,
             _ => default
         };
 

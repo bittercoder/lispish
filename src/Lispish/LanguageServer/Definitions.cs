@@ -8,6 +8,12 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
     /// <summary>For a name that import gives to a type, the type as it is written; otherwise null.</summary>
     public string? Aliased { get; init; }
 
+    /// <summary>The head that was written, where <see cref="Form"/> is of what it makes, as deftype makes a record.</summary>
+    public string? Head { get; init; }
+
+    /// <summary>The head that was written.</summary>
+    public string WrittenForm => Head ?? Form;
+
     /// <summary>Whether the form does not parse, so that only its names and parameters can be relied on.</summary>
     public bool Broken { get; init; }
 
@@ -70,8 +76,10 @@ internal static class Definitions
                 var start = index.Offset(list.Position);
                 var nameStart = index.Offset(name.Position);
                 if (Parser.EndOfExpression(text, start) is not { } end) continue;
-                found.Add(new Definition(name.Name, ((Symbol)list.First).Name, SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end)
+                var distinct = DistinctTypes.Is(list);
+                found.Add(new Definition(name.Name, distinct ? "defrecord" : ((Symbol)list.First).Name, distinct ? Struct : SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end)
                 {
+                    Head = distinct ? "deftype" : null,
                     Aliased = kind == DefinitionKind.TypeAlias
                         ? TypeAliases.In(list).First(a => a.Name.Name == name.Name).Type
                         : null

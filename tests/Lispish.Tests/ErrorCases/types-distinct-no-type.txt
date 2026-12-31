@@ -1,0 +1,7 @@
+error: Bad type declaration
+  ┌─ types-distinct-no-type.lsp:1:17
+  │
+1 │ (deftype Meters :distinct)
+  │                 ^^^^^^^^^ no type follows this
+
+Write the type that it holds after it, as in (deftype Meters :distinct Double).

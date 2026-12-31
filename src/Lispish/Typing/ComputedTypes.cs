@@ -32,6 +32,7 @@ internal static class ComputedTypes
         Uncomputed or RecordStaticType => true,
         NamedType named => IsApplied(named) || named.Arguments.Any(Waits),
         UnionType union => union.Choices.Any(Waits),
+        IntersectionType all => all.All.Any(Waits),
         _ => false
     };
 
@@ -65,6 +66,8 @@ internal static class ComputedTypes
                 return new NamedType(applied.Name, [.. applied.Arguments.Select(a => Resolve(a, named))]);
             case UnionType union when Waits(union):
                 return new UnionType([.. union.Choices.Select(c => Resolve(c, named))]);
+            case IntersectionType all when Waits(all):
+                return Intersection.Again([.. all.All.Select(c => Resolve(c, named))]);
             default:
                 return type;
         }

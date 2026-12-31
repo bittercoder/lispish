@@ -19,6 +19,7 @@ internal static class Unify
         { Declared.Arguments.Count: > 0 } when type.Declared!.Arguments.Any(HasVariables) => true,
         NamedType n => n.Arguments.Any(HasVariables),
         UnionType u => u.Choices.Any(HasVariables),
+        IntersectionType i => i.All.Any(HasVariables),
         TupleType t => t.Items.Any(HasVariables),
         ShapeType s => s.Entries.Any(e => HasVariables(e.Type)),
         FunctionType f => f.Parameters.Any(HasVariables) || HasVariables(f.Result),

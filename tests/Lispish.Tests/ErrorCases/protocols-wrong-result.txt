@@ -1,0 +1,18 @@
+error: Wrong result
+  ┌─ protocols-wrong-result.lsp:3:1
+  │
+1 │ (defprotocol Show (show [x] :returns String))
+  │                                      ------ the protocol Show declares the result here
+  ⋮
+3 │ (show 1)
+  │ ^^^^^^^^ this call of show gives an Integer
+
+show declares that it returns:
+
+    String
+
+But it gave:
+
+    1
+
+Make show give a value that fits, or change its :returns.

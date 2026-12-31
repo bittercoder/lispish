@@ -57,7 +57,9 @@ internal static class TypePlace
             }
 
             var before = form.Children.Count(c => c.Start < start && c.End <= start);
-            if (before == 2 || before == 3 && form.Children[2].Kind == NodeKind.String) return new(Part.Type);
+            if (before == 2 || before == 3 && form.Children[2].Kind == NodeKind.String
+                || before > 2 && Word(text, form.Children[before - 1]) == ":distinct")
+                return new(Part.Type);
         }
 
         // After :returns, either the type itself or inside it.
@@ -109,6 +111,7 @@ internal static class TypePlace
     {
         var parameters = at > 1 && form.Children[at - 1].Kind == NodeKind.String ? at - 2 : at - 1;
         if (parameters < 1 || form.Children[0].Kind != NodeKind.Atom) return false;
+        if (IsSignature(text, form, form.Children[parameters])) return true;
         var word = Evaluator.Unprefixed(Word(text, form.Children[0]));
         return (word == "defmacro" || DefinitionHeads.IsDefn(word) || DefinitionHeads.IsLambda(word))
             && form.Children[parameters].IsSequence;
@@ -228,7 +231,7 @@ internal static class TypePlace
             MatchType.Word => before == 1 ? Part.Other : Part.Type,
             _ when last.StartsWith(':') && last != ":type" => Part.Other,
             "Integer" or "Number" or "String" => Part.Bounds,
-            "or" or "Tuple" or "Optional" => Part.Type,
+            "or" or "and" or "Tuple" or "Optional" => Part.Type,
             "fn" => before == 1 ? Part.Type : Part.Other,
             "where" => before == 0 ? Part.Type : Part.Other,
             "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" => before == 0 ? Part.Type : Part.Bounds,
@@ -248,11 +251,17 @@ internal static class TypePlace
             && Word(text, definer) == "def")
             return true;
         if (parent.Parent is not { Children: [{ Kind: NodeKind.Atom } head, ..] } form) return false;
+        if (IsSignature(text, form, parent)) return true;
         var word = Evaluator.Unprefixed(Word(text, head));
         return TextDefinition.FunctionParameters(text, form) == parent
             || word is "defmacro" or "defn" or "defn-async" && TextDefinition.Of(text, form)?.Parameters == parent
             || DefinitionHeads.IsDefine(word) && TextDefinition.Of(text, form) is { } found && found.Parameters == parent;
     }
+
+    // Whether this is the parameter vector of a function of a protocol, as (show [x] ...) in a defprotocol.
+    private static bool IsSignature(string text, Node form, Node parameters) =>
+        form.Parent is { Head: { } outer } && Word(text, outer) == "defprotocol"
+        && form.Children.IndexOf(parameters) == 1;
 
     private static string Word(string text, Node node) => text[node.Start..Math.Min(node.End, text.Length)];
 }

@@ -104,7 +104,7 @@ internal sealed partial class Server
                 try
                 {
                     // Read only for the names that no type has, which are reported as they are found.
-                    var (declared_, _, aliased_) = Evaluator.ReadDeftype(form);
+                    var (declared_, _, aliased_, _) = Evaluator.ReadDeftype(form);
                     var variables = GenericName.Split(declared_.Name).Variables;
                     var others = Named(file, lists, unknown: true);
                     TypeSyntax.Read(aliased_, symbol => variables.Contains(symbol.Name) ? new TypeVariable(symbol.Name) : others(symbol));
@@ -350,7 +350,13 @@ internal sealed partial class Server
             foreach (var member in members.All)
             {
                 if (member.Written.Position.IsKnown) headers.Add(index.Offset(member.Written.Position));
-                bodies.Add(member);
+                // A method of extend returns what the protocol says that its function does.
+                if (word == "extend" && form is { Count: > 2 } && form[2] is Symbol protocol)
+                {
+                    var (returns, own) = ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name);
+                    bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
+                }
+                else bodies.Add(member);
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
                     var (name, type) = member.Parameters[i];
@@ -574,7 +580,7 @@ internal sealed partial class Server
                 || thrown.Holds(new TextRange(index.Offset(member.Written.Position), index.Offset(member.Written.Position)))
                 || KnownAs(last) is { } given && !ConvertsNot(given.Type, meant))
                 continue;
-            if (Evaluator.Unfit(member.Name, new DeclaredParameter("returns", meant, Unify.Show(meant), at), last, member.Written,
+            if (Evaluator.Unfit(member.Name, new DeclaredParameter("returns", meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written,
                     KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
         }

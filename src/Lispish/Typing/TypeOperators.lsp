@@ -5,6 +5,10 @@
   "A value of any one of the types. (or T nil) lets nil be given."
   [ type type...]
   "(defn f [(x :type (or String nil))] x)")
+(deftype-operator and
+  "A value of every one of the types, such as two interfaces, or two shapes, whose keys are put together."
+  [ type type...]
+  "(defn f [(x :type (and {:id Integer} {:name String}))] x)")
 (deftype-operator where
   "A value of the type for which the test is true. The description is what errors say was expected."
   [ type test description]

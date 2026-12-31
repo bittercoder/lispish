@@ -468,7 +468,9 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
     internal static CallSignature? DefinedIn(string text, Syntax syntax, string name)
     {
         foreach (var form in syntax.Top.Where(n => n.Kind == NodeKind.List))
-            if ((TextDefinition.Case(text, form, name) ?? TextDefinition.Of(text, form)) is { } definition
+            if (DistinctTypes.Signature(text, form, name) is { } distinct)
+                return distinct;
+            else if ((TextDefinition.Case(text, form, name) ?? TextDefinition.Of(text, form)) is { } definition
                 && text[definition.Name.Start..definition.Name.End] == name)
                 return SignatureOf(name, text, definition);
         return null;

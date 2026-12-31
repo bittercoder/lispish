@@ -73,6 +73,8 @@ public class TypeShapeEditorTests
     [InlineData(Inline + "(ship {:c|", ":city")]
     [InlineData(Inline + "(ship {} :all [{|", ":id")]
     [InlineData("(def (x :type {:n Int32}) {|", ":n")]
+    [InlineData("(defprotocol Show (show [x])) (defn f [(x :type (and Show {:a Integer}))] x) (f {|", ":a")]
+    [InlineData("(deftype N {:n Integer}) (defn f [(x :type (and N {:m Integer}))] x) (f {|", ":n :m")]
     public void Keys_of_a_shape_complete_in_a_literal(string text, string keys) =>
         Assert.True(keys.Split(' ').SequenceEqual(Complete(text)), $"{text} -> {string.Join(' ', Complete(text))}");
 
@@ -87,6 +89,9 @@ public class TypeShapeEditorTests
     [InlineData("(deftype Port Po|", "PortNumber")]
     [InlineData("(deftype P (Tup|", "Tuple")]
     [InlineData("(defn f [(p :type {:a Str|", "String")]
+    [InlineData("(defn f [(p :type (and Str|", "String")]
+    [InlineData("(defn f [(p :type (and {:a Integer} {:b Str|", "String")]
+    [InlineData("(deftype P (an|", "and")]
     public void Types_complete_in_the_new_places(string text, string offered) =>
         Assert.Contains(offered, Complete(text.StartsWith("(deftype Port Po") ? "(defrecord PortNumber [n]) " + text : text));
 }

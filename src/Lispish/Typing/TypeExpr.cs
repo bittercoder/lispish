@@ -104,7 +104,10 @@ internal sealed class DeclaredType(string name, RecordType? record, SExprBase? t
     public IReadOnlyList<TypeExpr> Arguments => _arguments;
 
     public DeclaredType WithArguments(IReadOnlyList<TypeExpr> arguments) =>
-        new(name, Record, Test) { _arguments = arguments };
+        new(name, Record, Test) { _arguments = arguments, Protocol = Protocol };
+
+    // The protocol that this is, of which more may satisfy as methods are added.
+    public string? Protocol { get; init; }
 
     public RecordType? Record { get; } = record;
 
