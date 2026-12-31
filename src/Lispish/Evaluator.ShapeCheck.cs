@@ -32,6 +32,8 @@ public sealed partial class Evaluator
                     foreach (var part in form.Rest)
                         if (part is List { IsEmpty: false, First: KeywordValue { Name: "members" } } members)
                             CheckMembers("defunion", members.Rest);
+                        else if (env.TryLookup("%union-check-clause", out var clause))
+                            Invoke(clause, [part], form.Position, form);
                     break;
                 // Its clauses are checked by the functions that expanding it starts with, which run nothing of the program's.
                 case "defserver" or "defendpoints" when Unprefixed(head.Name) is { } macro:

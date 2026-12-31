@@ -29,4 +29,6 @@ test('the first sentence of a doc is what it is for', () => {
         ['Formats with .NET String.Format.', ['More (e.g. this) follows.']]);
     assert.deepEqual(summaryAndRest('Frobs x.\nAt length.\n\nAnd again.'), ['Frobs x.', ['At length.', 'And again.']]);
     assert.deepEqual(summaryAndRest('No stop'), ['No stop', []]);
+    assert.deepEqual(summaryAndRest('Gives name? to test with. More.'), ['Gives name? to test with.', ['More.']]);
+    assert.deepEqual(summaryAndRest('Is it so? Yes.'), ['Is it so?', ['Yes.']]);
 });

@@ -40,6 +40,7 @@ public sealed class UnknownMemberCheckTests
     [InlineData("(reify (static A [] int 1))")]
     [InlineData("(defrecord R [a] (:members (methd M [this] int 1)))")]
     [InlineData("(defunion U (A x) (:members (methd M [this] int 1)))")]
+    [InlineData("(defunion U (A x) (:memebrs (method M [this] int 1)))")]
     [InlineData("(defserver s (init [] 0) (cal :get n (reply n n)))")]
     [InlineData("(defendpoints E (gett \"/a\" [] string \"x\"))")]
     public void An_unknown_member_is_reported_without_running(string source) =>
