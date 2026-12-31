@@ -17,13 +17,13 @@ internal static class ValueHelp
         [("check-arg", "confidence")] = Choices.Confidences,
     };
 
-    public static Argument? At(Evaluator evaluator, CallSignature way, string text, Node call, int cursor)
+    /// <summary>The parameter that the argument at the cursor is for, or null.</summary>
+    public static Parameter? ParameterAt(CallSignature way, string text, Node call, int cursor)
     {
         var start = SourceReaders.Of(text).NameStart(cursor);
         var items = call.Children.Skip(1).Where(c => c.Start < start && c.End <= start).ToList();
         string Word(Node node) => text[node.Start..node.End];
 
-        var written = way.Rules.Count == 0 ? null : SignatureHelper.WrittenBefore(way, text, call, cursor);
         var required = way.Parameters.Count(p => p.Kind == ParameterKind.Positional && !p.Written.StartsWith('['));
         var given = 0;
         for (var i = 0; i < items.Count; i++)
@@ -31,7 +31,7 @@ internal static class ValueHelp
             if (items[i].Kind == NodeKind.Atom && Word(items[i]) is [':', ..] keyword
                 && given >= required && IsOption(keyword[1..]))
             {
-                if (i == items.Count - 1) return Option(keyword[1..]);
+                if (i == items.Count - 1) return Key(keyword[1..]);
                 i++;
                 continue;
             }
@@ -46,18 +46,23 @@ internal static class ValueHelp
             var takes = parameter.Kind == ParameterKind.Rest ? int.MaxValue : parameter.Arguments;
             if (given < at + (long)takes)
                 // One written as [n policy] takes its values as the second.
-                return takes == 2 && given == at ? null : Of(parameter);
+                return takes == 2 && given == at ? null : parameter;
             at += takes;
         }
 
         return null;
 
         bool IsOption(string name) =>
-            way.Parameters.Any(p => p.Kind == ParameterKind.Key && p.Name == name) || Options.ContainsKey((way.Name, name));
+            Key(name) is not null || Options.ContainsKey((way.Name, name));
 
-        Argument? Option(string name) =>
-            Options.TryGetValue((way.Name, name), out var set) ? new(name, name, set.Values, Closed: true)
-            : way.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key && p.Name == name) is { } key ? Of(key) : null;
+        Parameter? Key(string name) => way.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key && p.Name == name)
+            ?? (Options.TryGetValue((way.Name, name), out var set) ? Parameter.Of(name, ParameterKind.Key) with { Type = set } : null);
+    }
+
+    public static Argument? At(Evaluator evaluator, CallSignature way, string text, Node call, int cursor)
+    {
+        var written = way.Rules.Count == 0 ? null : SignatureHelper.WrittenBefore(way, text, call, cursor);
+        return ParameterAt(way, text, call, cursor) is { } found ? Of(found) : null;
 
         Argument? Of(Parameter parameter)
         {
@@ -80,7 +85,8 @@ internal static class ValueHelp
         UnionType union => union.Choices.Select(c => Values(evaluator, text, c)).OfType<IReadOnlyList<TypeValue>>().ToList()
             is { Count: > 0 } sets ? [.. sets.SelectMany(s => s)] : null,
         NamedType { Arguments.Count: 0 } named when BuiltInType.Named(named.Name) is null =>
-            Declared(text, named.Name) ?? evaluator.ChoicesNamed(named.Name),
+            Declared(text, named.Name)
+            ?? (TextTypes.Alias(text, named.Name) is { } alias ? Values(evaluator, text, alias) : evaluator.ChoicesNamed(named.Name)),
         _ => null
     };
 

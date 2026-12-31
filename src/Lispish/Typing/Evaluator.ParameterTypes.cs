@@ -256,7 +256,9 @@ public sealed partial class Evaluator
 
     private EvalException WrongArgument(string name, DeclaredParameter declared, SExprBase given, Environment scope,
         SExprBase? written, SourcePosition at) =>
-        WrongInside(name, declared.Name, declared, given, scope, written, at)
+        // A missing key is most likely the unknown one, misspelled, so that is said first.
+        UnknownKey(name, declared, written, at)
+        ?? WrongInside(name, declared.Name, declared, given, scope, written, at)
         ?? WrongType(name, declared, given, written?.Position ?? default, at);
 
     private EvalException WrongType(
@@ -398,7 +400,8 @@ public sealed partial class Evaluator
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
         if (TryAdmit(value, declared.Type, env, written.Position, out var bound))
             return UnknownKey("def", declared, written, written.Position) is { } unknown ? throw unknown : bound;
-        throw WrongInside("def", declared.Name, declared, value, env, written, written.Position)
+        throw UnknownKey("def", declared, written, written.Position)
+              ?? WrongInside("def", declared.Name, declared, value, env, written, written.Position)
               ?? WrongDefinition(name, declared, value, written);
     }
 

@@ -51,8 +51,9 @@ public sealed partial class Evaluator
 
     /// <summary>The error of a function whose last form is a literal that its :returns refuses, or null.</summary>
     internal EvalException? UnfitResult(ClosureValue closure, SExprBase last, Func<SExprBase, TypeExpr, SExprBase> read) =>
-        closure.Returns is { } returns && IsRefused(last, returns, read)
-            ? WrongResult(closure.Name ?? "the function", returns, last, last.Position)
+        closure.Returns is { } returns
+            ? Judged(closure.Name ?? "the function", TheResult, returns, last, last.Position, read,
+                () => WrongResult(closure.Name ?? "the function", returns, last, last.Position))
             : null;
 
     /// <summary>The errors of the literal defaults of a definition that do not fit their types.</summary>
@@ -117,12 +118,35 @@ public sealed partial class Evaluator
         try
         {
             var declared = ReadDeclared(name.Name, type, name, _global, running: false, named);
-            return IsRefused(value, declared, read) ? WrongDefinition(name, declared, value, value) : null;
+            return Judged("def", declared.Name, declared, value, value.Position, read,
+                () => WrongDefinition(name, declared, value, value));
         }
         catch (EvalException)
         {
             return null;
         }
+    }
+
+    // What is said of a literal, or of a map or vector that is written out, that the type refuses.
+    private static EvalException? Judged(string name, string subject, DeclaredParameter declared, SExprBase code,
+        SourcePosition at, Func<SExprBase, TypeExpr, SExprBase> read, Func<EvalException> whole)
+    {
+        if (!TypeSyntax.IsLiteral(code) && code is not (MapValue or VectorValue or SetValue)) return null;
+        Mismatch? found;
+        try
+        {
+            found = Mismatch.Find(code, declared.Type, written: true, passes: null, read);
+        }
+        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException)
+        {
+            // A bound that is not written out, or a pattern that is not one, is left to running.
+            return null;
+        }
+
+        if (found is null) return null;
+        if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();
+        var position = found.PositionIn(code);
+        return Inside(name, subject, declared, found, position.IsKnown ? position : at);
     }
 
     // A test that was written is not run, so it is taken to pass.
@@ -192,7 +216,8 @@ public sealed partial class Evaluator
 
     private EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
         Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs) =>
-        IsRefused(given, declared, read) ? WrongType(function, declared, given, given.Position, call.Position)
+        Judged(function, declared.Name, declared, given, call.Position, read,
+            () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
         : given is Symbol or List && declaredAs(given) is { } from && NeverFits(from.Type, declared.Type)
             ? WrongName(function, declared, given, from)
             : null;

@@ -235,8 +235,11 @@ public sealed partial class Completer(Evaluator evaluator)
         // A field is read by its name, and named to with.
         var readsField = start > 0 && text[start - 1] == '(';
         if (readsField || CompletionScope.Around(syntax, cursor) is [.., { Head: { } inner }] && text[inner.Start..inner.End] == "with")
+        {
             foreach (var (record, field) in FieldsWritten(text, syntax.Top).Concat(evaluator.RecordFields()))
                 offered.TryAdd(":" + field, "field of " + record);
+            foreach (var (owner, key) in ShapeKeysWritten(text, syntax)) offered.TryAdd(":" + key, "key of " + owner);
+        }
         return Matching(start, text[start..cursor],
             offered.Keys.Where(k => !given.Contains(k) && call?.Excluded?.Contains(k[1..]) != true), name => offered[name],
             _ => "keyword");

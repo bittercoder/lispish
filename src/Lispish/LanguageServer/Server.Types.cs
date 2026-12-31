@@ -310,6 +310,19 @@ internal sealed partial class Server
                         }
 
                         break;
+                    case "deftype":
+                        try
+                        {
+                            var written = Evaluator.ReadDeftype(form).Type;
+                            types.TryAdd(name, TypeSyntax.Read(written, symbol => types.GetValueOrDefault(symbol.Name)
+                                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any).Named(name));
+                        }
+                        catch (EvalException)
+                        {
+                            types.TryAdd(name, TypeExpr.Any);
+                        }
+
+                        break;
                     // A record's name is no .NET type's, so that no literal is one.
                     case "defrecord": types.TryAdd(name, new NamedType("record " + name)); break;
                     case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":

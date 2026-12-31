@@ -74,7 +74,7 @@ public class TypeShapeEditorTests
     [InlineData(Inline + "(ship {} :all [{|", ":id")]
     [InlineData("(def (x :type {:n Int32}) {|", ":n")]
     public void Keys_of_a_shape_complete_in_a_literal(string text, string keys) =>
-        Assert.Equal(keys.Split(' '), Complete(text));
+        Assert.True(keys.Split(' ').SequenceEqual(Complete(text)), $"{text} -> {string.Join(' ', Complete(text))}");
 
     [Theory]
     [InlineData("(defn f [(to :type {:zebra Int32})] (:ze|")]
@@ -89,4 +89,35 @@ public class TypeShapeEditorTests
     [InlineData("(defn f [(p :type {:a Str|", "String")]
     public void Types_complete_in_the_new_places(string text, string offered) =>
         Assert.Contains(offered, Complete(text.StartsWith("(deftype Port Po") ? "(defrecord PortNumber [n]) " + text : text));
+}
+
+public class TypeShapeEarlyTests
+{
+    private const string Ship = "(deftype Address {:street String :city String})\n(defn ship [(to :type Address)] to)\n";
+
+    [Theory]
+    [InlineData(Ship + "(ship {:stret \"a\" :city \"b\"})")]
+    [InlineData(Ship + "(ship {:street \"a\"})")]
+    [InlineData(Ship + "(ship {:street \"a\" :city 5})")]
+    [InlineData(Ship + "(ship 1)")]
+    [InlineData("(defn f [(xs :type (List Int32))] xs)\n(f 1)")]
+    [InlineData("(defn f [(xs :type (Vector {:id Int32}))] xs)\n(f [{:id 1} {:id \"2\"}])")]
+    [InlineData("(def (a :type {:n Int32}) {:n 1 :m 2})")]
+    public void Check_says_what_running_says(string source)
+    {
+        using var evaluator = new Evaluator();
+        var ran = Assert.Throws<EvalException>(() => evaluator.EvalAll(source)).Diagnostic;
+        var found = Assert.Single(LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source),
+            f => f.Code is "wrong-type" or "unknown-type").Whole!;
+        Assert.Equal(ran.Title, found.Title);
+        Assert.Equal(ran.Primary?.Text, found.Primary?.Text);
+        Assert.Equal(ran.Hint, found.Hint);
+    }
+
+    [Theory]
+    [InlineData(Ship + "(def x \"a\")\n(ship {:street x :city \"b\"})")]
+    [InlineData(Ship + "(def k :street)\n(ship {k \"a\" :city \"b\"})")]
+    public void Code_in_a_literal_is_not_judged(string source) =>
+        Assert.DoesNotContain(LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source),
+            f => f.Code is "wrong-type" or "unknown-type");
 }

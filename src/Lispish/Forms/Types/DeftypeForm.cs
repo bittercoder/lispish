@@ -9,7 +9,7 @@ internal sealed class DeftypeForm() : DefinitionForm("deftype")
     {
         CheckStatically = static (_, form) => TypeSyntax.Read(Evaluator.ReadDeftype(form).Type),
         Example = "(deftype Address {:street String :city String})",
-        Parts = [FormPart.Defines("name", DefinitionKind.TypeAlias), FormPart.Data("[rest...]")],
+        Parts = [FormPart.Defines("name", DefinitionKind.Class), FormPart.Data("[rest...]")],
         Arity = new(2, 3, "name", "type")
     };
 

@@ -33,6 +33,14 @@ public sealed partial class Evaluator
         return (name, doc?.Value, items[^1]);
     }
 
+    // The names that the session has given types to, with the types, for completion.
+    internal IEnumerable<(string Name, TypeExpr Type)> AliasedInSession() =>
+        _aliasedTypes.Keys.Select(name => (name, Type: AliasInSession(name)))
+            .Where(a => a.Type is not null).Select(a => (a.name, a.Type!));
+
+    internal TypeExpr? AliasInSession(string name) =>
+        (_replScope ?? _global).TryLookup(name, out var value) && value is TypeAliasValue alias ? alias.Type : null;
+
     internal Symbol EvalDeftype(List form, Environment env)
     {
         var (name, doc, written) = ReadDeftype(form);
