@@ -165,10 +165,9 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
     {
         if (IsSequence) return false;
         // As .NET writes the record's object, so that what is written in a list can be read as what is written alone.
-        // Not a BigInteger, which System.Text.Json writes as an object of its properties.
-        if (HasObject && !Values.Any(value => value is BigIntValue) && TryMakeObject() is { } made)
+        if (HasObject && TryMakeObject() is { } made)
         {
-            JsonSerializer.Serialize(writer, made, made.GetType(), options);
+            JsonSerializer.Serialize(writer, made, DotNet.WrittenAs(made), options);
             return true;
         }
 

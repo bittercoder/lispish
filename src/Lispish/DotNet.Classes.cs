@@ -118,6 +118,15 @@ internal static partial class DotNet
         }
     }
 
+    /// <summary>Gives the name to find a record's class by.</summary>
+    public static string PublishRecord(string name, Type type)
+    {
+        string key;
+        lock (ClassNames) key = $"{name}#{++_classes}";
+        Types[key] = type;
+        return key;
+    }
+
     /// <summary>Forgets names that types were published under.</summary>
     public static void ForgetTypes(IEnumerable<string> names)
     {

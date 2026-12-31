@@ -259,7 +259,7 @@ public sealed partial class Evaluator
         if (value is not BuiltinFunction { Specialise: { } specialise })
             throw new EvalException($"{name} takes no type arguments", at);
 
-        return specialise(arguments.Select(a => DotNet.FindType(ExpandTypeName(a, symbol, env), at)).ToArray());
+        return specialise(arguments.Select(a => DotNet.FindType(ExpandArgument(a, symbol, env), at)).ToArray());
     }
 
     // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.
@@ -290,7 +290,14 @@ public sealed partial class Evaluator
     // Apart from ExpandAliases, which every Type:Member goes through, as the lambda would make it allocate on entry.
     private static string ExpandArguments(string definition, IEnumerable<string> arguments, Environment env,
         IReadOnlyCollection<string>? local, Environment? otherwise) =>
-        $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env, local, otherwise)))}>";
+        $"{definition}<{string.Join(",", arguments.Select(a => ExpandArgument(a, env, local, otherwise)))}>";
+
+    private static string ExpandArgument(string written, Environment env,
+        IReadOnlyCollection<string>? local, Environment? otherwise) =>
+        local?.Contains(written) != true && !TryAlias(written, env, otherwise, out _)
+        && Current?.RecordClassName(written, env) is { } record
+            ? record
+            : ExpandAliases(written, env, local, otherwise);
 
     // What a symbol is looked up in: the scope that a macro's template writes it in, and then the one the code is run
     // in, as the expansion itself may have defined the name there, with import, defclass or defrecord. Every place that
@@ -334,5 +341,11 @@ public sealed partial class Evaluator
 
     // Apart, as every member that is named goes through the above, and what a lambda closes over is made on the way in.
     private static string WithTypeArguments(Symbol member, IEnumerable<string> arguments, Environment env) =>
-        $"{member.Name[..member.Name.IndexOf('<')]}<{string.Join(",", arguments.Select(a => ExpandTypeName(a, member, env)))}>";
+        $"{member.Name[..member.Name.IndexOf('<')]}<{string.Join(",", arguments.Select(a => ExpandArgument(a, member, env)))}>";
+
+    private static string ExpandArgument(string written, Symbol from, Environment env)
+    {
+        var (first, then) = ScopesOf(from, env);
+        return ExpandArgument(written, first, null, then);
+    }
 }

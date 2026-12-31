@@ -47,7 +47,7 @@ public class JsonRoundTripTests
         """, AssemblyLoadContextKind.Collectible));
 
     [Theory]
-    [InlineData("(defunion shape (circle (paint :type color)) (dot)) (System.Text.Json.JsonSerializer:Serialize (cast object (circle :red)))", "\"{\\\"Paint\\\":0}\"")]
+    [InlineData("(defunion shape (circle (paint :type color)) (dot)) (System.Text.Json.JsonSerializer:Serialize (cast object (circle :red)))", "\"{\\\"$type\\\":\\\"circle\\\",\\\"Paint\\\":0}\"")]
     [InlineData("(System.Text.Json.JsonSerializer:Serialize {:a (car :red nil nil)})", "\"{\\\"a\\\":{\\\"Paint\\\":0,\\\"Second\\\":null,\\\"Name\\\":null}}\"")]
     [InlineData("(defrecord failed [(why :type (or Lost nil))]) (.Why (failed nil))", "nil")]
     [InlineData("(defclass Box (field Paint color)) (def b (new Box)) (set! (.Paint b) :dark-green) (= (.Paint b) color:DarkGreen)", "true")]
