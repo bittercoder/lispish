@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace Lispish.LanguageServer;
 
 /// <summary>A name that a file defines and exports, which other files can write.</summary>
@@ -22,6 +24,7 @@ internal sealed class CrossFile(Workspace workspace)
         var pending = new Queue<FileInfo>([file]);
         var names = new HashSet<string>();
         var prefixes = new HashSet<string>();
+        var aliased = false;
         while (pending.TryDequeue(out var next))
         {
             foreach (var require in next.Requires)
@@ -31,8 +34,16 @@ internal sealed class CrossFile(Workspace workspace)
                 if (workspace.Resolve(next, require) is { } target && reached.Add(target)) pending.Enqueue(target);
             }
 
-            names.UnionWith(next.Definitions.Where(d => d.Aliased is not null).Select(d => d.Name));
+            foreach (var definition in next.Definitions)
+                if (definition.Aliased is not null)
+                {
+                    names.Add(definition.Name);
+                    aliased = true;
+                }
         }
+
+        // Most programs have none, and every name need not then be followed to where it comes from.
+        if (!aliased) return ReadOnlyDictionary<string, string>.Empty;
 
         var found = new Dictionary<string, string>();
         foreach (var name in names.Concat(prefixes.SelectMany(p => names.Select(n => $"{p}/{n}"))))
@@ -45,8 +56,16 @@ internal sealed class CrossFile(Workspace workspace)
     // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
     private Origin Follow(Origin origin, int depth)
     {
-        if (depth > 16 || origin.File.Definitions.Any(d => d.Name == origin.Name && d.SymbolKind != 6)) return origin;
+        if (depth > 16 || Defines(origin.File, origin.Name)) return origin;
         return Direct(origin.File, origin.Name, null, 0) is { } next && next != origin ? Follow(next, depth + 1) : origin;
+    }
+
+    private static bool Defines(FileInfo file, string name)
+    {
+        for (var i = 0; i < file.Definitions.Count; i++)
+            if (file.Definitions[i].SymbolKind != 6 && file.Definitions[i].Name == name)
+                return true;
+        return false;
     }
 
     private Origin? Direct(FileInfo file, string name, int? at, int depth)
@@ -61,14 +80,18 @@ internal sealed class CrossFile(Workspace workspace)
             return null;
         }
 
-        if (file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6)) return new Origin(file, name);
+        if (Defines(file, name)) return new Origin(file, name);
+        // It is asked at every call of a name from elsewhere, so nothing is made for a require that says nothing of it.
         foreach (var require in file.Requires)
-            foreach (var referred in require.Refer.Where(r => r.Local == name || (r.Name == name && (at is null || InRequire(file, at.Value)))))
-                if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(referred.Name))
+            for (var i = 0; i < require.Refer.Count; i++)
+                if (require.Refer[i] is var referred
+                    && (referred.Local == name || referred.Name == name && (at is null || InRequire(file, at.Value)))
+                    && workspace.Resolve(file, require) is { } target && target.Exports.Contains(referred.Name))
                     return new Origin(target, referred.Name);
         // A require with neither an alias nor a :refer list brings in every export under its own name.
-        foreach (var require in file.Requires.Where(r => r.Alias is null && r.Refer.Count == 0))
+        foreach (var require in file.Requires)
         {
+            if (require.Alias is not null || require.Refer.Count > 0) continue;
             if (workspace.Resolve(file, require) is not { } target) continue;
             if (require.IsLoad && target.ModuleName is not null) continue;
             if (target.Exports.Contains(name)) return new Origin(target, name);

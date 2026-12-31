@@ -434,8 +434,7 @@ internal sealed class Workspace
         var folder = from.Uri[..(from.Uri.LastIndexOf('/') + 1)];
         while (folder.Length > 0)
         {
-            if (Uri.TryCreate(new Uri(folder), EscapePath(require.Target), out var candidate)
-                && _files.TryGetValue(candidate.AbsoluteUri, out var found))
+            if (Candidate(folder, require.Target) is { } candidate && _files.TryGetValue(candidate, out var found))
                 return found;
             if (!require.ByName) break;
             var parent = folder.TrimEnd('/');
@@ -458,6 +457,21 @@ internal sealed class Workspace
         Libraries.PathOf(name) is { } path
             ? Index(EmbeddedSources.IdOf(path), Libraries.Read(path), open: false) is { } info ? info with { IsBuiltIn = true } : null
             : null);
+
+    // Where a path written in a folder's file leads. It is asked for at every call of a name from elsewhere, and depends
+    // on nothing but the two strings.
+    private readonly Dictionary<(string Folder, string Target), string?> _candidates = [];
+
+    private string? Candidate(string folder, string target)
+    {
+        lock (_candidates)
+        {
+            if (!_candidates.TryGetValue((folder, target), out var found))
+                _candidates[(folder, target)] = found =
+                    Uri.TryCreate(new Uri(folder), EscapePath(target), out var uri) ? uri.AbsoluteUri : null;
+            return found;
+        }
+    }
 
     /// <summary>A path as part of a URI: escaped, but for the characters that have a meaning in one.</summary>
     private static string EscapePath(string path) =>
