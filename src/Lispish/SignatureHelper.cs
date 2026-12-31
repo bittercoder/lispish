@@ -104,6 +104,20 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var head = list.Children[0];
             var onName = cursor <= head.End;
             var name = text[head.Start..head.End];
+            // In a type, the words are type operators, whatever else has their names.
+            if (TypePlace.IsInType(text, list))
+            {
+                if (TypeHelp.Operators.TryGetValue(name, out var type))
+                {
+                    var way = CallSignature.ReadAll(type.Signature)[0];
+                    var parameters = way.Words.ToList();
+                    var at = onName ? -1 : Math.Min(PlaceAt(parameters, text, list, cursor), parameters.Count - 1);
+                    yield return ([Line(way.Name, parameters, at) with { Name = name, Start = list.Start }], 0);
+                }
+
+                continue;
+            }
+
             if (locals.Contains(name)) continue;
 
             if (FormHelp.MemberForm(text, list) is null && completer.InheritedSignature(text, list, cursor) is { } inherited)

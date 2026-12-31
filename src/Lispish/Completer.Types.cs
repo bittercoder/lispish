@@ -90,8 +90,9 @@ public sealed partial class Completer
         var start = SourceReaders.Of(text).NameStart(cursor);
         if (TypePlace.At(text, Read(text), start, cursor) is { } place)
         {
-            if (place.Part == TypePlace.Part.Operator && TypeHelp.Operators.TryGetValue(name, out var op)
-                || place.Part == TypePlace.Part.Type && name is "or" or "where" or "one-of" or "suggest" && TypeHelp.Operators.TryGetValue(name, out op))
+            var asOperator = place.Part == TypePlace.Part.Operator || name == place.Head
+                || place.Part == TypePlace.Part.Type && name is "or" or "where" or "one-of" or "suggest";
+            if (asOperator && TypeHelp.Operators.TryGetValue(name, out var op))
                 return new(op.Signature, "type", op.Doc, op.Example);
             if (place.Part == TypePlace.Part.Type && TypeHelp.DocOf(name) is { } doc && !Written(text, Read(text), -1, Forms).ContainsKey(name))
                 return new(null, "built-in-type", doc, null);

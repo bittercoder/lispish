@@ -191,11 +191,20 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         var syntax = Read(text);
         var offered = new Dictionary<string, string?>();
+        var given = new HashSet<string>();
         // The options of the call being written come first, each with how it is written.
         if (new SignatureHelper(evaluator).At(text, cursor) is { } call)
+        {
+            var innermost = CompletionScope.Around(syntax, cursor).LastOrDefault(n => n.Kind == NodeKind.List);
+            var written = innermost?.Children.Where(c => c.Kind == NodeKind.Atom && c.Start != start)
+                .Select(c => text[c.Start..c.End]).ToHashSet() ?? [];
             foreach (var (from, to) in call.Parameters)
                 if (call.Label[from..to] is ['[', ':', ..] option && option.IndexOf(' ') is var space and > 0)
-                    offered.TryAdd(option[1..space], option);
+                {
+                    if (innermost?.Start == call.Start && written.Contains(option[1..space])) given.Add(option[1..space]);
+                    else offered.TryAdd(option[1..space], option);
+                }
+        }
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {
             if (form is not { Head: { } head }) continue;
@@ -219,7 +228,7 @@ public sealed partial class Completer(Evaluator evaluator)
         }
 
         Gather(syntax.Top);
-        return Matching(start, text[start..cursor], offered.Keys, name => offered[name], _ => "keyword");
+        return Matching(start, text[start..cursor], offered.Keys.Where(k => !given.Contains(k)), name => offered[name], _ => "keyword");
     }
 
     // The forms that can be written where a list's first word is being typed, if that list is in a class body.

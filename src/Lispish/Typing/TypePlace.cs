@@ -49,6 +49,17 @@ internal static class TypePlace
         return null;
     }
 
+    // Whether a list is part of a type that a parameter is written with.
+    public static bool IsInType(string text, Node list)
+    {
+        for (var child = list; child.Parent is { } parent; child = parent)
+            if (parent.Kind == NodeKind.List && IsParameter(text, parent)
+                && parent.Children.FindIndex(c => Word(text, c) == ":type") is var marker and >= 0
+                && parent.Children.IndexOf(child) > marker)
+                return true;
+        return false;
+    }
+
     private static Found InType(string text, Node list, int start)
     {
         if (list.Children.Count == 0 || list.Children[0].Start >= start) return new(Part.Operator, List: list);
