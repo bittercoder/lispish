@@ -6,7 +6,7 @@ public sealed partial class Evaluator
     // An enum from .NET can have hundreds of members, which would bury what is said.
     private const int MaxListed = 20;
 
-    private static IReadOnlyList<TypeValue>? ChoicesOf(TypeExpr type) => type switch
+    internal static IReadOnlyList<TypeValue>? ChoicesOf(TypeExpr type) => type switch
     {
         _ when TypeSubstitution.WithoutNil(type) is ValuesType { Open: false } values => values.Values,
         _ => EnumOf(type) is { } found ? DotNet.EnumValues(found) : null

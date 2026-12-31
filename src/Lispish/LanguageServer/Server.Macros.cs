@@ -34,7 +34,8 @@ internal sealed partial class Server
         var syntaxes = new Dictionary<string, Syntax>();
         MacroTemplate? TemplateFor(string name)
         {
-            if (!templates.TryGetValue(name, out var found)) templates[name] = found = FindTemplate(file, name, syntaxes);
+            if (!templates.TryGetValue(name, out var found))
+                templates[name] = found = IsTyped(file, name) ? null : FindTemplate(file, name, syntaxes);
             return found;
         }
 
@@ -98,6 +99,15 @@ internal sealed partial class Server
         known.UnionWith(ProtocolFunctions(current, syntax).Keys);
         return new Expansion(current, map, expanded, known, unanalysable);
     }
+
+    // Whether a macro's shape says the types of its parts, so that its calls are judged as they are written.
+    private bool IsTyped(FileInfo file, string name) => ProgramShape(file, name) is { Typing.TypesParts: true };
+
+    // The shape that a macro of the program's declares, or null.
+    private Evaluator.SpecialForm? ProgramShape(FileInfo file, string name) =>
+        _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
+            ? MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name)
+            : null;
 
     // Every list whose first item is an atom, by where that atom starts.
     private static void CollectCalls(List<Node> nodes, Dictionary<int, Node> found, bool topOnly = false)

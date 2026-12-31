@@ -1,0 +1,12 @@
+error: Unknown value
+  ┌─ main.lsp:3:6
+  │
+3 │   (* n 2))
+  │      ^ the type of n is unknown until it runs
+
+*: numbers takes a Number, and the type of n is unknown until it runs
+
+Declare what n takes, or check it with expect or matches? before the call.
+
+    (defn double [(n :type Number)] :returns Integer
+Checked 1 file: 1 error.

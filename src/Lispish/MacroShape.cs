@@ -11,10 +11,12 @@ internal static class MacroShape
 
     private const string PartWays =
         "A part is a name, a :keyword or 'word written as it is, a vector of parts, or one of (:name x), (:binding x), (:names x), "
-        + "(:define x), (:outside x), (:data x), (:type x), (:clause word part...), (:each part...) and (:in-turn name value).";
+        + "(:expr x T), (:body x T), (:define x), (:outside x), (:data x), (:type x), (:clause word part...), (:each part...) "
+        + "and (:in-turn name value).";
 
     private static readonly string[] Directives =
-        [":name", ":binding", ":names", ":define", ":outside", ":data", ":type", ":clause", ":each", ":in-turn", ":example"];
+        [":name", ":binding", ":names", ":define", ":outside", ":data", ":type", ":expr", ":body", ":clause", ":each",
+            ":in-turn", ":forall", ":returns", ":introduces", ":example"];
 
     private static readonly Dictionary<string, DefinitionKind> Kinds = new(StringComparer.Ordinal)
     {
@@ -105,8 +107,15 @@ internal static class MacroShape
         var shape = (List)declaration[1];
         List? example = null;
         var written = new System.Collections.Generic.List<SExprBase>();
+        var typing = new ShapeTyping();
         foreach (var item in shape.Rest)
         {
+            if (item is List { IsEmpty: false, First: KeywordValue { Name: "forall" or "returns" or "introduces" } } said)
+            {
+                Declared(typing, said, declaration);
+                continue;
+            }
+
             if (item is not List { IsEmpty: false, First: KeywordValue { Name: "example" } } given)
             {
                 written.Add(item);
@@ -122,24 +131,74 @@ internal static class MacroShape
             example = given;
         }
 
-        var parts = Parts(written, declaration);
+        var parts = Parts(written, declaration, typing);
         var signature = parts.Count == 0 ? $"({name})" : $"({name} {string.Join(' ', parts.Select(NativeSignature.Render))})";
+        RequireTypes(typing, declaration);
         var descriptor = new Evaluator.SpecialForm(signature, doc ?? "")
         {
             Parts = parts,
             Example = example is null ? null : example[1].ToSyntax(),
             FromMacro = true,
-            DeclaredName = name
+            DeclaredName = name,
+            Typing = typing.IsEmpty ? null : typing
         };
         RequireAgreement(name, parameters, parts, declaration, shape);
         if (checkExample && example is not null) CheckExample(name, descriptor, (List)example[1], declaration);
         return descriptor;
     }
 
+    // What is said of the whole call rather than of one part.
+    private static void Declared(ShapeTyping typing, List said, List declaration)
+    {
+        var items = said.ToArray();
+        switch (((KeywordValue)items[0]).Name)
+        {
+            case "forall" when items.Length == 2 && BindingList.Items(items[1]) is { } names && names.All(n => n is Symbol):
+                typing.Variables.AddRange(names.Cast<Symbol>().Select(n => n.Name));
+                break;
+            case "forall":
+                throw Wrong(declaration, said, "Wrong part", ":forall takes the names of the type variables",
+                    "this does not list names", "Write (:forall [T R]).");
+            case "returns" when items.Length == 2 && typing.Returns is null:
+                typing.Returns = items[1];
+                break;
+            case "returns":
+                throw Wrong(declaration, said, "Wrong part", ":returns takes one type, once",
+                    "this is not one type", "Write (:returns T), with the type of what a call gives.");
+            case "introduces" when items.Length == 3 && items[1] is Symbol { Package: null } name:
+                typing.Introduces.Add((name, items[2]));
+                break;
+            default:
+                throw Wrong(declaration, said, "Wrong part", ":introduces takes a name and its type",
+                    "this does not give both", "Write (:introduces it T).");
+        }
+    }
+
+    // That each written type is one, whatever its names turn out to mean, and that :when names a part.
+    private static void RequireTypes(ShapeTyping typing, List declaration)
+    {
+        // A (:type x) that is no type variable says nothing of types.
+        foreach (var part in typing.Parts.Where(p => p.Value.Kind == PartTypeKind.TypeName
+                     && !(p.Value.Type is Symbol name && typing.Variables.Contains(name.Name))).Select(p => p.Key).ToList())
+            typing.Parts.Remove(part);
+
+        var written = typing.Parts.Values.Concat(typing.Names.Values).Select(p => p.Type)
+            .Concat(typing.Introduces.Select(i => i.Type))
+            .Concat(typing.Returns is { } returns ? [returns] : []);
+        foreach (var type in written)
+            TypeSyntax.Read(type, symbol => TypeExpr.Any);
+
+        foreach (var part in typing.Parts.Values)
+            if (part.When is { } when && typing.Parts.Keys.All(p => p.Name != when))
+                throw Wrong(declaration, declaration, "Wrong part", $":when names no part that has a type: {when}",
+                    $"no part named {when} has a type", "Name a part written as (:expr name T), as in :when test.");
+    }
+
     private enum Section { Required, Optional, Rest, Key }
 
     // The parts written in one list, where &optional, & and &key mean what they do among parameters.
-    private static System.Collections.Generic.List<FormPart> Parts(IEnumerable<SExprBase> items, List declaration)
+    private static System.Collections.Generic.List<FormPart> Parts(
+        IEnumerable<SExprBase> items, List declaration, ShapeTyping typing)
     {
         var parts = new System.Collections.Generic.List<FormPart>();
         var section = Section.Required;
@@ -165,7 +224,11 @@ internal static class MacroShape
             }
 
             var clause = item is List { IsEmpty: false, First: KeywordValue { Name: "clause" } };
-            var part = section == Section.Key && !clause ? Option(item, declaration) : Part(item, declaration);
+            var (bare, type) = Typed(item, declaration);
+            var part = section == Section.Key && !clause ? Option(bare, declaration, typing) : Part(bare, declaration, typing);
+            // A value written after the name that it is bound to does not see that name.
+            if (type?.Kind == PartTypeKind.Expr && parts.Any(p => p.Role == PartRole.Binds))
+                part = part with { Role = PartRole.Value };
             // A clause is found by the word it starts with, so it may be written after what repeats.
             if (part.Placement == PartPlacement.Positional && section == Section.Rest
                 && (parts.Count > before || parts.Any(p => p is { Placement: PartPlacement.Positional, Repeats: true })))
@@ -175,6 +238,7 @@ internal static class MacroShape
             if (part.Placement != PartPlacement.Option)
                 part = part with { Optional = section != Section.Required, Repeats = section == Section.Rest };
             if (part.Name == "body") part = part with { IsBody = true };
+            if (type is not null) typing.Parts[part] = type;
             if (parts.Any(p => p.Name == part.Name))
                 throw Wrong(declaration, item, "Name used twice", $"two parts are named {part.Name}",
                     $"{part.Name} is already a part", "Give each part of a vector its own name.");
@@ -192,6 +256,45 @@ internal static class MacroShape
         }
     }
 
+    // The part as it is written without its type, and the type.
+    private static (SExprBase Part, PartType? Type) Typed(SExprBase item, List declaration)
+    {
+        if (item is not List { IsEmpty: false, First: KeywordValue { Name: var word } } list) return (item, null);
+        var items = list.ToArray();
+        var kind = word switch
+        {
+            "expr" or "outside" => PartTypeKind.Expr,
+            "name" or "binding" => PartTypeKind.Binding,
+            "body" => PartTypeKind.Body,
+            "type" => PartTypeKind.TypeName,
+            "define" => PartTypeKind.Define,
+            _ => (PartTypeKind?)null
+        };
+        switch (word)
+        {
+            case "expr" or "name" or "binding" or "outside" when items.Length == 3:
+                return (Bare(word), new(kind!.Value, items[2]));
+            case "body" when items.Length == 3:
+                return (items[1], new(kind!.Value, items[2]));
+            case "body" when items.Length == 5 && items[3] is KeywordValue { Name: "when" } && items[4] is Symbol test:
+                return (items[1], new(kind!.Value, items[2], test.Name));
+            case "define" when items.Length == 4:
+                return (BindingList.Build([items[0], items[1], items[2]], list.Position), new(kind!.Value, items[3]));
+            // A written type name fills the variable by which the part is called.
+            case "type" when items.Length == 2:
+                return (item, new(kind!.Value, items[1]));
+            case "expr" or "body":
+                throw Wrong(declaration, list, "Wrong part", $":{word} takes the name of the part and its type",
+                    "this does not give both", word == "expr" ? "Write (:expr name T)." : "Write (:body body R).");
+            default:
+                return (item, null);
+        }
+
+        // (:expr x T) is written as x is, and the others as they are without a type.
+        SExprBase Bare(string word) =>
+            word == "expr" ? items[1] : BindingList.Build([items[0], items[1]], list.Position);
+    }
+
     private static EvalException UnknownMarker(List declaration, Symbol marker)
     {
         string[] meant = marker.Name == "&rest" ? ["&"] : [.. Suggest.Similar(marker.Name, ["&optional", "&key"])];
@@ -201,13 +304,13 @@ internal static class MacroShape
     }
 
     // What follows &key is an option: the keyword of its name, and then what is written after that.
-    private static FormPart Option(SExprBase item, List declaration)
+    private static FormPart Option(SExprBase item, List declaration, ShapeTyping typing)
     {
         var part = item switch
         {
-            Symbol { Package: null } => Part(item, declaration),
+            Symbol { Package: null } => Part(item, declaration, typing),
             List { IsEmpty: false, First: KeywordValue { Name: "name" or "binding" or "names" or "define" or "outside" or "data" or "type" } } =>
-                Part(item, declaration),
+                Part(item, declaration, typing),
             _ => throw Wrong(declaration, item, "Wrong part", $"expected the name of an option, got {item.ToSyntax()}",
                 "this does not name an option",
                 "Write a name after &key, as in &key step for :step, or a kind such as (:name as).")
@@ -215,29 +318,30 @@ internal static class MacroShape
         return part with { Name = ":" + part.Name, Shown = part.Name, Placement = PartPlacement.Option, Optional = true };
     }
 
-    private static FormPart Part(SExprBase item, List declaration) => item switch
+    private static FormPart Part(SExprBase item, List declaration, ShapeTyping typing) => item switch
     {
         Symbol { Package: null } name => new FormPart(name.Name),
         KeywordValue keyword => Literal(":" + keyword.Name),
         List { Count: 2, First: Symbol { Name: "quote" } } quoted when quoted[1] is Symbol { Package: null } word =>
             Literal(word.Name),
-        List { IsEmpty: false, First: KeywordValue directive } list => Directive(directive, list, declaration),
-        List { IsEmpty: false, First: not Symbol { Name: "quote" } } list => Group(list, list, declaration),
-        VectorValue { Count: > 0 } vector => Group(vector.Items, BindingList.Items(vector)!, declaration, bracketed: true),
+        List { IsEmpty: false, First: KeywordValue directive } list => Directive(directive, list, declaration, typing),
+        List { IsEmpty: false, First: not Symbol { Name: "quote" } } list => Group(list, declaration, typing),
+        VectorValue { Count: > 0 } vector => Group(vector.Items, declaration, typing, bracketed: true),
         _ => throw Wrong(declaration, item, "Wrong part", $"{item.ToSyntax()} is not a part of a shape",
             "this is not a part", PartWays)
     };
 
     private static FormPart Literal(string word) => new(word) { Role = PartRole.Data, Special = PartSpecial.Literal };
 
-    private static FormPart Group(IEnumerable<SExprBase> items, List at, List declaration, bool bracketed = false)
+    private static FormPart Group(
+        IEnumerable<SExprBase> items, List declaration, ShapeTyping typing, bool bracketed = false)
     {
-        var inside = Parts(items, declaration);
+        var inside = Parts(items, declaration, typing);
         var group = FormPart.Group("list", [.. inside]) with { ShapedAsVector = bracketed };
         return Named(group);
     }
 
-    private static FormPart Directive(KeywordValue directive, List list, List declaration)
+    private static FormPart Directive(KeywordValue directive, List list, List declaration, ShapeTyping typing)
     {
         var written = ":" + directive.Name;
         switch (directive.Name)
@@ -247,13 +351,13 @@ internal static class MacroShape
                     throw Wrong(declaration, list.Count < 2 ? list : list[1], "Missing part",
                         ":clause needs the word that the clause starts with", "this has no word",
                         "Write (:clause word part...), as in (:clause else & body).");
-                return FormPart.Clause(word.Name, [.. Parts(list.Skip(2), declaration)]);
+                return FormPart.Clause(word.Name, [.. Parts(list.Skip(2), declaration, typing)]);
 
             case "in-turn":
-                return InTurn(list, declaration);
+                return InTurn(list, declaration, typing);
 
             case "each":
-                var each = Parts(list.Rest, declaration);
+                var each = Parts(list.Rest, declaration, typing);
                 if (each.Count == 0 || !each.All(p => p is { Positional: true, Optional: false, Repeats: false }))
                     throw Wrong(declaration, list, "Wrong part",
                         ":each takes parts that are written every time round", "this cannot be written over and over",
@@ -286,16 +390,21 @@ internal static class MacroShape
 
     // (:in-turn name value modifier...) is a vector of names and values, as in let, where the listed modifiers may also
     // be written.
-    private static FormPart InTurn(List list, List declaration)
+    private static FormPart InTurn(List list, List declaration, ShapeTyping typing)
     {
         var items = list.ToArray();
-        if (items.Length < 3 || items[1] is not Symbol { Package: null, Name: not ['&', ..] } name
-            || items[2] is not Symbol { Package: null, Name: not ['&', ..] } value || name.Name == value.Name)
+        var (first, nameType) = items.Length > 2 ? Typed(items[1], declaration) : (NilValue.Instance, null);
+        var (second, valueType) = items.Length > 2 ? Typed(items[2], declaration) : (NilValue.Instance, null);
+        if (first is List { Count: 2, First: KeywordValue { Name: "name" or "binding" } } wrapped) first = wrapped[1];
+        if (first is not Symbol { Package: null, Name: not ['&', ..] } name
+            || second is not Symbol { Package: null, Name: not ['&', ..] } value || name.Name == value.Name)
             throw Wrong(declaration, list, "Wrong part",
                 ":in-turn takes two names, one for the names and one for the values", "this does not give two different names",
                 "Write (:in-turn name value), with any of :when, :let and :while after them.");
 
         var pair = Pair(name.Name, value.Name);
+        if (nameType is not null) typing.Names[pair[1]] = nameType;
+        if (valueType is not null) typing.Parts[pair[1]] = valueType;
         var modifiers = new System.Collections.Generic.List<FormPart>();
         foreach (var item in items.Skip(3))
         {
@@ -355,8 +464,10 @@ internal static class MacroShape
         var written = parameters;
         foreach (var item in ((List)declaration[1]).Rest)
         {
-            if (item is List { IsEmpty: false, First: KeywordValue { Name: "example" } }) continue;
-            if (written.IsEmpty || item is not Symbol part || written.First is not Symbol parameter
+            if (item is List { IsEmpty: false, First: KeywordValue { Name: "example" or "forall" or "returns" or "introduces" } })
+                continue;
+            // A part's type refuses nothing as the program runs.
+            if (written.IsEmpty || Typed(item, declaration).Part is not Symbol part || written.First is not Symbol parameter
                 || Evaluator.IsRestMarker(part) != Evaluator.IsRestMarker(parameter)
                 || !Evaluator.IsRestMarker(part) && part.Name.StartsWith('&'))
                 return false;

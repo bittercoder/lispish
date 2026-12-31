@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-returns-twice.lsp:1:54
+  │
+1 │ (defmacro m [x] (declare (shape x (:returns Integer) (:returns String))) x)
+  │                                                      ^^^^^^^^^^^^^^^^^ this is not one type
+
+Write (:returns T), with the type of what a call gives.

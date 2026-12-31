@@ -1,0 +1,7 @@
+error: Bad .NET declaration
+  ┌─ declare-dotnet-member.lsp:1:29
+  │
+1 │ (declare-dotnet System.Math (method Abs :effect :pure))
+  │                             ^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not a member
+
+Write (member name :effect :pure), with [parameter...] after the name for one overload.

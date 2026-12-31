@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-when-no-part.lsp:1:17
+  │
+1 │ (defmacro m [x] (declare (shape (:body x T :when y) (:forall [T]))) x)
+  │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no part named y has a type
+
+Name a part written as (:expr name T), as in :when test.

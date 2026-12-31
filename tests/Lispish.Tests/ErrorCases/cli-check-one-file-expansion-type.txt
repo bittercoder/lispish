@@ -1,0 +1,16 @@
+error: Wrong type
+  ┌─ main.lsp:3:19
+  │
+3 │ (println (add-one "a"))
+  │                   ^^^ this is a String
+
+needs-number expects n to be:
+
+    Integer
+
+But it was given:
+
+    "a"
+
+Give n a value that fits, or change its declared type.
+Checked 1 file: 1 error.

@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-forall-wrong.lsp:1:35
+  │
+1 │ (defmacro m [x] (declare (shape x (:forall T))) x)
+  │                                   ^^^^^^^^^^^ this does not list names
+
+Write (:forall [T R]).

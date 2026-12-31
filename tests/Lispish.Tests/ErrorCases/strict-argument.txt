@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ strict-argument.lsp:1:9
+  │
+1 │ (strict true)
+  │         ^^^^ strict takes nothing
+
+strict is written:
+
+    (strict)
+
+For example: (strict)

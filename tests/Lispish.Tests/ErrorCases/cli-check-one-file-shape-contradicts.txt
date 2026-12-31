@@ -1,0 +1,10 @@
+warning: Shape does not agree
+  ┌─ main.lsp:3:11
+  │
+3 │ (defmacro wrong [word]
+  │           ^^^^^ the shape of wrong is wrong here or its template is
+
+the shape of wrong does not agree with its template: needs-number: n must be Integer, but was given word, which is declared String
+
+Change the type in the shape, or the template, so that they agree.
+Checked 1 file: 1 warning.

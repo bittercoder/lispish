@@ -14,7 +14,7 @@ internal sealed record Project(
 
     private static string Shape => $"(project name (:lispish \"{Today}\") (:main \"app.lsp\"))";
 
-    private static readonly string[] Clauses = ["lispish", "packages", "main"];
+    private static readonly string[] Clauses = ["lispish", "packages", "main", "strict"];
 
     /// <summary>The project file, as a full path.</summary>
     public required string File { get; init; }
@@ -30,6 +30,9 @@ internal sealed record Project(
 
     /// <summary>The id and version of each package.</summary>
     public IReadOnlyList<(string Id, string Version)> Listed => [.. Packages.Select(p => (p.Id.Value, p.Version.Value))];
+
+    /// <summary>Whether every file of the project is in strict mode.</summary>
+    public bool Strict { get; init; }
 
     // Where the project starts, for what is missing from it.
     private SExprBase Form { get; init; } = null!;
@@ -213,7 +216,7 @@ internal sealed record Project(
                 string[] near = [.. Suggest.Similar(word.Name, Clauses).Select(n => ":" + n)];
                 throw Refuse(word, $"project: unknown clause :{word.Name}", "Unknown clause",
                     $"project has no :{word.Name} clause",
-                    Suggest.DidYouMean(near) ?? "Its clauses are :lispish, :packages and :main.",
+                    Suggest.DidYouMean(near) ?? "Its clauses are :lispish, :packages, :main and :strict.",
                     at => FixEdits.Renames(at, ":" + word.Name, near));
             }
 
@@ -236,11 +239,16 @@ internal sealed record Project(
                 "this project does not say which file to run",
                 "Add the file to run, as in (:main \"app.lsp\").");
 
+        var strict = found.GetValueOrDefault("strict");
+        if (strict is { Count: > 1 })
+            throw Refuse(strict[1], "project: :strict takes nothing, as in (:strict)", "Wrong strict clause",
+                "nothing goes here", "Write (:strict) to turn strict mode on, and leave the clause out to have it off.");
+
         var packages = found.GetValueOrDefault("packages");
         var path = MainFile(main, file, needsMain);
         return new Project(name, requires, packages is null ? [] : ReadPackages(packages), path)
         {
-            File = file, RequiresWritten = written, MainWritten = (StringValue)main[1], PackagesClause = packages,
+            Strict = strict is not null, File = file, RequiresWritten = written, MainWritten = (StringValue)main[1], PackagesClause = packages,
             Form = form.First
         };
     }
