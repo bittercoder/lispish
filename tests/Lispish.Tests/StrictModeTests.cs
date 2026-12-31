@@ -108,6 +108,39 @@ public sealed class StrictModeTests
     [InlineData(Shape + "(defn f [s] :returns Integer (match s (Circle 1) 1 (Square s) 2 :else 0))")]
     public void A_match_that_covers_every_case(string source) => Assert.Empty(Errors(source));
 
+    [Theory]
+    [InlineData("(def (n :type Integer) 5)")]
+    [InlineData("(defmeta route \"Where.\" [(path :type String)] :on #{:function} :repeats true)")]
+    [InlineData(Colour + "(defn f [(c :type Colour)] :returns Any (-> c (match :red 1 :green 2 :blue 3)))")]
+    [InlineData(Shape + "(defn f [s] :returns Integer (match s (Circle true) 1 (Circle false) 2 (Square x) 3))")]
+    public void Nothing_wrong(string source) => Assert.Empty(Errors(source));
+
+    [Theory]
+    [InlineData(Shape + "(defn f [s] :returns Integer (match s (Circle 1) 1 (Square x) 2))", "Match does not cover every case")]
+    [InlineData("(defn f [(c :type (one-of \"a\" \"b\"))] :returns Integer (match c \"a\" 1))", "Match does not cover every case")]
+    [InlineData(Nap + "(defn f [x] :returns Integer (-> x (nap)))", "Unknown value")]
+    [InlineData(Nap + "(def m {:a 1})\n(->> m :a nap)", "Unknown value")]
+    public void Something_wrong(string source, string title) => Assert.Equal(title, Assert.Single(Errors(source)).Whole!.Title);
+
+    [Fact]
+    public void A_module_can_be_strict()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("orders.lsp", "(module my.orders (export id))\n(strict)\n(defn id [] 1)");
+        using var evaluator = new Evaluator();
+        var path = System.IO.Path.Combine(folder.Path, "orders.lsp").Replace("\\", "/");
+        Assert.Equal("1", evaluator.EvalAll($"(require \"{path}\" :as o)\n(o/id)").ToSyntax());
+    }
+
+    [Fact]
+    public void Strict_check_of_a_module_that_is_part_of_the_language()
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() =>
+            evaluator.EvalAll("(require lispish.results :as results)\n(strict-check lispish.results)"));
+        Assert.StartsWith("strict-check: lispish.results is not a file", error.Message);
+    }
+
     [Fact]
     public void A_project_can_be_strict()
     {

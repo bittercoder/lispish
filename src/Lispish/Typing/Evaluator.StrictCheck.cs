@@ -7,7 +7,8 @@ public sealed partial class Evaluator
 {
     internal void RequireTopLevel(List form, Environment written)
     {
-        if (ScopeAround(written) != written) throw StrictOutOfPlace(form);
+        // A module's scope is not yet among those loaded while its own file runs, so it is told by its name.
+        if (ScopeAround(written) != written && written.ModuleName is null) throw StrictOutOfPlace(form);
     }
 
     internal static EvalException StrictOutOfPlace(List form) =>
@@ -34,21 +35,33 @@ public sealed partial class Evaluator
                 .Select(p => SourceStore.TextFrom(p)?.Source).OfType<SourceText>().Distinct();
             var server = Server.ForCheck(() => this, session: scope).AsStrict();
             foreach (var source in sources)
-                Add(server.CheckText("file:///check.lsp", source.Text), source.Text, source.Name);
+                // A file is checked where it is, so that what it requires is found beside it.
+                if (source.Name is { } file && File.Exists(file)) AddFile(server, file);
+                else Add(server.CheckText("file:///check.lsp", source.Text), source.Text, null);
         }
         else
         {
             var (scope, path) = ModuleNamed(module.Name) ?? throw NoModule(module, "strict-check");
-            if (File.Exists(path))
-            {
-                var server = Server.ForCheck(() => this, session: scope).AsStrict();
-                server.Reach(path);
-                var (text, findings) = server.Check(path);
-                Add(findings, text, path);
-            }
+            if (!File.Exists(path))
+                throw new EvalException($"strict-check: {module.Name} is not a file of yours", module.Position)
+                {
+                    Explain = _ => new Diagnostic("Nothing to check")
+                    {
+                        Primary = new Label(default, "this module is not read from a file"),
+                        Hint = "Name a module of your own, one that require read from a .lsp file."
+                    }
+                };
+            AddFile(Server.ForCheck(() => this, session: scope).AsStrict(), path);
         }
 
         return new List([.. found]);
+
+        void AddFile(Server server, string path)
+        {
+            server.Reach(path);
+            var (text, findings) = server.Check(path);
+            Add(findings, text, path);
+        }
 
         void Add(IReadOnlyList<Finding> findings, string text, string? file)
         {
@@ -56,7 +69,7 @@ public sealed partial class Evaluator
             foreach (var finding in findings.Where(f => f.Code == "strict" && f.Severity <= 2).OrderBy(f => f.Range.Start))
             {
                 var entries = new System.Collections.Generic.List<(string, SExprBase)>();
-                if (file is not null && File.Exists(file)) entries.Add(("file", new StringValue(file)));
+                if (file is not null) entries.Add(("file", new StringValue(file)));
                 entries.Add(("line", new IntValue(index.PositionOf(finding.Range.Start).Line + 1)));
                 entries.Add(("title", new StringValue(finding.Whole?.Title ?? finding.Message)));
                 entries.Add(("message", new StringValue(finding.Message)));

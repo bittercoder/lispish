@@ -15,7 +15,7 @@ one file with `(strict)` at the top:
 To turn it on for every file of a [project](projects.md), add `(:strict)` to `project.lsp`. A program runs the same way
 in strict mode as out of it.
 
-## Results
+## Function results
 
 Every function needs a result type, either declared with `:returns` or worked out from its body. Where Lispish works
 one out, your editor shows it as a hint, with a fix that writes it down. A result it can't work out is an error, such as

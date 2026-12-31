@@ -1,0 +1,7 @@
+error: Nothing to check
+  ┌─ strict-check-language.lsp:2:15
+  │
+2 │ (strict-check lispish.results)
+  │               ^^^^^^^^^^^^^^^ this module is not read from a file
+
+Name a module of your own, one that require read from a .lsp file.

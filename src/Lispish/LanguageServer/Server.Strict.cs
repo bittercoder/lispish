@@ -99,9 +99,14 @@ internal sealed partial class Server
         {
             if (form.First is not Symbol head || !form.Position.IsKnown) continue;
             var word = Evaluator.Unprefixed(head.Name);
+            // A step is written without what it is threaded, so it is read with the form that threads it.
+            if (isStep) continue;
+            // A declaration of metadata is written like a function and is none.
+            if (word == "defmeta") continue;
             if (DefinitionHeads.IsDefn(word) || DefinitionHeads.IsDefine(word)) Result(word, form);
+            else if (head.Name is "->" or "->>" && types.IsLanguage(head)) Threaded(form, head.Name == "->>");
             else if (head.Name == "match" && form.Count > 3 && types.IsLanguage(head)) Match(form);
-            else if (!isStep) Arguments(head, form);
+            else Arguments(head, form);
         }
 
         void Result(string word, List form)
@@ -111,7 +116,8 @@ internal sealed partial class Server
             {
                 _ when DefinitionHeads.IsDefn(word) && form.Count > DefnLayout.ParametersAt(form) + 1 =>
                     (form[1] as Symbol, form[DefnLayout.ParametersAt(form)], form.Last()),
-                _ when DefinitionHeads.IsDefine(word) && form.Count > 2 && form[1] is List { IsEmpty: false } signature =>
+                _ when DefinitionHeads.IsDefine(word) && form.Count > 2 && form[1] is List { IsEmpty: false } signature
+                    && !TypeSyntax.IsAnnotated(signature) =>
                     (signature.First as Symbol, signature, form.Last()),
                 _ when DefinitionHeads.IsDefine(word) && form.Count == 3 && form[2] is List { Count: > 2, First: Symbol lambda } made
                     && DefinitionHeads.IsLambda(Evaluator.Unprefixed(lambda.Name)) => (form[1] as Symbol, made[1], made.Last()),
@@ -161,23 +167,39 @@ internal sealed partial class Server
             }
         }
 
-        void Arguments(Symbol head, List call)
+        // Each step is judged as the call that it makes, with what the steps before it give in its place.
+        void Threaded(List form, bool last)
+        {
+            var parts = form.ToArray();
+            if (parts.Length < 3) return;
+            var before = parts[1];
+            foreach (var step in parts.Skip(2))
+            {
+                var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
+                SExprBase[] made = last ? [.. items, before] : [items[0], before, .. items[1..]];
+                if (items[0] is Symbol head) Arguments(head, BindingList.Build(made, step.Position), before == parts[1] ? null : before);
+                before = BindingList.Build(made, step.Position);
+            }
+        }
+
+        // What is threaded from a step before is in no place of its own in the text.
+        void Arguments(Symbol head, List call, SExprBase? threaded = null)
         {
             switch (types.CalleeOf(head))
             {
                 case Callable.Program { Closure: { Types: { } declared } closure }:
                     foreach (var (at, argument) in Evaluator.Placed(closure, call))
                         if (declared.Each[at] is { } wanted)
-                            Unknown(head, closure.Parameters[at], wanted.Type, argument, call);
+                            Unknown(head, closure.Parameters[at], wanted.Type, argument, threaded);
                     break;
                 case Callable.Library { Signature: var signature }:
                     foreach (var (name, wanted, argument) in Evaluator.Placed(signature, call))
-                        Unknown(head, name, wanted, argument, call);
+                        Unknown(head, name, wanted, argument, threaded);
                     break;
                 case Callable.Constructor { Record: var record }:
                     var values = call.Rest.ToArray();
                     for (var i = 0; i < values.Length && i < record.Fields.Count; i++)
-                        Unknown(head, record.Fields[i].Name, record.Fields[i].Type, values[i], call);
+                        Unknown(head, record.Fields[i].Name, record.Fields[i].Type, values[i], threaded);
                     break;
             }
         }
@@ -191,9 +213,10 @@ internal sealed partial class Server
             _ => true
         };
 
-        void Unknown(Symbol function, string parameter, TypeExpr wanted, SExprBase argument, List call)
+        void Unknown(Symbol function, string parameter, TypeExpr wanted, SExprBase argument, SExprBase? threaded)
         {
             if (!Asks(wanted) || argument is not (Symbol or List { IsEmpty: false }) || !argument.Position.IsKnown) return;
+            var composed = ReferenceEquals(argument, threaded);
             if (knownAs(argument) is { } known && !known.Type.Equals(TypeExpr.Any)) return;
             int? declaration = null;
             if (argument is Symbol symbol)
@@ -207,25 +230,26 @@ internal sealed partial class Server
                 return;
             }
 
-            var said = Blame.ShownWithin(argument, 60);
-            var written = Written(argument);
+            var said = composed ? "what is threaded in" : Blame.ShownWithin(argument, 60);
+            var at_ = composed ? function.Position : argument.Position;
+            var written = composed ? "" : Written(argument);
             var fixes = new System.Collections.Generic.List<Fix>();
-            if (declaration is { } at && bare.TryGetValue(at, out var named) && Reads(wanted))
+            if (declaration is { } at && !composed && bare.TryGetValue(at, out var named) && Reads(wanted))
                 fixes.Add(new Fix($"Declare {named.Name} as {wanted}",
                     [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely));
-            else if (Reads(wanted))
+            else if (!composed && Reads(wanted))
                 fixes.Add(new Fix($"Check it with (expect {wanted} ...)",
                     [new Edit(argument.Position, written.Length, $"(expect {wanted} {written})")],
                     Confidence.Likely));
             Add(new Diagnostic("Unknown value")
             {
-                Primary = new Label(argument.Position, $"the type of {said} is unknown until it runs"),
+                Primary = new Label(at_, $"the type of {said} is unknown until it runs"),
                 Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs",
                 Hint = declaration is { } own && bare.ContainsKey(own)
                     ? $"Declare what {said} takes, or check it with expect or matches? before the call."
                     : "Check it with expect, or ask with matches? before the call.",
                 Fixes = fixes
-            }, argument.Position, Error);
+            }, at_, Error);
         }
 
         // What makes a function or a value as written, and .NET, whose types are not read here.
@@ -239,8 +263,7 @@ internal sealed partial class Server
         {
             var clauses = Inference.MatchClauses(form);
             var covered = new HashSet<SExprBase>();
-            var deep = new HashSet<string>(StringComparer.Ordinal);
-            var cases = new List<(string Name, string Pattern)>();
+            var unclear = new HashSet<string>(StringComparer.Ordinal);
             foreach (var clause in clauses.Where(c => c.Guard is null))
             foreach (var pattern in Alternatives(clause.Pattern))
             {
@@ -249,7 +272,9 @@ internal sealed partial class Server
                 {
                     var word = name.Name[(name.Name.LastIndexOf('/') + 1)..];
                     if (record.Rest.All(part => part is Symbol)) covered.Add(new Symbol(word));
-                    else deep.Add(word);
+                    // Patterns of true and false, or of cases within cases, may cover one between them, which is not
+                    // worked out here. Other constants never do.
+                    else if (record.Rest.Any(part => part is BooleanValue or NilValue or List)) unclear.Add(word);
                 }
                 else covered.Add(pattern);
             }
@@ -262,19 +287,20 @@ internal sealed partial class Server
             if (head is not null)
             {
                 missing.AddRange(unions[head]
-                    .Where(c => !covered.Contains(new Symbol(c.Name)) && !deep.Contains(c.Name)));
+                    .Where(c => !covered.Contains(new Symbol(c.Name)) && !unclear.Contains(c.Name)));
             }
             else
             {
                 if (knownAs(form[1]) is not { Type: var subject }) return;
                 var nil = subject is UnionType union && union.Choices.Contains(TypeExpr.Nil);
                 if (TypeSubstitution.WithoutNil(subject) is not ValuesType { Open: false } values) return;
-                var keywords = values.Values.Select(v => v.Value).ToArray();
-                if (!keywords.All(v => v is KeywordValue)) return;
-                var written = covered.OfType<KeywordValue>().Select(k => DotNet.MemberNameOf(k.Name))
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                missing.AddRange(keywords.Cast<KeywordValue>()
-                    .Where(k => !written.Contains(DotNet.MemberNameOf(k.Name))).Select(k => (":" + k.Name, ":" + k.Name)));
+                // Keywords name members however their letters are cased.
+                bool Covers(SExprBase value) => value is KeywordValue member
+                    ? covered.OfType<KeywordValue>().Any(k => string.Equals(
+                        DotNet.MemberNameOf(k.Name), DotNet.MemberNameOf(member.Name), StringComparison.OrdinalIgnoreCase))
+                    : covered.Contains(value);
+                missing.AddRange(values.Values.Select(v => v.Value).Where(v => !Covers(v))
+                    .Select(v => (v.ToSyntax(), v.ToSyntax())));
                 if (nil && !covered.Contains(NilValue.Instance)) missing.Add(("nil", "nil"));
             }
 
