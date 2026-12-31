@@ -236,7 +236,8 @@ public sealed partial class Evaluator
             if (!TryAdmit(args[i], declared.Type, types.Scope, at, out var converted))
                 throw WrongArgument(CalledName(closure, call), declared, args[i], types.Scope,
                     ExpressionAt(call, args.Length, i), at);
-            if (UnknownKey(CalledName(closure, call), declared, ExpressionAt(call, args.Length, i), at) is { } unknown)
+            if (Mismatch.HasShape(declared.Type)
+                && UnknownKey(CalledName(closure, call), declared, ExpressionAt(call, args.Length, i), at) is { } unknown)
                 throw unknown;
 
             if (ReferenceEquals(converted, args[i])) continue;
@@ -398,9 +399,10 @@ public sealed partial class Evaluator
     internal SExprBase CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
     {
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
+        var unknown = UnknownKey("def", declared, written, written.Position);
         if (TryAdmit(value, declared.Type, env, written.Position, out var bound))
-            return UnknownKey("def", declared, written, written.Position) is { } unknown ? throw unknown : bound;
-        throw UnknownKey("def", declared, written, written.Position)
+            return unknown is null ? bound : throw unknown;
+        throw unknown
               ?? WrongInside("def", declared.Name, declared, value, env, written, written.Position)
               ?? WrongDefinition(name, declared, value, written);
     }

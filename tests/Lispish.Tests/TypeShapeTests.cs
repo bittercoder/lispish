@@ -131,7 +131,7 @@ public class TypeShapeEdgeTests
     }
 
     [Theory]
-    [InlineData("(defn f [(a :type (Seq Int32 :min-length 1))] a) (f (new System.Collections.Generic.HashSet<String>))", "f: a must be (Seq Int32 :min-length 1)")]
+    [InlineData("(defn f [(a :type (Seq Int32 :min-length 1))] a) (f (new System.Collections.Generic.HashSet<System.String>))", "f: a must be (Seq Int32 :min-length 1)")]
     [InlineData("(defn f [(a :type (or nil {:city String}))] a) (f {:city \"x\" :citi 1})", "f: a has no key :citi")]
     [InlineData("(defrecord R [(a :type {:city String})]) (R {})", "R: a is missing the key :city")]
     [InlineData("(defrecord R [(a :type (Tuple Int32 Int32))]) (R [1])", "R: a must have 2 items, but has 1")]

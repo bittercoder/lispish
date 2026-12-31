@@ -60,6 +60,7 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
         UnionType union => union.Choices.Any(HasShape),
         BoundedType bounded => HasShape(bounded.Type),
         WhereType where => HasShape(where.Type),
+        IntersectionType all => all.All.Any(HasShape),
         _ => false
     };
 

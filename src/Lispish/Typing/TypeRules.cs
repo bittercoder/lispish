@@ -253,6 +253,7 @@ internal static class TypeRules
         {
             StringValue text => text.Value.Length,
             MapValue map => map.Count,
+            DotNetObject { Value: System.Collections.ICollection held } => held.Count,
             _ => Items(value)?.Count()
         };
         return bound.Name switch

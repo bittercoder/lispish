@@ -8,17 +8,6 @@ public sealed partial class Evaluator
         SourcePosition at, bool pointsAtIt = true)
     {
         var where = Where(wrong, subject);
-        var (title, message, label, hint) = wrong.Trouble switch
-        {
-            Trouble.MissingKey => ("Missing key", $"{name}: {where} {Lacks(wrong)}", $"this has no {wrong.Key!.ToSyntax()} key",
-                Remedy(wrong)),
-            Trouble.UnknownKey => ("Unknown key", $"{name}: {where} has no key {wrong.Key!.ToSyntax()}",
-                $"there is no {wrong.Key!.ToSyntax()} key", ""),
-            Trouble.Count => ("Wrong number of items", $"{name}: {where} {Lacks(wrong)}",
-                $"this has {Counted(TypeRules.Items(wrong.Value)!.Count())}", Remedy(wrong)),
-            _ => ("Wrong type", "", "", "")
-        };
-
         if (wrong.Trouble == Trouble.Wrong)
         {
             var leaf = declared with { Name = where, Type = wrong.Type, Written = wrong.Type.ToString() };
@@ -39,6 +28,16 @@ public sealed partial class Evaluator
                 }
             };
         }
+
+        var (title, message, label, hint) = wrong.Trouble switch
+        {
+            Trouble.MissingKey => ("Missing key", $"{name}: {where} {Lacks(wrong)}", $"this has no {wrong.Key!.ToSyntax()} key",
+                Remedy(wrong)),
+            Trouble.UnknownKey => ("Unknown key", $"{name}: {where} has no key {wrong.Key!.ToSyntax()}",
+                $"there is no {wrong.Key!.ToSyntax()} key", ""),
+            _ => ("Wrong number of items", $"{name}: {where} {Lacks(wrong)}",
+                $"this has {Counted(TypeRules.Items(wrong.Value)!.Count())}", Remedy(wrong)),
+        };
 
         return new EvalException(message, at)
         {

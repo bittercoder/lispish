@@ -499,10 +499,11 @@ public sealed partial class Evaluator
             if (!given.TryGetValue(parameter, out var value)) value = DefaultOf(closure, i, scope);
             else if (closure.Types is { } types && types.Each[i] is { } declared)
             {
-                var written = WrittenValue(call, parameter);
+                // Finding what was written walks the call, so it is only done where it is needed.
+                var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
                 value = TryAdmit(value, declared.Type, types.Scope, at, out var bound)
                     ? bound
-                    : throw WrongArgument(name, declared, value, types.Scope, written, at);
+                    : throw WrongArgument(name, declared, value, types.Scope, WrittenValue(call, parameter), at);
                 if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;
             }
             scope.Bind(parameter, value);

@@ -48,38 +48,39 @@ public sealed partial class Completer
                 };
             case NodeKind.List when at == 2 && Word(parent.Children[0]) == "def" && parent.Children[1] is var target
                                     && target.Kind == NodeKind.List:
-                var marker = target.Children.FindIndex(c => Word(c) == ":type");
-                return marker > 0 && marker + 1 < target.Children.Count ? Written(Word(target.Children[marker + 1])) : null;
+                return WrittenType(text, target);
             case NodeKind.List:
                 return Signatures.ParameterTypeAt(text, node.Start);
             default:
                 return null;
         }
+    }
 
-        static TypeExpr? Written(string type)
+    // The type after the :type of a list, or null if there is none or it is half written.
+    private static TypeExpr? WrittenType(string text, Node list)
+    {
+        var marker = list.Children.FindIndex(c => text[c.Start..c.End] == ":type");
+        if (marker < 1 || marker + 1 >= list.Children.Count) return null;
+        var type = list.Children[marker + 1];
+        try
         {
-            try
-            {
-                return Parser.ParseAll(type) is [var one] ? TypeSyntax.Read(one) : null;
-            }
-            catch (Exception e) when (e is ParseException or EvalException)
-            {
-                return null;
-            }
+            return Parser.ParseAll(text[type.Start..Math.Min(type.End, text.Length)]) is [var one] ? TypeSyntax.Read(one) : null;
+        }
+        catch (Exception e) when (e is ParseException or EvalException)
+        {
+            return null;
         }
     }
 
     // A type by what it stands for, without the nil, bound or test that it may have.
-    private TypeExpr? Expanded(string text, TypeExpr? type, int depth = 0) => depth > MaxTypeDepth ? null : type switch
+    private TypeExpr? Expanded(string text, TypeExpr? type, int depth = 0)
     {
-        UnionType { Choices: [var one, var other] } when other.Equals(TypeExpr.Nil) => Expanded(text, one, depth + 1),
-        UnionType { Choices: [var nil, var one] } when nil.Equals(TypeExpr.Nil) => Expanded(text, one, depth + 1),
-        BoundedType bounded => Expanded(text, bounded.Type, depth + 1),
-        WhereType where => Expanded(text, where.Type, depth + 1),
-        NamedType { Arguments.Count: 0 } named when BuiltInType.Named(named.Name) is null =>
-            Expanded(text, TextTypes.Alias(text, named.Name) ?? evaluator.AliasInSession(named.Name), depth + 1) ?? named,
-        _ => type
-    };
+        if (type is null || depth > MaxTypeDepth) return null;
+        var held = Mismatch.Held(type);
+        return held is NamedType { Arguments.Count: 0 } named && BuiltInType.Named(named.Name) is null
+            ? Expanded(text, TextTypes.Alias(text, named.Name) ?? evaluator.AliasInSession(named.Name), depth + 1) ?? named
+            : held;
+    }
 
     // The keys of the shapes that the text and the session declare, each with the name that has the shape.
     private IEnumerable<(string Owner, string Key)> ShapeKeysWritten(string text, Syntax syntax)
@@ -93,19 +94,8 @@ public sealed partial class Completer
             foreach (var node in nodes.Where(n => n.IsContainer))
             {
                 var parts = node.Children;
-                var marker = node.Kind == NodeKind.List ? parts.FindIndex(c => text[c.Start..c.End] == ":type") : -1;
-                if (marker > 0 && marker + 1 < parts.Count)
-                {
-                    try
-                    {
-                        var type = Parser.ParseAll(text[parts[marker + 1].Start..parts[marker + 1].End]);
-                        if (type is [var one]) found.Add((text[parts[0].Start..parts[0].End], TypeSyntax.Read(one)));
-                    }
-                    catch (Exception e) when (e is ParseException or EvalException)
-                    {
-                        // A type that is half written has no keys yet.
-                    }
-                }
+                if (node.Kind == NodeKind.List && WrittenType(text, node) is { } type)
+                    found.Add((text[parts[0].Start..parts[0].End], type));
 
                 Gather(parts);
             }
