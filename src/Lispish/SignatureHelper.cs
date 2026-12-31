@@ -431,6 +431,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
         foreach (var form in syntax.Top.Where(n => n.Kind == NodeKind.List))
             if (TextDefinition.Of(text, form) is { } definition && text[definition.Name.Start..definition.Name.End] == name)
                 return SignatureOf(name, text, definition);
+            else if (TextDefinition.Case(text, form, name) is { } made)
+                return SignatureOf(name, text, made);
         return null;
     }
 
@@ -443,7 +445,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         var word = form is { Head: { } head } ? Evaluator.Unprefixed(text[head.Start..head.End]) : "";
         // What a macro, a record and the like are called with is not a function of the program's to declare.
         var named = new Lazy<Func<Symbol, TypeExpr>>(() => TextTypes.Named(text));
-        if (word is "defmacro" or "defpattern" or "defrecord" or "defgeneric" or "defserver")
+        if (word is "defmacro" or "defpattern" or "defrecord" or "defunion" or "defgeneric" or "defserver")
             return ComputedTypes.Resolve(
                 word == "defmacro" ? signature.Returning(ResultWritten(text, definition)) : signature, named);
         var result = ResultWritten(text, definition);
