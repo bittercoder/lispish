@@ -73,6 +73,7 @@ internal sealed partial class Server
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 
+        var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
@@ -81,11 +82,17 @@ internal sealed partial class Server
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
                     Report(wrong);
-            else if (use.Name == "sharing-check" && _crossFile.OriginOf(file, use.Name) is null
-                     && file.Definitions.All(d => d.Name != use.Name)
-                     && Evaluator.SharingModeRefused(written) is { } refused)
-                Report(refused);
+            else if (!skipped.Holds(new TextRange(call.Start, call.End)) && Library(use.Name) is { } library)
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, Read, DeclaredAs))
+                    Report(wrong);
         }
+
+        // The signature of the library's function that a name calls, where the file has no other by it.
+        CallSignature? Library(string name) =>
+            _crossFile.OriginOf(file, name) is null && file.Definitions.All(d => d.Name != name)
+            && (Session is null || Evaluator.ValueWithoutRunning(name, Session) == Evaluator.ValueWithoutRunning(name))
+                ? Evaluator.LibrarySignature(name)
+                : null;
 
         // What a name calls, where there is one thing that it can be.
         (ClosureValue Closure, bool Macro)? Callee(string name)
