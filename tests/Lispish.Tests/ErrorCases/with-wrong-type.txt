@@ -1,0 +1,7 @@
+error: Wrong type
+  ┌─ with-wrong-type.lsp:2:32
+  │
+2 │ (with (book "Dune" 412) :pages "many")
+  │                                ^^^^^^ this is a String
+
+Give pages a value that fits, or change its declared type.

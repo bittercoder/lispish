@@ -158,7 +158,7 @@ public class DiagnosticsCoverageTests
     [Fact]
     public void ProtocolFunctionsAreKnownAndExtendBodiesAreChecked()
     {
-        var text = Shapes + "(extend sq shape (area [x] (sq-s x)) (scale [x f] (nope x f)))\n(area (sq 1))";
+        var text = Shapes + "(extend sq shape (area [x] (:s x)) (scale [x f] (nope x f)))\n(area (sq 1))";
         var found = Assert.Single(Of(text, "undefined-symbol"));
         Assert.Contains("nope", (string?)found["message"]);
     }
@@ -173,7 +173,7 @@ public class DiagnosticsCoverageTests
     [Fact]
     public void ExtendClausesAreNotTakenForCalls()
     {
-        var text = Shapes + "(extend sq shape (area [x] (sq-s x)) (scale [x f] (sq (* f (sq-s x)))))";
+        var text = Shapes + "(extend sq shape (area [x] (:s x)) (scale [x f] (sq (* f (:s x)))))";
         Assert.Empty(Of(text, "wrong-arity"));
         Assert.Empty(Of(text, "undefined-symbol"));
     }
@@ -189,7 +189,7 @@ public class DiagnosticsCoverageTests
     [Theory]
     [InlineData("(defexception MyErr :base System.ArgumentException [code])\n(defn f [] (throw (new MyErr \"x\" 1)))")]
     [InlineData("(defexception my-err [code (detail string)])\n(defn f [] (throw (new my-err 1 \"d\")))")]
-    [InlineData("(defrecord point [x y])\n(defn f [p] (point-x p))")]
+    [InlineData("(defrecord point [x y])\n(defn f [p] (:x p))")]
     [InlineData("(definterface IShape (:extends System.IDisposable) (Area [this] double) (property Name string get set) (property Kind string (get [this] \"shape\")) (event Changed System.EventHandler) (static Origin [] int 0) (Describe [this] string \"a shape\"))")]
     [InlineData("(definterface IBox<T> (Scale<U> [this (by U)] T) (Put [this (value T)] void (println value)))")]
     public void ValidExceptionRecordAndInterfaceFormsAreNotFlagged(string text)

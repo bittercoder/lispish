@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ with-not-a-field-name.lsp:2:21
+  │
+2 │ (with (book "Dune") "title" "Emma")
+  │                     ^^^^^^^ this is a String
+
+The with function expects this argument to be of this type:
+
+    a field name
+
+But this argument has this value:
+
+    "title"
+
+Name each field to change, as in (with book :pages 500).

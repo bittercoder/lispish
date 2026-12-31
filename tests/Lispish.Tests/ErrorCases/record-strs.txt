@@ -1,0 +1,9 @@
+error: Value that does not fit the pattern
+  ┌─ record-strs.lsp:2:7
+  │
+2 │ (let [{:strs [title]} (book "Dune")]
+  │       ^^^^^^^^^^^^^^^ this pattern takes a record apart
+
+a record's fields are read by keyword, not "title"
+
+Name the fields with :keys, as in {:keys [title]}.

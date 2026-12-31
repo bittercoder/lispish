@@ -52,10 +52,6 @@ public sealed class HintTests : IDisposable
     [InlineData("zzqqy", null)]
     [InlineData("(q)", null)]
     [InlineData("(map if (list))", "if is a special form, so it has no value of its own. Wrap it in a function made with fn.")]
-    [InlineData("(defrecord Order [id total]) (Order-totl (Order 1 2))",
-        "The record Order has no field totl. Its fields are id and total. Did you mean Order-total?")]
-    [InlineData("(defrecord Order [id total]) (Order-price (Order 1 2))",
-        "The record Order has no field price. Its fields are id and total.")]
     public void An_unbound_symbol_has_a_hint_where_there_is_something_to_say(string source, string? hint) =>
         Assert.Equal(hint, Explains(source).Hint);
 

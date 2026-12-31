@@ -123,7 +123,7 @@ public sealed class CoreScopeTests
     public void The_names_of_a_program_are_listed_once() =>
         Assert.Equal("1", Run("""
             (defn second [a] "mine")
-            (count (filter (fn [n] (equals (lispish-name-name n) 'second)) (names)))
+            (count (filter (fn [n] (equals (:name n) 'second)) (names)))
             """));
 
     [Fact]

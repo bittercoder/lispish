@@ -28,7 +28,7 @@ public sealed partial class Evaluator
             signature: ["name"], doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
         _core.DefineType(_nameType);
-        DefineRecordPredicateAndAccessors(_nameType, _core);
+        DefineRecordPredicate(_nameType, _core);
     }
 
     // (names [:kind...] [option...]) lists what can be named where it is called.
