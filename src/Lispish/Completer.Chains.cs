@@ -125,7 +125,7 @@ public sealed partial class Completer
 
         var written = before + expression;
         var open = new Stack<string>();
-        var level = Syntax.Of(written).Top;
+        var level = Syntax.OfPiece(written).Top;
         while (level is [.., { IsContainer: true, Closed: false } node])
         {
             var bracket = written[written.IndexOfAny(['(', '[', '{'], node.Start)];

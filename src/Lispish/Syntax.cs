@@ -42,13 +42,17 @@ internal sealed class Syntax
     /// The shape of a text. Where a top-level form is never closed, a form that defines something and starts a line is taken
     /// to be at the top level itself, so that what is after an unfinished definition is not inside it.
     /// </summary>
-    public static Syntax Of(string text) => Shapes.GetValue(text, Shape);
+    public static Syntax Of(string text) => Shapes.GetValue(text, OfPiece);
 
     // Every check and every part of editing help asks of the same text, so its shape is kept for as long as the text
     // is. No one changes a shape once it has been read.
     private static readonly ConditionalWeakTable<string, Syntax> Shapes = [];
 
-    private static Syntax Shape(string text)
+    /// <summary>
+    /// The same of a piece cut from a document to be asked about once, which there is one of for each definition and
+    /// is not worth keeping.
+    /// </summary>
+    public static Syntax OfPiece(string text)
     {
         var syntax = Read(text, recover: false);
         return syntax.Top is [.., { Closed: false }] ? Read(text, recover: true) : syntax;
