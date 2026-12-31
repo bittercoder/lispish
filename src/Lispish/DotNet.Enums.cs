@@ -10,6 +10,12 @@ internal static partial class DotNet
     // What a program wrote of each value of an enum that it defined, in the order of its members.
     private static readonly ConditionalWeakTable<Type, TypeValue[]> Written = [];
 
+    /// <summary>Whether <c>defenum</c> made the type.</summary>
+    public static bool IsDefinedEnum(Type type) => Written.TryGetValue(type, out _);
+
+    /// <summary>Whether <c>defenum</c> or <c>defexception</c> made the type, which is found by the name it was given.</summary>
+    public static bool IsDefinedByName(Type type) => IsDefinedEnum(type) || DefinedExceptions.TryGetValue(type, out _);
+
     /// <summary>The member that a value of <c>defenum</c> makes: <c>:one-for-one</c> makes <c>OneForOne</c>.</summary>
     public static string MemberNameOf(string keyword) => string.Concat(
         keyword.Split('-', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
@@ -28,7 +34,7 @@ internal static partial class DotNet
     /// <summary>Makes an enum of the values, each a keyword, and gives the key it is found by.</summary>
     public static string DefineEnum(AssemblyLoadContext context, string? space, string name, TypeValue[] values)
     {
-        var assembly = new NewAssembly(context, space, name, TypeAttributes.Public, enumOf: typeof(int));
+        var assembly = new NewAssembly(context, space, name, TypeAttributes.Public, enumOf: typeof(int), numbered: false);
         for (var i = 0; i < values.Length; i++)
             assembly.Enum.DefineLiteral(MemberNameOf(((KeywordValue)values[i].Value).Name), i);
 

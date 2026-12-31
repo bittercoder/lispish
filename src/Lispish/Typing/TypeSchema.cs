@@ -124,7 +124,7 @@ internal static class TypeSchema
                 return $"({named.Name} {Shape(columns)})";
             if (named.Name == "nil" || BuiltInType.All.ContainsKey(named.Name))
                 return named.Arguments.Count == 0 ? named.Name : List(named.Name, named.Arguments);
-            var found = DotNet.TryFindType(named.Name, out var type) && !type.Assembly.IsDynamic ? Index(type) : -1;
+            var found = DotNet.TryFindType(named.Name, out var type) && !DotNet.IsDefinedByName(type) ? Index(type) : -1;
             return $"(%net {string.Join(' ', named.Arguments.Select(Write).Prepend($"{found}").Prepend(Text(named.Name)))})";
         }
 

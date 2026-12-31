@@ -35,7 +35,8 @@ internal static partial class DotNet
 
         // A dot in the name is the end of the namespace that it says.
         if (name.LastIndexOf('.') is var dot and >= 0) (space, name) = (name[..dot], name[(dot + 1)..]);
-        var assembly = new NewAssembly(context, space, name, TypeAttributes.Public | TypeAttributes.Class);
+        var assembly = new NewAssembly(context, space, name, TypeAttributes.Public | TypeAttributes.Class,
+            numbered: false);
         var builder = assembly.Builder;
         builder.SetParent(baseType);
         var backing = fields.Select(field => DefineReadOnlyProperty(builder, field.Name, field.Type)).ToArray();

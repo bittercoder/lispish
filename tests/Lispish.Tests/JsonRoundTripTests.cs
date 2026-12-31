@@ -53,4 +53,18 @@ public class JsonRoundTripTests
     [InlineData("(defclass Box (field Paint color)) (def b (new Box)) (set! (.Paint b) :dark-green) (= (.Paint b) color:DarkGreen)", "true")]
     public void ATypeThatAProgramDefinedCanBeAField(string source, string expected) =>
         Assert.Equal(expected, Eval(source, AssemblyLoadContextKind.Collectible));
+
+    [Fact]
+    public void AnEnumStaysLispishsOwn() => Assert.Equal("\":dark-green\"", Eval(
+        "(str color:DarkGreen)", AssemblyLoadContextKind.Collectible));
+
+    [Fact]
+    public void ALargeNumberInAListIsWrittenInFull() => Assert.Equal("\"[{\\\"X\\\":99999999999999999999}]\"", Eval(
+        "(defrecord r [x]) (System.Text.Json.JsonSerializer:Serialize (list (r 99999999999999999999)))",
+        AssemblyLoadContextKind.Collectible));
+
+    [Fact]
+    public void ARedefinedExceptionKeepsItsName() => Assert.Equal("\"Gone\"", Eval(
+        "(defexception Gone []) (defexception Gone []) (.Name (.GetType (new Gone)))",
+        AssemblyLoadContextKind.Collectible));
 }

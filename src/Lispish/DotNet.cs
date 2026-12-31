@@ -172,7 +172,8 @@ internal static partial class DotNet
     {
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly.GetType(name) is not { IsVisible: true } found) continue;
+            // Enums and exceptions that programs define are found only by the names they were given.
+            if (assembly.GetType(name) is not { IsVisible: true } found || IsDefinedByName(found)) continue;
             type = found;
             return true;
         }
@@ -366,7 +367,7 @@ internal static partial class DotNet
         return AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => !a.IsDynamic)
             .SelectMany(ExportedTypes)
-            .Where(t => !t.IsNested && !string.IsNullOrEmpty(t.Namespace));
+            .Where(t => !IsDefinedByName(t) && !t.IsNested && !string.IsNullOrEmpty(t.Namespace));
     }
 
     private static Type[] ExportedTypes(Assembly assembly)

@@ -98,7 +98,7 @@ public sealed class RecordType : LispType
         Members is not null || type.IsAssignableFrom(typeof(object)) || type == typeof(ValueType)
         || type.IsGenericParameter || System.Nullable.GetUnderlyingType(type) is not null
         || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEquatable<>)
-        || type.Assembly.FullName?.StartsWith(DotNet.ClassAssemblyPrefix, StringComparison.Ordinal) == true;
+        || DotNet.IsProgramMade(type);
 
     /// <summary>The union the record is a case of, or null.</summary>
     internal RecordUnion? Union { get; set; }
@@ -165,9 +165,9 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
     {
         if (IsSequence) return false;
         // As .NET writes the record's object, so that what is written in a list can be read as what is written alone.
-        if (HasObject)
+        // Not a BigInteger, which System.Text.Json writes as an object of its properties.
+        if (HasObject && !Values.Any(value => value is BigIntValue) && TryMakeObject() is { } made)
         {
-            var made = DotNet.RecordObject(this);
             JsonSerializer.Serialize(writer, made, made.GetType(), options);
             return true;
         }
@@ -175,12 +175,25 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
         writer.WriteStartObject();
         for (var i = 0; i < Values.Length; i++)
         {
-            writer.WritePropertyName(Type.Fields[i]);
+            writer.WritePropertyName(HasObject ? DotNet.MemberName(Type.Fields[i]) : Type.Fields[i]);
             LispJson.WriteValue(writer, Values[i], options);
         }
 
         writer.WriteEndObject();
         return true;
+    }
+
+    // A record whose class was not made before its evaluator was disposed has no object.
+    private object? TryMakeObject()
+    {
+        try
+        {
+            return DotNet.RecordObject(this);
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
     }
 
     public bool IsSequence => Type.Protocol.IsSequence(Type);

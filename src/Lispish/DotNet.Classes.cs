@@ -11,6 +11,10 @@ internal static partial class DotNet
     // The namespace of a type that is not defined in a module, and the start of the names of the assemblies of all.
     private const string ClassNamespace = "LispishDefined";
 
+    /// <summary>Whether a program made the type.</summary>
+    public static bool IsProgramMade(Type type) =>
+        type.Assembly.FullName?.StartsWith(ClassAssemblyPrefix, StringComparison.Ordinal) == true;
+
     private static readonly string ClassDirectory =
         Path.Combine(Path.GetTempPath(), $"lispish-{System.Environment.ProcessId}-{Guid.NewGuid():N}");
 
@@ -49,7 +53,7 @@ internal static partial class DotNet
         private readonly EnumBuilder? _enum;
 
         public NewAssembly(AssemblyLoadContext context, string? space, string name, TypeAttributes attributes,
-            int arity = 0, Type? enumOf = null)
+            int arity = 0, Type? enumOf = null, bool numbered = true)
         {
             _context = context;
             space ??= ClassNamespace;
@@ -58,7 +62,8 @@ internal static partial class DotNet
             _assemblyName = $"{ClassNamespace}.{_number}";
             _assembly = new PersistedAssemblyBuilder(new AssemblyName(_assemblyName), typeof(object).Assembly);
             var module = _assembly.DefineDynamicModule(_assemblyName);
-            var full = Unused(space, name);
+            // An enum or exception is not found by its name, so one that is defined again keeps it.
+            var full = numbered ? Unused(space, name) : $"{space}.{name}";
             if (enumOf is null) Builder = module.DefineType(arity == 0 ? full : $"{full}`{arity}", attributes);
             else _enum = module.DefineEnum(full, attributes, enumOf);
         }
