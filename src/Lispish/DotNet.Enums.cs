@@ -20,6 +20,10 @@ internal static partial class DotNet
     public static bool SameMember(string first, string second) =>
         string.Equals(MemberNameOf(first), MemberNameOf(second), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Whether two values are keywords that name the same member of an enum.</summary>
+    public static bool SameMember(SExprBase first, SExprBase second) =>
+        first is KeywordValue one && second is KeywordValue other && SameMember(one.Name, other.Name);
+
     /// <summary>Makes an enum of the values, each a keyword, and gives the key it is found by.</summary>
     public static string DefineEnum(string? space, string name, TypeValue[] values, bool collectible)
     {

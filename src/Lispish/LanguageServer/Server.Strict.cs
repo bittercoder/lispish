@@ -297,9 +297,7 @@ internal sealed partial class Server
                 if (Evaluator.ChoicesOf(subject) is not { } values) return;
                 // Keywords name members of an enum however they are spelled.
                 var isEnum = Evaluator.TakesEnum(subject);
-                bool Covers(SExprBase value) => isEnum && value is KeywordValue member
-                    ? covered.OfType<KeywordValue>().Any(k => DotNet.SameMember(k.Name, member.Name))
-                    : covered.Contains(value);
+                bool Covers(SExprBase value) => covered.Contains(value) || isEnum && covered.Any(c => DotNet.SameMember(c, value));
                 missing.AddRange(values.Select(v => v.Value).Where(v => !Covers(v))
                     .Select(v => (v.ToSyntax(), v.ToSyntax())));
                 if (nil && !covered.Contains(NilValue.Instance)) missing.Add(("nil", "nil"));

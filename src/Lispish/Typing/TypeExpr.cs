@@ -186,11 +186,8 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
     internal bool IsEnum { get; init; }
 
     // Whether this is one of the values. A value of an enum is found however it is spelled.
-    internal bool Has(SExprBase value) => Find(value) is not null;
-
-    internal TypeValue? Find(SExprBase value) =>
-        Values.FirstOrDefault(v => v.Value.Equals(value)
-            || IsEnum && v.Value is KeywordValue taken && value is KeywordValue written && DotNet.SameMember(taken.Name, written.Name));
+    internal bool Has(SExprBase value) =>
+        Values.Any(v => v.Value.Equals(value) || IsEnum && DotNet.SameMember(v.Value, value));
 
     /// <inheritdoc/>
     private protected override string Spelled() => Applied(Open ? "suggest" : "one-of",

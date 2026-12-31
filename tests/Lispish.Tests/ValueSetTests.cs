@@ -62,6 +62,24 @@ public class ValueSetTests
     public void A_dotnet_value_is_shown_as_dotnet_names_it_and_a_defenum_value_as_written(string code, string expected) =>
         Assert.Equal(expected, Run(code));
 
+    [Theory]
+    [InlineData(Colour + "(defn f [(x :type Colour)] :returns (match-arg x :DarkRed Integer :green String :one-for-one Integer) "
+        + "(if (= x :green) \"g\" 1)) (f :dark-red)", "1")]
+    [InlineData("(defn f [(k :type Keyword)] :returns (match-arg k :readonly Integer :other String) (if (= k :readonly) 1 \"x\")) (f :read-only)",
+        "\"x\"")]
+    public void A_case_of_match_arg_is_picked_by_spelling_only_for_an_enum(string code, string expected) =>
+        Assert.Equal(expected, Run(code));
+
+    [Theory]
+    [InlineData("(one-of :a-b-c-d)", ":abcd", ":a-b-c-d")]
+    [InlineData("System.DayOfWeek", ":mondy", ":Monday")]
+    [InlineData("System.IO.FileShare", ":read-writ", ":ReadWrite")]
+    public void A_near_value_is_suggested_whatever_its_case_and_hyphens(string type, string written, string meant)
+    {
+        var error = Assert.Throws<EvalException>(() => Run($"(defn f [(x :type {type})] x) (f {written})"));
+        Assert.Contains($"Did you mean {meant}?", DiagnosticRenderer.Render(error));
+    }
+
     [Fact]
     public void A_rule_that_asks_for_a_value_of_an_enum_holds_however_it_is_spelled() =>
         Assert.Equal("f: :y is required when x is :dark-red", Fails(Colour

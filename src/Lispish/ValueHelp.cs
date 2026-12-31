@@ -74,7 +74,7 @@ internal static class ValueHelp
                 && r.Names[0] == parameter.Name && RuleCheck.Applies(r, RuleCheck.ValueOf(way, written, r.When!, complete: false)));
             if (limit is not null)
                 values = [.. limit.Allowed.Select(a => values?.FirstOrDefault(v => v.Value.Equals(a)
-                    || limit.AllowsEnum && v.Value is KeywordValue of && a is KeywordValue asked && DotNet.SameMember(of.Name, asked.Name))
+                    || limit.AllowsEnum && DotNet.SameMember(v.Value, a))
                     ?? new TypeValue(a))];
             if (values is null) return null;
             // One written as [n [:drop | :slide]] is named for its first argument, and the values are of its second.

@@ -23,13 +23,10 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
     /// <summary>The type for an argument of this value; <paramref name="all"/> where no case is for it.</summary>
     public TypeExpr For(TypeExpr all, SExprBase given) =>
         Cases.FirstOrDefault(c => c.Value.Equals(given)
-            || given is DotNetObject { Value: Enum held } && c.Value is KeywordValue of && DotNet.SameMember(of.Name, held.ToString()))
+            || given is DotNetObject { Value: Enum held } && DotNet.SameMember(c.Value, new KeywordValue(held.ToString())))
             is { Type: { } type }
             ? type.Chosen($"{Parameter} is {given.ToSyntax()}")
             : all;
-
-    private static bool IsOtherSpelling(SExprBase named, SExprBase given) =>
-        named is KeywordValue of && given is KeywordValue written && DotNet.SameMember(of.Name, written.Name);
 
     /// <summary>The type that a call, as it is written, gets from the case its argument picks; null if it cannot be told.</summary>
     public TypeExpr? ResultOf(ClosureValue closure, TypeExpr all, List call) =>
@@ -54,7 +51,7 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
         if (given is null || !TypeSyntax.IsLiteral(given)) return null;
         // For an enum, a keyword picks the case that names the same member.
         return closure.Types?.Each.FirstOrDefault(d => d?.Name == Parameter) is { } declared && Evaluator.TakesEnum(declared.Type)
-            ? Cases.Select(c => c.Value).FirstOrDefault(v => IsOtherSpelling(v, given)) ?? given
+            ? Cases.Select(c => c.Value).FirstOrDefault(v => DotNet.SameMember(v, given)) ?? given
             : given;
     }
 
@@ -84,7 +81,7 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
             throw TypeSyntax.Bad($"{Word}: {Parameter} is never {never.ToSyntax()}", never.Position,
                 $"{Parameter} has no such value",
                 $"Its values are {Suggest.Join([.. set.Values.Select(v => v.Value.ToSyntax())], "and")}.");
-        if (set.Values.Select(v => v.Value).FirstOrDefault(v => !cases.Any(c => c.Equals(v) || set.IsEnum && IsOtherSpelling(c, v))) is { } missing)
+        if (set.Values.Select(v => v.Value).FirstOrDefault(v => !cases.Any(c => c.Equals(v) || set.IsEnum && DotNet.SameMember(c, v))) is { } missing)
             throw TypeSyntax.Bad($"{Word}: no case says what {missing.ToSyntax()} gives", list.Position,
                 $"there is no case for {missing.ToSyntax()}", $"Add {missing.ToSyntax()} and then the type it gives.");
     }

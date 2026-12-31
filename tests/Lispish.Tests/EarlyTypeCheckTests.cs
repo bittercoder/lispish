@@ -66,6 +66,17 @@ public sealed class EarlyTypeCheckTests
     public void Nothing_is_said_where_it_is_not_certain(string source) => Assert.Empty(Found(source));
 
     [Theory]
+    [InlineData("(defenum C :DarkRed :green)\n(defn p [(x :type (Vector C))] x)\n(p [:dark-red])")]
+    [InlineData("(defenum C :DarkRed)\n(defn f [(x :type C) &key y] (declare (require y :when x :dark-red)) x)")]
+    [InlineData("(defenum C :DarkRed)\n(def (d :type C) :dark-red)\n(defn e [] :returns C :darkred)")]
+    public void Any_spelling_of_an_enum_value_is_accepted_before_running(string source) => Assert.Empty(Found(source));
+
+    [Fact]
+    public void A_rule_on_an_enum_is_judged_before_running_however_a_call_spells_the_value() =>
+        Assert.Contains("y", Assert.Single(Found("(defenum C :DarkRed)\n"
+            + "(defn f [(x :type C) &key y] (declare (require y :when x :DarkRed)) x)\n(f :darkred)")).Primary!.Text);
+
+    [Theory]
     [InlineData(Sleep + "(map nap [\"x\"])")]
     [InlineData(Sleep + "(nap (identity \"1\"))")]
     [InlineData(Sleep + "(def x \"a\")\n(nap x)")]

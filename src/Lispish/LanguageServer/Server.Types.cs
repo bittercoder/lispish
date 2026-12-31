@@ -18,7 +18,6 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var constraints = JudgingConstraints(file, text, lists);
         Func<string, Constraint?> constraint = name => constraints.GetValueOrDefault(name);
-        var enums = new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance);
         var programs = new Dictionary<string, Dictionary<string, TypeExpr>>();
         var declaredAt = new Dictionary<int, DeclaredParameter>();
         var reassigned = new HashSet<string>(resolver.Calls
@@ -69,7 +68,7 @@ internal sealed partial class Server
                 && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
                 && TypeSyntax.Split(annotated) is (Symbol name, var type))
             {
-                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), Read, constraint) is { } wrong)
+                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), AsWritten, constraint) is { } wrong)
                     Report(wrong);
                 if (resolver.Resolve(index.Offset(name.Position)) is not null
                     && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
@@ -113,9 +112,9 @@ internal sealed partial class Server
             if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
             // A macro's body is what makes the code, not what a call of it gives.
             if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
-                && Evaluator.UnfitResult(closure, form.Last(), Read) is { } result)
+                && Evaluator.UnfitResult(closure, form.Last(), AsWritten) is { } result)
                 Report(result);
-            foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong);
+            foreach (var wrong in Evaluator.UnfitDefaults(closure, AsWritten)) Report(wrong);
             if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
@@ -266,7 +265,7 @@ internal sealed partial class Server
         Dictionary<string, TypeExpr> Records()
         {
             if (!programs.TryGetValue(file.Uri, out var types))
-                programs[file.Uri] = types = TypesOf(file, lists, enums);
+                programs[file.Uri] = types = TypesOf(file, lists);
             return types;
         }
 
@@ -398,7 +397,7 @@ internal sealed partial class Server
             if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
-                foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : KnownAs))
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, AsWritten, macro ? _ => null : KnownAs))
                     Report(wrong);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written) is { } broken)
@@ -410,7 +409,7 @@ internal sealed partial class Server
                 if (library is null && !libraries.TryGetValue(use.Name, out library))
                     libraries[use.Name] = library = Library(use.Name);
                 if (library is null) continue;
-                foreach (var wrong in Evaluator.UnfitArguments(library, written, Read, KnownAs))
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, AsWritten, KnownAs))
                     Report(wrong);
             }
         }
@@ -425,7 +424,7 @@ internal sealed partial class Server
             var tests = typeSource.IsLanguage(head) && ReadsAValue.Contains(head.Name);
             foreach (var (code, part, type) in inference.Expected(form))
                 if (!(tests && type is NamedType { Name: "Boolean" }) && Evaluator.Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form,
-                        Read, KnownAs) is { } wrong)
+                        AsWritten, KnownAs) is { } wrong)
                     Report(wrong);
         }
 
@@ -499,7 +498,7 @@ internal sealed partial class Server
         {
             if (members is not null) return members;
             members = new HashSet<string>(StringComparer.Ordinal);
-            TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members, constraints);
+            TypesOf(file, lists, members, constraints);
             return members;
         }
 
@@ -589,6 +588,9 @@ internal sealed partial class Server
                 : null;
         }
 
+        // Before running, a value is judged as it is written.
+        static SExprBase AsWritten(SExprBase value, TypeExpr type) => value;
+
         // What names mean as types in a file. Those of no type are reported where asked, if every name can be told.
         Func<Symbol, TypeExpr> Named(FileInfo from, SourceLists source, bool unknown = false)
         {
@@ -598,7 +600,7 @@ internal sealed partial class Server
                     && TypeSyntax.Canonical(written.Name) is var spelled && spelled != written.Name)
                     Spelled(written, spelled);
                 if (!programs.TryGetValue(from.Uri, out var types))
-                    programs[from.Uri] = types = TypesOf(from, source, enums, constraints: constraints);
+                    programs[from.Uri] = types = TypesOf(from, source, constraints: constraints);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, Session) is { } known) return known;
                 var name = written.Name;
@@ -611,16 +613,6 @@ internal sealed partial class Server
 
                 return TypeExpr.Any;
             };
-        }
-
-        // A keyword written for an enum of the program names a member, however it is spelled.
-        SExprBase Read(SExprBase value, TypeExpr type)
-        {
-            if (value is not KeywordValue keyword) return value;
-            var values = type is UnionType union ? union.Choices : [type];
-            return values.Where(enums.Contains).Cast<ValuesType>().SelectMany(t => t.Values).FirstOrDefault(v =>
-                DotNet.SameMember(((KeywordValue)v.Value).Name, keyword.Name))
-                ?.Value ?? value;
         }
     }
 
@@ -705,7 +697,7 @@ internal sealed partial class Server
     }
 
     // The types that a file and what it requires declare, as read from their text.
-    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums,
+    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source,
         HashSet<string>? members = null, IReadOnlyDictionary<string, Constraint>? constraints = null)
     {
         var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
@@ -755,7 +747,6 @@ internal sealed partial class Server
                         try
                         {
                             var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values) { IsEnum = true };
-                            enums.Add(set);
                             types.TryAdd(name, set);
                         }
                         catch (EvalException)
@@ -780,8 +771,6 @@ internal sealed partial class Server
                             }
 
                             var aliased = meant.Named(name);
-                            // A name for an enum takes its members as the enum does.
-                            if (enums.Contains(meant)) enums.Add(aliased);
                             types.TryAdd(name, aliased);
                         }
                         catch (EvalException)
