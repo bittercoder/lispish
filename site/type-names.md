@@ -73,3 +73,4 @@ After `&`, the type is that of each argument. A [pattern](destructuring.md) take
 chosen by the kind of a value, so it takes `Integer` or `Int64` and not `Int32`. To ask what a
 value is, call `(type-of value)`. `(types)` lists the types you can name, and `(types :record :union)` lists your
 records and unions. `(types shop)` lists the types that a [module](modules.md) you've required exports.
+[Asking about types](asking-about-types.md) has the rest.

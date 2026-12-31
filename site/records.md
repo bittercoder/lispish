@@ -40,6 +40,12 @@ A keyword that names no field is an error, unless you give a default.
 ;=> ["Dune" 412]
 ```
 
+A string after the name is the record's docstring, which `doc` prints.
+
+```lisp
+(defrecord book "A book on the shelf." [title pages])
+```
+
 ## Typed fields
 
 Write `(field :type T)` to give a field a type, with the types that [parameters](typed-parameters.md) take. The

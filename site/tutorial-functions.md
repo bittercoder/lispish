@@ -49,6 +49,7 @@ A string before the body is a *docstring*. `(doc name)` prints it.
 
 (doc double)
 ;out> (double n)
+;out> Effect: pure.
 ;out> Twice n.
 ```
 

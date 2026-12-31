@@ -112,13 +112,15 @@ the return value.
 
 (doc area-of-circle)
 ;out> (area-of-circle r)
+;out> Effect: pure.
 ;out> The area of a circle of radius r.
 ;out> It uses pi from System.Math.
 (doc-string 'inc)
 ;=> "(inc x)\nTypes: x Number. Returns Number.\nx plus 1."
 ```
 
-`(doc name)` prints how a function or form is written, then its docstring. It works on built-in names too.
+`(doc name)` prints how a function or form is written, then its docstring. For your own function it also prints its
+[effect](effects.md), its metadata and, when it was read from a file, where it is. It works on built-in names too.
 `doc-string` returns the same text as a string, for a quoted name.
 
 `(signature name)` gives how a name is called as data, for a program to read. It returns a list with a map for each way
