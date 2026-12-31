@@ -12,7 +12,8 @@ its place while it is open, and Esc closes it until the cursor is in another cal
 | Signature panel | The box on the left | `.lispish-signature-panel`, `signature-panel.js` |
 | Signature line | How the call at the cursor is written, at the bottom of the staircase | `.lispish-signature-line` |
 | Current part | The part of the signature line being written | `.lispish-signature-current` |
-| Signature hint | A note under the signature line: the values of a parameter that takes one of a set, or what can be written in a class body | `.lispish-signature-hint` |
+| Part line | The signature line while the cursor is inside the brackets of a part, saying how the part is written | `.lispish-signature-line`, from a `PartGuide` |
+| Signature hint | A note under the signature line: the values of a parameter that takes one of a set, how the current part is written, or what can be written in a class body | `.lispish-signature-hint` |
 | Signature result | A note under the signature hint: what the call returns, or why that is unknown, and the types of a library function | `.lispish-signature-result` |
 | Staircase | The signature line under those of the calls around it, outermost first | `.lispish-stairs`, `.lispish-context-row` |
 | Elbow | The dotted line from a current part to the call that fills it | `.lispish-stair-lines` |

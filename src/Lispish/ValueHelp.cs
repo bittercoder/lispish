@@ -17,6 +17,8 @@ internal static class ValueHelp
         [("check-arg", "confidence")] = Choices.Confidences,
     };
 
+    public static IEnumerable<ValuesType> OptionSets => Options.Values;
+
     /// <summary>The parameter that the argument at the cursor is for, or null.</summary>
     public static Parameter? ParameterAt(CallSignature way, string text, Node call, int cursor)
     {
