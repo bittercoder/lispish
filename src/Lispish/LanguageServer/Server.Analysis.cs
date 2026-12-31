@@ -84,6 +84,15 @@ internal sealed partial class Server
     // What was last found in each document, with the text it was found in, for the quick fixes to be offered from.
     private readonly Dictionary<string, (string Text, List<Finding> Findings)> _findings = [];
 
+    // The type worked out for each name that is bound, by where it is declared, in the text it was last found in.
+    private readonly Dictionary<string, (string Text, Dictionary<int, TypeExpr> Types)> _worked = [];
+
+    private Dictionary<int, TypeExpr> WorkedOut(string uri, string text)
+    {
+        if (!_worked.TryGetValue(uri, out var last) || last.Text != text) Examine(uri, text);
+        return _worked.TryGetValue(uri, out last) && last.Text == text ? last.Types : [];
+    }
+
     private JsonArray Diagnose(string uri, string text)
     {
         var findings = Examine(uri, text);
@@ -137,7 +146,9 @@ internal sealed partial class Server
         DotNetNames(file, uses, resolver, unjudged, Add);
         DeprecatedNames(file, text, uses, unjudged, Add);
         WrongArity(file, text, lists, syntax, byStart, resolver, unjudged, Add);
-        WrongTypes(file, text, lists, syntax, byStart, resolver, unjudged, names, result, seen);
+        var worked = new Dictionary<int, TypeExpr>();
+        WrongTypes(file, text, lists, syntax, byStart, resolver, unjudged, names, result, seen, worked);
+        _worked[uri] = (text, worked);
         WrongMetadata(file, text, lists, names, result, seen);
         WrongConstraints(uri, text, lists, names, result, seen);
         WrongEffects(text, lists, result, seen);
@@ -864,6 +875,18 @@ internal sealed partial class Server
                     ["paddingRight"] = true
                 });
             }
+        }
+
+        foreach (var (declaration, type) in WorkedOut(uri, text))
+        {
+            if (declaration < from || declaration > to || resolver.Resolve(declaration) is not { Declaration: { } name }) continue;
+            var (line, character) = index.PositionOf(name.Range.End);
+            result.Add(new JsonObject
+            {
+                ["position"] = Diagnostics.Position(line, character),
+                ["label"] = ": " + Unify.Show(type),
+                ["kind"] = 1 // type
+            });
         }
 
         return result;

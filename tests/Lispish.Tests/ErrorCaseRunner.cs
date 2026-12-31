@@ -234,6 +234,14 @@ public static partial class ErrorCaseRunner
             var messages = reported.SelectMany(Chain).Select(MessageOf).ToList();
             var nextStep = reported.Count > 0 && reported.All(e => DiagnosticOf(e)
                 is { Hint: not null } or { Expected: not null } or { Fixes.Count: > 0 });
+            // What check alone finds is never thrown, so it is asked for again as an editor has it.
+            if (reported.Count == 0 && @case.Name.StartsWith("cli-check-", StringComparison.Ordinal))
+            {
+                var errors = LanguageServer.Server.ForCheck(() => new Evaluator())
+                    .CheckText("file:///main.lsp", source).Where(f => f.Severity == 1).ToList();
+                nextStep = errors.Count > 0 && errors.All(f => f.Whole is { Hint: not null });
+            }
+
             return new CaseResult(
                 source, output, names,
                 ErrorCriteria.Check(source, output, names, nextStep, escaped is null ? null : $"{escaped.GetType().Name}: {escaped.Message}"),

@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ where-type-argument.lsp:5:9
+  │
+1 │ (defn larger<A> [(a :type A) (b :type A)]
+  │                           - a is declared here
+  ⋮
+5 │ (larger (atom 1) 2)
+  │         ^^^^^^^^ this is an Atom
+
+larger expects a to be:
+
+    System.IComparable
+
+But it was given:
+
+    #<atom 1>
+
+Give a a value that fits, or change its declared type.

@@ -70,8 +70,24 @@ internal static class TypeRules
         TupleType tuple => Items(value) is { } items && items.Count() == tuple.Items.Count
             && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes)),
         FunctionType => Evaluator.IsCallable(value),
+        RecordStaticType known => value is RecordValue made && made.Type.Name == known.Name,
+        TypeVariable variable => variable.Constraints.Count == 0
+            || value is not NilValue && variable.Constraints.All(c => Meets(CarrierOf(value), c)),
         _ => true
     };
+
+    // The .NET type that a constraint such as System.IComparable<A> names, generic where it takes arguments.
+    public static bool TryFindConstraint(string constraint, out System.Type found)
+    {
+        var bare = constraint.Split('<')[0];
+        var arity = constraint.Contains('<') ? constraint.Count(c => c == ',') + 1 : 0;
+        return DotNet.TryFindType(arity == 0 ? bare : $"{bare}<{new string(',', arity - 1)}>", out found);
+    }
+
+    // Whether values of a .NET type are of what a constraint names; so where nothing has the name.
+    public static bool Meets(System.Type held, string constraint) =>
+        !TryFindConstraint(constraint, out var wanted)
+        || (wanted.IsGenericTypeDefinition ? Is(held, wanted) : wanted.IsAssignableFrom(held));
 
     public static Fit Between(TypeExpr from, TypeExpr to)
     {
