@@ -1,0 +1,7 @@
+error: Unknown member
+  ┌─ class-bare-accessor.lsp:1:29
+  │
+1 │ (defclass A (property P int get set))
+  │                             ^^^ this is not a member as it is written
+
+Write each accessor with its body, as in (get [this] value), or none to have the value stored.

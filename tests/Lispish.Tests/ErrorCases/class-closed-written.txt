@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ class-closed-written.lsp:1:13
+  │
+1 │ (defclass A (:closed true))
+  │             ^^^^^^^^^^^^^^ :closed takes nothing after it
+
+Write (:closed).

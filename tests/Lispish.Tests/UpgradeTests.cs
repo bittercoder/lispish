@@ -76,6 +76,46 @@ public sealed class UpgradeTests : IDisposable
         Assert.DoesNotContain("syntax", Upgrade().Output);
     }
 
+    [Theory]
+    [InlineData("0.7", "0.8.0")]
+    [InlineData("0.6", "0.8.0-rc.1")]
+    [InlineData("0.7.2", "0.9.0")]
+    public void Says_what_broke_on_the_way_to_0_8(string from, string running)
+    {
+        LispishVersion.Pretend(running);
+        Project(Written.Replace("0.2", from));
+
+        var output = Upgrade().Output;
+
+        Assert.Contains("Lispish 0.8 can stop a program that ran before", output);
+        Assert.DoesNotContain("from-05", output);
+        Assert.EndsWith("upgrading.html#from-07\nNext: lispish check, then lispish test.", output);
+    }
+
+    [Fact]
+    public void An_upgrade_across_0_6_and_0_8_says_both_in_order()
+    {
+        LispishVersion.Pretend("0.8.0");
+        Project(Written.Replace("0.2", "0.5"));
+
+        var output = Upgrade().Output;
+
+        Assert.Contains("upgrading.html#from-05\nLispish 0.8 can stop", output);
+        Assert.Contains("upgrading.html#from-07\n", output);
+    }
+
+    [Theory]
+    [InlineData("0.6", "0.7.0")]
+    [InlineData("0.8", "0.8.1")]
+    [InlineData("0.8", "0.9.0")]
+    public void Says_nothing_of_0_8_otherwise(string from, string running)
+    {
+        LispishVersion.Pretend(running);
+        Project(Written.Replace("0.2", from));
+
+        Assert.DoesNotContain("from-07", Upgrade().Output);
+    }
+
     [Fact]
     public void Says_when_lispish_test_will_find_no_tests()
     {

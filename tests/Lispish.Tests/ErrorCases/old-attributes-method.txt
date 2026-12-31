@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-attributes-method.lsp:1:36
+  │
+1 │ (defclass Foo (method M [this] int (:attributes (System.ObsoleteAttribute)) 1))
+  │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ .NET attributes are written in (:meta ...)
+
+Write it as:
+
+    (defclass Foo (method M [this] int (:meta (System.ObsoleteAttribute)) 1))

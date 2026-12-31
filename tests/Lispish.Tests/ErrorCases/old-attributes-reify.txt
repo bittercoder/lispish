@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-attributes-reify.lsp:1:15
+  │
+1 │ (def x (reify (:attributes (System.SerializableAttribute))))
+  │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ .NET attributes are written in (:meta ...)
+
+Write it as:
+
+    (def x (reify (:meta (System.SerializableAttribute))))

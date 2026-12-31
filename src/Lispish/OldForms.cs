@@ -138,6 +138,62 @@ internal static class OldForms
         return FixEdits.Rewrite(form.Position, form, new List(items), title, Confidence.Certain);
     }
 
+    /// <summary>
+    /// Refuses <c>(:attributes ...)</c>, which <c>(:meta ...)</c> replaced in 0.8.0, where a member of a type is written.
+    /// </summary>
+    public static void RefuseAttributesMember(SExprBase member, string what)
+    {
+        if (member is List { IsEmpty: false, First: KeywordValue { Name: "attributes" } } clause)
+            throw OldAttributes(clause, what);
+    }
+
+    /// <summary>
+    /// The same where a body may start, when only a list of attributes is one, as <c>(:attributes m)</c> reads a key of
+    /// a map. What ends a body that has to be there is its value, so is code.
+    /// </summary>
+    public static void RefuseAttributes(List rest, string what, bool optionalBody = false)
+    {
+        if (!rest.IsEmpty && (optionalBody || !rest.Rest.IsEmpty) && IsAttributesClause(rest.First))
+            throw OldAttributes((List)rest.First, what);
+    }
+
+    /// <summary>The same for the clause written after a parameter's name or type.</summary>
+    public static void RefuseParameterAttributes(SExprBase parameter, string what)
+    {
+        if (parameter is List { Count: >= 2 } list && IsAttributesClause(list[list.Count - 1]))
+            throw OldAttributes((List)list[list.Count - 1], what);
+    }
+
+    private static bool IsAttributesClause(SExprBase form) =>
+        form is List { Count: >= 2, First: KeywordValue { Name: "attributes" } } list && list.Rest.All(IsAttribute);
+
+    // (Type argument...), whose type is capitalised, unlike a call of a function or a method.
+    private static bool IsAttribute(SExprBase item) =>
+        item is List { IsEmpty: false, First: Symbol type }
+        && type.Name[(type.Name.LastIndexOf('.') + 1)..] is [var first, ..] && char.IsUpper(first)
+        && !type.Name.StartsWith('.');
+
+    private static EvalException OldAttributes(List clause, string what)
+    {
+        var corrected = new List([new KeywordValue("meta"), .. clause.Rest]);
+        var shown = corrected.ToSyntax();
+        return new EvalException($"{what}: write (:meta ...) instead of (:attributes ...), as in {shown}", clause.Position)
+        {
+            OldFormRefusal = true,
+            IsOldForm = true,
+            Explain = _ =>
+            {
+                var fix = FixEdits.Rewrite(clause.Position, clause, corrected, "Write it with :meta", Confidence.Certain);
+                return new Diagnostic("Old form")
+                {
+                    Primary = new Label(default, ".NET attributes are written in (:meta ...)"),
+                    Hint = fix is null ? $"Write it as {shown}." : "Write it as:",
+                    Fixes = fix is null ? [] : [fix]
+                };
+            }
+        };
+    }
+
     /// <summary>Whether each item is a name and its value in a list of their own, as in ((x 1) (y 2)).</summary>
     public static bool ArePairs(List list) =>
         !list.IsEmpty && list.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null });

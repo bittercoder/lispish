@@ -25,57 +25,8 @@ public sealed partial class Evaluator
 
         private EvalException Fail(string message, SExprBase at) => new($"{what}: {message}", at.Position);
 
-        private EvalException Unknown(SExprBase member) => what == "reify" && member is Symbol type
-            ? BareInterface(type)
-            : what == "definterface" && member is List { Count: >= 4, First: Symbol { Name: "method" } } method
-                && method[1] is Symbol name && BindingList.Items(method[2]) is { } parameters && method[3] is Symbol
-                ? MethodInInterface(method, name, parameters)
-                : Fail($"unknown member {member.ToSyntax()}", member);
-
-        // A method as defclass has it, where an interface writes only its name, parameters and what it returns.
-        private EvalException MethodInInterface(List method, Symbol name, List parameters)
-        {
-            var hasThis = parameters is { IsEmpty: false, First: Symbol { Name: "this" } };
-            var withThis = hasThis ? parameters : new List([new Symbol("this"), .. parameters]);
-            var signature = new List([name, withThis, .. method.Rest.Rest.Rest]);
-            return new($"definterface: unknown member {method.ToSyntax()}", method.Position)
-            {
-                Explain = _ =>
-                {
-                    // Where this is missing too, the hint shows it, and there is no edit, as more than one thing is wrong.
-                    var fix = hasThis
-                        ? FixEdits.Rewrite(method.Position, method, signature, "Write it without method", Confidence.Likely)
-                        : null;
-                    return new Diagnostic("Unknown member")
-                    {
-                        Primary = new Label(default, "an interface's method is written without the word method"),
-                        Hint = $"Write its name, parameters and return type, as in {signature.ToSyntax()}.",
-                        Fixes = fix is null ? [] : [fix]
-                    };
-                }
-            };
-        }
-
-        // (reify IThing (M (this) 1)), as Clojure has it.
-        private EvalException BareInterface(Symbol written) =>
-            new($"reify: unknown member {written.ToSyntax()}", written.Position)
-            {
-                Explain = _ => new Diagnostic("Unknown member")
-                {
-                    Primary = new Label(default, "an interface is named in an :implements clause"),
-                    Hint = $"Put its members inside the clause, as in (reify (:implements {written.ToSyntax()} (Member [this] ...)))."
-                }
-            };
-
-        // What someone from Common Lisp writes first.
-        private EvalException SuperclassList(SExprBase written) => new($"{what}: unknown member ()", written.Position)
-        {
-            Explain = _ => new Diagnostic("Unknown member")
-            {
-                Primary = new Label(default, "defclass has no () member"),
-                Hint = "A class has no list of superclasses. Leave it out, or write (:extends Type) to extend one."
-            }
-        };
+        private EvalException Unknown(SExprBase member) =>
+            UnknownMember(what, member, ListOf(what));
 
         private EvalException GivenTwice(MemberSpec second, MemberSpec first) =>
             new($"{what}: duplicate member: {second.Name}", second.At)
@@ -90,54 +41,51 @@ public sealed partial class Evaluator
 
         // ---- the three forms
 
+        // CheckMembers refuses whatever is not a member, so the switches here take each kind that it lets through.
         public TypeSpec ReadClass(List members)
         {
+            CheckMembers(what, members);
             foreach (var member in members)
             {
-                switch (member)
+                switch (KindOf(member, what, ListOf(what)))
                 {
-                    case List { IsEmpty: true } empty when what == "defclass":
-                        throw SuperclassList(empty);
-                    case List { IsEmpty: false, First: KeywordValue { Name: "meta" } } option:
-                        _spec.Attributes.AddRange(Attributes(option, "class", Meta));
+                    case MemberKind.Meta:
+                        _spec.Attributes.AddRange(Attributes(member, "class", Meta));
                         break;
-                    case List { Count: >= 2, First: KeywordValue { Name: "extends" } } clause:
-                        if (_spec.Base is not null) throw Fail("a class extends one class", clause);
-                        ReadClause(clause, extends: true, clause.Rest.Rest);
+                    case MemberKind.Extends:
+                        var extending = (List)member;
+                        ReadClause(extending, extends: true, extending.Rest.Rest);
                         break;
-                    case List { Count: >= 2, First: KeywordValue { Name: "implements" } } clause:
-                        ReadClause(clause, extends: false, clause.Rest.Rest);
+                    case MemberKind.Implements:
+                        var implementing = (List)member;
+                        ReadClause(implementing, extends: false, implementing.Rest.Rest);
                         break;
-                    case List { Count: 1, First: KeywordValue { Name: "closed" } } when what == "defclass":
+                    case MemberKind.Closed:
                         _spec.Closed = true;
                         break;
-                    case List { IsEmpty: false, First: KeywordValue { Name: "closed" } } clause:
-                        throw Fail(what == "defclass" ? "a closed class is written (:closed)" : "only defclass can be closed", clause);
-                    case List { IsEmpty: false, First: Symbol { Name: "property" } } property:
-                        ReadProperty(property, null, inInterface: false);
+                    case MemberKind.Property:
+                        ReadProperty((List)member, null, inInterface: false);
                         break;
-                    case List { IsEmpty: false, First: Symbol { Name: "event" } } declared:
-                        ReadEvent(declared, null, inInterface: false);
+                    case MemberKind.Event:
+                        ReadEvent((List)member, null, inInterface: false);
                         break;
-                    case List { IsEmpty: false, First: Symbol { Name: "field" } } field:
-                        ReadField(field);
+                    case MemberKind.Field:
+                        ReadField((List)member);
                         break;
-                    case List { Count: >= 4, First: Symbol { Name: "method" } } method
-                        when method[1] is Symbol { Package: null } name && BindingList.Of(method[2], what) is { } parameters
-                            && method[3] is Symbol returns:
+                    case MemberKind.Method:
+                        var method = (List)member;
+                        var name = (Symbol)method[1];
                         ClaimMethod(name);
-                        _spec.Methods.Add(ReadMethod(name.Name, name, parameters, returns,
+                        _spec.Methods.Add(ReadMethod(name.Name, name, BindingList.Of(method[2], what)!, (Symbol)method[3],
                             method.Rest.Rest.Rest.Rest, instance: true, typed: true));
                         break;
-                    case List { Count: >= 5, First: Symbol { Name: "static" } }:
+                    case MemberKind.Static:
                         ReadStatic((List)member);
                         break;
-                    case List { Count: >= 3, First: Symbol { Name: "constructor" } } constructor
-                        when what != "reify" && BindingList.Of(constructor[1], what) is { } parameters:
-                        ReadConstructor(constructor, parameters);
+                    case MemberKind.Constructor:
+                        var constructor = (List)member;
+                        ReadConstructor(constructor, BindingList.Of(constructor[1], what)!);
                         break;
-                    default:
-                        throw Unknown(member);
                 }
             }
 
@@ -146,33 +94,31 @@ public sealed partial class Evaluator
 
         public TypeSpec ReadInterface(List members)
         {
+            CheckMembers(what, members);
             foreach (var member in members)
             {
-                switch (member)
+                switch (KindOf(member, what, MemberList.Interface))
                 {
-                    case List { IsEmpty: false, First: KeywordValue { Name: "meta" } } option:
-                        _spec.Attributes.AddRange(Attributes(option, "class", Meta));
+                    case MemberKind.Meta:
+                        _spec.Attributes.AddRange(Attributes(member, "class", Meta));
                         break;
-                    case List { Count: >= 2, First: KeywordValue { Name: "extends" } } extends:
-                        foreach (var written in extends.Rest) _spec.Interfaces.Add(InterfaceNamed(written));
+                    case MemberKind.Extends:
+                        foreach (var written in ((List)member).Rest) _spec.Interfaces.Add(InterfaceNamed(written));
                         break;
-                    case List { IsEmpty: false, First: Symbol { Name: "property" } } property:
-                        ReadProperty(property, null, inInterface: true);
+                    case MemberKind.Property:
+                        ReadProperty((List)member, null, inInterface: true);
                         break;
-                    case List { IsEmpty: false, First: Symbol { Name: "event" } } declared:
-                        ReadEvent(declared, null, inInterface: true);
+                    case MemberKind.Event:
+                        ReadEvent((List)member, null, inInterface: true);
                         break;
-                    case List { IsEmpty: false, First: Symbol { Name: "field" } } field:
-                        throw Fail("an interface cannot have a field", field);
-                    case List { Count: >= 5, First: Symbol { Name: "static" } }:
+                    case MemberKind.Static:
                         ReadStatic((List)member);
                         break;
-                    case List { Count: >= 3, First: Symbol { Package: null } head } method
-                        when BindingList.Of(method[1], what) is { } parameters && method[2] is Symbol returns:
-                        ReadSignature(head, parameters, returns, method.Rest.Rest.Rest);
+                    case MemberKind.Signature:
+                        var method = (List)member;
+                        ReadSignature((Symbol)method[0], BindingList.Of(method[1], what)!, (Symbol)method[2],
+                            method.Rest.Rest.Rest);
                         break;
-                    default:
-                        throw Unknown(member);
                 }
             }
 
@@ -219,31 +165,29 @@ public sealed partial class Evaluator
 
             foreach (var member in members)
             {
-                switch (member)
+                switch (KindOf(member, what, MemberList.Clause, extends))
                 {
-                    // Only reify has arguments for the base constructor here, and reads them itself.
-                    case List { IsEmpty: false, First: KeywordValue { Name: "args" } } when extends && what == "reify":
+                    case MemberKind.BaseArguments:
                         break;
-                    case List { IsEmpty: false, First: Symbol { Name: "property" } } property:
-                        ReadProperty(property, type, inInterface: false);
+                    case MemberKind.Property:
+                        ReadProperty((List)member, type, inInterface: false);
                         break;
-                    case List { IsEmpty: false, First: Symbol { Name: "event" } } declared:
-                        ReadEvent(declared, type, inInterface: false);
+                    case MemberKind.Event:
+                        ReadEvent((List)member, type, inInterface: false);
                         break;
-                    case List { Count: >= 4, First: Symbol { Name: "method" } } method
-                        when method[1] is Symbol { Package: null } name && BindingList.Of(method[2], what) is { } parameters
-                            && method[3] is Symbol returns:
-                        _spec.Methods.Add(ReadMethod(name.Name, name, parameters, returns,
+                    case MemberKind.Method:
+                        var method = (List)member;
+                        var name = (Symbol)method[1];
+                        _spec.Methods.Add(ReadMethod(name.Name, name, BindingList.Of(method[2], what)!, (Symbol)method[3],
                             method.Rest.Rest.Rest.Rest, instance: true, typed: true) with { Clause = type });
                         break;
-                    case List { Count: >= 2, First: Symbol { Package: null } head } method
-                        when BindingList.Of(method[1], what) is { } parameters:
+                    case MemberKind.Signature:
+                        var signature = (List)member;
+                        var head = (Symbol)signature[0];
                         var (bare, _) = SplitTypeParameters(head);
-                        _spec.Methods.Add(ReadMethod(bare, head, parameters, null, method.Rest.Rest,
-                            instance: true, typed: false) with { Clause = type });
+                        _spec.Methods.Add(ReadMethod(bare, head, BindingList.Of(signature[1], what)!, null,
+                            signature.Rest.Rest, instance: true, typed: false) with { Clause = type });
                         break;
-                    default:
-                        throw Unknown(member);
                 }
             }
         }
@@ -266,9 +210,8 @@ public sealed partial class Evaluator
 
         private void ReadStatic(List member)
         {
-            if (member[1] is not Symbol { Package: null } name || BindingList.Of(member[2], what) is not { } parameters
-                || member[3] is not Symbol returns || what == "reify")
-                throw Unknown(member);
+            var (name, returns) = ((Symbol)member[1], (Symbol)member[3]);
+            var parameters = BindingList.Of(member[2], what)!;
 
             Claim(name.Name, name);
             _spec.Statics.Add(ReadMethod(name.Name, name, parameters, returns, member.Rest.Rest.Rest.Rest,
@@ -324,10 +267,13 @@ public sealed partial class Evaluator
         }
 
         // (:meta ...) before a body, unless it is all there is and so is the body.
-        private (IReadOnlyList<CustomAttributeBuilder>, List) ReadBodyAttributes(List rest, bool optionalBody, MetaSet set) =>
-            !rest.IsEmpty && MetaClause.Is(rest.First) && (optionalBody || !rest.Rest.IsEmpty)
+        private (IReadOnlyList<CustomAttributeBuilder>, List) ReadBodyAttributes(List rest, bool optionalBody, MetaSet set)
+        {
+            OldForms.RefuseAttributes(rest, what, optionalBody);
+            return !rest.IsEmpty && MetaClause.Is(rest.First) && (optionalBody || !rest.Rest.IsEmpty)
                 ? (Attributes(rest.First, "function", set), rest.Rest)
                 : ([], rest);
+        }
 
         // The parameter for the object itself, if it is wanted, and the others.
         private (Symbol? Self, System.Collections.Generic.List<ParameterSpec>) ReadParameters(
@@ -353,6 +299,7 @@ public sealed partial class Evaluator
         // Name, (Name Type) or (Name Type (:meta ...)); where the type is known already it can be left out.
         private ParameterSpec ReadParameter(SExprBase written, bool typed, MetaSet set)
         {
+            OldForms.RefuseParameterAttributes(written, what);
             var usage = $"a parameter is (name Type), got {written.ToSyntax()}";
             if (written is Symbol { Package: null } bare && !typed && bare.Name != "&")
                 return new ParameterSpec(bare.Name, null, []);
@@ -380,8 +327,8 @@ public sealed partial class Evaluator
         // (field Name Type [:static]) is a public field, which is read and set as a property is.
         private void ReadField(List form)
         {
-            if (what == "reify") throw Fail("an object cannot declare a field; use defclass", form);
 
+            RefuseFieldAttributes(form, what);
             (form, var clause) = MetaClause.Take(form, 3);
             var usage = $"a field is (field Name Type) or (field Name Type :static), got {form.ToSyntax()}";
             if (form.Count is < 3 or > 4 || form[1] is not Symbol { Package: null } name || form[2] is not Symbol written
@@ -418,12 +365,12 @@ public sealed partial class Evaluator
             {
                 switch (accessor)
                 {
-                    case Symbol { Name: "get" or "set" or "init" } kind when inInterface:
+                    case Symbol kind:
                         made.Add(Accessor(kind.Name, null, [], List.Empty, kind));
                         break;
-                    case List { Count: >= 2, First: Symbol { Name: "get" or "set" or "init" } kind } written
-                        when BindingList.Of(written[1], what) is { } parameters:
+                    case List { First: Symbol kind } written:
                     {
+                        var parameters = BindingList.Of(written[1], what)!;
                         var (self, read) = ReadParameters(kind, parameters, instance: true, typed: false);
                         var value = kind.Name == "get" ? null : read.LastOrDefault()
                             ?? throw Fail($"{kind.Name} needs a parameter for the value", written);
@@ -442,8 +389,6 @@ public sealed partial class Evaluator
                         made.Add(spec);
                         break;
                     }
-                    default:
-                        throw Unknown(accessor);
                 }
             }
 
@@ -477,9 +422,9 @@ public sealed partial class Evaluator
             var made = new System.Collections.Generic.List<MemberSpec>();
             foreach (var accessor in accessors)
             {
-                if (accessor is not List { Count: >= 3, First: Symbol { Name: "add" or "remove" } kind } written
-                    || BindingList.Of(written[1], what) is not { } parameters || inInterface)
-                    throw Unknown(accessor);
+                var written = (List)accessor;
+                var kind = (Symbol)written[0];
+                var parameters = BindingList.Of(written[1], what)!;
 
                 var (self, read) = ReadParameters(kind, parameters, instance: true, typed: false);
                 if (read.Count != 1) throw Fail($"{kind.Name} needs a parameter for the handler", written);
@@ -502,21 +447,10 @@ public sealed partial class Evaluator
             if (form.Count < 2 || form[1] is not Symbol { Package: null } name) throw Unknown(form);
             if (clause is null) Claim(name.Name, name);
 
-            var rest = form.Rest.Rest;
-            Type? type = null;
-            if (!rest.IsEmpty && rest.First is Symbol { Name: not ("get" or "set" or "init") } written)
-            {
-                type = TypeNamed(written);
-                rest = rest.Rest;
-            }
-
-            IReadOnlyList<CustomAttributeBuilder> attributes = [];
-            if (!rest.IsEmpty && rest.First is List { IsEmpty: false, First: KeywordValue } option)
-            {
-                attributes = Attributes(option, "field", Meta.Member(name.Name));
-                rest = rest.Rest;
-            }
-
+            var (written, option, rest) = Heading(form, what);
+            var type = written is null ? null : TypeNamed(written);
+            IReadOnlyList<CustomAttributeBuilder> attributes =
+                option is null ? [] : Attributes(option, "field", Meta.Member(name.Name));
             return (name, type, attributes, rest);
         }
 
