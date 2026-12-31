@@ -45,4 +45,38 @@ public class FrameTypeTests
         "expect: the value has a column :units, which its type does not")]
     public void An_error_names_the_column_that_does_not_fit(string code, string message) =>
         Assert.Equal(message, Fails(Sales + code));
+
+    private const string Stock = "(def stock (f/columns :fruit [\"a\" \"c\"] :units [5 6] :shelf [\"x\" \"y\"])) ";
+
+    // What is worked out before running has to be what a run makes.
+    [Theory]
+    [InlineData("sales")]
+    [InlineData("(f/select sales :price :fruit)")]
+    [InlineData("(f/drop sales :units)")]
+    [InlineData("(f/rename sales :units :qty)")]
+    [InlineData("(f/with sales :total (* :units :price) :half (/ :units 2) :big (> :price 1M) :more (+ :units 1.5))")]
+    [InlineData("(f/drop-missing sales)")]
+    [InlineData("(f/fill-missing sales :units 0)")]
+    [InlineData("(f/append sales stock)")]
+    [InlineData("(f/join sales stock :on :fruit)")]
+    [InlineData("(f/join sales stock :on :fruit :how :left)")]
+    [InlineData("(f/join sales stock :on :fruit :how :full)")]
+    [InlineData("(f/join sales stock :on :fruit :how :anti)")]
+    [InlineData("(f/pivot-longer sales [:units :price])")]
+    [InlineData("(f/agg sales :n (count) :d (n-distinct :fruit) :u (sum :units) :m (mean :units) :p (median :price) :x (max :fruit))")]
+    [InlineData("(f/agg (f/group-by sales :fruit (:cheap (< :price 2M))) :n (count) :u (min :units))")]
+    [InlineData("(f/from [{:x 1} {:x 2 :y \"b\"}])")]
+    [InlineData("(f/rows [:x :y] [[1 2.5] [nil 3]])")]
+    public void The_columns_that_are_worked_out_are_those_that_are_made(string code)
+    {
+        using var evaluator = new Evaluator();
+        var made = Assert.IsType<FrameValue>(evaluator.EvalAll(Sales + Stock + code));
+        var program = Sales + Stock + "\n(def result " + code + ")\nresult";
+        var found = Lispish.LanguageServer.Server.ForCheck(() => new Evaluator()).TypeAt(program, program.Length - 6);
+        var columns = Assert.IsType<ShapeType>(FrameSchema.Of(found?.Type));
+
+        Assert.Equal(made.Columns.Select(c => c.Name), columns.Entries.Select(e => e.Key));
+        // Each column that a run makes is of what was said of it.
+        Assert.Null(FrameSchema.Find(made, columns, found!.Type, null));
+    }
 }

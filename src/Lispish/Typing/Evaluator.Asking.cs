@@ -70,6 +70,10 @@ public sealed partial class Evaluator
         : TypeOf(value) is Symbol type && BuiltInType.All.ContainsKey(type.Name) ? new NamedType(type.Name)
         : null;
 
+    // The library's own name, such as lispish.frames/select, of what a name of a scope calls, or null.
+    internal string? LibraryNameIn(Environment env, string name) =>
+        env.TryLookup(name, out var value) ? LibraryNameOf(Unprefixed(name), value) : null;
+
     // The signature of what a name calls, where it says what it returns.
     private CallSignature? ResultOfCall(Symbol head, Environment env)
     {

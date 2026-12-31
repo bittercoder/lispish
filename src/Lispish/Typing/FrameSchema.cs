@@ -39,6 +39,13 @@ internal static class FrameSchema
         return new ShapeEntry(c.Name, missing ? new UnionType(cells, TypeExpr.Nil) : cells);
     })]);
 
+    // Whether no frame of the one columns can have the other, as where one that is certainly there is not.
+    public static bool Never(ShapeType held, ShapeType asked) =>
+        asked.Entries.Any(wanted => held.Entries.FirstOrDefault(h => h.Key == wanted.Key) is { } has
+            ? Unify.Never(has.Type, wanted.Type)
+            : !held.Open && !wanted.Optional)
+        || !asked.Open && held.Entries.Any(has => asked.Entries.All(e => e.Key != has.Key));
+
     // The first thing about a frame that its columns refuse, or null.
     public static Mismatch? Find(FrameValue frame, ShapeType columns, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes)
     {

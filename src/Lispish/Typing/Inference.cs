@@ -40,6 +40,12 @@ internal interface ITypeSource
     // The shape of the macro that a name calls here, or null.
     Evaluator.SpecialForm? ShapeOf(Symbol head);
 
+    // The function of lispish.frames that a name calls here, by its own name, or null.
+    string? FrameVerb(Symbol head);
+
+    void UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
+        IReadOnlyList<string> near, Inferred origin);
+
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
 }
 
@@ -156,7 +162,13 @@ internal sealed partial class Inference(ITypeSource source)
             return arguments is [var target] && TypeOf(target) is { } record ? Field(key, record, target, call.Position) : null;
         if (call.First is not Symbol head) return null;
         if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;
-        if (Shaped(call) is { } shaped) return Result(shaped);
+        if (source.FrameVerb(head) is { } verb)
+        {
+            // A verb that says nothing of columns is typed by its signature.
+            if (Frames(verb, call, out var framed)) return framed;
+        }
+        else if (Shaped(call) is { } shaped) return Result(shaped);
+
         if (source.CalleeOf(head) is not { } callee) return source.ResultOf(head);
         switch (callee)
         {
