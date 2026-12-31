@@ -1,9 +1,21 @@
+using Lispish.LanguageServer;
+
 namespace Lispish.Tests;
 
 public sealed class TypeSoundnessTests
 {
     private const string Sizes =
         "(defenum Size :small :large)\n(defrecord Drink [(size :type Size)])\n";
+
+    private const string Names =
+        "(defn name [] :returns String \"x\")\n(defn ints [(v :type (Vector Int32))] v)\n"
+        + "(defn set-of [(s :type (Set Int32))] s)\n(defn map-of [(m :type (Map Keyword Int32))] m)\n";
+
+    private static List<Diagnostic> Found(string source) =>
+    [
+        .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source)
+            .Where(f => f.Code == "wrong-type").Select(f => f.Whole!)
+    ];
 
     private static string Run(string source)
     {
@@ -36,4 +48,35 @@ public sealed class TypeSoundnessTests
         var drink = evaluator.EvalAll(Sizes + "(Drink :LARGE)");
         Assert.Equal("{\"size\":\"large\"}", System.Text.Json.JsonSerializer.Serialize<object>(drink));
     }
+
+    [Theory]
+    [InlineData("(defn a [] (ints [1 (name)]))")]
+    [InlineData("(defn a [] (ints (vector 1 (name))))")]
+    [InlineData("(defn a [] (ints [(name)]))")]
+    [InlineData("(defn a [] (set-of #{1 (name)}))")]
+    [InlineData("(defn a [] (set-of #{1 \"a\"}))")]
+    [InlineData("(defn a [] (set-of (set 1 (name))))")]
+    [InlineData("(defn a [] (map-of {:a (name)}))")]
+    [InlineData("(defn a [] (map-of (hash-map :a (name))))")]
+    [InlineData("(defn a [] (map-of (hash-map :a \"x\")))")]
+    [InlineData("(defn a [] (map-of {(name) 1}))")]
+    [InlineData("(defn a [] (-> (name) (vector) (ints)))")]
+    [InlineData("(defn f [(n :type Int32)] n)\n(defn a [] (f [(name)]))")]
+    [InlineData("(defunion Shape (circle (r :type Int32)) (dot))\n(defn a [] (circle \"x\"))")]
+    [InlineData("(defunion Shape (circle (r :type Int32)) (dot))\n(defn a [] (circle (name)))")]
+    [InlineData("(defrecord R [(n :type Int32)])\n(defn a [] (with (R 1) :n (name)))")]
+    public void What_can_never_fit_is_reported_once(string source) => Assert.Single(Found(Names + source));
+
+    [Theory]
+    [InlineData("(defn a [] (ints [1 (count [1])]))")]
+    [InlineData("(defn a [x] (ints [1 x]))")]
+    [InlineData("(defn a [(x :type (or String Int32))] (ints [x]))")]
+    [InlineData("(defn a [] (ints (vec (map count [[1]]))))")]
+    [InlineData("(defn a [] (set-of (set [1 2])))")]
+    [InlineData("(defn a [x] (set-of (set x)))\n(defn b [] (map-of (hash-map)))")]
+    [InlineData("(defn vector [& xs] [1])\n(defn a [] (ints (vector (name))))")]
+    [InlineData("(defn f [(v :type (Vector Number))] v)\n(defn a [] (f [1 2.5]))")]
+    [InlineData("(defenum C :red)\n(defn f [(v :type (Vector C))] v)\n(defn a [(k :type Keyword)] (f [k]))")]
+    [InlineData("(defn a [] (map-of (hash-map :a \"x\" :a 1)))")]
+    public void Nothing_is_said_of_what_may_fit(string source) => Assert.Empty(Found(Names + source));
 }

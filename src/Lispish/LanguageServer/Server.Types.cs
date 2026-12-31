@@ -432,18 +432,19 @@ internal sealed partial class Server
         {
             if (thrown.Holds(span)) return;
             if (!callees.TryGetValue(name, out var callee)) callees[name] = callee = Callee(name);
-            if (name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
+            if (name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CheckCopy(written);
             if (callee is null && RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
                     if (Evaluator.Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
-                            argument, written, KnownAs) is { } wrong)
+                            argument, written, KnownAs, typeSource.IsLanguage) is { } wrong)
                         Report(wrong);
             }
             else if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
-                foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs))
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs,
+                         typeSource.IsLanguage))
                     Report(wrong);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
@@ -453,7 +454,7 @@ internal sealed partial class Server
             {
                 var library = Made(name) ?? LibraryOnce(name);
                 if (library is null) return;
-                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs))
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, typeSource.IsLanguage))
                     Report(wrong);
                 if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
@@ -462,7 +463,7 @@ internal sealed partial class Server
 
         foreach (var (closure, form, last) in writtenResults)
             if (last.Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position)))
-                && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs) is { } wrong)
+                && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
 
         // What the shape of a macro says each expression of a call gives. The conditions of the language's own forms are
@@ -473,7 +474,7 @@ internal sealed partial class Server
             var tests = typeSource.IsLanguage(head) && ReadsAValue.Contains(head.Name);
             foreach (var (code, part, type) in inference.Expected(form))
                 if (!(tests && type is NamedType { Name: "Boolean" }) && Evaluator.Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form,
-                        KnownAs) is { } wrong)
+                        KnownAs, typeSource.IsLanguage) is { } wrong)
                     Report(wrong);
         }
 
@@ -505,8 +506,8 @@ internal sealed partial class Server
 
         return null;
 
-        // The field names that with is given, where the record that is copied is certain.
-        void CopiedFields(List call)
+        // The fields that with is given and their values, where the record that is copied is certain.
+        void CheckCopy(List call)
         {
             // A function of the file that has a record's name is what is called, not the record.
             if (call.Count < 3
@@ -517,7 +518,17 @@ internal sealed partial class Server
             var fields = record.Fields.Select(f => f.Name).ToList();
             for (var i = 2; i < call.Count; i += 2)
             {
-                if (call[i] is not KeywordValue { Position.IsKnown: true } key || fields.Contains(key.Name)) continue;
+                if (call[i] is not KeywordValue { Position.IsKnown: true } key) continue;
+                if (fields.IndexOf(key.Name) is >= 0 and var at)
+                {
+                    var field = record.Fields[at];
+                    if (i + 1 < call.Count && Evaluator.Unfit(record.Name,
+                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
+                            call[i + 1], call, KnownAs, typeSource.IsLanguage) is { } wrong)
+                        Report(wrong);
+                    continue;
+                }
+
                 var diagnostic = Evaluator.UnknownFieldDiagnostic(record.Name, fields, key);
                 Emit(diagnostic, key.Position, diagnostic.Primary!.Text!, "unknown-field");
             }
@@ -819,11 +830,10 @@ internal sealed partial class Server
             TextTypes.Fields(record, symbol => known.GetValueOrDefault(symbol.Name)
                 ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any, placed: own);
 
-        static RecordStaticType CaseRecord(string name, List written) => new(name,
-            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => [.. written.Rest
-                .Select(f => MetaClause.Strip(f).Bare)
-                .Select(f => f is List { IsEmpty: false } typed ? typed.First : f)
-                .OfType<Symbol>().Select(f => new RecordStaticType.Field(f.Name, TypeExpr.Any, default))]));
+        RecordStaticType CaseRecord(string name, List written, Dictionary<string, TypeExpr> known, bool own) => new(name,
+            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => TextTypes.FieldsIn(written.Rest,
+                symbol => known.GetValueOrDefault(symbol.Name)
+                    ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any, placed: own)));
 
         void Visit(List form, bool own)
         {
@@ -880,7 +890,7 @@ internal sealed partial class Server
                         if (head.Name == "defunion")
                             foreach (var each in form.Skip(2).OfType<List>())
                                 if (each is { IsEmpty: false, First: Symbol caseName } && !MetaClause.Is(each))
-                                    types.TryAdd(caseName.Name, CaseRecord(caseName.Name, each));
+                                    types.TryAdd(caseName.Name, CaseRecord(caseName.Name, each, types, own));
                         types.TryAdd(name, variables.Count > 0 && head.Name == "defunion"
                             ? new GenericType(name, variables, new NamedType(name))
                             : TypeExpr.Any);
