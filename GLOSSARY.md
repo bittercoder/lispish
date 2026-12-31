@@ -15,6 +15,10 @@ The terms of Lispish's type system. How each feature is used is in the Types cha
   not. _Avoid_: literal type.
 - **Enum**: a set of values with a name, made by `defenum` or by .NET.
 - **Shape**: the keys of a dictionary and the type of each, written as a dictionary. _Avoid_: schema, interface.
+- **Sum**: a union of named cases, made by `defunion`. A value says which case it is. _Avoid_: tagged union, variant.
+- **Case**: one of a sum's alternatives, with its fields. It is also a type, within the sum's.
+- **Choice**: the type `(or A B)`, which takes a value of any of its members without wrapping it. _Avoid_: untagged
+  union.
 - **Distinct type**: a type made by `(deftype Name :distinct T)`, whose values hold a `T` and pass as nothing else.
   _Avoid_: newtype, brand.
 - **Type variable**: a name, such as `A` in `first-or<A>`, for a type that each call settles.

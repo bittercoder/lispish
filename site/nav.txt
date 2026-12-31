@@ -35,6 +35,7 @@ type-names.md
 asking-about-types.md
 value-sets.md
 shapes.md
+choices.md
 checking-values.md
 type-variables.md
 computed-types.md
@@ -77,6 +78,7 @@ typed-macro-shapes.md
 [Records and dispatch]
 records.md
 unions.md
+generic-unions.md
 union-types.md
 closed-classes.md
 generics.md

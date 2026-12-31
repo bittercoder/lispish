@@ -99,4 +99,5 @@ expression.
 ;=> 4
 ```
 
-The type of a case's value, such as the `T` of `Ok`, isn't checked when the program runs.
+A declared `(results/Result Integer)` checks the value that an `Ok` holds, as [generic unions](generic-unions.md) are
+checked.
