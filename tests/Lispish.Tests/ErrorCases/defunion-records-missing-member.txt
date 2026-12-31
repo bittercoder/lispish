@@ -1,0 +1,8 @@
+error: Missing member
+  ┌─ defunion-records-missing-member.lsp:2:1
+  │
+2 │ ╭ (defunion shape (circle r) (square s)
+3 │ │   (:members (:implements Sized)))
+  │ ╰─────────────────────────────────^ circle is missing Sized.Size
+
+Write it beside (:implements ...), as in (method Name [this] Type body).

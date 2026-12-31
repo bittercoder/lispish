@@ -129,5 +129,5 @@ Put methods, properties and statics in `(:members ...)`, with the forms [`defcla
 ```
 
 As in C#, a union has no fields and no constructors of its own. A property needs a body. To implement an interface, put
-`(:implements Interface ...)` inside `(:members ...)`. A union of record cases, such as `(circle radius)`, can't have
-`:members` or `:struct`.
+`(:implements Interface ...)` inside `(:members ...)`. A [union of records](unions.md#members), such as one with a `(circle radius)`
+case, takes `:members` but not `:struct`.

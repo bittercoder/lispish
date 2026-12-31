@@ -125,29 +125,30 @@ internal static partial class DotNet
 
     private static void DefineRecordMembers(RecordType record, TypeBuilder builder, TypeSpec spec, IMethodBodies functions)
     {
+        var form = record.SharedMembers ? "defunion" : "defrecord";
         if (spec.Base is not null)
-            throw RecordFaults.Of("defrecord: a record has no base class", default, "this record extends a class",
+            throw RecordFaults.Of($"{form}: a record has no base class", default, "this record extends a class",
                 "Leave (:extends ...) out. Implement an interface, or use defunion for alternatives.");
         if (spec.Constructors.Count > 0)
-            throw RecordFaults.Of("defrecord: a record's constructor takes its fields", spec.Constructors[0].At,
+            throw RecordFaults.Of($"{form}: a record's constructor takes its fields", spec.Constructors[0].At,
                 "a record has one already", "Leave it out. To work a value out first, write a function that calls the record's name.");
         var stored = spec.Fields.Select(f => (f.Name, f.At)).Concat(spec.Properties.Concat(spec.Events)
             .Where(p => p.Accessors.Any(a => a.Function < 0)).Select(p => (p.Name, p.At))).ToList();
         if (stored is [var first, ..])
             throw RecordFaults.Of(
-                $"defrecord: {first.Name} holds a value, so write it as a field of the record", first.At,
+                $"{form}: {first.Name} holds a value, so write it as a field of the record", first.At,
                 "this stores a value", $"Add {first.Name} to the record's fields, or give it a body that works it out.");
         // What the class is given for its fields and its equality cannot be written again. ToString can.
         var given = record.Fields.Select(MemberName).Concat(["Equals", "GetHashCode", "Deconstruct"]).ToHashSet();
         var again = spec.Methods.Select(m => (m.Name, m.At)).Concat(spec.Properties.Select(p => (p.Name, p.At)))
             .FirstOrDefault(m => given.Contains(m.Name));
         if (again.Name is not null)
-            throw RecordFaults.Of($"defrecord: {record.Name} already has a {again.Name}", again.At,
+            throw RecordFaults.Of($"{form}: {record.Name} already has a {again.Name}", again.At,
                 "the record has this already", "Give the member another name.");
         foreach (var attribute in spec.Attributes) builder.SetCustomAttribute(attribute);
         foreach (var implemented in spec.Interfaces.SelectMany(WithInherited).Distinct())
             builder.AddInterfaceImplementation(implemented);
-        DefineMembers("defrecord", record.Name, builder, spec,
+        DefineMembers(form, record.Name, builder, spec,
             record.IsStruct ? typeof(ValueType) : typeof(object), functions);
         foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
     }

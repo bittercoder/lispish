@@ -106,9 +106,56 @@ public class UnionShapeTests : IDisposable
             Assert.Throws<EvalException>(() => Eval("(defunion U System.Int64 :struct System.String)")).Detail);
 
     [Fact]
-    public void OnlyAUnionOfTypesTakesAShape() =>
-        Assert.Contains("only a union of .NET types",
+    public void OnlyAUnionOfTypesCanBeAStruct() =>
+        Assert.Contains("a union of records does not take :struct",
             Assert.Throws<EvalException>(() => Eval("(defunion S :struct (circle r) (dot))")).Detail);
+}
+
+/// <summary>The members of a union of records, which each of its cases is given.</summary>
+public class RecordUnionMemberTests
+{
+    private const string Shape = """
+        (defunion shape (circle r) (square s)
+          (:members
+            (method Area [this] Object (match this (circle r) (* 3 r r) (square s) (* s s)))
+            (property Kind String (get [this] "shape"))))
+        """;
+
+    private static string Eval(string source)
+    {
+        using var evaluator = new Evaluator();
+        return evaluator.EvalAll(source).ToSyntax();
+    }
+
+    [Theory]
+    [InlineData("(.Area (circle 2))", "12")]
+    [InlineData("(.Area (square 3))", "9")]
+    [InlineData("(.Kind (square 1))", "\"shape\"")]
+    public void EveryCaseHasTheMembersWhichCanMatchOnTheUnion(string call, string result) =>
+        Assert.Equal(result, Eval(Shape + call));
+
+    [Fact]
+    public void ALoneCaseNamedAsItsUnionHasThem() =>
+        Assert.Equal("5", Eval(
+            "(defunion wrap (wrap x) (:members (method Peek [this] Object (match this (wrap v) v)))) (.Peek (wrap 5))"));
+
+    [Fact]
+    public void AnInterfaceIsImplementedByEveryCase() =>
+        Assert.Equal("2", Eval("""
+            (definterface Sized (Size [this] Int32))
+            (defunion shape (circle r) (square s) (:members (:implements Sized) (method Size [this] Int32 2)))
+            (.Size (square 1))
+            """));
+
+    [Fact]
+    public void StaticsAreRefused()
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() =>
+            evaluator.EvalAll("(defunion shape (circle r) (:members (static Unit [] Object (circle 1))))"));
+
+        Assert.Contains("a union of records takes no statics", error.Detail);
+    }
 }
 
 /// <summary>A union's body: <c>(:members ...)</c> gives it the methods, properties and statics that C#'s union body does.</summary>

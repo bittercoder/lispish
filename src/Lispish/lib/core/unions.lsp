@@ -125,28 +125,34 @@
                                                       :hint "Remove the (:meta ...), or write each case with its fields."))
                (%union-retire ~(%union-key name))
                (defunion-types ~name ~@(if struct? '(:struct) '()) ~@cases ~@members))
-            (or struct? (not (empty? members)))
-            (%union-fail "defunion" "only a union of .NET types takes :struct or :members")
+            struct?
+            (raise-error "defunion: a union of records does not take :struct"
+                         :title "Wrong place for :struct" :label "this union's cases are records, which share a base class"
+                         :hint "Remove :struct. A union of .NET types can be a struct, as in (defunion Id :struct long string).")
             (any? symbol? cases)
             (%union-fail "defunion"
                          (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
                               ") for a case with no fields"))
-            :else (%union-define-records name cases said)))))
+            :else (%union-define-records name cases said members)))))
 
 (defn %meta-clause? [x] (and (list? x) (not (empty? x)) (equals (first x) :meta)))
 
 ;  name? of the union would replace the test of a case of the same name, and then call itself. A lone case needs no other
 ; test, as it is the whole union.
-(defn %union-define-records [name written said]
+(defn %union-define-records [name written said members]
+  (when (any? (fn [m] (and (list? m) (not (empty? m)) (equals (first m) 'static))) (mapcat rest members))
+    (raise-error "defunion: a union of records takes no statics"
+                 :title "No place for a static" :label "these members go to each case's record"
+                 :hint "Write a function beside the union instead, as in (defn unit-shape [] (circle 1))."))
   (%union-records name (map %union-case-without-meta written)
-                  (map (fn [c] (if (list? c) (filter %meta-clause? c) '())) written) said))
+                  (map (fn [c] (if (list? c) (filter %meta-clause? c) '())) written) said members))
 
 (defn %union-case-without-meta [c]
   (if (and (list? c) (any? %meta-clause? c))
       (apply list (filter (fn [part] (not (%meta-clause? part))) c))
       c))
 
-(defn %union-records [name cases case-meta said]
+(defn %union-records [name cases case-meta said members]
   (when (and (> (count cases) 1) (any? (fn [c] (equals (str (first c)) (str name))) cases))
     (%union-fail "defunion" (str name " is the name of the union, so it can only name a case that is the only one")))
   (%union-check-name name)
@@ -159,7 +165,9 @@
                 `(defrecord ~(first c)
                    ~@(map (fn [clause] `(:meta :case ~@(rest clause))) meta)
                    ~@(if (= i 0) (map (fn [clause] `(:meta :union ~name ~@(rest clause))) said) '())
-                   [~@(rest c)]))
+                   ~@(if (empty? members) '() '((:meta :later)))
+                   [~@(rest c)]
+                   ~@members))
               cases case-meta (range (count cases)))
        ~@(if (equals (str (first (first cases))) (str name))
              '()
@@ -169,4 +177,7 @@
              '()
              (list `(%union-type ~(str name) ~@(map (fn [c] (symbol (str (first c) "?"))) cases))))
        (%union-made ~(calling-module) ~(str name) (list ~@(map (fn [c] (symbol (str (first c) "?"))) cases)))
+       ~@(if (empty? members)
+             '()
+             (list `(%union-members ~@(map (fn [c] (symbol (str (first c) "?"))) cases))))
        '~name)))
