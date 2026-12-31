@@ -71,6 +71,18 @@ public sealed class UpgradeLibraryTests : IDisposable
         Assert.Contains("The syntax changed in Lispish 0.6", output);
     }
 
+    [Theory]
+    [InlineData("0.7", "0.8.0", true)]
+    [InlineData("0.8", "0.9.0", false)]
+    public void Says_what_broke_on_the_way_to_0_8(string from, string running, bool said)
+    {
+        Library($"    <AssemblyMetadata Include=\"Lispish\" Value=\"{from}\" />");
+
+        var output = Upgrade(running: running).Output;
+
+        Assert.Equal(said, output.Contains("upgrading.html#from-07"));
+    }
+
     private const string Marker = "    <AssemblyMetadata Include=\"Lispish\" Value=\"0.4\" />\n";
 
     // Only what the templates write marks a library.

@@ -58,7 +58,7 @@ internal static partial class Upgrade
                 foreach (var other in others) output.WriteLine("  " + other);
             }
 
-            if (CrossesSyntaxChange(written.Value, target)) output.WriteLine(SyntaxChange);
+            WriteNotes(output, [(written.Value, target)]);
 
             // Version 0.1 had no lispish test, so what a project from then keeps in tests/ is often a script.
             if (Testing.FilesIn(Path.GetDirectoryName(file)!) is { Count: > 0 } sources
@@ -78,7 +78,7 @@ internal static partial class Upgrade
     private static int UpgradeLibrary(Library library, string target, TextWriter output)
     {
         var (changes, others) = (new List<string>(), new List<string>());
-        var syntaxChanged = false;
+        var moved = new List<(string From, string To)>();
         foreach (var file in library.ReadBy())
         {
             var text = File.ReadAllText(file);
@@ -94,7 +94,7 @@ internal static partial class Upgrade
                 else if (old == to) continue;
                 else
                 {
-                    syntaxChanged |= CrossesSyntaxChange(old, to);
+                    moved.Add((old, to));
                     // Only the library's own file is written, as the others may say it for more than this library.
                     if (file != library.Csproj)
                     {
@@ -121,12 +121,12 @@ internal static partial class Upgrade
             foreach (var other in others) output.WriteLine("  " + other);
         }
 
-        if (syntaxChanged) output.WriteLine(SyntaxChange);
+        WriteNotes(output, moved);
         output.WriteLine("Next: lispish test, then lispish pack.");
         return 0;
     }
 
-    // What check cannot find is said here, as it would change what a program does without an error.
+    // What check cannot find is said here, as it would change what a program does without an error, or stop it as it runs.
     private const string SyntaxChange =
         """
         The syntax changed in Lispish 0.6: def, defn and fn replace define and lambda, and names are bound in [ ].
@@ -135,8 +135,25 @@ internal static partial class Upgrade
         See https://lispish.bittercoder.net/upgrading.html#from-05
         """;
 
-    private static bool CrossesSyntaxChange(string from, string to) =>
-        VersionRequirement.Parse(from)?.IsBefore(0, 6) == true && VersionRequirement.Parse(to)?.IsBefore(0, 6) == false;
+    private const string BreakingChanges08 =
+        """
+        Lispish 0.8 can stop a program that ran before: a condition has to be true or false, a record field is read with
+        (:title b) and not book-title, and the Common Lisp module is gone. lispish check doesn't find everything, such as
+        a condition whose value isn't known until it runs, or a use of book-title.
+        See https://lispish.bittercoder.net/upgrading.html#from-07
+        """;
+
+    // Oldest first, which is the order they are read in.
+    private static readonly (int Major, int Minor, string Note)[] Notes =
+        [(0, 6, SyntaxChange), (0, 8, BreakingChanges08)];
+
+    private static void WriteNotes(TextWriter output, IReadOnlyCollection<(string From, string To)> moved)
+    {
+        foreach (var (major, minor, note) in Notes)
+            if (moved.Any(m => VersionRequirement.Parse(m.From)?.IsBefore(major, minor) == true
+                               && VersionRequirement.Parse(m.To)?.IsBefore(major, minor) == false))
+                output.WriteLine(note);
+    }
 
     private static XDocument? Parsed(string text)
     {
