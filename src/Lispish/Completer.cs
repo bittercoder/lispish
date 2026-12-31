@@ -253,8 +253,10 @@ public sealed partial class Completer(Evaluator evaluator)
         foreach (var node in nodes)
         {
             if (!node.IsContainer) continue;
-            // A (:meta ...) is no vector of fields, and no case.
-            var parts = node.Children.Where(c => c.Children is not [var said, ..] || text[said.Start..said.End] != ":meta").ToList();
+            // A (:meta ...) or (:members ...) is no vector of fields, and no case.
+            var parts = node.Children
+                .Where(c => c.Children is not [var said, ..] || text[said.Start..said.End] is not (":meta" or ":members"))
+                .ToList();
             var word = parts is [{ Kind: NodeKind.Atom } first, { Kind: NodeKind.Atom } second, ..]
                 ? (Head: text[first.Start..first.End], Name: text[second.Start..second.End])
                 : default;

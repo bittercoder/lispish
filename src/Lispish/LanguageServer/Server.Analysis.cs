@@ -669,7 +669,8 @@ internal sealed partial class Server
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))
         {
             var given = member.Arguments.Count;
-            if (member.Signatures.Any(s => s.Accepts(given))) continue;
+            if (thrown.Holds(new TextRange(member.Call.Start, member.Call.End)) || member.Signatures.Any(s => s.Accepts(given)))
+                continue;
             var count = Range(member.Signatures);
             var subject = $"'{member.Name}'";
             Wrong(new TextRange(member.Call.Start, member.Call.End), subject, count, given,

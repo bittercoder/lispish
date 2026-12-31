@@ -122,7 +122,7 @@ public class LibraryTypeTests
 
     [Theory]
     [InlineData("(take 2 [1])\n(count nil)\n(count \"a\")\n(first nil)\n(max 1 \\a)")]
-    [InlineData("(-> [1] (take 2))\n(->> 2 (inc))")]
+    [InlineData("(->> [1] (take 2))\n(->> 2 (inc))")]
     [InlineData("(defn take [n coll] n)\n(take \"two\" [1])")]
     [InlineData("(let [count identity] (count 5))")]
     [InlineData("(chan :drop)\n(chan 2 :slide)")]

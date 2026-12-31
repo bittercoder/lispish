@@ -386,8 +386,8 @@ internal sealed partial class Server
             JudgeCall(use.Name, written, new TextRange(call.Start, call.End));
         }
 
-        foreach (var (form, headIsLocal, _, span) in judged)
-            if (!headIsLocal && !skipped.Holds(span) && form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread }
+        foreach (var (form, headIsLocal, isStep, span) in judged)
+            if (!headIsLocal && !isStep && !skipped.Holds(span) && form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread }
                 && typeSource.IsLanguage(thread))
                 JudgeSteps(form, last: thread.Name == "->>");
 
@@ -430,6 +430,8 @@ internal sealed partial class Server
                 if (library is null) return;
                 foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs))
                     Report(wrong);
+                if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
+                    Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
         }
 
@@ -529,6 +531,8 @@ internal sealed partial class Server
         (ClosureValue Closure, bool Macro)? Callee(string name)
         {
             var origin = _crossFile.OriginOf(file, name);
+            // What ships with Lispish has its types in the tables, which its source only adds to for options.
+            if (origin?.File.IsBuiltIn == true) return null;
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
             var definitions = defining.Definitions.Where(d => d.Name == own && d.SymbolKind != 6).Take(2).ToList();
             if (definitions is [var definition])

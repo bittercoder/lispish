@@ -146,8 +146,8 @@ public class TypeShapeEdgeTests
     public void An_unknown_type_in_a_deftype_is_reported() => Assert.Equal(["unknown-type"], Codes("(deftype A {:n Strin})"));
 
     [Fact]
-    public void A_name_for_an_enum_takes_its_members() =>
-        Assert.Empty(Codes("(defenum Colour :red :green) (deftype Shade Colour) (defn f [(c :type Shade)] c) (f :Red)"));
+    public void A_name_for_an_enum_takes_only_its_members_as_written() =>
+        Assert.Contains("wrong-type", Codes("(defenum Colour :red :green) (deftype Shade Colour) (defn f [(c :type Shade)] c) (f :Red)"));
 
     [Fact]
     public void A_deftype_of_itself_does_not_overflow()

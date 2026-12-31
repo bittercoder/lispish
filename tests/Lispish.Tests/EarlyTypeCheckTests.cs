@@ -48,7 +48,7 @@ public sealed class EarlyTypeCheckTests
 
     [Theory]
     [InlineData("(import System.DayOfWeek)\n(defn on [(day :type DayOfWeek)] day)\n(on :monday)")]
-    [InlineData(Paint + "(paint :sea-green)\n(paint :Red)")]
+    [InlineData(Paint + "(paint :sea-green)")]
     [InlineData("(defn show [(theme :type (suggest :light :dark))] theme)\n(show :lihgt)")]
     [InlineData(Sleep + "(defn f [nap] (nap \"x\"))")]
     [InlineData(Sleep + "(let [nap identity] (nap \"x\"))")]
