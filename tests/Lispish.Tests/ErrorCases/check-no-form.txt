@@ -8,4 +8,4 @@ check is written:
 
     (check form)
 
-For example: (check (swap! total))
+For example: (check (wait "ten"))

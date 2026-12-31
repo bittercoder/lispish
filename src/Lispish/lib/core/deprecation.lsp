@@ -12,19 +12,19 @@
              :hint "Write the name without quotes, as in (deprecate old-name :since \"0.2\").")
   ; A loop of its own, so that the option at fault is what is blamed.
   (let [check-pairs (fn [left i]
-                (unless (empty? left)
-                  (let [word (first left)]
-                    (unless (or (= word :since) (= word :use))
-                      (%unknown-option "deprecate" word (list :since :use) nil))
-                    (when (empty? (rest left))
-                      (raise-error (str "deprecate: " word " has no value") :title "Missing value"
-                                   :blame options :item i :label "nothing follows this"
-                                   :hint (str "Write the value after " word ".")))
-                    (unless (or (= word :use) (string? (first (rest left))))
-                      (raise-error (str "deprecate: :since is a version written as a string, not " (first (rest left)))
-                                   :title "Not a version" :blame options :item (+ i 1) :label "not a string"
-                                   :hint "Write it in quotes, as in :since \"0.2\"."))
-                    (check-pairs (rest (rest left)) (+ i 2)))))]
+                      (unless (empty? left)
+                        (let [word (first left)]
+                          (unless (or (= word :since) (= word :use))
+                            (%unknown-option "deprecate" word (list :since :use) nil))
+                          (when (empty? (rest left))
+                            (raise-error (str "deprecate: " word " has no value") :title "Missing value"
+                                         :blame options :item i :label "nothing follows this"
+                                         :hint (str "Write the value after " word ".")))
+                          (unless (or (= word :use) (string? (first (rest left))))
+                            (raise-error (str "deprecate: :since is a version written as a string, not " (first (rest left)))
+                                         :title "Not a version" :blame options :item (+ i 1) :label "not a string"
+                                         :hint "Write it in quotes, as in :since \"0.2\"."))
+                          (check-pairs (rest (rest left)) (+ i 2)))))]
     (check-pairs options 0))
   (let [since (%deprecate-option options :since)]
     (unless since

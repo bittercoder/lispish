@@ -484,8 +484,8 @@ public sealed partial class Evaluator
             (values-of (one-of :light :dark))    ;=> ([:light nil] [:dark nil])
             """,
         ["check"] = """
-            (def total (atom 0))
-            (:title (first (check (reset! total))))   ;=> "Wrong number of arguments"
+            (defn wait [(seconds :type Integer)] seconds)
+            (:title (first (check (wait "ten"))))   ;=> "Wrong type"
             """,
         ["infer"] = """
             (= (:type (infer [1 2 3])) (quote Vector))   ;=> true

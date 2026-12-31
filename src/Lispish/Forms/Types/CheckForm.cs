@@ -8,7 +8,7 @@ internal sealed class CheckForm() : BuiltInForm("check")
     protected override Evaluator.SpecialForm Describe() => new("(check form)", "Gives what lispish check would report of a form, as a list with a dictionary of :title, :message, :hint and :meant for each. The form is not run.")
     {
         CheckStatically = static (context, form) => Require(form, context.WrittenIn),
-        Example = "(check (swap! total))",
+        Example = "(check (wait \"ten\"))",
         Parts = [FormPart.Data("[form]")],
         Arity = new(1, 1, "form")
     };

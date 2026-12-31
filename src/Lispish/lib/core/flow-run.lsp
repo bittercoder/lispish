@@ -547,10 +547,10 @@
 (defn %frun-start-split! [fl id node ns ins out-edges]
   (let [ports (get node :ports)
         validate (fn [r]
-                (unless (%frun-in? r ports)
-                  (throw (new System.InvalidOperationException
-                              (str "classify gave " (pr-str r) ", which is not one of the ports " (pr-str ports)))))
-                r)
+                   (unless (%frun-in? r ports)
+                     (throw (new System.InvalidOperationException
+                                 (str "classify gave " (pr-str r) ", which is not one of the ports " (pr-str ports)))))
+                   r)
         size (%frun-size fl node (first (filter (fn [e] (get e :buffer)) out-edges)))
         args (%frun-run-args fl id node ns size (get node :fn) validate)
         outs (apply (get args :run) (concat (get args :positional) (list :ports ports) (get args :options) (list (first ins))))]
