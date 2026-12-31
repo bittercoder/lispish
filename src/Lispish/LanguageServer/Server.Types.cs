@@ -342,7 +342,10 @@ internal sealed partial class Server
             foreach (var member in members.All)
             {
                 if (member.Written.Position.IsKnown) headers.Add(index.Offset(member.Written.Position));
-                bodies.Add(member);
+                // A method of extend returns what the protocol says that its function does.
+                bodies.Add(word == "extend" && form is { Count: > 2 } && form[2] is Symbol protocol
+                    ? member with { Returns = ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name) }
+                    : member);
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
                     var (name, type) = member.Parameters[i];

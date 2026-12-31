@@ -16,6 +16,9 @@ internal sealed record Method(ImmutableArray<LispType?> Specialisers, SExprBase 
     public int Breadth { get; init; } = 1;
 }
 
+// The types that a function of a protocol is held to on every call, and the scope their tests are run in.
+internal sealed record ProtocolSignature(ImmutableArray<DeclaredParameter?> Each, DeclaredParameter? Returns, Environment Scope);
+
 /// <summary>
 /// A function made of methods, chosen by the types of all the arguments. Unlike most values it changes, as methods
 /// are added to it, so it is equal only to itself.
@@ -56,6 +59,9 @@ public sealed record GenericFunction : AtomBase
 
     /// <summary>The protocol it is a function of, if a program's <c>defprotocol</c> made it.</summary>
     internal string? ProtocolName { get; init; }
+
+    // What a protocol declares of the arguments after the first and of the result, where it declares any.
+    internal ProtocolSignature? Signature { get; init; }
 
     /// <summary>The types that each of its methods is for.</summary>
     internal IEnumerable<ImmutableArray<LispType?>> Specialisers => _methods.Select(m => m.Specialisers);

@@ -9,6 +9,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
     // Whether the type was not declared but is what a matches? found.
     public bool Matched { get; init; }
 
+    // The protocol whose signature this is part of.
+    public string? Protocol { get; init; }
+
     // Why the type is what it is, where it was worked out and not declared.
     public string? Why { get; init; }
 
@@ -92,6 +95,8 @@ public sealed partial class Evaluator
         foreach (var name in env.TypeNames().Except(_core.TypeNames())) found[name] = (null, "record");
         foreach (var name in _unionTypes.Keys)
             if (IsUnionName(name, env)) found[name] = (null, "union");
+        foreach (var name in _protocolTypes.Keys)
+            if (env.TryLookup(name, out var value) && value is ProtocolValue) found[name] = (null, "protocol");
         foreach (var name in _aliasedTypes.Keys)
             if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "alias");
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
@@ -263,6 +268,7 @@ public sealed partial class Evaluator
             first.TryLookup(bound, out var value) || then?.TryLookup(bound, out value) == true ? value : null;
 
         if (Lookup(name) is TypeAliasValue alias) return alias.Type;
+        if (Lookup(name) is ProtocolValue protocol) return ProtocolType(name, protocol);
 
         if (Lookup(name + "?") is { } test)
         {
@@ -518,12 +524,15 @@ public sealed partial class Evaluator
     private static string? Description(TypeExpr type) => type switch
     {
         WhereType where => where.Description,
+        DeclaredType { Protocol: { } protocol } => $"a value that satisfies {protocol}",
         UnionType { Choices: [WhereType where, var other] } when other.Equals(TypeExpr.Nil) => $"{where.Description}, or nil",
         _ => null
     };
 
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
-        given is NilValue && !Unify.HasVariables(declared.Type)
+        declared.Type is DeclaredType { Protocol: { } protocol } && given is not NilValue
+        ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {BuiltinType.Of(given)?.Name ?? "type"} {protocol} ...)."
+        : given is NilValue && !Unify.HasVariables(declared.Type)
         ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
         : $"Give {declared.Name} a value that fits, or change its declared type.";
 
@@ -592,7 +601,10 @@ public sealed partial class Evaluator
             {
                 Primary = new Label(default, $"this call of {name} gives {kind}"),
                 Text = returns.Type.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
-                Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
+                Secondary = returns.At.IsKnown
+                    ? [new Label(returns.At, returns.Protocol is { } owner
+                        ? $"the protocol {owner} declares the result here" : "the result is declared here")]
+                    : [],
                 ExpectedIntro = $"{name} declares that it returns:",
                 Expected = expected,
                 ActualIntro = "But it gave:",

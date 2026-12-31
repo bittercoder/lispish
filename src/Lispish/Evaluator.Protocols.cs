@@ -35,24 +35,54 @@ public sealed partial class Evaluator
     internal static void CheckProtocol(List form, Environment env)
     {
         ProtocolName(form, env);
-        foreach (var signature in Signatures(form)) ReadSignature(signature);
+        foreach (var signature in Signatures(form))
+        {
+            var read = ReadSignature(signature);
+            foreach (var type in read.Types ?? [])
+                if (type is not null) TypeSyntax.Read(type);
+            if (read.Returns is not null) TypeSyntax.Read(read.Returns);
+        }
     }
 
     // A string after the name says what the protocol is for.
     private static List Signatures(List form) =>
         form.Count > 2 && form[2] is StringValue ? form.Rest.Rest.Rest : form.Rest.Rest;
 
-    // (function [parameter...] ["doc"])
-    private static (Symbol Function, List Parameters, string? Doc) ReadSignature(SExprBase signature)
+    // (function [parameter...] "doc"? :returns type?), where a parameter after the first may be (name :type T).
+    private static (Symbol Function, List Parameters, SExprBase?[]? Types, SExprBase? Returns, string? Doc) ReadSignature(
+        SExprBase signature)
     {
-        if (signature is not List { Count: 2 or 3 } pair
-            || pair.Count == 3 && pair[2] is not StringValue
-            || pair[0] is not Symbol { Package: null } function || BindingList.Of(pair[1], "defprotocol") is not { } parameters)
+        var items = signature is List list ? list.ToArray() : [];
+        var at = 2;
+        var doc = items.Length > at && items[at] is StringValue said ? said.Value : null;
+        if (doc is not null) at++;
+        SExprBase? returns = null;
+        if (items.Length > at && items[at] is KeywordValue { Name: "returns" } marker)
+        {
+            if (items.Length == at + 1)
+                throw Misshapen($"defprotocol: no type follows :returns, in {signature.ToSyntax()}", marker,
+                    "no type follows this", "Write the type after it, as in (show [x] :returns String).");
+            returns = items[at + 1];
+            at += 2;
+        }
+
+        if (items.Length < 2 || items.Length != at
+            || items[0] is not Symbol { Package: null } function || BindingList.Of(items[1], "defprotocol") is not { } written)
             throw Misshapen($"defprotocol: expected (function [parameter...]), got {signature.ToSyntax()}",
                 signature, "this is not a function of the protocol",
                 "Write each function as its name and its parameters, as in (show [x]).");
-        return (function, parameters, (pair.Count == 3 ? (StringValue)pair[2] : null)?.Value);
+        var (parameters, types) = SplitTypes(written);
+        if (types is [{ } receiver, ..])
+            throw Misshapen($"defprotocol: the first parameter of {function.Name} takes no type", receiver,
+                "this is the value that chooses the method",
+                "Leave its type out, as in (show [x (indent :type Integer)]): extend says which types it has.");
+        return (function, parameters, types, returns, doc);
     }
+
+    // The type that a protocol's name stands for: whatever satisfies? says is one.
+    private DeclaredType ProtocolType(string written, ProtocolValue protocol) => new(written, null,
+        new BuiltinFunction(protocol.Name, (args, _) => Boolean(Satisfies(protocol, args[0]))))
+    { Protocol = protocol.Name };
 
     private static Symbol ProtocolName(List form, Environment env)
     {
@@ -67,7 +97,7 @@ public sealed partial class Evaluator
     }
 
     // (defprotocol name (function (parameter...))...) declares a generic function for each signature.
-    internal static Symbol EvalDefprotocol(List form, Environment env)
+    internal Symbol EvalDefprotocol(List form, Environment env)
     {
         var name = ProtocolName(form, env);
 
@@ -76,9 +106,14 @@ public sealed partial class Evaluator
         var protocolDoc = form.Count > 2 && form[2] is StringValue text ? text.Value : null;
         var signatures = Signatures(form);
         var functions = ImmutableArray.CreateBuilder<GenericFunction>(signatures.Count);
+        // A signature may name the protocol that it is part of, which is not made yet.
+        ProtocolValue? made = null;
+        var own = new DeclaredType(name.Name, null,
+            new BuiltinFunction(name.Name, (args, _) => Boolean(Satisfies(made!, args[0])))) { Protocol = name.Name };
+        TypeExpr Named(Symbol symbol) => symbol.Name == name.Name ? own : TypeNamedBy(symbol, env);
         foreach (var signature in signatures)
         {
-            var (function, parameters, doc) = ReadSignature(signature);
+            var (function, parameters, types, returns, doc) = ReadSignature(signature);
             if (parameters.IsEmpty)
                 throw new EvalException(
                     $"defprotocol: {function.Name} needs at least one parameter", signature.Position);
@@ -93,14 +128,44 @@ public sealed partial class Evaluator
             if (env.TryLookup(function.Name, out var existing) && existing is GenericFunction)
                 throw new EvalException(
                     $"defprotocol: {function.Name} is already a generic function", function.Position);
+            DeclaredParameter Declared(string parameter, SExprBase type, SExprBase whole) => Declare(parameter, type,
+                TypeSyntax.Read(type, Named, keyword => ConstraintNamedBy(keyword, env)), whole) with { Protocol = name.Name };
+            var declared = types is null && returns is null ? null : new ProtocolSignature(
+                [.. parameters.Select((p, i) => types?[i] is { } type ? Declared(p.ToSyntax(), type, p) : null)],
+                returns is null ? null : Declared(TheResult, returns, returns), env);
             functions.Add(new GenericFunction(function.Name, parameters.Count)
-                { Parameters = parameters, DefinedAt = parameters.Position, ProtocolName = name.Name, Doc = doc });
+            {
+                Parameters = parameters, DefinedAt = parameters.Position, ProtocolName = name.Name, Doc = doc,
+                Signature = declared
+            });
         }
 
-        var protocol = new ProtocolValue(name.Name, functions.MoveToImmutable()) { Doc = protocolDoc };
+        var protocol = made = new ProtocolValue(name.Name, functions.MoveToImmutable()) { Doc = protocolDoc };
         foreach (var function in protocol.Functions) env.Define(function.Name, function);
         env.Define(name.Name, protocol);
+        _protocolTypes[name.Name] = true;
         return name;
+    }
+
+    // The names that defprotocol has made, for completion.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _protocolTypes = new();
+
+    // The arguments of a call of a protocol's function, once each has been checked, which is a copy where any is converted.
+    private SExprBase[] CheckArguments(GenericFunction generic, SExprBase[] args, List? call, SourcePosition at)
+    {
+        if (generic.Signature is not { } signature) return args;
+        var bound = args;
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (signature.Each[i] is not { } declared) continue;
+            if (!TryAdmit(generic.Name, declared, args[i], signature.Scope, at, out var converted))
+                throw WrongArgument(generic.Name, declared, args[i], signature.Scope, ExpressionAt(call, args.Length, i), at);
+            if (ReferenceEquals(converted, args[i])) continue;
+            if (ReferenceEquals(bound, args)) bound = [.. args];
+            bound[i] = converted;
+        }
+
+        return bound;
     }
 
     internal static void RequireExtendParts(List form)

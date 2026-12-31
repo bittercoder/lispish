@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ protocols-receiver-typed.lsp:1:35
+  │
+1 │ (defprotocol Show (show [(x :type Integer)]))
+  │                                   ^^^^^^^ this is the value that chooses the method
+
+Leave its type out, as in (show [x (indent :type Integer)]): extend says which types it has.

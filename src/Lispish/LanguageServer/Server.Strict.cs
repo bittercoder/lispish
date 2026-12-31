@@ -209,6 +209,7 @@ internal sealed partial class Server
 
         void Unknown(Symbol function, string parameter, TypeExpr wanted, SExprBase argument, SExprBase? threaded)
         {
+            if (wanted is DeclaredType { Protocol: { } protocol }) Satisfies(function, parameter, protocol, argument);
             if (!Asks(wanted) || argument is not (Symbol or List { IsEmpty: false }) || !argument.Position.IsKnown) return;
             var composed = ReferenceEquals(argument, threaded);
             if (knownAs(argument) is { } known && !known.Type.Equals(TypeExpr.Any)) return;
@@ -245,6 +246,39 @@ internal sealed partial class Server
                 Fixes = fixes
             }, shownAt, Error);
         }
+
+        // A value of a known type that the file gives no methods to. Others may give it them later.
+        void Satisfies(Symbol function, string parameter, string protocol, SExprBase argument)
+        {
+            var known = knownAs(argument)?.Type ?? inference.TypeOf(argument)?.Type;
+            var type = known switch
+            {
+                NamedType { Name: var name } => ExtendedAs(name),
+                RecordStaticType record => record.Name,
+                _ => null
+            };
+            var at = argument.Position.IsKnown ? argument.Position : function.Position;
+            if (type is null || Extended(file, lists, protocol).Contains(type) || !at.IsKnown) return;
+            Add(new Diagnostic("Does not satisfy a protocol")
+            {
+                Primary = new Label(at, $"nothing here gives {type} the methods of {protocol}"),
+                Text = $"{function.Name}: {parameter} takes a value that satisfies {protocol}, and {type} does not",
+                Hint = $"Give it them with (extend {type} {protocol} ...)."
+            }, at, Error);
+        }
+
+        // The name that extend writes for a type, where only one kind of value is of it.
+        static string? ExtendedAs(string name) => name switch
+        {
+            "Integer" or "Int32" or "Int64" => "int",
+            "String" => "string",
+            "Double" => "double",
+            "Decimal" => "decimal",
+            "Boolean" => "boolean",
+            "Char" => "char",
+            "Keyword" => "keyword",
+            _ => null
+        };
 
         // What makes a function or a value as written, and .NET, whose types are not read here.
         bool IsUnasked(Symbol head) =>

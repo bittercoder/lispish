@@ -234,7 +234,10 @@ public sealed partial class Evaluator
     private SExprBase InvokeMethod(
         GenericFunction generic, Method method, SExprBase[] args, SourcePosition at, List? call = null)
     {
+        args = CheckArguments(generic, args, call, at);
         var result = Invoke(method.Body, args, at, call);
+        if (generic.Signature is { Returns: { } returns } signature)
+            result = CheckResult(generic.Name, returns, result, signature.Scope, at);
         return IsUserRestMethod(generic, method) ? CheckRest(result, method.Position) : result;
     }
 

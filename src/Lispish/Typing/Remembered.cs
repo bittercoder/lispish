@@ -168,7 +168,7 @@ internal static class Remembered
     {
         NamedType named => KeepsName(named.Name) && named.Arguments.All(a => Keeps(a, passes)),
         // Without what runs them, a union's test is taken to pass.
-        DeclaredType declared => declared.Record is not null || passes is not null,
+        DeclaredType declared => declared.Protocol is null && (declared.Record is not null || passes is not null),
         UnionType union => union.Choices.All(c => Keeps(c, passes)),
         IntersectionType all => all.All.All(c => Keeps(c, passes)),
         ValuesType or FunctionType => true,

@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ protocols-wrong-argument.lsp:3:9
+  │
+1 │ (defprotocol Show (show [x (indent :type Integer)] :returns String))
+  │                                          ------- indent is declared here
+  ⋮
+3 │ (show 1 "two")
+  │         ^^^^^ this is a String
+
+show expects indent to be:
+
+    Integer
+
+But it was given:
+
+    "two"
+
+Give indent a value that fits, or change its declared type.

@@ -383,9 +383,13 @@ public sealed partial class Evaluator
                 }
 
                 // A generic function is replaced by the method it chooses, which is then called like any function.
+                ProtocolSignature? signature = null;
+                string? chosenBy = null;
                 if (callee is GenericFunction generic)
                 {
                     var method = generic.Dispatch(args, list.Position, call);
+                    args = CheckArguments(generic, args, call, list.Position);
+                    (signature, chosenBy) = (generic.Signature, generic.Name);
                     if (IsUserRestMethod(generic, method)) restMethod = method.Position;
                     callee = method.Body;
                 }
@@ -416,6 +420,9 @@ public sealed partial class Evaluator
                 else debugged?.Replace(closure, args);
 
                 if (closure.Returns is not null) Expect(ref expected, closure, env, list.Position);
+                // Added after the method's own, so that it is asked first, as the protocol's caller relies on it.
+                if (signature is { Returns: { } promised })
+                    Expect(ref expected, new Pending(chosenBy!, promised, signature.Scope, list.Position));
 
                 expandingOutside ??= _nestedExpansions;
                 _nestedExpansions = 0;
