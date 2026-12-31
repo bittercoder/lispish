@@ -10,7 +10,7 @@ internal static class TypeNaming
     public static bool Clash(string first, string second) =>
         DotNet.TryFindType(first, out var one) && DotNet.TryFindType(second, out var other)
         // One name serves the generic types of different arities, as Task does Task<T>.
-        && one != other && Bare(one) != Bare(other) && !one.Assembly.IsDynamic && !other.Assembly.IsDynamic;
+        && one != other && Bare(one) != Bare(other) && !DotNet.IsProgramMade(one) && !DotNet.IsProgramMade(other);
 
     /// <summary>The error of importing a type by a name that another has been given.</summary>
     /// <param name="name">The name both are given.</param>

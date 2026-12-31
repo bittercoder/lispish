@@ -9,3 +9,5 @@ C#, editors run little Lispish code and inference has a tight time budget.
 
 - A finding before running is one that running would give too (ADR 0002). Where only the declared type shows a gap,
   only strict mode reports it (ADR 0003).
+- Running knows what a matched parameter is declared. Where that says which cases there are, as a case or an `:as` union
+  does, `match`, `check` and the editor all judge by it, with strict mode or without.

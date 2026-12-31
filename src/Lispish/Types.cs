@@ -48,6 +48,22 @@ public sealed class BuiltinType : LispType
 
     public static bool TryFind(string name, out BuiltinType type) => ByName.TryGetValue(name, out type!);
 
+    // The type that extend knows the values of a .NET type by, or null for one that it has no name for.
+    internal static BuiltinType? OfDotNet(System.Type type) =>
+        type == typeof(string) ? String
+        : type == typeof(bool) ? Boolean
+        : type == typeof(char) || type == typeof(System.Text.Rune) ? Char
+        : type == typeof(byte) ? Byte
+        : type == typeof(long) || type == typeof(int) || type == typeof(short) || type == typeof(sbyte)
+          || type == typeof(ushort) || type == typeof(uint) ? Int
+        : type == typeof(ulong) || type == typeof(System.Numerics.BigInteger) ? BigInt
+        : type == typeof(float) ? Float
+        : type == typeof(double) ? Double
+        : type == typeof(decimal) ? Decimal
+        : type == typeof(RatioValue) ? Ratio
+        : typeof(System.Collections.IEnumerable).IsAssignableFrom(type) ? Enumerable
+        : null;
+
     /// <summary>
     /// The type of a value. Null for a value of a type that has no name, which only unspecialised parameters accept.
     /// </summary>

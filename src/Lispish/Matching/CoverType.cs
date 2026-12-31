@@ -145,7 +145,7 @@ internal sealed class CoverType
     private static IReadOnlyList<CoverCtor> Members(Type found)
     {
         var values = DotNet.EnumValues(found).Select(v => CoverCtor.Constant(v.Value, isEnum: true));
-        return found.Assembly.IsDynamic
+        return DotNet.IsDefinedEnum(found)
             ? [.. values]
             : [.. values, new CoverCtor("other", 0, null, "a number with no name") { Sort = CoverKind.Other }];
     }

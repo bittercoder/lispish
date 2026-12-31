@@ -98,7 +98,7 @@ public sealed class RecordType : LispType
         Members is not null || type.IsAssignableFrom(typeof(object)) || type == typeof(ValueType)
         || type.IsGenericParameter || System.Nullable.GetUnderlyingType(type) is not null
         || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEquatable<>)
-        || type.Assembly.FullName?.StartsWith(DotNet.ClassAssemblyPrefix, StringComparison.Ordinal) == true;
+        || DotNet.IsProgramMade(type);
 
     /// <summary>The union the record is a case of, or null.</summary>
     internal RecordUnion? Union { get; set; }
@@ -164,24 +164,36 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
     internal override bool TryWriteJson(Utf8JsonWriter writer, JsonSerializerOptions options)
     {
         if (IsSequence) return false;
+        // As .NET writes the record's object, so that what is written in a list can be read as what is written alone.
+        // Not a BigInteger, which System.Text.Json writes as an object of its properties.
+        if (HasObject && !Values.Any(value => value is BigIntValue) && TryMakeObject() is { } made)
+        {
+            JsonSerializer.Serialize(writer, made, made.GetType(), options);
+            return true;
+        }
+
         writer.WriteStartObject();
         for (var i = 0; i < Values.Length; i++)
         {
-            writer.WritePropertyName(Type.Fields[i]);
-            LispJson.WriteValue(writer, Type.Types.IsDefaultOrEmpty || Type.Types[i] is null ? Values[i] : AsKeywords(Values[i]), options);
+            writer.WritePropertyName(HasObject ? DotNet.MemberName(Type.Fields[i]) : Type.Fields[i]);
+            LispJson.WriteValue(writer, Values[i], options);
         }
 
         writer.WriteEndObject();
         return true;
     }
 
-    // The keyword, or for flags the set of them, that a declared field made an enum's value of.
-    private static SExprBase AsKeywords(SExprBase value)
+    // A record whose class was not made before its evaluator was disposed has no object.
+    private object? TryMakeObject()
     {
-        if (value is not DotNetObject { Value: System.Enum held } || DotNet.EnumSyntax(held) is not { } written) return value;
-        var names = written.TrimStart('#').Trim('{', '}').Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var keywords = names.Select(name => (SExprBase)new KeywordValue(name.TrimStart(':'))).ToList();
-        return written.StartsWith(':') ? keywords[0] : new SetValue([.. keywords]);
+        try
+        {
+            return DotNet.RecordObject(this);
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
     }
 
     public bool IsSequence => Type.Protocol.IsSequence(Type);

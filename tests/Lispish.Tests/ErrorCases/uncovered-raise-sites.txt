@@ -261,9 +261,6 @@ src/Lispish/Evaluator.Symbols.cs | throw new EvalException("symbol: a name canno
 src/Lispish/Evaluator.Symbols.cs | throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default)
 src/Lispish/Evaluator.TopLevel.cs | throw new EvalException( "await: cannot wait here, as this file was loaded by a function; load or require it at the top level", expr.Position)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail( $"{DotNet.NameOf(type)} is {(type.IsInterface ? "an interface" : "sealed")}, " + "so it cannot be extended", clause[1])
-src/Lispish/Evaluator.TypeReader.cs | throw Fail("a class extends one class", clause)
-src/Lispish/Evaluator.TypeReader.cs | throw Fail("an interface cannot have a field", field)
-src/Lispish/Evaluator.TypeReader.cs | throw Fail("an object cannot declare a field; use defclass", form)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail($"duplicate member: {member}", at)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail($"duplicate member: {name.Name}", name)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail($"expected a type, got {written.ToSyntax()}", written)
@@ -285,12 +282,7 @@ src/Lispish/Evaluator.TypeReader.cs | throw Fail($"{name.Name} needs both add an
 src/Lispish/Evaluator.TypeReader.cs | throw Fail(usage, form)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail(usage, written)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail(usage, written) #2
-src/Lispish/Evaluator.TypeReader.cs | throw Fail(what == "defclass" ? "a closed class is written (:closed)" : "only defclass can be closed", clause)
-src/Lispish/Evaluator.TypeReader.cs | throw Unknown(accessor)
-src/Lispish/Evaluator.TypeReader.cs | throw Unknown(accessor) #2
 src/Lispish/Evaluator.TypeReader.cs | throw Unknown(form)
-src/Lispish/Evaluator.TypeReader.cs | throw Unknown(member) #3
-src/Lispish/Evaluator.TypeReader.cs | throw Unknown(member) #4
 src/Lispish/Evaluator.Unions.cs | throw new EvalException("defunion-types expects (defunion-types Name Type...)", form.Position)
 src/Lispish/Evaluator.Unions.cs | throw new EvalException("defunion: union types over .NET types need .NET 11 or later", form.Position)
 src/Lispish/Evaluator.Unions.cs | throw new EvalException("defunion: write the members of the union once, in one (:members ...)", members[1].Position)

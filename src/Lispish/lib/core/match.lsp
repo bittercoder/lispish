@@ -162,12 +162,12 @@
                :hint (str "Add a clause for " (join " and " patterns) ", or :else with a result for the rest.")))
 
 ; Checks the clauses by their patterns: that they are of one union, say nothing twice and leave no case of it out.
-(defn %match-check [clauses]
+(defn %match-check [clauses value]
   (when (and (any? %match-else? clauses) (not (%match-else? (last clauses))))
     (%union-fail "match" ":else must be the last clause"))
   (doseq [clause clauses]
     (unless (%match-else? clause) (%match-names (first clause))))
-  (when-let [found (%match-coverage clauses)]
+  (when-let [found (%match-coverage clauses value)]
     (if (equals (first found) "wrong")
         (raise-error (str "match: " (second found))
                      :title "Wrong pattern"
@@ -205,7 +205,7 @@
 (defmacro match [x & clauses]
   "Looks at the shape of a value and gives the result of the first clause whose pattern fits it, naming its parts as it does. With no clause that fits, and no :else, it throws NoMatchingClause."
   (let [parsed (apply list (map (fn [c] (cons (%match-expand (first c)) (rest c))) (%match-clauses clauses)))]
-    (%match-check parsed)
+    (%match-check parsed x)
     (let [value (gensym "match")
           types (filter %match-type? (apply concat (map %match-covering parsed)))]
       `(let [~value ~x]

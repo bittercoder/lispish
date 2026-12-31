@@ -2,8 +2,9 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // (%match-coverage clauses) judges the clauses of a match, as %match-clauses gives them, by their patterns alone. It
-    // gives nil, ("wrong" message) or ("incomplete" missing patterns).
+    // (%match-coverage clauses value) judges the clauses of a match, as %match-clauses gives them, by their patterns and,
+    // where the value is a parameter, what it is declared. It gives nil, ("wrong" message) or ("incomplete" missing
+    // patterns).
     private void DefineMatchCoverage() => DefineBuiltin("%match-coverage", args =>
     {
         var clauses = new System.Collections.Generic.List<CoverClause>();
@@ -17,7 +18,14 @@ public sealed partial class Evaluator
 
         if (MatchShape.Wrong(clauses) is { } wrong)
             return new List([new StringValue("wrong"), new StringValue(wrong)]);
-        var missing = MatchCoverage.Missing(clauses, CoverType.Unknown);
+        TypeExpr? declared = null;
+        if (args is [_, Symbol matched] && _expandingIn is { } scope)
+        {
+            declared = scope.DeclaredParameterType(matched.Name);
+            _declaredAsked = new DeclaredAsked(matched.Name, declared);
+        }
+
+        var missing = MatchCoverage.Missing(clauses, MatchCoverage.Declared(declared, clauses) ?? CoverType.Unknown);
         return missing.Count == 0
             ? NilValue.Instance
             : new List([new StringValue("incomplete"), Strings(missing.Select(m => m.Said)), Strings(missing.Select(m => m.Pattern))]);
@@ -30,6 +38,8 @@ public sealed partial class Evaluator
     private void DefinePatternTypes() => DefineBuiltin("%pattern-types", args =>
     {
         if (args is not [Symbol head] || TypedByLispishOnly(head) is not { } type) return NilValue.Instance;
+        // A protocol has no .NET types to list, so union-missing is given the protocol itself.
+        if (type is DeclaredType { Protocol: not null }) return new List([new Symbol("list"), head]);
         return new List([new Symbol("list"), .. Carriers(type).Select(carrier =>
             (SExprBase)new List([new Symbol("typeof"), new Symbol(carrier.FullName!)]))]);
     });
@@ -46,7 +56,7 @@ public sealed partial class Evaluator
     }
 
     // What a .NET union can hold that is of the type.
-    private static IEnumerable<Type> Carriers(TypeExpr type) => type switch
+    internal static IEnumerable<Type> Carriers(TypeExpr type) => type switch
     {
         UnionType union => union.Choices.SelectMany(Carriers),
         NamedType { Name: "Integer" } => DotNet.WholeTypes,

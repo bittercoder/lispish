@@ -54,7 +54,13 @@ public sealed partial class Evaluator
     // code for a call that can be suspended, or for code whose recur has to be waited for, so those are kept too.
 
     // Generation is given where the macro asked awaits?, as a macro defined later may change the answer.
-    private sealed record Expansion(MacroValue Macro, SExprBase Code, int? Generation, bool? ForAsync, bool? RecurWaits);
+    private sealed record Expansion(
+        MacroValue Macro, SExprBase Code, int? Generation, bool? ForAsync, bool? RecurWaits, DeclaredAsked? Declared);
+
+    // What match was told that a parameter is declared, as one macro call may be expanded in scopes that differ in it.
+    private sealed record DeclaredAsked(string Name, TypeExpr? Type);
+
+    [ThreadStatic] private static DeclaredAsked? _declaredAsked;
 
     // Where the macro being expanded was called, and whether it has asked awaits?.
     [ThreadStatic] private static Environment? _expandingIn;
@@ -228,7 +234,8 @@ public sealed partial class Evaluator
         var forAsync = _expandForAsync;
         if (PerEvaluator<List, Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync
-                && (known.RecurWaits is not { } waited || waited == RecurWaits(env))))
+                && (known.RecurWaits is not { } waited || waited == RecurWaits(env)))
+            && (known.Declared is not { } told || Equals(env.DeclaredParameterType(told.Name), told.Type)))
             return known.Code;
         // What was refused was never cached.
         if (IsReplacedMacro(macro)) OldForms.RefuseHead(call, new EvalContext(this, env));
@@ -255,6 +262,9 @@ public sealed partial class Evaluator
             (call.Position, env, false, false, forAsync, false);
         var metRecur = _metRecur;
         _metRecur = false;
+        var declaredAsked = _declaredAsked;
+        _declaredAsked = null;
+        DeclaredAsked? judged;
         SExprBase code;
         bool asked;
         bool? recurWaits;
@@ -274,11 +284,13 @@ public sealed partial class Evaluator
             asked = _expansionAsked;
             recurWaits = _metRecur ? RecurWaits(env) : null;
             _metRecur |= metRecur;
+            judged = _declaredAsked;
+            _declaredAsked = declaredAsked;
             (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync, _expandingToLook) = outer;
         }
 
         PerEvaluator<List, Expansion>.Set(call, this, new Expansion(
-            macro, code, asked ? generation : null, asked ? forAsync : null, recurWaits));
+            macro, code, asked ? generation : null, asked ? forAsync : null, recurWaits, judged));
         return code;
     }
 

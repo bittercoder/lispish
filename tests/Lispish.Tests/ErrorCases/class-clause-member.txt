@@ -1,0 +1,9 @@
+error: Unknown member
+  ┌─ class-clause-member.lsp:1:45
+  │
+1 │ (defclass A (:implements System.IDisposable (methd Dispose [this] System.Void nil)))
+  │                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ defclass has no methd member here
+
+Did you mean method?
+
+    (defclass A (:implements System.IDisposable (method Dispose [this] System.Void nil)))

@@ -1,0 +1,7 @@
+error: Field not allowed
+  ┌─ interface-field.lsp:1:17
+  │
+1 │ (definterface I (field F int))
+  │                 ^^^^^^^^^^^^^ an interface has no fields
+
+Declare a property instead, as in (property Name long).

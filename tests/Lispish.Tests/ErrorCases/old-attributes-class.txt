@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-attributes-class.lsp:1:15
+  │
+1 │ (defclass Foo (:attributes (System.SerializableAttribute)))
+  │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ .NET attributes are written in (:meta ...)
+
+Write it as:
+
+    (defclass Foo (:meta (System.SerializableAttribute)))

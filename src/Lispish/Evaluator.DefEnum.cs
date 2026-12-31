@@ -47,14 +47,14 @@ public sealed partial class Evaluator
     {
         var (name, doc, values) = ReadDefenum(form);
         RequireBindable(name, env);
-        var collectible = !_loadingCore && DefaultAssemblyLoadContext == AssemblyLoadContextKind.Collectible;
+        var context = LoadContext(_loadingCore ? AssemblyLoadContextKind.Default : null);
         var meta = new MetaSet();
         var items = form.ToArray();
         foreach (var item in items.Skip(2))
             if (MetaClause.Is(item)) ReadMeta((List)item, meta, "enum", env);
             else if (MetaClause.Strip(item) is (var bare, { } clause))
                 ReadMeta(clause, meta.Member(((KeywordValue)(bare is List pair ? pair.First : bare)).Name), "enum-value", env);
-        var made = Made(DotNet.DefineEnum(env.ModuleName, name.Name, values, collectible));
+        var made = Made(DotNet.DefineEnum(context, env.ModuleName, name.Name, values));
         env.DefineAlias(name.Name, made);
         _enumSites[made] = (doc, name.Position);
         Annotate(env, name.Name, meta, form.Position);

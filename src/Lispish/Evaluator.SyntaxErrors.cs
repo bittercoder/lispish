@@ -37,6 +37,19 @@ public sealed partial class Evaluator
             };
         });
 
+        // (%old-option clause who) and (%old-attributes body who) refuse (:attributes ...), which (:meta ...) replaced.
+        DefineBuiltin("%old-option", args =>
+        {
+            OldForms.RefuseAttributesMember(args[0], Said(args[1])!);
+            return NilValue.Instance;
+        });
+
+        DefineBuiltin("%old-attributes", args =>
+        {
+            if (args[0] is List written) OldForms.RefuseAttributes(written, Said(args[1])!);
+            return NilValue.Instance;
+        });
+
         // (%unknown-word word title message label known what): suggests a near one, and lists them all.
         DefineBuiltin("%unknown-word", args =>
         {
