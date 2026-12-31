@@ -63,17 +63,8 @@ internal sealed partial class Server
 
         void Definition(List form, string head)
         {
-            var target = head switch
-            {
-                _ when DefinitionHeads.IsDefn(head) => "function",
-                "def" => "value",
-                "defmacro" => "macro",
-                "defrecord" => "record",
-                "defunion" => "union",
-                "defenum" => "enum",
-                "defclass" or "definterface" or "defendpoints" => "class",
-                _ => null
-            };
+            var target = Evaluator.MetaTargetOf(head);
+
             if (target is null) return;
             var items = form.ToArray();
             // Elsewhere (:meta x) is code.

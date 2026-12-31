@@ -42,15 +42,9 @@ public sealed partial class Completer
         {
             var holder = lists.Count > 2 ? lists[^3] : null;
             var outer = lists.Count > 3 ? lists[^4] : null;
-            return Evaluator.Unprefixed(holder is null ? "" : Head(holder)) switch
+            var written = Evaluator.Unprefixed(holder is null ? "" : Head(holder));
+            return Evaluator.MetaTargetOf(written) ?? written switch
             {
-                var head when DefinitionHeads.IsDefn(head) => "function",
-                "def" => "value",
-                "defmacro" => "macro",
-                "defrecord" => "record",
-                "defunion" => "union",
-                "defenum" => "enum",
-                "defclass" or "definterface" or "defendpoints" => "class",
                 "property" or "event" or "field" => "field",
                 "method" or "static" or "constructor" or "get" or "post" or "put" or "delete" or "patch" => "function",
                 var head when head.StartsWith(':') && outer is not null && Head(outer) == "defenum" => "enum-value",

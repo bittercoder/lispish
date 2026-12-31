@@ -16,6 +16,19 @@ public sealed partial class Evaluator
     private readonly ConditionalWeakTable<Environment, ConcurrentDictionary<string, MetaSet>> _namedMeta = [];
     private readonly ConditionalWeakTable<SExprBase, MetaSet> _valueMeta = [];
 
+    /// <summary>What the clause of a form that starts with this is on, or null where it takes none of its own.</summary>
+    internal static string? MetaTargetOf(string head) => head switch
+    {
+        _ when DefinitionHeads.IsDefn(head) && head != "defmeta" => "function",
+        "def" => "value",
+        "defmacro" => "macro",
+        "defrecord" => "record",
+        "defunion" => "union",
+        "defenum" => "enum",
+        "defclass" or "definterface" or "defendpoints" => "class",
+        _ => null
+    };
+
     internal static bool IsBuiltInMetaKey(string name) => name is "doc" or "since" or "deprecated" or "private";
 
     private Dictionary<string, MetaKey>? _builtInKeys;
