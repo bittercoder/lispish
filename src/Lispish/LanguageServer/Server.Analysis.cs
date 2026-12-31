@@ -33,7 +33,7 @@ internal sealed partial class Server
     // Forms whose list arguments are clauses or steps, not calls as written.
     private static readonly HashSet<string> ClauseHeads =
     [
-        "cond", "condp", "extend", "->", "->>", "doto", "try", "catch", "defendpoints", "defserver", "select", "flow",
+        "condp", "extend", "->", "->>", "doto", "try", "catch", "defendpoints", "defserver", "select", "flow",
         "pipeline"
     ];
 

@@ -64,12 +64,14 @@ public sealed partial class Evaluator
         };
     }
 
-    /// <summary>The error of a condition that is a name of a type none of whose values is a Boolean.</summary>
-    internal static EvalException NotConditionType(Symbol code, List form, DeclaredParameter declared)
+    /// <summary>The error of a condition of a type none of whose values is a Boolean.</summary>
+    internal static EvalException NotConditionType(SExprBase code, List form, DeclaredParameter declared)
     {
         var at = code.Position.IsKnown ? code.Position : form.Position;
-        return NotBoolean($"the condition {code.Name} is not a Boolean: it is declared {declared.Written}",
-            at, $"this is declared {declared.Written}", nil: true, code, form);
+        // What was worked out, rather than declared, says why.
+        var said = declared.Why is null ? "declared " + declared.Written : Inference.Article(declared.Written);
+        return NotBoolean($"the condition {Blame.ShownWithin(code, 60)} is not a Boolean: it is {said}",
+            at, $"this is {said}", nil: true, code, form);
     }
 
     // The functions that are called for what they do, and whose result is not to be used.

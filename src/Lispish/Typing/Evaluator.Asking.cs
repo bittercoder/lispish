@@ -77,6 +77,12 @@ public sealed partial class Evaluator
                 : new Callable.Library(signature);
         }
 
+        public bool IsLanguage(Symbol head) => false;
+
+        public Inferred? ResultOf(Symbol head) => null;
+
+        public TypeExpr? ReadType(SExprBase type) => null;
+
         public void Report(string message, SourcePosition at, string label, Inferred origin, string hint)
         {
         }

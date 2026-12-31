@@ -24,12 +24,21 @@ internal interface ITypeSource
 
     Callable? CalleeOf(Symbol head);
 
+    // Whether a name is the language's own here, and not a local or something that the program defines.
+    bool IsLanguage(Symbol head);
+
+    // What a function of the program's that declares no result gives, or null.
+    Inferred? ResultOf(Symbol head);
+
+    // The type that a written type means, or null.
+    TypeExpr? ReadType(SExprBase type);
+
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
 }
 
 // The types of code that declares none, worked out on demand: from literals, what is declared, what functions return and
 // what goes through the type variables of their signatures. Unknown is null, and nothing is said of it.
-internal sealed class Inference(ITypeSource source)
+internal sealed partial class Inference(ITypeSource source)
 {
     private readonly Dictionary<int, Func<Inferred?>> _bindings = [];
 
@@ -71,7 +80,7 @@ internal sealed class Inference(ITypeSource source)
                 KeywordValue => new(new NamedType("Keyword")),
                 CharacterValue => new(new NamedType("Char")),
                 NilValue => new(TypeExpr.Nil),
-                Symbol symbol => source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null),
+                Symbol symbol => Refine(symbol, source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null)),
                 VectorValue vector => Items("Vector", vector.Items),
                 SetValue set => Items("Set", set.Items),
                 MapValue map => Map(map),
@@ -127,7 +136,9 @@ internal sealed class Inference(ITypeSource source)
         var arguments = call.Rest.ToArray();
         if (call.First is KeywordValue key)
             return arguments is [var target] && TypeOf(target) is { } record ? Field(key, record, target, call.Position) : null;
-        if (call.First is not Symbol head || source.CalleeOf(head) is not { } callee) return null;
+        if (call.First is not Symbol head) return null;
+        if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;
+        if (source.CalleeOf(head) is not { } callee) return source.ResultOf(head);
         switch (callee)
         {
             case Callable.Constructor made:
@@ -135,10 +146,11 @@ internal sealed class Inference(ITypeSource source)
             case Callable.Program { Closure: var closure }:
                 if (closure.IsAsync) return null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
-                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call);
+                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
+                        ?? (closure.Returns is null ? source.ResultOf(head) : null);
                 return closure.Returns is { } returns
                     ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At)
-                    : null;
+                    : source.ResultOf(head);
             case Callable.Library { Signature: var signature }:
                 if (!signature.Accepts(arguments.Length)) return null;
                 if (Special(head.Name, arguments) is { } special) return special;
@@ -380,6 +392,8 @@ internal sealed class Inference(ITypeSource source)
                 return TypeOf(lambda.Last());
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
                 return ResultOfNamed(caller, symbol, callee, given, origin, call);
+            case Symbol symbol:
+                return source.ResultOf(symbol);
             default:
                 return null;
         }
@@ -414,7 +428,7 @@ internal sealed class Inference(ITypeSource source)
             bindings.Match(type, given[i], from);
         }
 
-        if (result is null) return null;
+        if (result is null) return callee is Callable.Program ? source.ResultOf(name) : null;
         var gives = bindings.Apply(result);
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }
