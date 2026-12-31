@@ -91,6 +91,8 @@ internal static class SumTypes
         if (asked.Equals(TypeExpr.Any) || asked is TypeVariable) return true;
         if (said is TypeVariable variable)
         {
+            // One that is written twice is one type.
+            if (found.TryGetValue(variable.Name, out var already) && Unify.Never(already, asked)) return false;
             if (!Unify.HasVariables(asked)) found[variable.Name] = asked;
             return true;
         }

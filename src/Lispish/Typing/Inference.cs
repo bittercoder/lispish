@@ -618,7 +618,7 @@ internal sealed partial class Inference(ITypeSource source)
             || definition.Case(use.CaseName ?? definition.Name) is not { } made)
             return null;
         return new(made.Name,
-            [.. made.Fields.Select(f => (f.Name, FieldType(f.Type, definition, use.Arguments), default(SourcePosition)))]);
+            [.. made.Fields.Select(f => (f.Name, FieldType(f.Type, definition, made, use.Arguments), default(SourcePosition)))]);
     }
 
     private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, RecordStaticType record) =>

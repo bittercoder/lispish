@@ -46,9 +46,18 @@ internal sealed class CoverFamily(string id, CoverKind kind, Func<CoverFamily, I
                 Qualifier = qualifier,
                 Fields = [.. c.Fields.Select(f => f.Name)],
                 As = c.As,
-                Field = at => field(c.Fields[at].Type)
+                // A case that says what it makes says what the parameters are in its fields.
+                Field = at => field(c.As is null || arguments is null
+                    ? c.Fields[at].Type
+                    : Solved(definition, c, arguments, c.Fields[at].Type))
             })
         ]);
+    }
+
+    private static TypeExpr Solved(TypeDef definition, TypeCase made, IReadOnlyList<TypeExpr> arguments, TypeExpr field)
+    {
+        var solved = SumTypes.Solve(definition, made, arguments);
+        return TypeSubstitution.Of(field, v => solved?.GetValueOrDefault(v.Name) ?? TypeExpr.Any);
     }
 }
 

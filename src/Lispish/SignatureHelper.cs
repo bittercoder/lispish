@@ -479,7 +479,9 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
     internal static CallSignature SignatureOf(string name, string text, TextDefinition.Found definition)
     {
         var signature = Ruled(CallSignature.Of(
-            name, Undescribed(definition.Parameters.Children.Skip(definition.Skip), node => text[node.Start..node.End])),
+            name, // A case of a union ends its fields at :as, which says what it makes.
+            Undescribed(definition.Parameters.Children.Skip(definition.Skip)
+                .TakeWhile(node => text[node.Start..node.End] != ":as"), node => text[node.Start..node.End])),
             text, definition.Parameters);
         var form = definition.Parameters.Parent;
         var word = form is { Head: { } head } ? Evaluator.Unprefixed(text[head.Start..head.End]) : "";

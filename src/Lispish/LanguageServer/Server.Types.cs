@@ -578,7 +578,8 @@ internal sealed partial class Server
         if (strict)
             foreach (var (closure, form, last) in variableResults)
                 foreach (var (code, said) in BranchResults(closure, last))
-                    if (Evaluator.Unfit(closure.Name ?? "the function",
+                    if (code.Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(code.Position), index.Offset(code.Position)))
+                        && Evaluator.Unfit(closure.Name ?? "the function",
                             new DeclaredParameter("the result", said, Unify.Show(said), closure.Returns!.At), code, form,
                             KnownAs, typeSource.IsLanguage) is { } wrong)
                         Report(wrong);

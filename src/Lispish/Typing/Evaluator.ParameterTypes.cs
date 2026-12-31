@@ -48,12 +48,12 @@ public sealed partial class Evaluator
     {
         var (name, parameters) = GenericName.Split(written.Name);
         var env = records[0].Scope!;
+        CheckInstances(cases, parameters, env);
         var sum = TypeDef.Sum(env.ModuleName ?? "", name, parameters, () => TypeDefs.Cases(
             cases, parameters, symbol => MeaningIn(symbol, env), keyword => ConstraintNamedBy(keyword, env)));
         foreach (var record in records) record.Sum = sum;
         _sums[(sum.Module, name)] = sum;
         env.DefineDeclaration(name, sum);
-        CheckInstances(cases, parameters, env);
     }
 
     // A field may name a union that the file declares further down, so their names are noted before any of it runs.
@@ -245,7 +245,7 @@ public sealed partial class Evaluator
         var left = cases.Select(each =>
         {
             if (each is not List { IsEmpty: false, First: Symbol caseName } list) return each;
-            var parts = list.ToArray();
+            var parts = list.Where(p => !MetaClause.Is(p)).ToArray();
             var at = Array.FindIndex(parts, p => p is KeywordValue { Name: "as" });
             if (at < 0) return each;
             var usage = variables.Count == 0
@@ -263,7 +263,7 @@ public sealed partial class Evaluator
                     $"defunion: what the case {caseName.Name} makes is written ({union} {string.Join(' ', variables)}) with a type for each, not {parts[^1].ToSyntax()}",
                     parts[^1], list, "this is not an instance of the union", $"Write the case as {usage}.");
             found = true;
-            return BindingList.Build([.. parts[..^2]], list.Position);
+            return BindingList.Build([.. parts[..^2], .. list.Where(MetaClause.Is)], list.Position);
         }).ToArray();
         return found ? (List)BindingList.Build(left, cases.Position) : cases;
     }

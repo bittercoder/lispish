@@ -9,8 +9,7 @@ internal sealed record TypeField(string Name, TypeExpr Type);
 /// <param name="Name">The case's name, which is also a type.</param>
 /// <param name="Fields">The fields in the order written.</param>
 /// <param name="As">
-/// The instance of the sum that the case makes, or null for the sum at its own parameters, which is all that can be
-/// written so far.
+/// The instance of the sum that the case makes, or null for the sum at its own parameters.
 /// </param>
 internal sealed record TypeCase(string Name, IReadOnlyList<TypeField> Fields, TypeExpr? As = null);
 

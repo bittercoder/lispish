@@ -82,6 +82,45 @@ public class CaseResultTypeTests
         Assert.Equal(wanted, found.Whole?.Expected);
     }
 
+    [Theory]
+    [InlineData("(defn f [(e :type (Expr Boolean))] (match e (lit n) n (when-else c a b) 1))", "is-zero")]
+    [InlineData("(defn f<T> [(e :type (Expr T))] (match e (lit n) n (when-else c a b) 1))", "is-zero")]
+    public void TheDeclaredTypeSaysWhatIsMissingWithoutStrict(string code, string missing)
+    {
+        Assert.Contains(Check(Expr + code), f => f.Code == "incomplete-match" && f.Message.Contains(missing));
+    }
+
+    [Fact]
+    public void AFieldOfACaseThatSaysWhatItMakesIsOfWhatThatMakesTheParameter()
+    {
+        const string code = """
+            (strict)
+            (defunion E<T> (boxed (x :type T) :as (E (List T))))
+            (defn f [(e :type (E (List Boolean)))] :returns Integer (match e (boxed true) 1 (boxed false) 2))
+            """;
+
+        Assert.Empty(Check(code));
+    }
+
+    [Fact]
+    public void ACaseMayHaveMetadataAfterWhatItMakes()
+    {
+        using var evaluator = new Evaluator();
+
+        evaluator.EvalAll("(defmeta tag [(name :type String)] :on #{:case}) (defunion E<T> (lit (n :type Integer) :as (E Integer) (:meta (tag \"a\")))) (lit 1)");
+    }
+
+    [Fact]
+    public void ASignatureOfACaseStopsBeforeWhatItMakes()
+    {
+        var code = Expr + "(lit ";
+        using var evaluator = new Evaluator();
+
+        var line = new SignatureHelper(evaluator).At(code, code.Length);
+
+        Assert.DoesNotContain(":as", line?.ToString());
+    }
+
     [Fact]
     public void WhatACaseMakesIsStillSaidOnTheClass()
     {
