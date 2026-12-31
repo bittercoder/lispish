@@ -29,7 +29,7 @@ public sealed partial class Evaluator
                 // A parameter that takes its argument apart is bound to a name that is the pattern.
                 var parameter = closure.Parameters[i].TrimEnd();
                 var fallback = closure.Defaults.IsDefaultOrEmpty ? null : closure.Defaults[i];
-                var type = fallback is null or NilValue ? null : Offered(Certain(scope).TypeAt(fallback.ToSyntax(), 0));
+                var type = fallback is null or NilValue ? null : Offered(Certain(scope).TypeAt($"(do {fallback.ToSyntax()})", 0));
                 Add(name, new Symbol(parameter), $"{parameter} has no declared type",
                     type is null
                         ? $"Write ({parameter} :type T) in place of {parameter}, with the type that it takes."

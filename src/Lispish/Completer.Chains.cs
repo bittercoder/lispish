@@ -82,9 +82,9 @@ public sealed partial class Completer
 
     /// <summary>The type of what a dotted name gives, or null if it cannot be told without running it.</summary>
     private Type? TypeOfChain(List<string> parts, string text, int cursor) =>
-        parts.Count == 1
-            ? TypeOfVariable(Bare(parts[0]), text, cursor)
-            : TypeOfWritten(string.Join('.', parts), text, cursor);
+        TypeOfVariable(Bare(parts[0]), text, cursor) is { } root ? Walk(root, parts.Skip(1))
+        : parts.Count > 1 ? TypeOfWritten(string.Join('.', parts), text, cursor)
+        : null;
 
     private static Type? Walk(Type type, IEnumerable<string> names)
     {
@@ -108,7 +108,8 @@ public sealed partial class Completer
     {
         var at = Math.Min(cursor, text.Length);
         while (at > 0 && !Highlighter.EndsName(text, at - 1)) at--;
-        var (closed, offset) = Closed(text, at, cursor, expression);
+        // In a do, so that a literal is found where it is written as a name or call is.
+        var (closed, offset) = Closed(text, at, cursor, $"(do {expression})");
         return Server.ForCheck(() => evaluator).TypeAt(closed, offset, Foreign) is { } found ? ClrType(found.Type) : null;
     }
 
@@ -188,11 +189,15 @@ public sealed partial class Completer
 
         if (Parts(name, lastMayBeEmpty: false) is not { } parts) return null;
         var root = Bare(parts[0]);
-        var known = named(root) is { } bound ? ClrType(bound.Type)
-            : evaluator.TryGlobalValue(root, out var global) && DotNet.Natural(global) is { } natural and not SExprBase
-                ? natural.GetType()
-                : null;
-        if (known is not null) return Walk(known, parts.Skip(1));
+        if (named(root) is { } bound)
+        {
+            // A name alone is left to what is declared of it where nothing was bound to it that says more.
+            if (ClrType(bound.Type) is { } held) return Walk(held, parts.Skip(1));
+            return null;
+        }
+
+        if (evaluator.TryGlobalValue(root, out var global) && DotNet.Natural(global) is { } natural and not SExprBase)
+            return Walk(natural.GetType(), parts.Skip(1));
 
         // A static member of the longest start of the name that is a type, and then what follows it. A type is not nil, so
         // none of its parts is followed by a ?.

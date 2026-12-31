@@ -31,7 +31,9 @@ internal sealed partial class Server
     }
 
     private Inferred? ResultInSession(string name) =>
+        // What a closure has of its own cannot be read from its text.
         Session is not null && Evaluator.ValueWithoutRunning(name, Session) is ClosureValue closure
+        && (ReferenceEquals(closure.Environment, Session) || closure.Environment.Parent is null)
         && !Evaluator.IsLibrarys(name, closure)
             ? ResultOfClosure(name, closure)
             : null;
@@ -42,18 +44,48 @@ internal sealed partial class Server
         Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign = null)
     {
         const string uri = "file:///asked.lsp";
+        // A form elsewhere that does not parse is left out, with everything else where it was.
+        text = HalfWritten.Of(text).Readable;
         _workspace.SetOpen(uri, text);
         if (_workspace.Find(uri) is not { } file || ResolverOf(uri, text) is not { } resolver) return null;
-        var declared = resolver.Uses.Where(u => u.IsDeclaration && u.Range.Start < offset)
-            .GroupBy(u => u.Name).ToDictionary(g => g.Key, g => g.Last().Range.Start);
+        var declarations = resolver.Uses.Where(u => u.IsDeclaration && u.Range.Start < offset).ToList();
         var index = new TextIndex(text);
+        var syntax = Syntax.Of(text);
         return Ask(file, text, (inference, lists) =>
         {
             if (foreign is not null)
-                inference.Foreign = code => foreign(code, text, inference,
-                    name => declared.TryGetValue(name, out var at) ? inference.OfBinding(at) : null);
+                inference.Foreign = code => foreign(code, text, inference, name =>
+                {
+                    var at = code.Position.IsKnown ? index.Offset(code.Position) : offset;
+                    var seen = declarations.LastOrDefault(d => d.Name == name && d.Range.Start < at && Sees(syntax, text, d.Range.Start, at));
+                    if (seen.Name is null) return null;
+                    // Found, though nothing may be known of it, so that no other by the name is taken for it.
+                    if (inference.OfBinding(seen.Range.Start) is { } bound) return bound;
+                    // What is declared of it, asked without this, which would otherwise ask of itself.
+                    var asked = inference.Foreign;
+                    inference.Foreign = null;
+                    var said = Written(lists.Forms, seen.Range.Start, index) is { } declared ? inference.TypeOf(declared) : null;
+                    inference.Foreign = asked;
+                    return said ?? new(TypeExpr.Any);
+                });
             return Written(lists.Forms, offset, index) is { } code ? inference.TypeOf(code) : null;
         });
+    }
+
+    // The forms whose names are seen only within them.
+    private static readonly HashSet<string> Scoping = new(StringComparer.Ordinal)
+    {
+        "let", "fn", "fn-async", "lambda", "=>", "defn", "defn-async", "defmacro", "for", "doseq", "dotimes", "loop",
+        "if-let", "when-let", "match", "try", "using"
+    };
+
+    // Whether the name declared at one place can be written at another: whether the form that binds it holds both. A name
+    // that no such form binds is the whole text's.
+    private static bool Sees(Syntax syntax, string text, int declaration, int at)
+    {
+        var binding = CompletionScope.Around(syntax, declaration).LastOrDefault(n =>
+            n is { Kind: NodeKind.List, Head: { } head } && Scoping.Contains(Evaluator.Unprefixed(text[head.Start..head.End])));
+        return binding is null || binding.Start <= at && at <= binding.End;
     }
 
     // The outermost code that is written at an offset.

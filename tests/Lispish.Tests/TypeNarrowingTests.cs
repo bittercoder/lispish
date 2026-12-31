@@ -61,6 +61,8 @@ public sealed class TypeNarrowingTests
     [InlineData("(for [x [one] :when (some? x)] (label x))", "which is an Order")]
     [InlineData("(match (first all) (Order id total note paid) (label total) :else nil)", "which is a Decimal")]
     [InlineData("(match one nil nil o (label o))", "which is an Order")]
+    [InlineData("(when (Order? one) (label one))", "which is an Order")]
+    [InlineData("(for [[a :as row] [[1 2] [3 4]]] (label (first row)))", "which is (or Integer nil)")]
     public void A_test_narrows_what_it_tests(string body, string ending) =>
         Assert.EndsWith(ending, Assert.Single(Found(body)));
 
@@ -72,6 +74,8 @@ public sealed class TypeNarrowingTests
     [InlineData("(label (cond deal \"a\" :else (load)))")]
     [InlineData("(label (if-let [o one] (:note o) \"\"))")]
     [InlineData("(label (-> all first :note))")]
+    [InlineData("(let [x one] (if (nil? x) (do (set! x (first all)) (ship x)) nil))")]
+    [InlineData("(for [[a :as row] [[1 2] [3 4]]] (label (first (map str row))))")]
     public void Nothing_is_said_of_what_can_fit(string body) => Assert.Empty(Found(body));
 
     [Theory]
@@ -99,4 +103,19 @@ public sealed class TypeNarrowingTests
     [InlineData("(when (:note one) 1)")]
     [InlineData("(let [o (first all)] (when (:total o) 1))")]
     public void A_worked_out_type_is_judged_as_a_condition(string body) => Assert.Single(Found(body));
+
+    [Fact]
+    public void A_result_is_worked_out_in_the_file_that_defines_it()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        File.WriteAllText(Path.Combine(folder, "sizes.lsp"), "(defn size [] (let [a 1] a))");
+        var main = Path.Combine(folder, "main.lsp");
+        File.WriteAllText(main, "(require \"sizes.lsp\")\n(defn label [(s :type String)] s)\n(label (size))");
+        var server = Server.ForCheck(() => new Evaluator());
+        server.Reach(main);
+
+        var said = Assert.Single(server.Check(main).Findings, f => f.Code == "wrong-type");
+
+        Assert.EndsWith("which is an Integer", said.Whole?.Text ?? said.Message);
+    }
 }

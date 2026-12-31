@@ -27,7 +27,7 @@ internal sealed partial class Server
 
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
         var typeSource = new TypeSource();
-        var inference = new Inference(typeSource);
+        var inference = new Inference(typeSource) { Reassigned = reassigned };
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
         {
@@ -127,7 +127,7 @@ internal sealed partial class Server
 
         typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
             ? new Inferred(declared.Type, $"{symbol.Name} is declared {declared.Written}", declared.At)
-            : null;
+            : OfSession(symbol);
         typeSource.BindingOf = DeclarationOf;
         // Asked of every call, so remembered by name.
         var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && _crossFile.OriginOf(file, name) is null);
@@ -198,6 +198,13 @@ internal sealed partial class Server
                 programs[file.Uri] = types = TypesOf(file, lists, enums);
             return types;
         }
+
+        // What a name of the session holds, where the text binds nothing by it.
+        Inferred? OfSession(Symbol symbol) =>
+            Session is not null && DeclarationOf(symbol) is null && !reassigned.Contains(symbol.Name)
+            && file.Definitions.All(d => d.Name != symbol.Name) && Evaluator.TypeOfName(symbol.Name, Session) is { } type
+                ? new(type)
+                : null;
 
         // The calls that are judged, with the list that each was read as.
         var judged = new System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)>();

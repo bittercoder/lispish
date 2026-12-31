@@ -47,7 +47,7 @@ public sealed partial class Evaluator
                 if (declared is not null && !generic)
                     return Entries(("type", Written(declared.Result!)),
                         ("knowledge", new KeywordValue(declared.Knowledge == Knowledge.Known ? "known" : "checked")));
-                if (Server.ForCheck(() => this, session: env).TypeAt(code.ToSyntax(), 0) is { } worked
+                if (Server.ForCheck(() => this, session: env).TypeAt($"(do {code.ToSyntax()})", 0) is { } worked
                     && !worked.Type.Equals(TypeExpr.Any))
                     return Known(Written(worked.Type));
                 return Unknown(generic ? $"what {head.Name} gives depends on what it is given, which is not known"
@@ -62,6 +62,12 @@ public sealed partial class Evaluator
 
         static SExprBase Written(TypeExpr type) => Parser.ParseAll(type.ToString())[0];
     }
+
+    // The built-in type of what a name holds, or null.
+    internal static TypeExpr? TypeOfName(string name, Environment env) =>
+        env.TryLookup(name, out var value) && TypeOf(value) is Symbol type && BuiltInType.All.ContainsKey(type.Name)
+            ? new NamedType(type.Name)
+            : null;
 
     // The signature of what a name calls, where it says what it returns.
     private CallSignature? ResultOfCall(Symbol head, Environment env)

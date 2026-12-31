@@ -17,6 +17,9 @@ internal sealed partial class Inference
 
     private static readonly TypeExpr Never = new NamedType("Nothing");
 
+    // The names that set! writes to, of which a test says nothing for long.
+    public IReadOnlySet<string> Reassigned { get; set; } = new HashSet<string>();
+
     // Records what the tests of a form say, for the names in its branches. Outer forms are to be given first.
     public void Narrow(List form)
     {
@@ -124,13 +127,13 @@ internal sealed partial class Inference
 
     // (Order? x), where Order is a record.
     private RecordStaticType? RecordPredicate(Symbol head) =>
-        head.Name.EndsWith('?') && source.CalleeOf(new Symbol(head.Name[..^1]) { Position = head.Position }) is Callable.Constructor made
-            ? made.Record
-            : null;
+        head.Name.EndsWith('?') ? source.ReadType(new Symbol(head.Name[..^1])) as RecordStaticType : null;
 
     private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, SExprBase code)
     {
-        foreach (var (name, fact) in facts) Mark(code, name, source.BindingOf(name), fact);
+        foreach (var (name, fact) in facts)
+            if (!Reassigned.Contains(name.Name))
+                Mark(code, name, source.BindingOf(name), fact);
     }
 
     // Every writing in the code of the name that the test was of, and not of another by the same spelling.
@@ -293,7 +296,11 @@ internal sealed partial class Inference
                 bind(name, given);
                 break;
             case VectorValue vector:
-                for (var i = 0; i < vector.Items.Length && vector.Items[i] is not Symbol { Name: "&" }; i++)
+                // What follows :as is the whole of what is taken apart.
+                for (var i = 0; i + 1 < vector.Items.Length; i++)
+                    if (vector.Items[i] is KeywordValue { Name: "as" })
+                        BindPattern(vector.Items[i + 1], given, bind);
+                for (var i = 0; i < vector.Items.Length && vector.Items[i] is not (Symbol { Name: "&" } or KeywordValue); i++)
                 {
                     var at = i;
                     BindPattern(vector.Items[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);

@@ -21,5 +21,17 @@ public class CompleterInferredTests
     [InlineData("(for [s [\"a\" \"b\"]] (s.Le|))")]
     [InlineData("(map (fn [s] (s.Le|)) [\"a\"])")]
     [InlineData("(match \"a\" s (s.Le|")]
+    [InlineData("(defn a [] (foo ])\n(let [s \"a\"] (s.Le|")]
+    [InlineData("(let [s \"a\"] (let [s 1] s) (s.Le|")]
+    [InlineData("(let [s \"a\"] (let [s 1] s) (let [t s.Length] (let [u s] (u.Le|")]
     public void A_local_is_completed_by_the_type_worked_out_for_it(string source) => Assert.Contains("Length", Complete(source));
+
+    [Fact]
+    public void A_parameter_is_not_taken_for_a_name_of_the_session()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(def x 1)");
+        const string source = "(defn f [(x :type String)] (x.Le";
+        Assert.Contains("Length", new Completer(evaluator).Complete(source, source.Length).Items);
+    }
 }
