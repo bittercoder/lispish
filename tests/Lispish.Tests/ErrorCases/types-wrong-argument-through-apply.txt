@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-wrong-argument-through-apply.lsp:2:1
+  │
+1 │ (defn double [(n :type Integer)] (* 2 n))
+  │                        ------- n is declared here
+2 │ (apply double ["3"])
+  │ ^^^^^^^^^^^^^^^^^^^^ double is given "3", a String
+
+double expects n to be:
+
+    Integer
+
+But it was given:
+
+    "3"
+
+Give n a value that fits, or change its declared type.

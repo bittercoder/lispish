@@ -17,6 +17,9 @@ public sealed record ClosureValue(
     // Told where it is applied, once it has been deprecated.
     internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
 
+    // The declared types of its parameters; null if none has one, which is all that an untyped call looks at.
+    internal ParameterTypes? Types { get; init; }
+
     /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>
     public string? Doc { get; init; }
 
@@ -56,7 +59,11 @@ public sealed record ClosureValue(
             }
             if (i == FirstKeyIndex && KeyCount > 0) yield return "&key";
             var fallback = Defaults.IsDefaultOrEmpty ? null : Defaults[i];
-            yield return fallback is null ? Parameters[i] : $"({Parameters[i]} {fallback.ToSyntax()})";
+            var declared = Types?.Each[i];
+            var name = declared is null ? Parameters[i] : Parameters[i].TrimEnd();
+            yield return declared is not null
+                ? TypeSyntax.Annotate(name, fallback?.ToSyntax(), declared.Written)
+                : fallback is null ? name : $"({name} {fallback.ToSyntax()})";
         }
     }
 

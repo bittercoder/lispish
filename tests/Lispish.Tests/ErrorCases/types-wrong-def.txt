@@ -1,0 +1,8 @@
+error: Wrong type
+  ┌─ types-wrong-def.lsp:1:25
+  │
+1 │ (def (port :type Int32) "8080")
+  │                  ----- port is declared here
+  │                         ^^^^^^ this is a String
+
+Give port a value that fits, or change its declared type.

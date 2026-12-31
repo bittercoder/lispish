@@ -68,8 +68,7 @@ public class DotNetNamespaceTests
     [Theory]
     [InlineData("(types No.Such)", "Unknown .NET namespace: No.Such")]
     [InlineData("(namespaces No.Such)", "Unknown .NET namespace: No.Such")]
-    [InlineData("(types)", "types expects (types namespace option...)")]
-    [InlineData("(types \"System\")", "types expects (types namespace option...)")]
+    [InlineData("(types \"System\")", "types expects (types [namespace] option...)")]
     [InlineData("(namespaces :nope)", "namespaces: unknown option :nope")]
     public void Errors(string source, string message)
     {

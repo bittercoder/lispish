@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ types-type-of-nothing.lsp:1:1
+  │
+1 │ (type-of)
+  │ ^^^^^^^^^ type-of needs a value
+
+type-of is written:
+
+    (type-of value)

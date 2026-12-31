@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-where-test.lsp:2:7
+  │
+1 │ (defn half [(n :type (where Integer (fn [x] (= 0 (mod x 2))) "an even number"))] (/ n 2))
+  │                      --------------------------------------------------------- n is declared here
+2 │ (half 3)
+  │       ^ this is an Integer
+
+half expects n to be:
+
+    an even number
+
+But it was given:
+
+    3
+
+Give n a value that fits, or change its declared type.

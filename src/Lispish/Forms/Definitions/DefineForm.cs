@@ -12,7 +12,7 @@ internal sealed class DefineForm() : WaitingForm("define")
     protected override Evaluator.SpecialForm Describe() => new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc.")
     {
         Check = static (context, form) => OldForms.RefuseHead(form, context),
-        CheckStatically = static (context, form) => Check(form, context.WrittenIn),
+        CheckStatically = static (context, form) => Check(Reach(context).Item1, form, context.WrittenIn),
         Example = "(define total 0) or (define (add a b) (+ a b))",
         WrittenParts = ["name", "expr", "parameter", "body"],
         Fits = static f => f.Length == 3 && f[1] is Symbol || f.Length >= 3 && Evaluator.IsSymbolList(f[1]),
@@ -28,7 +28,7 @@ internal sealed class DefineForm() : WaitingForm("define")
         {
             var functionName = FunctionName(form, signature, env);
             env.DefineChecked(functionName.Name,
-                Evaluator.MakeClosure(functionName.Name, signature.Rest, form.Rest.Rest, env, form.Position)
+                evaluator.MakeClosure(functionName.Name, signature.Rest, form.Rest.Rest, env, form.Position)
                     with { DefinedAt = signature.Position });
             return Step.Value(functionName);
         }
@@ -62,12 +62,12 @@ internal sealed class DefineForm() : WaitingForm("define")
     }
 
     // What running it would refuse of how it is written.
-    private static void Check(List form, Environment env)
+    private static void Check(Evaluator evaluator, List form, Environment env)
     {
         if (form.Count >= 2 && form[1] is List { IsEmpty: false } signature)
         {
             FunctionName(form, signature, env);
-            Evaluator.CheckSignature(form, env);
+            evaluator.CheckSignature(form, env);
         }
         else
         {

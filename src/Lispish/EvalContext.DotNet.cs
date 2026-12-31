@@ -74,6 +74,9 @@ internal static partial class CoreEvalContext
         internal Evaluator.QueryOptions ReadOptions(List options, string form, params string[] flags) =>
             context.Evaluator.ReadOptions(options, context.WrittenIn, form, flags);
 
+        internal IEnumerable<(string Name, string? Space, string Kind)> TypesInScope() =>
+            context.Evaluator.TypesInScope(context.WrittenIn);
+
         /// <summary>A record type that the language has, to make records of.</summary>
         internal RecordType LanguageType(string name) => context.Evaluator.LanguageType(name);
     }

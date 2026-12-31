@@ -4,7 +4,7 @@ namespace Lispish;
 internal static class Lambdas
 {
     // (fn [param...] body...) creates a closure over the current environment.
-    internal static SExprBase Make(List list, Environment env)
+    internal static SExprBase Make(Evaluator evaluator, List list, Environment env, bool running = true)
     {
         var form = ((Symbol)list.First).Name;
         var parameters = list.Count >= 2 ? BindingList.Of(list[1], form) : null;
@@ -17,7 +17,7 @@ internal static class Lambdas
                 notParameters ? list[1] : null, notParameters ? $"this is not a {written} of parameters" : null);
         }
 
-        var closure = Evaluator.MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
+        var closure = evaluator.MakeClosure(null, parameters, list.Rest.Rest, env, list.Position, running);
         return closure with { IsLambda = true, DefinedAt = list[1].Position };
     }
 }

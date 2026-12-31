@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-no-type-after-keyword.lsp:1:20
+  │
+1 │ (defn greet [(name :type)] name)
+  │                    ^^^^^ no type follows this
+
+Write the type after it, as in (name :type String).

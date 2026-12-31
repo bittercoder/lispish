@@ -1,0 +1,8 @@
+error: Wrong default
+  ┌─ types-wrong-computed-default.lsp:2:30
+  │
+2 │ (defn serve [&optional (port fallback :type Int32)] port)
+  │                              ^^^^^^^^ this default is a String
+  │                                             ----- port is declared here
+
+Write a default that is Int32, or change the type.

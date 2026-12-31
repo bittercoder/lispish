@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-wrong-rest-argument.lsp:2:15
+  │
+1 │ (defn join-all [& (parts :type String)] parts)
+  │                                ------ parts is declared here
+2 │ (join-all "a" 2)
+  │               ^ this is an Integer
+
+join-all expects parts to be:
+
+    String
+
+But it was given:
+
+    2
+
+Give parts a value that fits, or change its declared type.

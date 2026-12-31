@@ -1,0 +1,75 @@
+# Types on parameters
+
+A parameter written `(name :type T)` only takes values of the type `T`. A wrong value fails as the function is called,
+with the argument underlined and the declaration shown.
+
+```lisp
+(defn greet [(name :type String)]
+  (str "Hello " name))
+
+(greet "Ada")
+;=> "Hello Ada"
+(greet 42)
+;error> name must be String, but was given 42, an Integer
+```
+
+Types are optional, and you can write one on any of the parameters of `defn`, `fn`, `defn-async` and `defmacro`. `def`
+takes one too, as in `(def (port :type Int32) 8080)`, and checks the value it binds. A later `set!` isn't checked.
+
+## Which types there are
+
+| Written | Takes |
+|---|---|
+| `Integer`, `Number` | A whole number of any size, or a number of any kind |
+| `Byte`, `Int16`, `Int32`, `Int64`, `Single`, `Double`, `Decimal` | A number that .NET would take as that type |
+| `String`, `Char`, `Boolean`, `Keyword`, `Symbol`, `Function` | A value of that kind |
+| `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Seq` | A collection. `(List Int32)` checks the items too |
+| `Any`, `Object` | Anything, or anything but `nil` |
+| A record, a union, or a .NET type | A value of it |
+
+Your own record or imported type wins over a built-in type of the same name. Write `lispish/List` to reach the built-in
+one.
+
+`nil` only fits where the type says so, as `(or String nil)` does:
+
+```lisp
+(defn title [(name :type (or String nil))]
+  (or name "someone"))
+
+(title nil)
+;=> "someone"
+```
+
+## Bounds and tests
+
+`Integer`, `Number` and `String` take bounds: `:min`, `:max`, `:min-length`, `:max-length` and `:matches`. For anything
+else, `where` takes a type, a test and a description. The description is what the error says was expected.
+
+```lisp
+(defn half [(n :type (where Integer (fn [x] (= 0 (mod x 2))) "an even number"))]
+  (/ n 2))
+
+(defn wait [(times :type (Integer :min 1))] times)
+
+(wait 0)
+;error> times must be (Integer :min 1)
+```
+
+## Optional and named parameters
+
+The type goes last, after the default and the description. A default has to fit the type. A default of `nil`, or no
+default, lets the parameter be `nil`.
+
+```lisp
+(defn split-on [(text :type String)
+                &key (sep \, "what to split at" :type Char)]
+  sep)
+```
+
+After `&`, the type is that of each argument. A [pattern](destructuring.md) takes a type too, as in
+`({:keys [x y]} :type Map)`.
+
+[Methods](generics.md) and [classes](classes.md) accept the same names, such as `Integer` and `String`. A method is
+chosen by the kind of a value, so it takes `Integer` or `Int64` and not `Int32`. To ask what a
+value is, call `(type-of value)`. `(types)` lists the types you can name, and `(types :record :union)` lists your
+records and unions.

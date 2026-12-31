@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-unknown-operator.lsp:1:27
+  │
+1 │ (defn greet [(name :type (on String nil))] name)
+  │                           ^^ this is not a type operator
+
+A type in brackets starts with one of or, where, Integer, Number, String, List, Vector, Set, LazySeq, Array and 2 more.

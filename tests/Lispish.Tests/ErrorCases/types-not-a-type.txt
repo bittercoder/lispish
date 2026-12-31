@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-not-a-type.lsp:1:26
+  │
+1 │ (defn greet [(name :type 5)] name)
+  │                          ^ this is not a type
+
+Write the name of a type, such as String or Integer.

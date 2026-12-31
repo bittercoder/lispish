@@ -89,12 +89,38 @@ public sealed record Parameter
     // parameter may be left out.
     internal static Parameter Of(string written, ParameterKind kind)
     {
+        if (Annotated(written, kind) is { } typed) return typed;
         if (written.StartsWith("& ", StringComparison.Ordinal)) return new(written, written[2..], ParameterKind.Rest);
         if (written.StartsWith("[:", StringComparison.Ordinal)) return new(written, written[2..].Split(' ', ']')[0], ParameterKind.Key);
         if (kind is not (ParameterKind.Optional or ParameterKind.Key) || written is not ['(', .. var inner, ')'])
             return new(written, written, kind);
         var space = inner.IndexOf(' ');
         return space < 0 ? new(written, inner, kind) : new(written, inner[..space], kind) { Default = inner[(space + 1)..] };
+    }
+
+    // (name :type T) or (name default :type T), and "& (name :type T)". Null for any other writing.
+    private static Parameter? Annotated(string written, ParameterKind kind)
+    {
+        var rest = written.StartsWith("& ", StringComparison.Ordinal);
+        var list = rest ? written[2..] : written;
+        if (!list.StartsWith('(') || !list.Contains(":type", StringComparison.Ordinal)) return null;
+        try
+        {
+            if (Parser.ParseAll(list) is not [List annotated] || !TypeSyntax.IsAnnotated(annotated)) return null;
+            var (bare, type) = TypeSyntax.Split(annotated);
+            var pair = kind is ParameterKind.Optional or ParameterKind.Key ? bare as List : null;
+            var name = pair?.First ?? bare;
+            return new(written, name.ToSyntax(), rest ? ParameterKind.Rest : kind)
+            {
+                Default = pair is { Count: >= 2 } ? pair.Rest.First.ToSyntax() : null,
+                Type = TypeSyntax.Read(type)
+            };
+        }
+        catch (Exception e) when (e is ParseException or EvalException)
+        {
+            // Half-written, or not a type: it is shown as it stands.
+            return null;
+        }
     }
 
     // In a form, what may be left out or repeats is shown so. Other brackets are the vectors that the form takes.

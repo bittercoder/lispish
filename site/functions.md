@@ -18,7 +18,7 @@ To make a function without a name, see [Functions as values](lambdas.md).
 
 ## Parameters
 
-A parameter can be a [pattern](destructuring.md) that takes its argument apart, as in `(defn area [[width height]] ...)`.
+A parameter can [declare its type](typed-parameters.md), as in `(width :type Integer)`. It can also be a [pattern](destructuring.md) that takes its argument apart, as in `(defn area [[width height]] ...)`.
 
 ### Any number of arguments
 

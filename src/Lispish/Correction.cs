@@ -106,7 +106,7 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
         {
             "defun" or "defmacro" or "define-macro" => true,
             var name when DefinitionHeads.IsDefn(name) => true,
-            var name when DefinitionHeads.IsDefine(name) => list.Count > 2 && (list[1] is List
+            var name when DefinitionHeads.IsDefine(name) => list.Count > 2 && (list[1] is List target && !TypeSyntax.IsAnnotated(target)
                 || list[list.Count - 1] is List { IsEmpty: false, First: Symbol function }
                 && (function.Name == "=>" || DefinitionHeads.IsLambda(function.Name))),
             _ => false

@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-wrong-keyword-value.lsp:2:22
+  │
+1 │ (defn split-on [text &key (sep \, "what to split at" :type Char)] sep)
+  │                                                            ---- sep is declared here
+2 │ (split-on "a,b" :sep ",")
+  │                      ^^^ this is a String
+
+split-on expects sep to be:
+
+    Char
+
+But it was given:
+
+    ","
+
+Give sep a value that fits, or change its declared type.

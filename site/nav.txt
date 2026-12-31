@@ -25,6 +25,7 @@ forms.md
 names.md
 naming-conventions.md
 functions.md
+typed-parameters.md
 destructuring.md
 quoting.md
 [Values]

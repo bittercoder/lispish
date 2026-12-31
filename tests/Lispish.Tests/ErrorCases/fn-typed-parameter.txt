@@ -2,14 +2,8 @@ error: Type on a parameter
   ┌─ fn-typed-parameter.lsp:1:17
   │
 1 │ (def twice (fn [(int n)] (* 2 n)))
-  │                 ^^^^^^^ write n without a type
+  │                 ^^^^^^^ this has no :type
 
-A function's parameters are names only.
+Write it as (n :type Int32).
 
-To require a type, start the body with:
-
-    (check-arg n (integer? n) "a whole number")
-
-And write the parameter as its name alone:
-
-    (def twice (fn [n] (* 2 n)))
+    (def twice (fn [(n :type Int32)] (* 2 n)))

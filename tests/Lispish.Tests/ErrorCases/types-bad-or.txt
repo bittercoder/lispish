@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bad-or.lsp:1:26
+  │
+1 │ (defn greet [(name :type (or String))] name)
+  │                          ^^^^^^^^^^^ this is not a type
+
+or takes two types or more, as in (or String nil).

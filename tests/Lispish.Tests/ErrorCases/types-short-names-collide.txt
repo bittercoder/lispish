@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-short-names-collide.lsp:3:8
+  │
+2 │ (defn total [(items :type List)] items)
+  │                           ---- items is declared here
+3 │ (total (list 1 2))
+  │        ^^^^^^^^^^ this is a lispish/List
+
+total expects items to be:
+
+    System.Collections.Generic.List<>
+
+But it was given:
+
+    (1 2)
+
+Give items a value that fits, or change its declared type.

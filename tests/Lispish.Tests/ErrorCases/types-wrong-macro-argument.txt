@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-wrong-macro-argument.lsp:2:8
+  │
+1 │ (defmacro named [(x :type Symbol)] `(quote ~x))
+  │                           ------ x is declared here
+2 │ (named "a")
+  │        ^^^ this is a String
+
+named expects x to be:
+
+    Symbol
+
+But it was given:
+
+    "a"
+
+Give x a value that fits, or change its declared type.

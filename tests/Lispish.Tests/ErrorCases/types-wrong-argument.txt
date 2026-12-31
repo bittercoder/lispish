@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-wrong-argument.lsp:2:8
+  │
+1 │ (defn greet [(name :type String)] name)
+  │                          ------ name is declared here
+2 │ (greet 42)
+  │        ^^ this is an Integer
+
+greet expects name to be:
+
+    String
+
+But it was given:
+
+    42
+
+Give name a value that fits, or change its declared type.

@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-nil-not-taken.lsp:2:8
+  │
+1 │ (defn greet [(name :type String)] name)
+  │                          ------ name is declared here
+2 │ (greet nil)
+  │        ^^^ this is nil
+
+greet expects name to be:
+
+    String
+
+But it was given:
+
+    nil
+
+To let name be nil, declare it as (or String nil).

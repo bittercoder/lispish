@@ -1,0 +1,7 @@
+error: Size on a method
+  ┌─ types-method-by-size.lsp:2:18
+  │
+2 │ (defmethod d [(x Int32)] x)
+  │                  ^^^^^ a method cannot be chosen by the size of a number
+
+Write Integer for any whole number, or Int64.

@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bad-where.lsp:1:26
+  │
+1 │ (defn greet [(name :type (where String))] name)
+  │                          ^^^^^^^^^^^^^^ this is not a type
+
+where takes a type, a test and a description, as in (where Integer even? "an even number").

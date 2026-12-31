@@ -1,0 +1,9 @@
+error: Unknown type
+  ┌─ types-unknown-type.lsp:1:26
+  │
+1 │ (defn greet [(name :type Strin)] name)
+  │                          ^^^^^ no type has this name
+
+Did you mean String?
+
+    (defn greet [(name :type String)] name)

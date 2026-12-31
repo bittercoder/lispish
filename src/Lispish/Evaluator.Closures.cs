@@ -6,18 +6,22 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    internal static ClosureValue MakeClosure(
-        string? name, List parameters, List body, Environment env, SourcePosition at)
+    // Without running, the types written are read but their names are not looked up, and defaults are not judged.
+    internal ClosureValue MakeClosure(
+        string? name, List parameters, List body, Environment env, SourcePosition at, bool running = true)
     {
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
         var doc = TakeDoc(ref body);
         // The macros of the language mark a function that they wrap the program's code in, which recur passes over.
         var isHelper = doc == HelperMark;
         if (isHelper) doc = null;
+        (parameters, var written) = SplitTypes(parameters);
+        var shownParameters = parameters;
         (parameters, body) = DestructureParameters(parameters, body, at);
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
         var defaults = ImmutableArray.CreateBuilder<SExprBase?>(parameters.Count);
+        var declared = written is null ? null : ImmutableArray.CreateBuilder<DeclaredParameter?>(parameters.Count);
         var (optional, keys, rest) = (0, 0, false);
         var section = Section.Required;
         var index = -1;
@@ -51,20 +55,21 @@ public sealed partial class Evaluator
             }
 
             SExprBase? fallback = null;
-            var written = parameter;
+            var bare = parameter;
+            var typed = written?[index];
             if (section is Section.Optional or Section.Key && parameter is List pair)
             {
-                var described = section == Section.Key && OptionNotes.IsDescribed(pair);
+                var described = (section == Section.Key || typed is not null) && OptionNotes.IsDescribed(pair);
                 if (pair.Count != 2 && !described)
                     throw section == Section.Key
                         ? BadOption(pair)
                         : new EvalException("A parameter with a default must be (name default)", pair.Position);
-                (written, fallback) = (pair[0], pair[1]);
+                (bare, fallback) = (pair[0], pair[1]);
                 // A described option that defaults to nil is shown as one with no default.
                 if (described && fallback.ToSyntax() == "nil") fallback = null;
             }
 
-            if (written is not Symbol { Package: null } symbol)
+            if (bare is not Symbol { Package: null } symbol)
                 throw TypedParameter(parameter, env)
                     ?? new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
@@ -72,15 +77,63 @@ public sealed partial class Evaluator
             RequireBindable(symbol, env);
             names.Add(symbol.Name);
             defaults.Add(fallback);
+            DeclaredParameter? type = null;
+            if (typed is not null)
+            {
+                type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running);
+                if (section is Section.Optional or Section.Key && fallback is null or NilValue) type = Nullable(type);
+                if (running && fallback is not null && IsWrittenValue(fallback) && !Fits(fallback, type.Type, env, fallback.Position))
+                    throw WrongDefault(name ?? "the function", type, fallback, fallback.Position);
+            }
+
+            declared?.Add(type);
             if (section == Section.Optional) optional++;
             else if (section == Section.Key) keys++;
         }
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
-            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, parameters)
+            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, shownParameters),
+            Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env)
         };
     }
+
+    private static readonly ConditionalWeakTable<List, Tuple<List, SExprBase?[]?>> Annotated = [];
+
+    // The parameters without their ":type T", and each type that was written, by the parameter's place; null if none was.
+    internal static (List Parameters, SExprBase?[]? Types) SplitTypes(List parameters)
+    {
+        var any = false;
+        var defaulted = false;
+        for (var rest = parameters; !any && !rest.IsEmpty; rest = rest.Rest)
+        {
+            defaulted |= rest.First is Symbol { Name: "&optional" or "&key" };
+            any = IsAnnotated(rest.First, defaulted);
+        }
+
+        if (!any) return (parameters, null);
+
+        // The same list each time, as what is made of it is kept by which list it is.
+        var (split, types) = Annotated.GetValue(parameters, static written =>
+        {
+            var found = written.ToArray();
+            var types = new SExprBase?[found.Length];
+            var defaulted = false;
+            for (var i = 0; i < found.Length; i++)
+            {
+                defaulted |= found[i] is Symbol { Name: "&optional" or "&key" };
+                if (IsAnnotated(found[i], defaulted))
+                    (found[i], types[i]) = TypeSyntax.Split((List)found[i]);
+            }
+            return Tuple.Create(BindingList.Build(found, written.Position), (SExprBase?[]?)types);
+        });
+        return (split, types);
+    }
+
+    // Where a parameter may have a default, (name :type) is one whose default is the keyword :type.
+    private static bool IsAnnotated(SExprBase parameter, bool defaulted) =>
+        TypeSyntax.IsAnnotated(parameter)
+        && !(defaulted && parameter is List { Count: 2 } pair && TypeSyntax.IsTypeKeyword(pair[1]));
 
     private static EvalException BadOption(List option) =>
         new("A &key parameter with a default must be (name default) or (name default \"description\")", option.Position)
@@ -191,6 +244,7 @@ public sealed partial class Evaluator
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
             throw WrongArity(closure, args.Length, at, call);
 
+        if (closure.Types is { } types) CheckArguments(closure, types, args, call, at);
         closure.Deprecated.Value?.Invoke(at);
         var scope = new Environment(closure.Environment)
         {
@@ -210,8 +264,14 @@ public sealed partial class Evaluator
         return scope;
     }
 
-    private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope) =>
-        closure.Defaults[index] is { } expression ? Eval(expression, scope) : NilValue.Instance;
+    private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope)
+    {
+        if (closure.Defaults[index] is not { } expression) return NilValue.Instance;
+        var value = Eval(expression, scope);
+        if (closure.Types?.Each[index] is { } declared && !Fits(value, declared.Type, closure.Types.Scope, expression.Position))
+            throw WrongDefault(closure.Name ?? "the function", declared, value, expression.Position);
+        return value;
+    }
 
     private static EvalException UnknownKeyword(
         ClosureValue closure, string keyword, string[] known, List? call, SourcePosition at)
@@ -246,6 +306,15 @@ public sealed partial class Evaluator
     // Where the keyword was written last, if it was written in the call.
     private static SourcePosition WrittenKeyword(List? call, string keyword) =>
         call?.Rest.LastOrDefault(item => item is KeywordValue k && k.Name == keyword)?.Position ?? default;
+
+    // Where the value of a keyword was written, if it was written in the call.
+    private static SourcePosition WrittenValue(List? call, string keyword)
+    {
+        for (var rest = call?.Rest; rest is { IsEmpty: false }; rest = rest.Rest)
+            if (rest.First is KeywordValue k && k.Name == keyword && !rest.Rest.IsEmpty)
+                return rest.Rest.First.Position;
+        return default;
+    }
 
     // As the call wrote it, which may be through an alias, such as f/join for join.
     private static string CalledName(ClosureValue closure, List? call) =>
@@ -321,7 +390,12 @@ public sealed partial class Evaluator
         }
 
         for (var i = first; i < closure.Parameters.Length; i++)
-            scope.Bind(closure.Parameters[i],
-                given.TryGetValue(closure.Parameters[i], out var value) ? value : DefaultOf(closure, i, scope));
+        {
+            var parameter = closure.Parameters[i];
+            if (!given.TryGetValue(parameter, out var value)) value = DefaultOf(closure, i, scope);
+            else if (closure.Types is { } types && types.Each[i] is { } declared && !Fits(value, declared.Type, types.Scope, at))
+                throw WrongType(name, declared, value, WrittenValue(call, parameter), at);
+            scope.Bind(parameter, value);
+        }
     }
 }

@@ -1,0 +1,9 @@
+error: Type on a parameter
+  ┌─ types-type-without-keyword.lsp:1:14
+  │
+1 │ (defn greet [(name String)] name)
+  │              ^^^^^^^^^^^^^ this has no :type
+
+Write it as (name :type String).
+
+    (defn greet [(name :type String)] name)

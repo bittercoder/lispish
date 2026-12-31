@@ -1,0 +1,110 @@
+namespace Lispish;
+
+// Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
+internal static class TypeSyntax
+{
+    private static readonly string[] BoundNames = ["min", "max", "min-length", "max-length", "matches"];
+
+    private static readonly string[] Operators = ["or", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map"];
+
+    public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
+
+    /// <summary>Whether this is written as (... :type T), or stops at the :type.</summary>
+    public static bool IsAnnotated(SExprBase parameter) => parameter is List { Count: >= 2 } list
+        && (list.Count >= 3 && IsTypeKeyword(list[list.Count - 2]) || IsTypeKeyword(list[list.Count - 1]));
+
+    /// <summary>A parameter with its type, as it is written: (name :type T), or (name default :type T).</summary>
+    public static string Annotate(string name, string? fallback, string type) =>
+        fallback is null ? $"({name} :type {type})" : $"({name} {fallback} :type {type})";
+
+    /// <summary>The parameter without its annotation, and the type as written.</summary>
+    public static (SExprBase Parameter, SExprBase Type) Split(List annotated)
+    {
+        var items = annotated.ToArray();
+        if (IsTypeKeyword(items[^1]))
+            throw Bad($"expected a type after :type, in {annotated.ToSyntax()}", items[^1].Position,
+                "no type follows this", "Write the type after it, as in (name :type String).");
+        var rest = items[..^2];
+        return (rest.Length == 1 ? rest[0] : BindingList.Build(rest, annotated.Position), items[^1]);
+    }
+
+    /// <summary>
+    /// The type that is written. <paramref name="named"/> says what a name means where it is written; without it, a name
+    /// is taken as it stands.
+    /// </summary>
+    public static TypeExpr Read(SExprBase written, Func<Symbol, TypeExpr>? named = null)
+    {
+        named ??= symbol => new NamedType(Canonical(symbol.Name));
+        switch (written)
+        {
+            case NilValue:
+                return TypeExpr.Nil;
+            case Symbol symbol:
+                return named(symbol);
+            case List { IsEmpty: false, First: Symbol head } list:
+                var rest = list.Rest.ToArray();
+                if (head.Name == "or")
+                    return rest.Length >= 2
+                        ? new UnionType([.. rest.Select(c => Read(c, named))])
+                        : throw Wrong(list, "or takes two types or more, as in (or String nil).");
+                if (head.Name == "where")
+                    return rest is [var of, var test, StringValue description]
+                        ? new WhereType(Read(of, named), test, description.Value)
+                        : throw Wrong(list, "where takes a type, a test and a description, as in (where Integer even? \"an even number\").");
+                if (head.Name is "Integer" or "Number" or "String")
+                    return Bounded(named(head), list, rest, named);
+                if (head.Name is "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Map")
+                    return Applied(head, list, rest, named);
+                var near = Suggest.Similar(head.Name, Operators).ToList();
+                throw Bad($"unknown type operator {head.Name}", head.Position, "this is not a type operator",
+                    Suggest.DidYouMean(near) ?? $"A type in brackets starts with one of {Suggest.Join(Operators)}.");
+            default:
+                throw Bad($"expected a type, got {written.ToSyntax()}", written.Position, "this is not a type",
+                    "Write the name of a type, such as String or Integer.");
+        }
+    }
+
+    // The names C# gives to types that Lispish spells in PascalCase.
+    public static string Canonical(string name) => name switch
+    {
+        "int" => "Int32",
+        "long" => "Int64",
+        "string" => "String",
+        "bool" => "Boolean",
+        _ => name
+    };
+
+    private static TypeExpr Applied(Symbol head, List list, SExprBase[] rest, Func<Symbol, TypeExpr> named)
+    {
+        var count = rest.TakeWhile(r => r is not KeywordValue).Count();
+        var wanted = head.Name == "Map" ? 2 : 1;
+        if (count != wanted && !(count == 0 && rest.Length > 0))
+            throw Wrong(list, wanted == 2 ? "Map takes a key type and a value type, as in (Map Keyword String)."
+                : $"{head.Name} takes the type of its items, as in ({head.Name} String).");
+        var type = named(head) is NamedType plain && count > 0
+            ? new NamedType(plain.Name, [.. rest.Take(count).Select(r => Read(r, named))])
+            : named(head);
+        return count == rest.Length ? type : Bounded(type, list, rest[count..], named);
+    }
+
+    private static TypeExpr Bounded(TypeExpr type, List list, SExprBase[] rest, Func<Symbol, TypeExpr> named)
+    {
+        var bounds = new System.Collections.Generic.List<Bound>();
+        for (var i = 0; i < rest.Length; i += 2)
+        {
+            if (rest[i] is not KeywordValue keyword || !BoundNames.Contains(keyword.Name) || i + 1 == rest.Length)
+                throw Wrong(list, $"A bound is one of {Suggest.Join([.. BoundNames.Select(b => ":" + b)])} and then its value, as in (Integer :min 0).");
+            bounds.Add(new Bound(keyword.Name, rest[i + 1]));
+        }
+
+        return bounds.Count == 0 ? type : new BoundedType(type, [.. bounds]);
+    }
+
+    private static EvalException Wrong(List list, string hint) =>
+        Bad($"{list.ToSyntax()} is not a type", list.Position, "this is not a type", hint);
+
+    private static EvalException Bad(string message, SourcePosition at, string label, string hint) => new(message, at)
+    {
+        Explain = _ => new Diagnostic("Bad type") { Primary = new Label(default, label), Hint = hint }
+    };
+}
