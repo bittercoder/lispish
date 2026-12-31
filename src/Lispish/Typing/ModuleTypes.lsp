@@ -148,9 +148,6 @@
 (cl-format [destination (or Boolean nil) control String args Any] (or String nil))
 (ordered? [a Any b Any] Boolean)
 (nested? [x Any] Boolean)
-(<! [ch Chan])
-(>! [ch Chan value Any])
-(delay-async [ms Number])
 
 ; accessors
 (cadr [x (or Seq nil)])
