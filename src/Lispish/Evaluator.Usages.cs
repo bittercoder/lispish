@@ -493,6 +493,14 @@ public sealed partial class Evaluator
               (:one-for-one "restarts the child that ended")
               (:one-for-all "restarts them all"))
             """,
+        ["declare-dotnet"] = """
+            (declare-dotnet System.Guid (member NewGuid :effect :effects))
+            (declare-dotnet System.IO.Path :effect :pure (member GetFullPath [path] :effect :reads))
+            """,
+        ["declare-dotnet-assembly"] = """
+            (declare-dotnet-assembly "System.Private.CoreLib" :versions "[9.0,)")
+            (declare-dotnet-assembly "Wolverine.Http" :versions "[3.0,4.0)")
+            """,
         ["defconstraint"] = """
             (defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3)))
             (defconstraint multiple-of "The number has to divide by n." :on Integer [(n :type Integer)]

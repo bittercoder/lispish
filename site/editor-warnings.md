@@ -20,6 +20,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `argument-rule` | A call that breaks a [rule between arguments](argument-rules.md) | error |
 | `not-pure` | A function that is [declared pure](effects.md#saying-a-function-is-pure) and isn't | error |
 | `dosync-effect` | An effect in `dosync` that [a retry repeats](effects.md#in-a-transaction) | warning |
+| `declarations-differ` | Two packages [declare different effects](dotnet-effects.md#type-packages) for a .NET member | warning |
 | `unknown-type` | A type that doesn't exist | error for a parameter's type, otherwise warning |
 | `unknown-member` | A static member that doesn't exist | warning |
 | `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning, or error for an [old form](upgrading.md#from-05) |

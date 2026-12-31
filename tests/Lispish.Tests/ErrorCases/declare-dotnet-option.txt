@@ -1,0 +1,7 @@
+error: Bad .NET declaration
+  ┌─ declare-dotnet-option.lsp:1:29
+  │
+1 │ (declare-dotnet System.Math :efect :pure)
+  │                             ^^^^^^ this is not an option
+
+The options are :effect, :returns and :doc.
