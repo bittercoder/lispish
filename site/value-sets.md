@@ -39,7 +39,8 @@ means, which the error shows. `(suggest :csv :tsv)` lists values without refusin
 ;=> "all"
 ```
 
-`:one-for-all` is the member `OneForAll`. A keyword becomes the enum's value where a `Restart` is asked for, and `=`,
+`:one-for-all` is the member `OneForAll`. A keyword names a member whatever the case of its letters and wherever its
+hyphens are, so `:OneForAll` works too. A value is printed and completed as `defenum` writes it. A keyword becomes the enum's value where a `Restart` is asked for, and `=`,
 `case` and `match` compare the two, as above.
 
 A keyword that names no member is an error there too. Elsewhere the value is the enum's, not the keyword: it doesn't
@@ -48,14 +49,15 @@ the items of a `(List Restart)` stay keywords.
 
 ## .NET enums
 
-An enum from .NET works the same way, and prints as its keyword. One marked `[Flags]` also takes a set of keywords.
+An enum from .NET works the same way. Its values are printed and completed as .NET names them, such as `:Monday`, and
+`:monday` is accepted too. One marked `[Flags]` also takes a set of keywords.
 
 ```lisp
 (defn day [(d :type System.DayOfWeek)] d)
 
 (day :monday)
-;=> :monday
-(= System.AttributeTargets:Class #{:class})
+;=> :Monday
+(= System.AttributeTargets:Class #{:Class})
 ;=> true
 ```
 

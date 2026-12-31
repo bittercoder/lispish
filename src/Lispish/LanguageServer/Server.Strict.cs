@@ -295,10 +295,10 @@ internal sealed partial class Server
                 if (knownAs(form[1]) is not { Type: var subject }) return;
                 var nil = subject is UnionType union && union.Choices.Contains(TypeExpr.Nil);
                 if (Evaluator.ChoicesOf(subject) is not { } values) return;
-                // Keywords name members however their letters are cased.
-                bool Covers(SExprBase value) => value is KeywordValue member
-                    ? covered.OfType<KeywordValue>().Any(k => string.Equals(
-                        DotNet.MemberNameOf(k.Name), DotNet.MemberNameOf(member.Name), StringComparison.OrdinalIgnoreCase))
+                // Keywords name members of an enum however they are spelled.
+                var isEnum = Evaluator.TakesEnum(subject);
+                bool Covers(SExprBase value) => isEnum && value is KeywordValue member
+                    ? covered.OfType<KeywordValue>().Any(k => DotNet.SameMember(k.Name, member.Name))
                     : covered.Contains(value);
                 missing.AddRange(values.Select(v => v.Value).Where(v => !Covers(v))
                     .Select(v => (v.ToSyntax(), v.ToSyntax())));

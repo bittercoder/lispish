@@ -12,7 +12,7 @@ public sealed partial class Evaluator
         ImmutableArray<DeclaredParameter?>.Builder? declared, IReadOnlyList<string>? typeVariables, string? name) =>
         DeclaredRules.Read(declaration,
             [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: i == restAt))], typeVariables ?? [],
-            parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type && ChoicesOf(type) is { } values ? (values, EnumOf(type) is not null) : null,
+            parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type && ChoicesOf(type) is { } values ? (values, TakesEnum(type)) : null,
             name ?? "the function");
 
     // Without running, the types written are read but their names are not looked up, and defaults are not judged.

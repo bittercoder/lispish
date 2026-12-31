@@ -613,7 +613,7 @@ internal sealed partial class Server
             };
         }
 
-        // A keyword written for an enum of the program names a member, however its letters are cased.
+        // A keyword written for an enum of the program names a member, however it is spelled.
         SExprBase Read(SExprBase value, TypeExpr type)
         {
             if (value is not KeywordValue keyword) return value;
@@ -754,7 +754,7 @@ internal sealed partial class Server
                     case "defenum":
                         try
                         {
-                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values);
+                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values) { IsEnum = true };
                             enums.Add(set);
                             types.TryAdd(name, set);
                         }

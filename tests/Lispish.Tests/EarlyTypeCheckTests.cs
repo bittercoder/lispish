@@ -93,6 +93,6 @@ public sealed class EarlyTypeCheckTests
     {
         var error = Ran("(import System.DayOfWeek)\n(= DayOfWeek:Monday :mondy)");
         Assert.Equal(21, error.Primary!.At.Column);
-        Assert.Equal(":monday", Assert.Single(Assert.Single(error.Fixes).Edits).Text);
+        Assert.Equal(":Monday", Assert.Single(Assert.Single(error.Fixes).Edits).Text);
     }
 }

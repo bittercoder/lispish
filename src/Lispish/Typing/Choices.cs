@@ -13,8 +13,6 @@ internal static class Choices
 
     public static readonly ValuesType Confidences = Keywords("certain", "likely", "suggestion");
 
-    public static bool Has(this ValuesType set, SExprBase value) => set.Values.Any(v => v.Value.Equals(value));
-
     /// <summary>The values as they are written.</summary>
     public static string[] Written(this ValuesType set) => [.. set.Values.Select(v => v.Value.ToSyntax())];
 

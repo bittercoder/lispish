@@ -45,6 +45,11 @@ public sealed record ArgumentRule
     /// <summary>The values of <see cref="When"/> at which the rule applies.</summary>
     public IReadOnlyList<SExprBase> Matches { get; init; } = [];
 
+    // Whether the parameter that the rule compares with Matches, or with Allowed, takes an enum.
+    internal bool MatchesEnum { get; init; }
+
+    internal bool AllowsEnum { get; init; }
+
     /// <summary>Where it was written.</summary>
     public SourcePosition At { get; init; }
 

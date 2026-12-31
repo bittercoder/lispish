@@ -50,9 +50,9 @@ A whole number is a `System.Int64`, `1.5` is a `System.Double` and `1.5M` is a `
 [Numbers](numbers.md). Lispish converts a number to the type a method takes when the value fits. It doesn't convert
 a double or a decimal to a whole number, or a decimal to a double.
 
-A keyword names a member of an enum, and a `-` marks where a new word starts: `:monday` is `DayOfWeek.Monday`, and
-`:local-application-data` is `SpecialFolder.LocalApplicationData`. An enum's value prints as its keyword, and a
-`[Flags]` enum takes a set of them; see [sets of values](value-sets.md). As in C#, a type's implicit conversion operators
+A keyword names a member of an enum: `:Monday` is `DayOfWeek.Monday`. Case and hyphens don't matter, so `:monday` is
+accepted, and so is `:local-application-data` for `SpecialFolder.LocalApplicationData`. An enum's value prints as
+.NET's name for it, and a `[Flags]` enum takes a set of them; see [sets of values](value-sets.md). As in C#, a type's implicit conversion operators
 are used, so a `DateTime` can be passed where a `DateTimeOffset` is wanted.
 
 ```lisp

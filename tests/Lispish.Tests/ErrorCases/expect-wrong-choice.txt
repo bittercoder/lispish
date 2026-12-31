@@ -2,9 +2,9 @@ error: Unknown value
   ┌─ expect-wrong-choice.lsp:1:31
   │
 1 │ (expect (one-of :light :dark) :drak)
-  │                               ^^^^^ expect has no such value
+  │                               ^^^^^ value cannot be :drak
 
-expect: the value is one of
+expect: value is one of
 
     :light
     :dark

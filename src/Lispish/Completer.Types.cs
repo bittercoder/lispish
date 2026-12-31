@@ -207,7 +207,8 @@ public sealed partial class Completer
     {
         var offered = values.Where(v => v.Value is not NilValue)
             .Select(v => (Written: v.Value.ToSyntax(), v.Description))
-            .Where(v => v.Written.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+            // As a member of an enum is found: whatever the case, and wherever the hyphens are.
+            .Where(v => v.Written.Replace("-", "").StartsWith(typed.Replace("-", ""), StringComparison.OrdinalIgnoreCase))
             .ToList();
         // In the order they were declared, and nothing once the only one is written in full.
         return offered.Count == 0 || offered is [var only] && only.Written == typed
@@ -248,7 +249,8 @@ public sealed partial class Completer
         || evaluator.TypeNamesInScope().Any(t => t.Name == name);
 
     private static NameHelp? HelpOfValue(IReadOnlyList<TypeValue> values, string name) =>
-        values.FirstOrDefault(v => v.Value.ToSyntax() == name) is { } value
+        (values.FirstOrDefault(v => v.Value.ToSyntax() == name)
+         ?? values.FirstOrDefault(v => v.Value is KeywordValue of && name is [':', .. var written] && DotNet.SameMember(of.Name, written))) is { } value
             ? new(null, "keyword", value.Description, null)
             : null;
 }

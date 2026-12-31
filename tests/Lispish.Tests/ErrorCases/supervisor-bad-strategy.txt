@@ -1,11 +1,11 @@
 Process #<pid N> crashed:
-error: Unknown strategy
+error: Unknown value
   ┌─ supervisor-bad-strategy.lsp:1:28
   │
 1 │ (def sup (spawn supervisor :one-4-one (list)))
-  │                            ^^^^^^^^^^ supervisor has no such strategy
+  │                            ^^^^^^^^^^ strategy cannot be :one-4-one
 
-supervisor: the strategy is one of
+supervisor: strategy is one of
 
     :one-for-one   restarts the child that ended
     :one-for-all   ends the others too and restarts all
