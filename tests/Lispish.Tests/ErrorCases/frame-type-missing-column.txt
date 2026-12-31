@@ -1,0 +1,7 @@
+error: Missing column
+  ┌─ frame-type-missing-column.lsp:3:52
+  │
+3 │ (expect (Frame (open {:fruit String :unit Int64})) sales)
+  │                                                    ^^^^^ this has no :unit column
+
+Did you mean :units?

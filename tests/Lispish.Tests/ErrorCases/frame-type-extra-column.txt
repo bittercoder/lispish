@@ -1,0 +1,7 @@
+error: Unknown column
+  ┌─ frame-type-extra-column.lsp:3:33
+  │
+3 │ (expect (Frame {:fruit String}) sales)
+  │                                 ^^^^^ this has a :units column
+
+Pick its columns with f/select, or write (open {...}) for a frame that may have more.

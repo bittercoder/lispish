@@ -1,0 +1,9 @@
+error: Wrong column type
+  ┌─ frame-type-column-type.lsp:4:8
+  │
+3 │ (defn total [(df :type (Frame (open {:units String})))] df)
+  │                        ------------------------------ df is declared here
+4 │ (total sales)
+  │        ^^^^^ column :units is of int
+
+Make the column that type with f/with, or change the declared type.

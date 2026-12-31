@@ -1,0 +1,7 @@
+error: Missing values
+  ┌─ frame-type-missing-values.lsp:3:39
+  │
+3 │ (expect (Frame (open {:units Int64})) sales)
+  │                                       ^^^^^ column :units has a missing value
+
+Fill them with f/fill-missing or leave the rows out with f/drop-missing, or declare it as (or Int64 nil).
