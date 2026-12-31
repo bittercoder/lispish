@@ -70,6 +70,16 @@ fit.
 ;=> {:owner {:team "billing"}}
 ```
 
+## Modules
+
+A module takes a clause after its name, and `meta-of` reads it by the module's name.
+
+```lisp
+(module shop (:meta (since "1.0")) (export price))
+```
+
+A `doc` entry counts as the doc of a value or an async function that has no doc string.
+
 ## Macros
 
 A clause on a call of a macro goes where the macro writes it. If the macro leaves it out, it goes on the one thing

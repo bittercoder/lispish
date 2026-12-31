@@ -30,6 +30,9 @@ check` report it before the program runs.
 
 The value after `:when` can be a vector, such as `[:json :edn]`, to match any of them.
 
+Where a parameter takes only some keywords, such as a [`one-of`](typed-parameters.md) or an enum, a value after
+`:when` has to be one of them.
+
 The names are the function's own parameters, and except in `limit` each has to be one that can be left out.
 
 ## What is looked at

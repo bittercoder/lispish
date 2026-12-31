@@ -31,6 +31,9 @@ Write `:returns` and a type after the parameters to say what a function gives ba
 
 For `defn-async` it is the type of what `await` gives. For a macro it is the type of what a call of it gives.
 
+In an editor, the "Add :returns" action writes it for you where the last form is a literal, or a call of a function
+in the file that says what it returns.
+
 ## Known and unknown
 
 Signature help and editor doc cards say how sure a result is. `doc` shows a result only when it is known:
@@ -111,9 +114,6 @@ special forms, macros and the data frame library.
 | `(one-of :a :b)`, `(suggest :a :b)` | [One of the values](value-sets.md), or any value with those offered |
 | An enum, a record, a union, or a .NET type | A value of it |
 
-Your own record or imported type wins over a built-in type of the same name. Write `lispish/List` to reach the built-in
-one.
-
 `nil` only fits where the type says so, as `(or String nil)` does:
 
 ```lisp
@@ -123,6 +123,13 @@ one.
 (title nil)
 ;=> "someone"
 ```
+
+Your own record, enum or imported type wins over a built-in type of the same name, and the editor and `check` warn you.
+Write `lispish/List` to reach the built-in one. Two imports that give different types the same name are an error,
+so give one of them another with `:as`.
+
+C#'s `int`, `long`, `string` and `bool` work as types, and the editor offers to write `Int32`, `Int64`, `String` or
+`Boolean` in their place.
 
 ## Bounds and tests
 
