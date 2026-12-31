@@ -72,6 +72,30 @@ reason there is none.
 ;=> "x is not a number"
 ```
 
+## Type arguments
+
+A union named with variables, such as `Tree<A>`, can be asked for with a type in place of each, as in `(Tree Int32)`.
+When the program runs, the whole value is checked, down to its last field.
+
+```lisp
+(defunion Tree<A>
+  (leaf)
+  (node (left :type (Tree A)) (v :type A) (right :type (Tree A))))
+
+(defn total [(t :type (Tree Int32))]
+  (match t
+    (leaf) 0
+    (node l v r) (+ v (total l) (total r))))
+
+(total (node (node (leaf) 2 (leaf)) 1 (leaf)))
+;=> 3
+(total (node (node (leaf) "two" (leaf)) 1 (leaf)))
+;error> total: field v of field left of t must be Int32, but is "two", a String
+```
+
+Each case remembers what it was found to hold, so a recursive function like `total` checks every node once however many
+times it's passed on. A value checked against a `where` test is checked again each time, as the test's answer can change.
+
 ## Members
 
 `(:members ...)` after the cases gives every case the methods, properties and interfaces written in it, as

@@ -41,6 +41,7 @@ internal static class TypeSubstitution
             return SumTypes.Applied(type, use with { Arguments = [.. use.Arguments.Select(Each)] });
         return type switch
         {
+            { Declared: { Arguments.Count: > 0 } use } => Reapplied(type, use, [.. use.Arguments.Select(Each)]),
             TypeVariable v => bound(v) ?? v,
             MatchType m => m.Substitute(bound),
             NamedType { Arguments.Count: > 0 } n => new NamedType(n.Name, [.. n.Arguments.Select(Each)]),
@@ -54,6 +55,16 @@ internal static class TypeSubstitution
                 f.Rest is null ? null : Each(f.Rest), f.Keys is null ? null : (ShapeType)Each(f.Keys)),
             _ => type
         };
+    }
+
+    // A generic union or a case of one, with what it is applied to replaced, in the declaration and in how it is written.
+    private static TypeExpr Reapplied(TypeExpr type, TypeDefUse use, TypeExpr[] arguments)
+    {
+        if (arguments.Zip(use.Arguments).All(p => ReferenceEquals(p.First, p.Second))) return type;
+        var changed = type is DeclaredType declared
+            ? declared.WithArguments(arguments)
+            : type.Named($"({use.CaseName ?? use.Definition.Name} {string.Join<TypeExpr>(' ', arguments)})");
+        return changed.Declaring(use with { Arguments = arguments });
     }
 
     // T for (or T nil), and any other type as it is.

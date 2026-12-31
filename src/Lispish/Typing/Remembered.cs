@@ -143,10 +143,14 @@ internal static class Remembered
         };
 
     // By what is checked, not by how it is written: a record that is defined again is another type.
-    private static bool Same(TypeExpr a, TypeExpr b) => ReferenceEquals(a, b) || (a, b) switch
+    private static bool Same(TypeExpr a, TypeExpr b) => ReferenceEquals(a, b)
+        || AllSame(a.Declared?.Arguments ?? [], b.Declared?.Arguments ?? []) && SameAsWritten(a, b);
+
+    private static bool SameAsWritten(TypeExpr a, TypeExpr b) => (a, b) switch
     {
         (NamedType x, NamedType y) => x.Name == y.Name && AllSame(x.Arguments, y.Arguments),
-        (DeclaredType x, DeclaredType y) => ReferenceEquals(x.Record, y.Record) && ReferenceEquals(x.Test, y.Test),
+        (DeclaredType x, DeclaredType y) => ReferenceEquals(x.Record, y.Record) && ReferenceEquals(x.Test, y.Test)
+            && AllSame(x.Arguments, y.Arguments),
         (UnionType x, UnionType y) => AllSame(x.Choices, y.Choices),
         (IntersectionType x, IntersectionType y) => AllSame(x.All, y.All),
         (ValuesType x, ValuesType y) => x.Open == y.Open && x.Values.SequenceEqual(y.Values),
@@ -164,11 +168,16 @@ internal static class Remembered
 
     // Whether the answer for an immutable value can never change. A where test is asked each time, as is anything of what
     // may be a mutable collection.
-    private static bool Keeps(TypeExpr type, Func<SExprBase, SExprBase, bool>? passes) => type switch
+    internal static bool Keeps(TypeExpr type, Func<SExprBase, SExprBase, bool>? passes) => type switch
     {
+        // What a value of a variable's type may be turns on the value's own .NET type.
+        TypeVariable => true,
+        _ when TypeArguments.SumOf(type) is { } use => TypeArguments.Keeps(use.Definition, use.Arguments, passes),
         NamedType named => KeepsName(named.Name) && named.Arguments.All(a => Keeps(a, passes)),
         // Without what runs them, a union's test is taken to pass.
-        DeclaredType declared => declared.Record is not null || passes is not null,
+        DeclaredType declared => (declared.Record is not null || passes is not null)
+            && (declared.Arguments.Count == 0 || declared.Declared is { } of
+                && TypeArguments.Keeps(of.Definition, declared.Arguments, passes)),
         UnionType union => union.Choices.All(c => Keeps(c, passes)),
         IntersectionType all => all.All.All(c => Keeps(c, passes)),
         ValuesType or FunctionType => true,
