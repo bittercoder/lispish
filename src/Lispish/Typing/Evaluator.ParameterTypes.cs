@@ -72,12 +72,47 @@ public sealed partial class Evaluator
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });
+        DefineBuiltin("%union-generics", args => UnionGenerics(args[0], args[1]));
         DefineBuiltin("%matches", args => Boolean(Matches(args[0], args[1], ((StringValue)args[2]).Value)));
         DefineBuiltin("type-of", args => args is [var value]
                 ? TypeOf(value)
                 : throw EvalException.Misused("type-of expects (type-of value)"),
             signature: ["value"],
             doc: "The name of the value's type, such as Integer, String, a record's name or a .NET type's. That of nil is nil.");
+    }
+
+    // The variables of each union that was declared with them.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<string>> _genericUnions = new();
+
+    // The union's name without its variables, and its cases with Any where a field's type mentions one.
+    private List UnionGenerics(SExprBase written, SExprBase cases)
+    {
+        if (written is not Symbol symbol) return Pair(written, cases);
+        var (name, variables) = GenericName.Split(symbol.Name);
+        if (variables.Count == 0)
+        {
+            _genericUnions.TryRemove(name, out _);
+            return Pair(written, cases);
+        }
+
+        _genericUnions[name] = variables;
+
+        SExprBase Erased(SExprBase type) => type switch
+        {
+            Symbol s when variables.Contains(s.Name) => new Symbol("Any") { Position = s.Position },
+            List { IsEmpty: false } list => BindingList.Build([.. list.Select(Erased)], list.Position),
+            _ => type
+        };
+        SExprBase Field(SExprBase field) => field is List annotated && TypeSyntax.IsAnnotated(annotated)
+            ? BindingList.Build([annotated.First, new KeywordValue("type"), Erased(TypeSyntax.Split(annotated).Type)], annotated.Position)
+            : field;
+        SExprBase Case(SExprBase each) => each is List { IsEmpty: false, First: Symbol } list
+            ? BindingList.Build([list.First, .. list.Rest.Select(Field)], list.Position)
+            : each;
+
+        return Pair(GenericName.Bare(symbol), cases is List all ? BindingList.Build([.. all.Select(Case)], all.Position) : cases);
+
+        static List Pair(SExprBase name, SExprBase cases) => new([name, cases]);
     }
 
     private static SExprBase TypeOf(SExprBase value) => value switch
@@ -130,8 +165,11 @@ public sealed partial class Evaluator
 
         if (Lookup(name + "?") is { } test)
         {
-            if (test is BuiltinFunction { Tests: { } record }) return new DeclaredType(name, record, null);
-            if (_unionTypes.ContainsKey(name[(name.LastIndexOf('/') + 1)..])) return new DeclaredType(name, null, test);
+            var bare = name[(name.LastIndexOf('/') + 1)..];
+            TypeExpr Generic(TypeExpr declared) =>
+                _genericUnions.TryGetValue(bare, out var variables) ? new GenericType(name, variables, declared) : declared;
+            if (test is BuiltinFunction { Tests: { } record }) return Generic(new DeclaredType(name, record, null));
+            if (_unionTypes.ContainsKey(bare)) return Generic(new DeclaredType(name, null, test));
         }
 
         var expanded = ExpandTypeName(written, env);
@@ -160,8 +198,17 @@ public sealed partial class Evaluator
 
     // Without running, what a name means is what the caller says of it, or else it is kept as written.
     private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running,
-        Func<Symbol, TypeExpr>? named = null) =>
-        Declare(name, type, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : named), whole);
+        Func<Symbol, TypeExpr>? named = null, Dictionary<string, TypeExpr>? variables = null)
+    {
+        Func<Symbol, TypeExpr>? meaning = running ? symbol => TypeNamedBy(symbol, env) : named;
+        if (variables is not null)
+        {
+            var others = meaning ?? (symbol => new NamedType(TypeSyntax.Canonical(symbol.Name)));
+            meaning = symbol => variables.GetValueOrDefault(symbol.Name) ?? others(symbol);
+        }
+
+        return Declare(name, type, TypeSyntax.Read(type, meaning), whole);
+    }
 
     private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole) =>
         new(name, type, TypeSyntax.Written(written, type), written.Position.IsKnown ? written.Position : whole.Position);

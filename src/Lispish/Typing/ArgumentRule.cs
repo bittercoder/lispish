@@ -19,7 +19,10 @@ public enum RuleKind
     AtMostOne,
 
     /// <summary>All of the names are given, or none.</summary>
-    Together
+    Together,
+
+    /// <summary>A type variable has to be of the .NET types in <see cref="ArgumentRule.Allowed"/>.</summary>
+    WhereType
 }
 
 /// <summary>A rule between the arguments of a function, as <c>declare</c> writes it in the body.</summary>

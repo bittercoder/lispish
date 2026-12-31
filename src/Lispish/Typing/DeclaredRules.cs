@@ -15,7 +15,9 @@ internal static class DeclaredRules
                 "The name takes only these values when the parameter has the value."),
             ["exactly-one"] = (RuleKind.ExactlyOne, "(exactly-one name...)", "One of the names is given, and no more."),
             ["at-most-one"] = (RuleKind.AtMostOne, "(at-most-one name...)", "No more than one of the names is given."),
-            ["together"] = (RuleKind.Together, "(together name...)", "All of the names are given, or none of them.")
+            ["together"] = (RuleKind.Together, "(together name...)", "All of the names are given, or none of them."),
+            ["where-type"] = (RuleKind.WhereType, "(where-type variable type)",
+                "A type variable of the function takes only values of the .NET type, such as System.IComparable<A>.")
         };
 
     public static string WordOf(RuleKind kind) => Words.First(w => w.Value.Kind == kind).Key;
@@ -33,16 +35,17 @@ internal static class DeclaredRules
     /// <summary>
     /// The rules of a declaration. The parameters are those of the function, each with whether it may be left out.
     /// </summary>
-    public static IReadOnlyList<ArgumentRule> Read(List declaration, IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters)
+    public static IReadOnlyList<ArgumentRule> Read(List declaration, IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters,
+        IReadOnlyList<string>? variables = null)
     {
         if (declaration.Count < 2)
             throw Wrong(declaration, "Missing part", "declare needs a rule", "nothing is declared",
                 "Write a rule, as in (declare (exactly-one path url)).");
-        return [.. declaration.Rest.Select(rule => ReadRule(rule, declaration, parameters))];
+        return [.. declaration.Rest.Select(rule => ReadRule(rule, declaration, parameters, variables))];
     }
 
     private static ArgumentRule ReadRule(SExprBase written, List declaration,
-        IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters)
+        IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters, IReadOnlyList<string>? variables)
     {
         var at = written.Position.IsKnown ? written.Position : declaration.Position;
         if (written is not List { IsEmpty: false, First: Symbol word } list || !Words.TryGetValue(word.Name, out var rule))
@@ -60,6 +63,21 @@ internal static class DeclaredRules
             $"Write it as {rule.Signature}.", fallback: at);
 
         var items = list.Rest.ToList();
+        if (rule.Kind == RuleKind.WhereType)
+        {
+            if (items is not [Symbol variable, Symbol constraint]) throw Shape();
+            if (variables is not null && !variables.Contains(variable.Name))
+                throw Wrong(variable, "Unknown type variable", $"the function has no type variable {variable.Name}",
+                    "no variable has this name",
+                    $"Declare it after the function's name, as in (defn name<{variable.Name}> ...).", fallback: at);
+            var bare = constraint.Name.Split('<')[0];
+            var arity = constraint.Name.Contains('<') ? constraint.Name.Count(c => c == ',') + 1 : 0;
+            if (!DotNet.TryFindType(arity == 0 ? bare : $"{bare}<{new string(',', arity - 1)}>", out _))
+                throw Wrong(constraint, "Unknown type", $"{constraint.Name} is not a .NET type", "no .NET type has this name",
+                    "Write the full name, as in System.IComparable<A>.", fallback: at);
+            return new ArgumentRule(rule.Kind, [variable.Name]) { Allowed = [constraint], At = at };
+        }
+
         var when = items.FindIndex(i => i is KeywordValue { Name: "when" });
         var conditional = rule.Kind is RuleKind.Only or RuleKind.Require or RuleKind.Limit;
         if (conditional != when >= 0 || conditional && items.Count != when + 3) throw Shape();

@@ -1,0 +1,52 @@
+namespace Lispish;
+
+// A type that takes type arguments, such as one that deftype or defunion names with variables.
+internal sealed class GenericType(string name, IReadOnlyList<string> variables, TypeExpr body) : TypeExpr
+{
+    public IReadOnlyList<string> Variables => variables;
+
+    public TypeExpr Body => body;
+
+    private protected override string Spelled() => name;
+
+    // The type with each variable replaced, shown as it was applied.
+    public TypeExpr Apply(IReadOnlyList<TypeExpr> arguments)
+    {
+        var bound = variables.Select((v, i) => (v, Type: i < arguments.Count ? arguments[i] : Any))
+            .ToDictionary(p => p.v, p => p.Type, StringComparer.Ordinal);
+        var applied = TypeSubstitution.Of(body, v => bound.GetValueOrDefault(v.Name));
+        return applied is DeclaredType declared
+            ? declared.WithArguments(arguments)
+            : arguments.Count == 0 ? applied.Named(name) : applied.Named(Applied(name, arguments));
+    }
+}
+
+// A type with its variables replaced; a variable that nothing is given for stays.
+internal static class TypeSubstitution
+{
+    public static TypeExpr Of(TypeExpr type, Func<TypeVariable, TypeExpr?> bound)
+    {
+        TypeExpr Each(TypeExpr t) => Of(t, bound);
+        return type switch
+        {
+            TypeVariable v => bound(v) ?? v,
+            NamedType { Arguments.Count: > 0 } n => new NamedType(n.Name, [.. n.Arguments.Select(Each)]),
+            UnionType u => Union([.. u.Choices.Select(Each)]),
+            IntersectionType all => new IntersectionType([.. all.All.Select(Each)]),
+            TupleType t => new TupleType([.. t.Items.Select(Each)]),
+            ShapeType s => new ShapeType([.. s.Entries.Select(e => e with { Type = Each(e.Type) })]),
+            BoundedType b => new BoundedType(Each(b.Type), [.. b.Bounds]),
+            WhereType w => new WhereType(Each(w.Type), w.Test, w.Description),
+            FunctionType f => new FunctionType([.. f.Parameters.Select(Each)], Each(f.Result),
+                f.Rest is null ? null : Each(f.Rest), f.Keys is null ? null : (ShapeType)Each(f.Keys)),
+            _ => type
+        };
+    }
+
+    // Without saying the same thing twice, and without nesting one union in another.
+    public static TypeExpr Union(params TypeExpr[] choices)
+    {
+        var flat = choices.SelectMany(c => c is UnionType u ? u.Choices : [c]).Distinct().ToArray();
+        return flat.Any(c => c.Equals(TypeExpr.Any)) ? TypeExpr.Any : flat is [var one] ? one : new UnionType(flat);
+    }
+}

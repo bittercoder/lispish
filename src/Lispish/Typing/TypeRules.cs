@@ -72,8 +72,20 @@ internal static class TypeRules
         TupleType tuple => Items(value) is { } items && items.Count() == tuple.Items.Count
             && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes)),
         FunctionType => Evaluator.IsCallable(value),
+        TypeVariable variable => variable.Constraints.All(c => Meets(value, c)),
         _ => true
     };
+
+    // Whether the .NET value that a value is carried as is of a constraint such as System.IComparable<A>.
+    public static bool Meets(SExprBase value, string constraint)
+    {
+        var bare = constraint.Split('<')[0];
+        var arity = constraint.Contains('<') ? constraint.Count(c => c == ',') + 1 : 0;
+        if (!DotNet.TryFindType(arity == 0 ? bare : $"{bare}<{new string(',', arity - 1)}>", out var wanted)) return true;
+        if (value is NilValue) return false;
+        var held = CarrierOf(value);
+        return wanted.IsGenericTypeDefinition ? Is(held, wanted) : wanted.IsAssignableFrom(held);
+    }
 
     public static Fit Between(TypeExpr from, TypeExpr to)
     {

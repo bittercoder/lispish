@@ -102,32 +102,36 @@
   "Defines a record for each case, as defrecord would, and name? to test for a value of any of them. match takes such a value apart."
   (unless (symbol? name)
     (%union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
-  (let [struct? (equals (first written) :struct)
-        rest-written (if struct? (rest written) written)
-        members? (fn [c] (and (list? c) (not (empty? c)) (equals (first c) :members)))
-        members (filter members? rest-written)
-        said (filter %meta-clause? rest-written)
-        cases (filter (fn [c] (not (or (members? c) (%meta-clause? c)))) rest-written)]
-    (when (empty? cases)
-      (%union-fail "defunion" (str name " needs at least one case")))
-    (when (any? keyword? cases)
-      (%union-fail "defunion" ":struct is written first, straight after the name"))
-    (when (> (count members) 1)
-      (%union-fail "defunion" "write the members of the union once, in one (:members ...)"))
-    (cond (every? symbol? cases)
-          ; The old cases' names can be types again, such as long, so they stop being records, but only when this is run.
-          `(do ~@(if (empty? said) '() (raise-error "defunion: only a union of records takes (:meta ...)"
-                                                    :title "Wrong place for metadata" :label "a union of .NET types takes no metadata"
-                                                    :hint "Remove the (:meta ...), or write each case with its fields."))
-             (%union-retire ~(%union-key name))
-             (defunion-types ~name ~@(if struct? '(:struct) '()) ~@cases ~@members))
-          (or struct? (not (empty? members)))
-          (%union-fail "defunion" "only a union of .NET types takes :struct or :members")
-          (any? symbol? cases)
-          (%union-fail "defunion"
-                       (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
-                            ") for a case with no fields"))
-          :else (%union-define-records name cases said))))
+  ; Name<A,B> is Name, and a field of a variable's type takes anything when it runs.
+  (let [generic (%union-generics name written)
+        name (first generic)
+        written (second generic)]
+    (let [struct? (equals (first written) :struct)
+          rest-written (if struct? (rest written) written)
+          members? (fn [c] (and (list? c) (not (empty? c)) (equals (first c) :members)))
+          members (filter members? rest-written)
+          said (filter %meta-clause? rest-written)
+          cases (filter (fn [c] (not (or (members? c) (%meta-clause? c)))) rest-written)]
+      (when (empty? cases)
+        (%union-fail "defunion" (str name " needs at least one case")))
+      (when (any? keyword? cases)
+        (%union-fail "defunion" ":struct is written first, straight after the name"))
+      (when (> (count members) 1)
+        (%union-fail "defunion" "write the members of the union once, in one (:members ...)"))
+      (cond (every? symbol? cases)
+            ; The old cases' names can be types again, such as long, so they stop being records, but only when this is run.
+            `(do ~@(if (empty? said) '() (raise-error "defunion: only a union of records takes (:meta ...)"
+                                                      :title "Wrong place for metadata" :label "a union of .NET types takes no metadata"
+                                                      :hint "Remove the (:meta ...), or write each case with its fields."))
+               (%union-retire ~(%union-key name))
+               (defunion-types ~name ~@(if struct? '(:struct) '()) ~@cases ~@members))
+            (or struct? (not (empty? members)))
+            (%union-fail "defunion" "only a union of .NET types takes :struct or :members")
+            (any? symbol? cases)
+            (%union-fail "defunion"
+                         (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
+                              ") for a case with no fields"))
+            :else (%union-define-records name cases said)))))
 
 (defn %meta-clause? [x] (and (list? x) (not (empty? x)) (equals (first x) :meta)))
 
