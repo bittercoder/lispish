@@ -152,6 +152,12 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
+            if (GuidedLine(text, syntax, list, cursor, locals) is { } guided)
+            {
+                yield return ([guided], 0);
+                continue;
+            }
+
             if (list.Kind != NodeKind.List || found.Contains(list.Start)) continue;
             if (list.Children.Count == 0 || list.Children[0].Kind != NodeKind.Atom) continue;
             var head = list.Children[0];
@@ -231,6 +237,8 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             var values = argument is null ? null : HintOf(argument);
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
             if (active >= 1) hint ??= completer.StillToImplement(text, list);
+            if (own is null && forwarded is null && active >= 0 && active < fitting.Count)
+                hint ??= values ?? Guides.Of(name).FirstOrDefault(g => g.Word == fitting[active])?.Hint;
             var called = forwarded?.Target ?? name;
             yield return ([.. shownWays.Select((w, i) => Line(w.Name, w.Parameters, active) with
             {
@@ -309,9 +317,11 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
     /// The parameter at the cursor, taking the items written one by one and passing over an optional parameter that an
     /// item cannot be, such as [doc] where no string is written.
     /// </summary>
-    internal static int PlaceAt(List<string> parameters, string text, Node call, int cursor)
+    internal static int PlaceAt(List<string> parameters, string text, Node call, int cursor) =>
+        PlaceAt(parameters, text, call.Children.Skip(1).ToList(), cursor);
+
+    private static int PlaceAt(List<string> parameters, string text, List<Node> items, int cursor)
     {
-        var items = call.Children.Skip(1).ToList();
         var at = 0;
         for (var i = 0; i < items.Count; i++)
         {

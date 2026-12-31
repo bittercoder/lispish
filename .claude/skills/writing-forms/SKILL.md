@@ -1,12 +1,12 @@
 ---
 name: writing-forms
-description: What a new Lispish form needs before it is done - docs, friendly errors and a Playground example. Use BEFORE adding a special form, macro, built-in or public library function, or changing how one is written or what it does, even if the user only asked for the form itself.
+description: What a new Lispish form needs before it is done - docs, types, signature help for its parts, friendly errors and a Playground example. Use BEFORE adding a special form, macro, built-in or public library function, or changing how one is written or what it does, even if the user only asked for the form itself.
 ---
 
 # Writing forms
 
-A form is done when a user can find it, read how to write it, understand what they got wrong and try it. A form that
-only works isn't done.
+A form is done when a user can find it, read how to write it, understand what they got wrong and try it, and the editor
+says what goes at each place as they write it. A form that only works isn't done.
 
 ## Where it goes
 
@@ -52,6 +52,49 @@ Help text lives where the name is defined. Completion, hover and `(doc name)` al
 
 A name also needs a chapter in the reference, `site/reference.txt`; the site build says if it has none. Add it to the
 guide page for its topic in `site/`, following the `writing-docs` skill.
+
+## Types
+
+Every parameter of a new or changed form has a type, so that editors can say what goes there and `lispish check` can
+judge it. A macro's `(declare (shape ...))` gives them; a function gives them with `:type`. Types of built-ins and special
+forms are in `src/Lispish/Typing/LibraryTypes.lsp` and `FormTypes.lsp`. `LibraryTypeTests` fails for a name that is not
+typed. Don't add it to `untyped.txt`, and take out the line of a form that you change.
+
+## Say how each part is written
+
+A part with a syntax of its own needs a `PartGuide`: any part written with brackets or `...`, such as `[binding...]`,
+`(catch pattern name body...)...` or `& names-and-values`, and a plain word that hides one, such as `template`. Plain
+names, `[x]`, `[:width columns]`, `body...` and `& more` need none. `ParameterGuidanceTests` fails for a part that has
+neither a guide nor a line in `tests/Lispish.Tests/vague-parts/`. Don't add to those files. When you change a form that
+has a line there, write its guide and delete the line.
+
+Add the guide to the file for its kind of part, `src/Lispish/PartGuides/PartGuides.<kind>.cs`. It is the same for a
+special form, a macro and a built-in, and is found by the name that is called, without a module's alias.
+
+```csharp
+("let", new("[name value...]",                                  // the word, exactly as the signature line shows it
+    "A vector of names and values in turn, as in [x 1 y (+ x 1)].",   // shown with the cursor at the part
+    new CallShape("[name value ...]", null,                     // the line shown with the cursor inside the brackets
+        new PartGuide("name", "A name, or a vector or map pattern that takes the value apart."),
+        new PartGuide("value", "An expression, which sees the names bound before it.")))),
+```
+
+- **Word** is a word of the signature, with its brackets and `...`. An option is as shown, `[:name value]`.
+- **Hint** is a sentence of at least five words saying what to write, with an example where that is shorter.
+- **Shapes** are needed where the word has a `(` in it. Write the brackets that are typed, so `(after milliseconds
+  body...)` and not `[(after ...)]`. Give one for each way of writing the part. A last word of `...` says that the words
+  before it repeat, as in `[name value ...]`. A first word that starts with `'` or `:` is literal, such as
+  `('catch pattern name body...)`, and picks that shape wherever it is written.
+- **Parts** of a shape are `PartGuide`s for its words, which may have shapes of their own. Every structured word of a
+  shape needs one.
+- **`CallShape.ParameterList`** is a vector of parameters, shown as the one of `defn` is. Don't write it out again.
+
+An option that takes one of a set of values has them offered: give the parameter a type such as
+`(enum :a :b)`, or, where only C# checks it, add the set to `Choices` and the option to `ValueHelp.Options`.
+
+Check it in the editor: `pnpm repl:web`, type the call a part at a time, and read the signature panel with the cursor
+before each part and inside each bracket. In a test, `new SignatureHelper(evaluator).At(source, cursor)` gives the same
+line; `PartGuideTests` shows how.
 
 ## Errors
 
@@ -108,6 +151,8 @@ pnpm repl:web                                    # open the page and try yours, 
 ## Before you finish
 
 - [ ] Docstring or signature and doc, and `(doc name)` reads well.
+- [ ] Each parameter has a type, and the name is not in `untyped.txt`.
+- [ ] Each structured part has a `PartGuide`, seen in the editor, and no line in `vague-parts/`.
 - [ ] In the reference, and in the guide page for its topic.
 - [ ] Each way to get it wrong has a friendly, recorded error.
 - [ ] In a Playground example of 14 lines or fewer, which you have run.
