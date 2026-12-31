@@ -116,14 +116,20 @@ internal static class TypePlace
 
     // Whether this is the type that follows the :returns of a form.
     private static bool IsResult(string text, Node form, Node child) =>
-        form.Kind == NodeKind.List && form.Children.IndexOf(child) is > 1 and var at
-        && Word(text, form.Children[at - 1]) == ":returns" && IsResultMarker(text, form, at - 1);
+        IsResultAt(text, form, form.Children.IndexOf(child));
 
-    private static bool IsDeftype(string text, Node form) => form.Head is { } head && Word(text, head) == "deftype";
+    private static bool IsResultAt(string text, Node form, int at) =>
+        at > 1 && form.Kind == NodeKind.List && Is(text, form.Children[at - 1], ":returns")
+        && IsResultMarker(text, form, at - 1);
+
+    private static bool IsDeftype(string text, Node form) => form.Head is { } head && Is(text, head, "deftype");
 
     // Whether this is the type that a deftype gives its name to.
     private static bool IsAliased(string text, Node form, Node child) =>
-        IsDeftype(text, form) && form.Children.IndexOf(child) >= 2 && child.Kind != NodeKind.String;
+        IsDeftype(text, form) && IsAliasedAt(form, form.Children.IndexOf(child));
+
+    // Of a deftype.
+    private static bool IsAliasedAt(Node form, int at) => at >= 2 && form.Children[at].Kind != NodeKind.String;
 
     // Whether a list is part of a type that a parameter, a result or a deftype is written with.
     public static bool IsInType(string text, Node list) => !IsInTest(text, list) && IsWrittenInType(text, list);
@@ -146,20 +152,37 @@ internal static class TypePlace
     // The types that are written: of parameters, of results and of what deftype names.
     public static IEnumerable<Node> Written(string text, IEnumerable<Node> nodes)
     {
-        foreach (var node in nodes)
-        {
-            var marker = node.Kind == NodeKind.List && IsParameter(text, node)
-                ? node.Children.FindIndex(c => Word(text, c) == ":type")
-                : -1;
-            var found = marker < 0
-                ? Written(text, node.Children)
-                : Written(text, node.Children.Take(marker)).Concat(node.Children.Skip(marker + 1));
-            foreach (var type in found) yield return type;
-            // Those of the result are found again by the walk above, which takes it for code.
-            foreach (var child in node.Children.Where(c => IsResult(text, node, c) || IsAliased(text, node, c)))
-                yield return child;
-        }
+        var written = new List<Node>();
+        foreach (var node in nodes) Gather(text, node, written);
+        return written;
     }
+
+    // Every node of a document is visited at each change, so a node with no type allocates nothing here.
+    private static void Gather(string text, Node node, List<Node> written)
+    {
+        var children = node.Children;
+        if (children.Count == 0) return;
+
+        var marker = -1;
+        if (node.Kind == NodeKind.List)
+            for (var i = 0; marker < 0 && i < children.Count; i++)
+                if (Is(text, children[i], ":type"))
+                    marker = i;
+        // Asked only of a list with a :type in it, as it takes words from the text.
+        if (marker >= 0 && !IsParameter(text, node)) marker = -1;
+
+        for (var i = 0; i < (marker < 0 ? children.Count : marker); i++) Gather(text, children[i], written);
+        for (var i = marker < 0 ? children.Count : marker + 1; i < children.Count; i++) written.Add(children[i]);
+
+        // Those of the result are found again by the walk above, which takes it for code.
+        var deftype = IsDeftype(text, node);
+        for (var i = 1; i < children.Count; i++)
+            if (IsResultAt(text, node, i) || deftype && IsAliasedAt(node, i))
+                written.Add(children[i]);
+    }
+
+    private static bool Is(string text, Node node, string word) =>
+        text.AsSpan(node.Start, Math.Min(node.End, text.Length) - node.Start).SequenceEqual(word);
 
     // The names of types in one type: all but the operators, the values of a set and the code of a test.
     private static IEnumerable<Node> Named(string text, Node type)

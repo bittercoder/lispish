@@ -120,7 +120,7 @@ internal sealed partial class Server
     {
         var written = text[d.Start..d.End];
         if (d.Form.Contains("macro")) return written;
-        var form = Syntax.Of(written).Top.FirstOrDefault();
+        var form = Syntax.OfPiece(written).Top.FirstOrDefault();
         if (form is not { Children.Count: > 1 }) return d.Signature(text);
         return TextDefinition.Of(written, form) is { } found
             ? $"{found.Name.TextIn(written)} {found.Parameters.TextIn(written)}"

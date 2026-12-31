@@ -26,7 +26,7 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
     // A docstring puts the parameters of a defn below its first line.
     private static string? SplitDefn(string form, int newline)
     {
-        if (Syntax.Of(form).Top.FirstOrDefault() is not { } node
+        if (Syntax.OfPiece(form).Top.FirstOrDefault() is not { } node
             || TextDefinition.Of(form, node) is not { } found || found.Parameters.End <= newline)
             return null;
         var head = node.Children[0].TextIn(form);

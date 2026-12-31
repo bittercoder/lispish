@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 // The types and constraints that a text declares, which may not have run.
@@ -16,14 +18,23 @@ internal static class TextTypes
             ?? new NamedType(TypeSyntax.Canonical(symbol.Name));
     }
 
+    private sealed record Declarations(List<(string Name, TypeExpr Type)> Aliases, Dictionary<string, TypeExpr> Known);
+
+    // An editor asks of the same text for each type it reads, so what a text declares is kept for as long as it is.
+    private static readonly ConditionalWeakTable<string, Declarations> Types = [];
+
+    private static readonly ConditionalWeakTable<string, List<(string Name, Constraint Constraint)>> Rules = [];
+
+    private static Declarations Declared(string text) => Types.GetValue(text, ReadTypes);
+
     // In the order written, as each may be worked out from those before it.
-    private static (List<(string Name, TypeExpr Type)> Aliases, Dictionary<string, TypeExpr> Known) Declared(string text)
+    private static Declarations ReadTypes(string text)
     {
         var aliases = new List<(string, TypeExpr)>();
         var known = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
         TypeExpr Named(Symbol symbol) =>
             known.GetValueOrDefault(symbol.Name) ?? new NamedType(TypeSyntax.Canonical(symbol.Name));
-        foreach (var form in Declarations(text, "deftype", "defrecord"))
+        foreach (var form in Declaring(text, "deftype", "defrecord"))
             if (((Symbol)form.First).Name == "defrecord")
             {
                 if (form.Count > 2 && form[1] is Symbol record)
@@ -36,7 +47,7 @@ internal static class TextTypes
                 known[name] = type is GenericType ? type : type.Named(name);
             }
 
-        return (aliases, known);
+        return new(aliases, known);
     }
 
     /// <summary>
@@ -71,12 +82,17 @@ internal static class TextTypes
         return read;
     }
 
-    public static IEnumerable<(string Name, Constraint Constraint)> Constraints(string text)
+    public static IEnumerable<(string Name, Constraint Constraint)> Constraints(string text) =>
+        Rules.GetValue(text, ReadConstraints);
+
+    private static List<(string Name, Constraint Constraint)> ReadConstraints(string text)
     {
+        var rules = new List<(string, Constraint)>();
         var aliases = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
         foreach (var (name, type) in Aliases(text)) aliases[name] = type;
-        foreach (var form in Declarations(text, "defconstraint"))
-            if (Constraint(form, aliases) is { } found) yield return (found.Name, found);
+        foreach (var form in Declaring(text, "defconstraint"))
+            if (Constraint(form, aliases) is { } found) rules.Add((found.Name, found));
+        return rules;
     }
 
     /// <summary>A constraint as its <c>defconstraint</c> writes it, without what runs it; null if it is half written.</summary>
@@ -98,7 +114,7 @@ internal static class TextTypes
         }
     }
 
-    private static IEnumerable<List> Declarations(string text, params string[] words)
+    private static IEnumerable<List> Declaring(string text, params string[] words)
     {
         foreach (var node in Syntax.Of(text).Top)
             if (node.Head is { } head && words.Contains(text[head.Start..head.End])

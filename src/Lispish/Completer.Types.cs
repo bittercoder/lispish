@@ -36,7 +36,7 @@ public sealed partial class Completer
         if (InDeclaration(text, start, cursor) is { } rule) return rule;
         if (InDotNetDeclaration(text, start, cursor) is { } member) return member;
         if (ShapeKeys(text, start, cursor) is { } keys) return keys;
-        if (TypePlace.At(text, Read(text), start, cursor) is { } place) return InType(text, start, cursor, place);
+        if (TypePlace.At(text, Syntax.Of(text), start, cursor) is { } place) return InType(text, start, cursor, place);
         if (typed.Length > 0 && typed[0] != ':') return null;
 
         var argument = ArgumentAt(text, cursor);
@@ -49,7 +49,7 @@ public sealed partial class Completer
     // Within (declare-dotnet Type ...): the names of the type's members, and the effects.
     private Completions? InDotNetDeclaration(string text, int start, int cursor)
     {
-        var chain = CompletionScope.Around(Read(text), cursor);
+        var chain = CompletionScope.Around(Syntax.Of(text), cursor);
         var form = chain.FindLast(n => n.Head is { } head && text[head.Start..head.End] == "declare-dotnet");
         if (form is null || form.Children.Count < 2) return null;
         var typed = text[start..cursor];
@@ -67,7 +67,7 @@ public sealed partial class Completer
     // Within (declare rule...): the rules, the names of the function's parameters, and the values that :when can ask for.
     private Completions? InDeclaration(string text, int start, int cursor)
     {
-        var chain = CompletionScope.Around(Read(text), cursor);
+        var chain = CompletionScope.Around(Syntax.Of(text), cursor);
         var at = chain.FindLastIndex(n => n.Kind == NodeKind.List && DeclaredRules.IsDeclaration(text, n));
         if (at < 1) return null;
         // "pure" stands on its own, not in a rule.
@@ -220,7 +220,7 @@ public sealed partial class Completer
     internal NameHelp? TypedHelp(string name, string text, int cursor)
     {
         var start = SourceReaders.Of(text).NameStart(cursor);
-        if (TypePlace.At(text, Read(text), start, cursor) is { } place)
+        if (TypePlace.At(text, Syntax.Of(text), start, cursor) is { } place)
         {
             if (place.Part == TypePlace.Part.Bounds && name.StartsWith(':')
                 && ConstraintsSeen(text).GetValueOrDefault(name[1..]) is { } constraint)
@@ -244,7 +244,7 @@ public sealed partial class Completer
 
     // A record or class of the program's own has the name before a built-in type does.
     private bool IsOwnType(string name, string text) =>
-        Written(text, Read(text), -1, Forms).ContainsKey(name) || RequiredLibraries.In(text).ContainsKey(name)
+        Written(text, Syntax.Of(text), -1, Forms).ContainsKey(name) || RequiredLibraries.In(text).ContainsKey(name)
         || evaluator.TypeNamesInScope().Any(t => t.Name == name);
 
     private static NameHelp? HelpOfValue(IReadOnlyList<TypeValue> values, string name) =>
