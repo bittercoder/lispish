@@ -18,6 +18,8 @@ public class CompleterInferredTests
     [InlineData("(defn f [(x :type (or String nil))] (if (some? x) (x.Le|")]
     [InlineData("(defn f [(x :type (or String nil))] (if (some? x) (x.Le|) nil))")]
     [InlineData("(for [s [\"a\" \"b\"]] (s.Le|")]
+    [InlineData("(defclass C (method M [this (s string)] void (s.Le|")]
+    [InlineData("(defrecord r [(a :type String)] (:members (method M [this] void (let [s (:a this)] (s.Le|")]
     [InlineData("(for [s [\"a\" \"b\"]] (s.Le|))")]
     [InlineData("(map (fn [s] (s.Le|)) [\"a\"])")]
     [InlineData("(match \"a\" s (s.Le|")]
