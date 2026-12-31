@@ -389,8 +389,9 @@ internal sealed class SymbolResolver
         {
             switch (type)
             {
-                case Symbol:
-                    Reference(type, scope, UseKind.Type);
+                // A name is checked as any other is, but for the one type word that names nothing else.
+                case Symbol symbol:
+                    Reference(type, scope, symbol.Name == "object" ? UseKind.Type : UseKind.Code);
                     break;
                 case VectorValue vector:
                     foreach (var item in vector.Items) TypeOperand(item, scope);
@@ -399,7 +400,7 @@ internal sealed class SymbolResolver
                     foreach (var pair in map.Items) TypeOperand(pair.Value, scope);
                     break;
                 case List { IsEmpty: false, First: Symbol head } list:
-                    if (!TypeSyntax.Operators.Contains(head.Name)) Reference(head, scope, UseKind.Type);
+                    if (!TypeSyntax.Operators.Contains(head.Name)) Reference(head, scope);
                     var parts = list.Rest.ToArray();
                     for (var i = 0; i < parts.Length; i++)
                         if (head.Name == "where" && i == 1) Walk(parts[i], scope, top: false);

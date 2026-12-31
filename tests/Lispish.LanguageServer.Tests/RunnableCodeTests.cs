@@ -23,4 +23,19 @@ public class RunnableCodeTests
 
         Assert.Empty(problems);
     }
+
+    [Theory]
+    [InlineData("(matches? strin \"a\")", "strin")]
+    [InlineData("(values-of colr)", "colr")]
+    public void AMisspeltTypeIsStillReported(string code, string name)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, code);
+
+        var problems = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+            .Select(d => (string)d!["message"]!);
+
+        Assert.Contains(problems, message => message.Contains(name));
+    }
 }
