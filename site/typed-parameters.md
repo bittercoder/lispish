@@ -62,7 +62,8 @@ Each entry says what to write. Those that Lispish can work out come first:
 ## Before it runs
 
 Your editor and [`lispish check`](tools.md) report a value that can't fit, in the words that running would use. They
-judge what is written out, such as `"ten"` or `:lihgt`, and names whose type you declared:
+judge what is written out, such as `"ten"` or `:lihgt`, names whose type you declared, and what can be worked out, such
+as each item of `[1 (name)]` where `name` returns a `String`:
 
 ```lisp no-run
 (defn wait [(seconds :type Integer)] seconds)
