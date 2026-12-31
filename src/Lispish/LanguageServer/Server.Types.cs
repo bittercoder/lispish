@@ -55,6 +55,9 @@ internal sealed partial class Server
             });
         }
 
+        // What each definition that says what it returns gives last, to be judged once names can be told.
+        var results_ = new System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)>();
+
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
         {
@@ -115,6 +118,12 @@ internal sealed partial class Server
                 && Evaluator.UnfitResult(closure, form.Last()) is { } result)
                 Report(result);
             foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
+            var function_ = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
+                && DefinitionHeads.IsDefine(Evaluator.Unprefixed(def)) && form[1] is Symbol ? lambda : form;
+            if (closure is { Returns: { Type: not MatchType } returns, IsAsync: false, TypeVariables.Count: 0 }
+                && !Unify.HasVariables(returns.Type) && function_.Last() is (Symbol or List) and var last
+                && !(function_.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
+                results_.Add((closure, function_, last));
             if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
@@ -440,6 +449,11 @@ internal sealed partial class Server
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
         }
+
+        foreach (var (closure, form, last) in results_)
+            if (last.Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position)))
+                && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs) is { } wrong)
+                Report(wrong);
 
         // What the shape of a macro says each expression of a call gives. The conditions of the language's own forms are
         // told as conditions, above.
