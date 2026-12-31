@@ -252,11 +252,35 @@ public sealed partial class Evaluator
         Func<SExprBase, DeclaredParameter?> declaredAs) =>
         Judged(function, declared.Name, declared, given, call.Position,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
+        : JudgedItems(function, declared, given, declaredAs) is { } item ? item
         : given is Symbol or List && declaredAs(given) is { } from
           && (Unify.Never(from.Type, declared.Type)
               || from.Type.Because is not null && Unify.Never(Head(from.Type), Head(declared.Type)))
             ? from.Why is null ? WrongName(function, declared, given, from) : WrongInferred(function, declared, given, from)
             : null;
+
+    // The items of a list or vector that is made by a call, which is code until it runs.
+    private EvalException? JudgedItems(string function, DeclaredParameter declared, SExprBase given,
+        Func<SExprBase, DeclaredParameter?> declaredAs)
+    {
+        if (given is not List { Count: > 1, First: Symbol { Name: "list" or "vector" } made } call
+            || Mismatch.Held(declared.Type) is not NamedType { Arguments: [var item] } wanted
+            || wanted.Name != "Seq" && !string.Equals(wanted.Name, made.Name, StringComparison.OrdinalIgnoreCase)
+            // The language's own, and not a function of the program's by its name.
+            || declaredAs(given)?.Type is not NamedType { Name: var gives }
+            || !string.Equals(gives, made.Name, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        for (var i = 1; i < call.Count; i++)
+            if (TypeSyntax.IsLiteral(call[i]) && IsRefused(call[i], declared with { Type = item }))
+            {
+                var found = new Mismatch(Trouble.Wrong, [new PathStep(i - 1)], call[i], item);
+                var at = call[i].Position.IsKnown ? call[i].Position : call.Position;
+                return Inside(function, declared.Name, declared, found, at, call[i].Position.IsKnown);
+            }
+
+        return null;
+    }
 
     // A container without what it holds, as one case of a match-arg that is a List is never a Map.
     private static TypeExpr Head(TypeExpr type) =>

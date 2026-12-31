@@ -430,7 +430,16 @@ internal sealed partial class Server
             if (thrown.Holds(span)) return;
             if (!callees.TryGetValue(name, out var callee)) callees[name] = callee = Callee(name);
             if (name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
-            if (callee is var (closure, macro))
+            if (callee is null && Records().GetValueOrDefault(name) is RecordStaticType record
+                && file.Definitions.All(d => d.Name != name || d.Form is "defrecord" or "defunion")
+                && written.Count - 1 == record.Fields.Count)
+            {
+                foreach (var (field, argument) in record.Fields.Zip(written.Rest))
+                    if (Evaluator.Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
+                            argument, written, KnownAs) is { } wrong)
+                        Report(wrong);
+            }
+            else if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs))

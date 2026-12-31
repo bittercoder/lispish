@@ -216,7 +216,11 @@ public sealed partial class Evaluator
         }
 
         var expanded = ExpandTypeName(written, env);
-        if (expanded != name) return new NamedType(expanded);
+        // A defenum's .NET type has a number in its name, which is not shown.
+        if (expanded != name)
+            return DotNet.TryFindType(expanded, out var made) && made is { IsEnum: true, Assembly.IsDynamic: true }
+                ? new NamedType(expanded).Named(name)
+                : new NamedType(expanded);
         var canonical = TypeSyntax.Canonical(name);
         if (BuiltInType.All.ContainsKey(canonical)) return new NamedType(canonical);
         if (DotNet.TryFindType(name, out _) || TypeNames.TrySplitGeneric(name, out var open, out _) && DotNet.TryFindType(open, out _))
