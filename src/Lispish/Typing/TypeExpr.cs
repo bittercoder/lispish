@@ -55,12 +55,22 @@ public sealed class NamedType(string name, params TypeExpr[] arguments) : TypeEx
 /// <summary>A record or union that the program declares, which is matched by what it was declared as.</summary>
 internal sealed class DeclaredType(string name, RecordType? record, SExprBase? test) : TypeExpr
 {
+    private IReadOnlyList<TypeExpr> _arguments = [];
+
+    public string Name => name;
+
+    // What a generic union is applied to, which is judged before running and not when it runs.
+    public IReadOnlyList<TypeExpr> Arguments => _arguments;
+
+    public DeclaredType WithArguments(IReadOnlyList<TypeExpr> arguments) =>
+        new(name, Record, Test) { _arguments = arguments };
+
     public RecordType? Record { get; } = record;
 
     /// <summary>The function that tells a union's values apart.</summary>
     public SExprBase? Test { get; } = test;
 
-    private protected override string Spelled() => name;
+    private protected override string Spelled() => Arguments.Count == 0 ? name : Applied(name, Arguments);
 }
 
 /// <summary>A type variable that a signature declares, such as the <c>A</c> of <c>name&lt;A&gt;</c>.</summary>
@@ -68,6 +78,9 @@ public sealed class TypeVariable(string name) : TypeExpr
 {
     /// <summary>The variable's name.</summary>
     public string Name { get; } = name;
+
+    // The .NET types that where-type holds it to.
+    internal IReadOnlyList<string> Constraints { get; init; } = [];
 
     /// <inheritdoc/>
     private protected override string Spelled() => Name;

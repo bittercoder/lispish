@@ -1,0 +1,13 @@
+error: Wrong type
+  ┌─ main.lsp:4:11
+  │
+1 │ (defrecord Order [(note :type String)])
+  │                               ------ Order's note is declared String
+  ⋮
+4 │   (filter :note orders))
+  │           ^^^^^ this gives String
+
+filter: pred must give Boolean, but :note gives String
+
+To ask whether there is a value, use some?.
+Checked 1 file: 1 error.

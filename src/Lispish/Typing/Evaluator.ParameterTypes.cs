@@ -4,7 +4,11 @@ using System.Runtime.CompilerServices;
 namespace Lispish;
 
 // The type declared for one parameter, or for a name that def binds.
-internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At);
+internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At)
+{
+    // Why the type is what it is, where it was worked out and not declared.
+    public string? Why { get; init; }
+}
 
 // The declared types of a function's parameters, in step with them, and the scope their tests are run in.
 internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, Environment Scope)
@@ -84,12 +88,48 @@ public sealed partial class Evaluator
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });
+        DefineBuiltin("%union-generics", args => UnionGenerics(args[0], args[1], args[2] is StringValue module ? module.Value : ""));
         DefineBuiltin("%matches", args => Boolean(Matches(args[0], args[1], ((StringValue)args[2]).Value)));
         DefineBuiltin("type-of", args => args is [var value]
                 ? TypeOf(value)
                 : throw EvalException.Misused("type-of expects (type-of value)"),
             signature: ["value"],
             doc: "The name of the value's type, such as Integer, String, a record's name or a .NET type's. That of nil is nil.");
+    }
+
+    // The variables of each union that was declared with them, by module and name.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Space, string Name), IReadOnlyList<string>>
+        _genericUnions = new();
+
+    // The union's name without its variables, and its cases with Any where a field's type mentions one.
+    private List UnionGenerics(SExprBase written, SExprBase cases, string module)
+    {
+        if (written is not Symbol symbol) return Pair(written, cases);
+        var (name, variables) = GenericName.Split(symbol.Name);
+        if (variables.Count == 0)
+        {
+            _genericUnions.TryRemove((module, name), out _);
+            return Pair(written, cases);
+        }
+
+        _genericUnions[(module, name)] = variables;
+
+        SExprBase Erased(SExprBase type) => type switch
+        {
+            Symbol s when variables.Contains(s.Name) => new Symbol("Any") { Position = s.Position },
+            List { IsEmpty: false } list => BindingList.Build([.. list.Select(Erased)], list.Position),
+            _ => type
+        };
+        SExprBase Field(SExprBase field) => field is List annotated && TypeSyntax.IsAnnotated(annotated)
+            ? BindingList.Build([annotated.First, new KeywordValue("type"), Erased(TypeSyntax.Split(annotated).Type)], annotated.Position)
+            : field;
+        SExprBase Case(SExprBase each) => each is List { IsEmpty: false, First: Symbol } list
+            ? BindingList.Build([list.First, .. list.Rest.Select(Field)], list.Position)
+            : each;
+
+        return Pair(GenericName.Bare(symbol), cases is List all ? BindingList.Build([.. all.Select(Case)], all.Position) : cases);
+
+        static List Pair(SExprBase name, SExprBase cases) => new([name, cases]);
     }
 
     private static SExprBase TypeOf(SExprBase value) => value switch
@@ -145,8 +185,18 @@ public sealed partial class Evaluator
 
         if (Lookup(name + "?") is { } test)
         {
-            if (test is BuiltinFunction { Tests: { } record }) return new DeclaredType(name, record, null);
-            if (_unionTypes.ContainsKey(name[(name.LastIndexOf('/') + 1)..])) return new DeclaredType(name, null, test);
+            var bare = name[(name.LastIndexOf('/') + 1)..];
+            var space = test switch
+            {
+                BuiltinFunction { Tests: { } own } => own.Space,
+                ClosureValue closure => closure.Environment.ModuleName,
+                _ => null
+            } ?? "";
+            TypeExpr Generic(TypeExpr declared) => _genericUnions.TryGetValue((space, bare), out var variables)
+                ? new GenericType(name, variables, declared)
+                : declared;
+            if (test is BuiltinFunction { Tests: { } record }) return Generic(new DeclaredType(name, record, null));
+            if (_unionTypes.ContainsKey(bare)) return Generic(new DeclaredType(name, null, test));
         }
 
         var expanded = ExpandTypeName(written, env);
@@ -175,11 +225,22 @@ public sealed partial class Evaluator
 
     // Without running, what a name means is what the caller says of it, or else it is kept as written.
     private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running,
-        Func<Symbol, TypeExpr>? named = null) =>
-        Declare(name, type, running ? ReadType(type, env) : TypeSyntax.Read(type, named), whole);
+        Func<Symbol, TypeExpr>? named = null, Dictionary<string, TypeExpr>? variables = null)
+    {
+        Func<Symbol, TypeExpr>? meaning = running ? symbol => TypeNamedBy(symbol, env) : named;
+        if (variables is not null)
+        {
+            var others = meaning ?? (symbol => new NamedType(TypeSyntax.Canonical(symbol.Name)));
+            meaning = symbol => variables.GetValueOrDefault(symbol.Name) ?? others(symbol);
+        }
+
+        return Declare(name, type,
+            TypeSyntax.Read(type, meaning, running ? keyword => ConstraintNamedBy(keyword, env) : null), whole);
+    }
 
     private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole) =>
-        new(name, type, TypeSyntax.Written(written, type), written.Position.IsKnown ? written.Position : whole.Position);
+        new(name, type, Unify.HasVariables(type) ? Unify.Show(type) : TypeSyntax.Written(written, type),
+            written.Position.IsKnown ? written.Position : whole.Position);
 
     // The declared types of a macro's parameters, in step with them.
     internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
@@ -221,14 +282,10 @@ public sealed partial class Evaluator
 
     // None of the built-in names is an enum, and looking for a .NET type by one of them is slow.
     private static Type? EnumOf(TypeExpr type) =>
-        WithoutNil(type) is NamedType { Name: var name } && !BuiltInType.All.ContainsKey(name)
+        TypeSubstitution.WithoutNil(type) is NamedType { Name: var name } && !BuiltInType.All.ContainsKey(name)
         && DotNet.TryFindType(name, out var found) && found.IsEnum
             ? found
             : null;
-
-    // T for (or T nil), and any other type as it is.
-    private static TypeExpr WithoutNil(TypeExpr type) =>
-        type is UnionType { Choices: [var one, var other] } && other.Equals(TypeExpr.Nil) ? one : type;
 
     // Whether a value fits, and what is bound for it.
     private bool TryAdmit(SExprBase value, TypeExpr type, Environment scope, SourcePosition at, out SExprBase bound)
@@ -327,7 +384,7 @@ public sealed partial class Evaluator
     // What the :error of a program's own constraint says, where that is what refuses the value.
     private static string? Complaint(TypeExpr type, SExprBase given)
     {
-        if (WithoutNil(type) is not BoundedType bounded || !TypeRules.Accepts(given, bounded.Type)) return null;
+        if (TypeSubstitution.WithoutNil(type) is not BoundedType bounded || !TypeRules.Accepts(given, bounded.Type)) return null;
         // The first that refuses, as a later check may rely on an earlier one.
         var broken = bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
             && (held.Native ?? held.Run) is { } holds ? holds(given, b.Values) : true));
@@ -344,7 +401,8 @@ public sealed partial class Evaluator
         _ => null
     };
 
-    private static string Advice(DeclaredParameter declared, SExprBase given) => given is NilValue
+    private static string Advice(DeclaredParameter declared, SExprBase given) =>
+        given is NilValue && !Unify.HasVariables(declared.Type)
         ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
         : $"Give {declared.Name} a value that fits, or change its declared type.";
 
