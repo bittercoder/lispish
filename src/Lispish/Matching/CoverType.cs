@@ -79,7 +79,9 @@ internal sealed record CoverCtor(string Key, int Arity, CoverFamily? Family, str
         _ => new CoverCtor($"value:{value.ToSyntax()}", 0, null, value.ToSyntax())
         {
             Sort = CoverKind.Value, Value = value, IsEnum = isEnum,
-            Type = value is KeywordValue ? new NamedType("Keyword")
+            // A member of an enum is of the enum, which the keyword that writes it does not say.
+            Type = isEnum ? null
+                : value is KeywordValue ? new NamedType("Keyword")
                 : Inference.LiteralName(value) is { } name ? new NamedType(name) : null
         }
     };
@@ -135,7 +137,7 @@ internal sealed class CoverType
         var values = DotNet.EnumValues(found).Select(v => CoverCtor.Constant(v.Value, isEnum: true));
         return found.Assembly.IsDynamic
             ? [.. values]
-            : [.. values, new CoverCtor("other", 0, null, "_") { Sort = CoverKind.Other }];
+            : [.. values, new CoverCtor("other", 0, null, "a number with no name") { Sort = CoverKind.Other }];
     }
 
     // The constructors of a choice: those of each member, or the member itself where they cannot be listed.
@@ -146,7 +148,11 @@ internal sealed class CoverType
         {
             if (member.Equals(TypeExpr.Any)) return null;
             foreach (var ctor in CtorsOf(member) ?? [new CoverCtor($"type:{member}", 1, null, member.ToString()) { Sort = CoverKind.Type, Type = member }])
-                found.TryAdd(ctor.Key, ctor);
+            {
+                // Two instances of one sum have the same cases, whose fields may hold different things.
+                if (!found.TryAdd(ctor.Key, ctor) && ctor.Arity > 0 && ctor.Family is { Kind: CoverKind.Sum or CoverKind.Record })
+                    found[ctor.Key] = found[ctor.Key] with { Field = static _ => CoverType.Unknown };
+            }
         }
 
         return [.. found.Values];

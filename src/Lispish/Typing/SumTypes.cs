@@ -29,7 +29,9 @@ internal static class SumTypes
     {
         RecordStaticType { Declared: { CaseName: not null, Definition: { Kind: TypeDefKind.Sum, Cases.Count: > 1 } sum } use } =>
             Union(sum, use.Arguments),
-        UnionType union => TypeSubstitution.Union([.. union.Choices.Select(Widened)]),
+        // Left as it is where nothing widens, which keeps the name that deftype gave it.
+        UnionType union when union.Choices.Select(Widened).ToArray() is var wider
+            && wider.Zip(union.Choices).Any(p => !ReferenceEquals(p.First, p.Second)) => TypeSubstitution.Union(wider),
         NamedType { Arguments: [var item], Declared: null } named when Widened(item) is var wider && !ReferenceEquals(wider, item) =>
             new NamedType(named.Name, wider),
         _ => type

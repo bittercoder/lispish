@@ -76,6 +76,12 @@ public sealed class MatchCoverageTests
         Assert.Equal($"match: earlier clauses fit all that {clause} does", found.Whole!.Text);
     }
 
+    [Theory]
+    [InlineData("(defn f [(xs :type (List Integer))] :returns Integer (match xs (System.Collections.IEnumerable l) 1))")]
+    [InlineData("(defunion S (a) (b))\n(defn f [(s :type a)] :returns Integer (match s (a) 1 (b) 2))")]
+    [InlineData("(defunion Box<T> (box (v :type T)))\n(defn f [(x :type (or (Box Integer) (Box String)))] :returns Integer (match x (box (System.String s)) 1 (box v) 2))")]
+    public void Strict_says_nothing_of_what_it_cannot_tell(string source) => Assert.Empty(Found("(strict)\n" + source));
+
     [Fact]
     public void Types_of_the_programs_own_are_not_taken_to_cover_each_other() => Assert.Empty(Found("""
         (defclass Vehicle (:closed))
@@ -87,7 +93,7 @@ public sealed class MatchCoverageTests
     [Theory]
     [InlineData("(defn f [(u :type (or String nil))] :returns Integer (match u nil 1))", "String")]
     [InlineData("(defn f [(x :type (or String Int32))] :returns Integer (match x (System.String s) 1))", "Int32")]
-    [InlineData("(defn f [(x :type System.DayOfWeek)] :returns Integer (match x :Monday 1 :Tuesday 2 :Wednesday 3 :Thursday 4 :Friday 5 :Saturday 6 :Sunday 7))", "_")]
+    [InlineData("(defn f [(x :type System.DayOfWeek)] :returns Integer (match x :Monday 1 :Tuesday 2 :Wednesday 3 :Thursday 4 :Friday 5 :Saturday 6 :Sunday 7))", "a number with no name")]
     [InlineData("(defn f [(x :type (List Integer))] :returns Integer (match x [a] 1))", "(list) and (list _ _ & _)")]
     public void Strict_asks_for_what_the_declared_type_shows(string source, string missing)
     {

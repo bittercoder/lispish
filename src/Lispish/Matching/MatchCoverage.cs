@@ -15,6 +15,9 @@ internal sealed record Witness(CoverCtor? Ctor, IReadOnlyList<Witness> Args)
         ? $"({string.Join(' ', Ctor.Fields.Prepend(Ctor.Qualifier + Ctor.Name))})"
         : Ctor is { Kind: CoverKind.Type } ? $"({Ctor.Name} x)" : Nested;
 
+    /// <summary>Whether <see cref="Pattern"/> can be written: a type that takes arguments is no head of a pattern.</summary>
+    public bool Writable => !Pattern.StartsWith("((", StringComparison.Ordinal);
+
     // Inside another pattern, names would have to differ from each other, so there are none.
     private string Nested => Ctor switch
     {
@@ -23,11 +26,14 @@ internal sealed record Witness(CoverCtor? Ctor, IReadOnlyList<Witness> Args)
             $"({string.Join(' ', Args.Select(a => a.Nested).Prepend(Ctor.Qualifier + Ctor.Name))})",
         { Kind: CoverKind.List } => ListPattern(),
         { Kind: CoverKind.Type } => $"({Ctor.Name} _)",
+        { Kind: CoverKind.Other } => "_",
         _ => Ctor.Name
     };
 
     /// <summary>How an error names it: a case, a type or a value by itself where that says all.</summary>
-    public string Said => Ctor is { Kind: CoverKind.Sum or CoverKind.Record or CoverKind.Type } && IsShallow ? Ctor.Name : Pattern;
+    public string Said => Ctor is { Kind: CoverKind.Sum or CoverKind.Record or CoverKind.Type or CoverKind.Other } && IsShallow
+        ? Ctor.Name
+        : Pattern;
 
     private bool IsShallow => Args.All(a => a.Ctor is null);
 
@@ -91,6 +97,10 @@ internal static class MatchCoverage
         // A column is expanded only when a pattern looks into it, which is what ends the walk of a recursive type.
         var looking = heads.Count > 0 ? heads : written;
         var domain = looking is null || looking.Count == 0 && type.Ctors is null ? null : type.Ctors ?? Implied(looking, claimed);
+        // Which of these a type fits, such as an interface that a record has, cannot be told here.
+        if (domain is not null && domain.Any(c => c.Type is null)
+            && heads.Any(h => h is CoverPattern.OfType { Type: not NamedType { Name: "Object" or "Any" } }))
+            (domain, claimed) = (null, false);
         if (domain is null)
         {
             // Where nothing has to be covered, a column of constants or types is taken to be.
@@ -191,9 +201,7 @@ internal static class MatchCoverage
                     ? ctors.All(c => c.Kind != CoverKind.Type || con.Ctor.Type is { } given && TypeRules.Between(given, c.Type!) == Fit.Never)
                     : con.Args.Select((a, at) => Impossible(a, ctor.Field(at))).Any(impossible => impossible);
             case CoverPattern.OfType of:
-                return ctors.All(c => c.Type is { } given
-                    ? TypeRules.Between(given, of.Type) == Fit.Never
-                    : of.Type is not NamedType { Name: "Object" or "Any" });
+                return ctors.All(c => c.Type is { } given && TypeRules.Between(given, of.Type) == Fit.Never);
             default:
                 return false;
         }

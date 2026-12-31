@@ -42,6 +42,8 @@ internal sealed partial class Server
         }
 
         var known = strict && subject is not null ? CoverType.Of(subject) : CoverType.Unknown;
+        // Every case of a union is asked for, so a clause for one that the value cannot be has to stay.
+        var reachable = strict && subject is not null ? CoverType.Of(SumTypes.Widened(subject)) : CoverType.Unknown;
         var missing = MatchCoverage.Missing(clauses, CoverType.Unknown);
         var code = "incomplete-match";
         if (known.Ctors is not null && MatchCoverage.Missing(clauses, known) is { Count: > 0 } more)
@@ -52,7 +54,7 @@ internal sealed partial class Server
 
         if (missing.Count > 0) Incomplete();
 
-        foreach (var useless in MatchCoverage.Unreachable(clauses, known))
+        foreach (var useless in MatchCoverage.Unreachable(clauses, reachable))
         {
             var pattern = written[useless.Clause].Pattern;
             if (useless.Alternative is { } at && pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } any
@@ -77,7 +79,8 @@ internal sealed partial class Server
             var patterns = missing.Select(m => m.Pattern).Distinct().ToList();
             var start = index.Offset(form.Position);
             Fix[] fixes = [];
-            if (Parser.EndOfExpression(text, start) is { } end)
+            var writable = missing.All(m => m.Writable);
+            if (writable && Parser.EndOfExpression(text, start) is { } end)
             {
                 var (line, character) = index.PositionOf(end - 1);
                 fixes =
@@ -93,7 +96,9 @@ internal sealed partial class Server
             {
                 Primary = new Label(keyword.Position, $"nothing here fits {names}"),
                 Text = $"match: not exhaustive, missing {names}",
-                Hint = one is null
+                Hint = !writable || patterns.Contains("_")
+                    ? "Add :else with a result for the rest."
+                    : one is null
                     ? $"Add a clause for {string.Join(" and ", patterns)}, or :else with a result for the rest."
                     : $"The value is always the case {one}, but match asks for every case of its union. Add :else with a result, "
                       + "or read the fields by their keys.",

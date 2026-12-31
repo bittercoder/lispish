@@ -158,7 +158,10 @@
     (unless (%match-else? clause) (%match-names (first clause))))
   (when-let [found (%match-coverage clauses)]
     (if (equals (first found) "wrong")
-        (%union-fail "match" (second found))
+        (raise-error (str "match: " (second found))
+                     :title "Wrong pattern"
+                     :label (second found)
+                     :hint "Each case is matched once, and all the patterns are of one union.")
         (%match-incomplete (second found) (nth 2 found)))))
 
 ; Code that checks that the types cover the cases of the union that is matched, if it is one.
