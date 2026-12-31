@@ -59,6 +59,7 @@ public sealed class TypeInferenceTests
         "add-up: xs must be (Seq Number), but was given notes, which is (Seq String)")]
     [InlineData("(map (fn [o] (ship (:note o))) all)", "ship: o must be Order, but was given (:note o), which is a String")]
     [InlineData("(ship (:name (first people)))", "ship: o must be Order, but was given (:name (first people)), which is a String")]
+    [InlineData("(let [x (label 1)] x)", "label: s must be String, but was given 1, an Integer")]
     public void A_value_that_can_never_fit_is_said(string body, string message) =>
         Assert.Equal(message, Assert.Single(Found(Shop + body + ")")));
 
