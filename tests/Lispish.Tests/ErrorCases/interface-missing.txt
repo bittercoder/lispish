@@ -1,5 +1,7 @@
-error: definterface: unknown member (System.Double Area ())
+error: Unknown member
   ┌─ interface-missing.lsp:1:22
   │
 1 │ (definterface IShape (System.Double Area ()))
-  │                      ^^^^^^^^^^^^^^^^^^^^^^^
+  │                      ^^^^^^^^^^^^^^^^^^^^^^^ this is not a member as it is written
+
+A member here starts with :meta, :extends, property, event or static.

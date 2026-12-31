@@ -9,7 +9,7 @@ internal sealed class DefrecordForm() : DefinitionForm("defrecord")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defrecord name \"doc\"? :struct? [field...] (:members member...)?)", "Makes a record type, binding a constructor (name) and a predicate (name?). A field is read as (:field record), and (field :type T) is checked.")
     {
-        CheckStatically = static (context, form) => Evaluator.ReadDefrecord(form, context.WrittenIn),
+        CheckStatically = static (context, form) => Evaluator.CheckRecord(form, context.WrittenIn),
         Example = "(defrecord book [title (pages :type Integer)])",
         WrittenParts = ["name", "field", "fields"],
         Fits = static f => f.Length >= 3 && f[1] is Symbol && f[2] is List or VectorValue or KeywordValue or StringValue,

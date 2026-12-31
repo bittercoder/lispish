@@ -1,0 +1,7 @@
+error: Unknown member
+  ┌─ class-event-accessor.lsp:1:36
+  │
+1 │ (defclass A (event E System.Action (ad [this h] nil)))
+  │                                    ^^^^^^^^^^^^^^^^^ defclass has no ad member here
+
+A member here starts with add or remove.
