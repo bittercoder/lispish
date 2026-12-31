@@ -70,9 +70,7 @@ internal static class DeclaredRules
                 throw Wrong(variable, "Unknown type variable", $"the function has no type variable {variable.Name}",
                     "no variable has this name",
                     $"Declare it after the function's name, as in (defn name<{variable.Name}> ...).", fallback: at);
-            var bare = constraint.Name.Split('<')[0];
-            var arity = constraint.Name.Contains('<') ? constraint.Name.Count(c => c == ',') + 1 : 0;
-            if (!DotNet.TryFindType(arity == 0 ? bare : $"{bare}<{new string(',', arity - 1)}>", out _))
+            if (!TypeRules.TryFindConstraint(constraint.Name, out _))
                 throw Wrong(constraint, "Unknown type", $"{constraint.Name} is not a .NET type", "no .NET type has this name",
                     "Write the full name, as in System.IComparable<A>.", fallback: at);
             return new ArgumentRule(rule.Kind, [variable.Name]) { Allowed = [constraint], At = at };

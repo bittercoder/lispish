@@ -244,7 +244,7 @@ internal sealed class Inference(ITypeSource source)
                     break;
                 case UnionType union:
                     foreach (var choice in union.Choices.Where(c => !c.Equals(TypeExpr.Nil)))
-                        Match(choice, NonNil(given), origin);
+                        Match(choice, TypeSubstitution.WithoutNil(given), origin);
                     break;
                 case NamedType { Arguments: [var item] } container:
                     if (ItemsOf(given, container.Name) is { } items) Match(item, items, origin);
@@ -262,9 +262,6 @@ internal sealed class Inference(ITypeSource source)
                     break;
             }
         }
-
-        private static TypeExpr NonNil(TypeExpr type) =>
-            type is UnionType union && union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToArray() is [var one] ? one : type;
     }
 
     // What walking a value gives, or null where it cannot be told.
@@ -272,7 +269,7 @@ internal sealed class Inference(ITypeSource source)
     {
         NamedType { Name: "String" } when container == "Seq" => new NamedType("Char"),
         NamedType { Arguments: [var item], Name: var name } when container == "Seq" || name == container => item,
-        UnionType union when union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToArray() is [var one] => ItemsOf(one, container),
+        UnionType union when TypeSubstitution.WithoutNil(union) is var one && one != union => ItemsOf(one, container),
         _ => null
     };
 
@@ -424,9 +421,7 @@ internal sealed class Inference(ITypeSource source)
 
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {
-        var type = target.Type is UnionType union && union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToArray() is [var one]
-            ? one
-            : target.Type;
+        var type = TypeSubstitution.WithoutNil(target.Type);
         if (type is ShapeType shape)
             return shape.Entries.FirstOrDefault(e => e.Key == key.Name) is { } entry
                 ? new(entry.Type, target.Why, target.At)

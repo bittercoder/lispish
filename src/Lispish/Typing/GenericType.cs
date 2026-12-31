@@ -43,6 +43,10 @@ internal static class TypeSubstitution
         };
     }
 
+    // T for (or T nil), and any other type as it is.
+    public static TypeExpr WithoutNil(TypeExpr type) =>
+        type is UnionType union && union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToArray() is [var one] ? one : type;
+
     // Without saying the same thing twice, and without nesting one union in another.
     public static TypeExpr Union(params TypeExpr[] choices)
     {

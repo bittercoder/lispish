@@ -60,7 +60,7 @@ internal static class Unify
                 // Only what .NET is given as it is says which interfaces it has.
                 return given is NamedType { Arguments.Count: 0 } plain && IsPlain(plain.Name)
                     && BuiltInType.All.GetValueOrDefault(plain.Name)?.Carrier is { } held
-                    && variable.Constraints.Any(c => Unmet(held, c));
+                    && variable.Constraints.Any(c => !TypeRules.Meets(held, c));
             case (NamedType { Name: "nil" }, FunctionType):
                 return true;
             case (NamedType named, FunctionType):
@@ -85,16 +85,6 @@ internal static class Unify
     // A built-in type that says what its values are.
     private static bool IsPlain(string name) =>
         name is not ("Any" or "Object" or "Seq") && BuiltInType.All.ContainsKey(name);
-
-    private static bool Unmet(System.Type held, string constraint)
-    {
-        var bare = constraint.Split('<')[0];
-        var arity = constraint.Contains('<') ? constraint.Count(c => c == ',') + 1 : 0;
-        if (!DotNet.TryFindType(arity == 0 ? bare : $"{bare}<{new string(',', arity - 1)}>", out var wanted)) return false;
-        return wanted.IsGenericTypeDefinition
-            ? !held.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == wanted)
-            : !wanted.IsAssignableFrom(held);
-    }
 
     private static bool NeverNamed(NamedType given, NamedType wanted)
     {

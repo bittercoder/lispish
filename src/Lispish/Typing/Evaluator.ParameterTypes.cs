@@ -266,14 +266,10 @@ public sealed partial class Evaluator
 
     // None of the built-in names is an enum, and looking for a .NET type by one of them is slow.
     private static Type? EnumOf(TypeExpr type) =>
-        WithoutNil(type) is NamedType { Name: var name } && !BuiltInType.All.ContainsKey(name)
+        TypeSubstitution.WithoutNil(type) is NamedType { Name: var name } && !BuiltInType.All.ContainsKey(name)
         && DotNet.TryFindType(name, out var found) && found.IsEnum
             ? found
             : null;
-
-    // T for (or T nil), and any other type as it is.
-    private static TypeExpr WithoutNil(TypeExpr type) =>
-        type is UnionType { Choices: [var one, var other] } && other.Equals(TypeExpr.Nil) ? one : type;
 
     // Whether a value fits, and what is bound for it.
     private bool TryAdmit(SExprBase value, TypeExpr type, Environment scope, SourcePosition at, out SExprBase bound)
