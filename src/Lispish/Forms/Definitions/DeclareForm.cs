@@ -8,7 +8,8 @@ internal sealed class DeclareForm() : KernelForm("declare")
 {
     protected override Evaluator.SpecialForm Describe() => new("(declare rule...)",
         "First in a function's body, after its doc: rules between its arguments, checked when it is called and before running. "
-        + "The rules are only, require, limit, exactly-one, at-most-one and together.")
+        + "The rules are only, require, limit, exactly-one, at-most-one and together. "
+        + "The word pure, on its own, says that the function only works out a result, which is checked.")
     {
         Example = "(declare (exactly-one path url))",
         Parts = [FormPart.Data("rule...")],

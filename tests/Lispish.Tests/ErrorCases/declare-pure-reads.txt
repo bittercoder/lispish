@@ -1,0 +1,9 @@
+error: Not pure
+  ┌─ declare-pure-reads.lsp:4:3
+  │
+4 │   @total)
+  │   ^^^^^^ this reads what can change
+
+now: declared pure, but calls deref
+
+Take the call out, or take pure out of the declare.

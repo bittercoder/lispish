@@ -36,8 +36,8 @@ A module exports a constraint like any other name, and it is written with the mo
 ## Before running
 
 Your editor completes a constraint after the type, shows what it takes, and reports one that does not suit the type.
-It doesn't run `:check`, so a value that fails it is reported when the program runs. The built-in bounds are checked as
-you type.
+The built-in bounds are checked as you type. It runs your `:check` too, where that is [pure](effects.md). Otherwise a
+value that fails it is reported when the program runs.
 
 ## Built-in constraints
 

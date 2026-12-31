@@ -9,7 +9,8 @@ public sealed partial class Evaluator
     // Without running, the types written are read but their names are not looked up, and defaults are not judged.
     internal ClosureValue MakeClosure(
         string? name, List parameters, List body, Environment env, SourcePosition at, bool running = true,
-        Func<Symbol, TypeExpr>? named = null, IReadOnlyList<string>? typeVariables = null)
+        Func<Symbol, TypeExpr>? named = null, IReadOnlyList<string>? typeVariables = null,
+        Func<string, Constraint?>? constraints = null)
     {
         var doc = TakeDoc(ref body);
         var result = TakeReturns(ref body);
@@ -86,7 +87,7 @@ public sealed partial class Evaluator
             DeclaredParameter? type = null;
             if (typed is not null)
             {
-                type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running, named, variables);
+                type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running, named, variables, constraints);
                 if (section is Section.Optional or Section.Key && fallback is null or NilValue) type = Nullable(type);
                 if (running && fallback is not null && TypeSyntax.IsLiteral(fallback) && !Fits(fallback, type.Type, env, fallback.Position))
                     throw WrongDefault(name ?? "the function", type, fallback, fallback.Position);
@@ -98,20 +99,32 @@ public sealed partial class Evaluator
         }
 
         var required = names.Count - optional - keys - (rest ? 1 : 0);
-        var rules = declaration is null ? null : DeclaredRules.Read(declaration,
+        // Only rules between arguments are left to look at when it is called.
+        var rules = declaration is null || declaration.Count > 1 && declaration.Rest.All(DeclaredRules.IsPure) ? null : DeclaredRules.Read(declaration,
             [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: rest && i == required + optional))], typeVariables ?? [],
 
             parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type && ChoicesOf(type) is { } values ? (values, EnumOf(type) is not null) : null,
             name ?? "the function");
 
-        return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
+        var returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables);
+        if (returns?.Type.Match is { } match)
         {
+            var taken = names.Select(n => n.TrimEnd()).ToList();
+            var matched = taken.IndexOf(match.Parameter);
+            match.Check(result!, taken, matched < 0 || declared is null ? null : declared[matched]?.Type, name ?? "the function");
+        }
+
+        var closure = new ClosureValue(name, names.DrainToImmutable(), [..body], env)
+        {
+            DeclaredPure = declaration?.Rest.Any(DeclaredRules.IsPure) == true,
             Rules = rules,
             IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
             Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env),
-            Returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables),
+            Returns = returns,
             TypeVariables = typeVariables ?? []
         };
+        if (running && closure.DeclaredPure) RequirePure(closure);
+        return closure;
     }
 
     // Each variable with what a where-type holds it to.

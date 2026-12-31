@@ -26,6 +26,18 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
     /// <summary>The <c>:error</c> of a program's own, which says what a value has to do.</summary>
     public Func<SExprBase, IReadOnlyList<SExprBase>, string>? Says { get; init; }
 
+    /// <summary>
+    /// What an editor asks of a program's own, in place of <see cref="Run"/>: it runs the <c>:check</c> where that is
+    /// proven pure, and takes the value otherwise.
+    /// </summary>
+    public Func<SExprBase, IReadOnlyList<SExprBase>, bool>? Proven { get; init; }
+
+    /// <summary>As <see cref="Proven"/>, for <see cref="Says"/>; null from it where nothing may be said.</summary>
+    public Func<SExprBase, IReadOnlyList<SExprBase>, string?>? ProvenSays { get; init; }
+
+    /// <summary>The <c>:check</c> and <c>:error</c> as values or as code, from which that is proven.</summary>
+    public (SExprBase Check, SExprBase? Error)? Source { get; init; }
+
     public bool IsBuiltIn => Native is not null;
 
     public string Signature => SignatureAs(Name);
@@ -50,7 +62,7 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
             [new ConstraintParameter("pattern", new NamedType("String"))])
         {
             Native = static (value, args) => value is StringValue text && args[0] is StringValue pattern
-                && Regex.IsMatch(text.Value, pattern.Value)
+                && Regex.IsMatch(text.Value, pattern.Value, RegexOptions.None, EditorLimits.MatchTimeout)
         }
     ];
 

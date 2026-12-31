@@ -172,6 +172,30 @@
               "default": "error",
               "description": "A call that breaks a rule that a function declares between its arguments."
             },
+            "not-pure": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "A function that is declared pure and is not."
+            },
+            "dosync-effect": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "An effect in dosync that is repeated if the transaction is retried."
+            },
             "wrong-type": {
               "type": "string",
               "enum": [
