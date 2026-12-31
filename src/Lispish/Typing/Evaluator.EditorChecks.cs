@@ -29,7 +29,7 @@ public sealed partial class Evaluator
             scope.Define(name, function ?? (SExprBase)NilValue.Instance);
         }
 
-        var program = new DeclarationSet(_declaredMembers);
+        var program = new DeclarationSet(_declaredMembers.Lines);
         foreach (var file in (modules ?? []).Append(forms))
             program.Add(DotNetDeclarations.Read(file, DotNetDeclarations.Named));
         return new TextScope(scope, atoms, Declarations(program, libraries, trusted));

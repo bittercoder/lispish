@@ -26,10 +26,8 @@ public sealed partial class Evaluator
     }
 
     // A .NET type as it is written in code, with the names that are imported there.
-    internal static Type? NamedDotNetType(string written, Environment env)
-    {
-        return DotNetDeclarations.Named(ExpandAliases(written, env));
-    }
+    internal static Type? NamedDotNetType(string written, Environment env) =>
+        DotNetDeclarations.Named(ExpandAliases(written, env));
 
     private DotNetDeclarations Declarations(
         DeclarationSet? program = null, IEnumerable<PackageLibrary>? libraries = null, IReadOnlySet<string>? trusted = null) =>

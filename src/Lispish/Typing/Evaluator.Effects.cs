@@ -201,12 +201,8 @@ public sealed partial class Evaluator
 
             switch (code)
             {
-                case Symbol { Package: not null } member:
-                    Member(member, null, env, locals, caller, member.Position);
-                    break;
-                case Symbol symbol when !locals.Contains(symbol.Name) && MayBeChain(symbol) && !env.TryLookup(symbol, out _)
-                                        && DotChain(symbol, env) is { StaticRoot: true, Links.Length: 0 } chain:
-                    Member(chain.Root, null, env, locals, caller, symbol.Position);
+                case Symbol symbol when StaticMember(symbol, env, locals) is { } member:
+                    Member(member, null, env, locals, caller, symbol.Position);
                     break;
                 case Symbol symbol when !locals.Contains(symbol.Name) && IsDotNet(symbol.Name) && !env.TryLookup(symbol.Name, out _):
                     Add(Effect.Unknown, caller, symbol.Name, symbol.Position);
@@ -256,9 +252,7 @@ public sealed partial class Evaluator
 
             if (head.Position.IsKnown) at = head.Position;
             // A .NET member, as Type:Member, Type.Member or (.Member receiver ...).
-            var member = head.Package is not null ? head
-                : !locals.Contains(name) && MayBeChain(head) && !env.TryLookup(head, out _)
-                  && DotChain(head, env) is { StaticRoot: true, Links.Length: 0 } chain ? chain.Root : null;
+            var member = StaticMember(head, env, locals);
             if (member is not null)
             {
                 Member(member, call, env, locals, caller, at);
@@ -317,12 +311,16 @@ public sealed partial class Evaluator
             Arguments();
         }
 
+        // The Type:Member that a symbol is or, written Type.Member, stands for.
+        private static Symbol? StaticMember(Symbol symbol, Environment env, Locals locals) =>
+            symbol.Package is not null ? symbol
+            : !locals.Contains(symbol.Name) && MayBeChain(symbol) && !env.TryLookup(symbol, out _)
+              && DotChain(symbol, env) is { StaticRoot: true, Links.Length: 0 } chain ? chain.Root : null;
+
         // A static member, called or, with no call, read.
         private void Member(Symbol symbol, List? call, Environment env, Locals locals, string caller, SourcePosition at)
         {
             var written = symbol.ToSyntax();
-            // What the language's own macros are written with.
-            if (EffectTable.Of(written) == "pure") return;
             var type = symbol.Package is { } package ? NamedDotNetType(ExpandTypeName(package, symbol, env), env) : null;
             var name = symbol.Name.Split('<')[0];
             Claimed(type, name, call is null ? null : call.Count - 1, call, 1, env, locals, caller, written, at);

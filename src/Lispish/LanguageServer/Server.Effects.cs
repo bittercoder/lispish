@@ -35,8 +35,16 @@ internal sealed partial class Server
     }
 
     // What a check of a file may use: its definitions, and the .NET declarations that reach it.
-    private Evaluator.TextScope ScopeOf(FileInfo file, IReadOnlyList<SExprBase> forms) => Evaluator.ScopeOfText(
-        forms, RequiredForms(file), _workspace.LibrariesOf(file.Uri)?.Scope.All, _trustedPackages);
+    private Evaluator.TextScope ScopeOf(FileInfo file, IReadOnlyList<SExprBase> forms)
+    {
+        if (!_scopes.TryGetValue(file, out var scope))
+            _scopes.Add(file, scope = Evaluator.ScopeOfText(
+                forms, RequiredForms(file), _workspace.LibrariesOf(file.Uri)?.Scope.All, _trustedPackages));
+        return scope;
+    }
+
+    // Those of the files looked at in one examination, each worked out once.
+    private readonly Dictionary<FileInfo, Evaluator.TextScope> _scopes = new(ReferenceEqualityComparer.Instance);
 
     // The forms of the program's modules that a file requires, those that they require first.
     private IEnumerable<IReadOnlyList<SExprBase>> RequiredForms(FileInfo file)
@@ -76,7 +84,7 @@ internal sealed partial class Server
         TextRange Over(SExprBase written)
         {
             var start = index.Offset(written.Position);
-            return new TextRange(start, start + written.ToSyntax().Length);
+            return new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
         }
 
         if (declares) Missing(forms, Over, add);
@@ -132,13 +140,11 @@ internal sealed partial class Server
             foreach (var member in declaration.Members)
             {
                 var name = member.Member!.Name;
-                const System.Reflection.BindingFlags Public = System.Reflection.BindingFlags.Public
-                    | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static
-                    | System.Reflection.BindingFlags.FlattenHierarchy;
-                if (name == "new" ? type.GetConstructors().Length == 0 && !type.IsValueType : type.GetMember(name, Public).Length == 0)
+                var known = DotNetDeclarations.MemberNames(type).ToList();
+                if (name == "new" ? type.GetConstructors().Length == 0 && !type.IsValueType : !known.Contains(name))
                 {
                     add(over(member.Member), $"'{written}' has no public member '{name}'", Warning, "unknown-member",
-                        advice: Advice.Near(name, Suggest.Similar(name, type.GetMembers(Public).Select(m => m.Name).Distinct())));
+                        advice: Advice.Near(name, Suggest.Similar(name, known)));
                     continue;
                 }
 

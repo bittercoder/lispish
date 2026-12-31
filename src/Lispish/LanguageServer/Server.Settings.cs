@@ -30,7 +30,7 @@ internal sealed partial class Server
     }
 
     // Replaces the settings with those given. What is not understood is ignored, and leaves the default.
-    private void ApplySettings(JsonNode? settings)
+    internal void ApplySettings(JsonNode? settings)
     {
         _inlayHintsEnabled = (settings?["inlayHints"] as JsonObject)?["enabled"] is JsonValue enabled && enabled.TryGetValue<bool>(out var on) ? on : true;
         _flowLive = (settings?["flow"] as JsonObject)?["live"] is JsonValue live && live.TryGetValue<bool>(out var watching) && watching;

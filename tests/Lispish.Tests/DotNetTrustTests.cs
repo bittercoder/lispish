@@ -25,7 +25,7 @@ public sealed class DotNetTrustTests
         var libraries = new ProjectLibraries(
             PackageScope.Empty.With(packages, [.. packages.Select(p => p.Id)]), false, true);
         var server = Server.ForCheck(() => evaluator, libraries);
-        if (settings is not null) server.Settings(JsonNode.Parse(settings));
+        if (settings is not null) server.ApplySettings(JsonNode.Parse(settings));
         return [.. server.CheckText("file:///a.lsp", text).Select(f => f.Whole is { } whole ? $"{f.Message}\n{DiagnosticRenderer.Render(whole)}" : f.Message)];
     }
 

@@ -26,7 +26,7 @@ internal sealed class DeclarationSet
 
     public DeclarationSet(IEnumerable<MemberLine> lines) => Add(lines);
 
-    public DeclarationSet(DeclarationSet other) => Add(other._types.Values.SelectMany(l => l));
+    public IEnumerable<MemberLine> Lines => _types.Values.SelectMany(l => l);
 
     /// <summary>Takes in lines, each in place of an earlier one of the same type, member and parameters.</summary>
     public void Add(IEnumerable<MemberLine> lines)
@@ -129,12 +129,16 @@ internal sealed class DotNetDeclarations(
     internal static MethodBase[] Overloads(Type type, string name) =>
         name == "new"
             ? type.GetConstructors()
-            :
-            [
-                .. type.GetMember(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static
-                                        | BindingFlags.FlattenHierarchy)
-                    .OfType<MethodInfo>().Where(m => !m.IsSpecialName)
-            ];
+            : [.. type.GetMember(name, Declarable).OfType<MethodInfo>().Where(m => !m.IsSpecialName)];
+
+    private const BindingFlags Declarable = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static
+                                            | BindingFlags.FlattenHierarchy;
+
+    // The names that a (member name ...) can be of, other than new.
+    internal static IEnumerable<string> MemberNames(Type type) => type.GetMembers(Declarable)
+        .Where(m => m is not ConstructorInfo && !(m is MethodInfo { IsSpecialName: true }))
+        .Select(m => m.Name)
+        .Distinct();
 
     /// <summary>The packages that say different things of a member, where the program says nothing of it.</summary>
     public (string[] Packages, string Effect)? Disagreement(Type type, string member)

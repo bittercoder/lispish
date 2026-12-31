@@ -61,12 +61,7 @@ public sealed partial class Completer
 
         var written = text[form.Children[1].Start..form.Children[1].End];
         if (DotNetDeclarations.Named(written) is not { } type) return null;
-        var members = type.GetMembers(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance
-                                      | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.FlattenHierarchy)
-            .Where(m => m is not System.Reflection.ConstructorInfo
-                        && !(m is System.Reflection.MethodInfo { IsSpecialName: true }))
-            .Select(m => m.Name);
-        return Matching(start, typed, members, kind: _ => "method") with { Exclusive = true };
+        return Matching(start, typed, DotNetDeclarations.MemberNames(type), kind: _ => "method") with { Exclusive = true };
     }
 
     // Within (declare rule...): the rules, the names of the function's parameters, and the values that :when can ask for.

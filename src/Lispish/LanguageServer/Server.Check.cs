@@ -27,9 +27,6 @@ internal sealed partial class Server
         return (text, Examine(uri, text));
     }
 
-    /// <summary>Takes the person's settings, as an editor sends them.</summary>
-    public void Settings(System.Text.Json.Nodes.JsonNode? settings) => ApplySettings(settings);
-
     /// <summary>What is found in a text that is not in any file.</summary>
     public IReadOnlyList<Finding> CheckText(string uri, string text)
     {

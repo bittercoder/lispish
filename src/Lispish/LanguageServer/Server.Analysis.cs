@@ -106,6 +106,7 @@ internal sealed partial class Server
 
     private List<Finding> Examine(string uri, string text)
     {
+        _scopes.Clear();
         // Nothing in a package is the user's to put right.
         if (_workspace.Find(uri) is { IsPackaged: true }) return [];
         var result = Diagnostics.Of(text);
