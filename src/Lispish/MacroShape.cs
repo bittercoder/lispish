@@ -237,7 +237,7 @@ internal static class MacroShape
                     "For a vector written over and over, give one part after &, such as [name value].");
             if (part.Placement != PartPlacement.Option)
                 part = part with { Optional = section != Section.Required, Repeats = section == Section.Rest };
-            if (part.Name == "body" || type?.Kind == PartTypeKind.Body) part = part with { IsBody = true };
+            if (part.Name == "body") part = part with { IsBody = true };
             if (type is not null) typing.Parts[part] = type;
             if (parts.Any(p => p.Name == part.Name))
                 throw Wrong(declaration, item, "Name used twice", $"two parts are named {part.Name}",
@@ -466,7 +466,8 @@ internal static class MacroShape
         {
             if (item is List { IsEmpty: false, First: KeywordValue { Name: "example" or "forall" or "returns" or "introduces" } })
                 continue;
-            if (written.IsEmpty || item is not Symbol part || written.First is not Symbol parameter
+            // A part's type refuses nothing as the program runs.
+            if (written.IsEmpty || Typed(item, declaration).Part is not Symbol part || written.First is not Symbol parameter
                 || Evaluator.IsRestMarker(part) != Evaluator.IsRestMarker(parameter)
                 || !Evaluator.IsRestMarker(part) && part.Name.StartsWith('&'))
                 return false;
