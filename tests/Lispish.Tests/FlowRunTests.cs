@@ -686,7 +686,7 @@ public class FlowRunTests : IDisposable
             (m (flow/map (fn [x] x) :parallel 3) :in src)
             (snk (flow/sink out) :in m)))
             (def fl (flow/start g))
-            (await (settle! (fn [] (some (fn [e] (> (get e :pending-puts) 0)) (flow/%edge-stats fl)))))
+            (await (settle! (fn [] (any? (fn [e] (> (get e :pending-puts) 0)) (flow/%edge-stats fl)))))
             (def status (await (flow/stop fl)))
             (def edges (flow/%edge-stats fl))
             (list status
@@ -812,7 +812,7 @@ public class FlowRunTests : IDisposable
             (m (flow/map inc) :in src)
             (snk (flow/sink (fn-async [x] (<! gate) (swap! seen inc) nil)) :in m)))
             (def fl (flow/start g))
-            (await (settle! (fn [] (some (fn [e] (> (get e :pending-puts) 0)) (flow/%edge-stats fl)))))
+            (await (settle! (fn [] (any? (fn [e] (> (get e :pending-puts) 0)) (flow/%edge-stats fl)))))
             (await (settle! (fn [] (let [n (get (get (flow/%node-stats fl) 'src) :out)] (= n (get (get (flow/%node-stats fl) 'src) :out))))))
             (def pulled (get (get (flow/%node-stats fl) 'src) :in))
             (def within (every? (fn [e] (<= (get e :depth) (get e :cap))) (flow/%edge-stats fl)))
