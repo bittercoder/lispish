@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bound-not-a-length.lsp:1:45
+  │
+1 │ (defn wait [(name :type (String :min-length -1))] name)
+  │                                             ^^ this is not a whole number of 0 or more
+
+Write the value itself, as in :min-length 10. For one that is worked out, use where.

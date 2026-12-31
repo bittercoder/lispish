@@ -78,15 +78,15 @@ exported macro can use the module's private helpers.
 
 ```lisp
 (System.IO.File:WriteAllText "shop.lsp" "
-  (module demo.shop (export item item-name unless-free Basket))
+  (module demo.shop (export item unless-free Basket))
   (defrecord item [name price])
-  (defn free? [i] (= (item-price i) 0))
+  (defn free? [i] (= (:price i) 0))
   (defmacro unless-free [i body] `(if (free? ~i) :free ~body))
   (defclass Basket (property Count int))")
 
 (require "shop.lsp" :as shop)
 (def pen (shop/item "pen" 2))
-(shop/item-name pen)
+(:name pen)
 ;=> "pen"
 (shop/unless-free pen :pay)
 ;=> :pay

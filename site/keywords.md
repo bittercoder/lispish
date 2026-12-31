@@ -45,7 +45,7 @@ it, and `nil` if it doesn't. A vector takes an index, counting from 0.
 ```lisp
 ({"tea" 2} "tea")
 ;=> 2
-(filter #{1 3} (list 1 2 3))
+(filter (fn [n] (has? #{1 3} n)) (list 1 2 3))
 ;=> (1 3)
 (map ["low" "high"] (list 1 0))
 ;=> ("high" "low")
@@ -57,6 +57,8 @@ An index outside the vector throws an error. `nth` returns `nil` instead.
 ([10 20] 2)
 ;error> Index 2 is out of range for a vector of 2 items
 ```
+
+A test must give `true` or `false`, so ask a set with `has?` there, as above.
 
 You can pass any of these where a function is taken, including to a .NET method that takes a delegate. A .NET method
 that can also take the value itself is given the value.

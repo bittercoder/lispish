@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ with-no-value.lsp:2:1
+  │
+2 │ (with (book "Dune") :title)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not how with is written
+
+with is written:
+
+    (with record & changes)

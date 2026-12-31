@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bound-not-a-pattern.lsp:1:42
+  │
+1 │ (defn wait [(name :type (String :matches "("))] name)
+  │                                          ^^^ this pattern cannot be read
+
+Invalid pattern '(' at offset 1. Not enough )'s.

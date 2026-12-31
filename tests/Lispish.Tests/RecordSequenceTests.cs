@@ -13,10 +13,10 @@ public class RecordSequenceTests : IDisposable
 
     private const string Definitions = """
         (defrecord range-seq [from to])
-        (defmethod empty? [(r range-seq)] (>= (range-seq-from r) (range-seq-to r)))
-        (defmethod first [(r range-seq)] (if (empty? r) nil (range-seq-from r)))
+        (defmethod empty? [(r range-seq)] (>= (:from r) (:to r)))
+        (defmethod first [(r range-seq)] (if (empty? r) nil (:from r)))
         (defmethod rest [(r range-seq)]
-          (if (empty? r) '() (range-seq (+ (range-seq-from r) 1) (range-seq-to r))))
+          (if (empty? r) '() (range-seq (+ (:from r) 1) (:to r))))
         (defn square [n] (* n n))
         (defrecord plain [a])
         """;
@@ -78,7 +78,7 @@ public class RecordSequenceTests : IDisposable
     [InlineData("""
         (defrecord one [x])
         (defmethod empty? [(o one)] false)
-        (defmethod first [(o one)] (one-x o))
+        (defmethod first [(o one)] (:x o))
         (defmethod rest [(o one)] nil)
         (= (one 0) (range-seq 0 1))
         """, "true")]
@@ -204,7 +204,7 @@ public class RecordSequenceTests : IDisposable
     [Fact]
     public void RestMethodsInTailPosition_DoNotNest() => Assert.Equal("(2)", Eval("""
         (defrecord skip [n])
-        (defmethod rest [(s skip)] (if (= (skip-n s) 0) '(2) (rest (skip (- (skip-n s) 1)))))
+        (defmethod rest [(s skip)] (if (= (:n s) 0) '(2) (rest (skip (- (:n s) 1)))))
         (rest (skip 100000))
         """, maxDepth: 1));
 
@@ -280,9 +280,9 @@ public class RecordSequenceTests : IDisposable
     [Fact]
     public void ShadowingTheNames_DoesNotChangeWhatASequenceIs() => Assert.Equal("(1)", Eval("""
         (defrecord once [x])
-        (defmethod empty? [(o once)] (= (once-x o) nil))
-        (defmethod first [(o once)] (once-x o))
-        (defmethod rest [(o once)] (if (some? (once-x o)) (once nil) nil))
+        (defmethod empty? [(o once)] (= (:x o) nil))
+        (defmethod first [(o once)] (:x o))
+        (defmethod rest [(o once)] (if (some? (:x o)) (once nil) nil))
         (def r (once 1))
         (def first 1)
         (defn rest [x] x)

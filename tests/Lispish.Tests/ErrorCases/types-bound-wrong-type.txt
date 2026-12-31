@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bound-wrong-type.lsp:1:33
+  │
+1 │ (defn wait [(name :type (String :max 3))] name)
+  │                                 ^^^^ this does not suit the type
+
+Bound a length with :min-length or :max-length, or write :max on Integer or Number.

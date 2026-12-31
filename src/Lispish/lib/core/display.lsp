@@ -11,7 +11,7 @@
 (defrecord displayed [bundle update-id])
 
 (extend displayed Displayable
-        (display-bundle [d] (displayed-bundle d)))
+        (display-bundle [d] (:bundle d)))
 
 (defn display
   "A value that is shown as data of a media type, such as text/html, with the data itself as the plain text."
@@ -156,7 +156,7 @@
       (doseq [k (keys bundle)]
         (unless (and (string? k) (string? (get bundle k)))
           (raise-error (str "display-bundle: media types and their data must be strings, got " (pr-str k)))))
-      (list (if (displayed? value) (displayed-update-id value) nil)
+      (list (if (displayed? value) (:update-id value) nil)
             (apply list
                    (map (fn [k] (list k (get bundle k)))
                         (cons "text/plain" (%display-order (filter (fn [k] (not (= k "text/plain"))) (keys bundle))))))))))
@@ -167,12 +167,12 @@
 
 ; Bytes that are the file of a picture are shown as one.
 (register-display! (fn [x] (and (%bytes? x) (some? (image-type x))))
-                   (fn [bytes] (displayed-bundle (show-image bytes))))
+                   (fn [bytes] (:bundle (show-image bytes))))
 
 ; Pictures of ImageSharp and SkiaSharp, which are shown as PNG files.
 (register-display! (fn [x] (Lispish.ImageEncoding:IsImage x))
                    (fn [image]
                      (let [png (Lispish.ImageEncoding:ToPng image)]
                        (if (some? png)
-                           (displayed-bundle (show-image png))
+                           (:bundle (show-image png))
                            (hash-map "text/plain" (str "[" (.Name (.GetType image)) "]"))))))

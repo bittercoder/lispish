@@ -16,7 +16,7 @@ public class ShadowingTests
     [InlineData("(defn cond [x] x) (cond 1)", "1")]
     [InlineData("(defn and [a b] (list a b)) (and false 2)", "(false 2)")]
     [InlineData("(defmacro or [x] x) (or 3)", "3")]
-    [InlineData("(defrecord new [a]) (new-a (new 1))", "1")]
+    [InlineData("(defrecord new [a]) (:a (new 1))", "1")]
     [InlineData("(let [let (fn [x] x)] (let 2))", "2")]
     [InlineData("(defn f [cast] (cast 2)) (f (fn [x] x))", "2")]
     [InlineData("((fn [and] (and 1)) (fn [x] x))", "1")]

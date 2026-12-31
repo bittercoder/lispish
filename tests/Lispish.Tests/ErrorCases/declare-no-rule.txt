@@ -1,0 +1,7 @@
+error: Missing part
+  ┌─ declare-no-rule.lsp:2:3
+  │
+2 │   (declare)
+  │   ^^^^^^^^^ nothing is declared
+
+Write a rule, as in (declare (exactly-one path url)).

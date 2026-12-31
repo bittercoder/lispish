@@ -290,7 +290,7 @@
                    :hint "A vector pattern takes a list, a vector, another sequence, a string or nil.")))
 
 (defn %pattern-map [value]
-  (if (or (equals value nil) (hash-map? value) (%dictionary? value))
+  (if (or (equals value nil) (hash-map? value) (%record? value) (%dictionary? value))
       value
       (raise-error (str "cannot take apart " (pr-str value) " as a map")
                    :title "Value that does not fit the pattern" :label "this pattern takes a map apart"
@@ -307,4 +307,20 @@
   (if (equals pairs nil) {} (apply hash-map pairs)))
 
 (defn %pattern-get [value key fallback]
-  (if (equals value nil) fallback (get value key fallback)))
+  (cond (equals value nil) fallback
+        (hash-map? value) (get value key fallback)
+        (%record? value) (do (%pattern-field-key key) (key value fallback))
+        :else (get value key fallback)))
+
+; As %pattern-get, where no default is written, so that a name that is no field of a record is an error.
+(defn %pattern-need [value key]
+  (cond (equals value nil) nil
+        (hash-map? value) (get value key nil)
+        (%record? value) (do (%pattern-field-key key) (key value))
+        :else (get value key nil)))
+
+(defn %pattern-field-key [key]
+  (unless (keyword? key)
+    (raise-error (str "a record's fields are read by keyword, not " (pr-str key))
+                 :title "Value that does not fit the pattern" :label "this pattern takes a record apart"
+                 :hint "Name the fields with :keys, as in {:keys [title]}.")))

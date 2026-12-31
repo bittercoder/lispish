@@ -186,8 +186,8 @@
     (%syntax-error type "Bad service" (System.String:Concat "service: expected a type, got " (pr-str type))
                    "this is not a type" "Give the type to register, as in (service Counter)."))
   (let [named (and (not (empty? options)) (.StartsWith (pr-str (first options)) ":"))
-        lifetime (if (some? named) (first options) :singleton)
-        value (if (some? named) (rest options) options)
+        lifetime (if named (first options) :singleton)
+        value (if named (rest options) options)
         method (case lifetime
                  :singleton "AddSingleton"
                  :scoped "AddScoped"

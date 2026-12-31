@@ -19,6 +19,9 @@ internal sealed partial class Server
             .Where(c => c.Form is { Count: > 1, First: Symbol { Name: "set!" } } && c.Form[1] is Symbol)
             .Select(c => ((Symbol)c.Form[1]).Name));
 
+        var libraries = new Dictionary<string, CallSignature?>(StringComparer.Ordinal);
+        HashSet<string>? members = null;
+
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
@@ -53,6 +56,7 @@ internal sealed partial class Server
 
             if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
             foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong);
+            if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
                 var bare = TypeSyntax.Split(parameter).Parameter;
@@ -73,11 +77,14 @@ internal sealed partial class Server
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 
+        var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
+
         foreach (var (written, _, _, _) in resolver.Calls)
         {
             if (!written.Position.IsKnown) continue;
             var start = index.Offset(written.Position);
-            if (opaque.Holds(new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1))
+            var span = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
+            if (opaque.Holds(span) || skipped.Holds(span)
                 || lists.At(start) is not { IsEmpty: false, First: Symbol head } form
                 || file.Definitions.Any(d => d.Name == head.Name))
                 continue;
@@ -107,13 +114,38 @@ internal sealed partial class Server
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
             if (!callees.TryGetValue(use.Name, out var callee)) callees[use.Name] = callee = Callee(use.Name);
             if (callee is var (closure, macro))
+            {
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
                     Report(wrong);
-            else if (use.Name == "sharing-check" && _crossFile.OriginOf(file, use.Name) is null
-                     && file.Definitions.All(d => d.Name != use.Name)
-                     && Evaluator.SharingModeRefused(written) is { } refused)
-                Report(refused);
+                if (closure.Rules is { } rules && Evaluator.BrokenRule(
+                        CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written) is { } broken)
+                    Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
+            }
+            else if (!skipped.Holds(new TextRange(call.Start, call.End)))
+            {
+                if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
+                if (library is null) continue;
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, Read, DeclaredAs))
+                    Report(wrong);
+            }
+        }
+
+        // The signature of the library's function that a name calls, where the file has no other by it.
+        CallSignature? Library(string name) =>
+            _crossFile.OriginOf(file, name) is null && file.Definitions.All(d => d.Name != name)
+            && (Session is null || Evaluator.ValueWithoutRunning(name, Session) == Evaluator.ValueWithoutRunning(name))
+            && Evaluator.LibrarySignature(name) is { } signature && !Members().Contains(name)
+                ? signature
+                : null;
+
+        // What a protocol or an interface names its functions is in no list of definitions.
+        HashSet<string> Members()
+        {
+            if (members is not null) return members;
+            members = new HashSet<string>(StringComparer.Ordinal);
+            TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members);
+            return members;
         }
 
         // What a name calls, where there is one thing that it can be.
@@ -137,7 +169,7 @@ internal sealed partial class Server
             if (definitions.Count > 0 || !names.Complete && Session is null) return null;
             return Evaluator.ValueWithoutRunning(name, Session) switch
             {
-                ClosureValue { Types: not null } closure => (Elsewhere(closure), false),
+                ClosureValue closure when closure.Types is not null || closure.Rules is not null => (Elsewhere(closure), false),
                 _ => null
             };
         }
@@ -157,7 +189,10 @@ internal sealed partial class Server
         // Where a type was declared in another text cannot be shown beside this one.
         static ClosureValue Elsewhere(ClosureValue closure) => closure with
         {
-            Types = closure.Types! with { Each = [.. closure.Types.Each.Select(d => d is null ? null : d with { At = default })] }
+            Types = closure.Types is not { } types
+                ? null
+                : types with { Each = [.. types.Each.Select(d => d is null ? null : d with { At = default })] },
+            Rules = closure.Rules is not { } rules ? null : [.. rules.Select(r => r with { At = default })]
         };
 
         // The function that a form makes, where it declares types, with its parameters as written.
@@ -181,7 +216,10 @@ internal sealed partial class Server
             };
             if (parameters is null) return null;
             var list = parameters as List ?? BindingList.Build([.. parameters], form.Position);
-            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown)) is { Types: not null } read
+            // (def name (fn ...)) declares its rules inside the fn.
+            var function = DefinitionHeads.IsDefine(word) && form is { Count: 3 } && form[2] is List lambdaForm ? lambdaForm : form;
+            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown),
+                function.FirstOrDefault(DeclaredRules.IsDeclaration)) is { } read
                 ? (read, list)
                 : null;
         }
@@ -235,7 +273,8 @@ internal sealed partial class Server
     }
 
     // The types that a file and what it requires declare, as read from their text.
-    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums)
+    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums,
+        HashSet<string>? members = null)
     {
         var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
         Declared(source);
@@ -287,6 +326,10 @@ internal sealed partial class Server
                         types.TryAdd(name, TypeExpr.Any);
                         break;
                 }
+
+            if (form is { Count: >= 3, First: Symbol { Name: "defprotocol" or "definterface" } })
+                foreach (var member in form.Skip(2).OfType<List>().Where(m => !m.IsEmpty))
+                    if (member.First is Symbol function) members?.Add(function.Name);
 
             foreach (var inner in form.OfType<List>()) Visit(inner);
         }

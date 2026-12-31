@@ -28,8 +28,7 @@ public class RecordTests
 
     [Theory]
     [InlineData("(defrecord point [x y])", "point")] // returns the type name
-    [InlineData("(circle-radius (circle 2))", "2")]
-    [InlineData("(rect-height (rect 2 3))", "3")]
+    [InlineData("(:height (rect 2 3))", "3")]
     [InlineData("(circle? (circle 2))", "true")]
     [InlineData("(circle? (rect 1 2))", "false")]
     [InlineData("(circle? 2)", "false")]
@@ -39,14 +38,14 @@ public class RecordTests
     [InlineData("(unit)", "#<unit>")]
     [InlineData("(unit? (unit))", "true")]
     [InlineData("(list (circle (circle 1)))", "(#<circle :radius #<circle :radius 1>>)")]
-    [InlineData("(map circle-radius (map circle '(1 2)))", "(1 2)")] // they are functions like any other
+    [InlineData("(map :radius (map circle '(1 2)))", "(1 2)")] // they are functions like any other
     [InlineData("(if (some? (unit)) 'yes 'no)", "yes")]
     public void Records(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
     public void NamesAreBoundInTheCurrentScope()
     {
-        Assert.Equal("1", Eval("(defn f [] (defrecord local [a]) (local-a (local 1))) (f)"));
+        Assert.Equal("1", Eval("(defn f [] (defrecord local [a]) (:a (local 1))) (f)"));
         Fails("Unbound symbol: local", "(defn f [] (defrecord local [a]) 1) (f) (local 1)");
     }
 
@@ -77,7 +76,7 @@ public class RecordTests
     [Fact]
     public void OldInstancesKeepTheOldType() => Assert.Equal("(false false 1)", Eval("""
         (def old (circle 1))
-        (def old-radius circle-radius)
+        (def old-radius :radius)
         (defrecord circle [radius])
         (list (circle? old) (equals old (circle 1)) (old-radius old))
         """));
@@ -97,9 +96,6 @@ public class RecordTests
     [Theory]
     [InlineData("(circle)", "circle takes 1 argument(s) but was given 0")]
     [InlineData("(rect 1 2 3)", "rect takes 2 argument(s) but was given 3")]
-    [InlineData("(circle-radius)", "circle-radius takes exactly one argument")]
-    [InlineData("(circle-radius 2)", "circle-radius: expected a circle, got 2")]
-    [InlineData("(circle-radius (unit))", "circle-radius: expected a circle, got #<unit>")]
     [InlineData("(circle? 1 2)", "circle? takes exactly one argument")]
     [InlineData("(defrecord)", "defrecord expects (defrecord name [field...])")]
     [InlineData("(defrecord a b)", "defrecord expects (defrecord name [field...])")]

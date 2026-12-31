@@ -8,8 +8,8 @@ a `display-bundle` method that returns a map from media types to strings:
 
 (extend point Displayable
   (display-bundle [p]
-    {"text/plain" (str "(" (point-x p) ", " (point-y p) ")")
-     "text/html" (str "<b>" (point-x p) "</b>, <b>" (point-y p) "</b>")}))
+    {"text/plain" (str "(" (:x p) ", " (:y p) ")")
+     "text/html" (str "<b>" (:x p) "</b>, <b>" (:y p) "</b>")}))
 
 (point 1 2)
 ;=> (1, 2)

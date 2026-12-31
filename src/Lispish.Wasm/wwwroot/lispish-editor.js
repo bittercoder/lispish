@@ -309,7 +309,9 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         try {
             const found = await runtime.complete(value, cursor, all);
             if (mine !== asked || input.value !== value || input.selectionStart !== cursor) return;
-            if (found.items.length === 0) closeSuggestions();
+            // The values of a parameter wait to be asked for, as the list would hide the hint that shows them.
+            const unasked = !all && found.start === cursor && found.kinds?.every(kind => kind === 'keyword');
+            if (found.items.length === 0 || unasked) closeSuggestions();
             else openSuggestions(found);
         } catch {
             if (mine === asked) closeSuggestions(); // stopped, or the runtime has gone: nothing to suggest

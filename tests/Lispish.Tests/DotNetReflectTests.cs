@@ -32,7 +32,7 @@ public class DotNetReflectTests
     {
         var members = Members($"(reflect {Sample} :instance)");
         Assert.Contains("#<instance property Size System.Int32>", members);
-        Assert.Contains("#<instance method (Grow System.Int32[]) System.Void>", members);
+        Assert.Contains("#<instance method (Grow & System.Int32) System.Void>", members);
         Assert.DoesNotContain("#<field Count System.Int32>", members);
     }
 
@@ -44,17 +44,31 @@ public class DotNetReflectTests
         Assert.Contains("#<field Count System.Int32>", members);
     }
 
+    [Fact]
+    public void WhatMayBeNilIsShownAsSuch()
+    {
+        var members = Members($"(reflect {nameof(Lispish)}.{nameof(Tests)}.{nameof(NullableSample)})");
+        Assert.Equal(
+            [
+                "#<property Maybe (or System.String nil)>",
+                "#<method (Find (or System.String nil) (or System.Int32 nil)) (or System.String nil)>",
+                "#<method (Join & System.String) System.String>",
+                "#<method (Pad System.String optional System.Int32) System.Void>"
+            ],
+            members);
+    }
+
     [Theory]
-    [InlineData("(dotnet-member-name m)", "Parse")]
-    [InlineData("(dotnet-member-kind m)", ":method")]
-    [InlineData("(dotnet-member-static m)", "true")]
-    [InlineData("(dotnet-member-params m)", "((value System.Int32))")]
-    [InlineData("(dotnet-member-returns m)", "System.Void")]
+    [InlineData("(:name m)", "Parse")]
+    [InlineData("(:kind m)", ":method")]
+    [InlineData("(:static m)", "true")]
+    [InlineData("(:params m)", "((value System.Int32))")]
+    [InlineData("(:returns m)", "System.Void")]
     [InlineData("(dotnet-member? m)", "true")]
     public void MembersAreRecords(string source, string expected) => Assert.Equal(
         expected,
         Eval($"""
-            (def m (first (filter (fn [m] (= (dotnet-member-name m) 'Parse)) (reflect {Sample}))))
+            (def m (first (filter (fn [m] (= (:name m) 'Parse)) (reflect {Sample}))))
             {source}
             """).ToSyntax());
 
@@ -98,4 +112,13 @@ public class DotNetReflectReplTests
 
     [Fact]
     public void OtherListsStayOnOneLine() => Assert.Contains("(1 2)\n", Run("'(1 2)\n"));
+}
+
+#nullable enable
+public static class NullableSample
+{
+    public static string? Maybe => null;
+    public static string? Find(string? text, int? at) => text;
+    public static string Join(params string[] parts) => string.Concat(parts);
+    public static void Pad(string text, int width = 2) { }
 }

@@ -1,0 +1,8 @@
+error: Wrong record
+  ┌─ record-members-base.lsp:1:1
+  │
+1 │ ╭ (defrecord p [x]
+2 │ │   (:members (:extends System.Exception)))
+  │ ╰─────────────────────────────────────────^ this record extends a class
+
+Leave (:extends ...) out. Implement an interface, or use defunion for alternatives.

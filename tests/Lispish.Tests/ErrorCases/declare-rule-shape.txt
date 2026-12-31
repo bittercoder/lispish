@@ -1,0 +1,7 @@
+error: Wrong rule
+  ┌─ declare-rule-shape.lsp:2:12
+  │
+2 │   (declare (only a b))
+  │            ^^^^^^^^^^ this does not have that shape
+
+Write it as (only name... :when parameter value).

@@ -12,6 +12,19 @@ public sealed partial class Evaluator
         _ => EnumOf(type) is { } found ? DotNet.EnumValues(found) : null
     };
 
+    // The values of the enum or set that a name stands for in the session, if it stands for one.
+    internal IReadOnlyList<TypeValue>? ChoicesNamed(string name)
+    {
+        try
+        {
+            return ValuesOf(new Symbol(name), _replScope ?? _global);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
     private static EvalException WrongChoice(string function, DeclaredParameter declared, IReadOnlyList<TypeValue> choices,
         SExprBase given, SourcePosition written, SourcePosition at) =>
         WrongChoice(function, declared.Name, choices, given, written.IsKnown ? written : at, declared.At, written.IsKnown);
@@ -38,6 +51,23 @@ public sealed partial class Evaluator
                 };
             }
         };
+    }
+
+    // What WrongChoice says, for a built-in function, which learns where the value was written only once the error is
+    // out of it. A check before running judges the same set, so both say this.
+    private static EvalException UnknownChoice(string function, string parameter, ValuesType set, SExprBase given, Spot at)
+    {
+        var values = set.Written();
+        var shown = Blame.ShownWithin(given, 60);
+        var near = given is KeywordValue ? Suggest.Similar(shown, values).ToList() : [];
+        var title = $"Unknown {parameter}";
+        return EvalException.About($"{function}: {parameter} must be one of {set.Spelled()}, but was given {shown}",
+            new CallFault(at, title, $"{function} has no such {parameter}")
+            {
+                Whole = new Diagnostic(title) { ExpectedIntro = $"{function}: the {parameter} is one of", Expected = Listed(set.Values) },
+                Hint = Suggest.DidYouMean(near) ?? "Use one of those.",
+                Rename = (shown, near)
+            });
     }
 
     // Each value on a line of its own, with what is said of it in a column beside.

@@ -1,9 +1,14 @@
-error: Not an error mode
-  ┌─ agent-error-mode.lsp:1:1
+error: Unknown mode
+  ┌─ agent-error-mode.lsp:1:28
   │
 1 │ (set-error-mode! (agent 1) :ignore)
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this mode is unknown
+  │                            ^^^^^^^ set-error-mode! has no such mode
 
-set-error-mode!: the error mode is :fail or :continue, got :ignore
+set-error-mode!: mode must be one of :fail or :continue, but was given :ignore
 
-Write :fail or :continue.
+set-error-mode!: the mode is one of
+
+    :fail
+    :continue
+
+Use one of those.

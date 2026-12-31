@@ -64,10 +64,10 @@ public sealed partial class Evaluator
                 SetValidator("agent", agent.Watching, agent.Value, validator.Value, at);
             if (options.TryGetValue("error-handler", out var handler))
                 (agent.ErrorHandler, agent.ContinuesAfterError) = (Function(handler.Value, "agent", handler.Argument), true);
-            if (options.TryGetValue("error-mode", out var mode)) agent.ContinuesAfterError = Continues("agent", mode.Value);
+            if (options.TryGetValue("error-mode", out var mode)) agent.ContinuesAfterError = Continues("agent", mode.Value, Spot.Named("error-mode"));
             return agent;
         },
-            signature: ["value", "&key", "validator", "error-handler", "error-mode", "meta"], doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @. With no validator any value is accepted. An action that fails stops the agent, unless it has an :error-handler or :error-mode :continue.");
+            signature: ["value", "&key", "validator", "error-handler", (Parameter)"error-mode" with { Type = Choices.ErrorModes }, "meta"], doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @. With no validator any value is accepted. An action that fails stops the agent, unless it has an :error-handler or :error-mode :continue.");
         DefineBuiltin("agent?", args => Boolean(One("agent?", args) is AgentCell),
             signature: ["x"], doc: "True if x is an agent.");
         DefineBuiltin("send-off", (args, at) => args.Count >= 2
@@ -110,10 +110,10 @@ public sealed partial class Evaluator
         DefineBuiltin("set-error-mode!", args =>
         {
             if (args.Count != 2) throw EvalException.Misused("set-error-mode! takes an agent and :fail or :continue");
-            AgentOf("set-error-mode!", args[0]).ContinuesAfterError = Continues("set-error-mode!", args[1]);
+            AgentOf("set-error-mode!", args[0]).ContinuesAfterError = Continues("set-error-mode!", args[1], Spot.Arg(1));
             return NilValue.Instance;
         },
-            signature: ["agent", "mode"], doc: "With :fail, an agent stops at an action that fails. With :continue, it goes on to the next.");
+            signature: ["agent", (Parameter)"mode" with { Type = Choices.ErrorModes }], doc: "With :fail, an agent stops at an action that fails. With :continue, it goes on to the next.");
         DefineBuiltin("error-mode", args =>
                 new KeywordValue(AgentOf("error-mode", One("error-mode", args)).ContinuesAfterError ? "continue" : "fail"),
             signature: ["agent"], doc: "The agent's error mode, :fail or :continue.");
@@ -144,12 +144,11 @@ public sealed partial class Evaluator
         ?? throw EvalException.Blaming($"{name}: expected an agent, got {value.ToSyntax()}",
             new Blame(0, name, "an agent", value));
 
-    private static bool Continues(string name, SExprBase mode) => mode switch
+    private static bool Continues(string name, SExprBase mode, Spot at) => mode switch
     {
         KeywordValue { Name: "continue" } => true,
         KeywordValue { Name: "fail" } => false,
-        _ => throw Wrong($"{name}: the error mode is {Choices.ErrorModes.Spelled()}, got {mode.ToSyntax()}", default,
-            "Not an error mode", "this mode is unknown", $"Write {Choices.ErrorModes.Spelled()}.")
+        _ => throw UnknownChoice(name, "mode", Choices.ErrorModes, mode, at)
     };
 
     private SExprBase SendToAgent(AgentCell agent, IReadOnlyList<SExprBase> args, string name, SourcePosition at)

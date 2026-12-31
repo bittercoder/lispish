@@ -462,7 +462,8 @@ internal sealed class SymbolResolver
                 "go" or "go-loop" => true,
                 _ when DefinitionHeads.IsAsync(name) => true,
                 _ when DefinitionHeads.IsLambda(name) || DefinitionHeads.IsDefn(name) => false,
-                _ when DefinitionHeads.IsDefine(name) && items.Length >= 2 && items[1] is List => false,
+                _ when DefinitionHeads.IsDefine(name) && items.Length >= 2 && items[1] is List
+                    && !TypeSyntax.IsTypedDef(name, items[1]) => false,
                 _ => _canWait
             };
 

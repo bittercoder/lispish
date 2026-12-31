@@ -1,13 +1,7 @@
-error: Type mismatch
-  ┌─ record-wrong-type.lsp:3:13
+error: Wrong type
+  ┌─ record-wrong-type.lsp:2:14
   │
-3 │ (book-title (film "x"))
-  │             ^^^^^^^^^^ this is a film
+2 │ (book "Dune" "412")
+  │              ^^^^^ this is a String
 
-The book-title function expects this argument to be of this type:
-
-    book
-
-But this argument has this value:
-
-    #<film :title "x">
+Give pages a value that fits, or change its declared type.

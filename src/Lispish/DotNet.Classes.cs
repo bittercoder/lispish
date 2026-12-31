@@ -52,29 +52,44 @@ internal static partial class DotNet
         {
             _context = context;
             space ??= ClassNamespace;
-            string typeName;
-            lock (ClassNames)
-            {
-                _number = ++_classes;
-                var times = ClassNames.GetValueOrDefault($"{space}.{name}") + 1;
-                ClassNames[$"{space}.{name}"] = times;
-                typeName = times == 1 ? name : $"{name}_v{times}";
-            }
-
+            lock (ClassNames) _number = ++_classes;
             _name = name;
             _assemblyName = $"{ClassNamespace}.{_number}";
             _assembly = new PersistedAssemblyBuilder(new AssemblyName(_assemblyName), typeof(object).Assembly);
             var module = _assembly.DefineDynamicModule(_assemblyName);
-            var full = $"{space}.{typeName}";
+            var full = Unused(space, name);
             Builder = module.DefineType(arity == 0 ? full : $"{full}`{arity}", attributes);
         }
 
+        // The full name for a type, with a number after it where one has had the name before.
+        private static string Unused(string space, string name)
+        {
+            lock (ClassNames)
+            {
+                var full = $"{space}.{name}";
+                var times = ClassNames.GetValueOrDefault(full) + 1;
+                ClassNames[full] = times;
+                return times == 1 ? full : $"{full}_v{times}";
+            }
+        }
+
         public TypeBuilder Builder { get; }
+
+        private readonly System.Collections.Generic.List<TypeBuilder> _others = [];
+
+        /// <summary>Another type in the same assembly, which is saved and loaded with the first.</summary>
+        public TypeBuilder Also(string name, TypeAttributes attributes)
+        {
+            var made = ((ModuleBuilder)Builder.Module).DefineType(Unused(Builder.Namespace!, name), attributes);
+            _others.Add(made);
+            return made;
+        }
 
         /// <summary>Saves and loads the finished type.</summary>
         public Type Load()
         {
             Builder.CreateType();
+            foreach (var other in _others) other.CreateType();
             var path = Path.Combine(SavedClasses.Value, _assemblyName + ".dll");
             _assembly.Save(path);
             if (!_context.IsCollectible) CollectibleTypes.RequireNoneUsedBy(path);
@@ -110,7 +125,7 @@ internal static partial class DotNet
             return returns == typeof(void) ? null : throw Disposed();
 
         var given = arguments.Where((_, i) => !entry.Outputs.Contains(i)).Select(ToLispish);
-        if (self is not null) given = given.Prepend(new DotNetObject(self));
+        if (self is not null) given = given.Prepend(ToLispish(self));
         var result = evaluator.CallFromDotNet(entry.Function, given.ToArray());
 
         // What the function gave may still have to be made into a delegate, which needs to know whose it is.

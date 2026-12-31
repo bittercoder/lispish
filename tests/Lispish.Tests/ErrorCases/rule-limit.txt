@@ -1,0 +1,12 @@
+error: Argument rule
+  ┌─ rule-limit.lsp:4:27
+  │
+2 │   (declare (limit role [:worker :task] :when mode :strict))
+  │            ----------------------------------------------- the rule is declared here
+  ⋮
+4 │ (pick :mode :strict :role :lead)
+  │                           ^^^^^ :role cannot be this when :mode is :strict
+
+pick: :role must be :worker or :task when :mode is :strict, but was given :lead
+
+Give :role as :worker or :task.

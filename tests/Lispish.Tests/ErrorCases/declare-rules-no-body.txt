@@ -1,0 +1,7 @@
+error: Missing body
+  ┌─ declare-rules-no-body.lsp:2:3
+  │
+2 │   (declare (together a b)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^ nothing follows this
+
+Write what the function does after the declaration.

@@ -13,8 +13,8 @@ argument. `satisfies?` returns `true` if a value has them.
   (scale [s factor]))
 
 (extend square shape
-  (area [s] (* (square-side s) (square-side s)))
-  (scale [s factor] (square (* factor (square-side s)))))
+  (area [s] (* (:side s) (:side s)))
+  (scale [s factor] (square (* factor (:side s)))))
 
 (area (scale (square 2) 3))
 ;=> 36
@@ -47,9 +47,9 @@ a [sequence](sequences.md) does. It also prints like a list and equals a list wi
 (defrecord countdown [n])
 
 (extend countdown seq
-  (empty? [c] (= (countdown-n c) 0))
-  (first [c] (countdown-n c))
-  (rest [c] (countdown (- (countdown-n c) 1))))
+  (empty? [c] (= (:n c) 0))
+  (first [c] (:n c))
+  (rest [c] (countdown (- (:n c) 1))))
 
 (map (fn [x] (* x 10)) (countdown 3))
 ;=> (30 20 10)

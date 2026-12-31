@@ -37,6 +37,7 @@ function scopes(text) {
         take(rule.name, match.indices[0]);
         for (const [group, capture] of Object.entries(rule.captures ?? {})) if (match.indices[group]) take(capture.name, match.indices[group]);
       }
+      else if (!isEnd) for (const [group, capture] of Object.entries(rule.beginCaptures ?? {})) if (match.indices[group]) take(capture.name, match.indices[group]);
       if (isEnd) stack.pop();
       else if (rule.begin) stack.push(rule);
       at = match.index + match[0].length + (match[0].length === 0 && !rule.begin ? 1 : 0);
@@ -81,4 +82,20 @@ test("the editor knows every kind of bracket", () => {
   const word = new RegExp(configuration.wordPattern, "g");
   assert.deepEqual("(f [total] {:a @state ~x})".match(word), ["f", "total", ":a", "state", "x"]);
   assert.deepEqual(manifest.contributes.grammars[0].unbalancedBracketScopes, ["constant.character.lispish"]);
+});
+
+test("the types of parameters are coloured as types, closed or half written", () => {
+  for (const text of ["(defn f [(x :type String) (y :type (or (List Integer) nil))] x)", "(defn f [(x :type String) (y :type (or (List Integer"]) {
+    assert.deepEqual(of(text, "support.type"), text.includes("nil") ? ["String", "List", "Integer"] : ["String", "List", "Integer"]);
+    assert.ok(of(text, "keyword.operator.type").includes("or"));
+  }
+});
+
+test("the values of a set and the test of a where are not types, and defenum names one", () => {
+  assert.deepEqual(of("(defn f [(x :type (one-of :a :b)) (n :type (where Integer even? \"even\"))] x)", "support.type"), ["Integer"]);
+  assert.deepEqual(of("(defenum Colour :red)", "entity.name"), ["Colour"]);
+});
+
+test("a :type that is a key or a value colours nothing as a type", () => {
+  assert.deepEqual(of("(:type person) (assoc m :type (get x y))", "support.type"), []);
 });

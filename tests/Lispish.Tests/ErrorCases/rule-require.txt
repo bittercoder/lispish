@@ -1,0 +1,12 @@
+error: Argument rule
+  ┌─ rule-require.lsp:4:1
+  │
+2 │   (declare (require path :when source :file))
+  │            --------------------------------- the rule is declared here
+  ⋮
+4 │ (fetch :source :file)
+  │ ^^^^^^^^^^^^^^^^^^^^^ :path is missing
+
+fetch: :path is required when :source is :file
+
+Add :path.

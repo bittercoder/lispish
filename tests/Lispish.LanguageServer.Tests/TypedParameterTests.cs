@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Lispish.LanguageServer.Tests;
 
 public class TypedParameterTests
@@ -20,4 +22,29 @@ public class TypedParameterTests
     [Fact]
     public void The_count_of_arguments_is_still_checked() =>
         Assert.Contains("wrong-arity", Codes("(defn f [(x :type String)] x)\n(f \"a\" \"b\")"));
+
+    [Theory]
+    [InlineData("(def (port :type Int32) 8080)", 13)]
+    [InlineData("(def (f :type Function) (partial + 1))", 13)]
+    [InlineData("(def (f :type Function) (fn [x] x))", 12)]
+    public void A_typed_def_is_the_kind_that_its_value_makes_it(string source, int kind)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open("file:///main.lsp", source);
+
+        var symbols = client.Request("textDocument/documentSymbol",
+            new JsonObject { ["textDocument"] = TestClient.Uri("file:///main.lsp") })["result"]!.AsArray();
+
+        Assert.Equal(kind, (int?)Assert.Single(symbols)!["kind"]);
+    }
+
+    [Theory]
+    [InlineData("(defn-async h [] 1)\n(defn-async g []\n  (def (x :type Integer) (await (h)))\n  x)")]
+    [InlineData("(defn-async h [] 1)\n(def (x :type Integer) (await (h)))\n(println x)")]
+    public void A_typed_def_may_wait_for_its_value(string source) => Assert.Empty(Codes(source));
+
+    [Fact]
+    public void A_typed_def_of_a_function_has_its_arguments_counted() =>
+        Assert.Contains("wrong-arity", Codes("(def (f :type Function) (fn [x] x))\n(f 1 2)"));
 }

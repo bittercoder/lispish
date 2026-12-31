@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -10,6 +11,11 @@ internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, E
 {
     // What recur checks against, made the first time it goes round.
     public ParameterTypes? Recurring { get; set; }
+
+    // By identity: a function's hash includes this, and must not change when Recurring is filled in.
+    public bool Equals(ParameterTypes? other) => ReferenceEquals(this, other);
+
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
 }
 
 public sealed partial class Evaluator
@@ -34,8 +40,33 @@ public sealed partial class Evaluator
 
     private void DefineTypeForms()
     {
+        DefineBuiltin("%union-declare", args =>
+        {
+            var declared = (((StringValue)args[0]).Value, ((StringValue)args[1]).Value);
+            _pendingUnions[declared] = true;
+            _unions.TryRemove(declared, out _);
+            return NilValue.Instance;
+        });
+        DefineBuiltin("%record?", args => Boolean(args[0] is RecordValue));
+        // A record that str writes as Lispish does, rather than by its own ToString.
+        DefineBuiltin("%plain-record?", args => Boolean(args[0] is RecordValue { Type.OwnText: false }));
+        DefineBuiltin("%field", args =>
+        {
+            var record = (RecordValue)args[0];
+            return record.Values[record.Type.Fields.IndexOf(((StringValue)args[1]).Value)];
+        });
         DefineBuiltin("%union-type", args =>
         {
+            var name = ((StringValue)args[0]).Value;
+            var cases = args.Skip(1).Select(test => ((BuiltinFunction)test).Tests!).ToImmutableArray();
+            if (cases.Length > 0)
+            {
+                var key = (Space: cases[0].Space ?? "", name);
+                _pendingUnions.TryRemove(key, out _);
+                var union = new RecordUnion(name, cases[0].Space, cases);
+                foreach (var each in cases) each.Union = union;
+                _unions[key] = union;
+            }
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });
@@ -66,6 +97,8 @@ public sealed partial class Evaluator
         TRefCell => new Symbol("TRef"),
         PidValue => new Symbol("Pid"),
         RefValue => new Symbol("Ref"),
+        ChanValue => new Symbol("Chan"),
+        AgentCell => new Symbol("Agent"),
         _ => new Symbol(Blame.TypeName(value))
     };
 

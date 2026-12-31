@@ -60,7 +60,7 @@ public sealed partial class Evaluator
         Alias("cdr", "rest");
     }
 
-    private static bool IsSeqable(SExprBase value) =>
+    internal static bool IsSeqable(SExprBase value) =>
         value is NilValue or MapValue or SetValue or DotNetObject { Value: System.Collections.IEnumerable }
         || value is ISequence && Sequences.IsSequence(value);
 

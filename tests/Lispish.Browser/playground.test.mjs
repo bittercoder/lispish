@@ -457,10 +457,12 @@ describe('the Playground', { timeout: 300_000 }, () => {
 
         await input.fill('(def price 3)');
         await input.press('Enter');
-        await shows(log, 'price');
+        // Enter does not evaluate while a run is going on, and the echo of the form is there before the run has ended.
+        await shows(log.locator('.lispish-value'), 'price');
+        await page.locator('.lispish-repl-status .lispish-status:empty').waitFor({ state: 'attached' });
         await input.fill('(* price 4)');
         await input.press('Enter');
-        await shows(log, '12');
+        await shows(log.locator('.lispish-value'), '12');
         assert.deepEqual(errors, []);
     });
 
@@ -514,4 +516,45 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.match(await docCard.textContent(), /A let name\..*\(let \[total 1\]/);
     });
 
+    test('the values of a parameter are in the hint, and offered with their descriptions', async () => {
+        const input = await startRepl();
+        const hint = page.locator('.lispish-signature-hint:visible');
+        const list = page.locator('.lispish-suggestions:visible');
+        for (const code of ['(supervisor ', '(spawn supervisor ']) {
+            await input.fill('');
+            await input.pressSequentially(code);
+            await shows(hint, 'strategy: :one-for-one  :one-for-all  :rest-for-one');
+            assert.equal(await list.count(), 0);
+        }
+
+        await input.pressSequentially(':one-for-a');
+        await shows(list, ':one-for-all');
+        await shows(page.locator('.lispish-doc-card:visible'), 'ends the others too');
+        await input.fill('');
+        await input.pressSequentially('(supervisor :)');
+        await input.press('ArrowLeft');
+        await input.press('Control+Space');
+        await shows(list, ':rest-for-one');
+        assert.deepEqual(errors, []);
+    });
+
+    test('types are offered and explained where they are written, closed or half written', async () => {
+        const input = await startRepl();
+        const list = page.locator('.lispish-suggestions:visible');
+        const card = page.locator('.lispish-doc-card:visible');
+        await input.pressSequentially('(defn f [(x :type Integ');
+        await shows(list, 'Integer');
+        await shows(card, 'A whole number of any size.');
+        await input.fill('');
+        await input.pressSequentially('(defn f [(x :type (wh');
+        await shows(list, 'where');
+        await shows(card, '(where type test description)');
+        await input.press('Escape');
+        await input.fill('');
+        await input.pressSequentially('(defn f [(x :type (Integer ');
+        await shows(page.locator('.lispish-signature-line:visible'), '(Integer [:min n] [:max n])');
+        await input.pressSequentially(':min 0) String');
+        await page.locator('.lispish-type:visible').filter({ hasText: 'String' }).first().waitFor({ timeout: 10_000 });
+        assert.deepEqual(errors, []);
+    });
 });

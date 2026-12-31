@@ -28,8 +28,8 @@
   (check-arg queue (blocking-queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
   (dosync
-    (let [items (blocking-queue-items queue)
-          limit (blocking-queue-limit queue)
+    (let [items (:items queue)
+          limit (:limit queue)
           {:keys [front back n]} @items]
       (when (and (some? limit) (>= n limit))
         (retry))
@@ -43,7 +43,7 @@
   (check-arg queue (blocking-queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
   (dosync
-    (let [items (blocking-queue-items queue)
+    (let [items (:items queue)
           {:keys [front back n]} @items]
       (when (= n 0)
         (retry))
@@ -59,7 +59,7 @@
   [queue]
   (check-arg queue (blocking-queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
-  (:n @(blocking-queue-items queue)))
+  (:n @(:items queue)))
 
 (defn semaphore
   "Makes a semaphore with that many permits, to limit how much runs at once."
@@ -79,7 +79,7 @@
   (check-arg semaphore (counting-semaphore? semaphore) "a semaphore, made by semaphore"
              :hint "Make one first, as in (def permits (semaphore 3)), and pass that.")
   (dosync
-    (let [free (counting-semaphore-free semaphore)]
+    (let [free (:free semaphore)]
       (when (= @free 0)
         (retry))
       (swap! free dec)
@@ -91,8 +91,8 @@
   (check-arg semaphore (counting-semaphore? semaphore) "a semaphore, made by semaphore"
              :hint "Make one first, as in (def permits (semaphore 3)), and pass that.")
   (dosync
-    (let [free (counting-semaphore-free semaphore)]
-      (when (>= @free (counting-semaphore-limit semaphore))
+    (let [free (:free semaphore)]
+      (when (>= @free (:limit semaphore))
         (raise-error "release!: every permit has already been given back" :title "Too many releases"
                      :label "no permit is out"
                      :hint "Call release! once for each acquire!, or use with-permit, which does that."))
@@ -104,7 +104,7 @@
   [semaphore]
   (check-arg semaphore (counting-semaphore? semaphore) "a semaphore, made by semaphore"
              :hint "Make one first, as in (def permits (semaphore 3)), and pass that.")
-  @(counting-semaphore-free semaphore))
+  @(:free semaphore))
 
 (defn-async %with-permit [semaphore body]
   (when (not (counting-semaphore? semaphore))

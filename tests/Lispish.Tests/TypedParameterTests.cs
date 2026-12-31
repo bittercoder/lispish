@@ -37,6 +37,7 @@ public class TypedParameterTests
     [InlineData("(defunion Id (user-id v)) (defn f [(i :type Id)] 1) (f (user-id 2))", "1")]
     [InlineData("(defn f [&key (kind :type)] kind) (f)", ":type")]
     [InlineData("(defgeneric d [x]) (defmethod d [(x Any)] 1) (d nil)", "1")]
+    [InlineData("(defn f [&key (mode :type \"what to do\")] mode) (f)", ":type")]
     public void A_value_that_fits_is_taken(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Theory]
@@ -50,6 +51,35 @@ public class TypedParameterTests
     [InlineData("(def (port :type Int32) \"1\")", "def: port must be Int32, but was given \"1\", a String")]
     [InlineData("(defn f [(n :type (or (where Integer (fn [x] false) \"an even number\") String))] n) (f true)", "f: n must be (or (where Integer (fn [x] false) \"an even number\") String), but was given true, a Boolean")]
     public void A_value_that_does_not_fit_fails_on_entry(string code, string message) => Assert.Equal(message, Fails(code));
+
+    [Theory]
+    [InlineData("(Integer :max limit)", ":max takes a number, but was given limit")]
+    [InlineData("(Number :min \"1\")", ":min takes a number, but was given \"1\"")]
+    [InlineData("(String :min-length n)", ":min-length takes a whole number of 0 or more, but was given n")]
+    [InlineData("(String :max-length -1)", ":max-length takes a whole number of 0 or more, but was given -1")]
+    [InlineData("(String :matches 1)", ":matches takes a pattern in a string, but was given 1")]
+    [InlineData("(String :matches \"(\")", ":matches cannot read the pattern \"(\"")]
+    [InlineData("(String :max 3)", ":max bounds a number, and String is not one")]
+    [InlineData("(List String :min 1)", ":min bounds a number, and List is not one")]
+    [InlineData("(Integer :min-length 2)", ":min-length bounds a length, and Integer has none")]
+    [InlineData("(Map Keyword String :max-length 1)", ":max-length bounds a length, and Map has none")]
+    [InlineData("(List String :matches \"a\")", ":matches is a pattern for a string, and List is not one")]
+    [InlineData("(Number :matches \"a\")", ":matches is a pattern for a string, and Number is not one")]
+    public void A_bound_that_cannot_be_applied_is_refused(string type, string message) =>
+        Assert.Equal(message, Fails($"(defn f [(x :type {type})] x)"));
+
+    [Fact]
+    public void Going_round_again_does_not_change_what_a_function_hashes_to()
+    {
+        using var evaluator = new Evaluator();
+        var function = evaluator.EvalAll(
+            "(defn f [n & (xs :type Integer)] (if (> n 0) (recur (- n 1) xs) xs)) f");
+        var before = function.GetHashCode();
+
+        evaluator.EvalAll("(f 1 2)");
+
+        Assert.Equal(before, function.GetHashCode());
+    }
 
     [Theory]
     [InlineData("(defn f [(x :type String) &key (n 1 \"how many\" :type Integer)] x) (signature f)", "(f (x :type String) &key (n 1 :type Integer))")]
@@ -81,8 +111,8 @@ public class TypedParameterTests
     [InlineData("(type-of nil)", "nil")]
     [InlineData("(type-of +)", "Function")]
     [InlineData("(defrecord P [x]) (type-of (P 1))", "P")]
-    [InlineData("(defrecord P [x]) (map dotnet-type-name (types :record))", "(P)")]
-    [InlineData("(defunion S (C r) (R w)) (map dotnet-type-name (types :union))", "(S)")]
-    [InlineData("(map dotnet-type-name (types :match \"Integer\"))", "(BigInteger Integer)")]
+    [InlineData("(defrecord P [x]) (map :name (types :record))", "(P)")]
+    [InlineData("(defunion S (C r) (R w)) (map :name (types :union))", "(S)")]
+    [InlineData("(map :name (types :match \"Integer\"))", "(BigInteger Integer)")]
     public void Types_can_be_asked_for(string code, string expected) => Assert.Equal(expected, Run(code));
 }

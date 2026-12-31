@@ -1,0 +1,7 @@
+error: Not a value
+  ┌─ declare-not-a-value.lsp:2:39
+  │
+2 │   (declare (require path :when source file))
+  │                                       ^^^^ a rule cannot compare with this
+
+Write a value such as :file, "file", 1 or true.

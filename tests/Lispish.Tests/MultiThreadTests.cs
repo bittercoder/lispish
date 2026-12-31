@@ -269,7 +269,7 @@ public class MultiThreadTests : IDisposable
               (let [a (await (fib 12))
                     p (point i (* i 2))
                     s (if (even? i) (circle i) (rect i 2))]
-                (log (str i ":" a ":" (+ (point-x p) (point-y p)) ":" (area s) ":" (apply + (map inc (list 1 2 3)))))))
+                (log (str i ":" a ":" (+ (:x p) (:y p)) ":" (area s) ":" (apply + (map inc (list 1 2 3)))))))
             (defn-async wait-all [ps] (unless (empty? ps) (await (wait-exit (first ps))) (await (wait-all (rest ps)))))
             (await (wait-all (apply list (map (fn [i] (spawn work i)) (range 0 100)))))
             """);
@@ -283,7 +283,7 @@ public class MultiThreadTests : IDisposable
     public async Task ProcessesThatDefineTypesAtTheSameTimeLoseNone()
     {
         var spawns = string.Concat(Enumerable.Range(0, 200).Select(i =>
-            $"(spawn (fn-async [] (defrecord rec{i} [x y]) (log (rec{i}-x (rec{i} {i} 2)))))\n"));
+            $"(spawn (fn-async [] (defrecord rec{i} [x y]) (log (:x (rec{i} {i} 2)))))\n"));
         await Run(spawns + "(await (log-count 200))");
         Assert.Empty(_crashes);
         Assert.Equal(Enumerable.Range(0, 200).Select(i => i.ToString()).Order(StringComparer.Ordinal),
