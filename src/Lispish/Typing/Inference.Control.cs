@@ -11,7 +11,7 @@ internal sealed partial class Inference
         Is
     }
 
-    private sealed record Fact(Holds Kind, TypeExpr? Type = null);
+    private sealed record Fact(Holds Kind, TypeExpr? Type = null, bool Matched = false);
 
     private readonly Dictionary<Symbol, List<Fact>> _facts = new(ReferenceEqualityComparer.Instance);
 
@@ -107,7 +107,7 @@ internal sealed partial class Inference
                 yield return (name, new(passed == (head.Name == "some?") ? Holds.Some : Holds.Nil));
                 break;
             case "matches?" when passed && arguments is [var type, Symbol name]:
-                if (source.ReadType(type) is { } read) yield return (name, new(Holds.Is, read));
+                if (source.ReadType(type) is { } read) yield return (name, new(Holds.Is, read, Matched: true));
                 break;
             case "not" when arguments is [var inner]:
                 foreach (var fact in Facts(inner, !passed)) yield return fact;
@@ -175,7 +175,7 @@ internal sealed partial class Inference
                 Holds.Nil => new(TypeExpr.Nil, found?.Why, found?.At ?? default),
                 Holds.Some => found is null ? null : found with { Type = NotNil(found.Type) },
                 _ when fact.Type!.Equals(TypeExpr.Any) => found,
-                _ => new(fact.Type, found?.Why, found?.At ?? default)
+                _ => new(fact.Type, found?.Why, found?.At ?? default) { Matched = fact.Matched }
             };
         return found;
     }

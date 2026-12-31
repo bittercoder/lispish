@@ -1,0 +1,7 @@
+error: Missing key
+  ┌─ expect-missing-key.lsp:1:36
+  │
+1 │ (expect {:id Integer :name String} {:id 1})
+  │                                    ^^^^^^^ this has no :name key
+
+Add :name with a value of type String.

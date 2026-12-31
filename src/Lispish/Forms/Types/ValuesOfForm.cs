@@ -11,7 +11,7 @@ internal sealed class ValuesOfForm() : BuiltInForm("values-of")
     {
         CheckStatically = static (context, form) => Require(form, context.WrittenIn),
         Example = "(values-of (one-of :light :dark))",
-        Parts = [P.NameOrValue("type")],
+        Parts = [P.Type("type")],
         Arity = new(1, 1, "type")
     };
 

@@ -1,7 +1,11 @@
 namespace Lispish;
 
 // A type that was worked out, and why it is what it is, for an error to say.
-internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePosition At = default);
+internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePosition At = default)
+{
+    // That a (matches? type name) which has held says so, rather than a declaration.
+    public bool Matched { get; init; }
+}
 
 // What a name calls, as far as the types of a call are worked out from it.
 internal abstract record Callable

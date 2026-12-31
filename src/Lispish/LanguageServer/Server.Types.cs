@@ -122,9 +122,9 @@ internal sealed partial class Server
 
         // What is declared, or else what can be worked out. Where a test narrows a name, what is worked out says more.
         DeclaredParameter? KnownAs(SExprBase given) => (given is Symbol named && inference.Narrows(named) ? null : DeclaredAs(given))
-            ?? (inference.TypeOf(given) is { } found
-                ? new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this" }
-                : null);
+            ?? (inference.TypeOf(given) is not { } found ? null
+                : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default) { Matched = true }
+                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this" });
 
         typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
             ? new Inferred(declared.Type, $"{symbol.Name} is declared {declared.Written}", declared.At)

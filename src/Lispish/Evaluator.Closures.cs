@@ -385,7 +385,7 @@ public sealed partial class Evaluator
         if (closure.Defaults[index] is not { } expression) return NilValue.Instance;
         var value = Eval(expression, scope);
         if (closure.Types?.Each[index] is not { } declared) return value;
-        return TryAdmit(value, declared.Type, closure.Types.Scope, expression.Position, out var bound)
+        return TryAdmit(closure.Name ?? "the function", declared, value, closure.Types.Scope, expression.Position, out var bound)
             ? bound
             : throw WrongDefault(closure.Name ?? "the function", declared, value, expression.Position);
     }
@@ -514,7 +514,7 @@ public sealed partial class Evaluator
             {
                 // Finding what was written walks the call, so it is only done where it is needed.
                 var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
-                value = TryAdmit(value, declared.Type, types.Scope, at, out var bound)
+                value = TryAdmit(name, declared, value, types.Scope, at, out var bound)
                     ? bound
                     : throw WrongArgument(name, declared, value, types.Scope, WrittenValue(call, parameter), at);
                 if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;

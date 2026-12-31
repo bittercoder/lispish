@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ expect-wrong-type.lsp:1:17
+  │
+1 │ (expect Integer "ten")
+  │                 ^^^^^ this is a String
+
+expect was told to expect:
+
+    Integer
+
+But it was given:
+
+    "ten"
+
+Give a value that fits, or expect another type.

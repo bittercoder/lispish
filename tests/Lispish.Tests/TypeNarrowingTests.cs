@@ -57,7 +57,7 @@ public sealed class TypeNarrowingTests
     [InlineData("(and (some? one) (label one))", "which is an Order")]
     [InlineData("(or (nil? one) (label one))", "which is an Order")]
     [InlineData("(let [x (first all)] (if (some? x) (label x) nil))", "which is an Order")]
-    [InlineData("(if (matches? Decimal (first (vals {:a 1}))) 1 2) (let [v (first (vals {:a \"b\"}))] (when (matches? Order v) (label v)))", "which is an Order")]
+    [InlineData("(if (matches? Decimal (first (vals {:a 1}))) 1 2) (let [v (first (vals {:a \"b\"}))] (when (matches? Order v) (label v)))", "which matches? has found to be Order")]
     [InlineData("(for [x [one] :when (some? x)] (label x))", "which is an Order")]
     [InlineData("(match (first all) (Order id total note paid) (label total) :else nil)", "which is a Decimal")]
     [InlineData("(match one nil nil o (label o))", "which is an Order")]

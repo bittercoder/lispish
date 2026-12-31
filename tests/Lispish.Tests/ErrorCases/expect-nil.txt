@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ expect-nil.lsp:1:16
+  │
+1 │ (expect String nil)
+  │                ^^^ this is nil
+
+expect was told to expect:
+
+    String
+
+But it was given:
+
+    nil
+
+To let it be nil, expect (or String nil).
