@@ -79,8 +79,6 @@ delay-async
 deprecate
 display-bundle
 displayed
-displayed-bundle
-displayed-update-id
 displayed?
 do
 doc
@@ -89,15 +87,7 @@ doseq-chan
 dosync
 dosync-async
 dotimes
-dotnet-member-kind
-dotnet-member-name
-dotnet-member-params
-dotnet-member-returns
-dotnet-member-static
 dotnet-member?
-dotnet-type-kind
-dotnet-type-name
-dotnet-type-namespace
 dotnet-type?
 doto
 extend
@@ -178,8 +168,6 @@ import
 infer
 lazy-seq
 let
-lispish-name-kind
-lispish-name-name
 lispish-name?
 loop
 macroexpand
@@ -248,3 +236,4 @@ watch
 when
 when-let
 while
+with

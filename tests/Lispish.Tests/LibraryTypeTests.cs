@@ -17,7 +17,7 @@ public class LibraryTypeTests
         using var evaluator = new Evaluator();
         foreach (var module in Libraries.Names) evaluator.EvalAll($"(require {module})");
         var names = ((StringValue)evaluator.Eval(Parser.ParseAll(
-            "(join \" \" (map (fn [n] (str (lispish-name-name n))) (names :function :generic :macro :special-form)))").First())).Value.Split(' ');
+            "(join \" \" (map (fn [n] (str (:name n))) (names :function :generic :macro :special-form)))").First())).Value.Split(' ');
         return
         [
             .. names

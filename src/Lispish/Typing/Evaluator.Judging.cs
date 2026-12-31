@@ -137,6 +137,8 @@ public sealed partial class Evaluator
         Func<SExprBase, TypeExpr, SExprBase> read, Func<Symbol, DeclaredParameter?> declaredAs)
     {
         var arguments = call.Rest.ToArray();
+        // A call with the wrong number of arguments is reported as that, and which was meant for which is not known.
+        if (!signature.Accepts(arguments.Length)) yield break;
         var parameters = signature.Parameters;
         var rest = parameters.FirstOrDefault(p => p.Kind == ParameterKind.Rest);
         // One written as taking two arguments, as "[n [:drop | :slide]]" is, leaves the places after it uncertain.
