@@ -139,7 +139,8 @@ internal static partial class Upgrade
         """
         Lispish 0.8 can stop a program that ran before: a condition has to be true or false, a record field is read with
         (:title b) and not book-title, and the Common Lisp module is gone. lispish check doesn't find everything, such as
-        a condition whose value isn't known until it runs, or a use of book-title.
+        a condition whose value isn't known until it runs, a use of book-title, or a , used to unquote, which is now
+        whitespace.
         See https://lispish.bittercoder.net/upgrading.html#from-07
         """;
 
