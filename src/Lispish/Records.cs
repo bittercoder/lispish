@@ -45,6 +45,9 @@ public sealed class RecordType : LispType
     /// <summary>Whether <c>:members</c> writes its own ToString, which str then shows.</summary>
     internal bool OwnText { get; set; }
 
+    // Set where the members that a union gives its cases could not be made.
+    internal bool MembersFailed { get; set; }
+
     // Whether the members are those that a union gives all its cases, whose class is made after the cases are.
     internal bool SharedMembers { get; set; }
 

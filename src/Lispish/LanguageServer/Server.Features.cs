@@ -294,6 +294,7 @@ internal sealed partial class Server
         var cursor = CursorOffset(index, parameters);
         var items = new JsonArray();
         var uri = UriOf(parameters);
+        var loose = false;
         var completions = CompleterFor(uri).Complete(text, cursor);
         if (completions.Items.Count == 0 && ClassStatics(uri, text, index, cursor) is { } statics)
             completions = statics;
@@ -309,18 +310,29 @@ internal sealed partial class Server
             var kinds = completions.Items.Select((item, i) => (item, kind: completions.Kind(i))).ToDictionary(p => p.item, p => p.kind);
             var order = 0;
             foreach (var name in completions.Items.Concat(own).Concat(!plain ? [] : ImportedNames(uri, typed)).Distinct())
-                items.Add(new JsonObject
+            {
+                var item = new JsonObject
                 {
                     ["label"] = name,
                     ["sortText"] = $"{order++:D5}", // the order the completer ranked them in
                     ["kind"] = ItemKind(kinds.GetValueOrDefault(name)),
                     ["data"] = new JsonObject { ["uri"] = uri, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
-                });
+                };
+                // Enum values match however they are spelled, which the editor's filter does not know, so filterText is
+                // what was typed and the list is incomplete.
+                if (typed is [':', ..] && !name.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+                {
+                    item["filterText"] = typed;
+                    loose = true;
+                }
+
+                items.Add(item);
+            }
         }
 
         AddFlowCompletions(items, text, index, cursor);
-        return new JsonObject { ["isIncomplete"] = false, ["items"] = items };
+        return new JsonObject { ["isIncomplete"] = loose, ["items"] = items };
     }
 
     // The static members of a class that another file of the workspace defines, for a name such as Class:Mem being typed.
