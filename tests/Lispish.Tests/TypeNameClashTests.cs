@@ -30,6 +30,7 @@ public sealed class TypeNameClashTests
     [InlineData("(import System.Text.StringBuilder)")]
     [InlineData("(defrecord Order [a])")]
     [InlineData("(import System.Timers.Timer)\n(import System.Timers.Timer)")]
+    [InlineData("(import System.Threading.Tasks.Task)\n(import System.Threading.Tasks.Task<>)")]
     [InlineData("(import System.Timers.Timer)\n(import System.Threading.Timer :as Ticker)")]
     public void Other_names_are_not(string source) => Assert.Empty(Found(source));
 

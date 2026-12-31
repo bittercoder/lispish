@@ -52,8 +52,10 @@ public sealed partial class Evaluator
         lock (_gate)
             module = _required.Values.Select(r => r.Module).Where(m => m?.Name == name)
                 .OrderBy(m => PackagePath.Is(m!.Path)).FirstOrDefault();
+        // Every module sees the built-in types, and a union may be exported by its test alone.
         return module is null ? null : TypesInScope(module.Scope).Where(t => module.Types.ContainsKey(t.Name)
-            || module.Exports.ContainsKey(t.Name) || module.Exports.ContainsKey(t.Name + "?"));
+            || t.Kind != "built-in" && module.Exports.ContainsKey(t.Name)
+            || t.Kind == "union" && module.Exports.ContainsKey(t.Name + "?"));
     }
 
     private void DefineTypeForms()

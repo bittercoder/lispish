@@ -37,7 +37,7 @@ internal static class DeclaredRules
     /// </summary>
     /// <param name="choices">The only values that a parameter takes, or null where it takes others.</param>
     public static IReadOnlyList<ArgumentRule> Read(List declaration, IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters,
-        IReadOnlyList<string>? variables = null, Func<string, IReadOnlyList<TypeValue>?>? choices = null,
+        IReadOnlyList<string>? variables = null, Func<string, (IReadOnlyList<TypeValue> Values, bool IsEnum)?>? choices = null,
         string function = "the function")
     {
         if (declaration.Count < 2)
@@ -56,10 +56,13 @@ internal static class DeclaredRules
         // A value that the parameter never has would leave the rule saying nothing, without saying so.
         void Among(string parameter, IReadOnlyList<SExprBase> values)
         {
-            if (choices(parameter) is not { } takes) return;
+            if (choices(parameter) is not var (takes, isEnum)) return;
+            // As a call is compared with a rule: only a member of an enum is found however it is written.
+            bool Is(KeywordValue written, KeywordValue taken) => isEnum
+                ? string.Equals(DotNet.MemberNameOf(taken.Name), DotNet.MemberNameOf(written.Name), StringComparison.OrdinalIgnoreCase)
+                : taken.Equals(written);
             foreach (var value in values)
-                if (value is KeywordValue keyword && !takes.Any(t => t.Value is KeywordValue taken
-                        && string.Equals(DotNet.MemberNameOf(taken.Name), DotNet.MemberNameOf(keyword.Name), StringComparison.OrdinalIgnoreCase)))
+                if (value is KeywordValue keyword && !takes.Any(t => t.Value is KeywordValue taken && Is(keyword, taken)))
                     throw Evaluator.WrongChoice(function, parameter, takes, value,
                         value.Position.IsKnown ? value.Position : declaration.Position, atArgument: value.Position.IsKnown);
         }

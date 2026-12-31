@@ -53,7 +53,8 @@ internal static class CodeActions
 
         var syntax = Syntax.Of(text);
         if (syntax.Top.FirstOrDefault() is { Kind: NodeKind.List, Children: [{ } head, _, .., { IsSequence: true } exports] }
-            && text[head.Start..head.End] == "module" && exports.Children.Count > 0)
+            && text[head.Start..head.End] == "module" && exports.Children.Count > 0
+            && text[exports.Children[0].Start..exports.Children[0].End] == "export")
         {
             var exported = exports.Children.Skip(1).Select(c => text[c.Start..c.End]).ToHashSet();
             foreach (var definition in Definitions.Find(text, forms).Where(d => d.SymbolKind != 6 && Touches(d.Start, d.End)))
@@ -97,6 +98,9 @@ internal static class CodeActions
                 declared[name.Name] = text[type.Start..type.End];
             }
 
+        var index = new TextIndex(text);
+        // A parameter or local that has the name of a function is not that function.
+        var locals = SymbolResolver.TryCreate(text)?.Uses.Where(u => u.IsLocal).Select(u => u.Range.Start).ToHashSet() ?? [];
         foreach (var (node, form, at) in functions)
         {
             if (!touches(node.Start, node.End) || form.Count <= at + 1 || DefnLayout.AfterReturns(form, at + 1) > at + 1) continue;
@@ -109,7 +113,7 @@ internal static class CodeActions
                 CharacterValue => "Char",
                 BooleanValue => "Boolean",
                 KeywordValue => "Keyword",
-                List { IsEmpty: false, First: Symbol called } => declared.GetValueOrDefault(called.Name),
+                List { IsEmpty: false, First: Symbol called } when !locals.Contains(index.Offset(called.Position)) => declared.GetValueOrDefault(called.Name),
                 _ => null
             };
             if (result is not null) add(node.Children[at].End, result);

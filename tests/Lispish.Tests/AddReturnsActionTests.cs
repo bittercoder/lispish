@@ -31,5 +31,6 @@ public sealed class AddReturnsActionTests
     [InlineData("(defn f| [x] nil)")]
     [InlineData("(defn f| [x] (g x))")]
     [InlineData("(defn f [x] 1)\n(f 1)|")]
+    [InlineData("(defn g [] :returns String \"a\")\n(defn f| [g] (g))")]
     public void Is_not_offered_otherwise(string source) => Assert.Null(Applied(source));
 }

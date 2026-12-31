@@ -298,6 +298,7 @@ internal sealed partial class Server
         {
             if (call.Count < 3) return;
             var of = call[1] is List { IsEmpty: false, First: Symbol made } && records.ContainsKey(made.Name)
+                    && made.Position.IsKnown && byStart.TryGetValue(index.Offset(made.Position), out var use) && !use.IsLocal
                     && file.Definitions.All(d => d.Name != made.Name || d.Form is "defrecord" or "defunion")
                 ? made.Name
                 : call[1] is Symbol given && DeclaredAs(given)?.Type is NamedType { Name: ['r', 'e', 'c', 'o', 'r', 'd', ' ', .. var named] }

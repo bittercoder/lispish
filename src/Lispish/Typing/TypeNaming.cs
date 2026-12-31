@@ -9,7 +9,8 @@ internal static class TypeNaming
     /// </summary>
     public static bool Clash(string first, string second) =>
         DotNet.TryFindType(first, out var one) && DotNet.TryFindType(second, out var other)
-        && one != other && !one.Assembly.IsDynamic && !other.Assembly.IsDynamic;
+        // One name serves the generic types of different arities, as Task does Task<T>.
+        && one != other && Bare(one) != Bare(other) && !one.Assembly.IsDynamic && !other.Assembly.IsDynamic;
 
     /// <summary>The error of importing a type by a name that another has been given.</summary>
     /// <param name="name">The name both are given.</param>
@@ -39,6 +40,8 @@ internal static class TypeNaming
 
     public static string HidingMessage(string name) =>
         $"'{name}' hides the built-in type {name} here; lispish/{name} is still the built-in one";
+
+    private static string? Bare(Type type) => type.FullName?.Split('`', '[')[0];
 
     private static string Shown(string full) => full.Split('`')[0];
 }

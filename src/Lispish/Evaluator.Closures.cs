@@ -101,7 +101,7 @@ public sealed partial class Evaluator
         var rules = declaration is null ? null : DeclaredRules.Read(declaration,
             [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: rest && i == required + optional))], typeVariables ?? [],
 
-            parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type ? ChoicesOf(type) : null,
+            parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type && ChoicesOf(type) is { } values ? (values, EnumOf(type) is not null) : null,
             name ?? "the function");
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)

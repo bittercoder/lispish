@@ -29,6 +29,10 @@ public sealed class DeclareGapTests
     }
 
     [Fact]
+    public void A_keyword_set_is_compared_as_it_is_written() =>
+        Assert.ThrowsAny<EvalException>(() => { using var e = new Evaluator(); e.EvalAll(Fine.Replace(":when mode :safe", ":when mode :Safe")); });
+
+    [Fact]
     public void Rename_reaches_the_names_in_a_rule()
     {
         var resolver = SymbolResolver.TryCreate(Fine)!;
