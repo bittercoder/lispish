@@ -251,14 +251,15 @@ internal sealed partial class Server
         void Satisfies(Symbol function, string parameter, string protocol, SExprBase argument)
         {
             var known = knownAs(argument)?.Type ?? inference.TypeOf(argument)?.Type;
-            var type = known switch
+            string[] types = known switch
             {
                 NamedType { Name: var name } => ExtendedAs(name),
-                RecordStaticType record => record.Name,
-                _ => null
+                RecordStaticType record => [record.Name],
+                _ => []
             };
             var at = argument.Position.IsKnown ? argument.Position : function.Position;
-            if (type is null || Extended(file, lists, protocol).Contains(type) || !at.IsKnown) return;
+            if (types is not [var type, ..] || !at.IsKnown
+                || Extended(file, lists, protocol) is not { } extended || types.Any(extended.Contains)) return;
             Add(new Diagnostic("Does not satisfy a protocol")
             {
                 Primary = new Label(at, $"nothing here gives {type} the methods of {protocol}"),
@@ -267,17 +268,18 @@ internal sealed partial class Server
             }, at, Error);
         }
 
-        // The name that extend writes for a type, where only one kind of value is of it.
-        static string? ExtendedAs(string name) => name switch
+        // The names that extend writes for the kinds of value that a type has.
+        static string[] ExtendedAs(string name) => name switch
         {
-            "Integer" or "Int32" or "Int64" => "int",
-            "String" => "string",
-            "Double" => "double",
-            "Decimal" => "decimal",
-            "Boolean" => "boolean",
-            "Char" => "char",
-            "Keyword" => "keyword",
-            _ => null
+            "Integer" => ["int", "bigint", "byte"],
+            "Int32" or "Int64" => ["int"],
+            "String" => ["string"],
+            "Double" => ["double"],
+            "Decimal" => ["decimal"],
+            "Boolean" => ["boolean"],
+            "Char" => ["char"],
+            "Keyword" => ["keyword"],
+            _ => []
         };
 
         // What makes a function or a value as written, and .NET, whose types are not read here.

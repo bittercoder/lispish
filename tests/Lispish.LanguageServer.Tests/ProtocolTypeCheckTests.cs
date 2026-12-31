@@ -45,6 +45,16 @@ public class ProtocolTypeCheckTests
     public void StrictTakesWhatDoes() => Assert.Empty(Check("(strict)\n" + Show + "(println (f 1))"));
 
     [Fact]
+    public void TheLanguagesProtocolsAreNotJudged() =>
+        Assert.Empty(Check("(strict)\n(defn f [(s :type seq)] :returns Integer (count s))\n(println (f \"abc\"))"));
+
+    [Fact]
+    public void WhatIsExtendedFurtherAwayCounts() => Assert.Empty(Check(
+        "(strict)\n(require \"a.lsp\" :refer (Show))\n(defn f [(s :type Show)] :returns Integer 1)\n(println (f 1))",
+        ("a.lsp", "(module a (export Show))\n(require \"b.lsp\" :refer (Show))"),
+        ("b.lsp", "(module b (export Show show))\n(defprotocol Show (show [x]))\n(extend int Show (show [x] x))")));
+
+    [Fact]
     public void AMethodOfTheWrongResultIsFound() => Assert.Contains("Integer", Assert.Single(Check(
         "(defprotocol Show (show [x] :returns String))\n(extend int Show (show [x] 1))")));
 

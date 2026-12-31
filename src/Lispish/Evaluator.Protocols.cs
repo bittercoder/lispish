@@ -49,7 +49,7 @@ public sealed partial class Evaluator
         form.Count > 2 && form[2] is StringValue ? form.Rest.Rest.Rest : form.Rest.Rest;
 
     // (function [parameter...] "doc"? :returns type?), where a parameter after the first may be (name :type T).
-    private static (Symbol Function, List Parameters, SExprBase?[]? Types, SExprBase? Returns, string? Doc) ReadSignature(
+    internal static (Symbol Function, List Parameters, SExprBase?[]? Types, SExprBase? Returns, string? Doc) ReadSignature(
         SExprBase signature)
     {
         var items = signature is List list ? list.ToArray() : [];
@@ -63,6 +63,10 @@ public sealed partial class Evaluator
                 throw Misshapen($"defprotocol: no type follows :returns, in {signature.ToSyntax()}", marker,
                     "no type follows this", "Write the type after it, as in (show [x] :returns String).");
             returns = items[at + 1];
+            if (returns is List { IsEmpty: false, First: Symbol { Name: MatchArg.Word } })
+                throw Misshapen($"defprotocol: :returns takes no {MatchArg.Word}, in {signature.ToSyntax()}", returns,
+                    "a protocol's result does not depend on its arguments",
+                    "Write the types that it may be with or, as in :returns (or String Integer).");
             at += 2;
         }
 
@@ -79,10 +83,10 @@ public sealed partial class Evaluator
         return (function, parameters, types, returns, doc);
     }
 
-    // The type that a protocol's name stands for: whatever satisfies? says is one.
-    private DeclaredType ProtocolType(string written, ProtocolValue protocol) => new(written, null,
-        new BuiltinFunction(protocol.Name, (args, _) => Boolean(Satisfies(protocol, args[0]))))
-    { Protocol = protocol.Name };
+    // The type that a protocol's name stands for: whatever satisfies? says is one. The protocol is asked for as a value is
+    // judged, as a signature may name the one that it is part of before it is made.
+    private DeclaredType ProtocolType(string written, string name, Func<ProtocolValue> protocol) => new(written, null,
+        new BuiltinFunction(name, (args, _) => Boolean(Satisfies(protocol(), args[0])))) { Protocol = name };
 
     private static Symbol ProtocolName(List form, Environment env)
     {
@@ -108,8 +112,7 @@ public sealed partial class Evaluator
         var functions = ImmutableArray.CreateBuilder<GenericFunction>(signatures.Count);
         // A signature may name the protocol that it is part of, which is not made yet.
         ProtocolValue? made = null;
-        var own = new DeclaredType(name.Name, null,
-            new BuiltinFunction(name.Name, (args, _) => Boolean(Satisfies(made!, args[0])))) { Protocol = name.Name };
+        var own = ProtocolType(name.Name, name.Name, () => made!);
         TypeExpr Named(Symbol symbol) => symbol.Name == name.Name ? own : TypeNamedBy(symbol, env);
         foreach (var signature in signatures)
         {
@@ -158,8 +161,7 @@ public sealed partial class Evaluator
         for (var i = 0; i < args.Length; i++)
         {
             if (signature.Each[i] is not { } declared) continue;
-            if (!TryAdmit(generic.Name, declared, args[i], signature.Scope, at, out var converted))
-                throw WrongArgument(generic.Name, declared, args[i], signature.Scope, ExpressionAt(call, args.Length, i), at);
+            var converted = AdmitArgument(generic.Name, declared, args, i, signature.Scope, call, at);
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;

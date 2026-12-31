@@ -50,8 +50,16 @@ public class ProtocolTypeTests
         Assert.Contains("the protocol Show declares the result here", DiagnosticRenderer.Render(error));
     }
 
+    [Fact]
+    public void AMisspelledKeyOfAShapeIsRefused() => Assert.Contains("widht", Fails("""
+        (defprotocol p (f [x (o :type {:width (Optional Integer)})]))
+        (extend int p (f [x o] x))
+        (f 1 {:widht 3})
+        """));
+
     [Theory]
     [InlineData("(defprotocol p (f [(x :type Integer)]))", "takes no type")]
+    [InlineData("(defprotocol p (f [x k] :returns (match-arg k :s String :n Integer)))", "takes no match-arg")]
     [InlineData("(defprotocol p (f [x] :returns))", "no type follows :returns")]
     [InlineData("(defprotocol p (f [x (y :type Nope)]))", "unknown type Nope")]
     public void AWrongSignatureIsSaid(string source, string message) => Assert.Contains(message, Fails(source));

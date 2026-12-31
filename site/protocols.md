@@ -56,7 +56,7 @@ the first, which chooses the method, and `:returns` says what every method gives
 (print-all (list 1 2))
 ;=> ("2: 1" "2: 2")
 (print-all (list "a"))
-;error> xs item 1 must be a value that satisfies Show
+;error> item 1 of xs must be a value that satisfies Show
 ```
 
 The types are checked on every call of the protocol's functions, and a method that returns something else is reported

@@ -268,7 +268,7 @@ public sealed partial class Evaluator
             first.TryLookup(bound, out var value) || then?.TryLookup(bound, out value) == true ? value : null;
 
         if (Lookup(name) is TypeAliasValue alias) return alias.Type;
-        if (Lookup(name) is ProtocolValue protocol) return ProtocolType(name, protocol);
+        if (Lookup(name) is ProtocolValue protocol) return ProtocolType(name, protocol.Name, () => protocol);
 
         if (Lookup(name + "?") is { } test)
         {
@@ -425,19 +425,24 @@ public sealed partial class Evaluator
         {
             var index = i < positional ? i : closure.IsVariadic ? positional : -1;
             if (index < 0 || types.Each[index] is not { } declared) continue;
-            if (!TryAdmit(CalledName(closure, call), declared, args[i], types.Scope, at, out var converted))
-                throw WrongArgument(CalledName(closure, call), declared, args[i], types.Scope,
-                    ExpressionAt(call, args.Length, i), at);
-            if (Mismatch.HasShape(declared.Type)
-                && UnknownKey(CalledName(closure, call), declared, ExpressionAt(call, args.Length, i), at) is { } unknown)
-                throw unknown;
-
+            var converted = AdmitArgument(CalledName(closure, call), declared, args, i, types.Scope, call, at);
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;
         }
 
         return bound;
+    }
+
+    // The argument as it is to be bound, once it has been found to be what is declared.
+    private SExprBase AdmitArgument(string name, DeclaredParameter declared, SExprBase[] args, int index, Environment scope,
+        List? call, SourcePosition at)
+    {
+        if (!TryAdmit(name, declared, args[index], scope, at, out var converted))
+            throw WrongArgument(name, declared, args[index], scope, ExpressionAt(call, args.Length, index), at);
+        if (Mismatch.HasShape(declared.Type) && UnknownKey(name, declared, ExpressionAt(call, args.Length, index), at) is { } unknown)
+            throw unknown;
+        return converted;
     }
 
     // The argument as it was written, if the call has the arguments as they were written, as one through apply need not.
@@ -531,10 +536,16 @@ public sealed partial class Evaluator
 
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
         declared.Type is DeclaredType { Protocol: { } protocol } && given is not NilValue
-        ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {BuiltinType.Of(given)?.Name ?? "type"} {protocol} ...)."
+        ? ExtendedName(given) is { } type && (protocol != "seq" || given is RecordValue)
+            ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {type} {protocol} ...)."
+            : $"Pass a value that satisfies {protocol}."
         : given is NilValue && !Unify.HasVariables(declared.Type)
         ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
         : $"Give {declared.Name} a value that fits, or change its declared type.";
+
+    // What extend calls the type of a value, or null where it has no name for it.
+    private static string? ExtendedName(SExprBase given) =>
+        given is RecordValue record ? record.Type.Name : BuiltinType.Of(given) is BuiltinType built ? built.Name : null;
 
     private EvalException WrongDefault(string name, DeclaredParameter declared, SExprBase value, SourcePosition written)
     {

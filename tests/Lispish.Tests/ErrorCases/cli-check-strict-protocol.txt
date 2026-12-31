@@ -1,0 +1,10 @@
+error: Does not satisfy a protocol
+  ┌─ main.lsp:4:21
+  │
+4 │ (println (print-one "a"))
+  │                     ^^^ nothing here gives string the methods of Show
+
+print-one: x takes a value that satisfies Show, and string does not
+
+Give it them with (extend string Show ...).
+Checked 1 file: 1 error.
