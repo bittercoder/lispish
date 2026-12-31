@@ -12,4 +12,4 @@
 
 (defn id [x] x) ; strict mode reports this one
 (println (name-of :red))
-(println (:title (first (strict-check))))
+(println (strict-check))

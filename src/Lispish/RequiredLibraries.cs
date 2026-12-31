@@ -88,7 +88,7 @@ internal static class RequiredLibraries
                 Definitions.Interface => "protocol",
                 _ => "value"
             };
-            var signature = kind is "function" or "macro"
+            var signature = kind is "function" or "macro" || definition.Form == "defunion" && kind == "record-type"
                 ? Typed(name, definition, CallSignature.ReadAll(TextDefinition.Signature(form, definition.Form, definition.Name))[0])
                 : null;
             // A later method of a generic does not replace what the generic says.
