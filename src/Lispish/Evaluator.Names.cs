@@ -135,13 +135,16 @@ public sealed partial class Evaluator
     internal IReadOnlyList<CallSignature> SignaturesOf(string name)
     {
         var doc = DocOf(name);
-        if (FormOf(name) is { } form) return [.. form.Signatures.Select(s => s with { Doc = doc })];
+        if (FormOf(name) is { } form)
+            return [.. form.Signatures.Select(s => LibraryTypes.Apply(Unprefixed(name), s) with { Doc = doc })];
         if (!(_replScope ?? _global).TryLookup(name, out var value)) return [];
         name = Unprefixed(name);
         IEnumerable<CallSignature> ways = value is MacroValue macro
-            ? CallSignature.ReadAll(MacroText(name, macro)).Select(way => way.Returning(macro.Returns?.Type))
+            ? CallSignature.ReadAll(MacroText(name, macro))
+                .Select(way => IsLibrarys(name, value) ? LibraryTypes.Apply(name, way) : way)
+                .Select(way => way.Returning(macro.Returns?.Type))
             : SignatureOfValue(name, value) is { } function
-                ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) with { CanDeclareResult = false }
+                ? [LibraryNameOf(name, value) is { } own ? LibraryTypes.Apply(own, function) with { CanDeclareResult = false }
                     : value is BuiltinFunction { Async: null } ? function with { IsFunction = false } : function]
                 : [];
         var definedAt = value is ClosureValue closure ? closure.DefinedAt
@@ -152,6 +155,13 @@ public sealed partial class Evaluator
     // Whether a value is what the language itself has by a name.
     private bool IsLibrarys(string name, SExprBase value) =>
         _core.TryLookup(name, out var library) && ReferenceEquals(library, value);
+
+    // The name that LibraryTypes has a value under, or null if it is not the language's own.
+    private string? LibraryNameOf(string name, SExprBase value) =>
+        IsLibrarys(name, value) ? name
+        : value is ClosureValue { Name: { } own, Environment.ModuleName: { } module } && Libraries.IsReserved(module)
+            ? $"{module}/{own}"
+            : null;
 
     // How a function is called, or null for a value that does not say.
     private static CallSignature? SignatureOfValue(string name, SExprBase value) => value switch
@@ -198,8 +208,9 @@ public sealed partial class Evaluator
     public string? DocOf(string name)
     {
         if (FormOf(name) is { } form) return form.Doc;
-        if (!(_replScope ?? _global).TryLookup(name, out var value)) return null;
-        return value switch
+        var scope = _replScope ?? _global;
+        if (!scope.TryLookup(name, out var value)) return null;
+        return (value switch
         {
             ClosureValue closure => closure.Doc,
             MacroValue macro => macro.Doc,
@@ -207,7 +218,7 @@ public sealed partial class Evaluator
             GenericFunction generic => generic.Doc,
             ProtocolValue protocol => protocol.Doc,
             _ => null
-        };
+        }) ?? MetaDocOf(name, scope);
     }
 
     private IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>

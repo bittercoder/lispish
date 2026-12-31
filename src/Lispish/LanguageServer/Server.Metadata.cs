@@ -52,6 +52,7 @@ internal sealed partial class Server
                 }
         }
 
+        if (forms is [List { Count: > 2, First: Symbol { Name: "module" } } header, ..]) Judge(header[2], "module", attributes: false);
         foreach (var form in forms.OfType<List>()) Visit(form);
 
         void Visit(List form)

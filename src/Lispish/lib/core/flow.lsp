@@ -196,9 +196,9 @@
           (hash-map :kind ~(get entry :kind) :op ~(get entry :op) :args '~(?? (get entry :args) '())
                     :fn-arg '~(get entry :fn-arg) :opts '~(get entry :opts) :output ~(get entry :output)
                     :doc ~doc :run ~(get entry :run)))
-       (defn ~fn-name [& args#]
+       (defn ~fn-name [& ~'args]
          ~doc
-         (%flow-describe (flow/stage ~(get entry :op)) args#)))))
+         (%flow-describe (flow/stage ~(get entry :op)) ~'args)))))
 
 ; ---- the nodes
 

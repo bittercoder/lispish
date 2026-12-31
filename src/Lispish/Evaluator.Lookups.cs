@@ -92,12 +92,30 @@ public sealed partial class Evaluator
         return value;
     }
 
+    // What is said before running of a field that with is given, in the words that running says it with.
+    internal static Diagnostic UnknownFieldDiagnostic(string record, IReadOnlyList<string> fields, KeywordValue key)
+    {
+        var name = key.ToSyntax();
+        var near = Suggest.Similar(name, [.. fields.Select(f => ":" + f)]).ToList();
+        return new Diagnostic("Unknown field")
+        {
+            Primary = new Label(default, $"a {record} has no {name}"),
+            Hint = FieldHint(record, fields, name),
+            Fixes = FixEdits.Renames(key.Position, name, near)
+        };
+    }
+
+    private static string FieldHint(string record, IReadOnlyList<string> written, string name)
+    {
+        var fields = written.Select(f => ":" + f).ToList();
+        return Suggest.DidYouMean(Suggest.Similar(name, fields))
+            ?? (fields.Count == 0 ? $"A {record} has no fields." : $"Its fields are {Suggest.Join(fields)}.");
+    }
+
     private static EvalException UnknownField(string caller, KeywordValue key, RecordType type, int argument)
     {
         var name = key.ToSyntax();
-        var fields = type.Fields.Select(f => ":" + f).ToList();
-        var hint = Suggest.DidYouMean(Suggest.Similar(name, fields))
-            ?? (fields.Count == 0 ? $"A {type.Name} has no fields." : $"Its fields are {Suggest.Join(fields)}.");
+        var hint = FieldHint(type.Name, type.Fields, name);
         return EvalException.Blaming($"{caller}: {type.Name} has no field {name}",
             new Blame(argument, caller, type.Name, key)
             {

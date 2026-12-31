@@ -55,6 +55,19 @@ internal sealed class Inference(ITypeSource source)
                 yield return (declaration, found.Type);
     }
 
+    /// <summary>The name of the type of a literal that has one; null for nil and for what is not a literal.</summary>
+    public static string? LiteralName(SExprBase code) => code switch
+    {
+        StringValue => "String",
+        IntValue or BigIntValue or ByteValue => "Integer",
+        DecimalValue => "Decimal",
+        DoubleValue => "Double",
+        BooleanValue => "Boolean",
+        KeywordValue => "Keyword",
+        CharacterValue => "Char",
+        _ => null
+    };
+
     public Inferred? TypeOf(SExprBase code)
     {
         if (_depth > 40) return null;
@@ -63,13 +76,7 @@ internal sealed class Inference(ITypeSource source)
         {
             return code switch
             {
-                StringValue => new(new NamedType("String")),
-                IntValue or BigIntValue or ByteValue => new(new NamedType("Integer")),
-                DecimalValue => new(new NamedType("Decimal")),
-                DoubleValue => new(new NamedType("Double")),
-                BooleanValue => new(new NamedType("Boolean")),
-                KeywordValue => new(new NamedType("Keyword")),
-                CharacterValue => new(new NamedType("Char")),
+                _ when LiteralName(code) is { } name => new(new NamedType(name)),
                 NilValue => new(TypeExpr.Nil),
                 Symbol symbol => source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null),
                 VectorValue vector => Items("Vector", vector.Items),
