@@ -23,8 +23,34 @@ internal sealed partial class Server
                 if (imported.TryGetValue(name.Name, out var taken) && TypeNaming.Clash(taken, full))
                     Clashes(name, taken, full, form.Count == 2 && form[1] is Symbol whole ? whole : null);
                 imported[name.Name] = full;
-                if (TypeNaming.Hides(name.Name, full) && name.Position.IsKnown) Hidden(name);
+                // An import that keeps .NET's own name for a type matters only where the name is then written as a type.
+                var given = form is [_, _, KeywordValue { Name: "as" }, _];
+                if (TypeNaming.Hides(name.Name, full) && name.Position.IsKnown && (given || IsWrittenAsType(name.Name, lists)))
+                    Hidden(name);
             }
+        }
+
+        static bool IsWrittenAsType(string name, SourceLists source)
+        {
+            var pending = new Stack<(SExprBase Code, bool IsType)>(source.Forms.Select(f => (f, false)));
+            while (pending.TryPop(out var next))
+            {
+                if (next is (Symbol symbol, true) && symbol.Name == name) return true;
+                var afterKeyword = false;
+                IEnumerable<SExprBase> items = next.Code switch
+                {
+                    List list => list,
+                    VectorValue vector => BindingList.Items(vector)!,
+                    _ => []
+                };
+                foreach (var item in items)
+                {
+                    pending.Push((item, next.IsType || afterKeyword));
+                    afterKeyword = item is KeywordValue { Name: "type" or "returns" };
+                }
+            }
+
+            return false;
         }
 
         void Hidden(Symbol name)

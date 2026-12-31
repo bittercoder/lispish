@@ -17,7 +17,8 @@ public sealed class TypeNameClashTests
     [InlineData("(defrecord List [a])")]
     [InlineData("(defenum Guid :a :b)")]
     [InlineData("(deftype Number Int32)")]
-    [InlineData("(import System.Collections.Generic.List<>)")]
+    [InlineData("(import System.Collections.Generic.List<>)\n(defn f [(x :type List)] x)")]
+    [InlineData("(import System.Text.StringBuilder :as List)")]
     public void A_name_that_hides_a_built_in_type_is_warned_of(string source)
     {
         var found = Assert.Single(Found(source));
@@ -27,6 +28,7 @@ public sealed class TypeNameClashTests
 
     [Theory]
     [InlineData("(import System.Guid)")]
+    [InlineData("(import System.Collections.Generic.List<>)\n(new List<int>)")]
     [InlineData("(import System.Text.StringBuilder)")]
     [InlineData("(defrecord Order [a])")]
     [InlineData("(import System.Timers.Timer)\n(import System.Timers.Timer)")]

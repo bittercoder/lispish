@@ -74,7 +74,8 @@ fit.
 
 A module takes a clause after its name, and `meta-of` reads it by the module's name.
 
-```lisp
+```lisp no-run
+; shop.lsp
 (module shop (:meta (since "1.0")) (export price))
 ```
 
