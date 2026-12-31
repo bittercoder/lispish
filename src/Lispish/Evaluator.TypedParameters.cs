@@ -10,7 +10,7 @@ public sealed partial class Evaluator
             return null;
 
         bool IsTypeName(Symbol word) =>
-            BuiltInTypes.Contains(word.Name) || DotNet.TryFindType(ExpandTypeName(word, env), out _);
+            BuiltInType.All.ContainsKey(word.Name) || DotNet.TryFindType(ExpandTypeName(word, env), out _);
 
         var (name, written) = (first, second);
         if (!IsTypeName(written))

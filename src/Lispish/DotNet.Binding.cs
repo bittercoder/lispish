@@ -71,6 +71,8 @@ internal static partial class DotNet
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
         if (value is MapValue map && DictionaryTypes(target) is { } types)
             return TryConvertToDictionary(map, types.Key, types.Value, out converted);
+        if (value is SetValue flags && target.IsEnum && target.IsDefined(typeof(FlagsAttribute), inherit: false))
+            return TryConvertToFlags(flags, target, out converted);
         if (value is SetValue set && SetElement(target) is { } member)
             return TryConvertToReadOnlySet(set, member, out converted);
         if (IsList(value) && ElementTypeFor(target) is { } element)

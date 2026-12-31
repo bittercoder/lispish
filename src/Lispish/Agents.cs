@@ -148,8 +148,8 @@ public sealed partial class Evaluator
     {
         KeywordValue { Name: "continue" } => true,
         KeywordValue { Name: "fail" } => false,
-        _ => throw Wrong($"{name}: the error mode is :fail or :continue, got {mode.ToSyntax()}", default,
-            "Not an error mode", "this mode is unknown", "Write :fail or :continue.")
+        _ => throw Wrong($"{name}: the error mode is {Choices.ErrorModes.Spelled()}, got {mode.ToSyntax()}", default,
+            "Not an error mode", "this mode is unknown", $"Write {Choices.ErrorModes.Spelled()}.")
     };
 
     private SExprBase SendToAgent(AgentCell agent, IReadOnlyList<SExprBase> args, string name, SourcePosition at)

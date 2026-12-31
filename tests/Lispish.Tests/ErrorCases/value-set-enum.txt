@@ -1,0 +1,16 @@
+error: Unknown colour
+  ┌─ value-set-enum.lsp:3:8
+  │
+2 │ (defn paint [(colour :type Colour)] colour)
+  │                            ------ colour is declared here
+3 │ (paint :gren)
+  │        ^^^^^ paint has no such colour
+
+paint: the colour is one of
+
+    :red    stop
+    :green  go
+
+Did you mean :green?
+
+    (paint :green)

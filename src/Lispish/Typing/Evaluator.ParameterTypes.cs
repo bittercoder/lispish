@@ -14,13 +14,6 @@ internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, E
 
 public sealed partial class Evaluator
 {
-    private static readonly HashSet<string> BuiltInTypes =
-    [
-        "Any", "Array", "BigInteger", "Boolean", "Byte", "Char", "DateTime", "Decimal", "Double", "Function", "Guid", "Int16",
-        "Int32", "Int64", "Integer", "Keyword", "LazySeq", "List", "Map", "Nothing", "Number", "Object", "Pid", "Ratio",
-        "Ref", "Seq", "Set", "Single", "String", "Symbol", "TRef", "Atom", "Vector", "nil"
-    ];
-
     // The names of the unions that defunion has made of records.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _unionTypes = new();
 
@@ -28,7 +21,7 @@ public sealed partial class Evaluator
     internal IEnumerable<(string Name, string? Space, string Kind)> TypesInScope(Environment env)
     {
         var found = new Dictionary<string, (string? Space, string Kind)>(StringComparer.Ordinal);
-        foreach (var name in BuiltInTypes) found[name] = ("lispish", "built-in");
+        foreach (var name in BuiltInType.All.Keys) found[name] = ("lispish", "built-in");
         foreach (var name in env.AliasNames())
             if (env.TryLookupAlias(name, out var full) && DotNet.TryFindType(full, out var type))
                 found[name] = (type.Namespace, TypesForm.KindOf(type));
@@ -46,6 +39,7 @@ public sealed partial class Evaluator
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });
+        DefineBuiltin("%matches", args => Boolean(Matches(args[0], args[1], ((StringValue)args[2]).Value)));
         DefineBuiltin("type-of", args => args is [var value]
                 ? TypeOf(value)
                 : throw EvalException.Misused("type-of expects (type-of value)"),
@@ -75,6 +69,12 @@ public sealed partial class Evaluator
         _ => new Symbol(Blame.TypeName(value))
     };
 
+    // The values of the set or enum that is written, or null for a type with neither.
+    internal IReadOnlyList<TypeValue>? ValuesOf(SExprBase written, Environment env) =>
+        TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env)) is var type && type is ValuesType set
+            ? set.Values
+            : ChoicesOf(type);
+
     // What a name means as a type where it is written. The program's own declarations and imports come first, then the
     // built-in types, then .NET's.
     private TypeExpr TypeNamedBy(Symbol written, Environment env)
@@ -83,7 +83,7 @@ public sealed partial class Evaluator
         if (name.StartsWith("lispish/", StringComparison.Ordinal))
         {
             var own = TypeSyntax.Canonical(name["lispish/".Length..]);
-            return BuiltInTypes.Contains(own) ? new NamedType(own) : throw UnknownType(written);
+            return BuiltInType.All.ContainsKey(own) ? new NamedType(own) : throw UnknownType(written);
         }
 
         var (first, then) = ScopesOf(written, env);
@@ -99,7 +99,7 @@ public sealed partial class Evaluator
         var expanded = ExpandTypeName(written, env);
         if (expanded != name) return new NamedType(expanded);
         var canonical = TypeSyntax.Canonical(name);
-        if (BuiltInTypes.Contains(canonical)) return new NamedType(canonical);
+        if (BuiltInType.All.ContainsKey(canonical)) return new NamedType(canonical);
         if (DotNet.TryFindType(name, out _) || TypeNames.TrySplitGeneric(name, out var open, out _) && DotNet.TryFindType(open, out _))
             return new NamedType(name);
         throw UnknownType(written);
@@ -109,7 +109,7 @@ public sealed partial class Evaluator
     {
         Explain = _ =>
         {
-            var near = Suggest.Similar(written.Name, BuiltInTypes).ToList();
+            var near = Suggest.Similar(written.Name, BuiltInType.All.Keys).ToList();
             return new Diagnostic("Unknown type")
             {
                 Primary = new Label(default, "no type has this name"),
@@ -122,7 +122,8 @@ public sealed partial class Evaluator
 
     // Without running, what a name means is not known, so it is kept as written.
     private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running) =>
-        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : null), type.ToSyntax(),
+        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : null),
+            TypeSyntax.Undescribed(type).ToSyntax(),
             type.Position.IsKnown ? type.Position : whole.Position);
 
     // The declared types of a macro's parameters, in step with them.
@@ -153,16 +154,50 @@ public sealed partial class Evaluator
     private bool Fits(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
         TypeRules.Accepts(value, type, (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy);
 
-    // The arguments that are given by their place. Named ones are checked as they are matched to their names.
-    private void CheckArguments(ClosureValue closure, ParameterTypes types, SExprBase[] args, List? call, SourcePosition at)
+    // Keywords, written for a value of an enum, are made that value where one is asked for.
+    private static SExprBase Converted(SExprBase value, TypeExpr type) =>
+        value is KeywordValue or SetValue && EnumOf(type) is { } found && DotNet.TryConvert(value, found, out var converted)
+            ? new DotNetObject(converted.Value!)
+            : value;
+
+    // None of the built-in names is an enum, and looking for a .NET type by one of them is slow.
+    private static Type? EnumOf(TypeExpr type) =>
+        WithoutNil(type) is NamedType { Name: var name } && !BuiltInType.All.ContainsKey(name)
+        && DotNet.TryFindType(name, out var found) && found.IsEnum
+            ? found
+            : null;
+
+    // T for (or T nil), and any other type as it is.
+    private static TypeExpr WithoutNil(TypeExpr type) =>
+        type is UnionType { Choices: [var one, var other] } && other.Equals(TypeExpr.Nil) ? one : type;
+
+    // Whether a value fits, and what is bound for it.
+    private bool TryAdmit(SExprBase value, TypeExpr type, Environment scope, SourcePosition at, out SExprBase bound)
     {
+        var fits = Fits(value, type, scope, at);
+        bound = fits ? Converted(value, type) : value;
+        return fits;
+    }
+
+    // The arguments that are given by their place, as they are to be bound, which is a copy where any is converted. Named
+    // ones are checked as they are matched to their names.
+    private SExprBase[] CheckArguments(ClosureValue closure, ParameterTypes types, SExprBase[] args, List? call, SourcePosition at)
+    {
+        var bound = args;
         var positional = closure.Required + closure.OptionalCount;
         for (var i = 0; i < args.Length; i++)
         {
             var index = i < positional ? i : closure.IsVariadic ? positional : -1;
-            if (index < 0 || types.Each[index] is not { } declared || Fits(args[i], declared.Type, types.Scope, at)) continue;
-            throw WrongType(CalledName(closure, call), declared, args[i], WrittenAt(call, args.Length, i), at);
+            if (index < 0 || types.Each[index] is not { } declared) continue;
+            if (!TryAdmit(args[i], declared.Type, types.Scope, at, out var converted))
+                throw WrongType(CalledName(closure, call), declared, args[i], WrittenAt(call, args.Length, i), at);
+
+            if (ReferenceEquals(converted, args[i])) continue;
+            if (ReferenceEquals(bound, args)) bound = [.. args];
+            bound[i] = converted;
         }
+
+        return bound;
     }
 
     // Where the argument was written, if the call has the arguments as they were written, as one through apply need not.
@@ -172,6 +207,9 @@ public sealed partial class Evaluator
     private EvalException WrongType(
         string name, DeclaredParameter declared, SExprBase given, SourcePosition written, SourcePosition at)
     {
+        if (ChoicesOf(declared.Type) is { } choices)
+            return WrongChoice(name, declared, choices, given, written, at);
+
         var (shown, kind, expected) = Said(declared, given);
         return new EvalException($"{name}: {declared.Name} must be {expected}, but was given {shown}, {kind}",
             written.IsKnown ? written : at)
@@ -205,7 +243,7 @@ public sealed partial class Evaluator
             };
             kind = $"a {full}";
             if (declared.Type is NamedType named && !expected.Contains('.'))
-                expected = (BuiltInTypes.Contains(named.Name) ? "lispish/" : "") + named.Name;
+                expected = (BuiltInType.All.ContainsKey(named.Name) ? "lispish/" : "") + named.Name;
         }
 
         return (shown, kind, expected);
@@ -237,15 +275,11 @@ public sealed partial class Evaluator
         };
     }
 
-    // A value written out in full, which can be judged without running anything.
-    private static bool IsWrittenValue(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue
-        or CharacterValue or IntValue or BigIntValue or ByteValue or RatioValue or FloatValue or DoubleValue or DecimalValue;
-
     // (def (name :type T) value)
-    internal void CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
+    internal SExprBase CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
     {
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
-        if (Fits(value, declared.Type, env, written.Position)) return;
+        if (TryAdmit(value, declared.Type, env, written.Position, out var bound)) return bound;
         var (shown, kind, expected) = Said(declared, value);
         throw new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
             written.Position.IsKnown ? written.Position : name.Position)

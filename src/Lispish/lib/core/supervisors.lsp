@@ -113,15 +113,13 @@
 ; with the reason :shutdown. It ends its children when it is told to, as by (exit supervisor :shutdown), or when the
 ; process that started it ends. (call supervisor :which-children) gives (id pid) of those that are running.
 (defn-async supervisor
-  "The function of a process that starts the children, linked to it, and starts one again when it ends. The strategy is :one-for-one, :one-for-all or :rest-for-one."
-  [strategy children
+  "The function of a process that starts the children, linked to it, and starts one again when it ends."
+  [(strategy :type (one-of (:one-for-one "restarts the child that ended")
+                           (:one-for-all "ends the others too and restarts all")
+                           (:rest-for-one "restarts it and those started after it")))
+   children
    &key (max-restarts 3 "how many restarts there may be within :per before the supervisor gives up")
    (per 5000 "the time in milliseconds that :max-restarts is counted in")]
-  (unless (some (fn [s] (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
-    (raise-error (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy))
-                 :title "Unknown strategy" :blame strategy :label "supervisor has no such strategy"
-                 :hint "Use :one-for-one, :one-for-all or :rest-for-one."
-                 :exception (new System.ArgumentException (str "supervisor: unknown strategy " (pr-str strategy)))))
   (unless (and (number? max-restarts) (or (pos? max-restarts) (zero? max-restarts)))
     (raise-error (str "supervisor: :max-restarts is a number, 0 or more, not " (pr-str max-restarts))
                  :title "Bad option" :blame max-restarts :label "this is the wrong value"

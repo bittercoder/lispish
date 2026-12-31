@@ -73,12 +73,12 @@ internal static class TextDefinition
     {
         if (form is not { Count: > 3, First: Symbol head }) return null;
         var word = Evaluator.Unprefixed(head.Name);
-        if (DefinitionHeads.IsDefn(word)) return OptionNotes.AddTo(DefnLayout.Doc(form), Split(Parameters(form, word)).Parameters);
+        if (DefinitionHeads.IsDefn(word)) return OptionNotes.AddTo(DefnLayout.Doc(form), Split(Parameters(form, word)));
         var at = word == "defmacro" ? 3 : DefinitionHeads.IsDefine(word) && form[1] is List ? 2 : 0;
         if (at == 0) return null;
         var written = form.Count > at + 1 && form[at] is StringValue doc ? doc.Value : null;
         // A list among a macro's parameters takes an argument apart, so it describes nothing.
-        return word == "defmacro" ? written : OptionNotes.AddTo(written, Split(Parameters(form, word)).Parameters);
+        return word == "defmacro" ? written : OptionNotes.AddTo(written, Split(Parameters(form, word)));
     }
 
     // The parameter list of (lambda (a) ...), (fn [a] ...) and their async forms, or null.

@@ -24,6 +24,7 @@ public sealed record DotNetObject(object Value) : AtomBase
         if (Value is System.Numerics.Complex complex) return $"#C({Part(complex.Real)} {Part(complex.Imaginary)})";
 
         if (Value is Task) return "#<task>";
+        if (Value is Enum named && DotNet.EnumSyntax(named) is { } written) return written;
         // The object may be of a private class, so it is named by the nearest type that Lispish code could name.
         var type = Value.GetType();
         while (!type.IsVisible) type = type.BaseType!;

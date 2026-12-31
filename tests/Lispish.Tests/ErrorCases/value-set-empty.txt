@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ value-set-empty.lsp:1:26
+  │
+1 │ (defn draw [(theme :type (one-of))] theme)
+  │                          ^^^^^^^^ this is not a type
+
+one-of takes the values, as in (one-of :light :dark).

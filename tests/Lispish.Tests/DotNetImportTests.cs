@@ -26,13 +26,13 @@ public class DotNetImportTests
     [InlineData("(import System.DayOfWeek :as Day)", "Day")]
     [InlineData("(import System.Linq)", "System.Linq")]
     [InlineData("(import System.Collections) 1", "1")]
-    [InlineData(Day + "Day:Friday", "#<System.DayOfWeek>")]
-    [InlineData(Day + "(System.Enum:TryParse<Day> \"Friday\")", "(true #<System.DayOfWeek>)")]
+    [InlineData(Day + "Day:Friday", ":friday")]
+    [InlineData(Day + "(System.Enum:TryParse<Day> \"Friday\")", "(true :friday)")]
     [InlineData("(import System.Text.StringBuilder :as Builder) (.ToString (new Builder \"a\"))", "\"a\"")]
     [InlineData(List + "(new List<System.Int32>)", "#<System.Collections.Generic.List<System.Int32>>")]
     [InlineData(List + Day + "(new List<List<Day>>)",
         "#<System.Collections.Generic.List<System.Collections.Generic.List<System.DayOfWeek>>>")]
-    [InlineData(Day + "(import Day :as D) D:Friday", "#<System.DayOfWeek>")]
+    [InlineData(Day + "(import Day :as D) D:Friday", ":friday")]
     [InlineData("(import System.Console :as C) (set! C:Title \"x\") 1", "1")]
     [InlineData("(import System.Math :as M) (M:Max 1 2)", "2")]
     [InlineData("(import System.Math :as M) (first (reflect M :match \"Tau\"))", "#<field Tau System.Double>")]
@@ -80,9 +80,9 @@ public class DotNetMethodAliasTests
     private const string Parse = "(def EnumParse System.Enum:TryParse) ";
 
     [Theory]
-    [InlineData(Parse + "(EnumParse<System.DayOfWeek> \"Friday\")", "(true #<System.DayOfWeek>)")]
+    [InlineData(Parse + "(EnumParse<System.DayOfWeek> \"Friday\")", "(true :friday)")]
     [InlineData(Parse + "(import System.DayOfWeek :as Day) (EnumParse<Day> \"Friday\")",
-        "(true #<System.DayOfWeek>)")]
+        "(true :friday)")]
     [InlineData(Parse + "EnumParse<System.DayOfWeek>", "#<builtin System.Enum:TryParse<System.DayOfWeek>>")]
     [InlineData("(def name Lispish.Tests.GenericFixture:Name) (name<System.Int32> 1)", "\"Int32\"")]
     [InlineData("(def make .Make) (make<System.Int32> (new Lispish.Tests.GenericFixture))", "0")]

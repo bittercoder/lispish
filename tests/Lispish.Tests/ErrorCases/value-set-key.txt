@@ -1,0 +1,16 @@
+error: Unknown theme
+  ┌─ value-set-key.lsp:2:14
+  │
+1 │ (defn draw [&key (theme :light :type (one-of :light :dark))] theme)
+  │                                      --------------------- theme is declared here
+2 │ (draw :theme :drak)
+  │              ^^^^^ draw has no such theme
+
+draw: the theme is one of
+
+    :light
+    :dark
+
+Did you mean :dark?
+
+    (draw :theme :dark)

@@ -77,6 +77,8 @@ internal static partial class CoreEvalContext
         internal IEnumerable<(string Name, string? Space, string Kind)> TypesInScope() =>
             context.Evaluator.TypesInScope(context.WrittenIn);
 
+        internal IReadOnlyList<TypeValue>? ValuesOf(SExprBase type) => context.Evaluator.ValuesOf(type, context.WrittenIn);
+
         /// <summary>A record type that the language has, to make records of.</summary>
         internal RecordType LanguageType(string name) => context.Evaluator.LanguageType(name);
     }

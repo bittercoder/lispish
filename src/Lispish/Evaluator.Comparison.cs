@@ -80,6 +80,8 @@ public sealed partial class Evaluator
         if (IsNumber(a) && IsNumber(b)) return CompareNumbers(a, b, name);
         // Lists, lazy sequences and record sequences are one kind of value.
         if (Sequences.IsSequence(a) && Sequences.IsSequence(b)) return Sequences.AreEqual(a, b) ? 0 : 1;
+        if (a is DotNetObject { Value: Enum x } && b is KeywordValue or SetValue) return IsWrittenAs(x, b, name) ? 0 : 1;
+        if (b is DotNetObject { Value: Enum y } && a is KeywordValue or SetValue) return IsWrittenAs(y, a, name) ? 0 : 1;
         // As with null in C#, nil may be compared with anything.
         if (a is not NilValue && b is not NilValue && KindOf(a) != KindOf(b)) throw CannotCompare(a, b, name);
         return a.Equals(b) ? 0 : 1;

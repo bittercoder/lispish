@@ -128,37 +128,7 @@ public sealed partial class Evaluator
     }
 
     // The built-in kinds of value that a PascalCase name, as parameters are typed with, stands for.
-    private static LispType?[]? KindsNamed(string name) => name.StartsWith("lispish/", StringComparison.Ordinal)
-        ? KindsNamed(name["lispish/".Length..])
-        : name switch
-        {
-            "Integer" => [BuiltinType.Int, BuiltinType.BigInt, BuiltinType.Byte],
-            "Number" => [BuiltinType.Int, BuiltinType.BigInt, BuiltinType.Byte, BuiltinType.Decimal, BuiltinType.Ratio, BuiltinType.Float, BuiltinType.Double],
-            "Int64" => [BuiltinType.Int],
-            "Any" => [null],
-            "BigInteger" => [BuiltinType.BigInt],
-            "Byte" => [BuiltinType.Byte],
-            "Single" => [BuiltinType.Float],
-            "Double" => [BuiltinType.Double],
-            "Decimal" => [BuiltinType.Decimal],
-            "Ratio" => [BuiltinType.Ratio],
-            "String" => [BuiltinType.String],
-            "Char" => [BuiltinType.Char],
-            "Boolean" => [BuiltinType.Boolean],
-            "Symbol" => [BuiltinType.Symbol],
-            "Keyword" => [BuiltinType.Keyword],
-            "List" => [BuiltinType.List],
-            "LazySeq" => [BuiltinType.LazySeq],
-            "Vector" => [BuiltinType.Vector],
-            "Map" => [BuiltinType.HashMap],
-            "Set" => [BuiltinType.Set],
-            "Function" => [BuiltinType.Function],
-            "Atom" => [BuiltinType.Atom],
-            "TRef" => [BuiltinType.TRef],
-            "Pid" => [BuiltinType.Pid],
-            "Ref" => [BuiltinType.Ref],
-            _ => null
-        };
+    private static LispType?[]? KindsNamed(string name) => BuiltInType.Named(name)?.Kinds;
 
     private static LispType?[] LookupTypes(SExprBase expression, Environment env, string form)
     {

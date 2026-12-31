@@ -1,0 +1,7 @@
+error: Bad enum value
+  ┌─ defenum-not-keyword.lsp:1:17
+  │
+1 │ (defenum Colour red green)
+  │                 ^^^ this is not a value
+
+Write each value as a keyword, such as :red, or (:red "stop").

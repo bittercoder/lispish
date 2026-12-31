@@ -17,6 +17,9 @@ internal static partial class DotNet
     /// <summary>The member that a keyword names, as <c>:read-write</c> names <c>ReadWrite</c>; null if none does.</summary>
     internal static string? EnumMember(string keyword, Type type)
     {
+        if (Written.TryGetValue(type, out var values))
+            return values.Any(v => ((KeywordValue)v.Value).Name == keyword) ? MemberNameOf(keyword) : null;
+
         var written = keyword.Replace("-", "");
         var names = Enum.GetNames(type);
         var alike = Array.FindAll(names, n => n.Equals(written, StringComparison.OrdinalIgnoreCase));
@@ -28,6 +31,24 @@ internal static partial class DotNet
         converted = default;
         if (EnumMember(keyword, type) is not { } member) return false;
         converted = new(Enum.Parse(type, member), EnumCost);
+        return true;
+    }
+
+    // The keywords of a set, combined into one value of a [Flags] enum.
+    private static bool TryConvertToFlags(SetValue set, Type type, out Converted converted)
+    {
+        converted = default;
+        var bits = 0UL;
+        foreach (var item in set.Items)
+        {
+            if (item is not KeywordValue keyword || EnumMember(keyword.Name, type) is not { } member) return false;
+            var value = (IConvertible)Enum.Parse(type, member);
+            bits |= Enum.GetUnderlyingType(type) == typeof(ulong)
+                ? value.ToUInt64(null)
+                : unchecked((ulong)value.ToInt64(null));
+        }
+
+        converted = new(Enum.ToObject(type, bits), EnumCost);
         return true;
     }
 
@@ -55,7 +76,7 @@ internal static partial class DotNet
         var type = Nullable.GetUnderlyingType(target) ?? target;
         if (value is KeywordValue keyword && type.IsEnum && EnumMember(keyword.Name, type) is null)
         {
-            var names = Enum.GetNames(type).Select(n => ":" + WordBoundary().Replace(n, "-").ToLowerInvariant()).ToList();
+            var names = EnumValues(type).Select(v => v.Value.ToSyntax()).ToList();
             var near = Suggest.Similar(":" + keyword.Name, names);
             return ($":{keyword.Name} is not a {NameOf(type)}", Suggest.DidYouMean(near)
                 ?? $"{NameOf(type)} is one of {Suggest.Join(names.Take(MaxSignatures).ToList())}.");

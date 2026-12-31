@@ -25,7 +25,8 @@ takes one too, as in `(def (port :type Int32) 8080)`, and checks the value it bi
 | `String`, `Char`, `Boolean`, `Keyword`, `Symbol`, `Function` | A value of that kind |
 | `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Seq` | A collection. `(List Int32)` checks the items too |
 | `Any`, `Object` | Anything, or anything but `nil` |
-| A record, a union, or a .NET type | A value of it |
+| `(one-of :a :b)`, `(suggest :a :b)` | [One of the values](value-sets.md), or any value with those offered |
+| An enum, a record, a union, or a .NET type | A value of it |
 
 Your own record or imported type wins over a built-in type of the same name. Write `lispish/List` to reach the built-in
 one.

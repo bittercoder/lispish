@@ -14,6 +14,7 @@ see: quoting.md quote quasiquote unquote unquote-splicing
 see: names.md def set!
 see: functions.md defn fn
 see: typed-parameters.md defn def type-of types
+see: value-sets.md defenum values-of
 names: type-of
 see: lambdas.md fn
 see: classes.md defclass new base

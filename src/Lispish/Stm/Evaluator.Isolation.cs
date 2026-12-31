@@ -2,8 +2,6 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private static readonly string[] IsolationLevels = [":snapshot", ":serializable"];
-
     // Whether the parts of a dosync ask for snapshot isolation, or null if they ask for none, and the parts after the
     // option. A keyword on its own is a body that gives that keyword.
     internal static (bool? Snapshot, List Body) IsolationOption(string form, List parts, SourcePosition at)
@@ -27,22 +25,22 @@ public sealed partial class Evaluator
                 Explain = _ => new Diagnostic("Missing isolation level")
                 {
                     Primary = new Label(default, "nothing follows this"),
-                    Hint = $"Give :snapshot or :serializable and then the body, as in {example}."
+                    Hint = $"Give {Choices.IsolationLevels.Spelled()} and then the body, as in {example}."
                 }
             };
 
         var level = parts.Rest.First;
-        if (level is not KeywordValue { Name: "snapshot" or "serializable" } chosen)
+        if (level is not KeywordValue chosen || !Choices.IsolationLevels.Has(chosen))
             throw new EvalException(
-                $"{form}: :isolation expects :snapshot or :serializable, got {level.ToSyntax()}", at)
+                $"{form}: :isolation expects {Choices.IsolationLevels.Spelled()}, got {level.ToSyntax()}", at)
             {
                 Explain = _ =>
                 {
-                    var similar = Suggest.Similar(level.ToSyntax(), IsolationLevels);
+                    var similar = Suggest.Similar(level.ToSyntax(), Choices.IsolationLevels.Written());
                     return new Diagnostic("Unknown isolation level")
                     {
                         Primary = new Label(level.Position, "this is not an isolation level"),
-                        Hint = Suggest.DidYouMean(similar) ?? $"Use :snapshot or :serializable, as in {example}.",
+                        Hint = Suggest.DidYouMean(similar) ?? $"Use {Choices.IsolationLevels.Spelled()}, as in {example}.",
                         Fixes = level.Position.IsKnown ? FixEdits.Renames(level.Position, level.ToSyntax(), similar) : []
                     };
                 }

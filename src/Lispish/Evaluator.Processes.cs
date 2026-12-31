@@ -175,12 +175,17 @@ public sealed partial class Evaluator
         {
             if (args.Count > 1) throw EvalException.Misused("sharing-check takes at most one argument");
             if (args.Count == 1)
-                SharingCheck = args[0] is KeywordValue { Name: "off" or "warn" or "strict" } setting
+                SharingCheck = args[0] is KeywordValue setting && Choices.SharingModes.Has(setting)
                     ? Enum.Parse<SharingCheck>(setting.Name, ignoreCase: true)
-                    : throw new EvalException($"sharing-check: expected :off, :warn or :strict, got {args[0].ToSyntax()}", default);
+                    : throw EvalException.About($"sharing-check: expected {Choices.SharingModes.Spelled()}, got {args[0].ToSyntax()}",
+                        new CallFault(Spot.Arg(0), "Unknown sharing mode", "sharing-check has no such mode")
+                        {
+                            Hint = Suggest.DidYouMean(Suggest.Similar(args[0].ToSyntax(), Choices.SharingModes.Written()).ToList())
+                                ?? $"Use {Choices.SharingModes.Spelled()}."
+                        });
             return new KeywordValue(SharingCheck.ToString().ToLowerInvariant());
         },
-            signature: ["[mode]"], doc: "Gives how spawn, spawn-link and spawn-monitor treat a mutable argument or variable that they would share: :off, :warn or :strict. With a mode, sets it. It is :warn to begin with.");
+            signature: [(Parameter)"[mode]" with { Type = Choices.SharingModes }], doc: "Gives how spawn, spawn-link and spawn-monitor treat a mutable argument or variable that they would share: :off, :warn or :strict. With a mode, sets it. It is :warn to begin with.");
 
         DefineBuiltin("%in-process?", _ => Boolean(ProcessSystem.Current is not null));
 

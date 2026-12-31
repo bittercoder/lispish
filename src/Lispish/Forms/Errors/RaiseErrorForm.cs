@@ -67,7 +67,7 @@ internal sealed class RaiseErrorForm() : KernelForm("raise-error")
                         "certain" => Confidence.Certain,
                         "likely" => Confidence.Likely,
                         "suggestion" => Confidence.Suggestion,
-                        _ => throw Blaming.BadOption("raise-error: :confidence is :certain, :likely or :suggestion",
+                        _ => throw Blaming.BadOption($"raise-error: :confidence is {Choices.Confidences.Spelled()}",
                             form[i + 1].Position, "this is none of them", "Leave :confidence out for :likely.")
                     }
                 },
