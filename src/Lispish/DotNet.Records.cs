@@ -72,11 +72,30 @@ internal static partial class DotNet
         return record.Object = made;
     }
 
+    // The records whose classes are being made on this thread, which making one for an attribute would make again.
+    [ThreadStatic] private static HashSet<RecordType>? _making;
+
+    public static bool IsMaking(RecordType record) => _making?.Contains(record) == true;
+
     /// <summary>
     /// Makes the classes of records: one record's, or those of all the cases of a union with the closed class they extend,
     /// which have to be in one assembly.
     /// </summary>
     public static void MakeRecords(AssemblyLoadContext context, IReadOnlyList<RecordType> records, RecordUnion? union)
+    {
+        var making = _making ??= [];
+        var added = records.Where(making.Add).ToList();
+        try
+        {
+            Make(context, records, union);
+        }
+        finally
+        {
+            making.ExceptWith(added);
+        }
+    }
+
+    private static void Make(AssemblyLoadContext context, IReadOnlyList<RecordType> records, RecordUnion? union)
     {
         const TypeAttributes sealedClass = TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.BeforeFieldInit;
         var first = records[0];
