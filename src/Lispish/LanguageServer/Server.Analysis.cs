@@ -379,6 +379,8 @@ internal sealed partial class Server
     private bool IsOpaque(FileInfo file, string name)
     {
         if (OpaqueHeads.Contains(name)) return true;
+        // What is asked about is not run, so a mistake in it is not one of the program's.
+        if (name is "check" or "infer" && file.Definitions.All(d => d.Name != name)) return true;
         if (IsReadByShape(file, name)) return false;
         if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.

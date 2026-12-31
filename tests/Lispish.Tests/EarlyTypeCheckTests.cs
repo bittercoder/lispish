@@ -59,6 +59,7 @@ public sealed class EarlyTypeCheckTests
     [InlineData(Sleep + "(defn f [(n :type Number)] (nap n))")]
     [InlineData(Sleep + "(defn f [&optional (n :type String)] (nap n))\n(nap")]
     [InlineData("(mystery-nap \"x\")")]
+    [InlineData(Sleep + "(check (nap \"x\"))\n(infer (nap \"x\"))")]
     [InlineData("(defn f [(n :type System.Text.Widget)] n)")]
     [InlineData("(defunion Shape (Dot))\n(defn f [(s :type Shape) (r :type (or Shape nil))] s)\n(f (Dot) nil)")]
     [InlineData("(defn f [(n :type (where Integer even? \"even\"))] n)\n(f 3)")]
