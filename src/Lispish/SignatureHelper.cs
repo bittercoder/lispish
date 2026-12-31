@@ -384,17 +384,17 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 : -1;
         }
 
-        // Whether a place is an optional list, such as [(after milliseconds body...)], after a word that repeats.
+        // Whether a place is an list, such as [(after milliseconds body...)] or (finally body...), after a word that repeats.
         bool FollowsARepeat(int place) =>
-            place > 0 && place < parameters.Count && parameters[place].StartsWith("[(", StringComparison.Ordinal)
+            place > 0 && place < parameters.Count && parameters[place].TrimStart('[').StartsWith('(')
             && parameters[place - 1].EndsWith("...", StringComparison.Ordinal);
 
         bool StartsAs(Node item, string parameter) =>
-            item.Head is { } head && parameter.StartsWith($"[({text[head.Start..head.End]} ", StringComparison.Ordinal);
+            item.Head is { } head && parameter.TrimStart('[').StartsWith($"({head.TextIn(text)} ", StringComparison.Ordinal);
 
         bool CanBe(int i, string parameter) => parameter switch
         {
-            "\"doc\"?" => items[i].Kind == NodeKind.String,
+            "\"doc\"" or "\"doc\"?" => items[i].Kind == NodeKind.String,
             ":struct?" => text[items[i].Start..items[i].End] == ":struct",
             // After the parameters, a string that nothing follows is the body and not its doc.
             "[doc]" => items[i].Kind == NodeKind.String && (i + 1 < items.Count || i == 0 || !items[i - 1].IsSequence),

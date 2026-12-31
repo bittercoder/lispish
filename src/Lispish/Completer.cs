@@ -197,7 +197,7 @@ public sealed partial class Completer(Evaluator evaluator)
         "types" => [.. TypesForm.Kinds, "implementing", "with", "recursive", .. Paging],
         "namespaces" => ["recursive", .. Paging],
         "reflect" => ["static", "instance", "all", .. Paging],
-        "meta-keys" or "defmeta" => Evaluator.MetaTargets,
+        "meta-keys" => Evaluator.MetaTargets,
         _ => Array.Empty<string>()
     }).Select(k => ":" + k);
 
@@ -232,6 +232,9 @@ public sealed partial class Completer(Evaluator evaluator)
             foreach (var member in FormHelp.MembersOf(text, form).Where(m => m.Head.StartsWith(':'))) offered.TryAdd(member.Head, member.Signature);
             foreach (var keyword in MacroKeywords.GetValueOrDefault(word, [])) offered.TryAdd(keyword, null);
             foreach (var keyword in QueryKeywords(text, form, word)) offered.TryAdd(keyword, null);
+            // The targets of a metadata key, in the set that :on takes.
+            if (word == "defmeta" && form.Children.Any(c => text[c.Start] == '#' && c.Start < start && start < c.End))
+                foreach (var target in Evaluator.MetaTargets) offered.TryAdd(":" + target, null);
         }
 
         void Gather(IEnumerable<Node> nodes)

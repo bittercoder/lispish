@@ -64,6 +64,8 @@ public class PartGuideTests
     [InlineData("(defrecord a [x (|", "(name :type Type)")]
     [InlineData("(defunion a (b x) (|", "(case field...)")]
     [InlineData("(mutable-dict (string int) (|", "(key value)")]
+    [InlineData("(defenum Colour (|", "(keyword \"description\")")]
+    [InlineData("(defenum Colour \"Paint.\" :red (|", "(keyword \"description\")")]
     [InlineData("(defclass C (property X String (set [|", "[this value]")]
     public void TheClausesAndPartsOfDefinitionsAreShown(string source, string label)
     {
@@ -73,9 +75,11 @@ public class PartGuideTests
     }
 
     [Theory]
-    [InlineData("(receive x x |", "(receive [pattern result]... [(after milliseconds body...)])", "[(after milliseconds body...)]")]
+    [InlineData("(receive x x |", "(receive [pattern result]... [(after milliseconds body...)])", "[pattern result]...")]
     [InlineData("(receive x x (|", "(receive [pattern result]... [(after milliseconds body...)])", "[pattern result]...")]
     [InlineData("(or-else (a) (b) (|", "(or-else branch other... [(after milliseconds body...)])", "other...")]
+    [InlineData("(try (a) (|", "(try body... (catch pattern name [:when test] body...)... (finally body...))", "body...")]
+    [InlineData("(try x (catch System.Exception e 1) (|", "(try body... (catch pattern name [:when test] body...)... (finally body...))", "(catch pattern name [:when test] body...)...")]
     public void OneMoreOfWhatRepeatsIsNotTheOptionalListAfterIt(string source, string label, string current)
     {
         using var evaluator = new Evaluator();
