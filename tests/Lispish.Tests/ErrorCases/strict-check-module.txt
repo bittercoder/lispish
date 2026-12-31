@@ -1,0 +1,7 @@
+error: Unknown module
+  ┌─ strict-check-module.lsp:1:15
+  │
+1 │ (strict-check nope)
+  │               ^^^^ no loaded module has this name
+
+Load it first with require, as in (require "orders.lsp").

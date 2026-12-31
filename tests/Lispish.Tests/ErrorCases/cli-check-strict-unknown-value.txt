@@ -1,0 +1,12 @@
+error: Unknown value
+  ┌─ main.lsp:4:6
+  │
+4 │ (box (:size order))
+  │      ^^^^^^^^^^^^^ the type of (:size order) is unknown until it runs
+
+box: size takes an Integer, and the type of (:size order) is unknown until it runs
+
+Check it with expect, or ask with matches? before the call.
+
+    (box (expect Integer (:size order)))
+Checked 1 file: 1 error.

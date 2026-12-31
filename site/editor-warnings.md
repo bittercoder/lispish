@@ -23,6 +23,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `unknown-type` | A type that doesn't exist | error for a parameter's type, otherwise warning |
 | `unknown-member` | A static member that doesn't exist | warning |
 | `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning, or error for an [old form](upgrading.md#from-05) |
+| `strict` | What [strict mode](strict-mode.md) asks of a file that is in it | error |
 | `shadowed-form` | A definition that hides a [built-in form](names.md#built-in-forms) | warning |
 | `unknown-field` | A field name that `with` is given and the record does not have | error |
 | `shadowed-type` | A record, enum, import or other type of yours named as a [built-in type](typed-parameters.md) is. `lispish/List` still means the built-in one | warning |
