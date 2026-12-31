@@ -47,12 +47,6 @@ internal sealed partial class Inference
                 }
 
                 break;
-            case "for" or "doseq" when parts.Length > 2 && BindingList.Items(parts[1]) is { } bindings:
-                for (var i = 0; i + 1 < bindings.Count; i += 2)
-                    if (bindings[i] is KeywordValue { Name: "when" })
-                        foreach (var later in bindings.Skip(i + 2).Concat(parts.Skip(2)))
-                            Say(Facts(bindings[i + 1], true), later);
-                break;
             case "match" when parts.Length > 3 && parts[1] is Symbol tested:
                 NarrowMatch(tested, MatchClauses(form));
                 break;
@@ -107,7 +101,7 @@ internal sealed partial class Inference
                 yield return (name, new(passed == (head.Name == "some?") ? Holds.Some : Holds.Nil));
                 break;
             case "matches?" when passed && arguments is [var type, Symbol name]:
-                if (source.ReadType(type) is { } read) yield return (name, new(Holds.Is, read, Matched: true));
+                if (source.ReadType(type, []) is { } read) yield return (name, new(Holds.Is, read, Matched: true));
                 break;
             case "not" when arguments is [var inner]:
                 foreach (var fact in Facts(inner, !passed)) yield return fact;
@@ -127,7 +121,7 @@ internal sealed partial class Inference
 
     // (Order? x), where Order is a record.
     private RecordStaticType? RecordPredicate(Symbol head) =>
-        head.Name.EndsWith('?') ? source.ReadType(new Symbol(head.Name[..^1])) as RecordStaticType : null;
+        head.Name.EndsWith('?') ? source.ReadType(new Symbol(head.Name[..^1]), []) as RecordStaticType : null;
 
     private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, SExprBase code)
     {
@@ -215,9 +209,6 @@ internal sealed partial class Inference
             case "if" when parts.Length > 2:
                 result = Joined([parts[2], parts.Length > 3 ? parts[3] : null]);
                 return true;
-            case "when" or "unless" when parts.Length > 2:
-                result = Joined([parts[^1], null]);
-                return true;
             case "cond":
                 var choices = new List<SExprBase?>();
                 var covered = false;
@@ -235,12 +226,6 @@ internal sealed partial class Inference
                 return true;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
-                return true;
-            case "when-let" when parts.Length > 2:
-                result = Joined([parts[^1], null]);
-                return true;
-            case "if-let" when parts.Length > 2:
-                result = Joined([parts[2], parts.Length > 3 ? parts[3] : null]);
                 return true;
             case "match" when parts.Length > 3:
                 // Where no clause fits, it throws.
@@ -261,9 +246,6 @@ internal sealed partial class Inference
                 return true;
             case "->" or "->>" when parts.Length > 1:
                 result = TypeOf(Threaded(parts, last: head == "->>"));
-                return true;
-            case "for" when parts.Length > 2:
-                result = new(new NamedType("Seq", TypeOf(parts[^1])?.Type ?? TypeExpr.Any));
                 return true;
             case "throw" or "raise-error":
                 result = new(Never);

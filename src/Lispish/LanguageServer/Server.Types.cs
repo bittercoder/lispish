@@ -24,6 +24,7 @@ internal sealed partial class Server
             .Select(c => ((Symbol)c.Form[1]).Name));
 
         var libraries = new Dictionary<string, CallSignature?>(StringComparer.Ordinal);
+        var made = new Dictionary<string, CallSignature?>(StringComparer.Ordinal);
         HashSet<string>? members = null;
 
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
@@ -155,11 +156,17 @@ internal sealed partial class Server
                 ? null
                 : new(gives.Type, $"{use.Name} gives {Unify.Show(gives.Type)}");
         };
-        typeSource.ReadType = written =>
+        var shapes = FormsInText.Of(text, FormsFor(file), syntax);
+        typeSource.ShapeOf = head =>
+            head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && !use.IsLocal
+                ? shapes.Find(use.Name)
+                : null;
+        typeSource.ReadType = (written, variables) =>
         {
             try
             {
-                return TypeSyntax.Read(written, Named(file, lists));
+                var named = Named(file, lists);
+                return TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name) ? new TypeVariable(symbol.Name) : named(symbol));
             }
             catch (EvalException)
             {
@@ -175,6 +182,7 @@ internal sealed partial class Server
                 return new Callable.Constructor(record);
             if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
             if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
+            if (Made(use.Name) is { } made) return new Callable.Library(made);
             if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
             return library is null || !LibraryClaims ? null : new Callable.Library(library);
         };
@@ -230,21 +238,7 @@ internal sealed partial class Server
                 BindValue(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
                     ? TypeSyntax.Split(annotated).Parameter
                     : form[1], form[2]);
-            else if (language && head.Name is "if-let" or "when-let" && form.Count > 2
-                     && BindingList.Items(form[1]) is [var named_, var value])
-                BindPattern(named_, () => inference.TypeOf(value) is not { } found
-                    ? null
-                    : inference.Some(found) with { Why = $"{named_.ToSyntax()} is {Blame.ShownWithin(value, 60)}" });
-            else if (language && head.Name is "for" or "doseq" && form.Count > 2 && BindingList.Items(form[1]) is { } walked)
-                for (var i = 0; i + 1 < walked.Count; i += 2)
-                {
-                    var (name, source) = (walked[i], walked[i + 1]);
-                    if (name is KeywordValue { Name: "let" } && BindingList.Items(source) is { } within)
-                        for (var j = 0; j + 1 < within.Count; j += 2)
-                            BindValue(within[j], within[j + 1]);
-                    else if (name is not KeywordValue)
-                        BindPattern(name, () => inference.TypeOf(source) is { } found ? Inference.ItemOf(found) : null);
-                }
+            else if (!headIsLocal && inference.BindShaped(form, BindPattern, BindValue)) continue;
             else if (language && head.Name == "match" && form.Count > 3)
             {
                 var matched = form[1];
@@ -274,7 +268,11 @@ internal sealed partial class Server
 
         // Only once every name is bound, and before any type is asked for.
         foreach (var (form, headIsLocal, _, _) in judged)
-            if (!headIsLocal) inference.Narrow(form);
+            if (!headIsLocal)
+            {
+                inference.Narrow(form);
+                inference.NarrowShaped(form);
+            }
 
         void BindValue(SExprBase name, SExprBase value)
         {
@@ -283,6 +281,7 @@ internal sealed partial class Server
             if (TypeSyntax.IsLiteral(value)) obvious.Add(at);
         }
 
+        // Where a pattern's names hold what is not nil, its type is that of what is there.
         void BindPattern(SExprBase pattern, Func<Inferred?> given) => inference.BindPattern(pattern, given, (name, type) =>
         {
             if (DeclarationOf(name) is { } at) inference.Bind(at, type);
@@ -338,11 +337,27 @@ internal sealed partial class Server
             }
             else if (!skipped.Holds(new TextRange(call.Start, call.End)))
             {
-                if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
+                var library = Made(use.Name);
+                if (library is null && !libraries.TryGetValue(use.Name, out library))
+                    libraries[use.Name] = library = Library(use.Name);
                 if (library is null) continue;
                 foreach (var wrong in Evaluator.UnfitArguments(library, written, Read, KnownAs))
                     Report(wrong);
             }
+        }
+
+        // What the shape of a macro says each expression of a call gives. The conditions of the language's own forms are
+        // told as conditions, above.
+        foreach (var (form, headIsLocal, _, span) in judged)
+        {
+            if (headIsLocal || skipped.Holds(span) || form.First is not Symbol head
+                )
+                continue;
+            var tests = typeSource.IsLanguage(head) && ReadsAValue.Contains(head.Name);
+            foreach (var (code, part, type) in inference.Expected(form))
+                if (!(tests && type is NamedType { Name: "Boolean" }) && Evaluator.Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form,
+                        Read, KnownAs) is { } wrong)
+                    Report(wrong);
         }
 
         // What is wrong between the types that go through a call is found as its own type is worked out.
@@ -361,6 +376,17 @@ internal sealed partial class Server
             && Evaluator.LibrarySignature(name) is { } signature && !Members().Contains(name)
                 ? signature
                 : null;
+
+        // The signature of the function that a macro makes by a name, where its shape says what that is.
+        CallSignature? Made(string name)
+        {
+            if (made.TryGetValue(name, out var known)) return known;
+            made[name] = null;
+            var definitions = file.Definitions.Where(d => d.Name == name && d.SymbolKind != 6).Take(2).ToList();
+            return made[name] = definitions is [{ Broken: false } definition] && lists.At(definition.Start) is { } form
+                ? inference.DefinedBy(form, name)
+                : null;
+        }
 
         // What a protocol or an interface names its functions is in no list of definitions.
         HashSet<string> Members()
@@ -533,7 +559,9 @@ internal sealed partial class Server
 
         public Func<Symbol, Inferred?> ResultOf { get; set; } = static _ => null;
 
-        public Func<SExprBase, TypeExpr?> ReadType { get; set; } = static _ => null;
+        public Func<SExprBase, IReadOnlyList<string>, TypeExpr?> ReadType { get; set; } = static (_, _) => null;
+
+        public Func<Symbol, Evaluator.SpecialForm?> ShapeOf { get; set; } = static _ => null;
 
         public Action<string, SourcePosition, string, Inferred, string> Report { get; set; } = static (_, _, _, _, _) => { };
 
@@ -547,7 +575,9 @@ internal sealed partial class Server
 
         Inferred? ITypeSource.ResultOf(Symbol head) => ResultOf(head);
 
-        TypeExpr? ITypeSource.ReadType(SExprBase type) => ReadType(type);
+        TypeExpr? ITypeSource.ReadType(SExprBase type, IReadOnlyList<string> variables) => ReadType(type, variables);
+
+        Evaluator.SpecialForm? ITypeSource.ShapeOf(Symbol head) => ShapeOf(head);
 
         void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Report(message, at, label, origin, hint);

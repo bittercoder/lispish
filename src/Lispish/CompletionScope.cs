@@ -34,6 +34,9 @@ internal static class CompletionScope
             if (word.Length > 0 && word[0] is not (':' or '&' or '#' or '\'' or '"') && !char.IsAsciiDigit(word[0])) found.Add(new(word, detail, name));
         }
 
+        // The form being walked by its parts, where its shape says the types of them.
+        (Node Form, ShapeTyping Typing)? introduced = null;
+
         void Parameters(Node? parameters, string detail, int skip = 0)
         {
             if (parameters is not { IsSequence: true } || cursor < parameters.End && parameters.Closed || cursor <= parameters.End && !parameters.Closed) return;
@@ -48,8 +51,9 @@ internal static class CompletionScope
         }
 
         // What a form walked by its parts has bound by the time it comes to what is at the cursor.
-        void ByParts(Node form, FormShape shape)
+        void ByParts(Node form, FormShape shape, ShapeTyping? typing = null)
         {
+            introduced = typing is null ? null : (form, typing);
             var bound = new List<(Node Name, string Detail)>();
             var listFirst = form.Children.Count > 1 && form.Children[1].Kind == NodeKind.List;
             var matcher = PartMatcher.ForForm(shape.PartsFor(listFirst));
@@ -94,6 +98,8 @@ internal static class CompletionScope
         {
             // Nothing is seen while the names themselves are being written.
             if (part.Special == PartSpecial.NameList) return;
+            if (introduced is var (written, typing) && typing.IsBody(part))
+                foreach (var (name, _) in typing.Introduces) found.Add(new(name.Name, "bound name", written.Children[0]));
             if (part.Parts is not null && item is { IsSequence: true })
             {
                 var (inner, from) = PartMatcher.ForGroup(part);
@@ -163,7 +169,7 @@ internal static class CompletionScope
             var special = seen.Find(written);
             if (special is { ByPartsOnly: true })
             {
-                if (special.Described is { } own) ByParts(form, own);
+                if (special.Described is { } own) ByParts(form, own, special.Typing);
                 found.Reverse(first, found.Count - first);
                 continue;
             }

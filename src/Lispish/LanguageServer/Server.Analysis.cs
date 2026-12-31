@@ -386,8 +386,9 @@ internal sealed partial class Server
     // A macro that says how it is written, and that cannot be seen through by expanding it, is read by what it says.
     private bool IsReadByShape(FileInfo file, string name) =>
         _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
-        && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is not null
-        && FindTemplate(file, name, []) is null;
+        && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is { } shape
+        // With types, what is written is judged by them, and nothing need be expanded.
+        && (shape.Typing is not null || FindTemplate(file, name, []) is null);
 
     private bool IsOpaque(FileInfo file, string name)
     {

@@ -3,7 +3,8 @@
 ; (if-let [name value] then else) binds name for then, unless value is nil.
 (defmacro if-let [[name value] then & else]
   "Binds name to the value, and evaluates then with it unless the value is nil, and otherwise else. A false value is bound. With no else, gives nil when the value is nil."
-  (declare (shape [(:binding name) (:outside value)] then &optional (:outside else)
+  (declare (shape [(:binding name T) (:expr value (or T nil))] (:body then R) &optional (:outside else E)
+                  (:forall [T R E]) (:returns (or R E))
                   (:example (if-let [x (first items)] x :none))))
   `(let [value# ~value]
      (if (equals value# nil)
@@ -12,7 +13,8 @@
 
 (defmacro when-let [[name value] & body]
   "Binds name to the value, and evaluates the body with it unless the value is nil, and otherwise gives nil. A false value is bound."
-  (declare (shape [(:binding name) (:outside value)] & body
+  (declare (shape [(:binding name T) (:expr value (or T nil))] & (:body body R)
+                  (:forall [T R]) (:returns (or R nil))
                   (:example (when-let [x (first items)] (println x)))))
   `(if-let [~name ~value] (do ~@body)))
 
@@ -102,7 +104,8 @@
 
 (defmacro doseq [bindings & body]
   "Evaluates the body for each item of a collection, with a name or pattern bound to it. More names and collections nest, and :when, :let and :while work as in for. Gives nil."
-  (declare (shape (:in-turn name collection :when :while :let) & body
+  (declare (shape (:in-turn (:binding name T) (:expr collection (or (Seq T) nil)) :when :while :let) & body (:returns nil)
+                  (:forall [T])
                   (:example (doseq [x items] (println x)))))
   (let [levels (%levels bindings)]
     `(do ~(%doseq-level levels body (%levels-await? levels body)) nil)))
@@ -119,7 +122,8 @@
 
 (defmacro for [bindings body]
   "A lazy sequence of the body for each item of a collection. More names and collections nest, the last changing fastest. :when keeps items, :let binds names and :while stops a collection."
-  (declare (shape (:in-turn name collection :when :while :let) body
+  (declare (shape (:in-turn (:binding name T) (:expr collection (or (Seq T) nil)) :when :while :let) (:body body R)
+                  (:forall [T R]) (:returns (Seq R))
                   (:example (for [x items :when (pos? x)] (* x x)))))
   (%for-level (%levels bindings) body))
 
