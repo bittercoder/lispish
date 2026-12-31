@@ -11,6 +11,7 @@ internal static class TextDefinition
     public static Found? Of(string text, Node form)
     {
         if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..]) return null;
+        second = DefName(text, Word(text, head), second);
         switch (Word(text, head))
         {
             case var word when DefinitionHeads.IsDefine(word) && word != "def" && second.Kind == NodeKind.List:
@@ -39,6 +40,14 @@ internal static class TextDefinition
         }
     }
 
+    // The name in (def (name :type T) value), which is no signature; anything else as it is.
+    public static Node DefName(string text, string head, Node target) =>
+        Evaluator.Unprefixed(head) == "def"
+        && target is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } name, var keyword, ..] }
+        && Word(text, keyword) == ":type"
+            ? name
+            : target;
+
     // How a call of a read definition by defmacro, defn or define is written, for a module whose text the reader of it
     // cannot see.
     public static string Signature(List form, string head, string name)
@@ -65,6 +74,7 @@ internal static class TextDefinition
     private static IEnumerable<SExprBase> Parameters(List form, string head) =>
         (head == "defmacro" ? BindingList.Items(form[2])
             : DefinitionHeads.IsDefn(head) ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
+            : TypeSyntax.IsTypedDef(head, form[1]) ? List.Empty
             : (form[1] as List)?.Rest) ?? List.Empty;
 
     // The doc string of a read definition: (define (name a) doc body...), (defn name doc [a] body...) or

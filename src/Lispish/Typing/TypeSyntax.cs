@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Lispish;
 
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
@@ -12,6 +14,10 @@ internal static class TypeSyntax
     /// <summary>Whether this is written as (... :type T), or stops at the :type.</summary>
     public static bool IsAnnotated(SExprBase parameter) => parameter is List { Count: >= 2 } list
         && (list.Count >= 3 && IsTypeKeyword(list[list.Count - 2]) || IsTypeKeyword(list[list.Count - 1]));
+
+    /// <summary>Whether this is the typed name of (def (name :type T) value), which only looks like a signature.</summary>
+    public static bool IsTypedDef(string head, SExprBase target) =>
+        Evaluator.Unprefixed(head) == "def" && target is List annotated && IsAnnotated(annotated);
 
     /// <summary>A parameter with its type, as it is written: (name :type T), or (name default :type T).</summary>
     public static string Annotate(string name, string? fallback, string type) =>
@@ -123,10 +129,46 @@ internal static class TypeSyntax
         {
             if (rest[i] is not KeywordValue keyword || !BoundNames.Contains(keyword.Name) || i + 1 == rest.Length)
                 throw Wrong(list, $"A bound is one of {Suggest.Join([.. BoundNames.Select(b => ":" + b)])} and then its value, as in (Integer :min 0).");
+            CheckBound(list, keyword, rest[i + 1]);
             bounds.Add(new Bound(keyword.Name, rest[i + 1]));
         }
 
         return bounds.Count == 0 ? type : new BoundedType(type, [.. bounds]);
+    }
+
+    // A bound is applied without being evaluated, so it has to be written out, and to suit what it bounds.
+    private static void CheckBound(List list, KeywordValue keyword, SExprBase value)
+    {
+        var name = ":" + keyword.Name;
+        var head = ((Symbol)list.First).Name;
+        if (keyword.Name is "min" or "max" && head is not ("Integer" or "Number"))
+            throw Bad($"{name} bounds a number, and {head} is not one", keyword.Position, "this does not suit the type",
+                $"Bound a length with :min-length or :max-length, or write {name} on Integer or Number.");
+
+        var (fits, takes, example) = keyword.Name switch
+        {
+            "min" or "max" => (IsLiteral(value) && Evaluator.IsNumber(value), "a number", "10"),
+            "matches" => (value is StringValue pattern && IsPattern(pattern.Value), "a pattern in a string", "\"^a\""),
+            _ => (value is IntValue { Value: >= 0 } or ByteValue or BigIntValue { Value.Sign: >= 0 },
+                "a whole number of 0 or more", "10")
+        };
+        if (!fits)
+            throw Bad($"{name} takes {takes}, but was given {value.ToSyntax()}",
+                value.Position.IsKnown ? value.Position : list.Position, $"this is not {takes}",
+                $"Write the value itself, as in {name} {example}. For one that is worked out, use where.");
+    }
+
+    private static bool IsPattern(string pattern)
+    {
+        try
+        {
+            _ = new Regex(pattern);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static EvalException Wrong(List list, string hint) =>

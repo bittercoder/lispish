@@ -43,8 +43,9 @@ one.
 
 ## Bounds and tests
 
-`Integer`, `Number` and `String` take bounds: `:min`, `:max`, `:min-length`, `:max-length` and `:matches`. For anything
-else, `where` takes a type, a test and a description. The description is what the error says was expected.
+`Integer` and `Number` take `:min` and `:max`, and `String` takes `:min-length`, `:max-length` and `:matches`. Each
+bound is written out as a value. For anything else, such as a limit that is worked out, `where` takes a type, a test and
+a description. The description is what the error says was expected.
 
 ```lisp
 (defn half [(n :type (where Integer (fn [x] (= 0 (mod x 2))) "an even number"))]
