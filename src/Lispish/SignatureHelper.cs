@@ -27,7 +27,7 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
 }
 
 /// <summary>Finds the signature of the call that the cursor is inside, in source that may well be unfinished.</summary>
-public sealed class SignatureHelper(Evaluator evaluator)
+public sealed partial class SignatureHelper(Evaluator evaluator)
 {
     private readonly FormRegistry? _forms;
 
@@ -146,6 +146,12 @@ public sealed class SignatureHelper(Evaluator evaluator)
         // A call is a list around the cursor whose head is something known.
         for (var list = syntax.Around(cursor); list is not null; list = list.Parent)
         {
+            if (ParameterLine(text, list, cursor) is { } parameter)
+            {
+                yield return ([parameter], 0);
+                continue;
+            }
+
             if (list.Kind != NodeKind.List || found.Contains(list.Start)) continue;
             if (list.Children.Count == 0 || list.Children[0].Kind != NodeKind.Atom) continue;
             var head = list.Children[0];

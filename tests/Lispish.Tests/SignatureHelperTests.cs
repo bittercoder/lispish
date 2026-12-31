@@ -231,4 +231,31 @@ public class SignatureHelperTests
         Assert.Equal(part, call.Label[start..end]);
     }
 
+    [Theory]
+    [InlineData("(defn f [|", "[parameter... [&optional parameter...] [&key parameter...] [& rest]]", "parameter...")]
+    [InlineData("(defn f [a &optional |", "[parameter... [&optional parameter...] [&key parameter...] [& rest]]", "[&optional parameter...]")]
+    [InlineData("(fn [a &key |", "[parameter... [&optional parameter...] [&key parameter...] [& rest]]", "[&key parameter...]")]
+    [InlineData("(defn f [& |", "[parameter... [&optional parameter...] [&key parameter...] [& rest]]", "[& rest]")]
+    [InlineData("(defn greet [(name :type| String)]", "(name [:type type])", "[:type type]")]
+    [InlineData("(defn greet [(na|me :type String)]", "(name [:type type])", "name")]
+    [InlineData("(defn greet [(name :type St|", "(name [:type type])", "[:type type]")]
+    [InlineData("(defn f [&optional (x 1|", "(name [default] [:type type])", "[default]")]
+    [InlineData("(defn f [&key (port 80 \"the |", "(name [default] [\"description\"] [:type type])", "[\"description\"]")]
+    public void AParameterListShowsHowAParameterIsWritten(string source, string label, string current)
+    {
+        var help = Help(source)!;
+        Assert.Equal(label, help.Label);
+        var (start, end) = help.Parameters[help.Active];
+        Assert.Equal(current, help.Label[start..end]);
+        Assert.NotNull(help.Hint);
+    }
+
+    [Fact]
+    public void TheDefinitionStaysAroundTheLineForItsParameters()
+    {
+        using var evaluator = new Evaluator();
+        var lines = new SignatureHelper(evaluator).Enclosing("(defn f [(x ", 12);
+        Assert.StartsWith("(name", lines[0].Label);
+        Assert.StartsWith("(defn name", lines[1].Label);
+    }
 }
