@@ -20,6 +20,7 @@ public sealed class EditorEffectTests
     [InlineData("(fn [v] (even? v))")]
     [InlineData("even?")]
     [InlineData("(fn [v] (two v))")]
+    [InlineData("(fn [v] (every? two (list v)))")]
     public void A_pure_check_is_run_on_a_literal(string check) =>
         Assert.Contains(Found(Constraint(check, "(defn two [v] (= 0 (mod v 2)))\n")), m => m.Contains("has to be ok"));
 
@@ -29,7 +30,8 @@ public sealed class EditorEffectTests
     [InlineData("(fn [v] (bad v))")]
     [InlineData("(fn [v] (nothing v))")]
     [InlineData("(make)")]
-    [InlineData("(fn [v] (every? even? (list v)))")]
+    [InlineData("(fn [v] (every? println (list v)))")]
+    [InlineData("(fn [v] (every? v (list v)))")]
     public void A_check_that_is_not_proven_pure_is_not_run(string check) =>
         Assert.DoesNotContain(Found(Constraint(check, "(defn bad [v] (println v) false)\n")), m => m.Contains("has to be"));
 

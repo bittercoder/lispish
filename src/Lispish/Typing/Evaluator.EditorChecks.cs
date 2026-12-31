@@ -116,9 +116,9 @@ public sealed partial class Evaluator
                 || value is not ClosureValue { DeclaredPure: true } closure)
                 continue;
             var walk = new EffectWalk(this) { Atoms = text.Atoms };
-            walk.Closure(closure, name);
+            walk.Asked(closure, name);
             // A name that the text does not have may be another file's.
-            var found = new Effects([.. walk.Found.Causes.Where(c => c.Effect != Effect.Unknown)]);
+            var found = new Effects([.. walk.Found.Causes.Where(c => c.Effect != Effect.Unknown)], []);
             if (NotPure(closure, found) is { } broken) yield return broken;
         }
     }

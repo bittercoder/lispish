@@ -1,6 +1,6 @@
 ; What the built-in names do besides giving a result, which nothing else can tell. A name that is not here is unknown,
 ; unless it is written in Lispish, where it is worked out from what it calls. A pure one may be run by an editor while
-; code is typed, so it must neither call a function that it is given nor make something without end. "repeats" are the
+; code is typed, so it must neither call a function that it is given, which is "given", nor make something without end. "repeats" are the
 ; effects that a transaction does again each time it is run again.
 
 (pure
@@ -20,6 +20,11 @@
   type-of instance? satisfies? atom? tref? agent? chan? pid? ref?
   ; special forms
   if do cond and or quote quasiquote unquote unquote-splicing let fn lambda recur throw raise-error declare)
+
+; These are pure but for the function that they are given, which is their first argument. A function of the program's
+; that calls one of its own parameters is worked out in the same way.
+(given
+  map mapcat filter remove reduce some every? any? take-while %for-each)
 
 (reads
   deref)

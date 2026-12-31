@@ -6,7 +6,17 @@ public sealed partial class Evaluator
 {
     private sealed class EffectWalk(Evaluator evaluator)
     {
-        private readonly HashSet<ClosureValue> _walking = new(ReferenceEqualityComparer.Instance);
+        // A function whose body is being looked at: the parameters that it calls, by their places, and the calls of
+        // itself, whose arguments in those places are looked at once all of them are known.
+        private sealed class Frame
+        {
+            public SortedSet<int> Of { get; } = [];
+
+            public List<(SExprBase[] Arguments, Environment Env, HashSet<string> Locals, string Caller)> Again { get; } = [];
+        }
+
+        private readonly Dictionary<ClosureValue, Frame> _walking = new(ReferenceEqualityComparer.Instance);
+        private Frame? _frame;
         private readonly List<Cause> _causes = [];
 
         // The names that are bound to atoms in a text that has not run.
@@ -15,21 +25,93 @@ public sealed partial class Evaluator
         // Whether a name that nothing has yet is passed over, as it may be defined further on.
         public bool SkipsUndefined { get; init; }
 
-        public Effects Found => new([.. _causes]);
+        // The parameters of the function asked about that it calls.
+        private readonly List<string> _of = [];
 
-        public void Closure(ClosureValue closure, string caller)
+        public Effects Found => new([.. _causes], [.. _of]);
+
+        // The function asked about, whose parameters are what its effects may be of.
+        public void Asked(ClosureValue closure, string name) =>
+            _of.AddRange(Closure(closure, name).Select(i => closure.Parameters[i].TrimEnd()));
+
+        // Looks at a body, and gives the places of the parameters that it calls.
+        private IReadOnlyCollection<int> Closure(ClosureValue closure, string caller)
         {
-            if (!_walking.Add(closure)) return;
+            var frame = new Frame();
+            var outer = _frame;
+            _walking.Add(closure, frame);
+            _frame = frame;
             if (closure.IsAsync) Add(Effect.Unknown, caller, "an async function", default);
             // A where test runs when the function is called.
             if (closure.Types?.Each.Any(t => t is not null && CallSignature.IsTested(t.Type)) == true
                 || closure.Returns is { } returns && CallSignature.IsTested(returns.Type))
                 Add(Effect.Unknown, caller, "a where test", closure.DefinedAt);
             var locals = closure.Parameters.Select(p => p.TrimEnd()).ToHashSet(StringComparer.Ordinal);
+            for (var i = 0; i < closure.Required; i++) locals.Add(Given(closure.Parameters[i].TrimEnd(), i));
             foreach (var fallback in closure.Defaults.IsDefaultOrEmpty ? [] : closure.Defaults)
                 if (fallback is not null) Code(fallback, closure.Environment, locals, caller);
             foreach (var form in closure.Body) Code(form, closure.Environment, locals, caller);
+
+            // A call of itself may pass another function where one is called.
+            var looked = new HashSet<(int, int)>();
+            bool found;
+            do
+            {
+                found = false;
+                for (var call = 0; call < frame.Again.Count; call++)
+                    foreach (var place in frame.Of.ToArray())
+                    {
+                        var again = frame.Again[call];
+                        if (place >= again.Arguments.Length || !looked.Add((call, place))) continue;
+                        Function(again.Arguments[place], again.Env, again.Locals, again.Caller);
+                        found = true;
+                    }
+            }
+            while (found);
+
             _walking.Remove(closure);
+            _frame = outer;
+            return frame.Of;
+        }
+
+        // Marks a local that is a parameter, with its place. No name written by a program can be either mark.
+        private static string Given(string name, int place) => $"\0given {place} {name}";
+
+        private static int? PlaceOf(string name, HashSet<string> locals) => locals
+            .Where(l => l.StartsWith("\0given ", StringComparison.Ordinal) && l.EndsWith(" " + name, StringComparison.Ordinal))
+            .Select(l => (int?)int.Parse(l.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture))
+            .FirstOrDefault();
+
+        // What calling a value does, where the value is what a function was given to call.
+        private void Function(SExprBase given, Environment env, HashSet<string> locals, string caller)
+        {
+            switch (given)
+            {
+                // Its body was looked at where it was written.
+                case List { IsEmpty: false, First: Symbol { Name: "fn" or "lambda" } }:
+                    break;
+                case List list:
+                    Add(Effect.Unknown, caller, "a function that is only known when it runs", list.Position);
+                    break;
+                case Symbol symbol when locals.Contains(symbol.Name):
+                    if (locals.Contains(LocalFunction + symbol.Name)) break;
+                    if (_frame is not null && PlaceOf(symbol.Name, locals) is { } place) _frame.Of.Add(place);
+                    else Add(Effect.Unknown, caller, $"{symbol.Name}, which it is given", symbol.Position);
+                    break;
+                // Called with nothing, so that one that is given a function in turn cannot be told.
+                case Symbol symbol:
+                    Call(new List([symbol]) { Position = symbol.Position }, env, locals, caller);
+                    break;
+            }
+        }
+
+        // The functions that a call passes where the function called will call them.
+        private void Passed(IEnumerable<int> places, List call, Environment env, HashSet<string> locals, string caller)
+        {
+            var arguments = call.Rest.ToArray();
+            foreach (var place in places)
+                if (place < arguments.Length) Function(arguments[place], env, locals, caller);
+                else Add(Effect.Unknown, caller, "a function that is only known when it runs", call.Position);
         }
 
         private void Add(Effect effect, string caller, string callee, SourcePosition at, bool repeats = false) =>
@@ -112,7 +194,7 @@ public sealed partial class Evaluator
                     return;
                 }
 
-                Add(Effect.Unknown, caller, $"{name}, which it is given", at);
+                Function(head, env, locals, caller);
                 Arguments();
                 return;
             }
@@ -146,10 +228,10 @@ public sealed partial class Evaluator
             // A method that a program adds to one of the language's generic functions is run by it.
             if (value is GenericFunction generic)
                 foreach (var body in generic.ClosureBodies)
-                    if (!library || body.Environment != evaluator._core) Named(body, name, caller, at);
+                    if (!library || body.Environment != evaluator._core) Named(body, name, call, env, locals, caller, at);
             var mark = library ? EffectTable.Of(Unprefixed(name)) : null;
             if (mark is not null) Marked(mark, call, env, locals, caller, name, at);
-            else if (value is ClosureValue closure) Named(closure, name, caller, at);
+            else if (value is ClosureValue closure) Named(closure, name, call, env, locals, caller, at);
             // What defrecord makes only makes and tests records, unless a field has a test of the program's.
             else if (value is BuiltinFunction { Tests: not null }
                      || value is BuiltinFunction { Makes: { } record }
@@ -162,6 +244,12 @@ public sealed partial class Evaluator
             SourcePosition at)
         {
             if (mark == "pure") return;
+            if (mark == "given")
+            {
+                Passed([0], call, env, locals, caller);
+                return;
+            }
+
             // An atom is no part of a transaction, so a change to one is made again by a retry.
             var repeats = mark == "repeats" || name is "swap!" or "reset!" or "compare-and-set!" && call.Count > 1
                 && call[1] is Symbol target && !locals.Contains(target.Name)
@@ -170,15 +258,23 @@ public sealed partial class Evaluator
         }
 
         // The causes within a function, each as reached through the call of it.
-        private void Named(ClosureValue closure, string name, string caller, SourcePosition at)
+        private void Named(ClosureValue closure, string name, List call, Environment env, HashSet<string> locals,
+            string caller, SourcePosition at)
         {
+            if (_walking.TryGetValue(closure, out var walked))
+            {
+                walked.Again.Add((call.Rest.ToArray(), env, locals, name));
+                return;
+            }
+
             var from = _causes.Count;
-            Closure(closure, name);
+            var places = Closure(closure, name);
             // What the language's own functions call is nothing that the reader wrote.
             var own = closure.Environment.ModuleName?.StartsWith("lispish.", StringComparison.Ordinal) == true
                 || ReferenceEquals(closure.Environment, evaluator._core);
             for (var i = from; i < _causes.Count; i++)
                 _causes[i] = _causes[i] with { At = at, Chain = [(caller, name), .. own ? [] : _causes[i].Chain] };
+            Passed(places, call, env, locals, caller);
         }
 
         private void Expanded(MacroValue macro, List call, Environment env, HashSet<string> locals, string caller,
@@ -305,6 +401,8 @@ public sealed partial class Evaluator
                 case Symbol symbol:
                     names.Add(symbol.Name);
                     names.Remove(LocalFunction + symbol.Name);
+                    names.RemoveWhere(l => l.StartsWith("\0given ", StringComparison.Ordinal)
+                        && l.EndsWith(" " + symbol.Name, StringComparison.Ordinal));
                     break;
                 case List list:
                     foreach (var item in list) Bind(item, names);
@@ -331,12 +429,15 @@ public sealed partial class Evaluator
         var marked = _core.TryLookup(Unprefixed(name), out var own) && ReferenceEquals(own, value)
             && EffectTable.Of(Unprefixed(name)) is not null;
         var closure = marked ? null : value as ClosureValue;
-        if (closure is not null) walk.Closure(closure, name);
+        if (closure is not null) walk.Asked(closure, name);
         // A value that is called by its name, as a built-in is.
         else walk.Code(new List([new Symbol(name)]), env, [], name);
         var found = walk.Found;
-        // A built-in does it itself, with no call to name.
-        return closure is not null ? found : new Effects([.. found.Causes.Select(c => c with { Chain = [] })]);
+        if (closure is not null) return found;
+        // A built-in does it itself, with no call to name; one that is given a function has that one's effect.
+        return marked && EffectTable.Of(Unprefixed(name)) == "given"
+            ? new Effects([], ["f"])
+            : new Effects([.. found.Causes.Select(c => c with { Chain = [] })], []);
     }
 
     private void DefineEffects() => DefineBuiltin("%effect-of", (args, _) =>
@@ -368,7 +469,8 @@ public sealed partial class Evaluator
         var effects = EffectsOf(value, name, scope);
         var because = effects.Causes.SelectMany(c => c.Chain).Distinct()
             .Select(c => (SExprBase)new List([new Symbol(c.Caller), new Symbol("calls"), new Symbol(c.Callee)]));
-        return Entries(("effect", Word(effects.Effect.ToString())), ("because", new List([.. because])));
+        return Entries(("effect", Word(effects.Effect.ToString())), ("because", new List([.. because])),
+            ("of", new List([.. effects.Of.Select(n => new Symbol(n))])));
     }, signature: ["f"]);
 
     // The error of a function that declares itself pure and is not, or null.
@@ -394,7 +496,7 @@ public sealed partial class Evaluator
     private void RequirePure(ClosureValue closure)
     {
         var walk = new EffectWalk(this) { SkipsUndefined = true };
-        walk.Closure(closure, closure.Name ?? "the function");
+        walk.Asked(closure, closure.Name ?? "the function");
         if (NotPure(closure, walk.Found) is { } broken) throw broken;
     }
 }

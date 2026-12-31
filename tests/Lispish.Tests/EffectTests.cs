@@ -30,8 +30,20 @@ public sealed class EffectTests
     [InlineData("(defn g [x] (println x)) (defn f [x] (g x))", ":effects")]
     [InlineData("(defn f [x] (System.IO.File:ReadAllText x))", ":unknown")]
     [InlineData("(defn f [x] (.Clear x))", ":unknown")]
-    [InlineData("(defn f [g x] (g x))", ":unknown")]
-    [InlineData("(defn f [xs] (map inc xs))", ":unknown")]
+    [InlineData("(defn f [xs] (map inc xs))", ":pure")]
+    [InlineData("(defn f [xs] (reduce + 0 (filter even? (map (fn [x] (* x x)) xs))))", ":pure")]
+    [InlineData("(defn f [xs] (map :a xs))", ":pure")]
+    [InlineData("(defn f [xs] (map println xs))", ":effects")]
+    [InlineData("(defn f [xs] (every? (fn [x] (println x) true) xs))", ":effects")]
+    [InlineData("(defn f [xs] (for [x xs] (println x)))", ":effects")]
+    [InlineData("(defn f [xs] (map (System.IO.File:Exists \"a\") xs))", ":unknown")]
+    [InlineData("(defn f [xs] (map (comp inc inc) xs))", ":unknown")]
+    [InlineData("(defn f [xs] (map map xs))", ":unknown")]
+    [InlineData("(defn all [g xs] (map g xs)) (defn f [xs] (all inc xs))", ":pure")]
+    [InlineData("(defn all [g xs] (map g xs)) (defn f [xs] (all println xs))", ":effects")]
+    [InlineData("(defn twice [g x] (g (g x))) (defn mid [h x] (twice h x)) (defn f [x] (mid println x))", ":effects")]
+    [InlineData("(defn r [g n] (g n) (if (> n 0) (r println (dec n)) n)) (defn f [] (r inc 3))", ":effects")]
+    [InlineData("(defn f [g] (let [h (first g)] (h)))", ":unknown")]
     [InlineData("(defn f [x] (nothing x))", ":unknown")]
     [InlineData("(defmacro m [x] x) (defn f [x] (m x))", ":unknown")]
     [InlineData("(defn f [x] (number? x))  (defmethod number? [(x string)] (println x) true)", ":effects")]
@@ -46,6 +58,17 @@ public sealed class EffectTests
     [Fact]
     public void Redefining_a_function_changes_its_callers() =>
         Assert.Equal(":effects", Value("(defn g [] 1) (defn f [] (g)) (defn g [] (println 1)) (:effect (effect-of f))"));
+
+    [Theory]
+    [InlineData("map", "(f)")]
+    [InlineData("reduce", "(f)")]
+    [InlineData("inc", "()")]
+    public void A_function_that_is_given_one_has_its_effect(string name, string given) =>
+        Assert.Equal($"[:pure {given}]", Value($"(let [found (effect-of {name})] [(:effect found) (:of found)])"));
+
+    [Fact]
+    public void One_of_the_program_names_what_it_is_given() =>
+        Assert.Equal("(g)", Value("(defn all [g xs] (declare pure) (map g xs)) (:of (effect-of all))"));
 
     [Fact]
     public void Effect_of_runs_nothing() =>
