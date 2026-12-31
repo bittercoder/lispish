@@ -23,7 +23,7 @@
 ; The items of a graph, in order: (:node entry) or (:cluster entry items), where an entry is a map of :id (the full id
 ; as text, with the ids of the subflows around it), :own (its own id as text), :node and :label.
 (defn %fr-entry [node id prefix]
-  (hash-map :id (str prefix id) :own (str id) :node node :label (or (get node :label) (str id))))
+  (hash-map :id (str prefix id) :own (str id) :node node :label (?? (get node :label) (str id))))
 
 (defn %fr-items [graph prefix]
   (map (fn [id]
@@ -46,9 +46,9 @@
   (let [node (get (get graph :nodes) id)
         here (str prefix id)]
     (if (%fr-subflow? node)
-        (let [ports (or (get (get node :graph) which) {})
+        (let [ports (?? (get (get node :graph) which) {})
               order (get (get node :graph) :order)
-              inner (or (get ports (or port (%fr-sole-port ports)))
+              inner (?? (get ports (?? port (%fr-sole-port ports)))
                         (if (equals which :inputs) (first order) (last order)))]
           (%fr-land (get node :graph) (str here "/") inner nil which))
         here)))
@@ -69,15 +69,15 @@
 
 ; ---- states and occupancy
 
-(defn %fr-edge-key [from port to] (str from "|" (if port (str port) "") "|" to))
+(defn %fr-edge-key [from port to] (str from "|" (if (some? port) (str port) "") "|" to))
 
 (defn %fr-states [snapshot]
-  (let [nodes (or (get snapshot :nodes) {})]
+  (let [nodes (?? (get snapshot :nodes) {})]
     (reduce (fn [m k] (assoc m (str k) (get nodes k))) {} (keys nodes))))
 
 (defn %fr-occupancies [snapshot]
   (reduce (fn [m e] (assoc m (%fr-edge-key (get e :from) (get e :port) (get e :to)) e))
-          {} (or (get snapshot :edges) [])))
+          {} (?? (get snapshot :edges) [])))
 
 ; Everything a renderer reads: the items, the drawn nodes, the edges, and for a snapshot the state of each node.
 (defn %fr-view [x]
@@ -92,21 +92,21 @@
 
 (defn %fr-occupancy [view e]
   (let [found (get (get view :occupancies) (%fr-edge-key (get e :from) (get e :port) (get e :to)))]
-    (if (and found (get found :depth))
-        (str (get found :depth) "/" (or (get found :cap) "*"))
+    (if (and (some? found) (some? (get found :depth)))
+        (str (get found :depth) "/" (?? (get found :cap) "*"))
         nil)))
 
 ; ---- the words of a node and an edge
 
 (defn %fr-detail [node]
   (let [kind (get node :kind)
-        opts (or (get node :opts) {})
+        opts (?? (get node :opts) {})
         parallel (get opts :parallel)]
     (cond (equals kind :stage)
           (str (%flow-kw-name (get node :op))
-               (if (and parallel (> parallel 1)) (str " x" parallel) "")
-               (if (and (equals (get node :op) :batch) (get opts :size)) (str " " (get opts :size)) ""))
-          (and (equals kind :split) (get node :ports))
+               (if (and (some? parallel) (> parallel 1)) (str " x" parallel) "")
+               (if (and (equals (get node :op) :batch) (some? (get opts :size))) (str " " (get opts :size)) ""))
+          (and (equals kind :split) (some? (get node :ports)))
           (str "split" (join "" (map (fn [p] (str " " p)) (get node :ports))))
           :else (%flow-kw-name kind))))
 
@@ -132,7 +132,7 @@
 ; The lines of the docstring of the node, as many as there are room for, and none if it has no docstring.
 (defn %fr-doc-lines [node]
   (let [doc (get node :doc)]
-    (if (and doc (string? doc))
+    (if (and (some? doc) (string? doc))
         (let [words (filter (fn [w] (not (= w ""))) (.Split (%fr-doc-sentence doc) " "))]
           (if (empty? words)
               '()
@@ -148,24 +148,24 @@
 
 (defn %fr-buffer-text [e]
   (cond (equals (get e :buffer) nil) nil
-        (get e :overflow) (str (%flow-kw-name (get e :overflow)) " " (get e :buffer))
+        (some? (get e :overflow)) (str (%flow-kw-name (get e :overflow)) " " (get e :buffer))
         :else (str "buf " (get e :buffer))))
 
 ; The words of an edge that its ends and buffer give: the port, then the buffer.
 (defn %fr-edge-base [e]
-  (let [parts (filter (fn [s] s) (list (if (get e :port) (%flow-kw-name (get e :port)) nil) (%fr-buffer-text e)))]
+  (let [parts (filter some? (list (if (some? (get e :port)) (%flow-kw-name (get e :port)) nil) (%fr-buffer-text e)))]
     (if (empty? parts) nil (join ", " parts))))
 
 ; The label of an edge: those words, then the occupancy after a semicolon.
 (defn %fr-edge-label [view e]
   (let [base (%fr-edge-base e)
         occupancy (%fr-occupancy view e)]
-    (cond (and base occupancy) (str base "; " occupancy)
-          base base
+    (cond (and (some? base) (some? occupancy)) (str base "; " occupancy)
+          (some? base) base
           :else occupancy)))
 
 (defn %fr-class [state]
-  (let [s (if state (get state :state) nil)]
+  (let [s (if (some? state) (get state :state) nil)]
     (cond (equals s :running) "running"
           (or (equals s :blocked-on-put) (equals s :blocked-on-take)) "blocked"
           (equals s :failed) "failed"
@@ -266,7 +266,7 @@
   (let [label (%fr-edge-label view e)
         from (get ids (get e :from))
         to (get ids (get e :to))]
-    (if label
+    (if (some? label)
         (str "  " from " -->|" (%fr-mm-label label) "| " to)
         (str "  " from " --> " to))))
 
@@ -358,7 +358,7 @@
 (defn %fr-dot-edge [view e]
   (let [label (%fr-edge-label view e)]
     (str "  " (%fr-dot-quote (get e :from)) " -> " (%fr-dot-quote (get e :to))
-         (if label (str " [label=" (%fr-dot-quote label) "]") "") ";")))
+         (if (some? label) (str " [label=" (%fr-dot-quote label) "]") "") ";")))
 
 (defn %fr-dot-key []
   (concat (list "  subgraph \"cluster_key\" {" "    label=\"State\";")
@@ -385,17 +385,17 @@
 
 (defn %fr-state-text [view entry]
   (let [state (%fr-state view entry)]
-    (if state
-        (str " [" (%flow-kw-name (or (get state :state) :idle))
-             (if (get state :workers) (str " " (nth 0 (get state :workers)) "/" (nth 1 (get state :workers))) "")
-             " in=" (or (get state :in) 0) " out=" (or (get state :out) 0) "]")
+    (if (some? state)
+        (str " [" (%flow-kw-name (?? (get state :state) :idle))
+             (if (some? (get state :workers)) (str " " (nth 0 (get state :workers)) "/" (nth 1 (get state :workers))) "")
+             " in=" (?? (get state :in) 0) " out=" (?? (get state :out) 0) "]")
         "")))
 
 (defn %fr-node-text [view entry]
   (str (%fr-name entry) " (" (%fr-detail (get entry :node)) ")" (%fr-state-text view entry)))
 
 (defn %fr-count-by [key edges]
-  (reduce (fn [m e] (assoc m (get e key) (+ 1 (or (get m (get e key)) 0)))) {} edges))
+  (reduce (fn [m e] (assoc m (get e key) (+ 1 (?? (get m (get e key)) 0)))) {} edges))
 
 ; One line when the nodes make a single chain from one node that nothing feeds.
 (defn %fr-chain [view]
@@ -410,7 +410,7 @@
         (let [by-id (reduce (fn [m n] (assoc m (get n :id) n)) {} nodes)
               next (reduce (fn [m e] (assoc m (get e :from) e)) {} edges)
               walk (fn [self entry] (let [e (get next (get entry :id))]
-                                      (cons (list entry e) (if e (self self (get by-id (get e :to))) '()))))
+                                      (cons (list entry e) (if (some? e) (self self (get by-id (get e :to))) '()))))
               chain (walk walk (first starts))]
           (if (= (%flow-count chain) (%flow-count nodes)) chain nil))
         nil)))
@@ -418,31 +418,31 @@
 (defn %fr-chain-link [view e]
   (let [base (%fr-edge-base e)
         occupancy (%fr-occupancy view e)]
-    (if (or base occupancy)
-        (str " --" (if base (str "[" base "]") "") (if occupancy (str "(" occupancy ")") "") "--> ")
+    (if (some? (?? base occupancy))
+        (str " --" (if (some? base) (str "[" base "]") "") (if (some? occupancy) (str "(" occupancy ")") "") "--> ")
         " --> ")))
 
 (defn %fr-ascii-chain [view chain]
   (apply str (map (fn [pair]
-                    (str (%fr-node-text view (first pair)) (if (second pair) (%fr-chain-link view (second pair)) "")))
+                    (str (%fr-node-text view (first pair)) (if (some? (second pair)) (%fr-chain-link view (second pair)) "")))
                   chain)))
 
 ; The nodes with everything before them already placed, ties by node order, then what is left over if there is a cycle.
 (defn %fr-topological [nodes edges]
-  (let [sources (reduce (fn [m e] (assoc m (get e :to) (cons (get e :from) (or (get m (get e :to)) '())))) {} edges)
+  (let [sources (reduce (fn [m e] (assoc m (get e :to) (cons (get e :from) (?? (get m (get e :to)) '())))) {} edges)
         step (fn [self placed todo]
                (if (empty? todo)
                    '()
-                   (let [ready (filter (fn [n] (every? (fn [s] (has? placed s)) (or (get sources (get n :id)) '()))) todo)
+                   (let [ready (filter (fn [n] (every? (fn [s] (has? placed s)) (?? (get sources (get n :id)) '()))) todo)
                          pick (if (empty? ready) (first todo) (first ready))]
                      (cons pick (self self (assoc placed (get pick :id) true)
                                       (filter (fn [n] (not (= (get n :id) (get pick :id)))) todo))))))]
     (step step {} nodes)))
 
 (defn %fr-edge-line [view by-id e]
-  (str "  " (if (get e :port) (str "[" (get e :port) "] ") "") "--> " (%fr-name (get by-id (get e :to)))
-       (let [buffer (%fr-buffer-text e)] (if buffer (str " [" buffer "]") ""))
-       (let [occupancy (%fr-occupancy view e)] (if occupancy (str " (" occupancy ")") ""))))
+  (str "  " (if (some? (get e :port)) (str "[" (get e :port) "] ") "") "--> " (%fr-name (get by-id (get e :to)))
+       (let [buffer (%fr-buffer-text e)] (if (some? buffer) (str " [" buffer "]") ""))
+       (let [occupancy (%fr-occupancy view e)] (if (some? occupancy) (str " (" occupancy ")") ""))))
 
 (defn %fr-ascii-blocks [view]
   (let [nodes (get view :nodes)
@@ -462,5 +462,5 @@
   (let [view (%fr-view x)
         chain (%fr-chain view)]
     (cond (empty? (get view :nodes)) ""
-          chain (%fr-ascii-chain view chain)
+          (some? chain) (%fr-ascii-chain view chain)
           :else (%fr-ascii-blocks view))))

@@ -56,7 +56,7 @@
 ; The first name that comes again after it, or nil.
 (defn %union-first-duplicate [names]
   (cond (empty? names) nil
-        (some (fn [m] (equals m (first names))) (rest names)) (first names)
+        (any? (fn [m] (equals m (first names))) (rest names)) (first names)
         :else (%union-first-duplicate (rest names))))
 
 ; (name :type T)
@@ -75,14 +75,14 @@
         (%union-fail "defunion" (str "field names must be symbols, got " (pr-str f)))))
     (when-let [twice (%union-first-duplicate (map %union-field-name fields))]
       (%union-fail "defunion" (str "duplicate field: " twice)))
-    (when (some (fn [s] (equals s (str (first c)))) seen)
+    (when (any? (fn [s] (equals s (str (first c)))) seen)
       (%union-fail "defunion" (str "duplicate case: " (str (first c)))))))
 
 ;  A union of several cases has a test called name?, and so does each case. So a union's name and another's case cannot
 ; be the same, or the second test would replace the first.
 (defn %union-check-name [name]
   (let [owner (%union-owner name)]
-    (when (and owner (not (equals owner (str name))))
+    (when (and (some? owner) (not (equals owner (str name))))
       (%union-fail "defunion" (str name " is already a case of " owner)))))
 
 (defn %union-check-cases [name cases seen]
@@ -90,9 +90,9 @@
     (let [c (first cases)]
       (%union-check-case c seen)
       (let [owner (%union-owner (first c))]
-        (when (and owner (not (equals owner (str name))))
+        (when (and (some? owner) (not (equals owner (str name))))
           (%union-fail "defunion" (str (first c) " is already a case of " owner))))
-      (when (and (not (equals (str (first c)) (str name))) (get %union-cases (%union-key (first c))))
+      (when (and (not (equals (str (first c)) (str name))) (some? (get %union-cases (%union-key (first c)))))
         (%union-fail "defunion" (str (first c) " is already the name of a union")))
       (%union-check-cases name (rest cases) (cons (str (first c)) seen)))))
 
@@ -110,7 +110,7 @@
         cases (filter (fn [c] (not (or (members? c) (%meta-clause? c)))) rest-written)]
     (when (empty? cases)
       (%union-fail "defunion" (str name " needs at least one case")))
-    (when (some keyword? cases)
+    (when (any? keyword? cases)
       (%union-fail "defunion" ":struct is written first, straight after the name"))
     (when (> (count members) 1)
       (%union-fail "defunion" "write the members of the union once, in one (:members ...)"))
@@ -123,7 +123,7 @@
              (defunion-types ~name ~@(if struct? '(:struct) '()) ~@cases ~@members))
           (or struct? (not (empty? members)))
           (%union-fail "defunion" "only a union of .NET types takes :struct or :members")
-          (some symbol? cases)
+          (any? symbol? cases)
           (%union-fail "defunion"
                        (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
                             ") for a case with no fields"))
@@ -138,12 +138,12 @@
                   (map (fn [c] (if (list? c) (filter %meta-clause? c) '())) written) said))
 
 (defn %union-case-without-meta [c]
-  (if (and (list? c) (some %meta-clause? c))
+  (if (and (list? c) (any? %meta-clause? c))
       (apply list (filter (fn [part] (not (%meta-clause? part))) c))
       c))
 
 (defn %union-records [name cases case-meta said]
-  (when (and (> (count cases) 1) (some (fn [c] (equals (str (first c)) (str name))) cases))
+  (when (and (> (count cases) 1) (any? (fn [c] (equals (str (first c)) (str name))) cases))
     (%union-fail "defunion" (str name " is the name of the union, so it can only name a case that is the only one")))
   (%union-check-name name)
   (%union-check-cases name cases '())

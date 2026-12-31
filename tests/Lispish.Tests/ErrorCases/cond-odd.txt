@@ -8,4 +8,4 @@ cond is written:
 
     (cond test result...)
 
-For example: (cond (> x 0) :more true :none)
+For example: (cond (> x 0) :more :else :none)

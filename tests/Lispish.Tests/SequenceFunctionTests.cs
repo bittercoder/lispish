@@ -90,7 +90,7 @@ public class MapAndFilterTests
     [InlineData("(take 4 (map square (numbers-from 0)))", "(0 1 4 9)")]
     [InlineData("(filter (fn [n] (> n 1)) '(1 2 3))", "(2 3)")]
     [InlineData("(filter large? '(1 2))", "()")]
-    [InlineData("(filter first '((1) (false) (nil) () (0)))", "((1) (0))")] // anything but nil and false passes
+    [InlineData("(filter first '((true) (false) (true 2)))", "((true) (true 2))")]
     [InlineData("(take 3 (filter (fn [n] (= 0 (- n (* 2 (int (/ n 2)))))) (numbers-from 1)))", "(2 4 6)")]
     [InlineData("(def factor 10) (map (fn [n] (* n factor)) '(1 2))", "(10 20)")]
     public void MapAndFilter(string source, string expected) => Assert.Equal(expected, Eval(source));

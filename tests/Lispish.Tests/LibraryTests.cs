@@ -518,7 +518,7 @@ public sealed class LibraryTests : IDisposable
             (defmacro maybe [flag] `(if ~flag (require acme.nowhere) "none"))
             (defmacro data [] `'(require acme.nowhere))
             (defmacro from-async [] (let [name `acme.behind]
-              `(require ~name :refer (h) :reload (await (System.Threading.Tasks.Task:Delay 1)))))
+              `(require ~name :refer (h) :reload (await (System.Threading.Tasks.Task:FromResult false)))))
             """)) with
         {
             Needs = [behind.Id]

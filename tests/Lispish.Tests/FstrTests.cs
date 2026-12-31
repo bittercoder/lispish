@@ -19,7 +19,7 @@ public class FstrTests
     [InlineData("(fstr (:fmt \"N2\" 1234.5) \" \" (:fmt \"F1\" 1/4) \" \" (:pr \"q\"))", "\"1,234.50 0.2 \\\"q\\\"\"")]
     [InlineData("(fstr \"[\" (:left 4 \"a\") (:right 4 \"b\" 1) (:center 4 \"c\") \"]\")", "\"[a     b1 c  ]\"")]
     [InlineData("(fstr \"a\" (:when false (undefined)) (:when true \"b\" \"c\"))", "\"abc\"")]
-    [InlineData("(fstr (:if true \"y\" (undefined)) (:if false \"y\") (:if nil 1 (:fmt \"D3\" 2)))", "\"y002\"")]
+    [InlineData("(fstr (:if true \"y\" (undefined)) (:if false \"y\") (:if false 1 (:fmt \"D3\" 2)))", "\"y002\"")]
     [InlineData("(fstr (:each [x '(1 2 3)] \"<\" x \">\"))", "\"<1><2><3>\"")]
     [InlineData("(fstr (:each [x '(1 2 3) :sep \", \"] (* x x)))", "\"1, 4, 9\"")]
     [InlineData("(fstr (:each [x nil] x))", "\"\"")]

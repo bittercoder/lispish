@@ -6,7 +6,7 @@
 (defn fetch [&key (source :net) path url]
   (declare (require path :when source :file)
            (at-most-one path url))
-  (or path url "nowhere"))
+  (?? path url "nowhere"))
 
 (println (fetch :url "example.com"))
 (println (fetch :source :file :path "notes.txt"))

@@ -17,7 +17,7 @@
   "Formats with .NET String.Format, as (format \"{0} owes {1:N2}\" name total), in the invariant culture unless a culture comes first. A destination of nil or true in place of the control string is cl-format: the text, or written to the console."
   [control & args]
   (if (or (equals control nil) (equals control true))
-      (if control
+      (if (some? control)
           (do (apply cl-format control args) nil)
           (apply cl-format control args))
       (if (%format-provider? control)

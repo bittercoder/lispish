@@ -39,7 +39,7 @@ public class RecordTests
     [InlineData("(unit? (unit))", "true")]
     [InlineData("(list (circle (circle 1)))", "(#<circle :radius #<circle :radius 1>>)")]
     [InlineData("(map :radius (map circle '(1 2)))", "(1 2)")] // they are functions like any other
-    [InlineData("(if (unit) 'yes 'no)", "yes")]
+    [InlineData("(if (some? (unit)) 'yes 'no)", "yes")]
     public void Records(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]

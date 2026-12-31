@@ -1,0 +1,7 @@
+error: Condition is not a Boolean
+  ┌─ not-wrong-type.lsp:1:15
+  │
+1 │ (println (not "yes"))
+  │               ^^^^^ this is a String
+
+To ask whether there is no value, use nil?.

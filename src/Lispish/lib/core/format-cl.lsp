@@ -30,17 +30,17 @@
 ; The nodes are gathered backwards.
 (defn %cl-read [tokens closing done]
   (cond (empty? tokens)
-        (if closing
+        (if (some? closing)
             (%format-fail "cl-format: ~" (case closing "}" "{" "]" "[" ")" "(") " has no ~" closing)
             (list (reverse done) nil tokens))
         :else
         (let [token (first tokens)
               character (%cl-character token)]
-          (cond (and closing (or (equals character closing) (equals character ";")))
+          (cond (and (some? closing) (or (equals character closing) (equals character ";")))
                 (list (reverse done) token (rest tokens))
                 (case character ("}" "]" ")" ";") true false)
                 (%format-fail "cl-format: unexpected ~" character)
-                (%cl-closer character)
+                (some? (%cl-closer character))
                 (let [block (%cl-read-clauses (rest tokens) (%cl-closer character) (list))]
                   (%cl-read (second block) closing (cons (list token (first block)) done)))
                 :else (%cl-read (rest tokens) closing (cons token done))))))
@@ -53,6 +53,9 @@
     (if (equals (%cl-character end) ";")
         (%cl-read-clauses (nth 2 read) closing all)
         (list (reverse all) (nth 2 read)))))
+
+; ~[ and ~: take nil and false as no, and anything else as yes.
+(defn %cl-given? [value] (not (or (equals value nil) (equals value false))))
 
 (defn %cl-need [args]
   (if (empty? args) (%format-fail "cl-format: not enough arguments") (first args)))
@@ -82,7 +85,7 @@
 
 (defn %cl-fixed [value parameters at?]
   (let [places (%cl-parameter parameters 1 nil)
-        digits (if places
+        digits (if (some? places)
                    (net-format (str "F" places) (%needs-number "~f" value))
                    (str value))
         signed (if (and at? (not (.StartsWith digits "-"))) (str "+" digits) digits)]
@@ -150,14 +153,14 @@
                                :else (.ToLowerInvariant text)))
             state)
       "[" (cond
-           colon? (run (if (%cl-need args) (second clauses) (first clauses)) (rest args))
-           at? (if (%cl-need args) (run (first clauses) args) (list (rest args) previous))
+           colon? (run (if (%cl-given? (%cl-need args)) (second clauses) (first clauses)) (rest args))
+           at? (if (%cl-given? (%cl-need args)) (run (first clauses) args) (list (rest args) previous))
            :else (let [index (%needs-integer "~[" (%cl-need args))
                        ; the last clause is the default if the one before it ended with ~:;
                        chosen (if (and (>= index 0) (not (empty? (drop index clauses))))
                                   (nth index clauses)
                                   nil)]
-                   (run (or chosen (%cl-default clauses)) (rest args)))))))
+                   (run (?? chosen (%cl-default clauses)) (rest args)))))))
 
 (defn %cl-default [clauses] (if (empty? (rest (rest clauses))) (list) (last clauses)))
 
@@ -186,6 +189,6 @@
                         control "(~(?:'.|[-+]?\\d+|,)*[:@]*[\\s\\S])"))
         out (new System.Text.StringBuilder)]
     (%cl-run (first (%cl-read (%cl-tokens pieces true) nil (list))) args nil out)
-    (if destination
+    (if (some? destination)
         (System.Console:Write (.ToString out))
         (.ToString out))))

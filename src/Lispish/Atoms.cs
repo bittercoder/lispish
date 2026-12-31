@@ -240,13 +240,13 @@ public sealed partial class Evaluator
         if (!IsCallable(validator))
             throw Wrong($"{name}: a validator is a function, got {validator.ToSyntax()}", at,
                 "Not a validator", "a validator is a function of the new value", "Give a function such as even?, or nil for none.");
-        if (!IsTruthy(Invoke(validator, [current], at))) throw Refused(name, current, at);
+        if (!Answer(Invoke(validator, [current], at), name, at)) throw Refused(name, current, at);
         watching.Validator = validator;
     }
 
     private void Validate(string name, Watching watching, SExprBase value, SourcePosition at)
     {
-        if (watching.Validator is { } validator && !IsTruthy(Invoke(validator, [value], at))) throw Refused(name, value, at);
+        if (watching.Validator is { } validator && !Answer(Invoke(validator, [value], at), name, at)) throw Refused(name, value, at);
     }
 
     private static EvalException Refused(string name, SExprBase value, SourcePosition at) =>

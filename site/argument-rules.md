@@ -9,7 +9,7 @@ check` report it before the program runs.
   "Reads from the network or a file."
   (declare (require path :when source :file)
            (at-most-one path url))
-  (or path url "nowhere"))
+  (?? path url "nowhere"))
 
 (fetch :url "example.com")
 ;=> "example.com"

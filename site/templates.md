@@ -68,7 +68,7 @@ When the code needs a local name, end it with `#`. Each expansion gets a new nam
 ```lisp
 (defmacro or-else [value fallback]
   `(let [v# ~value]
-     (if v# v# ~fallback)))
+     (if (some? v#) v# ~fallback)))
 
 (def v "mine")
 (or-else nil v)
@@ -95,7 +95,7 @@ To bind a name the caller can use, write `~'it`. It puts the plain name `it` int
 ```lisp
 (defmacro aif [test then]
   `(let [~'it ~test]
-     (if ~'it ~then nil)))
+     (if (some? ~'it) ~then nil)))
 
 (aif (some (fn [x] (if (> x 2) x nil)) (list 1 2 3))
   (* it 10))

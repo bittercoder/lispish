@@ -35,7 +35,7 @@ internal sealed class TryForm() : WaitingForm("try")
             {
                 if (!Matches(evaluator, clause.Pattern, exception, env)) continue;
                 var scope = CatchScope(clause, exception, env);
-                if (clause.When is not null && !Evaluator.IsTruthy(evaluator.Eval(clause.When, scope))) continue;
+                if (clause.When is not null && !Evaluator.Condition(evaluator.Eval(clause.When, scope), clause.When, form)) continue;
                 try
                 {
                     return Step.Value(evaluator.EvalBody(clause.Body, scope));
@@ -99,7 +99,7 @@ internal sealed class TryForm() : WaitingForm("try")
         var trying = (Trying)progress.State!;
         if (trying.Phase == Phase.When)
         {
-            if (Evaluator.IsTruthy(value)) return Run(trying, trying.Catches[trying.Clause].Body, env);
+            if (Evaluator.Condition(value, trying.Catches[trying.Clause].When!, form)) return Run(trying, trying.Catches[trying.Clause].Body, env);
             return Match(evaluator, trying, trying.Clause + 1, env);
         }
 

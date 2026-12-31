@@ -15,13 +15,13 @@
           ((>! (get entry :ch) item) accepted accepted)))
 
 (defn %bc-topic-entries [board topic]
-  (or (get (deref board) topic) '()))
+  (?? (get (deref board) topic) '()))
 
 ; Removes from a topic the entries that satisfy the test, and withdraws them.
 (defn %bc-remove! [board topic test]
   (let [gone (atom '())]
     (swap! board (fn [m]
-                   (let [entries (or (get m topic) '())]
+                   (let [entries (?? (get m topic) '())]
                      (reset! gone (filter test entries))
                      (assoc m topic (filter (complement test) entries)))))
     (doseq [e (deref gone)] (close! (get e :gone)))))
@@ -36,7 +36,7 @@
         (swap! refused (fn [l] (cons (nth i entries) l)))))
     (let [lost (deref refused)]
       (unless (empty? lost)
-        (%bc-remove! board topic (fn [e] (some (fn [r] (equals r e)) lost))))
+        (%bc-remove! board topic (fn [e] (any? (fn [r] (equals r e)) lost))))
       (- (count entries) (count lost)))))
 
 ; Routes one item: to the taps of its topic, else of :other (a pub only), else it is dropped and counted.
@@ -55,7 +55,7 @@
     (doseq [e all]
       (close! (get e :gone))
       (unless (get e :keep-open)
-        (if error (close! (get e :ch) error) (close! (get e :ch)))))))
+        (if (some? error) (close! (get e :ch) error) (close! (get e :ch)))))))
 
 ; Takes from the source until it closes, and routes the items. A source closed with an error throws it from the take, and
 ; the error is passed on to the taps.
@@ -84,7 +84,7 @@
 (defn %bc-options [who allowed options]
   (let [step (fn [self left out]
                (cond (empty? left) out
-                     (not (some (fn [o] (equals o (first left))) allowed))
+                     (not (any? (fn [o] (equals o (first left))) allowed))
                      (%unknown-option who (first left) allowed
                                       (new System.ArgumentException (str who ": unknown option " (pr-str (first left)))))
                      (equals (first left) :keep-open) (self self (rest left) (assoc out :keep-open true))
@@ -95,29 +95,29 @@
 ; The arguments of a tap after the mult or pub: an optional channel to use, then options. Gives {:ch ch :keep-open bool :gone ...}.
 (defn %bc-tap-entry [who default-buffer args]
   (let [given (if (and (not (empty? args)) (chan? (first args))) (first args) nil)
-        options (%bc-options who '(:keep-open :buffer :overflow) (if given (rest args) args))
-        buffer (or (get options :buffer) (if given 0 (default-buffer)))
-        overflow (or (get options :overflow) :block)]
-    (when (and given (or (get options :buffer) (get options :overflow)))
+        options (%bc-options who '(:keep-open :buffer :overflow) (if (some? given) (rest args) args))
+        buffer (?? (get options :buffer) (if (some? given) 0 (default-buffer)))
+        overflow (?? (get options :overflow) :block)]
+    (when (and (some? given) (some? (?? (get options :buffer) (get options :overflow))))
       (throw (new System.ArgumentException (str who ": a channel keeps its own buffer, so :buffer and :overflow cannot be given with one"))))
-    (unless (some (fn [o] (equals o overflow)) '(:block :slide :drop))
+    (unless (any? (fn [o] (equals o overflow)) '(:block :slide :drop))
       (throw (new System.ArgumentException (str who ": :overflow is :block, :slide or :drop, not " (pr-str overflow)))))
-    (hash-map :ch (or given (if (equals overflow :block) (chan buffer) (chan (max buffer 1) overflow)))
-              :keep-open (if (get options :keep-open) true false)
+    (hash-map :ch (?? given (if (equals overflow :block) (chan buffer) (chan (max buffer 1) overflow)))
+              :keep-open (if (?? (get options :keep-open) false) true false)
               :gone (promise-chan))))
 
 (defn %bc-add! [who b kind topic default-buffer args]
   (%bc-check-kind who b kind)
   (let [entry (%bc-tap-entry who default-buffer args)
         done (deref (get b :done))]
-    (unless done
-      (swap! (get b :board) (fn [m] (assoc m topic (append (or (get m topic) '()) (list entry))))))
+    (unless (some? done)
+      (swap! (get b :board) (fn [m] (assoc m topic (append (?? (get m topic) '()) (list entry))))))
     ; The source may have closed while the entry was being added, after the board was emptied: close it then.
     (let [finished (deref (get b :done))]
-      (when finished
+      (when (some? finished)
         (%bc-remove! (get b :board) topic (fn [e] (equals e entry)))
         (unless (get entry :keep-open)
-          (if (get finished :error) (close! (get entry :ch) (get finished :error)) (close! (get entry :ch))))))
+          (if (some? (get finished :error)) (close! (get entry :ch) (get finished :error)) (close! (get entry :ch))))))
     (get entry :ch)))
 
 (defn %bc-check-kind [who x kind]
@@ -172,9 +172,9 @@
   [p topic & args]
   (%bc-check-kind "ch/sub" p :pub)
   (let [ports (get p :ports)]
-    (when (and ports (not (equals topic :other)) (not (some (fn [t] (equals t topic)) ports)))
+    (when (and (some? ports) (not (equals topic :other)) (not (any? (fn [t] (equals t topic)) ports)))
       (throw (new System.ArgumentException (str "ch/sub: " (pr-str topic) " is not one of the topics " (pr-str ports))))))
-  (%bc-add! "ch/sub" p :pub topic (fn [] (if (get p :buffer-fn) ((get p :buffer-fn) topic) 0)) args))
+  (%bc-add! "ch/sub" p :pub topic (fn [] (if (some? (get p :buffer-fn)) ((get p :buffer-fn) topic) 0)) args))
 
 (defn ch/unsub
   "(ch/unsub pub topic ch) ends the subscription ch to the topic, without closing it."

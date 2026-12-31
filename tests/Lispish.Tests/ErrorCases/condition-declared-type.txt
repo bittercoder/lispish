@@ -1,0 +1,14 @@
+error: Condition is not a Boolean
+  ┌─ condition-declared-type.lsp:2:7
+  │
+2 │   (if name "hello" "nobody"))
+  │       ^^^^ this is a String
+
+To ask whether there is a value, write (some? name).
+
+    (defn greet [(name :type String)]
+      (if (some? name) "hello" "nobody"))
+
+Called from:
+
+    condition-declared-type.lsp:3:1, calling greet

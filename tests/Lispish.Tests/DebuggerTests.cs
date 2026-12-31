@@ -258,7 +258,7 @@ public sealed class DebuggerAsyncTests : IDisposable
             (defn-async work [x]
               (def a
                 (await (System.Threading.Tasks.Task:FromResult x)))
-              (if (and a
+              (if (and (some? a)
                        (or false (await (System.Threading.Tasks.Task:FromResult true))))
                   (let [b (await (System.Threading.Tasks.Task:FromResult a))
                         c (+ b 1)]

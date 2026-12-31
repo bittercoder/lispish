@@ -76,7 +76,7 @@ static string Describe(SExprBase value) => value switch
 | function | `ClosureValue`, `BuiltinFunction`, `GenericFunction` | pass it to `Call` |
 | other .NET object, such as a `mutable-dict` | `DotNetObject` | `Value` |
 
-`Evaluator.IsTruthy(value)` returns `true` if a condition would take the value as true.
+`Evaluator.IsTruthy(value)` returns `false` for `false` and `nil`, and `true` for anything else.
 
 A lazy sequence runs its code as you read it. It can be endless, and it can throw while you read rather than in
 `EvalAll`.

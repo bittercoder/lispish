@@ -141,7 +141,7 @@ public class FlowGraphTests
             Assert.Equal(kind, Eval($"(.Substring (str (get (flow/stage :{op}) :kind)) 1)"));
             Assert.Equal(args.ToString(), Eval($"(str (count (get (flow/stage :{op}) :args)))"));
             var names = Eval($"(join \" \" (map str (get (flow/stage :{op}) :args)))").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var fn = Eval($"(let [e (flow/stage :{op})] (if (get e :fn-arg) (str (get e :fn-arg)) \"\"))");
+            var fn = Eval($"(let [e (flow/stage :{op})] (if (some? (get e :fn-arg)) (str (get e :fn-arg)) \"\"))");
             Assert.Equal(fnArg, fn == "" ? -1 : Array.IndexOf(names, fn));
         }
     }

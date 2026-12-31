@@ -191,17 +191,10 @@ public class IfTests
     [Theory]
     [InlineData("(if true 1 2)", "1")]
     [InlineData("(if false 1 2)", "2")]
-    [InlineData("(if nil 1 2)", "2")]
-    [InlineData("(if 0 1 2)", "1")]            // zero is true
-    [InlineData("(if \"\" 1 2)", "1")]          // so is the empty string
-    [InlineData("(if () 1 2)", "1")]           // and the empty list, which is distinct from nil
-    [InlineData("(if :k 1 2)", "1")]
-    [InlineData("(if 0.0 1 2)", "1")]
     [InlineData("(if true 1)", "1")]
     [InlineData("(if false 1)", "nil")]
-    [InlineData("(if nil 1)", "nil")]
-    [InlineData("(if (+ 1 2) (* 2 3) (/ 1 0))", "6")]
-    [InlineData("(if (if false true nil) 1 2)", "2")]
+    [InlineData("(if (= (+ 1 2) 3) (* 2 3) (/ 1 0))", "6")]
+    [InlineData("(if (if false true false) 1 2)", "2")]
     [InlineData("(if true (if false 1 2) 3)", "2")]
     public void Evaluates(string source, string expected) => Assert.Equal(expected, Eval(source));
 
@@ -219,11 +212,11 @@ public class IfTests
     {
         using var evaluator = new Evaluator();
         Eval("(def n 0)", evaluator);
-        Assert.Equal("1", Eval("(if (def n 1) n 2)", evaluator)); // define returns a symbol, which is true
+        Assert.Equal("1", Eval("(if (do (def n (+ n 1)) true) n 2)", evaluator));
     }
 
     [Fact]
-    public void Quoted_Nil_And_False_AreFalsy() => Assert.Equal("2", Eval("(if 'nil 1 2)"));
+    public void AQuotedNilIsNotABoolean() => Assert.Throws<EvalException>(() => Eval("(if 'nil 1 2)"));
 
     [Theory]
     [InlineData("(if)")]
@@ -236,7 +229,7 @@ public class IfTests
     }
 
     [Fact]
-    public void ErrorInTest_Propagates() => Assert.Throws<EvalException>(() => Eval("(if (/ 1 0) 1 2)"));
+    public void ErrorInTest_Propagates() => Assert.Throws<EvalException>(() => Eval("(if (= (/ 1 0) 1) 1 2)"));
 
     [Fact]
     public void IsTruthy_OnlyNilAndFalseAreFalse()
@@ -373,10 +366,10 @@ public class LambdaTests
     public void DepthIsRestoredAfterAnError()
     {
         using var evaluator = new Evaluator { MaxCallDepth = 5 };
-        evaluator.Eval(Parser.Parse("(defn f [n] (if n (+ 1 (f n)) 0))"));
+        evaluator.Eval(Parser.Parse("(defn f [n] (if (> n 0) (+ 1 (f n)) 0))"));
         for (var i = 0; i < 3; i++)
             Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(f 1)")));
-        Assert.Equal("0", evaluator.Eval(Parser.Parse("(f false)")).ToSyntax()); // would fail if depth leaked
+        Assert.Equal("0", evaluator.Eval(Parser.Parse("(f 0)")).ToSyntax()); // would fail if depth leaked
     }
 }
 

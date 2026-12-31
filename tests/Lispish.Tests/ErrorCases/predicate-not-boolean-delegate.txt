@@ -1,0 +1,9 @@
+error: Condition is not a Boolean
+  ┌─ predicate-not-boolean-delegate.lsp:2:1
+  │
+2 │ (.ToList (.Where (list 1 2) (fn [x] x)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the function given to a .NET delegate gave an Integer
+
+a .NET delegate: the function must give a Boolean, but gave 1
+
+To ask whether there is a value, end the function with (some? value).

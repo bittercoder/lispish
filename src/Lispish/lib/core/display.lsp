@@ -105,12 +105,12 @@
         bytes (cond (%bytes? data) data
                     (string? data) (%decode-base64 data)
                     :else nil)]
-    (let [found (and bytes (or mime (image-type bytes)))]
-      (when (and mime (not (and (string? mime) (.StartsWith mime "image/"))))
+    (let [found (if (some? bytes) (?? mime (image-type bytes)) nil)]
+      (when (and (some? mime) (not (and (string? mime) (.StartsWith mime "image/"))))
         (raise-error "show-image: the media type must be that of an image, such as image/png"))
       (when (= mime "image/svg+xml")
         (raise-error "show-image: an SVG is text, not base64; show it with show-svg"))
-      (unless found
+      (unless (some? found)
         (raise-error "show-image: expected the bytes of a PNG, JPEG, GIF or WebP picture, or text that is them in base64"))
       (%image found bytes))))
 
@@ -127,11 +127,11 @@
 (defn %display-hook [value]
   (first (filter (fn [hook] ((first hook) value)) (deref %display-hooks))))
 
-(defn %displayable? [value] (or (%display-hook value) (satisfies? Displayable value)))
+(defn %displayable? [value] (or (some? (%display-hook value)) (satisfies? Displayable value)))
 
 (defn %bundle-of [value]
   (let [hook (%display-hook value)]
-    (if hook ((second hook) value) (display-bundle value))))
+    (if (some? hook) ((second hook) value) (display-bundle value))))
 
 (defn update-display
   "The displayable value, shown so that it replaces what was shown before with the same id."
@@ -166,13 +166,13 @@
                    (fn [frame] (%frame-bundle frame '())))
 
 ; Bytes that are the file of a picture are shown as one.
-(register-display! (fn [x] (and (%bytes? x) (image-type x)))
+(register-display! (fn [x] (and (%bytes? x) (some? (image-type x))))
                    (fn [bytes] (:bundle (show-image bytes))))
 
 ; Pictures of ImageSharp and SkiaSharp, which are shown as PNG files.
 (register-display! (fn [x] (Lispish.ImageEncoding:IsImage x))
                    (fn [image]
                      (let [png (Lispish.ImageEncoding:ToPng image)]
-                       (if png
+                       (if (some? png)
                            (:bundle (show-image png))
                            (hash-map "text/plain" (str "[" (.Name (.GetType image)) "]"))))))

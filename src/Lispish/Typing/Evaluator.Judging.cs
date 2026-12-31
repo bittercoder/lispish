@@ -164,6 +164,8 @@ public sealed partial class Evaluator
         }
     }
 
+    internal static bool NeverBoolean(TypeExpr type) => NeverFits(type, new NamedType("Boolean"));
+
     // Only between types whose values are never converted, as .NET's conversions are many.
     private static bool NeverFits(TypeExpr from, TypeExpr to) =>
         IsUnconverted(from) && IsUnconverted(to, numbers: true) && TypeRules.Between(from, to) == Fit.Never;

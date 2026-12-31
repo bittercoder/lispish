@@ -151,11 +151,11 @@ internal static partial class DotNet
         TaskContinuationOptions.NotOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously,
         TaskScheduler.Default);
 
-    // What a function returned, as the delegate's return type. A bool is whether the value counts as true.
+    // What a function returned, as the delegate's return type. A bool has to be true or false.
     private static object? FromDelegate(SExprBase result, Type type)
     {
         if (type == typeof(void)) return null;
-        if (type == typeof(bool)) return Evaluator.IsTruthy(result);
+        if (type == typeof(bool)) return Evaluator.Answer(result, "a .NET delegate", default);
         if (TryConvert(result, type, out var converted)) return converted.Value;
         throw Refused($"A delegate returning {NameOf(type)} was given {result.ToSyntax()}", result, type);
     }

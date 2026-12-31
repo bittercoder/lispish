@@ -353,7 +353,7 @@
           out)
         (ch/map (fn [rows] (%frame-of-batch rows))
                 :buffer buffer
-                (if ms (ch/batch size :timeout ms source) (ch/batch size source))))))
+                (if (some? ms) (ch/batch size :timeout ms source) (ch/batch size source))))))
 
 ; Takes with chan-take rather than through ch/into, so that an error of the channel is shown at the caller's await.
 (defn-async %gather [channel taken]

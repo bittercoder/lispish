@@ -16,22 +16,22 @@
 ; The node of an id, or a failure that names the nearest id, or else the ids there are.
 (defn %ft-node [graph id]
   (let [node (get (get graph :nodes) id)]
-    (if node
+    (if (some? node)
         node
         (let [near (%flow-closest id (get graph :order))
               order (get graph :order)]
           (%flow-fail (get graph :name) :unknown-node nil nil
                       (str "there is no node " (pr-str (str id)) " in this flow"
-                           (cond near (str "; did you mean " (pr-str (str near)) "?")
+                           (cond (some? near) (str "; did you mean " (pr-str (str near)) "?")
                                  (empty? order) "; it has no nodes yet"
                                  :else (str "; its nodes are " (%ft-phrase order))))
-                      (hash-map :id id :hint (if (and near (not (symbol? id))) (str "Node ids are symbols: write '" near ".") nil)))))))
+                      (hash-map :id id :hint (if (and (some? near) (not (symbol? id))) (str "Node ids are symbols: write '" near ".") nil)))))))
 
 (defn %ft-put [graph id node]
   (assoc graph :nodes (assoc (get graph :nodes) id node)))
 
 (defn %ft-reads? [node id]
-  (some (fn [e] (equals (get e :from) id)) (get node :in)))
+  (any? (fn [e] (equals (get e :from) id)) (get node :in)))
 
 ; The ids, in order, of the nodes that read the id.
 (defn %ft-consumers [graph id]
@@ -50,7 +50,7 @@
        (or (nil? (get ref :into)) (equals (get edge :into) (get ref :into)))))
 
 (defn %ft-edge-text [ref]
-  (str (get ref :from) (if (get ref :port) (str " " (get ref :port)) "")))
+  (str (get ref :from) (if (some? (get ref :port)) (str " " (get ref :port)) "")))
 
 ; ---- add-node
 
@@ -95,7 +95,7 @@
 ; Every consumer edge that read the node reads what it read.
 (defn %ft-splice [graph id node]
   (let [producer (first (get node :in))]
-    (when (some (fn [k] (equals k (get node :kind))) %ft-no-splice)
+    (when (any? (fn [k] (equals k (get node :kind))) %ft-no-splice)
       (%ft-cannot-splice graph id
                          (str "a " (%flow-kind-word node) " does not have one input and one output, so there is nothing "
                               "its readers could read in its place. Point its readers at another node with flow/reconnect, "
@@ -127,7 +127,7 @@
   (let [node (%ft-node graph id)
         readers (%ft-consumers graph id)]
     (cond (empty? readers) (flow/check (%ft-drop graph id))
-          splice (flow/check (%ft-drop (%ft-splice graph id node) id))
+          (?? splice false) (flow/check (%ft-drop (%ft-splice graph id node) id))
           :else (%flow-fail (get graph :name) :has-consumers id (get node :loc)
                             (let [many (> (%flow-count readers) 1)
                                   who (%ft-phrase readers)]
@@ -146,7 +146,7 @@
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let [to (%ft-node graph to-id)
         edge (flow/ref from-ref)]
-    (when (some (fn [e] (%ft-same-ref? e edge)) (get to :in))
+    (when (any? (fn [e] (%ft-same-ref? e edge)) (get to :in))
       (%flow-fail (get graph :name) :duplicate-edge to-id (get to :loc)
                   (str "already reads " (%ft-edge-text edge) ", and the same edge cannot be added twice. "
                        "To change how it reads it, use flow/reconnect")
@@ -157,7 +157,7 @@
 (defn %ft-edge-index [graph to-id to ref-in what]
   (let [ref (flow/ref ref-in)
         i (%ft-index-where (fn [e] (%ft-same-ref? e ref)) (get to :in))]
-    (if i
+    (if (some? i)
         i
         (%flow-fail (get graph :name) :no-such-edge to-id (get to :loc)
                     (str "does not read " (%ft-edge-text ref) ", so there is no edge to " what
@@ -193,19 +193,19 @@
               (get graph :order))))
 
 (defn %ft-missing [xs ys]
-  (filter (fn [x] (not (some (fn [y] (= x y)) ys))) xs))
+  (filter (fn [x] (not (any? (fn [y] (= x y)) ys))) xs))
 
-(defn %ft-touches? [triples id] (some (fn [t] (equals (nth 2 t) id)) triples))
+(defn %ft-touches? [triples id] (any? (fn [t] (equals (nth 2 t) id)) triples))
 
 (def %ft-diff-ignored '(:fn :loc :in))
 
 ; The keys of a node that differ, as {key [old new]}. The function and the location are left out, and the inputs are
 ; named only when the edges' options changed, as the edges themselves are in the edge lists.
 (defn %ft-node-changes [a b edges-changed?]
-  (let [keys-of (reduce (fn [acc k] (if (some (fn [x] (equals x k)) acc) acc (append acc (list k))))
+  (let [keys-of (reduce (fn [acc k] (if (any? (fn [x] (equals x k)) acc) acc (append acc (list k))))
                         '() (concat (keys a) (keys b)))
         changed (reduce (fn [m k]
-                          (if (or (some (fn [x] (equals x k)) %ft-diff-ignored) (= (get a k) (get b k)))
+                          (if (or (any? (fn [x] (equals x k)) %ft-diff-ignored) (= (get a k) (get b k)))
                               m
                               (assoc m k (vector (get a k) (get b k)))))
                         {} keys-of)]
@@ -237,24 +237,24 @@
             '(:defaults :policies))))
 
 (defn %ft-triple-text [t]
-  (str (nth 0 t) (if (nth 1 t) (str " " (nth 1 t)) "") " -> " (nth 2 t)))
+  (str (nth 0 t) (if (some? (nth 1 t)) (str " " (nth 1 t)) "") " -> " (nth 2 t)))
 
 (defn flow/diff-summary
   "A few lines of text for the result of flow/diff: what was added, removed and changed."
   [diff]
-  (let [nodes (or (get diff :nodes) {})
-        edges (or (get diff :edges) {})
+  (let [nodes (?? (get diff :nodes) {})
+        edges (?? (get diff :edges) {})
         lines (concat
-               (map (fn [id] (str "added node " id)) (or (get nodes :added) '()))
-               (map (fn [id] (str "removed node " id)) (or (get nodes :removed) '()))
+               (map (fn [id] (str "added node " id)) (?? (get nodes :added) '()))
+               (map (fn [id] (str "removed node " id)) (?? (get nodes :removed) '()))
                (apply concat
                       (map (fn [id]
                              (map (fn [k] (let [pair (get (get (get nodes :changed) id) k)]
                                             (str "changed node " id ": " k " " (pr-str (nth 0 pair)) " -> " (pr-str (nth 1 pair)))))
                                   (keys (get (get nodes :changed) id))))
-                           (keys (or (get nodes :changed) {}))))
-               (map (fn [t] (str "added edge " (%ft-triple-text t))) (or (get edges :added) '()))
-               (map (fn [t] (str "removed edge " (%ft-triple-text t))) (or (get edges :removed) '()))
+                           (keys (?? (get nodes :changed) {}))))
+               (map (fn [t] (str "added edge " (%ft-triple-text t))) (?? (get edges :added) '()))
+               (map (fn [t] (str "removed edge " (%ft-triple-text t))) (?? (get edges :removed) '()))
                (if (has? diff :defaults) (list "changed defaults") '())
                (if (has? diff :policies) (list "changed policies") '()))]
     (if (empty? lines) "no changes" (join "\n" lines))))
@@ -262,7 +262,7 @@
 ; ---- outline
 
 (defn %ft-outline-ref [e]
-  (if (get e :port) (vector (get e :from) (get e :port)) (get e :from)))
+  (if (some? (get e :port)) (vector (get e :from) (get e :port)) (get e :from)))
 
 (defn flow/outline
   "A compact summary of a graph for tests and printing: a vector, in node order, of [id kind inputs], where kind is the stage op for a stage, and an input is the id it reads, or [id port]."
@@ -281,24 +281,24 @@
 
 (defn %ft-bad-port [graph id side port]
   (%flow-fail (get graph :name) :bad-subflow id nil
-              (str "has no " (%flow-kw-name side) " port " (if port port "to use without a name")
-                   (let [named (keys (or (get (get (get graph :nodes) id) :graph side) {}))]
+              (str "has no " (%flow-kw-name side) " port " (if (some? port) port "to use without a name")
+                   (let [named (keys (?? (get (get (get graph :nodes) id) :graph side) {}))]
                      (if (empty? named) "" (str "; its " (%flow-kw-name side) " ports are " (%ft-phrase named))))) (hash-map :port port)))
 
 ; The inner node at a port of the subflow's :inputs or :outputs; no port is the one and only.
 (defn %ft-inner-end [graph id inner side port]
-  (let [ends (or (get inner side) {})]
-    (cond (and port (has? ends port)) (get ends port)
+  (let [ends (?? (get inner side) {})]
+    (cond (and (some? port) (has? ends port)) (get ends port)
           (and (nil? port) (= (%flow-count (keys ends)) 1)) (first (vals ends))
           :else (%ft-bad-port graph id side port))))
 
 ; Defaults the inner graph set, as options of an inner node that takes them and has not got its own.
 (defn %ft-bake-defaults [node defaults]
-  (let [valid (or (%flow-valid-options node) '())
-        opts (or (get node :opts) {})]
+  (let [valid (?? (%flow-valid-options node) '())
+        opts (?? (get node :opts) {})]
     (assoc node :opts
            (reduce (fn [o k]
-                     (if (and (not (has? o k)) (some (fn [v] (equals v k)) valid)) (assoc o k (get defaults k)) o))
+                     (if (and (not (has? o k)) (any? (fn [v] (equals v k)) valid)) (assoc o k (get defaults k)) o))
                    opts (keys defaults)))))
 
 (defn %ft-policy-matches? [policy node id]
@@ -307,11 +307,11 @@
 
 ; The inner policies, aimed at the prefixed ids of the nodes they matched.
 (defn %ft-inner-policies [inner pre]
-  (filter (fn [p] p)
+  (filter some?
           (map (fn [policy]
                  (let [ids (filter (fn [id] (%ft-policy-matches? policy (get (get inner :nodes) id) id)) (get inner :order))]
                    (if (empty? ids) nil (assoc policy :match (apply set (map pre ids))))))
-               (or (get inner :policies) '()))))
+               (?? (get inner :policies) '()))))
 
 ; An outer policy that named the subflow by id names its inner nodes now.
 (defn %ft-widen-policy [policy id inner pre]
@@ -326,7 +326,7 @@
 
 ; The prefixed inner node of the one port on a side, or nil when there are several or none.
 (defn %ft-sole-end [inner side pre]
-  (let [ends (vals (or (get inner side) {}))]
+  (let [ends (vals (?? (get inner side) {}))]
     (if (= (%flow-count ends) 1) (pre (first ends)) nil)))
 
 (defn %ft-inline-one [graph id]
@@ -335,7 +335,7 @@
     (unless (equals (get node :kind) :subflow)
       (%flow-fail (get graph :name) :not-subflow id (get node :loc) (str "is a " (%flow-kind-word node) ", not a subflow, so there is nothing to inline. Only a node made from a flow can be inlined") (hash-map :id id)))
     (let [pre (fn [x] (%ft-prefixed id x))
-          defaults (or (get inner :defaults) {})
+          defaults (?? (get inner :defaults) {})
           renamed (reduce (fn [m iid]
                             (let [n (%ft-bake-defaults (get (get inner :nodes) iid) defaults)]
                               (assoc m (pre iid)
@@ -360,14 +360,14 @@
       (let [nodes (reduce (fn [m iid] (assoc m (pre iid) (get fed (pre iid)))) outer (get inner :order))
             order (%flow-vec (apply concat (map (fn [x] (if (equals x id) (map pre (get inner :order)) (list x)))
                                                 (get graph :order))))
-            policies (%flow-vec (concat (map (fn [p] (%ft-widen-policy p id inner pre)) (or (get graph :policies) '())) (%ft-inner-policies inner pre)))
-            inputs (if single-in (%ft-retarget (or (get graph :inputs) {}) id single-in) (get graph :inputs))
-            outputs (if single-out (%ft-retarget (or (get graph :outputs) {}) id single-out) (get graph :outputs))]
+            policies (%flow-vec (concat (map (fn [p] (%ft-widen-policy p id inner pre)) (?? (get graph :policies) '())) (%ft-inner-policies inner pre)))
+            inputs (if (some? single-in) (%ft-retarget (?? (get graph :inputs) {}) id single-in) (get graph :inputs))
+            outputs (if (some? single-out) (%ft-retarget (?? (get graph :outputs) {}) id single-out) (get graph :outputs))]
         (assoc (assoc (assoc (assoc (assoc graph :nodes nodes) :order order) :policies policies) :inputs inputs) :outputs outputs)))))
 
 (defn %ft-inline-all [graph]
   (let [id (first (filter (fn [i] (equals (get (get (get graph :nodes) i) :kind) :subflow)) (get graph :order)))]
-    (if id (%ft-inline-all (%ft-inline-one graph id)) graph)))
+    (if (some? id) (%ft-inline-all (%ft-inline-one graph id)) graph)))
 
 (defn flow/inline
   "The graph with subflow nodes flattened into it: the inner nodes take the ids outer/inner, the edges that fed the subflow feed the inner node of the port, and its consumers read the inner node of the output port. With ids, those subflow nodes only; without, every subflow, at any depth."
@@ -379,7 +379,7 @@
 
 ; A selector that can match something: :all, a kind, a stage op, or a set of the graph's nodes.
 (defn %ft-check-selector [graph match]
-  (let [known (or (equals match :all) (some (fn [k] (equals k match)) flow/kinds) (has? (flow/stages) match))]
+  (let [known (or (equals match :all) (any? (fn [k] (equals k match)) flow/kinds) (has? (flow/stages) match))]
     (cond (and (keyword? match) (not known))
           (%flow-fail (get graph :name) :bad-option nil nil
                       (str "the policy match " match " is not :all, a kind or a stage op. Use :all, a kind such as :map, a stage op, or a set of node ids") (hash-map :option :match))
@@ -401,7 +401,7 @@
                       {} (list (list :retry retry) (list :backoff backoff) (list :then then)))]
     (%ft-check-selector graph match)
     (flow/check (assoc graph :policies
-                       (%flow-vec (append (or (get graph :policies) '()) (list (assoc given :match match))))))))
+                       (%flow-vec (append (?? (get graph :policies) '()) (list (assoc given :match match))))))))
 
 ; ---- fixtures
 

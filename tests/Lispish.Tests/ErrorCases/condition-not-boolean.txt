@@ -1,0 +1,14 @@
+error: Condition is not a Boolean
+  ┌─ condition-not-boolean.lsp:2:7
+  │
+2 │   (if name "known" "anonymous"))
+  │       ^^^^ this is a String
+
+To ask whether there is a value, write (some? name).
+
+    (defn label [name]
+      (if (some? name) "known" "anonymous"))
+
+Called from:
+
+    condition-not-boolean.lsp:3:1, calling label

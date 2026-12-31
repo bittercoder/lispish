@@ -282,7 +282,7 @@ public class RecordSequenceTests : IDisposable
         (defrecord once [x])
         (defmethod empty? [(o once)] (= (:x o) nil))
         (defmethod first [(o once)] (:x o))
-        (defmethod rest [(o once)] (if (:x o) (once nil) nil))
+        (defmethod rest [(o once)] (if (some? (:x o)) (once nil) nil))
         (def r (once 1))
         (def first 1)
         (defn rest [x] x)

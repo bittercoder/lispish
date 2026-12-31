@@ -1,8 +1,3 @@
-(defn not
-  "True if x is false or nil, and otherwise false."
-  [x]
-  (if x false true))
-
 ; nil? is true only of nil, and not of the empty list.
 (defn nil?
   "True only of nil."
@@ -18,6 +13,11 @@
   "The same as not=, spelled as in C#."
   [& args]
   (apply not= args))
+
+(defn some?
+  "True unless x is nil. False is a value, so it gives true for false."
+  [x]
+  (not (nil? x)))
 
 ; Whether exactly one of the two is true.
 (defn xor

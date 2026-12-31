@@ -27,7 +27,7 @@
                           (check-pairs (rest (rest left)) (+ i 2)))))]
     (check-pairs options 0))
   (let [since (%deprecate-option options :since)]
-    (unless since
+    (unless (some? since)
       (raise-error "deprecate needs :since, the version it was deprecated in" :title "Missing option"
                    :label "there is no :since here"
                    :hint (str "Write (deprecate " name " :since \"0.2\").")))

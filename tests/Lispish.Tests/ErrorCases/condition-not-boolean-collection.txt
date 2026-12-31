@@ -1,0 +1,9 @@
+error: Condition is not a Boolean
+  ┌─ condition-not-boolean-collection.lsp:2:7
+  │
+2 │ (when items (println "some"))
+  │       ^^^^^ this is a Vector
+
+To ask whether it has items, write (not (empty? items)).
+
+    (when (not (empty? items)) (println "some"))
