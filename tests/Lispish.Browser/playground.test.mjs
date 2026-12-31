@@ -484,7 +484,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await place('(let [dog 5] ($ "test {dog}"))', 'te');
         await shows(signatureLine, '($ [binding...]');
         await place('(let [dog 5] ($ "test {dog}"))', '[d');
-        await shows(signatureLine, '(let [name value...]');
+        await shows(signatureLine, '[name value ...]');
     });
 
     test('the calls around the cursor are listed, and one can be chosen to read about', async () => {
