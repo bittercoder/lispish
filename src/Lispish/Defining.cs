@@ -28,7 +28,7 @@ internal static class Defining
         var makesFunction = second is List
             || form.Count > 2 && form.ElementAt(2) is List { IsEmpty: false, First: Symbol lambda } && IsLambda(lambda.Name);
         if (ByHead(Evaluator.Unprefixed(head.Name), makesFunction) is { } kind)
-            {
+        {
             var target = second is List { Count: > 0 } list ? list.First : second;
             return [(target is Symbol generic ? GenericName.Bare(generic) : target, kind)];
         }

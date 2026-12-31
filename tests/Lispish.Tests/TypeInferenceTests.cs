@@ -59,9 +59,17 @@ public sealed class TypeInferenceTests
         "add-up: xs must be (Seq Number), but was given notes, which is (Seq String)")]
     [InlineData("(map (fn [o] (ship (:note o))) all)", "ship: o must be Order, but was given (:note o), which is a String")]
     [InlineData("(ship (:name (first people)))", "ship: o must be Order, but was given (:name (first people)), which is a String")]
-    [InlineData("(let [x (label 1)] x)", "label: s must be String, but was given 1, an Integer")]
+    [InlineData("(let [x (label 1)] x)", "this is an Integer")]
     public void A_value_that_can_never_fit_is_said(string body, string message) =>
         Assert.Equal(message, Assert.Single(Found(Shop + body + ")")));
+
+    [Theory]
+    [InlineData("(defrecord Unit [])\n(:x (Unit))", 1)]
+    [InlineData("(defrecord R (:meta (since \"1\")) [a])\n(:a (R 1))", 0)]
+    [InlineData("(inc (reduce (fn [best x] (if (or (nil? best) (> x best)) x best)) nil [1 2]))", 0)]
+    [InlineData("(defn say [a b] \"x\")\n(defn n [(x :type String)] x)\n(n (reduce say 0 [1 2]))", 0)]
+    [InlineData("(defn n [(o :type Keyword)] o)\n(reduce (fn [best o] (when best (n best)) o) nil [:a])", 0)]
+    public void Edges_are_judged_as_they_should_be(string code, int count) => Assert.Equal(count, Found(code).Count);
 
     [Fact]
     public void A_functions_type_variables_carry_what_it_is_given()

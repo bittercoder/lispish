@@ -225,6 +225,12 @@ internal sealed class Inference(ITypeSource source)
         public TypeExpr Apply(TypeExpr type) =>
             TypeSubstitution.Of(type, v => _found.GetValueOrDefault(v.Name)?.Type ?? TypeExpr.Any);
 
+        public void Forget(TypeExpr type) => TypeSubstitution.Of(type, v =>
+        {
+            _found.Remove(v.Name);
+            return null;
+        });
+
         // What a type says of the variables, given what is there.
         public void Match(TypeExpr wanted, TypeExpr given, Inferred origin)
         {
@@ -288,7 +294,13 @@ internal sealed class Inference(ITypeSource source)
         {
             if (wanted[i]?.Type is not { } type || FunctionOf(type) is not { } function) continue;
             var (given, origin) = GivenTo(name, function, bindings, arguments, i);
-            if (ResultOf(name, arguments[i], given, origin, call) is not { } gave) continue;
+            if (ResultOf(name, arguments[i], given, origin, call) is not { } gave)
+            {
+                // What it gives may be anything, so what else is bound to the variable says too little.
+                bindings.Forget(function.Result);
+                continue;
+            }
+
             var asked = bindings.Apply(function.Result);
             if (!Unify.HasVariables(function.Result) && Unify.Never(gave.Type, function.Result))
                 source.Report(
@@ -345,6 +357,8 @@ internal sealed class Inference(ITypeSource source)
             Callable.Library { Signature: var signature } => ParametersOf(signature, arguments.Length),
             _ => null
         };
+        // What reduce has so far may be what the function gave last, which is not known yet.
+        if (head.Name == "reduce" && parameter == 0) return null;
         if (parameters is null || argument >= parameters.Count || parameters[argument].Type is not { } type
             || FunctionOf(type) is not { } function)
             return null;
@@ -425,8 +439,9 @@ internal sealed class Inference(ITypeSource source)
 
         var near = Suggest.Similar(key.Name, record.Fields.Select(f => f.Name)).Select(n => ":" + n).ToList();
         source.Report($"{record.Name} has no key :{key.Name}", at, $"{Said(written)} is {Article(record.Name)}", target,
-            Suggest.DidYouMean(near)
-            ?? $"{record.Name} has {Suggest.Join([.. record.Fields.Select(f => ":" + f.Name)])}.");
+            Suggest.DidYouMean(near) ?? (record.Fields.Count == 0
+                ? $"{record.Name} has no keys."
+                : $"{record.Name} has {Suggest.Join([.. record.Fields.Select(f => ":" + f.Name)])}."));
         return null;
     }
 

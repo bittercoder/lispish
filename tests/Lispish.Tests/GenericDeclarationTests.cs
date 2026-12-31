@@ -15,7 +15,7 @@ public class GenericDeclarationTests
     {
         Assert.Equal("2", Run("(defn pick<A> [(x :type A) (y :type A)] :returns A y) (pick 1 2)"));
         Assert.Equal("(1 2)", Run("(defn all<A> [(xs :type (List A))] :returns (List A) xs) (all (list 1 2))"));
-        Assert.Contains("xs must be (List A)", Fails("(defn all<A> [(xs :type (List A))] xs) (all 1)"));
+        Assert.Contains("xs must be a list", Fails("(defn all<A> [(xs :type (List A))] xs) (all 1)"));
     }
 
     [Fact]
@@ -27,7 +27,7 @@ public class GenericDeclarationTests
               (if (> a b) a b))
             """;
         Assert.Equal("2", Run(Max + "(larger 1 2)"));
-        Assert.Contains("a must be A", Fails(Max + "(larger (atom 1) 2)"));
+        Assert.Contains("a must be System.IComparable", Fails(Max + "(larger (atom 1) 2)"));
         Assert.Contains("no type variable B", Fails("(defn f<A> [(a :type A)] (declare (where-type B System.IComparable<B>)) a)"));
     }
 
@@ -39,6 +39,21 @@ public class GenericDeclarationTests
         Assert.Contains("p", Fails(Pair + "(defn f [(p :type (Pair Integer String))] p) (f [\"a\" 1])"));
         Assert.Equal("[1 2]", Run(Pair + "(defn f [(p :type Pair)] p) (f [1 2])"));
         Assert.Contains("Pair takes 2 types, got 1", Fails(Pair + "(defn f [(p :type (Pair Integer))] p)"));
+    }
+
+    [Fact]
+    public void Unions_of_a_name_keep_their_own_variables()
+    {
+        const string Code = """
+            (require lispish.results :as results)
+            (defunion Result (Good x))
+            (defn f [(x :type (results/Result Integer))] x)
+            (defn g [(x :type Result)] x)
+            (g (Good 1))
+            (f (results/Ok 2))
+            """;
+        Assert.Contains("Ok", Run(Code));
+        Assert.Contains("unknown type operator", Fails("(defn f [(x :type (Boolean Integer))] x)"));
     }
 
     [Fact]

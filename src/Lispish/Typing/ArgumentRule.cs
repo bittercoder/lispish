@@ -54,6 +54,7 @@ public sealed record ArgumentRule
         var words = new List<string> { DeclaredRules.WordOf(Kind) };
         words.AddRange(Names);
         if (Kind == RuleKind.Limit) words.Add(Vector(Allowed));
+        if (Kind == RuleKind.WhereType) words.Add(Allowed[0].ToSyntax());
         if (When is not null)
             words.AddRange([":when", When, Matches is [var only] ? only.ToSyntax() : Vector(Matches)]);
         return $"({string.Join(' ', words)})";

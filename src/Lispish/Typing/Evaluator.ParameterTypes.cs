@@ -76,7 +76,7 @@ public sealed partial class Evaluator
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });
-        DefineBuiltin("%union-generics", args => UnionGenerics(args[0], args[1]));
+        DefineBuiltin("%union-generics", args => UnionGenerics(args[0], args[1], args[2] is StringValue module ? module.Value : ""));
         DefineBuiltin("%matches", args => Boolean(Matches(args[0], args[1], ((StringValue)args[2]).Value)));
         DefineBuiltin("type-of", args => args is [var value]
                 ? TypeOf(value)
@@ -85,21 +85,22 @@ public sealed partial class Evaluator
             doc: "The name of the value's type, such as Integer, String, a record's name or a .NET type's. That of nil is nil.");
     }
 
-    // The variables of each union that was declared with them.
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<string>> _genericUnions = new();
+    // The variables of each union that was declared with them, by module and name.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Space, string Name), IReadOnlyList<string>>
+        _genericUnions = new();
 
     // The union's name without its variables, and its cases with Any where a field's type mentions one.
-    private List UnionGenerics(SExprBase written, SExprBase cases)
+    private List UnionGenerics(SExprBase written, SExprBase cases, string module)
     {
         if (written is not Symbol symbol) return Pair(written, cases);
         var (name, variables) = GenericName.Split(symbol.Name);
         if (variables.Count == 0)
         {
-            _genericUnions.TryRemove(name, out _);
+            _genericUnions.TryRemove((module, name), out _);
             return Pair(written, cases);
         }
 
-        _genericUnions[name] = variables;
+        _genericUnions[(module, name)] = variables;
 
         SExprBase Erased(SExprBase type) => type switch
         {
@@ -170,8 +171,15 @@ public sealed partial class Evaluator
         if (Lookup(name + "?") is { } test)
         {
             var bare = name[(name.LastIndexOf('/') + 1)..];
-            TypeExpr Generic(TypeExpr declared) =>
-                _genericUnions.TryGetValue(bare, out var variables) ? new GenericType(name, variables, declared) : declared;
+            var space = test switch
+            {
+                BuiltinFunction { Tests: { } own } => own.Space,
+                ClosureValue closure => closure.Environment.ModuleName,
+                _ => null
+            } ?? "";
+            TypeExpr Generic(TypeExpr declared) => _genericUnions.TryGetValue((space, bare), out var variables)
+                ? new GenericType(name, variables, declared)
+                : declared;
             if (test is BuiltinFunction { Tests: { } record }) return Generic(new DeclaredType(name, record, null));
             if (_unionTypes.ContainsKey(bare)) return Generic(new DeclaredType(name, null, test));
         }

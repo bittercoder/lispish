@@ -103,7 +103,7 @@
   (unless (symbol? name)
     (%union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
   ; Name<A,B> is Name, and a field of a variable's type takes anything when it runs.
-  (let [generic (%union-generics name written)
+  (let [generic (%union-generics name written (calling-module))
         name (first generic)
         written (second generic)]
     (let [struct? (equals (first written) :struct)

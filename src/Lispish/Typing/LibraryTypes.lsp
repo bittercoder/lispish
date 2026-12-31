@@ -109,7 +109,7 @@
 (drop<A> [n Number coll (or (Seq A) nil)] (Seq A))
 (take-while<A> [pred (fn [A] Boolean) coll (or (Seq A) nil)] (Seq A))
 (distinct<A> [coll (or (Seq A) nil)] (Seq A))
-(range [bounds Number] (Seq Integer))
+(range [bounds Number] (Seq Number))
 (concat<A> [colls (or (Seq A) nil)] (Seq A))
 (append<A> [colls (or (Seq A) nil)] (Seq A))
 (flatten [coll (or Seq nil)] (or Seq nil))

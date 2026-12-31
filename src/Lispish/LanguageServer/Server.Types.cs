@@ -477,11 +477,12 @@ internal sealed partial class Server
                 return;
             }
 
-            foreach (var form in forms.OfType<List>()) Visit(form);
+            foreach (var form in forms.OfType<List>()) Visit(form, ReferenceEquals(lists, source));
         }
 
-        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record, Dictionary<string, TypeExpr> known)
+        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record, Dictionary<string, TypeExpr> known, bool own)
         {
+            while (MetaClause.Take(record, 2) is (var left, { })) record = left;
             var parts = record.ToArray();
             var at = parts.Length > 2 && parts[2] is KeywordValue { Name: "struct" } ? 3 : 2;
             var fields = new System.Collections.Generic.List<RecordStaticType.Field>();
@@ -503,13 +504,14 @@ internal sealed partial class Server
                         // The form's own check says what is wrong with it.
                     }
 
-                fields.Add(new(named.Name, meant, type?.Position ?? default));
+                // A place in another file cannot be shown beside this one.
+                fields.Add(new(named.Name, meant, own ? type?.Position ?? default : default));
             }
 
             return fields;
         }
 
-        void Visit(List form)
+        void Visit(List form, bool own)
         {
             foreach (var (alias, full) in TypeAliases.In(form))
                 types.TryAdd(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
@@ -560,7 +562,7 @@ internal sealed partial class Server
                     case "defrecord":
                         var (record, declaredFields) = (name, form);
                         types.TryAdd(name, new RecordStaticType(record,
-                            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => FieldsOf(declaredFields, types))));
+                            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => FieldsOf(declaredFields, types, own))));
                         break;
                     case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":
                         types.TryAdd(name, variables.Count > 0 && head.Name == "defunion"
@@ -574,7 +576,7 @@ internal sealed partial class Server
                 foreach (var member in form.Skip(2).OfType<List>().Where(m => !m.IsEmpty))
                     if (member.First is Symbol function) members?.Add(function.Name);
 
-            foreach (var inner in form.OfType<List>()) Visit(inner);
+            foreach (var inner in form.OfType<List>()) Visit(inner, own);
         }
     }
 }
