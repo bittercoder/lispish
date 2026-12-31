@@ -105,7 +105,7 @@ internal sealed partial class Server
         IReadOnlyList<RecordStaticType.Field> FieldsOf(List record) => TextTypes.Fields(record, Field, placed: isRoot);
 
         RecordStaticType CaseRecord(string name, List written) => new(name,
-            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => TextTypes.FieldsIn(written.Rest, Field, placed: isRoot)));
+            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => TextTypes.FieldsIn(TypeDefs.SplitCase(written).Fields, Field, placed: isRoot)));
 
         void Union(List form, string name, IReadOnlyList<string> variables)
         {

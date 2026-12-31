@@ -1,0 +1,7 @@
+error: Bad case type
+  ┌─ defunion-as-no-parameters.lsp:1:27
+  │
+1 │ (defunion Shape (circle r :as (Shape Integer)))
+  │                           ^^^ this union has no type parameters
+
+Name the parameters, as in (defunion Shape<A> (circle ... :as (Shape Integer)) ...), or remove the :as.

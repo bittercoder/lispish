@@ -41,14 +41,18 @@ internal sealed partial class Server
             return;
         }
 
-        var known = strict && subject is not null ? CoverType.Of(subject) : CoverType.Unknown;
+        // A case that says what it makes is judged by the declared type wherever that is known, as the patterns alone do
+        // not say which cases the value can be of.
+        var indexed = subject is not null && TypeDefs.Of(subject) is { Definition: var sum } && SumTypes.IsIndexed(sum);
+        var declared = (strict || indexed) && subject is not null ? subject : null;
+        var known = declared is not null ? CoverType.Of(declared) : CoverType.Unknown;
         // Every case of a union is asked for, so a clause for one that the value cannot be has to stay.
-        var reachable = strict && subject is not null ? CoverType.Of(SumTypes.Widened(subject)) : CoverType.Unknown;
+        var reachable = declared is not null ? CoverType.Of(SumTypes.Widened(declared)) : CoverType.Unknown;
         var missing = MatchCoverage.Missing(clauses, CoverType.Unknown);
         var code = "incomplete-match";
         if (known.Ctors is not null && MatchCoverage.Missing(clauses, known) is { Count: > 0 } more)
         {
-            if (missing.Count == 0) code = "strict";
+            if (missing.Count == 0 && !indexed) code = "strict";
             missing = more;
         }
 

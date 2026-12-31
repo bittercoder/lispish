@@ -1,0 +1,7 @@
+error: Bad case type
+  ┌─ defunion-as-not-the-union.lsp:1:46
+  │
+1 │ (defunion Expr<T> (lit (n :type Integer) :as Integer))
+  │                                              ^^^^^^^ this is not an instance of the union
+
+Write the case as (lit ... :as (Expr Integer)).

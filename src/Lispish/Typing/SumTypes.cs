@@ -68,6 +68,50 @@ internal static class SumTypes
             : TypeExpr.Any;
     }
 
+    // What the parameters of a sum are in a value of one of its cases that is of an instance of the sum, or null where no
+    // value of the case can be of it. A parameter that nothing says of is left out.
+    public static Dictionary<string, TypeExpr>? Solve(TypeDef sum, TypeCase made, IReadOnlyList<TypeExpr> arguments)
+    {
+        var found = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
+        if (made.As is null)
+        {
+            for (var i = 0; i < sum.Parameters.Count && i < arguments.Count; i++) found[sum.Parameters[i]] = arguments[i];
+            return found;
+        }
+
+        return made.As.Declared is { } instance && !instance.Arguments.Zip(arguments).All(p => Fits(p.First, p.Second, found))
+            ? null
+            : found;
+    }
+
+    // Whether what a case says of an argument can be what is asked of it, noting what that makes each parameter.
+    private static bool Fits(TypeExpr said, TypeExpr asked, Dictionary<string, TypeExpr> found)
+    {
+        // What is not known of the instance rules nothing out.
+        if (asked.Equals(TypeExpr.Any) || asked is TypeVariable) return true;
+        if (said is TypeVariable variable)
+        {
+            // One that is written twice is one type.
+            if (found.TryGetValue(variable.Name, out var already) && Unify.Never(already, asked)) return false;
+            if (!Unify.HasVariables(asked)) found[variable.Name] = asked;
+            return true;
+        }
+
+        if (said.Declared is { Arguments.Count: > 0 } one && asked.Declared is { } other
+            && SameDefinition(one.Definition, other.Definition))
+            return one.Arguments.Zip(other.Arguments).All(p => Fits(p.First, p.Second, found));
+        if (said is NamedType { Arguments.Count: > 0 } x && asked is NamedType { Arguments.Count: > 0 } y && x.Name == y.Name)
+            return x.Arguments.Zip(y.Arguments).All(p => Fits(p.First, p.Second, found));
+        return !Unify.Never(said, asked);
+    }
+
+    /// <summary>Whether a case of the sum can be of the instance.</summary>
+    public static bool CanBe(TypeDef sum, TypeCase made, IReadOnlyList<TypeExpr> arguments) =>
+        made.As is null || Solve(sum, made, arguments) is not null;
+
+    /// <summary>Whether some case says which instance of the sum it makes.</summary>
+    public static bool IsIndexed(TypeDef sum) => sum.Cases.Any(c => c.As is not null);
+
     // Whether no instance of the one can be of the other, or null where they are not two instances of one sum.
     public static bool? Never(TypeExpr given, TypeExpr wanted)
     {
@@ -90,6 +134,8 @@ internal static class SumTypes
 
     private static Variance VarianceOf(TypeDef definition, int parameter, HashSet<(string, int)> asked)
     {
+        // Each case that says what it makes says it of one instance, which is no other.
+        if (IsIndexed(definition)) return Variance.Invariant;
         // A sum that holds itself adds nothing to what its other fields say.
         if (!asked.Add(($"{definition.Module}/{definition.Name}", parameter))) return Variance.Unused;
         var name = definition.Parameters[parameter];

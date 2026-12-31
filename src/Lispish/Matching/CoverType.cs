@@ -32,20 +32,32 @@ internal sealed class CoverFamily(string id, CoverKind kind, Func<CoverFamily, I
     /// <param name="qualifier">What is written before a case's name, such as <c>results/</c>.</param>
     /// <param name="field">The type of a field's column, given the type the field is declared.</param>
     /// <param name="only">The one case that the value is known to be of, or null.</param>
-    public static CoverFamily Of(TypeDef definition, string qualifier, Func<TypeExpr, CoverType> field, string? only = null)
+    public static CoverFamily Of(TypeDef definition, string qualifier, Func<TypeExpr, CoverType> field, string? only = null,
+        IReadOnlyList<TypeExpr>? arguments = null)
     {
         var id = $"{definition.Module}/{definition.Name}";
         var kind = definition.Kind == TypeDefKind.Record ? CoverKind.Record : CoverKind.Sum;
         return new(id, kind, family =>
         [
-            .. definition.Cases.Where(c => only is null || c.Name == only).Select(c => new CoverCtor(
+            .. definition.Cases.Where(c => (only is null || c.Name == only)
+                && (arguments is null || SumTypes.CanBe(definition, c, arguments))).Select(c => new CoverCtor(
                 $"{id}#{c.Name}", c.Fields.Count, family, c.Name)
             {
                 Qualifier = qualifier,
                 Fields = [.. c.Fields.Select(f => f.Name)],
-                Field = at => field(c.Fields[at].Type)
+                As = c.As,
+                // A case that says what it makes says what the parameters are in its fields.
+                Field = at => field(c.As is null || arguments is null
+                    ? c.Fields[at].Type
+                    : Solved(definition, c, arguments, c.Fields[at].Type))
             })
         ]);
+    }
+
+    private static TypeExpr Solved(TypeDef definition, TypeCase made, IReadOnlyList<TypeExpr> arguments, TypeExpr field)
+    {
+        var solved = SumTypes.Solve(definition, made, arguments);
+        return TypeSubstitution.Of(field, v => solved?.GetValueOrDefault(v.Name) ?? TypeExpr.Any);
     }
 }
 
@@ -60,6 +72,9 @@ internal sealed record CoverCtor(string Key, int Arity, CoverFamily? Family, str
     public string Qualifier { get; init; } = "";
 
     public IReadOnlyList<string> Fields { get; init; } = [];
+
+    // The instance of its sum that a case says it makes.
+    public TypeExpr? As { get; init; }
 
     public Func<int, CoverType> Field { get; init; } = static _ => CoverType.Unknown;
 
@@ -111,7 +126,7 @@ internal sealed class CoverType
         {
             if (use.Definition.Kind == TypeDefKind.Choice) return Between(use.Definition.Members);
             return CoverFamily.Of(use.Definition, "",
-                field => Of(SumTypes.Filled(field, use.Definition, use.Arguments)), use.CaseName).Ctors;
+                field => Of(SumTypes.Filled(field, use.Definition, use.Arguments)), use.CaseName, use.Arguments).Ctors;
         }
 
         return type switch
