@@ -260,7 +260,10 @@ public partial class ParameterGuidanceTests
             foreach (var part in shape.Parts)
             {
                 Assert.Contains(part.Word, shape.Words);
-                Check(helper, part, UpTo(helper, open, shape.Words.ToList().IndexOf(part.Word)));
+                // An option is got to by writing its keyword.
+                Check(helper, part, part.Word.StartsWith("[:", StringComparison.Ordinal)
+                    ? $"{open}x y {part.Word[1..].Split(' ')[0]} "
+                    : UpTo(helper, open, shape.Words.ToList().IndexOf(part.Word)));
             }
         }
     }

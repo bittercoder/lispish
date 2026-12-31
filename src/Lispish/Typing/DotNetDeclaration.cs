@@ -17,7 +17,7 @@ internal sealed record DotNetDeclaration(Symbol Type, DotNetDeclaration.Clause W
             || PackageVersions.Allows(Versions, version.ToString());
     }
 
-    public const string Usage = "(declare-dotnet Type :effect effect (member name [parameter...] :effect effect)...)";
+    public const string Usage = "(declare-dotnet Type [:effect effect] (member name [parameter...] :effect effect)...)";
     public const string AssemblyUsage = "(declare-dotnet-assembly \"name\" :versions \"range\")";
 
     public static readonly string[] Effects = [":pure", ":reads", ":effects"];

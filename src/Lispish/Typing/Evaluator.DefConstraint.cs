@@ -3,7 +3,7 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     internal const string DefconstraintUsage =
-        "(defconstraint name \"doc\"? :on Type [parameter...] :check (fn [value parameter...] ...) :error (fn [value parameter...] ...)?)";
+        "(defconstraint name [doc] :on Type [parameter...] :check (fn [value parameter...] ...) [:error (fn [value parameter...] ...)])";
 
     internal sealed record ConstraintSource(
         Symbol Name, string? Doc, SExprBase[] On, SExprBase[] Parameters, SExprBase Check, SExprBase? Error);
