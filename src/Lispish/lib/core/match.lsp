@@ -18,16 +18,18 @@
                ~fail))
         :else (%match-test-type pattern v bound k fail)))
 
-; A type that .NET has is asked of .NET, which converts the value to it, and one that only Lispish has is asked of as
-; matches? does, which leaves the value as it is.
+; A type that .NET has, or a number that Lispish names, is asked of .NET, which converts the value to it. One that only
+; Lispish has is asked of as matches? does, which leaves the value as it is.
 (defn %match-test-type [pattern v bound k fail]
   (let [held (gensym "held")
         value `(union-value ~v)
-        own? (some? (%pattern-types (first pattern)))]
+        exact (%pattern-exact (first pattern))
+        type (if (nil? exact) (first pattern) exact)
+        own? (and (nil? exact) (some? (%pattern-types (first pattern))))]
     `(if ~(if own?
-              `(matches? ~(first pattern) ~value)
-              `(instance? (typeof ~(first pattern)) ~value))
-         (let [~held ~(if own? value `(as ~(first pattern) ~value))]
+              `(matches? ~type ~value)
+              `(instance? (typeof ~type) ~value))
+         (let [~held ~(if own? value `(as ~type ~value))]
            ~(%match-test-properties pattern held bound k fail))
          ~fail)))
 

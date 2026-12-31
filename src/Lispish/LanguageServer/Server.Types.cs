@@ -191,20 +191,6 @@ internal sealed partial class Server
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 
-        // Computed types and intersections wherever one is written. Most texts have neither, which spares reading each
-        // type again.
-        var computes = ComputedTypes.Operators.Append(MatchType.Word).Any(word => text.Contains(word, StringComparison.Ordinal));
-        var intersects = text.Contains("(and", StringComparison.Ordinal);
-        foreach (var node in computes || intersects ? TypePlace.Written(text, syntax.Top) : [])
-        {
-            if (opaque.Holds(new TextRange(node.Start, node.End))
-                || !computes && !text.AsSpan(node.Start, node.End - node.Start).Contains("(and", StringComparison.Ordinal)
-                || HalfWritten.Forms(text, node.Start, node.End) is not [var code])
-                continue;
-            var computed = ComputedTypes.IsIn(code);
-            if (computed || intersects) Judge(code, computed);
-        }
-
         // What is declared, or else what can be worked out. Where a test narrows a name, what is worked out says more.
         DeclaredParameter? KnownAs(SExprBase given) => (given is Symbol named && inference.Narrows(named) ? null : DeclaredAs(given))
             ?? (inference.TypeOf(given) is not { } found ? null
@@ -653,11 +639,25 @@ internal sealed partial class Server
                     Report(wrong);
         }
 
+        // Computed types and intersections wherever one is written. Most texts have neither, which spares reading each
+        // type again.
+        var computes = ComputedTypes.Operators.Append(MatchType.Word).Any(word => text.Contains(word, StringComparison.Ordinal));
+        var intersects = text.Contains("(and", StringComparison.Ordinal);
+        foreach (var node in computes || intersects ? TypePlace.Written(text, syntax.Top) : [])
+        {
+            if (opaque.Holds(new TextRange(node.Start, node.End)) || thrown.Holds(new TextRange(node.Start, node.End))
+                || !computes && !text.AsSpan(node.Start, node.End - node.Start).Contains("(and", StringComparison.Ordinal)
+                || HalfWritten.Forms(text, node.Start, node.End) is not [var code])
+                continue;
+            var computed = ComputedTypes.IsIn(code);
+            if (computed || intersects) Judge(code, computed);
+        }
+
         // The types that are written elsewhere than after :type and :returns, of which only an intersection that nothing
         // can be is said here, as it fails wherever it is read.
         foreach (var (form, headIsLocal, _, span) in intersects ? judged : [])
         {
-            if (headIsLocal || skipped.Holds(span) || form.First is not Symbol head) continue;
+            if (headIsLocal || skipped.Holds(span) || thrown.Holds(span) || form.First is not Symbol head) continue;
             var written = head.Name switch
             {
                 "expect" or "matches?" or "explain" when form.Count == 3 => [form[1]],

@@ -29,26 +29,41 @@ public sealed partial class Evaluator
     // one that deftype made. It gives the .NET types whose values the pattern takes, and nil for any other head.
     private void DefinePatternTypes() => DefineBuiltin("%pattern-types", args =>
     {
-        var scope = _expandingIn ?? _global;
-        // A name that is no type is left for typeof to report.
-        if (args is not [Symbol head] || DotNet.TryFindType(ExpandTypeName(head, scope), out _)
-            || TypeWithoutRunning(head, scope) is not { } type)
-            return NilValue.Instance;
+        if (args is not [Symbol head] || TypedByLispishOnly(head) is not { } type) return NilValue.Instance;
         return new List([new Symbol("list"), .. Carriers(type).Select(carrier =>
             (SExprBase)new List([new Symbol("typeof"), new Symbol(carrier.FullName!)]))]);
     });
 
-    // What a .NET union can hold that is of the type.
-    private static IEnumerable<Type> Carriers(TypeExpr type)
+    // The type of a name that .NET has no type of. A name that is no type is left for typeof to report, and one that the
+    // program gave to a type wins over .NET's.
+    private TypeExpr? TypedByLispishOnly(Symbol head)
     {
-        if (type is not NamedType { Name: var name } || !BuiltInType.All.TryGetValue(name, out var built)) return [];
-        return name switch
-        {
-            "Integer" => DotNet.WholeTypes,
-            "Number" => [.. DotNet.WholeTypes, typeof(float), typeof(double), typeof(decimal), typeof(RatioValue)],
-            _ => built.Carrier is { } carrier && carrier != typeof(void) ? [carrier] : []
-        };
+        var scope = _expandingIn ?? _global;
+        return ValueWithoutRunning(head.Name, scope) is not TypeAliasValue
+               && DotNet.TryFindType(ExpandTypeName(head, scope), out _)
+            ? null
+            : TypeWithoutRunning(head, scope);
     }
+
+    // What a .NET union can hold that is of the type.
+    private static IEnumerable<Type> Carriers(TypeExpr type) => type switch
+    {
+        UnionType union => union.Choices.SelectMany(Carriers),
+        NamedType { Name: "Integer" } => DotNet.WholeTypes,
+        NamedType { Name: "Number" } => [.. DotNet.WholeTypes, typeof(float), typeof(double), typeof(decimal), typeof(RatioValue)],
+        NamedType { Name: var name } when BuiltInType.All.TryGetValue(name, out var built) =>
+            built.Carrier is { } carrier && carrier != typeof(void) ? [carrier] : [],
+        NamedType { Name: var name } when DotNet.TryFindType(name, out var found) => [found],
+        _ => []
+    };
+
+    // (%pattern-exact name) is .NET's name for a numeric type that Lispish names, so that a pattern of it converts
+    // nothing, and nil for any other name.
+    private void DefinePatternExact() => DefineBuiltin("%pattern-exact", args =>
+        args is [Symbol { Name: "Byte" or "Int16" or "Int32" or "Int64" or "BigInteger" or "Single" or "Double" or "Decimal" } head]
+        && TypedByLispishOnly(head) is NamedType { Name: var name } && BuiltInType.All[name].Carrier is { } carrier
+            ? new Symbol(carrier.FullName!)
+            : NilValue.Instance);
 
     // match has rewritten what it can, so a head that is no record's is a type's.
     private PatternHead HeadOfPattern(Symbol head)
