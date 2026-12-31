@@ -16,6 +16,7 @@ public sealed partial class Evaluator
         // The macros of the language mark a function that they wrap the program's code in, which recur passes over.
         var isHelper = doc == HelperMark;
         if (isHelper) doc = null;
+        var declaration = TakeDeclaration(ref body, env);
         (parameters, var written) = SplitTypes(parameters);
         var shownParameters = parameters;
         (parameters, body) = DestructureParameters(parameters, body, at);
@@ -92,11 +93,45 @@ public sealed partial class Evaluator
             else if (section == Section.Key) keys++;
         }
 
+        var rules = declaration is null ? null : DeclaredRules.Read(declaration,
+            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= names.Count - keys || rest && i == names.Count - keys - 1
+                || i >= names.Count - keys - (rest ? 1 : 0) - optional))]);
+
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
+            Rules = rules,
             IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
             Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env)
         };
+    }
+
+    // Takes the (declare rule...) off the start of a body.
+    private static List? TakeDeclaration(ref List body, Environment env)
+    {
+        if (env.TryLookup("declare", out _)) return null;
+        var declaration = DeclaredRules.IsDeclaration(body.First) ? (List)body.First : null;
+        foreach (var later in body.Rest)
+            if (DeclaredRules.IsDeclaration(later))
+                throw new EvalException("declare: it comes before the rest of the body", later.Position)
+                {
+                    Explain = _ => new Diagnostic("Declaration out of place")
+                    {
+                        Primary = new Label(default, "this is after other code"),
+                        Hint = "Put one declare first in the body, after the doc string, with every rule in it."
+                    }
+                };
+        if (declaration is null) return null;
+        body = body.Rest;
+        if (body.IsEmpty)
+            throw new EvalException("declare: the function has no body after its declaration", declaration.Position)
+            {
+                Explain = _ => new Diagnostic("Missing body")
+                {
+                    Primary = new Label(default, "nothing follows this"),
+                    Hint = "Write what the function does after the declaration."
+                }
+            };
+        return declaration;
     }
 
     private static readonly ConditionalWeakTable<List, Tuple<List, SExprBase?[]?>> Annotated = [];
@@ -259,7 +294,7 @@ public sealed partial class Evaluator
         {
             Frame = closure.IsLambda ? Frame.Lambda : Frame.Call, Closure = closure, Call = call, CalledAt = at
         };
-        if (required == closure.Parameters.Length
+        if (required == closure.Parameters.Length && closure.Rules is null
             && scope.TryHold(ImmutableCollectionsMarshal.AsArray(closure.Parameters)!, givesArguments ? args : [..args]))
             return scope;
 
@@ -270,7 +305,49 @@ public sealed partial class Evaluator
             scope.Bind(closure.Parameters[positional], new List(args.Length > positional ? args[positional..] : []));
         if (closure.KeyCount > 0)
             BindKeys(closure, args.Length > positional ? args[positional..] : [], scope, at, call);
+        if (closure.Rules is not null) CheckRules(closure, args, scope, at, call);
         return scope;
+    }
+
+    private static void CheckRules(ClosureValue closure, SExprBase[] args, Environment scope, SourcePosition at, List? call)
+    {
+        var positional = closure.Required + closure.OptionalCount;
+        int IndexOf(string name)
+        {
+            for (var i = 0; i < closure.Parameters.Length; i++)
+                if (closure.Parameters[i].AsSpan().TrimEnd().SequenceEqual(name))
+                    return i;
+            return -1;
+        }
+
+        bool IsKey(string name) => IndexOf(name) >= closure.FirstKeyIndex;
+
+        // Where the keyword or the argument of a parameter is, among the arguments.
+        int? Given(string name)
+        {
+            var index = IndexOf(name);
+            if (index >= closure.FirstKeyIndex)
+            {
+                for (var i = positional; i + 1 < args.Length; i += 2)
+                    if (args[i] is KeywordValue keyword && keyword.Name == name)
+                        return i;
+                return null;
+            }
+
+            return index < args.Length ? index : null;
+        }
+
+        SExprBase? ValueOf(string name) =>
+            Given(name) is { } place ? args[IsKey(name) ? place + 1 : place]
+            : scope.TryLookup(closure.Parameters[IndexOf(name)], out var bound) ? bound : null;
+
+        foreach (var broken in RuleCheck.Of(closure.Rules!, n => Given(n) is not null, ValueOf, complete: true))
+        {
+            var written = default(SourcePosition);
+            if (Given(broken.Name) is { } place)
+                written = WrittenAt(call, args.Length, IsKey(broken.Name) && broken.Rule.Kind == RuleKind.Limit ? place + 1 : place);
+            throw RuleCheck.Error(CalledName(closure, call), broken, IsKey, n => Given(n) is not null, ValueOf, written, at);
+        }
     }
 
     private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope)

@@ -30,12 +30,13 @@ public sealed partial class Evaluator
     /// The types declared for the parameters of a function that is read and not run; null if it declares none, or cannot
     /// be read.
     /// </summary>
-    internal ClosureValue? ReadWithoutRunning(string name, List parameters, Func<Symbol, TypeExpr> named)
+    internal ClosureValue? ReadWithoutRunning(string name, List parameters, Func<Symbol, TypeExpr> named,
+        SExprBase? declaration = null)
     {
         try
         {
-            if (SplitTypes(parameters).Types is null) return null;
-            var body = BindingList.Build([NilValue.Instance], default);
+            if (SplitTypes(parameters).Types is null && declaration is null) return null;
+            var body = BindingList.Build(declaration is null ? [NilValue.Instance] : [declaration, NilValue.Instance], default);
             return MakeClosure(name, parameters, body, _global, default, running: false, named);
         }
         catch (EvalException)
@@ -78,6 +79,29 @@ public sealed partial class Evaluator
 
             if (index < 0 || types.Each[index] is not { } declared) continue;
             if (Unfit(name, declared, arguments[i], call, read, declaredAs) is { } wrong) yield return wrong;
+        }
+    }
+
+    /// <summary>The errors of the rules that a call, as it is written, breaks.</summary>
+    internal static IEnumerable<EvalException> BrokenRules(CallSignature signature, List call)
+    {
+        if (signature.Rules.Count == 0) yield break;
+        var arguments = call.Rest.ToArray();
+        if (!signature.Accepts(arguments.Length)) yield break;
+        var written = RuleCheck.Written(signature, arguments, a => (a as KeywordValue)?.Name, out var fits);
+        if (!fits) yield break;
+
+        bool Given(string name) => written.ContainsKey(name);
+        SExprBase? ValueOf(string name) => RuleCheck.ValueOf(signature, written, name, complete: true);
+        bool IsKey(string name) => signature.Parameters.Any(p => p.Kind == ParameterKind.Key && p.Name == name);
+        var called = call.First is Symbol head ? head.Name : signature.Name;
+        foreach (var broken in RuleCheck.Of(signature.Rules, Given, ValueOf, complete: true))
+        {
+            var at = written.GetValueOrDefault(broken.Name) is var (keyword, value)
+                ? (broken.Rule.Kind == RuleKind.Limit ? value : keyword ?? value)?.Position ?? default
+                : default;
+            yield return RuleCheck.Error(called, broken, IsKey, Given, ValueOf, at, call.Position);
+            yield break;
         }
     }
 

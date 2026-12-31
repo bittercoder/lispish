@@ -200,6 +200,9 @@ public sealed record CallSignature
     /// <summary>The type of what it returns; null if that is not declared.</summary>
     public TypeExpr? Result { get; init; }
 
+    /// <summary>The rules between its arguments, as <c>declare</c> writes them.</summary>
+    public IReadOnlyList<ArgumentRule> Rules { get; init; } = [];
+
     /// <summary>What a call does besides giving a result.</summary>
     public Effect Effect { get; init; }
 
