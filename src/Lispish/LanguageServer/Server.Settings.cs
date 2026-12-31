@@ -12,7 +12,7 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private static readonly string[] SeverityCodes = ["undefined-symbol", "wrong-arity", "wrong-keyword", "wrong-type", "argument-rule", "not-pure", "dosync-effect", "unknown-type", "unknown-member", "declarations-differ", "unused", "unawaited-task", "deprecated", "shadowed-form", "shadowed-type", "clashing-import", "type-spelling", "unknown-field", "flow", "strict"];
+    private static readonly string[] SeverityCodes = ["undefined-symbol", "wrong-arity", "wrong-keyword", "wrong-type", "argument-rule", "not-pure", "dosync-effect", "unknown-type", "unknown-member", "declarations-differ", "unused", "unawaited-task", "deprecated", "shadowed-form", "shadowed-type", "clashing-import", "type-spelling", "unknown-field", "flow", "strict", "incomplete-match", "unreachable-clause"];
 
     private bool _inlayHintsEnabled = true, _flowLive;
     private HashSet<string> _trustedPackages = new(StringComparer.OrdinalIgnoreCase);

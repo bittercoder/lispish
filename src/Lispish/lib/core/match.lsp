@@ -1,4 +1,4 @@
-(needs match-check)
+(needs patterns)
 
 ; Code that evaluates to what the pattern's test says of the value v: the code of k, given the names bound so far as a list
 ; of (name value) pairs, if it fits, or the fail code if not. A value is only ever read into a variable of its own, and the
@@ -123,6 +123,53 @@
     (if flat?
         (code after)
         `(let [~fail (~function [] "%helper" ~after)] ~(code (call `(~fail)))))))
+
+; Whether a pattern says nothing of what it fits beyond its top level: a case or a type with only names inside.
+(defn %match-shallow? [pattern]
+  (cond (not (list? pattern)) true
+        (%match-record? pattern) (every? symbol? (rest pattern))
+        (%match-type? pattern) (and (= (count pattern) 2) (symbol? (second pattern)))
+        :else false))
+
+; The patterns of a clause that fit every value of the case or type that they name, which are the ones that count towards
+; a match being exhaustive. A guarded clause does not, as in C#, and nor does one that looks inside a case.
+(defn %match-covering [clause]
+  (if (or (%match-else? clause) (%match-guarded? clause))
+      '()
+      (filter %match-shallow? (%match-alternatives (first clause)))))
+
+; Whether a clause fits anything at all that gets to it.
+(defn %match-catch-all? [clause]
+  (or (%match-else? clause)
+      (and (not (%match-guarded? clause)) (any? symbol? (%match-alternatives (first clause))))))
+
+; A match that leaves cases out, with the pattern of a clause for each of them.
+(defn %match-incomplete [missing patterns]
+  (raise-error (str "match: not exhaustive, missing " (%union-names missing))
+               :title "Match does not cover every case"
+               :label (str "nothing here fits " (%union-names missing))
+               :hint (str "Add a clause for " (join " and " patterns) ", or :else with a result for the rest.")))
+
+; Checks the clauses by their patterns: that they are of one union, say nothing twice and leave no case of it out.
+(defn %match-check [clauses]
+  (when (and (any? %match-else? clauses) (not (%match-else? (last clauses))))
+    (%union-fail "match" ":else must be the last clause"))
+  (doseq [clause clauses]
+    (unless (%match-else? clause) (%match-names (first clause))))
+  (when-let [found (%match-coverage clauses)]
+    (if (equals (first found) "wrong")
+        (raise-error (str "match: " (second found))
+                     :title "Wrong pattern"
+                     :label (second found)
+                     :hint "Each case is matched once, and all the patterns are of one union.")
+        (%match-incomplete (second found) (nth 2 found)))))
+
+; Code that checks that the types cover the cases of the union that is matched, if it is one.
+(defn %match-covered [value types]
+  (let [missing (gensym "missing")]
+    `(let [~missing (union-missing ~value (list ~@(map (fn [p] `(typeof ~(first p))) types)))]
+       (unless (empty? ~missing)
+         (%match-incomplete ~missing (map (fn [name#] (str "(" name# " x)")) ~missing))))))
 
 (defn %match-nothing [value]
   (let [message (str "match: no clause matches " (pr-str value))]

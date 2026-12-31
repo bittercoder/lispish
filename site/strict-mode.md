@@ -38,6 +38,10 @@ Declare the parameter, as in `(n :type Integer)`. For a value from outside, chec
 A `match` over an [enum or a set of values](value-sets.md), or over a [union](unions.md) of records, has to cover every
 case, or end with `:else`. An enum that allows `nil` needs a clause for `nil` too.
 
+The declared type also asks for each member of an `(or ...)`, for `true` and `false`, and for empty and non-empty
+lists. A .NET enum can hold a number that has no name, so it needs `:else` or `_`. Strict mode warns about a clause
+that no value of the type fits.
+
 ```lisp no-run
 (defenum Colour :red :green)
 

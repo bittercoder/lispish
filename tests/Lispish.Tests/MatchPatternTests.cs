@@ -74,7 +74,7 @@ public class MatchPatternTests
 
     [Fact]
     public void ANestedPatternDoesNotCoverItsCase() =>
-        Fails("match: not exhaustive, missing boxed",
+        Fails("match: not exhaustive, missing (boxed (rect _ _))",
             "(match (nothing) (boxed (circle r)) r (nothing) 0)");
 
     [Theory]
@@ -127,7 +127,7 @@ public class MatchPatternTests
 
     [Fact]
     public void NestedCasesLeftOutAreStillAnError() =>
-        Fails("match: not exhaustive, missing boxed",
+        Fails("match: not exhaustive, missing (boxed (dot))",
             "(match (nothing) (boxed (circle _)) 1 (boxed (rect _ _)) 2 (nothing) 4)");
 
     [Fact]

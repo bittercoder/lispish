@@ -1,7 +1,7 @@
 namespace Lispish.LanguageServer;
 
-// What strict mode asks of a file: that results are declared or can be worked out, that nothing of unknown type is given
-// to a typed parameter, and that a match covers every case. Nothing here is said of a file that is not strict.
+// What strict mode asks of a file: that results are declared or can be worked out, and that nothing of unknown type is given
+// to a typed parameter. Nothing here is said of a file that is not strict.
 internal sealed partial class Server
 {
     private bool _allStrict;
@@ -49,12 +49,11 @@ internal sealed partial class Server
     private sealed record StrictFile(
         FileInfo File, string Text, TextIndex Index, SourceLists Lists, SymbolResolver Resolver, Inference Inference,
         ITypeSource Types, Func<SExprBase, DeclaredParameter?> KnownAs, Func<Symbol, int?> DeclarationOf,
-        Func<IReadOnlyDictionary<string, TypeExpr>> Named,
         IReadOnlyList<(List Form, bool IsStep)> Forms);
 
     private void StrictRules(StrictFile strict, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
-        var (file, text, index, lists, resolver, inference, types, knownAs, declarationOf, named_, forms) = strict;
+        var (file, text, index, lists, resolver, inference, types, knownAs, declarationOf, forms) = strict;
 
         void Add(Diagnostic diagnostic, SourcePosition at, int severity)
         {
@@ -97,7 +96,6 @@ internal sealed partial class Server
             }
         }
 
-        Dictionary<string, List<(string Name, string Pattern)>>? unions = null;
         foreach (var (form, isStep) in forms)
         {
             // A step is written without what it is threaded, so it is read with the form that threads it.
@@ -107,7 +105,7 @@ internal sealed partial class Server
             if (word == "defmeta") continue;
             if (DefinitionHeads.IsDefn(word) || DefinitionHeads.IsDefine(word)) Result(word, form);
             else if (head.Name is "->" or "->>" && types.IsLanguage(head)) Threaded(form, head.Name == "->>");
-            else if (head.Name == "match" && form.Count > 3 && types.IsLanguage(head)) Match(form);
+            else if (head.Name == "match" && types.IsLanguage(head)) continue;
             else Arguments(head, form);
         }
 
@@ -288,91 +286,5 @@ internal sealed partial class Server
                 || word is "quote" or "quasiquote" or "new" or "expect")
             || head.Name.AsSpan().IndexOfAny('.', ':') >= 0 && _crossFile.OriginOf(file, head.Name) is null
                && types.CalleeOf(head) is null;
-
-        void Match(List form)
-        {
-            var clauses = Inference.MatchClauses(form);
-            var covered = new HashSet<SExprBase>();
-            var unclear = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var clause in clauses.Where(c => c.Guard is null))
-            foreach (var pattern in Alternatives(clause.Pattern))
-            {
-                if (pattern is KeywordValue { Name: "else" } or Symbol) return;
-                if (pattern is List { IsEmpty: false, First: Symbol } record)
-                {
-                    var word = CaseName(pattern)!;
-                    if (record.Rest.All(part => part is Symbol)) covered.Add(new Symbol(word));
-                    // Patterns of true and false, or of cases within cases, may cover one between them, which is not
-                    // worked out here. Other constants never do.
-                    else if (record.Rest.Any(part => part is BooleanValue or NilValue or List)) unclear.Add(word);
-                }
-                else covered.Add(pattern);
-            }
-
-            var missing = new System.Collections.Generic.List<(string Name, string Pattern)>();
-            var named = clauses.SelectMany(c => Alternatives(c.Pattern)).Select(CaseName).OfType<string>().ToList();
-            // Read only for a match that names a case, and once for the file.
-            if (named.Count > 0) unions ??= Unions();
-            var head = named.FirstOrDefault(n => unions!.ContainsKey(n));
-            if (head is not null)
-            {
-                missing.AddRange(unions![head]
-                    .Where(c => !covered.Contains(new Symbol(c.Name)) && !unclear.Contains(c.Name)));
-            }
-            else
-            {
-                if (knownAs(form[1]) is not { Type: var subject }) return;
-                var nil = subject is UnionType union && union.Choices.Contains(TypeExpr.Nil);
-                if (Evaluator.ChoicesOf(subject) is not { } values) return;
-                // Keywords name members of an enum however they are spelled.
-                var isEnum = Evaluator.TakesEnum(subject);
-                bool Covers(SExprBase value) => covered.Contains(value) || isEnum && covered.Any(c => DotNet.SameMember(c, value));
-                missing.AddRange(values.Select(v => v.Value).Where(v => !Covers(v))
-                    .Select(v => (v.ToSyntax(), v.ToSyntax())));
-                if (nil && !covered.Contains(NilValue.Instance)) missing.Add(("nil", "nil"));
-            }
-
-            if (missing.Count == 0) return;
-            var names = string.Join(", ", missing.Select(m => m.Name));
-            var start = index.Offset(form.Position);
-            var fixes = Parser.EndOfExpression(text, start) is { } end
-                ? [new Fix("Add the missing cases",
-                    [new Edit(PositionAt(end - 1), 0, string.Concat(missing.Select(m => $" {m.Pattern} nil")))],
-                    Confidence.Suggestion)]
-                : Array.Empty<Fix>();
-            var keyword = (Symbol)form.First;
-            Add(new Diagnostic("Match does not cover every case")
-            {
-                Primary = new Label(keyword.Position, $"nothing here fits {names}"),
-                Text = $"match: not exhaustive, missing {names}",
-                Hint = $"Add a clause for {string.Join(" and ", missing.Select(m => m.Pattern))}, or :else with a result for the rest.",
-                Fixes = fixes
-            }, keyword.Position, Error);
-        }
-
-        // The case that a pattern takes apart, by its own name, however it is qualified.
-        static string? CaseName(SExprBase pattern) => pattern is List { IsEmpty: false, First: Symbol name }
-            ? name.Name[(name.Name.LastIndexOf('/') + 1)..]
-            : null;
-
-        static IEnumerable<SExprBase> Alternatives(SExprBase pattern) =>
-            pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } any ? any.Rest.SelectMany(Alternatives) : [pattern];
-
-        // The cases of the unions of records that the file can name, by the name of each case.
-        Dictionary<string, List<(string Name, string Pattern)>> Unions()
-        {
-            var unions = new Dictionary<string, List<(string Name, string Pattern)>>(StringComparer.Ordinal);
-            // A union is reached by its own name and by each of its cases'.
-            foreach (var sum in Declarations(named_()).Select(d => d.Use.Definition).Where(d => d.Kind == TypeDefKind.Sum)
-                         .Distinct((IEqualityComparer<TypeDef>)ReferenceEqualityComparer.Instance))
-            {
-                var cases = sum.Cases
-                    .Select(c => (c.Name, $"({string.Join(' ', c.Fields.Select(f => f.Name).Prepend(c.Name))})"))
-                    .ToList();
-                foreach (var one in cases) unions.TryAdd(one.Name, cases);
-            }
-
-            return unions;
-        }
     }
 }

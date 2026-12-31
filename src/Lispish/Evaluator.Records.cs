@@ -247,10 +247,17 @@ public sealed partial class Evaluator
     // again as a union of types, and a case's name is to be read as a type.
     private void DefineForgetRecord() => DefineBuiltin("forget-record", args => args switch
     {
-        [StringValue name] => Boolean(_recordTypes.TryRemove(name.Value, out _)),
+        [StringValue name] => Boolean(ForgetRecord(name.Value)),
         _ => throw EvalException.Misused("forget-record expects (forget-record \"name\")")
     },
             signature: ["\"name\""], doc: "Stops record-fields from answering for the name, and says whether it did.");
+
+    private bool ForgetRecord(string name)
+    {
+        if (!_recordTypes.TryRemove(name, out var type)) return false;
+        type.Retired = true;
+        return true;
+    }
 
     private void DefineRecordFunctions(RecordType type, Environment env, SourcePosition definedAt)
     {

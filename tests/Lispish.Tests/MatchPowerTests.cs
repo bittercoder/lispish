@@ -162,7 +162,7 @@ public class MatchPowerTests
 
     [Fact]
     public void ARecordFieldThatMissesABooleanIsNotExhaustive() =>
-        Fails("not exhaustive, missing flip", """
+        Fails("not exhaustive, missing (flip false)", """
             (defunion sw (on) (flip flag))
             (match (on) (on) :on (flip true) :t)
             """);

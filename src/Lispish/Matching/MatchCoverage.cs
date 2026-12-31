@@ -1,0 +1,237 @@
+namespace Lispish;
+
+/// <summary>One clause of a <c>match</c>.</summary>
+internal sealed record CoverClause(CoverPattern Pattern, bool Guarded, bool Else);
+
+/// <summary>A value that no clause fits, as the pattern that would.</summary>
+/// <param name="Ctor">How it is made, or null for any value.</param>
+/// <param name="Args">What it is made of.</param>
+internal sealed record Witness(CoverCtor? Ctor, IReadOnlyList<Witness> Args)
+{
+    public static readonly Witness Any = new(null, []);
+
+    /// <summary>The pattern that fits what is missing, with field names where nothing inside is told apart.</summary>
+    public string Pattern => Ctor is { Kind: CoverKind.Sum or CoverKind.Record } && IsShallow
+        ? $"({string.Join(' ', Ctor.Fields.Prepend(Ctor.Qualifier + Ctor.Name))})"
+        : Ctor is { Kind: CoverKind.Type } ? $"({Ctor.Name} x)" : Nested;
+
+    /// <summary>Whether <see cref="Pattern"/> can be written: a type that takes arguments is no head of a pattern.</summary>
+    public bool Writable => !Pattern.StartsWith("((", StringComparison.Ordinal);
+
+    // Inside another pattern, names would have to differ from each other, so there are none.
+    private string Nested => Ctor switch
+    {
+        null => "_",
+        { Kind: CoverKind.Sum or CoverKind.Record } =>
+            $"({string.Join(' ', Args.Select(a => a.Nested).Prepend(Ctor.Qualifier + Ctor.Name))})",
+        { Kind: CoverKind.List } => ListPattern(),
+        { Kind: CoverKind.Type } => $"({Ctor.Name} _)",
+        { Kind: CoverKind.Other } => "_",
+        _ => Ctor.Name
+    };
+
+    /// <summary>How an error names it: a case, a type or a value by itself where that says all.</summary>
+    public string Said => Ctor is { Kind: CoverKind.Sum or CoverKind.Record or CoverKind.Type or CoverKind.Other } && IsShallow
+        ? Ctor.Name
+        : Pattern;
+
+    private bool IsShallow => Args.All(a => a.Ctor is null);
+
+    private string ListPattern()
+    {
+        if (Ctor!.Name == "empty") return "(list)";
+        var items = new System.Collections.Generic.List<string>();
+        var at = this;
+        while (at.Ctor is { Kind: CoverKind.List, Name: "cons" })
+        {
+            items.Add(at.Args[0].Nested);
+            at = at.Args[1];
+        }
+
+        if (at.Ctor is null) items.Add("& _");
+        return $"(list {string.Join(' ', items)})";
+    }
+}
+
+/// <summary>A clause, or an alternative of its <c>or</c>, that never fits.</summary>
+/// <param name="Clause">The index of the clause.</param>
+/// <param name="Alternative">The index of the alternative, or null for the whole clause.</param>
+/// <param name="Impossible">Whether no value of the matched type fits, rather than earlier clauses taking all that do.</param>
+internal sealed record Useless(int Clause, int? Alternative, bool Impossible);
+
+/// <summary>
+/// Which values the clauses of a <c>match</c> leave out, and which clauses never fit: Maranget's usefulness algorithm
+/// over the constructors that a value can have. It is what <c>match</c>, <c>check</c> and the editor all ask.
+/// </summary>
+internal static class MatchCoverage
+{
+    private const int Limit = 64;
+
+    /// <summary>The patterns that would cover what the clauses leave out. Guarded clauses cover nothing.</summary>
+    /// <param name="clauses">The clauses in order.</param>
+    /// <param name="subject">
+    /// The type of what is matched, or <see cref="CoverType.Unknown"/> to judge by the patterns alone, which asks for
+    /// every case of a sum, and for true and false or the empty and non-empty list only where two clauses take them apart.
+    /// </param>
+    public static IReadOnlyList<Witness> Missing(IReadOnlyList<CoverClause> clauses, CoverType subject)
+    {
+        if (clauses.Any(c => c.Else && !c.Guarded)) return [];
+        var rows = clauses.Where(c => !c.Guarded).Select(c => new[] { c.Pattern }).ToList();
+        var written = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.Con>().ToList();
+        var top = written.Select(c => c.Ctor.Kind).ToList();
+        var claimed = subject.Ctors is not null || top.Contains(CoverKind.Sum)
+            || top.Count(k => k == CoverKind.Bool) > 1 || top.Count(k => k == CoverKind.List) > 1;
+        return [.. Missing(rows, [(subject, claimed)], written).Select(w => w[0]).Where(w => w.Ctor is not null)];
+    }
+
+    // What is matched is told apart as its guarded clauses say too, so their patterns are given for the first column.
+    private static System.Collections.Generic.List<Witness[]> Missing(
+        System.Collections.Generic.List<CoverPattern[]> rows, IReadOnlyList<(CoverType Type, bool Claimed)> columns,
+        IReadOnlyList<CoverPattern>? written = null)
+    {
+        if (columns.Count == 0) return rows.Count == 0 ? [[]] : [];
+        rows = Expanded(rows);
+        var (type, claimed) = columns[0];
+        var heads = rows.Select(r => r[0]).Where(p => p is CoverPattern.Con or CoverPattern.OfType).ToList();
+        var rest = columns.Skip(1).ToArray();
+        // A column is expanded only when a pattern looks into it, which is what ends the walk of a recursive type.
+        var looking = heads.Count > 0 ? heads : written;
+        var domain = looking is null || looking.Count == 0 && type.Ctors is null ? null : type.Ctors ?? Implied(looking, claimed);
+        // Which of these a type fits, such as an interface that a record has, cannot be told here.
+        if (domain is not null && domain.Any(c => c.Type is null)
+            && heads.Any(h => h is CoverPattern.OfType { Type: not NamedType { Name: "Object" or "Any" } }))
+            (domain, claimed) = (null, false);
+        if (domain is null)
+        {
+            // Where nothing has to be covered, a column of constants or types is taken to be.
+            var left = rows.Where(r => r[0] is CoverPattern.Wild || !claimed && heads.Count > 0 && r[0] is not CoverPattern.Opaque);
+            return [.. Missing([.. left.Select(r => r[1..])], rest).Select(w => (Witness[])[Witness.Any, .. w])];
+        }
+
+        var found = new System.Collections.Generic.List<Witness[]>();
+        foreach (var ctor in domain)
+        {
+            var inside = claimed || type.Ctors is not null || ctor.Kind == CoverKind.Sum;
+            var fields = Enumerable.Range(0, ctor.Arity).Select(at => (type.Ctors is null ? CoverType.Unknown : ctor.Field(at), inside));
+            var narrowed = rows.SelectMany(r => Specialized(r, ctor)).ToList();
+            foreach (var witness in Missing(narrowed, [.. fields, .. rest]))
+                found.Add([new Witness(ctor, witness[..ctor.Arity]), .. witness[ctor.Arity..]]);
+            if (found.Count >= Limit) break;
+        }
+
+        return found;
+    }
+
+    // The constructors of a column that no type is known for, as the patterns in it say.
+    private static IReadOnlyList<CoverCtor>? Implied(IReadOnlyList<CoverPattern> heads, bool claimed)
+    {
+        var made = heads.OfType<CoverPattern.Con>().Select(c => c.Ctor).Where(c => c.Family is not null).ToList();
+        if (made.Count == 0 || made.Select(c => c.Family!.Id).Distinct().Count() > 1) return null;
+        var family = made[0].Family!;
+        return family.Kind is CoverKind.Sum or CoverKind.Record || claimed
+            ? family.Ctors
+            : [.. made.DistinctBy(c => c.Key)];
+    }
+
+    private static System.Collections.Generic.List<CoverPattern[]> Expanded(System.Collections.Generic.List<CoverPattern[]> rows) =>
+        rows.Any(r => r[0] is CoverPattern.Or)
+            ? [.. rows.SelectMany(r => r[0].Alternated.Select(a => (CoverPattern[])[a, .. r[1..]]))]
+            : rows;
+
+    private static bool Is(CoverCtor pattern, CoverCtor ctor) =>
+        pattern.Key == ctor.Key || ctor.IsEnum && pattern.Value is { } written && DotNet.SameMember(ctor.Value!, written);
+
+    private static bool Covers(TypeExpr wanted, CoverCtor ctor) =>
+        wanted is NamedType { Name: "Object" or "Any" } && ctor.Kind != CoverKind.Nil
+        || ctor.Type is { } given && TypeRules.Between(given, wanted) == Fit.Always;
+
+    private static IEnumerable<CoverPattern[]> Specialized(CoverPattern[] row, CoverCtor ctor)
+    {
+        var wild = Enumerable.Repeat((CoverPattern)CoverPattern.Wild.Instance, ctor.Arity);
+        switch (row[0])
+        {
+            case CoverPattern.Wild:
+                yield return [.. wild, .. row[1..]];
+                break;
+            case CoverPattern.Con con when Is(con.Ctor, ctor):
+                yield return [.. con.Args, .. row[1..]];
+                break;
+            case CoverPattern.OfType { HasProperties: false } of when Covers(of.Type, ctor):
+                if (ctor.Kind == CoverKind.Type) yield return [of.Inner, .. row[1..]];
+                else if (of.Inner is CoverPattern.Wild) yield return [.. wild, .. row[1..]];
+                break;
+        }
+    }
+
+    /// <summary>The clauses and alternatives that never fit.</summary>
+    public static IReadOnlyList<Useless> Unreachable(IReadOnlyList<CoverClause> clauses, CoverType subject)
+    {
+        var found = new System.Collections.Generic.List<Useless>();
+        var earlier = new System.Collections.Generic.List<CoverPattern[]>();
+        for (var i = 0; i < clauses.Count; i++)
+        {
+            if (clauses[i].Else) continue;
+            var alternatives = clauses[i].Pattern.Alternated.ToList();
+            var here = earlier.ToList();
+            var useless = new System.Collections.Generic.List<Useless>();
+            for (var a = 0; a < alternatives.Count; a++)
+            {
+                var alternative = alternatives.Count == 1 ? (int?)null : a;
+                if (Impossible(alternatives[a], subject)) useless.Add(new(i, alternative, true));
+                else if (!Useful(here, [alternatives[a]])) useless.Add(new(i, alternative, false));
+                here.Add([alternatives[a]]);
+            }
+
+            if (alternatives.Count > 1 && useless.Count == alternatives.Count)
+                found.Add(new(i, null, useless.All(u => u.Impossible)));
+            else found.AddRange(useless);
+            if (!clauses[i].Guarded) earlier.Add([clauses[i].Pattern]);
+        }
+
+        return found;
+    }
+
+    private static bool Impossible(CoverPattern pattern, CoverType type)
+    {
+        if (type.Ctors is not { } ctors) return false;
+        switch (pattern)
+        {
+            case CoverPattern.Con con:
+                return ctors.FirstOrDefault(c => Is(con.Ctor, c)) is not { } ctor
+                    ? ctors.All(c => c.Kind != CoverKind.Type || con.Ctor.Type is { } given && TypeRules.Between(given, c.Type!) == Fit.Never)
+                    : con.Args.Select((a, at) => Impossible(a, ctor.Field(at))).Any(impossible => impossible);
+            case CoverPattern.OfType of:
+                return ctors.All(c => c.Type is { } given && TypeRules.Between(given, of.Type) == Fit.Never);
+            default:
+                return false;
+        }
+    }
+
+    // Whether some value fits the row and none of the rows before. No column is taken to have only the values that its
+    // patterns name, as a value of any type can get to a match.
+    private static bool Useful(System.Collections.Generic.List<CoverPattern[]> rows, CoverPattern[] row)
+    {
+        if (row.Length == 0) return rows.Count == 0;
+        rows = Expanded(rows);
+        var rest = row[1..];
+        switch (row[0])
+        {
+            case CoverPattern.Or or:
+                return or.Alternated.Any(a => Useful(rows, [a, .. rest]));
+            case CoverPattern.Con con:
+                return Useful([.. rows.SelectMany(r => Specialized(r, con.Ctor))], [.. con.Args, .. rest]);
+            case CoverPattern.OfType of:
+                return Useful([.. rows.SelectMany(r => Typed(r, of.Type))], [of.Inner, .. rest]);
+            default:
+                return Useful([.. rows.Where(r => r[0] is CoverPattern.Wild).Select(r => r[1..])], rest);
+        }
+
+        static IEnumerable<CoverPattern[]> Typed(CoverPattern[] row, TypeExpr type)
+        {
+            if (row[0] is CoverPattern.Wild) yield return [CoverPattern.Wild.Instance, .. row[1..]];
+            else if (row[0] is CoverPattern.OfType { HasProperties: false } covering
+                     && (covering.Type.Equals(type) || TypeRules.Between(type, covering.Type) == Fit.Always))
+                yield return [covering.Inner, .. row[1..]];
+        }
+    }
+}
