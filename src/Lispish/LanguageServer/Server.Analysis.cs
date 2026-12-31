@@ -620,6 +620,11 @@ internal sealed partial class Server
                 continue;
             }
 
+            // A macro is not given a (:meta ...) that would be one argument too many.
+            if (callee.Kind == "defmacro" && written.Rest.ToArray() is var arguments && arguments.Any(MetaClause.Is)
+                && callee.Signatures.Any(s => s.Accepts(arguments.Count(a => !MetaClause.Is(a)))))
+                continue;
+
             var given = written.Count - 1;
             var subject = callee.Kind switch
             {

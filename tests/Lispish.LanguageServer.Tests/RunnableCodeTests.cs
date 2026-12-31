@@ -1,6 +1,6 @@
 namespace Lispish.LanguageServer.Tests;
 
-public class TypeOperandTests
+public class RunnableCodeTests
 {
     private const string Uri = "file:///operands.lsp";
 
@@ -10,7 +10,8 @@ public class TypeOperandTests
     [InlineData("(explain (suggest :a) 1)")]
     [InlineData("(values-of (one-of :x :y))")]
     [InlineData("(cast object \"a\")")]
-    public void NothingInATypeIsAnUndefinedName(string code)
+    [InlineData("(defmacro constant [name value] `(def ~name ~value))\n(constant limit (:meta (since \"2.0\")) 10)")]
+    public void WhatRunsHasNoProblem(string code)
     {
         using var client = new TestClient();
         client.Initialize();
