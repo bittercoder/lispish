@@ -1,0 +1,68 @@
+using System.Text.RegularExpressions;
+
+namespace Lispish;
+
+internal sealed record ConstraintParameter(string Name, TypeExpr Type);
+
+// What narrows a type after a keyword, as :min does Integer. The built-in ones are made here, and a program's by
+// defconstraint; both are read, completed and described from this.
+internal sealed class Constraint(string name, string? doc, IReadOnlyList<TypeExpr> on, IReadOnlyList<ConstraintParameter> parameters)
+{
+    public string Name { get; } = name;
+
+    public string? Doc { get; } = doc;
+
+    /// <summary>The types that it narrows.</summary>
+    public IReadOnlyList<TypeExpr> On { get; } = on;
+
+    public IReadOnlyList<ConstraintParameter> Parameters { get; } = parameters;
+
+    /// <summary>The test of a built-in one, which is safe to run while typing; null for one that only running can answer.</summary>
+    public Func<SExprBase, IReadOnlyList<SExprBase>, bool>? Native { get; init; }
+
+    /// <summary>The <c>:check</c> of a program's own; null where it has been read and not run.</summary>
+    public Func<SExprBase, IReadOnlyList<SExprBase>, bool>? Run { get; init; }
+
+    /// <summary>The <c>:error</c> of a program's own, which says what a value has to do.</summary>
+    public Func<SExprBase, IReadOnlyList<SExprBase>, string>? Says { get; init; }
+
+    public bool IsBuiltIn => Native is not null;
+
+    public string Signature => $"(:{Name}{string.Concat(Parameters.Select(p => $" ({p.Name} :type {p.Type})"))})";
+
+    // A built-in one is held to the names it lists. A program's own also takes what always converts to one of them.
+    public bool Narrows(TypeExpr type, string head) =>
+        On.Any(o => o.Equals(TypeExpr.Any) || o.ToString() == head
+            || !IsBuiltIn && (o.ToString() == type.ToString() || TypeRules.Between(type, o) == Fit.Always));
+
+    public static readonly IReadOnlyList<Constraint> BuiltIns =
+    [
+        Number("min", "The smallest number allowed.", (value, least) => value >= least),
+        Number("max", "The largest number allowed.", (value, most) => value <= most),
+        Length("min-length", "The fewest items or characters allowed.", (length, least) => length >= least),
+        Length("max-length", "The most items or characters allowed.", (length, most) => length <= most),
+        new("matches", "A regular expression that the text has to match.", [new NamedType("String")],
+            [new ConstraintParameter("pattern", new NamedType("String"))])
+        {
+            Native = static (value, args) => value is StringValue text && args[0] is StringValue pattern
+                && Regex.IsMatch(text.Value, pattern.Value)
+        }
+    ];
+
+    public static Constraint? BuiltIn(string name) => BuiltIns.FirstOrDefault(c => c.Name == name);
+
+    private static Constraint Number(string name, string doc, Func<double, double, bool> holds) =>
+        new(name, doc, [new NamedType("Integer"), new NamedType("Number")],
+            [new ConstraintParameter("n", new NamedType("Number"))])
+        {
+            Native = (value, args) => holds(Evaluator.ToDouble(value).CompareTo(Evaluator.ToDouble(args[0])), 0)
+        };
+
+    private static Constraint Length(string name, string doc, Func<double, double, bool> holds) =>
+        new(name, doc, [.. new[] { "String", "List", "Vector", "Set", "Seq", "Array", "Map" }.Select(n => new NamedType(n))],
+            [new ConstraintParameter("n", new NamedType("Integer"))])
+        {
+            // The length of a sequence that is made as it is walked is not known without walking it.
+            Native = (value, args) => TypeRules.LengthOf(value) is not { } length || holds(length, Evaluator.ToDouble(args[0]))
+        };
+}

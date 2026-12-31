@@ -5,8 +5,6 @@ namespace Lispish;
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
 internal static class TypeSyntax
 {
-    private static readonly string[] BoundNames = ["min", "max", "min-length", "max-length", "matches"];
-
     internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional"];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
@@ -34,13 +32,21 @@ internal static class TypeSyntax
         return (rest.Length == 1 ? rest[0] : BindingList.Build(rest, annotated.Position), items[^1]);
     }
 
+    // What is known where a type is read. Without constraints, an unknown one is taken as it is written; with report,
+    // a mistake in the use of one is said and the constraint left out.
+    private sealed record Naming(Func<Symbol, TypeExpr> Named, Func<string, Constraint?>? Constraints, Action<EvalException>? Report);
+
     /// <summary>
-    /// The type that is written. <paramref name="named"/> says what a name means where it is written; without it, a name
-    /// is taken as it stands.
+    /// The type that is written. <paramref name="named"/> says what a name means where it is written, without which a name
+    /// is taken as it stands, and <paramref name="constraints"/> which constraint of the program's own a keyword names.
     /// </summary>
-    public static TypeExpr Read(SExprBase written, Func<Symbol, TypeExpr>? named = null)
+    public static TypeExpr Read(SExprBase written, Func<Symbol, TypeExpr>? named = null,
+        Func<string, Constraint?>? constraints = null, Action<EvalException>? report = null) =>
+        Read(written, new Naming(named ?? (symbol => new NamedType(Canonical(symbol.Name))), constraints, report));
+
+    private static TypeExpr Read(SExprBase written, Naming naming)
     {
-        named ??= symbol => new NamedType(Canonical(symbol.Name));
+        var named = naming.Named;
         switch (written)
         {
             case NilValue:
@@ -48,30 +54,33 @@ internal static class TypeSyntax
             case Symbol symbol:
                 return named(symbol);
             case MapValue map:
-                return Shape(map, named);
+                return Shape(map, naming);
             case List { IsEmpty: false, First: Symbol head } list:
                 var rest = list.Rest.ToArray();
                 if (head.Name == "or")
                     return rest.Length >= 2
-                        ? new UnionType([.. rest.Select(c => Read(c, named))])
+                        ? new UnionType([.. rest.Select(c => Read(c, naming))])
                         : throw Wrong(list, "or takes two types or more, as in (or String nil).");
                 if (head.Name == "where")
                     return rest is [var of, var test, StringValue description]
-                        ? new WhereType(Read(of, named), test, description.Value)
+                        ? new WhereType(Read(of, naming), test, description.Value)
                         : throw Wrong(list, "where takes a type, a test and a description, as in (where Integer even? \"an even number\").");
                 if (head.Name == "Tuple")
-                    return new TupleType([.. rest.Select(c => Read(c, named))]);
+                    return new TupleType([.. rest.Select(c => Read(c, naming))]);
                 if (head.Name == "fn")
-                    return Function(list, rest, named);
+                    return Function(list, rest, naming);
                 if (head.Name == "Optional")
                     throw Bad("Optional is written for a key of a shape", head.Position, "no key of a shape holds this",
                         "Write (or T nil) for a value that may be nil.");
                 if (head.Name is "one-of" or "suggest")
                     return Values(head.Name, list, rest);
                 if (head.Name is "Integer" or "Number" or "String")
-                    return Bounded(named(head), list, rest, named);
+                    return Bounded(named(head), list, rest, naming);
                 if (head.Name is "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Map")
-                    return Applied(head, list, rest, named);
+                    return Applied(head, list, rest, naming);
+                // A constraint of the program's own may narrow any other type.
+                if (rest is [KeywordValue, ..] && (char.IsUpper(head.Name[0]) || head.Name.Contains('.')))
+                    return Bounded(named(head), list, rest, naming);
                 var near = Suggest.Similar(head.Name, Operators).ToList();
                 throw Bad($"unknown type operator {head.Name}", head.Position, "this is not a type operator",
                     Suggest.DidYouMean(near) ?? $"A type in brackets starts with one of {Suggest.Join(Operators)}.");
@@ -82,7 +91,7 @@ internal static class TypeSyntax
     }
 
     // In the order the keys are written, which a map does not keep.
-    private static ShapeType Shape(MapValue map, Func<Symbol, TypeExpr> named)
+    private static ShapeType Shape(MapValue map, Naming naming)
     {
         var entries = map.Items
             .OrderBy(e => (e.Key.Position.Line, e.Key.Position.Column))
@@ -93,15 +102,15 @@ internal static class TypeSyntax
                     throw Bad($"a key of a shape is a keyword, got {e.Key.ToSyntax()}", e.Key.Position, "this is not a keyword",
                         "Write the key as a keyword and then its type, as in {:city String}.");
                 return e.Value is List { First: Symbol { Name: "Optional" } } list
-                    ? list.Count == 2 ? new ShapeEntry(key.Name, Read(list[1], named), Optional: true)
+                    ? list.Count == 2 ? new ShapeEntry(key.Name, Read(list[1], naming), Optional: true)
                         : throw Wrong(list, "Optional takes one type, as in (Optional String).")
-                    : new ShapeEntry(key.Name, Read(e.Value, named));
+                    : new ShapeEntry(key.Name, Read(e.Value, naming));
             });
         return new ShapeType([.. entries]);
     }
 
     // (fn [A B & C] R), with &key and a shape for the named arguments.
-    private static FunctionType Function(List list, SExprBase[] rest, Func<Symbol, TypeExpr> named)
+    private static FunctionType Function(List list, SExprBase[] rest, Naming naming)
     {
         const string Example = "Write the parameter types in square brackets and then the result, as in (fn [String] Boolean).";
         if (rest is not [var written, var result] || BindingList.Items(written)?.ToArray() is not { } items)
@@ -111,18 +120,18 @@ internal static class TypeSyntax
         ShapeType? keys = null;
         for (var i = 0; i < items.Length; i++)
         {
-            if (items[i] is Symbol { Name: "&" } && i + 1 < items.Length) more = Read(items[++i], named);
+            if (items[i] is Symbol { Name: "&" } && i + 1 < items.Length) more = Read(items[++i], naming);
             else if (items[i] is Symbol { Name: "&key" } && i + 1 < items.Length && items[i + 1] is MapValue map)
             {
-                keys = Shape(map, named);
+                keys = Shape(map, naming);
                 i++;
             }
             else if (items[i] is Symbol { Name: "&" or "&key" })
                 throw Wrong(list, Example);
-            else parameters.Add(Read(items[i], named));
+            else parameters.Add(Read(items[i], naming));
         }
 
-        return new FunctionType(parameters, Read(result, named), more, keys);
+        return new FunctionType(parameters, Read(result, naming), more, keys);
     }
 
     /// <summary>Whether the type that is written holds a shape, whose keys cannot be told by a map's own order.</summary>
@@ -175,63 +184,117 @@ internal static class TypeSyntax
         _ => name
     };
 
-    private static TypeExpr Applied(Symbol head, List list, SExprBase[] rest, Func<Symbol, TypeExpr> named)
+    private static TypeExpr Applied(Symbol head, List list, SExprBase[] rest, Naming naming)
     {
+        var named = naming.Named;
         var count = rest.TakeWhile(r => r is not KeywordValue).Count();
         var wanted = head.Name == "Map" ? 2 : 1;
         if (count != wanted && !(count == 0 && rest.Length > 0))
             throw Wrong(list, wanted == 2 ? "Map takes a key type and a value type, as in (Map Keyword String)."
                 : $"{head.Name} takes the type of its items, as in ({head.Name} String).");
         var type = named(head) is NamedType plain && count > 0
-            ? new NamedType(plain.Name, [.. rest.Take(count).Select(r => Read(r, named))])
+            ? new NamedType(plain.Name, [.. rest.Take(count).Select(r => Read(r, naming))])
             : named(head);
-        return count == rest.Length ? type : Bounded(type, list, rest[count..], named);
+        return count == rest.Length ? type : Bounded(type, list, rest[count..], naming);
     }
 
-    private static TypeExpr Bounded(TypeExpr type, List list, SExprBase[] rest, Func<Symbol, TypeExpr> named)
+    private static TypeExpr Bounded(TypeExpr type, List list, SExprBase[] rest, Naming naming)
     {
         var bounds = new System.Collections.Generic.List<Bound>();
-        for (var i = 0; i < rest.Length; i += 2)
+        for (var i = 0; i < rest.Length;)
         {
-            if (rest[i] is not KeywordValue keyword || !BoundNames.Contains(keyword.Name) || i + 1 == rest.Length)
-                throw Wrong(list, $"A bound is one of {Suggest.Join([.. BoundNames.Select(b => ":" + b)])} and then its value, as in (Integer :min 0).");
-            CheckBound(list, keyword, rest[i + 1]);
-            bounds.Add(new Bound(keyword.Name, rest[i + 1]));
+            if (rest[i] is not KeywordValue keyword) throw NotBound(list);
+            var constraint = Constraint.BuiltIn(keyword.Name) ?? naming.Constraints?.Invoke(keyword.Name);
+            var count = constraint?.Parameters.Count ?? rest.Skip(i + 1).TakeWhile(r => r is not KeywordValue).Count();
+            var values = rest.Skip(i + 1).Take(count).ToArray();
+            i += count + 1;
+            try
+            {
+                if (constraint is null && naming.Constraints is not null) throw NotBound(list);
+                bounds.Add(constraint is null ? new Bound(keyword.Name, values) : Bind(constraint, type, list, keyword, values));
+            }
+            catch (EvalException e) when (naming.Report is not null && constraint?.IsBuiltIn != true)
+            {
+                naming.Report(e);
+            }
         }
 
         return bounds.Count == 0 ? type : new BoundedType(type, [.. bounds]);
     }
 
-    // A bound is applied without being evaluated, so it has to be written out, and to suit what it bounds.
-    private static void CheckBound(List list, KeywordValue keyword, SExprBase value)
+    private static EvalException NotBound(List list) => Wrong(list,
+        $"A bound is one of {Suggest.Join([.. Constraint.BuiltIns.Select(b => ":" + b.Name)])} and then its value, "
+        + "as in (Integer :min 0), or a constraint that defconstraint declares.");
+
+    // A bound is applied without being evaluated, so its values have to be written out, and to suit it.
+    private static Bound Bind(Constraint constraint, TypeExpr type, List list, KeywordValue keyword, SExprBase[] values)
     {
         var name = ":" + keyword.Name;
-        var head = ((Symbol)list.First).Name;
-        if (keyword.Name is "min" or "max" && head is not ("Integer" or "Number"))
-            throw Bad($"{name} bounds a number, and {head} is not one", keyword.Position, "this does not suit the type",
-                $"Bound a length with :min-length or :max-length, or write {name} on Integer or Number.");
+        var head = Canonical(((Symbol)list.First).Name);
+        // What a name stands for cannot be told where it is read without the program.
+        if (!constraint.Narrows(type, head) && !(type.Equals(TypeExpr.Any) && head != "Any"))
+            throw Unsuited(constraint, keyword, head);
+        if (values.Length < constraint.Parameters.Count) throw Miscounted(constraint, list);
 
-        if (keyword.Name is "min-length" or "max-length" && head is not ("String" or "List" or "Vector" or "Set" or "Seq" or "Array" or "Map"))
-            throw Bad($"{name} bounds a length, and {head} has none", keyword.Position, "this does not suit the type",
-                $"Write {name} on String, List, Vector, Set, Map, Array or Seq, or use where.");
-        if (keyword.Name is "matches" && head is not "String")
-            throw Bad($"{name} is a pattern for a string, and {head} is not one", keyword.Position,
-                "this does not suit the type", $"Write {name} on String, or use where.");
-        if (keyword.Name is "matches" && value is StringValue written && PatternFault(written.Value) is { } fault)
-            throw Bad($"{name} cannot read the pattern {written.ToSyntax()}",
-                value.Position.IsKnown ? value.Position : list.Position, "this pattern cannot be read", fault);
-
-        var (fits, takes, example) = keyword.Name switch
+        for (var i = 0; i < values.Length; i++)
         {
-            "min" or "max" => (IsLiteral(value) && Evaluator.IsNumber(value), "a number", "10"),
-            "matches" => (value is StringValue, "a pattern in a string", "\"^a\""),
-            _ => (value is IntValue { Value: >= 0 } or ByteValue or BigIntValue { Value.Sign: >= 0 },
-                "a whole number of 0 or more", "10")
+            var value = values[i];
+            var at = value.Position.IsKnown ? value.Position : list.Position;
+            if (constraint.Name is "matches" && constraint.IsBuiltIn && value is StringValue written
+                && PatternFault(written.Value) is { } fault)
+                throw Bad($"{name} cannot read the pattern {written.ToSyntax()}", at, "this pattern cannot be read", fault);
+
+            var (fits, takes, example) = constraint.IsBuiltIn
+                ? BuiltInTakes(constraint.Name, value)
+                : (IsLiteral(value) && TypeRules.Accepts(value, constraint.Parameters[i].Type),
+                    $"a value of type {constraint.Parameters[i].Type} for {constraint.Parameters[i].Name}", null);
+            if (!fits)
+                throw Bad($"{name} takes {takes}, but was given {value.ToSyntax()}", at, $"this is not {takes}",
+                    example is null
+                        ? $"Write the value itself after {name}."
+                        : $"Write the value itself, as in {name} {example}. For one that is worked out, use where.");
+        }
+
+        return new Bound(keyword.Name, values)
+        {
+            Constraint = constraint,
+            Test = constraint.Run is { } run
+                ? new BuiltinFunction(constraint.Name, (args, _) => run(args[0], values) ? BooleanValue.True : BooleanValue.False)
+                : null
         };
-        if (!fits)
-            throw Bad($"{name} takes {takes}, but was given {value.ToSyntax()}",
-                value.Position.IsKnown ? value.Position : list.Position, $"this is not {takes}",
-                $"Write the value itself, as in {name} {example}. For one that is worked out, use where.");
+    }
+
+    private static (bool Fits, string Takes, string? Example) BuiltInTakes(string name, SExprBase value) => name switch
+    {
+        "min" or "max" => (IsLiteral(value) && Evaluator.IsNumber(value), "a number", "10"),
+        "matches" => (value is StringValue, "a pattern in a string", "\"^a\""),
+        _ => (value is IntValue { Value: >= 0 } or ByteValue or BigIntValue { Value.Sign: >= 0 },
+            "a whole number of 0 or more", "10")
+    };
+
+    private static EvalException Miscounted(Constraint constraint, List list)
+    {
+        var count = constraint.Parameters.Count;
+        return Bad($":{constraint.Name} takes {count} {(count == 1 ? "value" : "values")}", list.Position,
+            "a value is missing",
+            $"Write {Suggest.Join(constraint.Parameters.Select(p => p.Name).ToList(), "and")} after :{constraint.Name}.");
+    }
+
+    private static EvalException Unsuited(Constraint constraint, KeywordValue keyword, string head)
+    {
+        var name = ":" + keyword.Name;
+        var (message, hint) = keyword.Name switch
+        {
+            "min" or "max" when constraint.IsBuiltIn => ($"{name} bounds a number, and {head} is not one",
+                $"Bound a length with :min-length or :max-length, or write {name} on Integer or Number."),
+            "min-length" or "max-length" when constraint.IsBuiltIn => ($"{name} bounds a length, and {head} has none",
+                $"Write {name} on String, List, Vector, Set, Map, Array or Seq, or use where."),
+            "matches" when constraint.IsBuiltIn => ($"{name} is a pattern for a string, and {head} is not one",
+                $"Write {name} on String, or use where."),
+            _ => ($"{name} is a constraint on {Suggest.Join(constraint.On.Select(o => o.ToString()).ToList(), "or")}, and {head} is not one",
+                $"Write {name} on {Suggest.Join(constraint.On.Select(o => o.ToString()).ToList(), "or")}, or use where.")
+        };
+        return Bad(message, keyword.Position, "this does not suit the type", hint);
     }
 
     // Why a pattern cannot be used, or null if it can.

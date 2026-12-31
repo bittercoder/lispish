@@ -11,8 +11,8 @@ public sealed partial class Evaluator
         if (wrong.Trouble == Trouble.Wrong)
         {
             var leaf = declared with { Name = where, Type = wrong.Type, Written = wrong.Type.ToString() };
-            var (shown, kind, expected) = Said(leaf, wrong.Value);
-            return new EvalException($"{name}: {where} must be {expected}, but is {shown}, {kind}", at)
+            var (shown, kind, expected, must) = Said(leaf, wrong.Value);
+            return new EvalException($"{name}: {where} {must}, but is {shown}, {kind}", at)
             {
                 Explain = _ => new Diagnostic("Wrong type")
                 {

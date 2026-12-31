@@ -297,8 +297,8 @@ public sealed partial class Evaluator
                 var said = inside is null ? declared : declared with { Type = inside.Type, Written = inside.Type.ToString() };
                 var given = inside?.Value ?? values[i];
                 var where = inside is null ? declared.Name : Where(inside, declared.Name);
-                var (shown, kind, expected) = Said(said, given);
-                throw EvalException.Blaming($"{type.Name}: {where} must be {expected}, but was given {shown}, {kind}",
+                var (shown, kind, expected, must) = Said(said, given);
+                throw EvalException.Blaming($"{type.Name}: {where} {must}, but was given {shown}, {kind}",
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
                         Fault = ("Wrong type", inside is null ? $"this is {kind}" : $"{where} is {kind}"),
