@@ -137,10 +137,12 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
             items.SelectMany((held, i) => Of(held, of(i)).Select(m => m.Within(new(i))));
 
         var held = Held(type);
-        if (value is RecordValue { Type.Sum: not null } node
-            && (held is DeclaredType declared ? declared.Arguments : TypeArguments.SumOf(held)?.Arguments) is { Count: > 0 } typeArguments)
+        // A value of another union is wrong as a whole.
+        if (value is RecordValue { Type.Sum: { } sum } node
+            && TypeArguments.Applied(held) is (var definition, { Count: > 0 } typeArguments)
+            && (definition is null || sum.Equals(definition)))
         {
-            if (TypeArguments.Find(node, typeArguments, passes) is { } deep)
+            foreach (var deep in TypeArguments.Find(node, typeArguments, passes))
                 foreach (var wrong in Of(deep.Value, deep.Type))
                     yield return wrong with { Path = [.. deep.Path, .. wrong.Path] };
             yield break;

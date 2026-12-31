@@ -90,7 +90,7 @@ When the program runs, the whole value is checked, down to its last field.
 (total (node (node (leaf) 2 (leaf)) 1 (leaf)))
 ;=> 3
 (total (node (node (leaf) "two" (leaf)) 1 (leaf)))
-;error> total: field v of field left of t must be Int32, but was given "two", a String
+;error> total: field v of field left of t must be Int32, but is "two", a String
 ```
 
 Each case remembers what it was found to hold, so a recursive function like `total` checks every node once however many

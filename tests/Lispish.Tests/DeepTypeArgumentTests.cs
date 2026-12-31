@@ -40,6 +40,35 @@ public sealed class DeepTypeArgumentTests
     [InlineData("(defunion B<A> (b (v :type A))) (defn f [(t :type (List (B Int32)))] 1) (f (list (b 1))) (f (list (b \"x\")))")]
     public void EveryWayOfHoldingANodeIsFollowed(string source) => Refused(source);
 
+    [Theory]
+    [InlineData("(defunion J<A> (obj (m :type (Map String (J A))) (v :type A))) (defn f [(t :type (J Int32))] 1) (f (obj {} 1))")]
+    [InlineData("(defunion J<A> (obj (m :type (or (List (J A)) nil)) (v :type A))) (defn f [(t :type (J Int32))] 1) (f (obj nil 1))")]
+    [InlineData("(defunion Box<A> (box (v :type A))) (defunion W<A> (w (in :type (or (Box A) (Box String))))) (defn f [(t :type (W Int32))] 1) (f (w (box \"s\")))")]
+    public void WhatAnyChoiceOrCollectionAllowsIsTaken(string source) => Assert.Equal("1", Run(source));
+
+    [Theory]
+    [InlineData("(Map Keyword (T A))", "{:k t}")]
+    [InlineData("(Set (T A))", "#{t}")]
+    [InlineData("(Tuple (T A) (T A))", "[t (leaf)]")]
+    [InlineData("(or (List (T A)) nil)", "(list t)")]
+    public void ADeepValueInACollectionNeedsNoStack(string kids, string held) => Assert.Equal("1", Run($"""
+        (defunion T<A> (leaf) (node (kids :type {kids}) (v :type A)))
+        (defn f [(t :type (T Int32))] 1)
+        (f (loop [t (leaf) i 0] (if (< i 20000) (recur (node {held} i) (inc i)) t)))
+        """));
+
+    [Fact]
+    public void AValueOfAnotherUnionIsWrongAsAWhole() => Assert.DoesNotContain("field", Refused(Tree
+        + "(defunion Box<A> (box (v :type A))) (ints (box \"x\"))").Message);
+
+    [Fact]
+    public void ExplainGivesEveryWrongFieldByName()
+    {
+        var said = Run(Tree + """(explain (Tree Int32) (node (node (leaf) "a" (leaf)) "b" (leaf)))""");
+        Assert.Contains(":at [:left :v]", said);
+        Assert.Contains(":at [:v]", said);
+    }
+
     [Fact]
     public void AListFoundToHoldOneTypeIsNotTakenForAnother() => Refused("""
         (defunion B<A> (b (v :type A)))

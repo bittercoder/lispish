@@ -15,20 +15,34 @@ internal static class TypeArguments
     private static readonly ConditionalWeakTable<IReadOnlyList<TypeExpr>,
         System.Collections.Concurrent.ConcurrentDictionary<RecordType, (int Index, TypeExpr Type)[]>> Plans = [];
 
+    // The unions whose fields are being asked about, which a union that holds itself in a collection comes back to.
+    [ThreadStatic] private static HashSet<TypeDef>? _asking;
+
     private sealed record Trail(Trail? Before, PathStep Step);
 
     public static bool Accepts(RecordValue value, IReadOnlyList<TypeExpr> arguments, Func<SExprBase, SExprBase, bool>? passes) =>
         AllowAnything(arguments)
-        || value.CheckedFor is IReadOnlyList<TypeExpr> marked && Covers(marked, arguments)
-        || Walk(value, arguments, passes, traced: false) is null;
+        || value.CheckedFor is { } marked && Covers(marked, arguments)
+        || Walk(value, arguments, passes, found: null);
 
-    // The first thing held that does not fit, and the way to it, or null.
-    public static Mismatch? Find(RecordValue value, IReadOnlyList<TypeExpr> arguments, Func<SExprBase, SExprBase, bool>? passes) =>
-        Walk(value, arguments, passes, traced: true);
+    // Each thing held that does not fit, and the way to it.
+    public static IReadOnlyList<Mismatch> Find(RecordValue value, IReadOnlyList<TypeExpr> arguments,
+        Func<SExprBase, SExprBase, bool>? passes)
+    {
+        var found = new System.Collections.Generic.List<Mismatch>();
+        Walk(value, arguments, passes, found);
+        return found;
+    }
 
-    /// <summary>Whether what a type leads to is a generic union applied to arguments.</summary>
+    /// <summary>The union that a field's type, as its declaration writes it, is of, or null.</summary>
     public static TypeDefUse? SumOf(TypeExpr type) =>
         type is NamedType { Declared: { Definition.Kind: TypeDefKind.Sum } use } ? use : null;
+
+    // The union that a type applies to arguments, and what to, however the type came to be.
+    public static (TypeDef? Definition, IReadOnlyList<TypeExpr> Arguments) Applied(TypeExpr type) =>
+        type is DeclaredType declared ? (declared.Declared?.Definition, declared.Arguments)
+        : SumOf(type) is { } use ? (use.Definition, use.Arguments)
+        : (null, []);
 
     public static bool IsOf(SExprBase value, TypeDefUse use) =>
         value is RecordValue { Type.Sum: { } sum } record && sum.Equals(use.Definition)
@@ -37,42 +51,49 @@ internal static class TypeArguments
     // As the fields of a generic union are when a value of it is made, which leaves nothing to walk down for.
     private static bool AllowAnything(IReadOnlyList<TypeExpr> arguments) => arguments.All(a => a.Equals(TypeExpr.Any));
 
-    private static Mismatch? Walk(RecordValue root, IReadOnlyList<TypeExpr> arguments,
-        Func<SExprBase, SExprBase, bool>? passes, bool traced)
+    // Whether all that the value holds fits. Without somewhere to put what does not, it stops at the first.
+    private static bool Walk(RecordValue root, IReadOnlyList<TypeExpr> arguments,
+        Func<SExprBase, SExprBase, bool>? passes, System.Collections.Generic.List<Mismatch>? found)
     {
         var pending = new Stack<(SExprBase Value, TypeExpr? Type, IReadOnlyList<TypeExpr> Arguments, Trail? Trail)>();
         var seen = new Dictionary<RecordValue, IReadOnlyList<TypeExpr>>(ReferenceEqualityComparer.Instance);
         // False once something is met whose answer can change, after which nothing is marked.
         var lasting = true;
+        var fits = true;
         pending.Push((root, null, arguments, null));
         while (pending.TryPop(out var next))
         {
             var (value, type, applied, trail) = next;
             if (type is not null)
             {
-                if (type is UnionType { Choices: var choices })
+                if (type is UnionType union)
                 {
-                    if (value is NilValue && choices.Contains(TypeExpr.Nil)) continue;
-                    type = choices.FirstOrDefault(c => SumOf(c) is { } of && IsOf(value, of)) ?? type;
+                    if (value is NilValue && union.Choices.Contains(TypeExpr.Nil)) continue;
+                    type = OnlyChoice(value, union);
                 }
 
-                if (SumOf(type) is { } use)
+                if (SumOf(type) is { } use && IsOf(value, use))
                 {
-                    if (!IsOf(value, use)) return Refused(value, type, trail);
                     if (AllowAnything(use.Arguments)) continue;
                     applied = use.Arguments;
                 }
                 else
                 {
                     if (PushItems(value, type, applied, trail)) continue;
-                    if (!TypeRules.Accepts(value, type, passes)) return Refused(value, type, trail);
+                    if (!TypeRules.Accepts(value, type, passes))
+                    {
+                        if (found is null) return false;
+                        fits = false;
+                        found.Add(Refused(value, type, trail));
+                    }
+
                     lasting = lasting && Remembered.Keeps(type, passes);
                     continue;
                 }
             }
 
             var node = (RecordValue)value;
-            if (node.CheckedFor is IReadOnlyList<TypeExpr> marked && Covers(marked, applied)) continue;
+            if (node.CheckedFor is { } marked && Covers(marked, applied)) continue;
             if (seen.TryGetValue(node, out var already) && Covers(already, applied)) continue;
             seen[node] = applied;
             _nodesChecked++;
@@ -82,30 +103,86 @@ internal static class TypeArguments
             {
                 var (index, field) = plan[i];
                 pending.Push((node.Values[index], field, applied,
-                    traced ? new(trail, new(index) { Field = node.Type.Fields[index] }) : null));
+                    Step(trail, new(index) { Field = node.Type.Fields[index] })));
             }
         }
 
-        if (lasting)
+        if (fits && lasting)
             foreach (var (node, applied) in seen)
                 node.CheckedFor = applied;
-        return null;
+        return fits;
+
+        Trail? Step(Trail? before, PathStep step) => found is null ? null : new(before, step);
 
         // Items are walked here too, so that a value that holds others of its type in a collection needs no stack either.
         bool PushItems(SExprBase value, TypeExpr type, IReadOnlyList<TypeExpr> applied, Trail? trail)
         {
-            var (items, item) = (value, type) switch
+            if (!HoldsSum(type)) return false;
+            var held = new System.Collections.Generic.List<(SExprBase, TypeExpr, PathStep)>();
+            switch (value, type)
             {
-                (List list, NamedType { Name: "List" or "Seq", Arguments: [var of] }) => ((IEnumerable<SExprBase>?)list, of),
-                (VectorValue vector, NamedType { Name: "Vector" or "Seq", Arguments: [var of] }) => (vector.Items, of),
-                _ => (null, type)
-            };
-            if (items is null || SumOf(TypeSubstitution.WithoutNil(item)) is null) return false;
-            foreach (var (each, i) in items.Select((each, i) => (each, i)).Reverse())
-                pending.Push((each, item, applied, traced ? new(trail, new(i)) : null));
+                case (List list, NamedType { Name: "List" or "Seq", Arguments: [var of] }):
+                    held.AddRange(list.Select((each, i) => (each, of, new PathStep(i))));
+                    break;
+                case (VectorValue vector, NamedType { Name: "Vector" or "Seq", Arguments: [var of] }):
+                    held.AddRange(vector.Items.Select((each, i) => (each, of, new PathStep(i))));
+                    break;
+                case (SetValue set, NamedType { Name: "Set", Arguments: [var of] }):
+                    held.AddRange(set.Items.Select(each => (each, of, new PathStep(-1))));
+                    break;
+                case (MapValue map, NamedType { Name: "Map", Arguments: [var key, var of] }):
+                    foreach (var entry in map.Items)
+                    {
+                        held.Add((entry.Key, key, new(0, entry.Key, IsKey: true)));
+                        held.Add((entry.Value, of, new(0, entry.Key)));
+                    }
+
+                    break;
+                case (VectorValue vector, TupleType tuple) when vector.Items.Length == tuple.Items.Count:
+                    held.AddRange(vector.Items.Select((each, i) => (each, tuple.Items[i], new PathStep(i))));
+                    break;
+                default:
+                    return false;
+            }
+
+            for (var i = held.Count - 1; i >= 0; i--)
+            {
+                var (each, of, step) = held[i];
+                pending.Push((each, of, applied, Step(trail, step)));
+            }
+
             return true;
         }
     }
+
+    // The one choice that the value can be of, where that can be told without looking into it; else all of them.
+    private static TypeExpr OnlyChoice(SExprBase value, UnionType union)
+    {
+        TypeExpr? only = null;
+        var candidates = 0;
+        var allSums = true;
+        foreach (var choice in union.Choices)
+        {
+            if (choice is NamedType { Name: "nil" }) continue;
+            var use = SumOf(choice);
+            allSums &= use is not null;
+            if (use is not null && !IsOf(value, use)) continue;
+            only = choice;
+            candidates++;
+        }
+
+        // (or T nil) has one choice for any other value, whatever T is.
+        var optional = union.Choices is [NamedType { Name: "nil" }, _] or [_, NamedType { Name: "nil" }];
+        return candidates == 1 && (allSums || optional) ? only! : union;
+    }
+
+    private static bool HoldsSum(TypeExpr type) => SumOf(type) is not null || type switch
+    {
+        NamedType named => named.Arguments.Any(HoldsSum),
+        UnionType union => union.Choices.Any(HoldsSum),
+        TupleType tuple => tuple.Items.Any(HoldsSum),
+        _ => false
+    };
 
     private static Mismatch Refused(SExprBase value, TypeExpr type, Trail? trail)
     {
@@ -158,19 +235,18 @@ internal static class TypeArguments
         };
 
     // Whether the answer for a value of a generic union can never change: the arguments and what the fields hold cannot.
-    public static bool Keeps(TypeDef sum, IReadOnlyList<TypeExpr> arguments, Func<SExprBase, SExprBase, bool>? passes) =>
-        arguments.All(a => Remembered.Keeps(a, passes)) && KeepsFields(sum, passes, []);
-
-    private static bool KeepsFields(TypeDef sum, Func<SExprBase, SExprBase, bool>? passes, HashSet<TypeDef> seen)
+    public static bool Keeps(TypeDef sum, IReadOnlyList<TypeExpr> arguments, Func<SExprBase, SExprBase, bool>? passes)
     {
-        if (!seen.Add(sum)) return true;
-        return sum.Cases.SelectMany(c => c.Fields).Where(f => Depends(f.Type)).All(f => Lasts(f.Type));
-
-        bool Lasts(TypeExpr type) =>
-            type is TypeVariable
-            || (SumOf(TypeSubstitution.WithoutNil(type)) is { } use
-                ? use.Arguments.All(Lasts) && KeepsFields(use.Definition, passes, seen)
-                : type is NamedType { Name: "List" or "Vector", Arguments: [var item] } ? Lasts(item)
-                : Remembered.Keeps(type, passes));
+        if (!arguments.All(a => Remembered.Keeps(a, passes))) return false;
+        var asking = _asking ??= [];
+        if (!asking.Add(sum)) return true;
+        try
+        {
+            return sum.Cases.SelectMany(c => c.Fields).Where(f => Depends(f.Type)).All(f => Remembered.Keeps(f.Type, passes));
+        }
+        finally
+        {
+            asking.Remove(sum);
+        }
     }
 }
