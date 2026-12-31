@@ -6,9 +6,9 @@
 
 ; control: a condition is a Boolean, and cond also takes :else
 (if [test Boolean then Any else Any])
-(when [test Boolean "[body...]" Any])
-(unless [test Boolean "[body...]" Any])
-(while [test Boolean "[forms...]" Any])
+(when [test Boolean body Any])
+(unless [test Boolean body Any])
+(while [test Boolean forms Any])
 (cond [test (or Boolean (one-of :else)) result Any])
 (case [x Any value Any result Any default Any])
 (and [expr Boolean])
@@ -21,7 +21,7 @@
 (throw [exception System.Exception])
 (raise-error [message Any title Any blame Symbol expected Any actual Any explanation Any label Any hint Any
               exception System.Exception fix Any fixes (or Seq nil) fix-title Any confidence (one-of :certain :likely :suggestion)])
-(check-arg [parameter Symbol test Boolean expected Any "[option...]" Any])
+(check-arg [parameter Symbol test Boolean expected Any option Any])
 (check-on-error [parameter Symbol test Boolean expected Any expression Any])
 
 ; definitions that are a name and no more
@@ -44,7 +44,7 @@
 (go [body Any])
 (<! [ch Chan])
 (>! [ch Chan value Any])
-(delay-async [ms (or Number System.TimeSpan)])
+(delay-async [ms (or Integer System.TimeSpan)])
 (dosync [isolation (one-of :snapshot :serializable) body Any])
 (dosync-async [isolation (one-of :snapshot :serializable) body Any])
 (after-commit [body Any])
@@ -65,12 +65,12 @@
 (values-of [type (or Symbol List)])
 (doc [name (or Symbol String)])
 (signature [name (or Symbol String)])
-(meta [name Symbol])
-(meta-of [name Symbol key Any])
-(names ["kind..." Keyword "[option...]" Any])
-(types [namespace (or Symbol List) recursive Keyword "[option...]" Any])
-(namespaces [namespace (or Symbol List) recursive Keyword "[option...]" Any])
-(reflect [type Symbol "static|:instance|:all" Keyword "[option...]" Any])
+(meta [name Any])
+(meta-of [name Any key Any])
+(names ["kind..." Keyword option Any])
+(types [namespace (or Symbol List) recursive Keyword option Any])
+(namespaces [namespace (or Symbol List) recursive Keyword option Any])
+(reflect [type Symbol "static|:instance|:all" Keyword option Any])
 (needs [name Symbol])
 
 ; strings

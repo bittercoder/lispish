@@ -11,7 +11,7 @@ public class FormTypeTests
 
     [Theory]
     [InlineData("if", "test Boolean, then Any, else Any")]
-    [InlineData("when", "test Boolean, [body...] Any")]
+    [InlineData("when", "test Boolean, body Any")]
     [InlineData("quote", "x Any")]
     [InlineData("<!", "ch Chan")]
     [InlineData("new", "Type Symbol, argument Any")]
@@ -29,6 +29,7 @@ public class FormTypeTests
     [InlineData("if", "else")]
     [InlineData("mutable-set", "Type")]
     [InlineData("unknowns", "module")]
+    [InlineData("when", "body")]
     public void A_part_that_may_be_left_out_has_its_whole_name(string name, string part)
     {
         using var evaluator = new Evaluator();
