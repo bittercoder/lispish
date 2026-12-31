@@ -133,7 +133,7 @@ public sealed record Parameter
 
     // In a form, what may be left out or repeats is shown so. Other brackets are the vectors that the form takes.
     internal static Parameter OfForm(string written) =>
-        written is ['[', not ':', .. var inner, ']'] && !inner.Contains(' ') && !inner.EndsWith("...", StringComparison.Ordinal)
+        written is ['[', not ':', .., ']'] && written[1..^1] is var inner && !inner.Contains(' ') && !inner.EndsWith("...", StringComparison.Ordinal)
             ? new(written, inner, ParameterKind.Optional)
             : written.EndsWith("...", StringComparison.Ordinal) && !written.StartsWith('[')
                 ? new(written, written[..^3], ParameterKind.Rest)

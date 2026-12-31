@@ -34,6 +34,7 @@
     <EmbeddedResource Include="lib\core\*.lsp" LogicalName="Lispish.core.%(Filename)%(Extension)" />
     <EmbeddedResource Include="lib\*.lsp" LogicalName="Lispish.lib.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Typing\LibraryTypes.lsp" LogicalName="Lispish.LibraryTypes.lsp" />
+    <EmbeddedResource Include="Typing\FormTypes.lsp" LogicalName="Lispish.FormTypes.lsp" />
   </ItemGroup>
 
   <ItemGroup>

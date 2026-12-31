@@ -1,7 +1,7 @@
 namespace Lispish;
 
-// The types of what the language provides, read from LibraryTypes.lsp. They describe: each function checks its own
-// arguments, so a call pays nothing for them.
+// The types of what the language provides, read from LibraryTypes.lsp for functions and FormTypes.lsp for forms and
+// macros. They describe: each checks its own arguments, so a call pays nothing for them.
 internal static class LibraryTypes
 {
     private sealed record Entry(IReadOnlyDictionary<string, TypeExpr> Parameters, TypeExpr? Result);
@@ -12,7 +12,7 @@ internal static class LibraryTypes
     public static IEnumerable<(string Name, IEnumerable<string> Parameters)> Declared =>
         Entries.Value.Select(e => (e.Key, e.Value.Parameters.Keys));
 
-    /// <summary>The signature with the types of the library's function of the name; as it was, if there are none.</summary>
+    /// <summary>The signature with the types of what the language has by the name; as it was, if there are none.</summary>
     public static CallSignature Apply(string name, CallSignature signature)
     {
         if (!Entries.Value.TryGetValue(name, out var entry)) return signature;
@@ -24,18 +24,25 @@ internal static class LibraryTypes
 
     private static IReadOnlyDictionary<string, Entry> Read()
     {
-        using var stream = typeof(LibraryTypes).Assembly.GetManifestResourceStream("Lispish.LibraryTypes.lsp")!;
-        using var reader = new StreamReader(stream);
         var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
-        foreach (var form in Parser.ParseAll(reader.ReadToEnd()).Cast<List>())
+        foreach (var table in (string[])["Lispish.LibraryTypes.lsp", "Lispish.FormTypes.lsp"])
         {
-            var items = form.ToArray();
-            var pairs = BindingList.Items(items[1])!.ToArray();
-            var parameters = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
-            for (var i = 0; i < pairs.Length; i += 2) parameters.Add(((Symbol)pairs[i]).Name, TypeSyntax.Read(pairs[i + 1]));
-            entries.Add(((Symbol)items[0]).Name, new Entry(parameters, items.Length > 2 ? TypeSyntax.Read(items[2]) : null));
+            using var stream = typeof(LibraryTypes).Assembly.GetManifestResourceStream(table)!;
+            using var reader = new StreamReader(stream);
+            foreach (var form in Parser.ParseAll(reader.ReadToEnd()).Cast<List>()) Add(entries, form);
         }
 
         return entries;
+    }
+
+    private static void Add(Dictionary<string, Entry> entries, List form)
+    {
+        var items = form.ToArray();
+        var pairs = BindingList.Items(items[1])!.ToArray();
+        var parameters = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
+        // A part's name that is no symbol, such as "[body...]", is written as a string.
+        for (var i = 0; i < pairs.Length; i += 2)
+            parameters.Add(pairs[i] is StringValue text ? text.Value : ((Symbol)pairs[i]).Name, TypeSyntax.Read(pairs[i + 1]));
+        entries.Add(((Symbol)items[0]).Name, new Entry(parameters, items.Length > 2 ? TypeSyntax.Read(items[2]) : null));
     }
 }
