@@ -75,7 +75,7 @@ internal sealed record FrameStep : FramePlan
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record LazyFrameValue(FramePlan Plan) : SExprBase
 {
-    internal override string KindName => "LazyPlan";
+    internal override string KindName => "LazyFrame";
 
     public override string ToSyntax()
     {

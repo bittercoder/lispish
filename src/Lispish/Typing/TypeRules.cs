@@ -28,7 +28,7 @@ internal static class TypeRules
 
     private static readonly HashSet<string> Fractional = ["Single", "Double", "Decimal", "Ratio"];
 
-    private static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "Map", "LazySeq", "Array", "Seq"];
+    internal static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "Map", "LazySeq", "Array", "Seq"];
 
     public static CarriedType Carry(TypeExpr type)
     {
@@ -228,6 +228,9 @@ internal static class TypeRules
         "Ref" => value is RefValue,
         "Chan" => value is ChanValue,
         "Agent" => value is AgentCell,
+        "Frame" => value is FrameValue,
+        "GroupedFrame" => value is GroupedFrameValue,
+        "LazyFrame" => value is LazyFrameValue,
         "Boolean" => value is BooleanValue,
         "String" => value is StringValue,
         "Char" => value is CharacterValue,

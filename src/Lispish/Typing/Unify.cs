@@ -13,7 +13,7 @@ internal static class Unify
 
     public static bool HasVariables(TypeExpr type) => type switch
     {
-        TypeVariable => true,
+        TypeVariable or MatchType => true,
         NamedType n => n.Arguments.Any(HasVariables),
         UnionType u => u.Choices.Any(HasVariables),
         TupleType t => t.Items.Any(HasVariables),

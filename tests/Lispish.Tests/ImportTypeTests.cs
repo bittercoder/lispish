@@ -31,7 +31,7 @@ public class ImportTypeTests
     public void Check_knows_the_name_the_import_gives()
     {
         using var folder = new ScriptFolder();
-        folder.Write("app.lsp", "(import System.Collections.Generic.List<>)\n(defn f [] (new List<int>))\n(import System.Math)\n(Math:Max 1 2)");
+        folder.Write("app.lsp", "(import System.Collections.Generic.Queue<>)\n(defn f [] (new Queue<int>))\n(import System.Math)\n(Math:Max 1 2)");
         var errors = new StringWriter();
 
         var code = Check.Run(Path.Combine(folder.Path, "app.lsp"), new StringWriter(), errors);

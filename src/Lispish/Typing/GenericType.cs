@@ -15,6 +15,14 @@ internal sealed class GenericType(string name, IReadOnlyList<string> variables, 
         var bound = variables.Select((v, i) => (v, Type: i < arguments.Count ? arguments[i] : Any))
             .ToDictionary(p => p.v, p => p.Type, StringComparer.Ordinal);
         var applied = TypeSubstitution.Of(body, v => bound.GetValueOrDefault(v.Name));
+        // A match-type that has its answer is shown as that, and keeps how it was asked.
+        if (body is MatchType && applied is not MatchType && arguments.Count > 0)
+        {
+            var asked = Applied(name, arguments);
+            var chosen = applied.Because is { } why ? applied.Chosen($"{asked} is {applied}, as {why}") : applied;
+            return chosen.Computed(asked);
+        }
+
         return applied is DeclaredType declared
             ? declared.WithArguments(arguments)
             : arguments.Count == 0 ? applied.Named(name) : applied.Named(Applied(name, arguments));
@@ -30,6 +38,7 @@ internal static class TypeSubstitution
         return type switch
         {
             TypeVariable v => bound(v) ?? v,
+            MatchType m => m.Substitute(bound),
             NamedType { Arguments.Count: > 0 } n => new NamedType(n.Name, [.. n.Arguments.Select(Each)]),
             UnionType u => Union([.. u.Choices.Select(Each)]),
             IntersectionType all => new IntersectionType([.. all.All.Select(Each)]),

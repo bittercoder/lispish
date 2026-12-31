@@ -72,7 +72,7 @@ public sealed partial class Evaluator
         {
             if (SpecialFormOf(head.Name) is not null || !env.TryLookup(head.Name, out var value)) return null;
             if (evaluator.ResultOfCall(head, env) is not { } signature) return null;
-            return value is ClosureValue closure && !evaluator.IsLibrarys(Unprefixed(head.Name), value)
+            return value is ClosureValue closure && evaluator.LibraryNameOf(Unprefixed(head.Name), value) is null
                 ? new Callable.Program(closure)
                 : new Callable.Library(signature);
         }
@@ -90,7 +90,7 @@ public sealed partial class Evaluator
         {
             MacroValue { Returns: { } returns } => new CallSignature(head.Name, []).Returning(returns.Type),
             _ => SignatureOfValue(head.Name, value) is { } found
-                ? IsLibrarys(Unprefixed(head.Name), value) ? LibraryTypes.Apply(Unprefixed(head.Name), found) : found
+                ? LibraryNameOf(Unprefixed(head.Name), value) is { } own ? LibraryTypes.Apply(own, found) : found
                 : null
         };
         // What an async function declares is what await gives, and the call itself gives a task.

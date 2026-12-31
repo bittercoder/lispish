@@ -132,12 +132,27 @@ public sealed record Parameter
     }
 
     // In a form, what may be left out or repeats is shown so. Other brackets are the vectors that the form takes.
-    internal static Parameter OfForm(string written) =>
-        written is ['[', not ':', .. var inner, ']'] && !inner.Contains(' ') && !inner.EndsWith("...", StringComparison.Ordinal)
-            ? new(written, inner, ParameterKind.Optional)
-            : written.EndsWith("...", StringComparison.Ordinal) && !written.StartsWith('[')
-                ? new(written, written[..^3], ParameterKind.Rest)
-                : Of(written, ParameterKind.Positional);
+    internal static Parameter OfForm(string written)
+    {
+        if (written is ['[', not ':', .., ']'] && !written.Contains(' '))
+        {
+            var inner = written[1..^1];
+            return inner.EndsWith("...", StringComparison.Ordinal)
+                ? new(written, inner[..^3], ParameterKind.Rest)
+                : new(written, inner, ParameterKind.Optional);
+        }
+
+        return written.EndsWith("...", StringComparison.Ordinal) && !written.StartsWith('[')
+            ? new(written, written[..^3], ParameterKind.Rest)
+            : Of(written, ParameterKind.Positional);
+    }
+
+    // The parameter written again with another type.
+    internal Parameter Retyped(TypeExpr type)
+    {
+        var written = TypeSyntax.Annotate(Name, Default, type.ToString());
+        return new(Kind == ParameterKind.Rest ? "& " + written : written, Name, Kind) { Default = Default, Type = type, Doc = Doc };
+    }
 
     internal Parameter As(ParameterKind kind)
     {
@@ -235,7 +250,9 @@ public sealed record CallSignature
         if (Result is { } result && !result.Equals(TypeExpr.Any))
             {
             var gives = IsAwaited ? "Await gives" : "Returns";
-            said.Add(Knowledge == Knowledge.CheckedAtRunTime ? $"{gives} {result}, checked when it runs." : $"{gives} {result}.");
+            var how = result.Because is { } why ? $", as {why}" : result.Rule is { } rule ? $", from {rule}" : "";
+            var checkedLater = Knowledge == Knowledge.CheckedAtRunTime ? ", checked when it runs" : "";
+            said.Add($"{gives} {result}{how}{checkedLater}.");
         }
         else if (Result is null && IsFunction && sayUnknown)
             said.Add($"Returns: unknown until it runs, as {Name} does not say what it returns."

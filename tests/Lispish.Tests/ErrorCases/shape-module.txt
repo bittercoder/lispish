@@ -6,4 +6,4 @@ error: Missing part
 
 module is written:
 
-    (module name (export name...))
+    (module name (:meta entry...) (export name...))

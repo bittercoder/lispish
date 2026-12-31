@@ -85,7 +85,7 @@ public sealed partial class Evaluator
         {
             var last = await Carry(EvalAllButLastAsync(closure.Body, scope));
             var expected = new System.Collections.Generic.List<Pending>();
-            if (closure.Returns is not null) Expect(ref expected!, closure, at);
+            if (closure.Returns is not null) Expect(ref expected!, closure, scope, at);
             var result = await Carry(EvalAsync(last, scope, tail: true, expected));
             if (awaitsResult && TaskOf(result) is { } task)
             {
@@ -201,7 +201,7 @@ public sealed partial class Evaluator
                                 {
                                     deferred.Deprecated.Value?.Invoke(call.Position);
                                     (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
-                                    if (next.Returns is not null) Expect(ref expected, next, call.Position);
+                                    if (next.Returns is not null) Expect(ref expected, next, env, call.Position);
                                     expanded = null;
                                     expansions = 0;
                                     continue;

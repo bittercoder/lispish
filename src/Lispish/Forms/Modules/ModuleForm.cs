@@ -6,7 +6,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class ModuleForm() : KernelForm("module")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file.")
+    protected override Evaluator.SpecialForm Describe() => new("(module name (:meta entry...) (export name...))", "The first form of a file that is a module, where (:meta ...) may be left out. What it exports is what it has defined by the end of the file.")
     {
         Parts = [FormPart.Data("name"), FormPart.Data("[export...]") with { IsBody = true }],
         Arity = new(1, int.MaxValue, "name")
