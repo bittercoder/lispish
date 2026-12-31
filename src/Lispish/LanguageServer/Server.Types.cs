@@ -571,12 +571,11 @@ internal sealed partial class Server
         // In a match on a declared (Expr T), each case that says what it makes says what T is in its branch.
         if (strict)
             foreach (var (closure, form, last) in variableResults)
-                if (BranchResults(closure, last) is var branches)
-                    foreach (var (code, said) in branches)
-                        if (Evaluator.Unfit(closure.Name ?? "the function",
-                                new DeclaredParameter("the result", said, Unify.Show(said), closure.Returns!.At), code, form,
-                                KnownAs, typeSource.IsLanguage) is { } wrong)
-                            Report(wrong);
+                foreach (var (code, said) in BranchResults(closure, last))
+                    if (Evaluator.Unfit(closure.Name ?? "the function",
+                            new DeclaredParameter("the result", said, Unify.Show(said), closure.Returns!.At), code, form,
+                            KnownAs, typeSource.IsLanguage) is { } wrong)
+                        Report(wrong);
 
         IEnumerable<(SExprBase Result, TypeExpr Said)> BranchResults(ClosureValue closure, List written)
         {

@@ -5,10 +5,10 @@ using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
-/// <summary>What was read from a <see cref="LispishTypeAttribute"/>, or why it could not be.</summary>
+/// <summary>The declaration read from a <see cref="LispishTypeAttribute"/>, or why it could not be.</summary>
 /// <param name="Value">What it says, or null where there is no attribute or it cannot be read.</param>
 /// <param name="Problem">Why it cannot be read, or null.</param>
-internal sealed record SchemaRead<T>(T? Value, string? Problem = null) where T : class;
+internal sealed record SchemaRead(TypeDef? Value, string? Problem = null);
 
 /// <summary>
 /// Writes a declaration or a type as the data of a <see cref="LispishTypeAttribute"/>, and reads it back. A type is
@@ -19,7 +19,7 @@ internal sealed record SchemaRead<T>(T? Value, string? Problem = null) where T :
 internal static class TypeSchema
 {
     // Weakly, as the types of a disposed evaluator are unloaded.
-    private static readonly ConditionalWeakTable<Type, SchemaRead<TypeDef>> Declarations = new();
+    private static readonly ConditionalWeakTable<Type, SchemaRead> Declarations = new();
 
     /// <summary>The attribute that declares <paramref name="definition"/> on the type made for it.</summary>
     /// <param name="definition">What is declared.</param>
@@ -77,7 +77,7 @@ internal static class TypeSchema
         public string Write(TypeExpr type)
         {
             if (type.Declared is { Definition.Kind: not TypeDefKind.Choice } use) return Reference(type, use);
-            if (type is DeclaredType declared) return Applied(Text(declared.Name), declared.Arguments);
+            if (type is DeclaredType declared) return ByName(Text(declared.Name), declared.Arguments);
             var written = Spelled(type);
             // A name that deftype gave, or the declaration that a choice is of, is how it is shown.
             return type.ToString() == type.WorkedOut ? written : $"(%as {Text(type.ToString())} {written})";
@@ -89,7 +89,7 @@ internal static class TypeSchema
             var arguments = type is DeclaredType declared ? declared.Arguments : use.Arguments;
             var index = !use.Definition.Equals(self) && classOf(use.Definition) is { } made ? Index(made) : -1;
             var plain = index < 0
-                ? Applied(Text(name), arguments)
+                ? ByName(Text(name), arguments)
                 : $"(%ref {string.Join(' ', arguments.Select(Write).Prepend(Text(name)).Prepend($"{index}"))})";
             var shown = type.ToString();
             var spelled = arguments.Count == 0 ? name : $"({string.Join(' ', arguments.Select(a => a.ToString()).Prepend(name))})";
@@ -97,7 +97,7 @@ internal static class TypeSchema
         }
 
         // A declaration by its name, which is all there is of one that has no class to refer to.
-        private string Applied(string name, IReadOnlyList<TypeExpr> arguments) =>
+        private string ByName(string name, IReadOnlyList<TypeExpr> arguments) =>
             $"(%ref {string.Join(' ', arguments.Select(Write).Prepend(name).Prepend("-1"))})";
 
         private string Spelled(TypeExpr type) => type switch
@@ -147,7 +147,6 @@ internal static class TypeSchema
         private string Bounded(BoundedType bounded)
         {
             var bounds = bounded.Bounds.Select(b => $":{b.Name}{string.Concat(b.Values.Select(v => " " + v.ToSyntax()))}");
-            var inner = Write(bounded.Type);
             // Bounds are written after a type's name and what it is applied to, whatever name deftype gave it.
             if (bounded.Type is NamedType { Declared: null } named && BuiltInType.All.ContainsKey(named.Name))
             {
@@ -156,14 +155,14 @@ internal static class TypeSchema
                 return bounded.Type.ToString() == bounded.Type.WorkedOut ? written : $"(%as {Text(bounded.WorkedOut)} {written})";
             }
 
-            return $"(%bounded {inner} {string.Join(' ', bounds)})";
+            return $"(%bounded {Write(bounded.Type)} {string.Join(' ', bounds)})";
         }
     }
 
     /// <summary>
     /// The declaration that a .NET type carries, by its own attribute or, for a case of a sum, by its base class's.
     /// </summary>
-    public static SchemaRead<TypeDef> Declaration(Type type)
+    public static SchemaRead Declaration(Type type)
     {
         if (Declarations.TryGetValue(type, out var known)) return known;
         LispishTypeAttribute? attribute;
@@ -231,11 +230,11 @@ internal static class TypeSchema
         or IndexOutOfRangeException or FormatException or OverflowException or ArgumentException or InvalidOperationException or TypeLoadException or IOException
         or CustomAttributeFormatException or BadImageFormatException;
 
-    private static SchemaRead<TypeDef> Unknown(string name, int version) => new(null,
+    private static SchemaRead Unknown(string name, int version) => new(null,
         $"the LispishType attribute of {name} is of version {version}, and this Lispish reads version "
         + $"{LispishTypeAttribute.CurrentVersion}, so {name} is taken as the .NET type it is");
 
-    private static SchemaRead<TypeDef> Keep(Type type, SchemaRead<TypeDef> read)
+    private static SchemaRead Keep(Type type, SchemaRead read)
     {
         Declarations.AddOrUpdate(type, read);
         return read;
@@ -344,7 +343,6 @@ internal static class TypeSchema
         if (definition is null) return new NamedType(name, arguments);
         if (definition.Kind == TypeDefKind.Sum && name != definition.Name) return definition.Reference(name);
         var reference = definition.Reference();
-        if (reference is not GenericType open) return reference;
-        return open.Apply(arguments);
+        return reference is GenericType open ? open.Apply(arguments) : reference;
     }
 }
