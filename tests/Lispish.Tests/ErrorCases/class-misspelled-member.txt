@@ -1,0 +1,9 @@
+error: Unknown member
+  ┌─ class-misspelled-member.lsp:1:15
+  │
+1 │ (defclass Foo (:implments System.IDisposable) (method Dispose [this] System.Void nil))
+  │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ defclass has no :implments member here
+
+Did you mean :implements?
+
+    (defclass Foo (:implements System.IDisposable) (method Dispose [this] System.Void nil))

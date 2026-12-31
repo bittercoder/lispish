@@ -163,10 +163,12 @@ public sealed class MatchCoverageTests
     [InlineData("(match \"a\" (String s :Length n) n)", "1")]
     [InlineData("(match 5 (String s) 1 :else 2)", "2")]
     [InlineData("(match 2 (Double _) 1 (BigInteger _) 2 (Int32 _) 3 (Int64 _) 4)", "4")]
+#if NET11_0_OR_GREATER
     [InlineData("(deftype N (or Integer String)) (defunion V long string) (match (new V 5) (N n) n)", "5")]
     [InlineData("(defunion V long string) (match (new V 5) (Integer n) n (String s) 0)", "5")]
     [InlineData("(defunion V long string) (try (match (new V 5) (String s) 0) (catch System.Exception e (.Contains (.Message e) \"missing Int64\")))",
         "true")]
+#endif
     public void A_pattern_can_name_a_type_that_only_Lispish_has(string source, string expected)
     {
         using var evaluator = new Evaluator();

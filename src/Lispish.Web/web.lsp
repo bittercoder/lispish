@@ -18,17 +18,7 @@
 
 ;---- checks of what was written, each shown at the part that is wrong
 
-(def %endpoint-verbs '("get" "post" "put" "delete" "patch" "head" "options"))
-(def %endpoint-options '(":prefix" ":meta" ":assembly-load-context"))
 (def %lifetimes '(":singleton" ":scoped" ":transient"))
-
-(def %endpoint-shape
-  "An endpoint is (verb route [parameter...] body...), as in (get \"/todos\" [] string \"x\").")
-
-(defn %endpoint-fail [part message label hint]
-  (%syntax-error part "Bad endpoint" (System.String:Concat "defendpoints: " message) label hint))
-
-(defn %endpoint-one-of? [x xs] (any? (fn [y] (equals x y)) xs))
 
 (defn endpoint-verb-attribute [verb]
   (case verb
@@ -45,17 +35,10 @@
   (System.String:Concat (.ToUpperInvariant (pr-str verb)) " " route))
 
 (defn %check-endpoint [clause]
-  (unless (and (list? clause) (not (empty? clause)))
-    (%endpoint-fail clause "expected (verb route [parameter...] body...)" "this is not an endpoint" %endpoint-shape))
+  (%check-endpoint-words clause)
   (let [verb (first clause)]
     (cond
-     (keyword? verb)
-     (unless (%endpoint-one-of? (pr-str verb) %endpoint-options)
-       (%unknown-word verb "Unknown option" (System.String:Concat "defendpoints: unknown option " (pr-str verb))
-                      "defendpoints has no such option" %endpoint-options "options"))
-     (not (%endpoint-one-of? (pr-str verb) %endpoint-verbs))
-     (%unknown-word verb "Unknown verb" (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or options")
-                    "this is not a verb" %endpoint-verbs "verbs")
+     (keyword? verb) nil
      (empty? (rest clause))
      (%endpoint-fail clause "an endpoint needs a route, parameters and a body" "this has no route" %endpoint-shape)
      (not (string? (second clause)))

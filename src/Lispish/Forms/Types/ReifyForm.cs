@@ -10,7 +10,8 @@ internal sealed class ReifyForm() : WaitingForm("reify")
     protected override Evaluator.SpecialForm Describe() => new("(reify clause...)", "Makes one object of a class that has no name, whose methods see the variables around it.")
     {
         Parts = [.. P.ReifyParts],
-        Arity = Evaluator.Arity.Unchecked
+        Arity = Evaluator.Arity.Unchecked,
+        CheckStatically = static (_, form) => Evaluator.CheckObjectMembers(form)
     };
 
     public override Step Evaluate(EvalContext context, List form)

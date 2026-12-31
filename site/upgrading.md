@@ -46,7 +46,7 @@ It lists under "Change these too" a version that it can't change, such as one wr
 
 ## From 0.7
 
-A condition has to be `true` or `false` in Lispish {{next}}. `nil` and other values are an error.
+A condition has to be `true` or `false` in Lispish 0.8.0. `nil` and other values are an error.
 
 ```lisp
 (if nil 1 2)

@@ -194,3 +194,35 @@
                                    nil
                                    `(fn-async [~(second terminate) ~(nth 2 terminate)] ~@(rest (rest (rest terminate)))))
                               ~state))))))
+
+; The words of defendpoints, which is a form of the web host. They are here so that lispish check, which does not load
+; the host, can tell a clause that it does not have.
+(def %endpoint-verbs '("get" "post" "put" "delete" "patch" "head" "options"))
+(def %endpoint-options '(":prefix" ":meta" ":assembly-load-context"))
+(def %endpoint-shape
+  "An endpoint is (verb route [parameter...] body...), as in (get \"/todos\" [] string \"x\").")
+
+(defn %endpoint-fail [part message label hint]
+  (%syntax-error part "Bad endpoint" (System.String:Concat "defendpoints: " message) label hint))
+
+(defn %endpoint-one-of? [x xs] (any? (fn [y] (equals x y)) xs))
+
+; What can be told of a clause from its words alone, which lispish check also does.
+(defn %check-endpoint-words [clause]
+  (unless (and (list? clause) (not (empty? clause)))
+    (%endpoint-fail clause "expected (verb route [parameter...] body...)" "this is not an endpoint" %endpoint-shape))
+  (let [verb (first clause)]
+    (cond
+     (keyword? verb)
+     (do
+       (%old-option clause "defendpoints")
+       (unless (%endpoint-one-of? (pr-str verb) %endpoint-options)
+         (%unknown-word verb "Unknown option" (System.String:Concat "defendpoints: unknown option " (pr-str verb))
+                        "defendpoints has no such option" %endpoint-options "options")))
+     (not (%endpoint-one-of? (pr-str verb) %endpoint-verbs))
+     (%unknown-word verb "Unknown verb" (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or options")
+                    "this is not a verb" %endpoint-verbs "verbs")
+     :else
+     ; The body follows the route, the parameters and a return type, if one is written.
+     (let [after (rest (rest (rest clause)))]
+       (%old-attributes (if (and (not (empty? after)) (symbol? (first after))) (rest after) after) "defendpoints")))))

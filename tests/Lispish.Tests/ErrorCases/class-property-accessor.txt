@@ -1,0 +1,9 @@
+error: Unknown member
+  ┌─ class-property-accessor.lsp:1:29
+  │
+1 │ (defclass A (property P int (gte [this] 1)))
+  │                             ^^^^^^^^^^^^^^ defclass has no gte member here
+
+Did you mean get?
+
+    (defclass A (property P int (get [this] 1)))
