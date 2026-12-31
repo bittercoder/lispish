@@ -4,7 +4,11 @@ using System.Runtime.CompilerServices;
 namespace Lispish;
 
 // The type declared for one parameter, or for a name that def binds.
-internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At);
+internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At)
+{
+    // Why the type is what it is, where it was worked out and not declared.
+    public string? Why { get; init; }
+}
 
 // The declared types of a function's parameters, in step with them, and the scope their tests are run in.
 internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, Environment Scope)

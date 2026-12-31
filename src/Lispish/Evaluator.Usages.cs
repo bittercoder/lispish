@@ -518,7 +518,8 @@ public sealed partial class Evaluator
             """,
         ["infer"] = """
             (= (:type (infer [1 2 3])) (quote Vector))   ;=> true
-            (:knowledge (infer (first [1 2])))           ;=> :unknown
+            (= (:type (infer (first [1 2]))) (quote (or Integer nil)))   ;=> true
+            (:knowledge (infer (get {} :a)))             ;=> :unknown
             """,
         ["unknowns"] = """
             (defn answer [] 42)

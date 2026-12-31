@@ -72,6 +72,7 @@ internal static class TypeRules
         TupleType tuple => Items(value) is { } items && items.Count() == tuple.Items.Count
             && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes)),
         FunctionType => Evaluator.IsCallable(value),
+        RecordStaticType known => value is RecordValue made && made.Type.Name == known.Name,
         TypeVariable variable => variable.Constraints.All(c => Meets(value, c)),
         _ => true
     };
