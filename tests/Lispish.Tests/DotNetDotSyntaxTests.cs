@@ -177,7 +177,7 @@ public class DotNetDotSyntaxTests
 
     [Fact]
     public void SetWorksThroughAColonChain() =>
-        Assert.Equal("6", Eval("(set! Lispish.Tests.DotHolder:Current.Number 6) Lispish.Tests.DotHolder:Current.Number"));
+        Assert.Equal("6", Eval("(set! Lispish.Tests.DotHolder:Other.Number 6) Lispish.Tests.DotHolder:Other.Number"));
 
     [Fact]
     public void AnUnknownTypeBehindAQuestionMarkIsStillReportedByName() =>
@@ -214,6 +214,7 @@ public sealed class DotChainHolder
 public static class DotHolder
 {
     public static DotInner Current { get; } = new();
+    public static DotInner Other { get; } = new();
     public static int Shared { get; set; }
     public static event Action<int>? Shouted;
     public static void Shout(int n) => Shouted?.Invoke(n);
