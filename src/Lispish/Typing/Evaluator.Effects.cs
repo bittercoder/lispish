@@ -19,6 +19,16 @@ public sealed partial class Evaluator
         private Frame? _frame;
         private readonly List<Cause> _causes = [];
 
+        // What has been found in each function that was looked at to the end, so that it is looked at once.
+        private readonly Dictionary<ClosureValue, (Cause[] Causes, int[] Of)> _done = new(ReferenceEqualityComparer.Instance);
+
+        // Functions that call one another in many ways are not followed for ever.
+        private int _left = 2000;
+        private int _calledBack;
+
+        // A function that is being defined, whose name may still have what it had before.
+        private ClosureValue? _self;
+
         // The names that are bound to atoms in a text that has not run.
         public IReadOnlySet<string> Atoms { get; init; } = new HashSet<string>();
 
@@ -31,12 +41,28 @@ public sealed partial class Evaluator
         public Effects Found => new([.. _causes], [.. _of]);
 
         // The function asked about, whose parameters are what its effects may be of.
-        public void Asked(ClosureValue closure, string name) =>
+        public void Asked(ClosureValue closure, string name)
+        {
+            _self = closure;
             _of.AddRange(Closure(closure, name).Select(i => closure.Parameters[i].TrimEnd()));
+        }
 
         // Looks at a body, and gives the places of the parameters that it calls.
         private IReadOnlyCollection<int> Closure(ClosureValue closure, string caller)
         {
+            if (_done.TryGetValue(closure, out var known))
+            {
+                _causes.AddRange(known.Causes);
+                return known.Of;
+            }
+
+            if (_left-- <= 0)
+            {
+                Add(Effect.Unknown, caller, "more functions than can be followed", default);
+                return [];
+            }
+
+            var (from, calledBack) = (_causes.Count, _calledBack);
             var frame = new Frame();
             var outer = _frame;
             _walking.Add(closure, frame);
@@ -71,6 +97,12 @@ public sealed partial class Evaluator
 
             _walking.Remove(closure);
             _frame = outer;
+            // One of each is enough to say why, and the first is the one that is said.
+            var causes = _causes.Skip(from).DistinctBy(c => (c.Effect, c.Repeats, c.At, c.Called)).ToArray();
+            _causes.RemoveRange(from, _causes.Count - from);
+            _causes.AddRange(causes);
+            // What a function that calls back to one around it does is not all known until that one is done.
+            if (calledBack == _calledBack) _done[closure] = (causes, [.. frame.Of]);
             return frame.Of;
         }
 
@@ -205,7 +237,9 @@ public sealed partial class Evaluator
                 return;
             }
 
-            if (!env.TryLookup(name, out var value))
+            var bound = env.TryLookup(name, out var value);
+            if (_self is { Name: { } self } && self == name) (bound, value) = (true, _self);
+            if (!bound)
             {
                 if (SpecialFormOf(name) is not null) Form(name, call, env, locals, caller, at);
                 else
@@ -243,6 +277,8 @@ public sealed partial class Evaluator
         private void Marked(string mark, List call, Environment env, HashSet<string> locals, string caller, string name,
             SourcePosition at)
         {
+            // The function that changes what is held is called here.
+            if (name is "swap!" or "commute!" && call.Count > 2) Function(call[2], env, locals, caller);
             if (mark == "pure") return;
             if (mark == "given")
             {
@@ -263,6 +299,7 @@ public sealed partial class Evaluator
         {
             if (_walking.TryGetValue(closure, out var walked))
             {
+                if (walked != _frame) _calledBack++;
                 walked.Again.Add((call.Rest.ToArray(), env, locals, name));
                 return;
             }
@@ -326,7 +363,9 @@ public sealed partial class Evaluator
                         // One that calls itself is bound before its body is looked at.
                         if (function) BindFunction(((Symbol)bindings[i]).Name, inner);
                         Code(bindings[i + 1], env, inner, caller);
-                        if (!function) Bind(bindings[i], inner);
+                        if (function) continue;
+                        Bind(bindings[i], inner);
+                        Defaults(bindings[i], env, inner, caller);
                     }
 
                     foreach (var item in items.Skip(1)) Code(item, env, inner, caller);
@@ -337,6 +376,7 @@ public sealed partial class Evaluator
                     if (items.Length <= first) return;
                     Bind(items[first], bound);
                     if (bound.Contains("where")) Add(Effect.Unknown, caller, "a where test", at);
+                    Defaults(items[first], env, bound, caller);
                     foreach (var item in items.Skip(first + 1)) Code(item, env, bound, caller);
                     return;
                 case "set!":
@@ -384,6 +424,23 @@ public sealed partial class Evaluator
             }
         }
 
+        // The code in a pattern: what each name of :or is when the value has none for it.
+        private void Defaults(SExprBase pattern, Environment env, HashSet<string> locals, string caller)
+        {
+            var parts = pattern switch
+            {
+                List list => list,
+                VectorValue vector => vector.Items,
+                MapValue map => map.Items.SelectMany(e => new[] { e.Key, e.Value }),
+                _ => []
+            };
+            if (pattern is MapValue shape)
+                foreach (var (key, value) in shape.Items)
+                    if (key is KeywordValue { Name: "or" } && value is MapValue fallbacks)
+                        foreach (var fallback in fallbacks.Items.Values) Code(fallback, env, locals, caller);
+            foreach (var part in parts) Defaults(part, env, locals, caller);
+        }
+
         // Marks a local that is a function written there, which no name written by a program can be.
         private const string LocalFunction = "\0fn ";
 
@@ -411,7 +468,8 @@ public sealed partial class Evaluator
                     foreach (var item in vector.Items) Bind(item, names);
                     break;
                 case MapValue map:
-                    foreach (var (key, value) in map.Items)
+                    // What :or gives is code that is run, not names that are bound.
+                    foreach (var (key, value) in map.Items.Where(e => e.Key is not KeywordValue { Name: "or" }))
                     {
                         Bind(key, names);
                         Bind(value, names);
@@ -425,19 +483,31 @@ public sealed partial class Evaluator
     private Effects EffectsOf(SExprBase value, string name, Environment env)
     {
         var walk = new EffectWalk(this);
-        // What the table says of one of the language's own functions is taken before what its code shows.
-        var marked = _core.TryLookup(Unprefixed(name), out var own) && ReferenceEquals(own, value)
-            && EffectTable.Of(Unprefixed(name)) is not null;
-        var closure = marked ? null : value as ClosureValue;
-        if (closure is not null) walk.Asked(closure, name);
-        // A value that is called by its name, as a built-in is.
-        else walk.Code(new List([new Symbol(name)]), env, [], name);
-        var found = walk.Found;
-        if (closure is not null) return found;
-        // A built-in does it itself, with no call to name; one that is given a function has that one's effect.
-        return marked && EffectTable.Of(Unprefixed(name)) == "given"
-            ? new Effects([], ["f"])
-            : new Effects([.. found.Causes.Select(c => c with { Chain = [] })], []);
+        // What is not written in Lispish is known only by the name that the language has it by.
+        var own = value switch
+        {
+            BuiltinFunction built => built.Name,
+            GenericFunction => name,
+            ClosureValue closure => closure.Name,
+            _ => null
+        };
+        var library = own is not null && _core.TryLookup(Unprefixed(own), out var held) && ReferenceEquals(held, value);
+        var mark = library ? EffectTable.Of(Unprefixed(own!)) : null;
+        if (value is ClosureValue written && mark is null)
+        {
+            walk.Asked(written, name);
+            return walk.Found;
+        }
+
+        if (mark == "given") return new Effects([], ["f"]);
+        if (library)
+            walk.Code(new List([new Symbol(own!)]), _core, [], own!);
+        else if (value is BuiltinFunction { Tests: not null } or BuiltinFunction { Makes: not null }
+                 || value is GenericFunction)
+            walk.Code(new List([new Symbol(name)]), env, [], name);
+        else return new Effects([new Cause(Effect.Unknown, false, [], default)], []);
+        // A built-in does it itself, with no call to name.
+        return new Effects([.. walk.Found.Causes.Select(c => c with { Chain = [] })], []);
     }
 
     private void DefineEffects() => DefineBuiltin("%effect-of", (args, _) =>

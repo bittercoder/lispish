@@ -68,20 +68,33 @@ public sealed partial class Evaluator
         }
     }
 
-    private EditorLimits? _limits;
+    [ThreadStatic] private static EditorLimits? t_limits;
+    private readonly Lock _editor = new();
+    private int _editorRuns;
+    private long _programLimit;
 
-    // Runs what an editor runs while code is typed, which is given up where it takes too long.
+    // Runs what an editor runs while code is typed, which is given up where it takes too long. The limit is this thread's
+    // alone: the step limit is only lowered so that each step is looked at.
     private T WithinEditorLimits<T>(Func<T> work)
     {
-        var (taken, limit, outer) = (_steps, _stepLimit, _limits);
-        (_limits, _stepLimit) = (new EditorLimits(), _steps);
+        var outer = t_limits;
+        lock (_editor)
+        {
+            if (_editorRuns++ == 0) _programLimit = _stepLimit;
+            _stepLimit = 0;
+        }
+
+        t_limits = new EditorLimits();
         try
         {
             return work();
         }
         finally
         {
-            (_steps, _stepLimit, _limits) = (taken, limit, outer);
+            t_limits = outer;
+            lock (_editor)
+                if (--_editorRuns == 0)
+                    _stepLimit = _programLimit;
         }
     }
 
@@ -94,13 +107,15 @@ public sealed partial class Evaluator
     // The limit is taken away as it is passed, so that what cleans up after the code is not stopped as well.
     private void Exceeded()
     {
-        // What an editor runs is looked at after each step, for the time and memory that it has taken.
-        if (_limits is { } limits && limits.AllowsAnother())
+        if (t_limits is { } limits)
         {
-            _stepLimit = _steps + 1;
-            return;
+            // What an editor runs is looked at after each step, for the time and memory that it has taken.
+            if (limits.AllowsAnother()) return;
+            throw new StepLimitExceeded();
         }
 
+        // Another thread of the program's is held only to its own limit.
+        if (_editorRuns > 0 && _steps <= _programLimit) return;
         _stepLimit = long.MaxValue;
         throw new StepLimitExceeded();
     }

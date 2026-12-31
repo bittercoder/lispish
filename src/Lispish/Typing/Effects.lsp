@@ -1,6 +1,7 @@
 ; What the built-in names do besides giving a result, which nothing else can tell. A name that is not here is unknown,
 ; unless it is written in Lispish, where it is worked out from what it calls. A pure one may be run by an editor while
-; code is typed, so it must neither call a function that it is given, which is "given", nor make something without end. "repeats" are the
+; code is typed, so it must neither call a function that it is given, which is "given", nor make something without end, or of any
+; size that is asked for, as padding does. "repeats" are the
 ; effects that a transaction does again each time it is run again.
 
 (pure
@@ -9,7 +10,7 @@
   number? integer? string? symbol? keyword? not xor nil? some? identity
   byte int bigint float double decimal
   ; text
-  str pr-str join format pad-left pad-right zero-pad center title-case symbol
+  str pr-str join title-case symbol
   ; collections
   list list? vector vector? vec set set? hash-map hash-map? get assoc dissoc keys vals has? conj disj
   cons first rest last second nth count empty? car cdr caar cadr cdar cddr caaar caadr cadar caddr cdaar cdadr cddar cdddr

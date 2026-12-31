@@ -136,7 +136,7 @@ public sealed partial class Evaluator
             if (code is VectorValue vector)
                 foreach (var item in vector.Items) Visit(item, locals);
             if (code is not List { IsEmpty: false } list) return;
-            if (list.First is Symbol { Package: null, Name: "dosync" })
+            if (list.First is Symbol { Package: null, Name: "dosync" or "dosync-async" })
             {
                 var walk = new EffectWalk(this) { Atoms = text.Atoms };
                 foreach (var item in list.Rest) walk.Code(item, text.Env, [.. locals], "dosync");

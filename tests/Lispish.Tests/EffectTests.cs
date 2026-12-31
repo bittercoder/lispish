@@ -70,6 +70,25 @@ public sealed class EffectTests
     public void One_of_the_program_names_what_it_is_given() =>
         Assert.Equal("(g)", Value("(defn all [g xs] (declare pure) (map g xs)) (:of (effect-of all))"));
 
+    [Theory]
+    [InlineData("(defn f [x] (format true \"~a\" x))", ":unknown")]
+    [InlineData("(defn f [{:keys [a] :or {a (println 1)}}] a)", ":effects")]
+    [InlineData("(defn f [m] (let [{:keys [a] :or {a (println 1)}} m] a))", ":effects")]
+    [InlineData("(defn f [x] (pad-left x 1000000000))", ":unknown")]
+    public void What_is_hidden_in_a_call_is_found(string code, string effect) =>
+        Assert.Equal(effect, Value(code + " (:effect (effect-of f))"));
+
+    [Fact]
+    public void A_function_that_replaces_another_may_call_itself_and_be_pure() =>
+        Assert.Equal("0", Value("(defn f [n] (println n)) (defn f [n] (declare pure) (if (zero? n) 0 (f (dec n)))) (f 2)"));
+
+    [Fact]
+    public void Many_paths_through_the_same_functions_are_followed_once()
+    {
+        var code = "(defn f0 [x] x) " + string.Concat(Enumerable.Range(1, 40).Select(i => $"(defn f{i} [x] (f{i - 1} x) (f{i - 1} x)) "));
+        Assert.Equal(":pure", Value(code + "(:effect (effect-of f40))"));
+    }
+
     [Fact]
     public void Effect_of_runs_nothing() =>
         Assert.Equal("0", Value("(def a (atom 0)) (defn f [] (swap! a inc)) (effect-of f) (effect-of (fn [] (f))) @a"));

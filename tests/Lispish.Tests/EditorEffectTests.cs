@@ -43,6 +43,8 @@ public sealed class EditorEffectTests
 
     [Theory]
     [InlineData("(def t (tref 0))\n(dosync (println 1) (swap! t inc))", "println")]
+    [InlineData("(def t (tref 0))\n(await (dosync-async (println 1) (swap! t inc)))", "println")]
+    [InlineData("(def t (tref 0))\n(defn loud [x] (println x) x)\n(dosync (swap! t loud))", "loud, which calls println")]
     [InlineData("(def a (atom 0))\n(dosync (swap! a inc))", "swap!")]
     [InlineData("(defn log [x] (println x))\n(dosync (log 1))", "log, which calls println")]
     public void An_effect_that_a_retry_repeats_is_warned_of(string text, string said) =>
@@ -103,5 +105,19 @@ public sealed class EditorEffectTests
         server.Reach(main);
 
         Assert.Contains(server.Check(main).Findings, f => DiagnosticRenderer.Render(f.Whole!).Contains("has to be ok"));
+    }
+
+    [Theory]
+    [InlineData("System.IO.File:Delete")]
+    [InlineData("println")]
+    public void Checking_a_form_runs_no_built_in_check_that_is_not_pure(string check)
+    {
+        var file = Path.GetTempFileName();
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll($"(defconstraint gone :on String [] :check {check}) (defn f [(x :type (String :gone))] x)");
+
+        evaluator.EvalAll($"(check (f \"{file.Replace("\\", "/")}\"))");
+
+        Assert.True(File.Exists(file));
     }
 }
