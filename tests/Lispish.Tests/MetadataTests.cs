@@ -45,7 +45,7 @@ public sealed class MetadataTests
     [InlineData("(defmacro m [] 1) (m (:meta (since \"1\")))", "m: its expansion defines nothing, so (:meta ...) has nowhere to go")]
     [InlineData("(defmacro m [] `(do (def a 1) (def b 2))) (m (:meta (since \"1\")))", "m: its expansion defines several things, so (:meta ...) has nowhere to go")]
     [InlineData("(defmeta t [] :on #{:fnction})", "defmeta: unknown target :fnction")]
-    [InlineData("(defmeta t [])", "defmeta expects (defmeta name \"doc\"? [parameter...] :on #{:function ...} :repeats true?)")]
+    [InlineData("(defmeta t [])", "defmeta expects (defmeta name [doc] [parameter...] :on #{:function ...} [:repeats true])")]
     public void Metadata_that_is_wrong_fails(string code, string message) =>
         Assert.Equal(message, Assert.Throws<EvalException>(() => Run(code)).Detail);
 }

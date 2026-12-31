@@ -81,11 +81,32 @@ public sealed partial class SignatureHelper
     private static string? WordAt(IReadOnlyList<string> words, string text, IEnumerable<Node> items, int place)
     {
         var written = items.ToList();
-        if (words is [.., "..."] && words.Count > 1)
-            return words[written.Count(item => item.End < place) % (words.Count - 1)];
+        if (words is [.., "..."] && words.Count > 1) return RepeatedAt(words, text, written, place);
         var at = PlaceAt([.. words], text, written, place);
         // A last word such as [clause...] stands for any number of items too.
         var repeats = FormHelp.Repeats(words) || words is [.., var last] && last.EndsWith("...]", StringComparison.Ordinal);
         return words.Count == 0 || at >= words.Count && !repeats ? null : words[Math.Min(at, words.Count - 1)];
+    }
+
+    // The same where the words before "..." repeat, and options such as [:when test] may come between them.
+    private static string RepeatedAt(IReadOnlyList<string> words, string text, List<Node> items, int place)
+    {
+        var turns = words.SkipLast(1).Where(w => !w.StartsWith("[:", StringComparison.Ordinal)).ToList();
+        var taken = 0;
+        for (var i = 0; i < items.Count && items[i].Start < place; i++)
+        {
+            var item = text[items[i].Start..items[i].End];
+            // One that is still being typed is the option that it starts.
+            var option = item.StartsWith(':')
+                ? words.FirstOrDefault(w => w.StartsWith(items[i].End >= place ? $"[{item}" : $"[{item} ", StringComparison.Ordinal))
+                : null;
+            if (option is null)
+            {
+                if (items[i].End < place) taken++;
+            }
+            else if (items[i].End >= place || ++i == items.Count || items[i].End >= place) return option;
+        }
+
+        return turns[taken % turns.Count];
     }
 }
