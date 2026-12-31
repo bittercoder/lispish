@@ -253,11 +253,7 @@ internal sealed partial class Inference(ITypeSource source)
     // The declared type of a field of a case, with what the sum is applied to filled in; Any where that is not known.
     private static TypeExpr FieldType(TypeExpr declared, TypeDef sum, IReadOnlyList<TypeExpr> arguments)
     {
-        var filled = TypeSubstitution.Of(declared, v =>
-        {
-            var at = sum.Parameters.ToList().IndexOf(v.Name);
-            return at >= 0 && at < arguments.Count ? arguments[at] : TypeExpr.Any;
-        });
+        var filled = SumTypes.Filled(declared, sum, arguments);
         return Unify.HasVariables(filled) ? TypeExpr.Any : filled;
     }
 

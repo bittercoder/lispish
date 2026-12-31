@@ -31,6 +31,15 @@ internal abstract record CoverPattern
     public IEnumerable<CoverPattern> Alternated =>
         this is Or or ? or.Alternatives.SelectMany(a => a.Alternated) : [this];
 
+    // Whether it says what it fits all the way down, so that what is left out can be told.
+    public bool IsReadable => Alternated.All(p => p switch
+    {
+        Unreadable => false,
+        Con con => con.Args.All(a => a.IsReadable),
+        OfType type => type.Inner.IsReadable,
+        _ => true
+    });
+
     public bool IsShallow => this switch
     {
         Con con => con.Args.All(a => a is Wild),
@@ -66,9 +75,7 @@ internal static class CoverPatterns
                 {
                     case "%empty":
                         return Empty();
-                    case "%cons" when parts.Length == 2:
-                        return Cons(Next(parts[0]), Next(parts[1]));
-                    case "cons" when parts.Length == 2:
+                    case "%cons" or "cons" when parts.Length == 2:
                         return Cons(Next(parts[0]), Next(parts[1]));
                     case "list":
                         return Items(parts);

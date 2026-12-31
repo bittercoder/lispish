@@ -24,6 +24,16 @@ internal static class SumTypes
     public static TypeExpr Union(TypeDef definition, IReadOnlyList<TypeExpr> arguments) =>
         Applied(new NamedType(definition.Name), new(definition, arguments));
 
+    // A declared type of one of the sum's fields, with its parameters filled in; Any for one that nothing is given for.
+    public static TypeExpr Filled(TypeExpr field, TypeDef sum, IReadOnlyList<TypeExpr> arguments) =>
+        TypeSubstitution.Of(field, v =>
+        {
+            for (var i = 0; i < sum.Parameters.Count && i < arguments.Count; i++)
+                if (sum.Parameters[i] == v.Name)
+                    return arguments[i];
+            return TypeExpr.Any;
+        });
+
     // What a name that is bound to a case is: a value of the union, which may be given another of its cases.
     public static TypeExpr Widened(TypeExpr type) => type switch
     {

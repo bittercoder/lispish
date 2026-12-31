@@ -110,7 +110,8 @@ internal sealed class CoverType
         if (TypeDefs.Of(type) is { } use)
         {
             if (use.Definition.Kind == TypeDefKind.Choice) return Between(use.Definition.Members);
-            return CoverFamily.Of(use.Definition, "", field => Of(Applied(use, field)), use.CaseName).Ctors;
+            return CoverFamily.Of(use.Definition, "",
+                field => Of(SumTypes.Filled(field, use.Definition, use.Arguments)), use.CaseName).Ctors;
         }
 
         return type switch
@@ -124,12 +125,6 @@ internal sealed class CoverType
             _ => null
         };
     }
-
-    private static TypeExpr Applied(TypeDefUse use, TypeExpr field) => TypeSubstitution.Of(field, v =>
-    {
-        var at = use.Definition.Parameters.ToList().IndexOf(v.Name);
-        return at >= 0 && at < use.Arguments.Count ? use.Arguments[at] : TypeExpr.Any;
-    });
 
     // A .NET enum can hold a number that no member has, so only a wildcard covers it. One of defenum's cannot.
     private static IReadOnlyList<CoverCtor> Members(Type found)

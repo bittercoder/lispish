@@ -20,7 +20,7 @@ internal sealed partial class Server
         var clauses = written.Select(c => c.Pattern is KeywordValue { Name: "else" }
             ? new CoverClause(CoverPattern.Wild.Instance, c.Guard is not null, Else: true)
             : new CoverClause(CoverPatterns.Read(c.Pattern, Head), c.Guard is not null, Else: false)).ToList();
-        if (clauses.Any(c => c.Pattern.Alternated.Any(Unreadable))) return;
+        if (!clauses.All(c => c.Pattern.IsReadable)) return;
         var keyword = (Symbol)form.First;
 
         void Add(Diagnostic diagnostic, SourcePosition at, int severity, string code)
@@ -105,14 +105,6 @@ internal sealed partial class Server
                 Fixes = fixes
             }, keyword.Position, Error, code);
         }
-
-        static bool Unreadable(CoverPattern pattern) => pattern switch
-        {
-            CoverPattern.Unreadable => true,
-            CoverPattern.Con con => con.Args.Any(a => a.Alternated.Any(Unreadable)),
-            CoverPattern.OfType type => type.Inner.Alternated.Any(Unreadable),
-            _ => false
-        };
 
         PatternHead? Head(Symbol head)
         {

@@ -77,8 +77,8 @@ internal static class MatchCoverage
     {
         if (clauses.Any(c => c.Else && !c.Guarded)) return [];
         var rows = clauses.Where(c => !c.Guarded).Select(c => new[] { c.Pattern }).ToList();
-        var written = clauses.SelectMany(c => c.Pattern.Alternated).Where(p => p is CoverPattern.Con).ToList();
-        var top = written.Select(c => ((CoverPattern.Con)c).Ctor.Kind).ToList();
+        var written = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.Con>().ToList();
+        var top = written.Select(c => c.Ctor.Kind).ToList();
         var claimed = subject.Ctors is not null || top.Contains(CoverKind.Sum)
             || top.Count(k => k == CoverKind.Bool) > 1 || top.Count(k => k == CoverKind.List) > 1;
         return [.. Missing(rows, [(subject, claimed)], written).Select(w => w[0]).Where(w => w.Ctor is not null)];
