@@ -80,10 +80,7 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
     }
 
     /// <summary>The first key of a written map that its shape does not have, or null.</summary>
-    public static Mismatch? FindUnknownKey(SExprBase value, TypeExpr type) =>
-        Find(value, type, written: true) is { Trouble: Trouble.UnknownKey } found ? found : Unknown(value, type);
-
-    private static Mismatch? Unknown(SExprBase value, TypeExpr type)
+    public static Mismatch? FindUnknownKey(SExprBase value, TypeExpr type)
     {
         switch (value, Held(type))
         {
@@ -92,13 +89,13 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
                              .OrderBy(k => (k.Position.Line, k.Position.Column)))
                     if (key is not KeywordValue keyword || shape.Entries.All(e => e.Key != keyword.Name))
                         return new(Trouble.UnknownKey, [], value, type) { Key = key };
-                return Each(map, shape, (held, of) => Unknown(held, of));
+                return Each(map, shape, FindUnknownKey);
             case (MapValue map, NamedType { Name: "Map", Arguments: [_, var of] }):
-                return map.Items.Select(e => Unknown(e.Value, of)?.Within(new(0, e.Key))).FirstOrDefault(m => m is not null);
+                return map.Items.Select(e => FindUnknownKey(e.Value, of)?.Within(new(0, e.Key))).FirstOrDefault(m => m is not null);
             case (VectorValue vector, TupleType tuple):
-                return vector.Items.Zip(tuple.Items, Unknown).Select((m, i) => m?.Within(new(i))).FirstOrDefault(m => m is not null);
+                return vector.Items.Zip(tuple.Items, FindUnknownKey).Select((m, i) => m?.Within(new(i))).FirstOrDefault(m => m is not null);
             case (VectorValue vector, NamedType { Arguments: [var item] }):
-                return vector.Items.Select((held, i) => Unknown(held, item)?.Within(new(i))).FirstOrDefault(m => m is not null);
+                return vector.Items.Select((held, i) => FindUnknownKey(held, item)?.Within(new(i))).FirstOrDefault(m => m is not null);
             default:
                 return null;
         }
@@ -134,7 +131,7 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
             case (MapValue map, ShapeType shape):
                 // A key that is worked out may be any of them.
                 var computed = written && map.Items.Keys.Any(k => k is Symbol or List);
-                if (written && Unknown(value, held) is { Path.Count: 0 } unknown) return unknown;
+                if (written && FindUnknownKey(value, held) is { Path.Count: 0 } unknown) return unknown;
                 if (!computed)
                     foreach (var entry in shape.Entries)
                         if (!entry.Optional && !map.Items.ContainsKey(new KeywordValue(entry.Key)))
