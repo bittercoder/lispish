@@ -7,8 +7,10 @@
 
 ;; (doc name) prints the signature of what name is bound to, and what it does if that was written.
 (defmacro doc [name]
-  "Prints the signature of a name, and what it does if that was written."
-  `(println (doc-string '~name)))
+  "Prints what is known of a name: a function, macro, type, metadata key or .NET method, or a type that types gave."
+  (if (and (list? name) (not (empty? name)) (symbol? (first name)) (not (equals (str (first name)) "quote")))
+      `(println (doc-string ~name))
+      `(println (doc-string '~name))))
 
 ;; (signature name) gives how name is called as data: a map for each way of calling it, which has its parameters.
 (defmacro signature [name]

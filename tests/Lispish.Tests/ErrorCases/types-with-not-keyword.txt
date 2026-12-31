@@ -1,0 +1,7 @@
+error: Wrong type
+  ┌─ types-with-not-keyword.lsp:1:14
+  │
+1 │ (types :with "total")
+  │              ^^^^^^^ this is not a keyword
+
+Write the field as a keyword, as in (types :with :total).

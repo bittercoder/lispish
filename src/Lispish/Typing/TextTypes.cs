@@ -56,6 +56,7 @@ internal static class TextTypes
     /// </summary>
     public static List<RecordStaticType.Field> Fields(List form, Func<Symbol, TypeExpr> named, bool placed = false)
     {
+        form = Evaluator.WithoutRecordDoc(form).Left;
         while (MetaClause.Take(form, 2) is (var left, { })) form = left;
         var at = form.Count > 2 && form[2] is KeywordValue { Name: "struct" } ? 3 : 2;
         var fields = form.Count > at ? BindingList.Items(form[at]) : null;

@@ -32,6 +32,7 @@ types.md
 types-tutorial.md
 typed-parameters.md
 type-names.md
+asking-about-types.md
 value-sets.md
 shapes.md
 checking-values.md

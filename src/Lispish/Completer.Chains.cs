@@ -369,7 +369,7 @@ public sealed partial class Completer
         return overloads.Count == 0 ? null : (member, overloads, skip);
     }
 
-    private static IEnumerable<MethodInfo> Methods(Type type, string name, bool isStatic)
+    internal static IEnumerable<MethodInfo> Methods(Type type, string name, bool isStatic)
     {
         if (type.ContainsGenericParameters) return [];
         IEnumerable<Type> sources = type.IsInterface && !isStatic ? [type, .. type.GetInterfaces(), typeof(object)] : [type];

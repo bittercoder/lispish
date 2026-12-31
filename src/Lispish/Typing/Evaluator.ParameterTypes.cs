@@ -36,6 +36,8 @@ public sealed partial class Evaluator
     private bool IsUnionName(string name, Environment env) =>
         _unionTypes.ContainsKey(name) && env.TryLookup(name + "?", out _);
 
+    internal IEnumerable<string> UnionNames() => _unionTypes.Keys;
+
     // Every type that a parameter written here can name without saying where it is from.
     internal IEnumerable<(string Name, string? Space, string Kind)> TypesInScope(Environment env)
     {
@@ -49,9 +51,12 @@ public sealed partial class Evaluator
         foreach (var name in _unionTypes.Keys)
             if (IsUnionName(name, env)) found[name] = (null, "union");
         foreach (var name in _aliasedTypes.Keys)
-            if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "type");
+            if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "alias");
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
+
+    // The scope of a loaded module, the program's own before a package's.
+    internal Environment? ModuleScope(string name) => ModuleNamed(name)?.Scope;
 
     // The types among what a module exports, or null if no module of the name has been loaded.
     internal IEnumerable<(string Name, string? Space, string Kind)>? TypesExported(string name)

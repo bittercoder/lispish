@@ -275,7 +275,7 @@ public class FormRegistryTests
             .SelectMany(area => Directory.EnumerateFiles(Path.Combine(SourceFolder(), "Forms", area), "*.cs"));
         var source = string.Join("\n", files.Select(File.ReadAllText));
         var used = Regex.Matches(source, @"\bEvaluator\.(\w+)").Select(m => m.Groups[1].Value).Distinct().Order();
-        Assert.Equal(["Arity", "CheckOptionNames", "IsTruthy", "Misshapen", "SpecialForm"], used);
+        Assert.Equal(["Arity", "CheckOptionNames", "IsTruthy", "Misshapen", "SpecialForm", "SplitOption"], used);
         Assert.DoesNotMatch(@"\bEnvironment\b", source);
     }
 

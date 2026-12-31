@@ -38,7 +38,7 @@ internal static class TextDefinition
                     : null;
             case "defmacro" or "defpattern" or "defrecord" or "defgeneric" when second.Kind == NodeKind.Atom:
                 var bound = form.Children.Skip(2)
-                    .FirstOrDefault(c => c.Children is not [var first, ..] || Word(text, first) != ":meta");
+                    .FirstOrDefault(c => c.Kind != NodeKind.String && (c.Children is not [var first, ..] || Word(text, first) != ":meta"));
                 return bound is { IsSequence: true }
                     ? new Found(second, bound, 0)
                     : null;

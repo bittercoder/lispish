@@ -82,8 +82,10 @@ public sealed partial class Completer(Evaluator evaluator)
 
         if (MetaKeyCompletions(text, start, cursor) is { } keys) return keys;
 
-        if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
-            && TypedCompletions(text, start, cursor) is { } typedPlace)
+        var inCode = !(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment);
+        if (inCode && AskedCompletions(text, start, cursor) is { Items.Count: > 0 } asked) return asked;
+
+        if (inCode && TypedCompletions(text, start, cursor) is { } typedPlace)
             return typedPlace;
 
         if (FrameColumns(text, start, cursor) is { Items.Count: > 0 } columns) return columns;
@@ -189,10 +191,10 @@ public sealed partial class Completer(Evaluator evaluator)
     // The options of the queries, whose signatures write them as [option...].
     private static IEnumerable<string> QueryKeywords(string text, Node form, string word) => (word switch
     {
-        "names" => [.. Evaluator.Kinds, .. Paging, "meta"],
+        "names" => [.. Evaluator.Kinds, .. Paging, "meta", "accepting", "returning"],
         "types" when form.Children is [_, var space, ..] && DotNet.Children(text[space.Start..space.End]).Count > 0 =>
-            ["recursive", .. Paging],
-        "types" => [.. TypesForm.Kinds, "recursive", .. Paging],
+            [.. TypesForm.DotNetKinds, "recursive", "implementing", "with", .. Paging],
+        "types" => [.. TypesForm.Kinds, "implementing", "with", "recursive", .. Paging],
         "namespaces" => ["recursive", .. Paging],
         "reflect" => ["static", "instance", "all", .. Paging],
         "meta-keys" => Evaluator.MetaTargets,

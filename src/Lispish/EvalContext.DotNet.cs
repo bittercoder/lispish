@@ -83,7 +83,18 @@ internal static partial class CoreEvalContext
         internal IEnumerable<(string Name, string? Space, string Kind)>? TypesExported(string module) =>
             context.Evaluator.TypesExported(module);
 
-        internal IReadOnlyList<TypeValue>? ValuesOf(SExprBase type) => context.Evaluator.ValuesOf(type, context.WrittenIn);
+        internal Type ImplementedType(SExprBase written) => context.Evaluator.ImplementedType(written, context.WrittenIn);
+
+        internal bool TypePasses(string name, string kind, Type? implementing, string? field, string? module) =>
+            context.Evaluator.TypePasses(name, kind,
+                (module is null ? null : context.Evaluator.ModuleScope(module)) ?? context.WrittenIn, implementing, field);
+
+        internal string AskedField(SExprBase written) => context.Evaluator.AskedField(written, context.WrittenIn);
+
+        internal (SExprBase Written, Environment Scope) TypeWritten(SExprBase written) =>
+            context.Evaluator.TypeWritten(written, context.WrittenIn);
+
+        internal IReadOnlyList<TypeValue>? ValuesOf(SExprBase type, Environment scope) => context.Evaluator.ValuesOf(type, scope);
 
         /// <summary>A record type that the language has, to make records of.</summary>
         internal RecordType LanguageType(string name) => context.Evaluator.LanguageType(name);

@@ -1,0 +1,7 @@
+error: Unknown type
+  ┌─ types-unknown-interface.lsp:1:29
+  │
+1 │ (types System :implementing IDisposible)
+  │                             ^^^^^^^^^^^ no interface or class has this name
+
+Write the name of a .NET interface or class in full, with its namespace.

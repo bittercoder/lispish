@@ -11,7 +11,8 @@ internal sealed class TypesForm() : BuiltInForm("types")
     protected override Evaluator.SpecialForm Describe() => new("(types [namespace-or-module] [:recursive] [option...])", "Lists the types that can be named here: built in, declared and imported; :record, :union and other kinds keep those. With a module, lists the types that it exports. With a .NET namespace, lists its public types, leaving out those nested in other types, and :recursive adds those of the namespaces inside it.")
     {
         CheckNames = static form => Evaluator.CheckOptionNames(
-            HasNamespace(form) ? form.Rest.Rest : form.Rest, "types", form is { Count: > 1 } && form[1] is Symbol space && DotNet.Children(space.Name).Count > 0 ? ["recursive"] : Kinds),
+            Filters(HasNamespace(form) ? form.Rest.Rest : form.Rest).Options, "types",
+            form is { Count: > 1 } && form[1] is Symbol space && DotNet.Children(space.Name).Count > 0 ? [.. DotNetKinds, "recursive"] : Kinds),
         Parts = [P.NameOrValue("namespace"), P.Value("[option...]")],
         Arity = new(0, int.MaxValue)
     };
@@ -21,16 +22,23 @@ internal sealed class TypesForm() : BuiltInForm("types")
         var record = context.LanguageType("dotnet-type");
         if (!HasNamespace(list)) return Step.Value(InScope(context, context.TypesInScope(), list.Rest, record));
         if (list[1] is Symbol module && context.TypesExported(module.Name) is { } exported)
-            return Step.Value(InScope(context, exported, list.Rest.Rest, record));
+            return Step.Value(InScope(context, exported, list.Rest.Rest, record, module.Name));
 
         var name = NamespaceNames.Argument(context, list[1], Usage);
-        var options = context.ReadOptions(list.Rest.Rest, "types", "recursive");
+        var (written, implementing, field) = Filters(list.Rest.Rest);
+        var options = context.ReadOptions(written, "types", [.. DotNetKinds, "recursive"]);
+        var kinds = options.Flags.Where(Kinds.Contains).ToHashSet();
+        var target = implementing is null ? null : context.ImplementedType(implementing);
+        var member = field is null ? null : context.AskedField(field);
         var recursive = options.Flags.Contains("recursive");
         if (!DotNet.Namespaces().Contains(name))
             throw new EvalException($"Unknown .NET namespace: {name}", list.Position);
 
         var found = DotNet.PublicTypes()
             .Where(t => t.Namespace == name || recursive && t.Namespace?.StartsWith(name + ".", StringComparison.Ordinal) == true)
+            .Where(t => kinds.Count == 0 || kinds.Contains(KindOf(t)))
+            .Where(t => target is null || DotNet.Implements(t, target))
+            .Where(t => member is null || DotNet.HasValueMember(t, member))
             .OrderBy(DotNet.NameOfDefinition, StringComparer.Ordinal)
             .Select(t => Describe(record, t));
         return Step.Value(new List(options.Apply(found, t => t.Values[0].ToSyntax())));
@@ -38,17 +46,32 @@ internal sealed class TypesForm() : BuiltInForm("types")
 
     private const string Usage = "types expects (types [namespace] option...)";
 
-    internal static readonly string[] Kinds = ["built-in", "record", "union", "enum", "class", "struct", "interface", "delegate"];
+    internal static readonly string[] Kinds = ["built-in", "record", "union", "enum", "alias", "class", "struct", "interface", "delegate"];
+
+    // The kinds that a .NET type can be.
+    internal static readonly string[] DotNetKinds = ["class", "struct", "interface", "enum", "delegate"];
+
+    // The options without :implementing and :with, and what is written after them.
+    private static (List Options, SExprBase? Implementing, SExprBase? Field) Filters(List written)
+    {
+        var (first, implementing) = Evaluator.SplitOption(written, "implementing", "types");
+        var (options, field) = Evaluator.SplitOption(first, "with", "types");
+        return (options, implementing, field);
+    }
 
     private static bool HasNamespace(List form) => form.Count > 1 && form.Rest.First is not KeywordValue;
 
     private static List InScope(EvalContext context, IEnumerable<(string Name, string? Space, string Kind)> types, List written,
-        RecordType record)
+        RecordType record, string? module = null)
     {
-        var options = context.ReadOptions(written, "types", Kinds);
+        var (rest, implementing, field) = Filters(written);
+        var options = context.ReadOptions(rest, "types", Kinds);
         var asked = options.Flags.Where(Kinds.Contains).ToHashSet();
+        var target = implementing is null ? null : context.ImplementedType(implementing);
+        var member = field is null ? null : context.AskedField(field);
         var found = types
             .Where(t => asked.Count == 0 || asked.Contains(t.Kind))
+            .Where(t => target is null && member is null || context.TypePasses(t.Name, t.Kind, target, member, module))
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .Select(t => new RecordValue(record,
                 [new Symbol(t.Name), t.Space is null ? NilValue.Instance : new Symbol(t.Space), new KeywordValue(t.Kind)]));

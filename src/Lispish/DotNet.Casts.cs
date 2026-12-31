@@ -176,6 +176,14 @@ internal static partial class DotNet
     internal static IEnumerable<MethodInfo> InstanceMethods(Type type, string name) =>
         InstanceMembersOf(type, name).OfType<MethodInfo>();
 
+    // Whether a type derives from or implements another, which may be a generic definition.
+    internal static bool Implements(Type type, Type target) =>
+        type != target && (target.IsGenericTypeDefinition ? TypeRules.Is(type, target) : target.IsAssignableFrom(type));
+
+    // Whether there is a public field or property that a Lispish name writes.
+    internal static bool HasValueMember(Type type, string name) =>
+        InstanceMembersOf(type, MemberName(name)).Any(m => m is FieldInfo or PropertyInfo);
+
     // The public instance members of a name, which for an interface include those of the interfaces it extends.
     private static MemberInfo[] InstanceMembersOf(Type type, string name) => ProfileOf(type).Instance(name);
 }
