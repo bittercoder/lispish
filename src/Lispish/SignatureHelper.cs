@@ -485,7 +485,12 @@ public sealed class SignatureHelper(Evaluator evaluator)
         {
             try
             {
-                rules.AddRange(DeclaredRules.Read(BindingList.Build([declaration.First, rule], default), names));
+                rules.AddRange(DeclaredRules.Read(BindingList.Build([declaration.First, rule], default), names)
+                    .Select(r => r with
+                    {
+                        MatchesEnum = r.When is { } deciding && IsEnum(deciding),
+                        AllowsEnum = r.Kind == RuleKind.Limit && IsEnum(r.Names[0])
+                    }));
             }
             catch (EvalException)
             {
@@ -494,6 +499,11 @@ public sealed class SignatureHelper(Evaluator evaluator)
         }
 
         return signature with { Rules = rules };
+
+        // Whether a parameter is written to take a defenum or a .NET enum, whose values are found however spelled.
+        bool IsEnum(string parameter) =>
+            signature.Parameters.FirstOrDefault(p => p.Name.TrimEnd() == parameter)?.Type is NamedType { Name: var type }
+            && (ValueHelp.Declared(text, type) is not null || DotNet.TryFindType(type, out var found) && found.IsEnum);
     }
 
     // Parameters as words, with "&" joined to the name after it.

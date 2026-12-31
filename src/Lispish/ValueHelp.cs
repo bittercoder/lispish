@@ -117,7 +117,7 @@ internal static class ValueHelp
     }
 
     // The values of a defenum that the text writes, which may not have run.
-    private static IReadOnlyList<TypeValue>? Declared(string text, string name)
+    internal static IReadOnlyList<TypeValue>? Declared(string text, string name)
     {
         foreach (var node in Syntax.Of(text).Top)
         {

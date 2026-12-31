@@ -55,4 +55,12 @@ public class KeywordCompletionTests
     {
         Assert.DoesNotContain(":zzz", Labels("(f :zz"));
     }
+
+    [Fact]
+    public void AnEnumValueSpelledAnotherWayIsNotFilteredOut()
+    {
+        var item = Items("(defenum Mode :ReadWrite)\n(defn f [(mode :type Mode)] mode)\n(f :read-w")
+            .Single(i => (string?)i!["label"] == ":ReadWrite");
+        Assert.Equal(":read-w", (string?)item!["filterText"]);
+    }
 }
