@@ -101,6 +101,13 @@ public sealed partial class Evaluator
             || lazy.Checked is TypeExpr mark && Remembered.Covers(mark, item))
             return value;
 
+        // Apart, so that a check of what is not lazy allocates nothing for it.
+        return CheckedAsUsed(name, declared, item, sequence, value.Position, scope, at);
+    }
+
+    private LazySeq CheckedAsUsed(string name, DeclaredParameter declared, TypeExpr item, ISequence sequence,
+        SourcePosition position, Environment scope, SourcePosition at)
+    {
         return Wrapped(sequence, 0);
 
         LazySeq Wrapped(ISequence rest, int index) => new(() =>
@@ -112,6 +119,6 @@ public sealed partial class Evaluator
                         ?? new Mismatch(Trouble.Wrong, [], first, item);
             throw Inside(name, declared.Name, declared, wrong with { Path = [new PathStep(index), .. wrong.Path] }, at,
                 pointsAtIt: false);
-        }, value.Position) { Checked = item };
+        }, position) { Checked = item };
     }
 }
