@@ -295,6 +295,9 @@ public sealed class Environment(Environment? parent = null)
         set => Extras.MayDefine = value;
     }
 
+    /// <summary>Whether something is asked before a name is given here, and says for itself why one cannot be.</summary>
+    internal bool IsGuarded => Parent is null && _rare?.MayDefine is not null;
+
     private bool Refuses(string name, Taking taking = Taking.Value, object? meaning = null) =>
         Parent is null && _rare?.MayDefine?.Invoke(name, taking, meaning) == false;
 
