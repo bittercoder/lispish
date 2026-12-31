@@ -198,8 +198,9 @@ public sealed partial class Evaluator
     public string? DocOf(string name)
     {
         if (FormOf(name) is { } form) return form.Doc;
-        if (!(_replScope ?? _global).TryLookup(name, out var value)) return null;
-        return value switch
+        var scope = _replScope ?? _global;
+        if (!scope.TryLookup(name, out var value)) return null;
+        return (value switch
         {
             ClosureValue closure => closure.Doc,
             MacroValue macro => macro.Doc,
@@ -207,7 +208,7 @@ public sealed partial class Evaluator
             GenericFunction generic => generic.Doc,
             ProtocolValue protocol => protocol.Doc,
             _ => null
-        };
+        }) ?? MetaDocOf(name, scope);
     }
 
     private IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>
