@@ -1,0 +1,255 @@
+namespace Lispish.LanguageServer;
+
+// The values that declared types refuse, as far as that can be told from the text: a literal, a name of a declared type,
+// and a name of no type. Where which function is called is not certain, nothing is said.
+internal sealed partial class Server
+{
+    /// <summary>The scope of a session whose definitions the text may use, as (check ...) at a REPL asks of.</summary>
+    public Environment? Session { get; init; }
+
+    private void WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
+        Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
+        List<Finding> findings, HashSet<(TextRange, string, string)> seen)
+    {
+        var index = new TextIndex(text);
+        var enums = new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance);
+        var programs = new Dictionary<string, ProgramTypes>();
+        var declaredAt = new Dictionary<int, DeclaredParameter>();
+        var reassigned = new HashSet<string>(resolver.Calls
+            .Where(c => c.Form is { Count: > 1, First: Symbol { Name: "set!" } } && c.Form[1] is Symbol)
+            .Select(c => ((Symbol)c.Form[1]).Name));
+
+        void Report(EvalException error, string code)
+        {
+            if (SeverityOf(code, Error) is not (> 0 and var severity)) return;
+            var found = Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, code);
+            if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
+        }
+
+        // Each definition of the document, for the names of its types and its defaults.
+        foreach (var (written, _, _, _) in resolver.Calls)
+        {
+            if (!written.Position.IsKnown) continue;
+            var start = index.Offset(written.Position);
+            var range = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
+            if (opaque.Holds(range) || lists.At(start) is not { } form) continue;
+
+            if (form is { Count: 3, First: Symbol { Name: "def" } } && form[1] is List annotated
+                && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
+                && TypeSyntax.Split(annotated) is (Symbol name, var type))
+            {
+                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), Read) is { } wrong)
+                    Report(wrong, "wrong-type");
+                if (resolver.Resolve(index.Offset(name.Position)) is not null
+                    && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
+                        Named(file, lists)) is { Types.Each: [{ } defined] })
+                    declaredAt[index.Offset(name.Position)] = defined;
+                continue;
+            }
+
+            if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
+            foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong, "wrong-type");
+            foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
+            {
+                var bare = TypeSyntax.Split(parameter).Parameter;
+                if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is Symbol symbol && symbol.Position.IsKnown
+                    && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types!.Each[at] is { } declared)
+                    declaredAt[index.Offset(symbol.Position)] = declared;
+            }
+        }
+
+        DeclaredParameter? DeclaredAs(Symbol symbol)
+        {
+            if (!symbol.Position.IsKnown || reassigned.Contains(symbol.Name)
+                || resolver.Resolve(index.Offset(symbol.Position)) is not { } resolution
+                || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
+                return null;
+            return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
+        }
+
+        foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
+        {
+            if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
+            if (Callee(use.Name) is { } closure)
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, DeclaredAs))
+                    Report(wrong, "wrong-type");
+            else if (use.Name == "sharing-check" && _crossFile.OriginOf(file, use.Name) is null
+                     && file.Definitions.All(d => d.Name != use.Name)
+                     && Evaluator.SharingModeRefused(written) is { } refused)
+                Report(refused, "wrong-type");
+        }
+
+        // What a name calls, where there is one thing that it can be.
+        ClosureValue? Callee(string name)
+        {
+            var origin = _crossFile.OriginOf(file, name);
+            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
+            var definitions = defining.Definitions.Where(d => d.Name == own && d.SymbolKind != 6).Take(2).ToList();
+            if (definitions is [var definition])
+            {
+                if (definition.Broken) return null;
+                var here = defining.Uri == file.Uri;
+                var source = here ? lists : new SourceLists(defining.Text);
+                var at = here ? index : new TextIndex(defining.Text);
+                if (FormAt(source, definition.Start) is not { } form
+                    || Function(defining, source, form, unknown: false) is not var (closure, _))
+                    return null;
+                return here ? closure : Elsewhere(closure);
+            }
+
+            if (definitions.Count > 0 || !names.Complete && Session is null) return null;
+            return Evaluator.ValueWithoutRunning(name, Session) switch
+            {
+                ClosureValue { Types: not null } closure => Elsewhere(closure),
+                _ => null
+            };
+        }
+
+        static List? FormAt(SourceLists source, int offset)
+        {
+            try
+            {
+                return source.At(offset);
+            }
+            catch (ParseException)
+            {
+                return null;
+            }
+        }
+
+        // Where a type was declared in another text cannot be shown beside this one.
+        static ClosureValue Elsewhere(ClosureValue closure) => closure with
+        {
+            Types = closure.Types! with { Each = [.. closure.Types.Each.Select(d => d is null ? null : d with { At = default })] }
+        };
+
+        // The function that a form makes, where it declares types, with its parameters as written.
+        (ClosureValue Closure, List Parameters)? Function(FileInfo from, SourceLists source, List form, bool unknown)
+        {
+            if (form is not { Count: >= 2, First: Symbol head }) return null;
+            var word = Evaluator.Unprefixed(head.Name);
+            var (name, parameters) = word switch
+            {
+                _ when DefinitionHeads.IsDefn(word) && form.Count > DefnLayout.ParametersAt(form) =>
+                    ((form[1] as Symbol)?.Name, BindingList.Items(form[DefnLayout.ParametersAt(form)])),
+                "defmacro" when form.Count > 2 => ((form[1] as Symbol)?.Name, BindingList.Items(form[2])),
+                _ when DefinitionHeads.IsLambda(word) => (null, BindingList.Items(form[1])),
+                _ when DefinitionHeads.IsDefine(word) && form[1] is List { IsEmpty: false } signature =>
+                    ((signature.First as Symbol)?.Name, signature.Rest),
+                // (def name (fn [a] a)) names what it defines.
+                _ when DefinitionHeads.IsDefine(word) && form.Count == 3 && form[2] is List { Count: >= 2, First: Symbol lambda } made
+                    && DefinitionHeads.IsLambda(Evaluator.Unprefixed(lambda.Name)) =>
+                    ((form[1] as Symbol)?.Name, BindingList.Items(made[1])),
+                _ => (null, null)
+            };
+            if (parameters is null) return null;
+            var list = parameters as List ?? BindingList.Build([.. parameters], form.Position);
+            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown)) is { Types: not null } read
+                ? (read, list)
+                : null;
+        }
+
+        // What names mean as types in a file. Those of no type are reported where asked, if every name can be told.
+        Func<Symbol, TypeExpr> Named(FileInfo from, SourceLists source, bool unknown = false)
+        {
+            if (!programs.TryGetValue(from.Uri, out var types))
+                programs[from.Uri] = types = TypesOf(from, source, enums);
+            return written =>
+            {
+                if (types.Find(written.Name) is { } own) return own;
+                if (Evaluator.TypeWithoutRunning(written, Session) is { } known) return known;
+                var name = written.Name;
+                // A full name may be of an assembly that is not loaded here.
+                var certain = name.StartsWith("lispish/", StringComparison.Ordinal)
+                    || name.IndexOfAny(['.', '/']) < 0 && names.Complete && !names.Known.Contains(name)
+                    && !_workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name));
+                if (unknown && certain && written.Position.IsKnown && SeverityOf("unknown-type", Error) is > 0 and var severity)
+                {
+                    var found = Diagnostics.From(text, Evaluator.UnknownTypeDiagnostic(written), written.Position,
+                        $"unknown type {name}", severity, "unknown-type");
+                    if (seen.Add((found.Range, found.Message, "unknown-type"))) findings.Add(found);
+                }
+
+                return TypeExpr.Any;
+            };
+        }
+
+        // A keyword written for an enum of the program names a member, however its letters are cased.
+        SExprBase Read(SExprBase value, TypeExpr type)
+        {
+            if (value is not KeywordValue keyword) return value;
+            var values = type is UnionType union ? union.Choices : [type];
+            var member = DotNet.MemberNameOf(keyword.Name);
+            return values.Where(enums.Contains).Cast<ValuesType>().SelectMany(t => t.Values).FirstOrDefault(v =>
+                string.Equals(DotNet.MemberNameOf(((KeywordValue)v.Value).Name), member, StringComparison.OrdinalIgnoreCase))
+                ?.Value ?? value;
+        }
+    }
+
+    // The types that a file and what it requires declare, as read from their text.
+    private sealed class ProgramTypes
+    {
+        private readonly Dictionary<string, TypeExpr> _found = new(StringComparer.Ordinal);
+
+        public TypeExpr? Find(string name) => _found.GetValueOrDefault(name);
+
+        public void Add(string name, TypeExpr type) => _found.TryAdd(name, type);
+    }
+
+    private ProgramTypes TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums)
+    {
+        var types = new ProgramTypes();
+        Declared(source);
+        foreach (var require in file.Requires)
+            if (_workspace.Resolve(file, require) is { IsBuiltIn: false } module)
+                Declared(new SourceLists(module.Text));
+        foreach (var (alias, full) in _crossFile.ImportedAliases(file))
+            types.Add(alias, new NamedType(full));
+        return types;
+
+        void Declared(SourceLists lists)
+        {
+            IReadOnlyList<SExprBase> forms;
+            try
+            {
+                forms = lists.Forms;
+            }
+            catch (ParseException)
+            {
+                return;
+            }
+
+            foreach (var form in forms.OfType<List>()) Visit(form);
+        }
+
+        void Visit(List form)
+        {
+            foreach (var (alias, full) in TypeAliases.In(form))
+                types.Add(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
+            if (form is { Count: >= 2, First: Symbol head } && form[1] is Symbol { Name: var name })
+                switch (head.Name)
+                {
+                    case "defenum":
+                        try
+                        {
+                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values);
+                            enums.Add(set);
+                            types.Add(name, set);
+                        }
+                        catch (EvalException)
+                        {
+                            types.Add(name, TypeExpr.Any);
+                        }
+
+                        break;
+                    // A record's name is no .NET type's, so that no literal is one.
+                    case "defrecord": types.Add(name, new NamedType("record " + name)); break;
+                    case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":
+                        types.Add(name, TypeExpr.Any);
+                        break;
+                }
+
+            foreach (var inner in form.OfType<List>()) Visit(inner);
+        }
+    }
+}
