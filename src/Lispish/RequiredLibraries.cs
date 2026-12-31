@@ -12,6 +12,9 @@ internal static class RequiredLibraries
     {
         internal Constraint? Constraint { get; init; }
 
+        // The file of the library that it is from, such as lispish/frames.lsp.
+        internal string? From { get; init; }
+
         public CallSignature? SignatureAs(string name) => Signature is null ? null : Signature with { Name = name, Doc = Doc };
     }
 
@@ -39,7 +42,7 @@ internal static class RequiredLibraries
         {
             var exports = Modules.GetOrAdd(ModuleNames.OfFile(require.Target), ExportsOf);
             foreach (var (name, export) in Named(require, exports))
-                found[name] = export;
+                found[name] = export with { From = require.Target };
         }
 
         return found;

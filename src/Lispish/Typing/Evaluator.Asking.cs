@@ -72,7 +72,9 @@ public sealed partial class Evaluator
 
     // The library's own name, such as lispish.frames/select, of what a name of a scope calls, or null.
     internal string? LibraryNameIn(Environment env, string name) =>
-        env.TryLookup(name, out var value) ? LibraryNameOf(Unprefixed(name), value) : null;
+        !env.TryLookup(name, out var value) ? null
+        : value is MacroValue { Environment.ModuleName: { } module } macro && Libraries.IsReserved(module) ? $"{module}/{macro.Name}"
+        : LibraryNameOf(Unprefixed(name), value);
 
     // The signature of what a name calls, where it says what it returns.
     private CallSignature? ResultOfCall(Symbol head, Environment env)
