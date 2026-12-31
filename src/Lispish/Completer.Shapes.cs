@@ -64,7 +64,9 @@ public sealed partial class Completer
         var type = list.Children[marker + 1];
         try
         {
-            return Parser.ParseAll(text[type.Start..Math.Min(type.End, text.Length)]) is [var one] ? TypeSyntax.Read(one) : null;
+            return Parser.ParseAll(text[type.Start..Math.Min(type.End, text.Length)]) is [var one]
+                ? TypeSyntax.Read(one, TextTypes.Named(text))
+                : null;
         }
         catch (Exception e) when (e is ParseException or EvalException)
         {

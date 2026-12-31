@@ -11,6 +11,8 @@ internal static class TypePlace
         Type,
         // The first word of a type in brackets.
         Operator,
+        // Where a key of a computed type, or a parameter or value of a match-arg, is written.
+        Key,
         // Where the bounds of a type are written.
         Bounds,
         // A default, whose type is written after it.
@@ -180,6 +182,7 @@ internal static class TypePlace
         {
             "one-of" or "suggest" => [],
             "where" => arguments.Take(1).SelectMany(c => Named(text, c)),
+            MatchArg.Word => arguments.Skip(1).Where((_, i) => i % 2 == 1).SelectMany(c => Named(text, c)),
             _ => arguments.SelectMany(c => Named(text, c))
         };
     }
@@ -195,6 +198,9 @@ internal static class TypePlace
         var last = before > 0 ? Word(text, list.Children[before]) : "";
         var part = head switch
         {
+            "Pick" or "Omit" or "Get" => before == 0 ? Part.Type : Part.Key,
+            "Merge" or "Partial" or "KeysOf" => Part.Type,
+            MatchArg.Word => before == 0 || before % 2 == 1 ? Part.Key : Part.Type,
             _ when last.StartsWith(':') && last != ":type" => Part.Other,
             "Integer" or "Number" or "String" => Part.Bounds,
             "or" or "Tuple" or "Optional" => Part.Type,

@@ -5,7 +5,7 @@ namespace Lispish;
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
 internal static class TypeSyntax
 {
-    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional"];
+    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional", "Pick", "Omit", "Merge", "Partial", "Get", "KeysOf", "match-arg"];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
 
@@ -72,6 +72,10 @@ internal static class TypeSyntax
                 if (head.Name == "Optional")
                     throw Bad("Optional is written for a key of a shape", head.Position, "no key of a shape holds this",
                         "Write (or T nil) for a value that may be nil.");
+                if (ComputedTypes.Operators.Contains(head.Name))
+                    return ComputedTypes.Read(head, list, c => Read(c, naming), running: naming.Constraints is not null);
+                if (head.Name == MatchArg.Word)
+                    return MatchArg.Read(list, c => Read(c, naming));
                 if (head.Name is "one-of" or "suggest")
                     return Values(head.Name, list, rest);
                 if (head.Name is "Integer" or "Number" or "String")
@@ -145,7 +149,7 @@ internal static class TypeSyntax
 
     /// <summary>The type as a signature or an error writes it.</summary>
     public static string Written(SExprBase written, TypeExpr read) =>
-        HoldsMap(written) ? read.ToString() : Undescribed(written).ToSyntax();
+        HoldsMap(written) || ComputedTypes.IsIn(written) ? read.ToString() : Undescribed(written).ToSyntax();
 
     /// <summary>A value written out in full, which can be judged without running anything.</summary>
     public static bool IsLiteral(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue
@@ -315,10 +319,10 @@ internal static class TypeSyntax
         }
     }
 
-    private static EvalException Wrong(List list, string hint) =>
+    internal static EvalException Wrong(List list, string hint) =>
         Bad($"{list.ToSyntax()} is not a type", list.Position, "this is not a type", hint);
 
-    private static EvalException Bad(string message, SourcePosition at, string label, string hint) => new(message, at)
+    internal static EvalException Bad(string message, SourcePosition at, string label, string hint) => new(message, at)
     {
         Explain = _ => new Diagnostic("Bad type") { Primary = new Label(default, label), Hint = hint }
     };

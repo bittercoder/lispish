@@ -220,19 +220,31 @@ public sealed partial class Evaluator
         Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs) =>
         Judged(function, declared.Name, declared, given, call.Position, read,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
-        : given is Symbol or List && declaredAs(given) is { } from && NeverFits(from.Type, declared.Type)
+        : given is Symbol or List && declaredAs(given) is { } from
+          && (from.Type.Because is null
+              ? NeverFits(from.Type, declared.Type)
+              : NeverFits(Head(from.Type), Head(declared.Type)))
             ? WrongName(function, declared, given, from)
             : null;
+
+    // A container without what it holds, as one case of a match-arg that is a List is never a Map.
+    private static TypeExpr Head(TypeExpr type) =>
+        type is NamedType { Arguments.Count: > 0 } named ? new NamedType(named.Name) : type;
 
     private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? declared.Written;
-        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which is declared {from.Written}";
+        var source = from.Type.Because is { } because
+            ? $"which gives {from.Type}, as {because}"
+            : $"which is declared {from.Written}";
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, {source}";
         return new EvalException(message, given.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Primary = new Label(default, $"this is declared {from.Written}"),
+                Primary = new Label(default, from.Type.Because is { } why
+                    ? $"{why}, so this gives {from.Type}, not {expected}"
+                    : $"this is declared {from.Written}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Text = message,
                 Hint = $"Give {declared.Name} a value that fits, or change one of the declared types."

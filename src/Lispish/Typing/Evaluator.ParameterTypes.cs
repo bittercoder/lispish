@@ -166,8 +166,11 @@ public sealed partial class Evaluator
         Func<Symbol, TypeExpr>? named = null) =>
         Declare(name, type, running ? ReadType(type, env) : TypeSyntax.Read(type, named), whole);
 
-    private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole) =>
-        new(name, type, TypeSyntax.Written(written, type), written.Position.IsKnown ? written.Position : whole.Position);
+    private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole)
+    {
+        MatchArg.RequireResult(written, isResult: name == TheResult);
+        return new(name, type, TypeSyntax.Written(written, type), written.Position.IsKnown ? written.Position : whole.Position);
+    }
 
     // The declared types of a macro's parameters, in step with them.
     internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
@@ -361,6 +364,13 @@ public sealed partial class Evaluator
     private SExprBase CheckResult(ClosureValue closure, SExprBase value, SourcePosition at) =>
         CheckResult(closure.Name ?? "the function", closure.Returns!, value, closure.Environment, at);
 
+    // The declared result of one call, which the value of an argument may pick.
+    private static DeclaredParameter ResultFor(ClosureValue closure, Environment call) =>
+        closure.Returns!.Type.Match is { } match && call.TryLookup(match.Parameter, out var given)
+            && match.For(closure.Returns.Type, given) is var chosen
+            ? closure.Returns with { Type = chosen, Written = chosen.ToString() }
+            : closure.Returns!;
+
     // A result that is still to be checked, where a call in tail position has taken the place of its caller.
     private readonly record struct Pending(string Name, DeclaredParameter Returns, Environment Scope, SourcePosition At);
 
@@ -384,17 +394,19 @@ public sealed partial class Evaluator
     }
 
     private static void Expect(
-        ref System.Collections.Generic.List<Pending>? pending, ClosureValue closure, SourcePosition at) =>
-        Expect(ref pending, new Pending(closure.Name ?? "the function", closure.Returns!, closure.Environment, at));
+        ref System.Collections.Generic.List<Pending>? pending, ClosureValue closure, Environment call, SourcePosition at) =>
+        Expect(ref pending, new Pending(closure.Name ?? "the function", ResultFor(closure, call), closure.Environment, at));
 
     private static EvalException WrongResult(string name, DeclaredParameter returns, SExprBase given, SourcePosition at)
     {
         var (shown, kind, expected, must) = Said(returns, given);
-        return new EvalException($"{name}: the result {must}, but is {shown}, {kind}", at)
+        var because = returns.Type.Because is { } why ? $". {why}" : "";
+        return new EvalException($"{name}: the result {must}, but is {shown}, {kind}{because}", at)
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
                 Primary = new Label(default, $"this call of {name} gives {kind}"),
+                Text = returns.Type.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
                 ExpectedIntro = $"{name} declares that it returns:",
                 Expected = expected,

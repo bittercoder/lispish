@@ -98,7 +98,7 @@ internal sealed partial class Server
                     return null;
                 if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
                 // An async function gives a task, not what it declares.
-                if (found is var (function, _)) return function.IsAsync ? null : function.Returns;
+                if (found is var (function, _)) return function.IsAsync ? null : ResultOf(function, made);
                 if (!libraries.TryGetValue(use.Name, out var known)) libraries[use.Name] = known = Library(use.Name);
                 return known?.Result is { } result ? new DeclaredParameter("the result", result, result.ToString(), default) : null;
             }
@@ -109,6 +109,22 @@ internal sealed partial class Server
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                 return null;
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
+        }
+
+        // What is wrong with a computed type wherever one is written, which reading it in passing does not say.
+        foreach (var node in TypePlace.Written(text, syntax.Top))
+        {
+            if (opaque.Holds(new TextRange(node.Start, node.End)) || lists.At(node.Start) is not { } code
+                || !ComputedTypes.IsIn(code))
+                continue;
+            try
+            {
+                TypeSyntax.Read(code, Named(file, lists));
+            }
+            catch (EvalException error)
+            {
+                Report(error);
+            }
         }
 
         var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
@@ -140,6 +156,12 @@ internal sealed partial class Server
                          && Evaluator.NeverBoolean(declared.Type))
                     Report(Evaluator.NotConditionType(symbol, form, declared));
         }
+
+        // What a call gives, as far as its arguments pick it.
+        static DeclaredParameter? ResultOf(ClosureValue function, List call) =>
+            function.Returns is { Type.Match: { } match } all && match.ArgumentOf(function, call) is { } given
+                ? all with { Type = match.For(all.Type, given) }
+                : function.Returns;
 
         bool IsNothing(SExprBase code) => Evaluator.GivesNothing(code)
             && file.Definitions.All(d => d.Name != ((Symbol)((List)code).First).Name);
@@ -397,7 +419,13 @@ internal sealed partial class Server
 
                         break;
                     // A record's name is no .NET type's, so that no literal is one.
-                    case "defrecord": types.TryAdd(name, new NamedType("record " + name)); break;
+                    case "defrecord":
+                        types.TryAdd(name, new NamedType("record " + name)
+                        {
+                            Fields = TextTypes.Fields(form, symbol => types.GetValueOrDefault(symbol.Name)
+                                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any)
+                        });
+                        break;
                     case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":
                         types.TryAdd(name, TypeExpr.Any);
                         break;

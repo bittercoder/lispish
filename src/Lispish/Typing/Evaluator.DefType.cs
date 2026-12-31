@@ -41,6 +41,10 @@ public sealed partial class Evaluator
     internal TypeExpr? AliasInSession(string name) =>
         (_replScope ?? _global).TryLookup(name, out var value) && value is TypeAliasValue alias ? alias.Type : null;
 
+    // A type or record that the session has declared, by its name.
+    internal TypeExpr? TypeInSession(string name) => AliasInSession(name)?.Named(name)
+        ?? (_recordTypes.TryGetValue(name, out var record) ? new DeclaredType(name, record, null) : null);
+
     internal Symbol EvalDeftype(List form, Environment env)
     {
         var (name, doc, written) = ReadDeftype(form);
