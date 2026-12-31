@@ -193,7 +193,8 @@ public sealed partial class Completer(Evaluator evaluator)
         var offered = new Dictionary<string, string?>();
         var given = new HashSet<string>();
         // The options of the call being written come first, each with how it is written.
-        if (new SignatureHelper(evaluator).At(text, cursor) is { } call)
+        var call = Signatures.At(text, cursor);
+        if (call is not null)
         {
             var innermost = CompletionScope.Around(syntax, cursor).LastOrDefault(n => n.Kind == NodeKind.List);
             var written = innermost?.Children.Where(c => c.Kind == NodeKind.Atom && c.Start != start)
@@ -233,7 +234,9 @@ public sealed partial class Completer(Evaluator evaluator)
         if (readsField || CompletionScope.Around(syntax, cursor) is [.., { Head: { } inner }] && text[inner.Start..inner.End] == "with")
             foreach (var (record, field) in FieldsWritten(text, syntax.Top).Concat(evaluator.RecordFields()))
                 offered.TryAdd(":" + field, "field of " + record);
-        return Matching(start, text[start..cursor], offered.Keys.Where(k => !given.Contains(k)), name => offered[name], _ => "keyword");
+        return Matching(start, text[start..cursor],
+            offered.Keys.Where(k => !given.Contains(k) && call?.Excluded?.Contains(k[1..]) != true), name => offered[name],
+            _ => "keyword");
     }
 
     // The fields of the records that the text defines, which need not have been run.

@@ -23,6 +23,7 @@ internal static class ValueHelp
         var items = call.Children.Skip(1).Where(c => c.Start < start && c.End <= start).ToList();
         string Word(Node node) => text[node.Start..node.End];
 
+        var written = way.Rules.Count == 0 ? null : SignatureHelper.WrittenBefore(way, text, call, cursor);
         var required = way.Parameters.Count(p => p.Kind == ParameterKind.Positional && !p.Written.StartsWith('['));
         var given = 0;
         for (var i = 0; i < items.Count; i++)
@@ -60,10 +61,16 @@ internal static class ValueHelp
 
         Argument? Of(Parameter parameter)
         {
-            if (parameter.Type is not { } type || Values(evaluator, text, type) is not { } values) return null;
+            var type = parameter.Type;
+            var values = type is null ? null : Values(evaluator, text, type);
+            var limit = written is null ? null : way.Rules.FirstOrDefault(r => r.Kind == RuleKind.Limit
+                && r.Names[0] == parameter.Name && RuleCheck.Applies(r, RuleCheck.ValueOf(way, written, r.When!, complete: false)));
+            if (limit is not null)
+                values = [.. limit.Allowed.Select(a => values?.FirstOrDefault(v => v.Value.Equals(a)) ?? new TypeValue(a))];
+            if (values is null) return null;
             // One written as [n [:drop | :slide]] is named for its first argument, and the values are of its second.
             var name = parameter.Name.Split(' ')[0];
-            return new(name, parameter.Arguments == 2 ? "policy" : name, values, IsClosed(evaluator, text, type));
+            return new(name, parameter.Arguments == 2 ? "policy" : name, values, limit is not null || IsClosed(evaluator, text, type!));
         }
     }
 

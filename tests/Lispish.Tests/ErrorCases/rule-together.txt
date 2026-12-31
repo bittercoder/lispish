@@ -1,0 +1,12 @@
+error: Argument rule
+  ┌─ rule-together.lsp:4:1
+  │
+2 │   (declare (together user password))
+  │            ------------------------ the rule is declared here
+  ⋮
+4 │ (login :user "ada")
+  │ ^^^^^^^^^^^^^^^^^^^ :password is missing
+
+login: :user and :password go together, but :password was not given
+
+Add :password, or take out :user.

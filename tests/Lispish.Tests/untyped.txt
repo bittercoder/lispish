@@ -58,6 +58,7 @@ check-arg
 check-on-error
 cl-format
 cond
+declare
 def
 defclass
 defenum

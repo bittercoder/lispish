@@ -1,0 +1,7 @@
+error: Parameter always given
+  ┌─ declare-always-given.lsp:2:25
+  │
+2 │   (declare (at-most-one a b))
+  │                         ^ this cannot be left out
+
+Declare a after &optional or &key, or take it out of the rule.

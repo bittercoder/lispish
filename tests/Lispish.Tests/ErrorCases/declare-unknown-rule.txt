@@ -1,0 +1,10 @@
+error: Unknown rule
+  ┌─ declare-unknown-rule.lsp:2:13
+  │
+2 │   (declare (exacly-one a b))
+  │             ^^^^^^^^^^ no rule has this name
+
+Did you mean exactly-one?
+
+    (defn f [&key a b]
+      (declare (exactly-one a b))
