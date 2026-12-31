@@ -457,10 +457,12 @@ describe('the Playground', { timeout: 300_000 }, () => {
 
         await input.fill('(def price 3)');
         await input.press('Enter');
-        await shows(log, 'price');
+        // Enter does not evaluate while a run is going on, and the echo of the form is there before the run has ended.
+        await shows(log.locator('.lispish-value'), 'price');
+        await page.locator('.lispish-repl-status .lispish-status:empty').waitFor({ state: 'attached' });
         await input.fill('(* price 4)');
         await input.press('Enter');
-        await shows(log, '12');
+        await shows(log.locator('.lispish-value'), '12');
         assert.deepEqual(errors, []);
     });
 

@@ -92,6 +92,6 @@ public class DotNetReflectByRefTests
         Assert.Equal(
         "((x System.Int32) (a System.Int32 :out) (b System.Int32 :out))",
         own.Eval(Parser.ParseAll(
-            "(dotnet-member-params (first (reflect Lispish.Tests.ByRefFixture :match \"Two\")))")[0]).ToSyntax());
+            "(:params (first (reflect Lispish.Tests.ByRefFixture :match \"Two\")))")[0]).ToSyntax());
     }
 }

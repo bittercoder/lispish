@@ -70,11 +70,10 @@ public class DefinitionKindsTests
     }
 
     [Fact]
-    public void ARecordPredicateAndAccessorsTakeOneArgument()
+    public void ARecordPredicateTakesOneArgument()
     {
         const string defs = "(defrecord pt [x y])\n(def p (pt 1 2))\n";
-        Assert.Empty(Arity(defs + "(pt? p)\n(pt-x p)"));
-        Assert.Equal("'pt-x' takes 1 argument but is given 2", Assert.Single(Arity(defs + "(pt-x p p)")));
+        Assert.Empty(Arity(defs + "(pt? p)\n(:x p)"));
         Assert.Equal("'pt?' takes 1 argument but is given 0", Assert.Single(Arity(defs + "(pt?)")));
     }
 

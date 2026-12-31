@@ -33,8 +33,8 @@ public class UnionTests
     [Theory]
     [InlineData("(defunion other (a) (b x))", "other")] // returns the union's name
     [InlineData("(circle 2)", "#<circle :radius 2>")]
-    [InlineData("(circle-radius (circle 2))", "2")]
-    [InlineData("(rect-height (rect 2 3))", "3")]
+    [InlineData("(:radius (circle 2))", "2")]
+    [InlineData("(:height (rect 2 3))", "3")]
     [InlineData("(dot)", "#<dot>")]
     [InlineData("(circle? (circle 2))", "true")]
     [InlineData("(circle? (rect 1 2))", "false")]
@@ -131,10 +131,6 @@ public class UnionTests
     [Fact]
     public void AFieldCannotBeNamedTwice() =>
         Fails("match: duplicate field name: w", "(match (rect 2 3) (rect w w) w :else 0)");
-
-    [Fact]
-    public void ANameThatIsAnAccessorIsJustAName() =>
-        Assert.Equal("(2 3)", Eval("(match (rect 2 3) (rect rect-height rect-width) (list rect-height rect-width) :else 0)"));
 
     [Fact]
     public void UnderscoreCanTakeTheFieldsPlaceMoreThanOnce() =>

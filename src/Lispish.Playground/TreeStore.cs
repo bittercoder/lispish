@@ -162,7 +162,7 @@ internal sealed class TreeStore
         .. record.Items.Select(field =>
         {
             var name = ((KeywordValue)field.Key!).Name;
-            return new Member($":{name}", field.Value, $"({record.Name}-{name} ", ")");
+            return new Member($":{name}", field.Value, $"(:{name} ", ")");
         }),
     ];
 
