@@ -38,18 +38,25 @@ internal static class RequiredLibraries
         foreach (var require in requires.Where(r => r.ByName))
         {
             var exports = Modules.GetOrAdd(ModuleNames.OfFile(require.Target), ExportsOf);
-            if (require.Alias is { } alias)
-                foreach (var (name, export) in exports)
-                    found[$"{alias}/{name}"] = export;
-            else if (require.Refer.Count == 0)
-                foreach (var (name, export) in exports)
-                    found[name] = export;
-            foreach (var referred in require.Refer)
-                if (exports.TryGetValue(referred.Name, out var export))
-                    found[referred.Local] = export;
+            foreach (var (name, export) in Named(require, exports))
+                found[name] = export;
         }
 
         return found;
+    }
+
+    /// <summary>What a require brings of a module's exports, by the names that the requiring file writes them.</summary>
+    internal static IEnumerable<(string Name, T Export)> Named<T>(RequireInfo require, IReadOnlyDictionary<string, T> exports)
+    {
+        if (require.Alias is { } alias)
+            foreach (var (name, export) in exports)
+                yield return ($"{alias}/{name}", export);
+        else if (require.Refer.Count == 0)
+            foreach (var (name, export) in exports)
+                yield return (name, export);
+        foreach (var referred in require.Refer)
+            if (exports.TryGetValue(referred.Name, out var export))
+                yield return (referred.Local, export);
     }
 
     private static IReadOnlyDictionary<string, Export> ExportsOf(string name)

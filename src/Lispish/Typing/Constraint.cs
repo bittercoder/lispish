@@ -6,7 +6,7 @@ internal sealed record ConstraintParameter(string Name, TypeExpr Type);
 
 // What narrows a type after a keyword, as :min does Integer. The built-in ones are made here, and a program's by
 // defconstraint; both are read, completed and described from this.
-internal sealed class Constraint(string name, string? doc, IReadOnlyList<TypeExpr> on, IReadOnlyList<ConstraintParameter> parameters)
+internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeExpr> on, IReadOnlyList<ConstraintParameter> parameters)
 {
     public string Name { get; } = name;
 
@@ -28,7 +28,12 @@ internal sealed class Constraint(string name, string? doc, IReadOnlyList<TypeExp
 
     public bool IsBuiltIn => Native is not null;
 
-    public string Signature => $"(:{Name}{string.Concat(Parameters.Select(p => $" ({p.Name} :type {p.Type})"))})";
+    public string Signature => SignatureAs(Name);
+
+    public IEnumerable<string> Written => Parameters.Select(p => $"({p.Name} :type {p.Type})");
+
+    // By the name that a file gives it, such as v/even through an alias.
+    public string SignatureAs(string name) => $"(:{name}{string.Concat(Written.Select(p => " " + p))})";
 
     // A built-in one is held to the names it lists. A program's own also takes what always converts to one of them.
     public bool Narrows(TypeExpr type, string head) =>

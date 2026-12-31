@@ -100,7 +100,7 @@ public sealed partial class Evaluator
         var check = Function(":check", source.Check);
         var error = source.Error is { } given ? Function(":error", given) : null;
         var at = form.Position;
-        var constraint = new Constraint(declared.Name, declared.Doc, declared.On, declared.Parameters)
+        var constraint = declared with
         {
             Run = (value, args) => Answer(Invoke(check, [value, .. args], at), $"the :check of {name.Name}", at),
             Says = error is null

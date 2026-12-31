@@ -11,14 +11,11 @@ internal sealed partial class Server
         foreach (var require in file.Requires)
         {
             if (_workspace.Resolve(file, require) is not { IsBuiltIn: false } module) continue;
+            var exports = new Dictionary<string, Constraint>(StringComparer.Ordinal);
             foreach (var (name, constraint) in TextTypes.Constraints(module.Text))
-            {
-                if (!module.ExportList.Contains(name)) continue;
-                if (require.Alias is { } alias) yield return ($"{alias}/{name}", constraint);
-                else if (require.Refer.Count == 0) yield return (name, constraint);
-                foreach (var referred in require.Refer.Where(r => r.Name == name))
-                    yield return (referred.Local, constraint);
-            }
+                if (module.ExportList.Contains(name))
+                    exports[name] = constraint;
+            foreach (var found in RequiredLibraries.Named(require, exports)) yield return found;
         }
     }
 

@@ -154,7 +154,7 @@ public sealed partial class Completer
         {
             if (place.Part == TypePlace.Part.Bounds && name.StartsWith(':')
                 && ConstraintsSeen(text).GetValueOrDefault(name[1..]) is { } constraint)
-                return new($"({name}{constraint.Signature[(constraint.Name.Length + 2)..]}", "constraint", constraint.Doc, null);
+                return new(constraint.SignatureAs(name[1..]), "constraint", constraint.Doc, null);
             var asOperator = place.Part == TypePlace.Part.Operator || name == place.Head
                 || place.Part == TypePlace.Part.Type && name is "or" or "where" or "one-of" or "suggest";
             if (asOperator && TypeHelp.Operators.TryGetValue(name, out var op))
