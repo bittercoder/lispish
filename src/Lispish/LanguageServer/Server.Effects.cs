@@ -148,7 +148,13 @@ internal sealed partial class Server
                 if (!overloads.Any(o => DeclarationSet.Matches(asked, o.GetParameters())))
                     add(over(member.Member),
                         $"no overload of {written}:{name} takes [{string.Join(' ', parameters.Select(p => p.Type is null ? p.Name.Name : $"({p.Name.Name} :type {p.Type.ToSyntax()})"))}]",
-                        Warning, "unknown-member");
+                        Warning, "unknown-member", advice: new Advice(
+                            overloads.Length == 0
+                                ? $"{name} is not a method, so write it without [parameters]."
+                                : "It takes " + string.Join(" or ", overloads
+                                    .Select(o => $"[{string.Join(' ', o.GetParameters().Select(p => p.Name))}]")
+                                    .Distinct().Take(6)) + ".",
+                            static (_, _) => []));
             }
         }
     }

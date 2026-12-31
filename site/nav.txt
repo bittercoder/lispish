@@ -33,6 +33,7 @@ type-variables.md
 constraints.md
 argument-rules.md
 effects.md
+dotnet-effects.md
 destructuring.md
 quoting.md
 [Values]
