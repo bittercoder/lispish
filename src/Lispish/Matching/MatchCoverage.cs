@@ -15,8 +15,8 @@ internal sealed record Witness(CoverCtor? Ctor, IReadOnlyList<Witness> Args)
         ? $"({string.Join(' ', Ctor.Fields.Prepend(Ctor.Qualifier + Ctor.Name))})"
         : Ctor is { Kind: CoverKind.Type } ? $"({Ctor.Name} x)" : Nested;
 
-    /// <summary>Whether <see cref="Pattern"/> can be written: a type that takes arguments is no head of a pattern.</summary>
-    public bool Writable => !Pattern.StartsWith("((", StringComparison.Ordinal);
+    /// <summary>Whether <see cref="Pattern"/> can be written: a type that takes arguments, or a shape, is no head of a pattern.</summary>
+    public bool Writable => !Pattern.Contains("((", StringComparison.Ordinal) && !Pattern.Contains("({", StringComparison.Ordinal);
 
     // Inside another pattern, names would have to differ from each other, so there are none.
     private string Nested => Ctor switch

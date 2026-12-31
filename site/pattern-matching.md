@@ -72,6 +72,20 @@ fit `1.0`. A name fits anything, so use [`==`](custom-patterns.md#testing-the-va
 ;=> "something else"
 ```
 
+The type can be one that only Lispish has, such as `Integer`, `Keyword` or a name you gave with `deftype`. A `long`
+pattern fits no `BigInteger`, and an `Integer` pattern fits both.
+
+```lisp
+(defn size [n]
+  (match n
+    (long _) "a long"
+    (Integer _) "a bigger integer"
+    :else "something else"))
+
+(size 10N)
+;=> "a bigger integer"
+```
+
 ## Guards and alternatives
 
 `:when` after a pattern adds a test, called a **guard**. It can use the names from the pattern. If it's false, `match`

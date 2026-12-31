@@ -74,7 +74,11 @@ internal static class Intersection
         return written is null ? merged : merged.Computed(written.ToSyntax());
     }
 
-    private static EvalException Impossible(List written, TypeExpr a, TypeExpr b) => TypeSyntax.Bad(
-        $"nothing can be {written.ToSyntax()}, as no value is both {a} and {b}", written.Position,
-        $"no value is both {a} and {b}", $"For a value that may be either, write (or {a} {b}).");
+    private static EvalException Impossible(List written, TypeExpr a, TypeExpr b)
+    {
+        var error = TypeSyntax.Bad($"nothing can be {written.ToSyntax()}, as no value is both {a} and {b}", written.Position,
+            $"no value is both {a} and {b}", $"For a value that may be either, write (or {a} {b}).");
+        error.IsImpossibleType = true;
+        return error;
+    }
 }

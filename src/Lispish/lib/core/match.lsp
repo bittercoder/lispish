@@ -16,11 +16,22 @@
                                           parts (rest info)))]
                  ~(%match-test-all (rest pattern) parts bound k fail))
                ~fail))
-        :else (let [held (gensym "held")]
-                `(if (instance? (typeof ~(first pattern)) (union-value ~v))
-                     (let [~held (as ~(first pattern) (union-value ~v))]
-                       ~(%match-test-properties pattern held bound k fail))
-                     ~fail))))
+        :else (%match-test-type pattern v bound k fail)))
+
+; A type that .NET has, or a number that Lispish names, is asked of .NET, which converts the value to it. One that only
+; Lispish has is asked of as matches? does, which leaves the value as it is.
+(defn %match-test-type [pattern v bound k fail]
+  (let [held (gensym "held")
+        value `(union-value ~v)
+        exact (%pattern-exact (first pattern))
+        type (if (nil? exact) (first pattern) exact)
+        own? (and (nil? exact) (some? (%pattern-types (first pattern))))]
+    `(if ~(if own?
+              `(matches? ~type ~value)
+              `(instance? (typeof ~type) ~value))
+         (let [~held ~(if own? value `(as ~type ~value))]
+           ~(%match-test-properties pattern held bound k fail))
+         ~fail)))
 
 ;  The patterns that the compiler knows. The others are rewritten to these before it sees them.
 (defn %match-test-core [pattern v bound k fail]
@@ -167,7 +178,10 @@
 ; Code that checks that the types cover the cases of the union that is matched, if it is one.
 (defn %match-covered [value types]
   (let [missing (gensym "missing")]
-    `(let [~missing (union-missing ~value (list ~@(map (fn [p] `(typeof ~(first p))) types)))]
+    `(let [~missing (union-missing ~value (concat ~@(map (fn [p]
+                                                           (let [own (%pattern-types (first p))]
+                                                             (if (nil? own) `(list (typeof ~(first p))) own)))
+                                                         types)))]
        (unless (empty? ~missing)
          (%match-incomplete ~missing (map (fn [name#] (str "(" name# " x)")) ~missing))))))
 
