@@ -87,7 +87,7 @@ internal static class ValueHelp
     }
 
     // The depth is that of the names followed, which a deftype can lead back to itself.
-    private static IReadOnlyList<TypeValue>? Values(Evaluator evaluator, string text, TypeExpr type, int depth = 0) => depth > 16 ? null : type switch
+    internal static IReadOnlyList<TypeValue>? Values(Evaluator evaluator, string text, TypeExpr type, int depth = 0) => depth > 16 ? null : type switch
     {
         ValuesType set => set.Values,
         GenericType generic => Values(evaluator, text, generic.Body, depth + 1),

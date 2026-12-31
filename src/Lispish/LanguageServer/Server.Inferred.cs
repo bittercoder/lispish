@@ -33,7 +33,25 @@ internal sealed partial class Server
     // What the type of code is, where the text is one that no client has open. The foreign part answers what is not
     // Lispish's to say, given the text and what each local by a name was last bound to.
     public Inferred? TypeAt(string text, int offset,
+        Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign = null) =>
+        AskAt(text, offset, foreign, (inference, code) => inference.TypeOf(code));
+
+    // The type of each item of the (do ...) written at an offset, from one reading of the text; none if it cannot be read.
+    public IReadOnlyList<TypeExpr?> TypesAt(string text, int offset,
         Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign = null)
+    {
+        IReadOnlyList<TypeExpr?> types = [];
+        AskAt(text, offset, foreign, (inference, code) =>
+        {
+            if (code is List list) types = [.. list.Rest.Select(item => inference.TypeOf(item)?.Type)];
+            return null;
+        });
+        return types;
+    }
+
+    private Inferred? AskAt(string text, int offset,
+        Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign,
+        Func<Inference, SExprBase, Inferred?> question)
     {
         const string uri = "file:///asked.lsp";
         // A form elsewhere that does not parse is left out, with everything else where it was.
@@ -60,7 +78,7 @@ internal sealed partial class Server
                     inference.Foreign = asked;
                     return said ?? new(TypeExpr.Any);
                 });
-            return Written(lists.Forms, offset, index) is { } code ? inference.TypeOf(code) : null;
+            return Written(lists.Forms, offset, index) is { } code ? question(inference, code) : null;
         });
     }
 

@@ -230,6 +230,18 @@ public sealed partial class Completer
 
     private static bool Usable(Type? type) => type is not null && type != typeof(void) && !type.ContainsGenericParameters && !type.IsByRef && !type.IsPointer;
 
+    private static string? StaticDetail(Type type, string name) =>
+        DotNet.StaticMembers(type, name).Select(member => member switch
+        {
+            FieldInfo field => Short(field.FieldType),
+            PropertyInfo property => Short(property.PropertyType),
+            MethodInfo method => MethodDetail(method),
+            _ => null
+        }).FirstOrDefault();
+
+    private static string MethodDetail(MethodInfo method) =>
+        $"({string.Join(", ", method.GetParameters().Select(p => Short(p.ParameterType)))}) -> {Short(method.ReturnType)}";
+
     // The properties, fields and methods that an object of the type has, each with what it gives.
     private static IEnumerable<(string Name, Type? Type, string Detail)> InstanceMembers(Type type)
     {
@@ -248,7 +260,7 @@ public sealed partial class Completer
                     break;
                 case MethodInfo { IsSpecialName: false } method:
                     given = Usable(method.ReturnType) && DotNet.TakesNothing(method) ? method.ReturnType : null;
-                    detail = $"({string.Join(", ", method.GetParameters().Select(p => Short(p.ParameterType)))}) -> {Short(method.ReturnType)}";
+                    detail = MethodDetail(method);
                     break;
                 default:
                     continue;

@@ -43,6 +43,9 @@ internal static partial class DotNet
         return assembly.Publish(type);
     }
 
+    /// <summary>Whether the enum is one that a <c>defenum</c> made.</summary>
+    public static bool IsDeclaredEnum(Type type) => type.IsEnum && Written.TryGetValue(type, out _);
+
     /// <summary>The values of an enum as they are written, each with what was said of it.</summary>
     public static IReadOnlyList<TypeValue> EnumValues(Type type) => Written.TryGetValue(type, out var written)
         ? written

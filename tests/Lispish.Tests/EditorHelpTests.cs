@@ -23,4 +23,17 @@ public class EditorHelpTests
         foreach (var item in has) Assert.Contains(item, found.Items);
         foreach (var item in lacks) Assert.DoesNotContain(item, found.Items);
     }
+
+    [Theory]
+    [MemberData(nameof(EditorHelpRows.AllOrdered), MemberType = typeof(EditorHelpRows))]
+    public void The_repl_puts_them_first(int index, bool closed)
+    {
+        var (setup, code, cursor, first) = EditorHelpRows.OrderedRow(index, closed);
+        using var evaluator = new Evaluator();
+        foreach (var form in Parser.ParseAll(setup)) evaluator.Eval(form);
+
+        var found = new Completer(evaluator).Complete(code, cursor);
+
+        Assert.Equal(first.Order(), found.Items.Take(first.Length).Order());
+    }
 }

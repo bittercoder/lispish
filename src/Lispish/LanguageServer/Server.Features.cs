@@ -270,6 +270,7 @@ internal sealed partial class Server
         var data = item["data"];
         if (data?["uri"] is not { } uri || data["name"] is not { } name || !_documents.TryGetValue((string)uri!, out var text))
             return resolved;
+        if (item["detail"] is not null) return resolved;
         var label = (string)name!;
         var origin = _workspace.Find((string)uri!) is { } file ? _crossFile.OriginOf(file, label) : null;
         if (Describe(text, origin, label) is var (detail, markdown))
@@ -308,6 +309,8 @@ internal sealed partial class Server
             var own = !plain ? [] : _definedNames.GetValueOrDefault(uri, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
             var kinds = completions.Items.Select((item, i) => (item, kind: completions.Kind(i))).ToDictionary(p => p.item, p => p.kind);
+            var details = completions.Items.Select((item, i) => (item, detail: completions.Detail(i)))
+                .ToDictionary(p => p.item, p => p.detail);
             var order = 0;
             foreach (var name in completions.Items.Concat(own).Concat(!plain ? [] : ImportedNames(uri, typed)).Distinct())
             {
@@ -319,6 +322,9 @@ internal sealed partial class Server
                     ["data"] = new JsonObject { ["uri"] = uri, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
                 };
+                // What a key or member is comes from the type it was read from, which resolving its name would not find.
+                if (kinds.GetValueOrDefault(name) is "keyword" or "member" && details.GetValueOrDefault(name) is { } detail)
+                    item["detail"] = detail;
                 // Enum values match however they are spelled, which the editor's filter does not know, so filterText is
                 // what was typed and the list is incomplete.
                 if (typed is [':', ..] && !name.StartsWith(typed, StringComparison.OrdinalIgnoreCase))

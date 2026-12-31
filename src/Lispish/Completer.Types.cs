@@ -43,9 +43,19 @@ public sealed partial class Completer
         var argument = ArgumentAt(text, cursor);
         if (argument is null) return null;
         var offered = ValueCompletions(start, typed, argument.Values);
+        // A name that holds one of the values is offered before them.
+        if (offered.Items.Count > 0 && FittingNames(text, start, cursor) is { Count: > 0 } names)
+            offered = WithNames(offered, [.. names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase))]);
         // Where other types are allowed too, what matches no value is completed as anything else is.
         return offered.Items.Count == 0 && !argument.Closed ? null : offered;
     }
+
+    private static Completions WithNames(Completions values, IReadOnlyList<string> names) => values with
+    {
+        Items = [.. names, .. values.Items],
+        Details = [.. names.Select(_ => (string?)null), .. values.Items.Select((_, i) => values.Detail(i))],
+        Kinds = [.. names.Select(_ => "local"), .. values.Items.Select((_, i) => values.Kind(i))]
+    };
 
     // Within (declare-dotnet Type ...): the names of the type's members, and the effects.
     private Completions? InDotNetDeclaration(string text, int start, int cursor)
@@ -133,11 +143,15 @@ public sealed partial class Completer
                 return Matching(start, typed, [":type"], _ => "The type of the parameter", _ => "keyword") with { Exclusive = true };
             case TypePlace.Part.Type:
                 var named = Types(text, start, start);
-                var kinds = named.Items.Select((item, i) => (item, kind: named.Kind(i))).ToDictionary(p => p.item, p => p.kind);
+                var places = named.Items.Select((item, i) => (item, i)).ToDictionary(p => p.item, p => p.i);
                 string[] operators = ["or", "and", "one-of", "where", "Tuple", "fn"];
-                return Matching(start, typed, [.. named.Items, .. BuiltInType.All.Keys, .. operators],
-                    TypeHelp.DocOf, name => kinds.GetValueOrDefault(name) ?? "built-in-type",
-                    name => operators.Contains(name) ? 2 : kinds.ContainsKey(name) ? 0 : 1) with { Exclusive = true };
+                // In the order that Types gives them, with what only a declared type can say after the types.
+                var all = named.Items.Concat(BuiltInType.All.Keys.Where(n => !places.ContainsKey(n))).Concat(operators).ToList();
+                var order = all.Select((item, i) => (item, i)).DistinctBy(p => p.item).ToDictionary(p => p.item, p => p.i);
+                var namespaces = named.Items.Where((_, i) => named.Kind(i) == "namespace").ToHashSet();
+                return Matching(start, typed, all, TypeHelp.DocOf,
+                    name => places.TryGetValue(name, out var i) ? named.Kind(i) : "built-in-type",
+                    name => namespaces.Contains(name) ? all.Count : order[name]) with { Exclusive = true };
             case TypePlace.Part.Operator:
                 return Matching(start, typed, TypeHelp.Operators.Keys, name => TypeHelp.Operators[name].Doc, _ => "type") with { Exclusive = true };
             case TypePlace.Part.Bounds:
@@ -247,7 +261,7 @@ public sealed partial class Completer
     // A record or class of the program's own has the name before a built-in type does.
     private bool IsOwnType(string name, string text) =>
         Written(text, Syntax.Of(text), -1, Forms).ContainsKey(name) || RequiredLibraries.In(text).ContainsKey(name)
-        || evaluator.TypeNamesInScope().Any(t => t.Name == name);
+        || evaluator.ProgramTypesInScope().Any(t => t.Name == name);
 
     private static NameHelp? HelpOfValue(IReadOnlyList<TypeValue> values, string name) =>
         (values.FirstOrDefault(v => v.Value.ToSyntax() == name)
