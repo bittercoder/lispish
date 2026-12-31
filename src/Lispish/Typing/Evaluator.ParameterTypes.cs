@@ -149,7 +149,7 @@ public sealed partial class Evaluator
         DefineBuiltin("%record?", args => Boolean(args[0] is RecordValue));
         // What str writes as Lispish does, rather than by its own ToString: most records, and a defenum's values.
         DefineBuiltin("%written-by-lispish?", args => Boolean(args[0] is RecordValue { Type.OwnText: false }
-            || args[0] is DotNetObject { Value: System.Enum value } && value.GetType().Assembly.IsDynamic));
+            || args[0] is DotNetObject { Value: System.Enum value } && DotNet.IsDefinedEnum(value.GetType())));
         DefineBuiltin("%field", args =>
         {
             var record = (RecordValue)args[0];
@@ -374,7 +374,7 @@ public sealed partial class Evaluator
         var choice = declaration is { Kind: TypeDefKind.Choice } ? new TypeDefUse(declaration, []) : null;
         // A defenum's .NET type has a number in its name, which is not shown.
         if (expanded != name)
-            return DotNet.TryFindType(expanded, out var made) && made is { IsEnum: true, Assembly.IsDynamic: true }
+            return DotNet.TryFindType(expanded, out var made) && DotNet.IsDefinedEnum(made)
                 ? new NamedType(expanded).Named(name)
                 : Declaring(new NamedType(expanded), choice);
         var canonical = TypeSyntax.Canonical(name);

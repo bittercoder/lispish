@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
 
 namespace Lispish;
 
@@ -8,6 +9,12 @@ internal static partial class DotNet
 {
     // What a program wrote of each value of an enum that it defined, in the order of its members.
     private static readonly ConditionalWeakTable<Type, TypeValue[]> Written = [];
+
+    /// <summary>Whether <c>defenum</c> made the type.</summary>
+    public static bool IsDefinedEnum(Type type) => Written.TryGetValue(type, out _);
+
+    /// <summary>Whether <c>defenum</c> or <c>defexception</c> made the type, which is found by the name it was given.</summary>
+    public static bool IsDefinedByName(Type type) => IsDefinedEnum(type) || DefinedExceptions.TryGetValue(type, out _);
 
     /// <summary>The member that a value of <c>defenum</c> makes: <c>:one-for-one</c> makes <c>OneForOne</c>.</summary>
     public static string MemberNameOf(string keyword) => string.Concat(
@@ -25,16 +32,15 @@ internal static partial class DotNet
         first is KeywordValue one && second is KeywordValue other && SameMember(one.Name, other.Name);
 
     /// <summary>Makes an enum of the values, each a keyword, and gives the key it is found by.</summary>
-    public static string DefineEnum(string? space, string name, TypeValue[] values, bool collectible)
+    public static string DefineEnum(AssemblyLoadContext context, string? space, string name, TypeValue[] values)
     {
-        var module = DefinedModule(collectible);
-        var builder = module.DefineEnum(space is null ? name : $"{space}.{name}", TypeAttributes.Public, typeof(int));
+        var assembly = new NewAssembly(context, space, name, TypeAttributes.Public, enumOf: typeof(int), numbered: false);
         for (var i = 0; i < values.Length; i++)
-            builder.DefineLiteral(MemberNameOf(((KeywordValue)values[i].Value).Name), i);
+            assembly.Enum.DefineLiteral(MemberNameOf(((KeywordValue)values[i].Value).Name), i);
 
-        var type = builder.CreateType();
+        var type = assembly.Load();
         Written.AddOrUpdate(type, values);
-        return Register(name, type);
+        return assembly.Publish(type);
     }
 
     /// <summary>The values of an enum as they are written, each with what was said of it.</summary>
