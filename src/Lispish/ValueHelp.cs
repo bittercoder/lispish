@@ -96,6 +96,15 @@ internal static class ValueHelp
         _ => null
     };
 
+    // Whether a type as the text writes it is a defenum or a .NET enum, or may be nil besides.
+    public static bool IsEnum(string text, TypeExpr type, int depth = 0) =>
+        TypeSubstitution.WithoutNil(type) is NamedType { Arguments.Count: 0 } named && depth <= 16
+        && BuiltInType.Named(named.Name) is null
+        && (Declared(text, named.Name) is not null
+            || (TextTypes.Alias(text, named.Name) is { } alias
+                ? IsEnum(text, alias, depth + 1)
+                : DotNet.TryFindType(named.Name, out var found) && found.IsEnum));
+
     private static bool IsClosed(Evaluator evaluator, string text, TypeExpr type) => type switch
     {
         ValuesType set => !set.Open,
@@ -117,7 +126,7 @@ internal static class ValueHelp
     }
 
     // The values of a defenum that the text writes, which may not have run.
-    internal static IReadOnlyList<TypeValue>? Declared(string text, string name)
+    private static IReadOnlyList<TypeValue>? Declared(string text, string name)
     {
         foreach (var node in Syntax.Of(text).Top)
         {

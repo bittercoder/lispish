@@ -30,6 +30,7 @@ internal sealed partial class Server
 
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
         var typeSource = new TypeSource();
+        var called = new Dictionary<string, RecordStaticType?>(StringComparer.Ordinal);
         // A question is of the types alone, whatever mode its file is in.
         var strict = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, lists);
         var inference = new Inference(typeSource) { Reassigned = reassigned, Strict = strict };
@@ -55,8 +56,8 @@ internal sealed partial class Server
             });
         }
 
-        // What each definition that says what it returns gives last, to be judged once names can be told.
-        var results_ = new System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)>();
+        // Judged once every name is bound.
+        var writtenResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)>();
 
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
@@ -118,12 +119,12 @@ internal sealed partial class Server
                 && Evaluator.UnfitResult(closure, form.Last()) is { } result)
                 Report(result);
             foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
-            var function_ = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
+            var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
                 && DefinitionHeads.IsDefine(Evaluator.Unprefixed(def)) && form[1] is Symbol ? lambda : form;
             if (closure is { Returns: { Type: not MatchType } returns, IsAsync: false, TypeVariables.Count: 0 }
-                && !Unify.HasVariables(returns.Type) && function_.Last() is (Symbol or List) and var last
-                && !(function_.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
-                results_.Add((closure, function_, last));
+                && !Unify.HasVariables(returns.Type) && body.Last() is (Symbol or List) and var last
+                && !(body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
+                writtenResults.Add((closure, body, last));
             if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
@@ -273,10 +274,12 @@ internal sealed partial class Server
                 ? resolution.Declaration!.Range.Start
                 : null;
 
-        Dictionary<string, TypeExpr> Records()
+        Dictionary<string, TypeExpr> Records() => TypesIn(file, lists);
+
+        Dictionary<string, TypeExpr> TypesIn(FileInfo from, SourceLists source)
         {
-            if (!programs.TryGetValue(file.Uri, out var types))
-                programs[file.Uri] = types = TypesOf(file, lists);
+            if (!programs.TryGetValue(from.Uri, out var types))
+                programs[from.Uri] = types = TypesOf(from, source, constraints: constraints);
             return types;
         }
 
@@ -457,7 +460,7 @@ internal sealed partial class Server
             }
         }
 
-        foreach (var (closure, form, last) in results_)
+        foreach (var (closure, form, last) in writtenResults)
             if (last.Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position)))
                 && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs) is { } wrong)
                 Report(wrong);
@@ -520,19 +523,19 @@ internal sealed partial class Server
             }
         }
 
-        // The record that a name calls, as the file that the name comes from declares it once.
+        // Null too where the name is defined more than once.
         RecordStaticType? RecordCalled(string name)
         {
+            if (called.TryGetValue(name, out var known)) return known;
             var origin = _crossFile.OriginOf(file, name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
-            if (defining.IsBuiltIn
-                || defining.Definitions.Where(d => d.Name == own && d.SymbolKind != 6).Take(2).ToList()
-                    is not [{ Form: "defrecord" or "defunion" }])
-                return null;
-            if (defining.Uri == file.Uri) return Records().GetValueOrDefault(own) as RecordStaticType;
-            if (!programs.TryGetValue(defining.Uri, out var types))
-                programs[defining.Uri] = types = TypesOf(defining, new SourceLists(defining.Text), constraints: constraints);
-            return types.GetValueOrDefault(own) as RecordStaticType;
+            var once = !defining.IsBuiltIn
+                && defining.Definitions.Where(d => d.Name == own && d.SymbolKind != 6).Take(2).ToList()
+                    is [{ Form: "defrecord" or "defunion" }];
+            var types = !once ? null
+                : defining.Uri == file.Uri ? Records()
+                : TypesIn(defining, new SourceLists(defining.Text));
+            return called[name] = types?.GetValueOrDefault(own) as RecordStaticType;
         }
 
         CallSignature? LibraryOnce(string name) =>
@@ -673,8 +676,7 @@ internal sealed partial class Server
                 if (from.Uri == file.Uri && written.Position.IsKnown
                     && TypeSyntax.Canonical(written.Name) is var spelled && spelled != written.Name)
                     Spelled(written, spelled);
-                if (!programs.TryGetValue(from.Uri, out var types))
-                    programs[from.Uri] = types = TypesOf(from, source, constraints: constraints);
+                var types = TypesIn(from, source);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, Session) is { } known) return known;
                 var name = written.Name;

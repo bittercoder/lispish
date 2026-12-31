@@ -713,7 +713,6 @@ internal sealed partial class Server
         }
     }
 
-    // How a warning names what is called.
     private static string SubjectOf(string? kind, string? name, string written) => kind switch
     {
         "defmacro" => $"The macro {name}",

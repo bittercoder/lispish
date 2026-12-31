@@ -486,11 +486,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             try
             {
                 rules.AddRange(DeclaredRules.Read(BindingList.Build([declaration.First, rule], default), names)
-                    .Select(r => r with
-                    {
-                        MatchesEnum = r.When is { } deciding && IsEnum(deciding),
-                        AllowsEnum = r.Kind == RuleKind.Limit && IsEnum(r.Names[0])
-                    }));
+                    .Select(r => DeclaredRules.MarkEnums(r, (parameter, _) => IsEnum(parameter))));
             }
             catch (EvalException)
             {
@@ -500,18 +496,9 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
         return signature with { Rules = rules };
 
-        // Whether a parameter is written to take a defenum or a .NET enum, whose values are found however spelled.
         bool IsEnum(string parameter) =>
             signature.Parameters.FirstOrDefault(p => p.Name.TrimEnd() == parameter)?.Type is { } written
-            && IsEnumType(written, 0);
-
-        // The depth is that of the names followed, which a deftype can lead back to itself.
-        bool IsEnumType(TypeExpr type, int depth) => TypeSubstitution.WithoutNil(type) is NamedType { Arguments.Count: 0 } named
-            && depth < 16 && BuiltInType.Named(named.Name) is null
-            && (ValueHelp.Declared(text, named.Name) is not null
-                || (TextTypes.Alias(text, named.Name) is { } alias
-                    ? IsEnumType(alias, depth + 1)
-                    : DotNet.TryFindType(named.Name, out var found) && found.IsEnum));
+            && ValueHelp.IsEnum(text, written);
     }
 
     // Parameters as words, with "&" joined to the name after it.

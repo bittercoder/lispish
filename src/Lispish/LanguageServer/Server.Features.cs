@@ -319,8 +319,8 @@ internal sealed partial class Server
                     ["data"] = new JsonObject { ["uri"] = uri, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
                 };
-                // A value of an enum is found however it is spelled, which an editor's own filter does not know. It is
-                // told to match what is typed, and to ask again as more is.
+                // Enum values match however they are spelled, which the editor's filter does not know, so filterText is
+                // what was typed and the list is incomplete.
                 if (typed is [':', ..] && !name.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
                 {
                     item["filterText"] = typed;
