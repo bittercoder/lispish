@@ -6,6 +6,9 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, ISequence
 {
+    // The type that this item and all after it were found to fit.
+    internal object? Checked;
+
     internal override string KindName => KindNames.List;
 
     public bool TryUncons(out SExprBase first, out ISequence rest)
@@ -27,6 +30,9 @@ public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, I
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record LazySeq : SExprBase, ISequence
 {
+    // The type that each item is checked against as it is made.
+    internal object? Checked;
+
     internal override string KindName => KindNames.List;
 
     private Func<ISequence>? _produce; // null once it has run
