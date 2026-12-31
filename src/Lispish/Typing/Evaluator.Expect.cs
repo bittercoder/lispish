@@ -19,7 +19,7 @@ public sealed partial class Evaluator
 
     private EvalException WrongValue(DeclaredParameter declared, SExprBase given, SourcePosition at)
     {
-        if (ChoicesOf(declared.Type) is { } choices) return WrongChoice("expect", declared, choices, given, at, at);
+        if (ChoicesOf(declared.Type) is { } choices) return WrongChoice("expect", declared with { Name = "value" }, choices, given, at, at);
 
         var (shown, kind, expected) = Said(declared, given);
         return new EvalException($"expect: {TheValue} must be {expected}, but is {shown}, {kind}", at)
