@@ -14,7 +14,8 @@ internal sealed partial class Server
         {
             Forms = FormsFor(uri),
             Imported = ImportedAliases(uri),
-            Elsewhere = (name, at) => ImportedFunction(uri, name, at)
+            Elsewhere = (name, at) => ImportedFunction(uri, name, at),
+            RequiredConstraints = () => RequiredConstraints(uri)
         };
         if (helper.WaysAt(text, offset) is not var (lines, chosen)) return null;
 

@@ -1,0 +1,7 @@
+error: Bad constraint
+  ┌─ defconstraint-bad-parameter.lsp:1:31
+  │
+1 │ (defconstraint c :on Integer [1] :check even?)
+  │                               ^ this is not a parameter
+
+Write each parameter as a name, or as (name :type T).

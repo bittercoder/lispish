@@ -10,6 +10,8 @@ internal static class RequiredLibraries
 {
     public sealed record Export(string Kind, CallSignature? Signature, string? Doc)
     {
+        internal Constraint? Constraint { get; init; }
+
         public CallSignature? SignatureAs(string name) => Signature is null ? null : Signature with { Name = name, Doc = Doc };
     }
 
@@ -36,18 +38,25 @@ internal static class RequiredLibraries
         foreach (var require in requires.Where(r => r.ByName))
         {
             var exports = Modules.GetOrAdd(ModuleNames.OfFile(require.Target), ExportsOf);
-            if (require.Alias is { } alias)
-                foreach (var (name, export) in exports)
-                    found[$"{alias}/{name}"] = export;
-            else if (require.Refer.Count == 0)
-                foreach (var (name, export) in exports)
-                    found[name] = export;
-            foreach (var referred in require.Refer)
-                if (exports.TryGetValue(referred.Name, out var export))
-                    found[referred.Local] = export;
+            foreach (var (name, export) in Named(require, exports))
+                found[name] = export;
         }
 
         return found;
+    }
+
+    /// <summary>What a require brings of a module's exports, by the names that the requiring file writes them.</summary>
+    internal static IEnumerable<(string Name, T Export)> Named<T>(RequireInfo require, IReadOnlyDictionary<string, T> exports)
+    {
+        if (require.Alias is { } alias)
+            foreach (var (name, export) in exports)
+                yield return ($"{alias}/{name}", export);
+        else if (require.Refer.Count == 0)
+            foreach (var (name, export) in exports)
+                yield return (name, export);
+        foreach (var referred in require.Refer)
+            if (exports.TryGetValue(referred.Name, out var export))
+                yield return (referred.Local, export);
     }
 
     private static IReadOnlyDictionary<string, Export> ExportsOf(string name)
@@ -59,7 +68,7 @@ internal static class RequiredLibraries
         foreach (var definition in module.Definitions.Where(d => module.ExportList.Contains(d.Name)))
         {
             if (SourceReading.ReadSlice(source, definition.Start, definition.End) is not [List form]) continue;
-            var kind = definition.Form == "defmacro" ? "macro" : definition.SymbolKind switch
+            var kind = definition.Form == "defmacro" ? "macro" : definition.Form == "defconstraint" ? "constraint" : definition.SymbolKind switch
             {
                 Definitions.Function => "function",
                 Definitions.Struct => "record-type",
@@ -71,7 +80,10 @@ internal static class RequiredLibraries
                 ? CallSignature.ReadAll(TextDefinition.Signature(form, definition.Form, definition.Name))[0]
                 : null;
             // A later method of a generic does not replace what the generic says.
-            found.TryAdd(definition.Name, new(kind, signature, TextDefinition.Doc(form)));
+            found.TryAdd(definition.Name, new(kind, signature, TextDefinition.Doc(form))
+            {
+                Constraint = kind == "constraint" ? TextTypes.Constraint(form) : null
+            });
         }
 
         return found;

@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ constraint-wrong-value.lsp:4:41
+  │
+4 │ (defn f [(x :type (Integer :multiple-of "6"))] x)
+  │                                         ^^^ this is not a value of type Integer for n
+
+Write the value itself after :multiple-of.

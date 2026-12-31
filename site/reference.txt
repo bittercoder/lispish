@@ -16,6 +16,7 @@ see: functions.md defn fn
 see: typed-parameters.md defn def type-of types
 see: value-sets.md defenum values-of
 see: shapes.md deftype
+see: constraints.md defconstraint
 see: argument-rules.md declare
 see: typed-parameters.md check infer unknowns
 names: type-of

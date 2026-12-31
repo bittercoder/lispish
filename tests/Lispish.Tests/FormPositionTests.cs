@@ -220,7 +220,7 @@ public partial class FormPositionTests
     private static readonly string[] NoCode =
     [
         "quote", "defrecord", "defexception", "defprotocol", "modules", "typeof", "import", "module", "needs", "defenum", "deftype", "values-of", "check", "infer", "unknowns", "declare",
-        "defmeta", "meta", "meta-of"
+        "defconstraint", "defmeta", "meta", "meta-of"
     ];
 
     [Fact]

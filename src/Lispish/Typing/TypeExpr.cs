@@ -141,8 +141,17 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
 
 /// <summary>A constraint on a value of a type.</summary>
 /// <param name="Name">The constraint, without its colon, such as <c>min</c>.</param>
-/// <param name="Value">What it is held to.</param>
-public sealed record Bound(string Name, SExprBase Value);
+/// <param name="Values">What it is held to, one for each of the constraint's parameters.</param>
+public sealed record Bound(string Name, params IReadOnlyList<SExprBase> Values)
+{
+    // Null where the type was read without knowing the program's constraints.
+    internal Constraint? Constraint { get => _constraint ?? Lispish.Constraint.BuiltIn(Name); init => _constraint = value; }
+
+    private readonly Constraint? _constraint;
+
+    // What runs the check of a program's own, as a function of the value.
+    internal SExprBase? Test { get; init; }
+}
 
 /// <summary>A type with bounds, such as <c>(Integer :min 0)</c>.</summary>
 public sealed class BoundedType(TypeExpr type, params Bound[] bounds) : TypeExpr
@@ -156,7 +165,7 @@ public sealed class BoundedType(TypeExpr type, params Bound[] bounds) : TypeExpr
     /// <inheritdoc/>
     private protected override string Spelled()
     {
-        var rest = string.Join(' ', Bounds.Select(b => $":{b.Name} {b.Value.ToSyntax()}"));
+        var rest = string.Join(' ', Bounds.Select(b => $":{b.Name}{string.Concat(b.Values.Select(v => " " + v.ToSyntax()))}"));
         var type = Type.ToString();
         return type.EndsWith(')') ? $"{type[..^1]} {rest})" : $"({type} {rest})";
     }
