@@ -486,7 +486,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
         {
             try
             {
-                rules.AddRange(DeclaredRules.Read(BindingList.Build([declaration.First, rule], default), names));
+                rules.AddRange(DeclaredRules.Read(BindingList.Build([declaration.First, rule], default), names)
+                    .Select(r => DeclaredRules.MarkEnums(r, (parameter, _) => IsEnum(parameter))));
             }
             catch (EvalException)
             {
@@ -495,6 +496,10 @@ public sealed class SignatureHelper(Evaluator evaluator)
         }
 
         return signature with { Rules = rules };
+
+        bool IsEnum(string parameter) =>
+            signature.Parameters.FirstOrDefault(p => p.Name.TrimEnd() == parameter)?.Type is { } written
+            && ValueHelp.IsEnum(text, written);
     }
 
     // Parameters as words, with "&" joined to the name after it.

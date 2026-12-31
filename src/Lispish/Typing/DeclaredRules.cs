@@ -52,11 +52,7 @@ internal static class DeclaredRules
                 "Write a rule, as in (declare (exactly-one path url)).");
         IReadOnlyList<ArgumentRule> rules = [.. declaration.Rest.Where(rule => !IsPure(rule)).Select(rule => ReadRule(rule, declaration, parameters, variables))];
         if (choices is null) return rules;
-        return [.. rules.Select(rule => rule with
-        {
-            MatchesEnum = rule.When is { } deciding && Among(deciding, rule.Matches),
-            AllowsEnum = rule.Kind == RuleKind.Limit && Among(rule.Names[0], rule.Allowed)
-        })];
+        return [.. rules.Select(rule => MarkEnums(rule, Among))];
 
         // A value that the parameter never has would leave the rule saying nothing, without saying so.
         // Gives whether the parameter takes an enum.
@@ -74,6 +70,13 @@ internal static class DeclaredRules
             return isEnum;
         }
     }
+
+    // Marks which of a rule's parameters take an enum, whose values are found however they are spelled.
+    public static ArgumentRule MarkEnums(ArgumentRule rule, Func<string, IReadOnlyList<SExprBase>, bool> isEnum) => rule with
+    {
+        MatchesEnum = rule.When is { } deciding && isEnum(deciding, rule.Matches),
+        AllowsEnum = rule.Kind == RuleKind.Limit && isEnum(rule.Names[0], rule.Allowed)
+    };
 
     private static ArgumentRule ReadRule(SExprBase written, List declaration,
         IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters, IReadOnlyList<string>? variables)
