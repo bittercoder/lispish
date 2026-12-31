@@ -254,7 +254,7 @@ internal sealed partial class Server
         if (DefinitionHeads.IsDefine(word) && form is { Count: 3 } && form[2] is List made && form[1] is Symbol)
             (form, body) = (made, 2);
         if (form.Count > body + 1 && form[body] is StringValue) body++;
-        return form.Count > body + 2 && form[body] is KeywordValue { Name: "returns" } ? form[body + 1] : null;
+        return DefnLayout.AfterReturns(form, body) > body ? form[body + 1] : null;
     }
 
     // The types that a file and what it requires declare, as read from their text.
