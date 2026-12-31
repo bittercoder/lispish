@@ -40,6 +40,7 @@ internal static class TypeRules
             WhereType where => Carry(where.Type).Carrier,
             ValuesType values => values.Values.Select(v => CarrierOf(v.Value)).Distinct().ToList() is [var one] ? one : typeof(object),
             ShapeType => typeof(MapValue),
+            IntersectionType all => Carrying(all),
             FunctionType => typeof(object),
             UnionType union => union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one] ? Carry(one).Carrier : typeof(object),
             _ => typeof(object)
@@ -48,6 +49,13 @@ internal static class TypeRules
         else if (type is UnionType && allowsNil && carrier.IsValueType && Nullable.GetUnderlyingType(carrier) is null)
             carrier = typeof(Nullable<>).MakeGenericType(carrier);
         return new CarriedType(carrier, allowsNil, type);
+    }
+
+    // The class, where one is asked for, else the first interface.
+    private static System.Type Carrying(IntersectionType all)
+    {
+        var carriers = all.All.Select(t => Carry(t).Carrier).Where(c => c != typeof(object)).ToList();
+        return carriers.FirstOrDefault(c => !c.IsInterface) ?? carriers.FirstOrDefault() ?? typeof(object);
     }
 
     /// <summary>

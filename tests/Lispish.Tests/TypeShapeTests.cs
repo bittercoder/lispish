@@ -87,6 +87,9 @@ public class TypeShapeEditorTests
     [InlineData("(deftype Port Po|", "PortNumber")]
     [InlineData("(deftype P (Tup|", "Tuple")]
     [InlineData("(defn f [(p :type {:a Str|", "String")]
+    [InlineData("(defn f [(p :type (and Str|", "String")]
+    [InlineData("(defn f [(p :type (and {:a Integer} {:b Str|", "String")]
+    [InlineData("(deftype P (an|", "and")]
     public void Types_complete_in_the_new_places(string text, string offered) =>
         Assert.Contains(offered, Complete(text.StartsWith("(deftype Port Po") ? "(defrecord PortNumber [n]) " + text : text));
 }

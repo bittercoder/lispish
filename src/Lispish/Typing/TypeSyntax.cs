@@ -5,7 +5,7 @@ namespace Lispish;
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
 internal static class TypeSyntax
 {
-    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional",
+    internal static readonly string[] Operators = ["or", "and", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional",
         .. ComputedTypes.Operators, MatchType.Word, MatchArg.Word];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
@@ -62,6 +62,13 @@ internal static class TypeSyntax
                     return rest.Length >= 2
                         ? new UnionType([.. rest.Select(c => Read(c, naming))])
                         : throw Wrong(list, "or takes two types or more, as in (or String nil).");
+                if (head.Name == "and")
+                {
+                    if (rest.Length < 2)
+                        throw Wrong(list, "and takes two types or more, as in (and {:id Integer} {:name String}).");
+                    return Intersection.Of(list, [.. rest.Select(c => Read(c, naming))]);
+                }
+
                 if (head.Name == "where")
                     return rest is [var of, var test, StringValue description]
                         ? new WhereType(Read(of, naming), test, description.Value)

@@ -134,7 +134,7 @@ public sealed partial class Completer
             case TypePlace.Part.Type:
                 var named = Types(text, start, start);
                 var kinds = named.Items.Select((item, i) => (item, kind: named.Kind(i))).ToDictionary(p => p.item, p => p.kind);
-                string[] operators = ["or", "one-of", "where", "Tuple", "fn"];
+                string[] operators = ["or", "and", "one-of", "where", "Tuple", "fn"];
                 return Matching(start, typed, [.. named.Items, .. BuiltInType.All.Keys, .. operators],
                     TypeHelp.DocOf, name => kinds.GetValueOrDefault(name) ?? "built-in-type",
                     name => operators.Contains(name) ? 2 : kinds.ContainsKey(name) ? 0 : 1) with { Exclusive = true };
@@ -229,7 +229,7 @@ public sealed partial class Completer
                 return new(constraint.SignatureAs(name[1..]), "constraint", constraint.Doc, null);
             if (ComputedHelp(name, text, place) is { } computed) return computed;
             var asOperator = place.Part == TypePlace.Part.Operator || name == place.Head
-                || place.Part == TypePlace.Part.Type && name is "or" or "where" or "one-of" or "suggest";
+                || place.Part == TypePlace.Part.Type && name is "or" or "and" or "where" or "one-of" or "suggest";
             if (asOperator && TypeHelp.Operators.TryGetValue(name, out var op))
                 return new(op.Signature, "type", op.Doc, op.Example);
             if (place.Part == TypePlace.Part.Type && TypeHelp.DocOf(name) is { } doc && !IsOwnType(name, text))
