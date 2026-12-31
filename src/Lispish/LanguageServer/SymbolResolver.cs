@@ -501,9 +501,23 @@ internal sealed class SymbolResolver
 
         private void WalkList(List list, Scope scope, bool top)
         {
+            if (MetaClause.IsClause(list))
+            {
+                MetaEntries(list, scope);
+                return;
+            }
+
             var items = list.ToArray();
             if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
             {
+                // Taken out before the form is read by its parts, which count from the name.
+                if (head.Name is "defn" or "defn-async" or "def" or "defmacro" or "defrecord" or "defenum" or "defunion")
+                {
+                    var clauses = items.Skip(2).Take(items.Length > 3 ? 2 : 0).Where(MetaClause.IsClause).ToHashSet(ReferenceEqualityComparer.Instance);
+                    foreach (var clause in clauses.Cast<SExprBase>()) Walk(clause, scope, top: false);
+                    items = [.. items.Where(i => !clauses.Contains(i))];
+                }
+
                 // What a macro declares of its shape is data, not a call.
                 if (MacroShape.IsShapeDeclaration(list))
                 {
@@ -533,6 +547,21 @@ internal sealed class SymbolResolver
             }
 
             WalkAll(items, scope);
+        }
+
+        // The entry of a key that the program declares is a call of it. A built-in key and a .NET attribute name nothing
+        // that the text can show.
+        private void MetaEntries(List clause, Scope scope)
+        {
+            foreach (var entry in clause.Rest)
+                if (entry is List { IsEmpty: false, First: Symbol { Name: [var first, ..] name } }
+                    && !char.IsUpper(first) && !name.Contains('.') && !Evaluator.IsBuiltInMetaKey(name))
+                {
+                    // Its arguments are written out, so a name among them is not looked up.
+                    var call = (List)entry;
+                    if (call.Position.IsKnown) Record(call, scope);
+                    Reference(call.First, scope);
+                }
         }
 
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.
@@ -828,7 +857,7 @@ internal sealed class SymbolResolver
             }
         }
 
-        // (verb route (parameter...) [ReturnType] [(:attributes ...)] body...); an option starts with a keyword.
+        // (verb route (parameter...) [ReturnType] [(:meta ...)] body...); an option starts with a keyword.
         private void Endpoint(SExprBase item, Scope scope)
         {
             if (item is not List { Count: >= 3, First: Symbol } list) return;
@@ -838,7 +867,7 @@ internal sealed class SymbolResolver
             var body = 3;
             // A lone symbol is what the endpoint gives, not its type.
             if (parts.Length > 4 && parts[3] is Symbol) Reference(parts[body++], scope, UseKind.Type);
-            if (body < parts.Length && parts[body] is List { IsEmpty: false, First: KeywordValue { Name: "attributes" } })
+            if (body < parts.Length && parts[body] is List { IsEmpty: false, First: KeywordValue { Name: "meta" } })
                 body++;
             WalkBody(parts, body, inner);
         }
@@ -847,7 +876,16 @@ internal sealed class SymbolResolver
         {
             var inner = new Scope(scope);
             DeclareAll(parameters, inner);
-            WalkBody(items, body, inner);
+            WalkBody(items, Returns(items, body, scope), inner);
+        }
+
+        // Past the ":returns T" of a body, which a doc may come before; the names in T are types, from outside.
+        private int Returns(SExprBase[] items, int body, Scope outside)
+        {
+            var at = body < items.Length && items[body] is StringValue ? body + 1 : body;
+            if (at + 1 >= items.Length || items[at] is not KeywordValue { Name: "returns" }) return body;
+            TypeReferences(items[at + 1], outside);
+            return at + 2;
         }
 
         private void DeclareName(SExprBase target, Scope scope, bool top)
@@ -868,7 +906,7 @@ internal sealed class SymbolResolver
             {
                 var inner = new Scope(scope);
                 foreach (var parameter in function.Rest) DeclareAll(parameter, inner);
-                WalkBody(items, 2, inner);
+                WalkBody(items, Returns(items, 2, scope), inner);
             }
             else WalkAll(items.Skip(2), scope);
         }

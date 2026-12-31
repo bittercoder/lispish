@@ -203,7 +203,7 @@ public sealed class DotNetExpansionAliasTests : IDisposable
     public void AnAttributeATemplateWritesIsFoundWithTheImportsWhereItIsWritten()
     {
         _folder.Write("lib.lsp", "(module lib (export m))\n(import System.ComponentModel)\n"
-            + "(defmacro m [] `(defclass ~'Thing (:attributes (Description \"x\"))))");
+            + "(defmacro m [] `(defclass ~'Thing (:meta (Description \"x\"))))");
         _folder.Write("main.lsp", "(require \"lib.lsp\" :as l)\n(l/m)");
 
         var (code, _, errors) = _folder.Run("main.lsp");
@@ -299,7 +299,7 @@ public sealed class DotNetExpansionAliasTests : IDisposable
     [InlineData(Number, "(definterface I# (Go [this] N))")]
     [InlineData(Number, "(defclass C# (field x N))")]
     [InlineData("(import System.Exception :as X)", "(defexception boom# :base X [(n X)])")]
-    [InlineData("(import System.ObsoleteAttribute :as Old)", "(defclass C# (:attributes (Old \"o\")))")]
+    [InlineData("(import System.ObsoleteAttribute :as Old)", "(defclass C# (:meta (Old \"o\")))")]
     [InlineData(Number, "(System.Linq.Enumerable:Empty<N>)")]
     [InlineData(Number, "(.OfType<N> (list 1 2))")]
     [InlineData(Number, "(def e# System.Linq.Enumerable:Empty<N>) (e#)")]

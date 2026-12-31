@@ -8,14 +8,16 @@ public sealed partial class Evaluator
 
     internal static (Symbol Name, string? Doc, TypeValue[] Values) ReadDefenum(List form)
     {
+        form = MetaClause.Take(form, form.Count > 3 && form[2] is StringValue ? 3 : 2).Left;
         var first = form.Count > 2 && form[2] is StringValue ? 3 : 2;
         if (form.Count <= first || form[1] is not Symbol { Package: null } name) throw Misshapen(DefenumUsage, form);
         RequireIdentifier(name.Name, name, "defenum");
 
         var values = new System.Collections.Generic.List<TypeValue>();
         var members = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var written in form.ToArray()[first..])
+        foreach (var annotated in form.ToArray()[first..])
         {
+            var written = MetaClause.Strip(annotated).Bare;
             var (keyword, said) = written switch
             {
                 KeywordValue alone => (alone, null),
@@ -46,7 +48,14 @@ public sealed partial class Evaluator
         var (name, _, values) = ReadDefenum(form);
         RequireBindable(name, env);
         var collectible = !_loadingCore && DefaultAssemblyLoadContext == AssemblyLoadContextKind.Collectible;
+        var meta = new MetaSet();
+        var items = form.ToArray();
+        foreach (var item in items.Skip(2))
+            if (MetaClause.Is(item)) ReadMeta((List)item, meta, "enum", env);
+            else if (MetaClause.Strip(item) is (var bare, { } clause))
+                ReadMeta(clause, meta.Member(((KeywordValue)(bare is List pair ? pair.First : bare)).Name), "enum-value", env);
         env.DefineAlias(name.Name, Made(DotNet.DefineEnum(env.ModuleName, name.Name, values, collectible)));
+        Annotate(env, name.Name, meta, form.Position);
         return name;
     }
 }

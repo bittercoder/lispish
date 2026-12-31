@@ -1,0 +1,7 @@
+error: Unknown metadata key
+  ┌─ meta-unknown-key.lsp:2:25
+  │
+2 │ (defn get-order (:meta (rout "/o")) [] 1)
+  │                         ^^^^ no metadata key is named rout
+
+Did you mean route?

@@ -26,7 +26,8 @@ internal sealed partial class Server
                 ["label"] = line.Label,
                 ["parameters"] = new JsonArray([.. line.Parameters.Select(p => (JsonNode)new JsonObject { ["label"] = new JsonArray(p.Start, p.End) })])
             };
-            if (line.Hint is { } hint) signature["documentation"] = hint;
+            if (new[] { line.Hint, line.Result }.OfType<string>().ToList() is { Count: > 0 } said)
+                signature["documentation"] = string.Join("\n\n", said);
             signatures.Add(signature);
         }
 

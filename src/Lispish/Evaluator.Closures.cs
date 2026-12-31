@@ -11,8 +11,11 @@ public sealed partial class Evaluator
         string? name, List parameters, List body, Environment env, SourcePosition at, bool running = true,
         Func<Symbol, TypeExpr>? named = null)
     {
-        if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
         var doc = TakeDoc(ref body);
+        var result = TakeReturns(ref body);
+        if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
+        if (result is not null) doc ??= TakeDoc(ref body);
+
         // The macros of the language mark a function that they wrap the program's code in, which recur passes over.
         var isHelper = doc == HelperMark;
         if (isHelper) doc = null;
@@ -101,7 +104,8 @@ public sealed partial class Evaluator
         {
             Rules = rules,
             IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
-            Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env)
+            Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env),
+            Returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named)
         };
     }
 
@@ -144,7 +148,7 @@ public sealed partial class Evaluator
         for (var rest = parameters; !any && !rest.IsEmpty; rest = rest.Rest)
         {
             defaulted |= rest.First is Symbol { Name: "&optional" or "&key" };
-            any = IsAnnotated(rest.First, defaulted);
+            any = IsAnnotated(rest.First, defaulted) || HasMeta(rest.First, defaulted);
         }
 
         if (!any) return (parameters, null);
@@ -158,13 +162,18 @@ public sealed partial class Evaluator
             for (var i = 0; i < found.Length; i++)
             {
                 defaulted |= found[i] is Symbol { Name: "&optional" or "&key" };
+                if (HasMeta(found[i], defaulted)) found[i] = MetaClause.Strip(found[i]).Bare;
                 if (IsAnnotated(found[i], defaulted))
                     (found[i], types[i]) = TypeSyntax.Split((List)found[i]);
             }
-            return Tuple.Create(BindingList.Build(found, written.Position), (SExprBase?[]?)types);
+            return Tuple.Create(BindingList.Build(found, written.Position), types.Any(t => t is not null) ? types : null);
         });
         return (split, types);
     }
+
+    // (name (:meta m)) after &optional or &key has a default that reads a key of a map.
+    private static bool HasMeta(SExprBase parameter, bool defaulted) =>
+        MetaClause.Strip(parameter).Clause is not null && !(defaulted && parameter is List { Count: 2 });
 
     // Where a parameter may have a default, (name :type) and (name :type "description") are ones whose default is the
     // keyword :type, as a string is no type.
@@ -246,6 +255,15 @@ public sealed partial class Evaluator
         if (body.Count < 2 || body.First is not StringValue doc) return null;
         body = body.Rest;
         return doc.Value;
+    }
+
+    // The T of ":returns T" at the start of a body, which is left without them; null if there is none.
+    internal static SExprBase? TakeReturns(ref List body)
+    {
+        if (body.Count < 2 || body.First is not KeywordValue { Name: "returns" }) return null;
+        var type = body.Rest.First;
+        body = body.Rest.Rest;
+        return type;
     }
 
     private enum Section { Required, Optional, Key, Rest }

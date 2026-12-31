@@ -1,0 +1,7 @@
+error: Private definition
+  ┌─ secrets.lsp:1:25
+  │
+1 │ (module secrets (export key))
+  │                         ^^^ its (:meta (private)) keeps it in the module
+
+Take it out of the export list, or remove (private).

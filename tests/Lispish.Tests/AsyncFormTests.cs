@@ -70,7 +70,7 @@ public partial class AsyncTests
     [Theory]
     [InlineData("`(1 (await 2)\n~(await (later 3)))")]
     [InlineData("`(1 (await 2)\n~(await (my-identity (later 3))))")]
-    [InlineData("(defclass C (M [this] (await 2))\n(:attributes (System.Obsolete (await (later \"x\")))))")]
+    [InlineData("(defclass C (M [this] (await 2))\n(:meta (System.Obsolete (await (later \"x\")))))")]
     public async Task Await_Refused_IsTheOneUnderlined(string body)
     {
         var error = await Fails($"{Logging}(defmacro my-identity [x] x)\n(defn-async f []\n{body}) (f)");

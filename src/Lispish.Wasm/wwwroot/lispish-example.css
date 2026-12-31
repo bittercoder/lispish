@@ -482,7 +482,7 @@
     font-weight: 700;
 }
 
-.lispish-signature-hint { padding: 0 10px; white-space: pre-wrap; }
+.lispish-signature-hint, .lispish-signature-result { padding: 0 10px; white-space: pre-wrap; }
 
 .lispish-signature-panel button.lispish-context-row[aria-pressed='true'] {
     background: color-mix(in srgb, var(--lispish-text) 9%, transparent);

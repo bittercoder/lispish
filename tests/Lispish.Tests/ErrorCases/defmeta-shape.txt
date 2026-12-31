@@ -1,0 +1,7 @@
+error: Bad metadata key
+  ┌─ defmeta-shape.lsp:1:1
+  │
+1 │ (defmeta route [path])
+  │ ^^^^^^^^^^^^^^^^^^^^^^ this does not declare a key
+
+Give its name, its parameters and what it goes on, as in (defmeta owner [(team :type String)] :on #{:function}).

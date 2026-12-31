@@ -232,4 +232,5 @@
 (awaits? [x Any] Boolean)
 (satisfies? [protocol Any x Any] Boolean)
 (doc-string [name (or Symbol String)] String)
+(meta-keys [target Keyword] List)
 (load [path String])

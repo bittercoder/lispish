@@ -162,11 +162,8 @@ src/Lispish/Evaluator.Conversion.cs | throw new InvalidOperationException() #3
 src/Lispish/Evaluator.Conversion.cs | throw new OverflowException()
 src/Lispish/Evaluator.Conversion.cs | throw new OverflowException() #2
 src/Lispish/Evaluator.DefClass.cs | throw new EvalException( "defclass: an attribute's arguments come before its named values", items[i].Position)
-src/Lispish/Evaluator.DefClass.cs | throw new EvalException( $"defclass: an attribute is (Type arg...), got {attribute.ToSyntax()}", attribute.Position)
-src/Lispish/Evaluator.DefClass.cs | throw new EvalException( $"defclass: expected (:attributes ...), got {option.ToSyntax()}", option.Position)
 src/Lispish/Evaluator.DefClass.cs | throw new EvalException("defclass: closed classes need .NET 11 or later", form.Position)
 src/Lispish/Evaluator.DefClass.cs | throw new EvalException($"defclass: :{keyword.Name} has no value", keyword.Position)
-src/Lispish/Evaluator.DefClass.cs | throw new EvalException($"defclass: unknown attribute {written.Name}", written.Position)
 src/Lispish/Evaluator.DefClass.cs | throw new EvalException($"{what}: {e.Message}", form.Position)
 src/Lispish/Evaluator.DefException.cs | throw new EvalException( $"defexception: a field is a name or (name Type), got {field.ToSyntax()}", field.Position)
 src/Lispish/Evaluator.DefException.cs | throw new EvalException( $"defexception: {DotNet.NameOf(baseType)} already has a member named {written.Name}", written.Position)

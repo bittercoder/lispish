@@ -1,0 +1,18 @@
+error: Wrong result (in expansion of greet)
+  ┌─ returns-macro.lsp:4:1
+  │
+1 │ (defmacro greet [] :returns String
+  │                             ------ the result is declared here
+  ⋮
+4 │ (greet)
+  │ ^^^^^^^ this call of greet gives an Integer
+
+greet declares that it returns:
+
+    String
+
+But it gave:
+
+    42
+
+Make greet give a value that fits, or change its :returns.

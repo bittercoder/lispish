@@ -16,6 +16,46 @@ with the argument underlined and the declaration shown.
 Types are optional, and you can write one on any of the parameters of `defn`, `fn`, `defn-async` and `defmacro`. `def`
 takes one too, as in `(def (port :type Int32) 8080)`, and checks the value it binds. A later `set!` isn't checked.
 
+## What a function returns
+
+Write `:returns` and a type after the parameters to say what a function gives back. It goes on `defn`, `fn`,
+`defn-async` and `defmacro`, and the result is checked each time:
+
+```lisp
+(defn total [(prices :type (List Int32))] :returns Int32
+  (reduce + 0 prices))
+
+(total (list 2 3))
+;=> 5
+```
+
+For `defn-async` it is the type of what `await` gives. For a macro it is the type of what a call of it gives.
+
+## Known and unknown
+
+Signature help and editor doc cards say how sure a result is. `doc` shows a result only when it is known:
+
+| They say | It means |
+| --- | --- |
+| `Returns Int32.` | The type is declared, so a call that uses it wrongly is reported before running. |
+| `Returns (where ...), checked when it runs.` | The type has a `where` test, which only running can answer. |
+| `Returns: unknown until it runs, ...` | Nothing declares it. |
+
+`(unknowns)` lists what has no declared type in what you have defined, and `(unknowns my.module)` in a loaded module.
+Each entry says what to write. Those that Lispish can work out come first:
+
+```lisp
+(defn answer [] 42)
+
+(:fix (first (unknowns)))
+;=> "Write :returns Integer after its parameters."
+```
+
+## .NET and nil
+
+.NET says which of its parameters and properties take `null`. Lispish refuses `nil` for one that does not, so
+`(new System.Uri nil)` fails at the call. An assembly that says nothing takes `nil` as before.
+
 ## Before it runs
 
 Your editor and [`lispish check`](tools.md) report a value that can't fit, in the words that running would use. They

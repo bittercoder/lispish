@@ -26,7 +26,7 @@ internal static class FormHelp
     private static readonly Member Extends = new(":extends", "(:extends Base member...)", "Derives from a class, with the members that override or add to it.", "Base:class");
     private static readonly Member ExtendsInterface = new(":extends", "(:extends Interface...)", "Extends interfaces.", "Interface:interface");
     private static readonly Member Implements = new(":implements", "(:implements Interface member...)", "Implements an interface. The members inside take their types from it, so only their names are written.", "Interface:interface");
-    private static readonly Member Attributes = new(":attributes", "(:attributes (Type argument... :Property value...))", "Puts .NET attributes on the class.");
+    private static readonly Member Attributes = new(":meta", "(:meta (Type argument... :Property value...))", "Puts .NET attributes on the class.");
 
     private static readonly Member[] InClass = [Constructor, Event, Field, Method, Property, Static, Attributes, Extends, Implements];
     private static readonly Member[] InInterface = [Event, Property, Static, Attributes, ExtendsInterface];

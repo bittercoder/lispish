@@ -64,6 +64,9 @@ internal static partial class DotNet
             var i = 0;
             for (; i < args.Count; i++)
                 if (Refusal(args[i], ValueType(inputs[i])) is { } refusal) first ??= refusal;
+                else if (args[i] is NilValue && RefusesNil(inputs[i]))
+                    first ??= ($"{inputs[i].Name} does not take nil",
+                        $".NET declares {inputs[i].Name} as never null. Give it a value, or leave the call out when there is none.");
                 else if (!TryConvert(args[i], ValueType(inputs[i]), out _)) break;
             if (i == args.Count && first is not null) return first;
         }
@@ -92,6 +95,15 @@ internal static partial class DotNet
         return ($"a {kind} is not copied into a {NameOf(made)} unasked",
             $"Writes to a copy would be lost, so ask for one with (new {NameOf(made)} {written}).");
     }
+
+    private static EvalException NilNotTaken(string name) => new($"{name} cannot be set to nil", default)
+    {
+        Explain = _ => new Diagnostic("This value does not fit")
+        {
+            Primary = new Label(default, $"{name} does not take nil"),
+            Hint = $".NET declares {name} as never null. Give it a value instead."
+        }
+    };
 
     private static EvalException Refused(string message, SExprBase value, Type target) => new(message, default)
     {

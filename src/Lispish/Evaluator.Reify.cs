@@ -86,6 +86,9 @@ public sealed partial class Evaluator
         Define(form, "reify", () =>
         {
             var spec = reader.ReadClass(form.Rest);
+            if (!reader.Meta.IsEmpty)
+                throw MetaProblem("reify: an object takes no Lispish metadata", form.Position, "Wrong place for metadata",
+                    "this object has no name to keep it under", "Write the class with defclass, or leave the key out.");
             // What attributes were given can't be compared, so a class that has any belongs to its form alone.
             var key = HasAttributes(spec) ? null : ((string, string)?)(form.ToSyntax(), types + Signature(spec));
             if (key is { } known && _reifiedByText.TryGetValue(known, out var shared))

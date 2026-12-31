@@ -1,0 +1,7 @@
+error: Unknown metadata target
+  ┌─ meta-keys-bad-target.lsp:1:1
+  │
+1 │ (meta-keys :functoin)
+  │ ^^^^^^^^^^^^^^^^^^^^^ metadata cannot go on this
+
+A target is one of :function :macro :value :record :union :case :enum :enum-value :class :field :parameter :module.

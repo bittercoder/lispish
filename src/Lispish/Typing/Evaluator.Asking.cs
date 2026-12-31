@@ -40,12 +40,30 @@ public sealed partial class Evaluator
                 ? Known(TypeOf(value))
                 : Unknown(Missing(symbol)),
             List { Count: 2, First: Symbol { Name: "quote" } } quoted => Known(TypeOf(quoted[1])),
-            List { IsEmpty: false, First: Symbol head } => Unknown(env.TryLookup(head.Name, out _) || SpecialFormOf(head.Name) is not null
-                ? $"{head.Name} does not say what it returns"
-                : Missing(head)),
+            List { IsEmpty: false, First: Symbol head } => ResultOfCall(head, env) is { } result
+                ? Entries(("type", Parser.ParseAll(result.Result!.ToString())[0]),
+                    ("knowledge", new KeywordValue(result.Knowledge == Knowledge.Known ? "known" : "checked")))
+                : Unknown(env.TryLookup(head.Name, out _) || SpecialFormOf(head.Name) is not null
+                    ? $"{head.Name} does not say what it returns"
+                    : Missing(head)),
             List { IsEmpty: false } => Unknown("what is called is only known when it runs"),
             _ => Known(TypeOf(code))
         };
+    }
+
+    // The signature of what a name calls, where it says what it returns.
+    private CallSignature? ResultOfCall(Symbol head, Environment env)
+    {
+        if (SpecialFormOf(head.Name) is not null || !env.TryLookup(head.Name, out var value)) return null;
+        var signature = value switch
+        {
+            MacroValue { Returns: { } returns } => new CallSignature(head.Name, []).Returning(returns.Type),
+            _ => SignatureOfValue(head.Name, value) is { } found
+                ? IsLibrarys(Unprefixed(head.Name), value) ? LibraryTypes.Apply(Unprefixed(head.Name), found) : found
+                : null
+        };
+        // What an async function declares is what await gives, and the call itself gives a task.
+        return signature is { Result: not null, IsAwaited: false } ? signature : null;
     }
 
     // A name with a dot, a colon or a capital is .NET's, which is not looked into here.

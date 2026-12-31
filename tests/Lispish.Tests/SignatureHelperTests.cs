@@ -62,7 +62,7 @@ public class SignatureHelperTests
         var help = Help("(if true ")!;
         Assert.Equal("(if test then [else])", help.Label);
         Assert.Equal(1, help.Active);
-        Assert.Equal("(defn name [doc] [parameter...] body...)", Help("(defn f [a] ")!.Label);
+        Assert.Equal("(defn name [doc] [parameter...] [:returns type] body...)", Help("(defn f [a] ")!.Label);
         Assert.Equal("(def name value)", Help("(def x ")!.Label);
     }
 
@@ -97,8 +97,8 @@ public class SignatureHelperTests
     public void AClassBodySaysWhatCanBeWrittenInIt()
     {
         var hint = Help("(defclass C ")!.Hint!;
-        Assert.Equal("options: :attributes :extends :implements; members: constructor event field method property static", hint);
-        Assert.Equal("options: :attributes :extends; members: event property static", Help("(definterface I ")!.Hint);
+        Assert.Equal("options: :extends :implements :meta; members: constructor event field method property static", hint);
+        Assert.Equal("options: :extends :meta; members: event property static", Help("(definterface I ")!.Hint);
         Assert.Contains("method", Help("(reify ")!.Hint!);
         Assert.Contains("property", hint);
         Assert.Contains("method", hint);

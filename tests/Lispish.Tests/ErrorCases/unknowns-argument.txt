@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ unknowns-argument.lsp:1:11
+  │
+1 │ (unknowns "orders")
+  │           ^^^^^^^^ this is not the name of a module
+
+unknowns is written:
+
+    (unknowns [module])
+
+For example: (unknowns)

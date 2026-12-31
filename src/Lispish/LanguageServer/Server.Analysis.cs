@@ -138,6 +138,7 @@ internal sealed partial class Server
         DeprecatedNames(file, text, uses, unjudged, Add);
         WrongArity(file, text, lists, syntax, byStart, resolver, unjudged, Add);
         WrongTypes(file, text, lists, syntax, byStart, resolver, unjudged, names, result, seen);
+        WrongMetadata(file, text, lists, names, result, seen);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
@@ -381,7 +382,7 @@ internal sealed partial class Server
         if (OpaqueHeads.Contains(name)) return true;
         // What is asked about is not run, so a mistake in it is not one of the program's.
         if (Session?.TryLookup(name, out var held) == true && held is MacroValue) return true;
-        if (name is "check" or "infer" && file.Definitions.All(d => d.Name != name)) return true;
+        if (name is "check" or "infer" or "unknowns" && file.Definitions.All(d => d.Name != name)) return true;
         if (IsReadByShape(file, name)) return false;
         if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.
@@ -700,7 +701,7 @@ internal sealed partial class Server
                 lambda[1].Position,
             [Symbol { Name: var head }, _, _, ..] when DefinitionHeads.IsDefn(head) && definition.Count > DefnLayout.ParametersAt(definition) =>
                 definition[DefnLayout.ParametersAt(definition)].Position,
-            [Symbol { Name: "defmacro" }, _, var parameters, ..] => parameters.Position,
+            [Symbol { Name: "defmacro" }, _, ..] when MetaClause.Take(definition, 2).Left is [_, _, var parameters, ..] => parameters.Position,
             [Symbol { Name: "defrecord" or "defgeneric" }, ..] => definition.Position,
             _ => default
         };

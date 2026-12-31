@@ -31,6 +31,9 @@ public sealed record NameHelp(string? Signature, string Kind, string? Doc, strin
 
     /// <summary>Why the name is not one to write any more; null for a name that is current.</summary>
     public Retirement? Retired { get; init; }
+
+    /// <summary>What is said of the types, such as what a call returns; null if nothing.</summary>
+    public string? Types { get; init; }
 }
 
 /// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
@@ -85,6 +88,8 @@ public sealed partial class Completer(Evaluator evaluator)
         var start = SourceReaders.Of(text).NameStart(cursor);
         // A ? before a name gives nil if it is nil, so it is not part of what is being completed.
         if (start < cursor && text[start] == '?') start++;
+
+        if (MetaKeyCompletions(text, start, cursor) is { } keys) return keys;
 
         if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
             && TypedCompletions(text, start, cursor) is { } typedPlace)
@@ -245,7 +250,8 @@ public sealed partial class Completer(Evaluator evaluator)
         foreach (var node in nodes)
         {
             if (!node.IsContainer) continue;
-            var parts = node.Children;
+            // A (:meta ...) is no vector of fields, and no case.
+            var parts = node.Children.Where(c => c.Children is not [var said, ..] || text[said.Start..said.End] != ":meta").ToList();
             var word = parts is [{ Kind: NodeKind.Atom } first, { Kind: NodeKind.Atom } second, ..]
                 ? (Head: text[first.Start..first.End], Name: text[second.Start..second.End])
                 : default;
@@ -256,6 +262,7 @@ public sealed partial class Completer(Evaluator evaluator)
             if (word.Head == "defunion")
                 foreach (var each in parts.Skip(2).Where(p => p.IsContainer && p.Children.Count > 0))
                     foreach (var field in each.Children.Skip(1))
+                        if (field.Children is not [var said, ..] || text[said.Start..said.End] != ":meta")
                         if (NameOfField(field) is { } name) yield return (text[each.Children[0].Start..each.Children[0].End], name);
 
             foreach (var found in FieldsWritten(text, parts)) yield return found;
@@ -413,7 +420,7 @@ public sealed partial class Completer(Evaluator evaluator)
         if (Help(name, text) is not { } help) return null;
         var written = help.Signature ?? help.Kind.Replace('-', ' ');
         var retired = help.Retired is { } why ? $"\n\n{char.ToUpperInvariant(why.Status[0])}{why.Status[1..]}: {why.Advice}" : "";
-        return $"{written}\n{help.Kind}{retired}" + (help.Doc is { } doc ? $"\n\n{doc}" : "");
+        return $"{written}\n{help.Kind}{retired}" + (help.Doc is { } doc ? $"\n\n{doc}" : "") + (help.Types is { } types ? $"\n\n{types}" : "");
     }
 
     /// <summary>
@@ -429,6 +436,7 @@ public sealed partial class Completer(Evaluator evaluator)
             return new(defined.Detail, defined.Kind, DocOf(text, defined.Form!), null)
             {
                 Line = LineOf(text, defined.Form!.Start),
+                Types = SignatureHelper.DefinedIn(text, Read(text), name)?.TypeNote(),
                 Retired = DeprecationsIn(text).GetValueOrDefault(name)?.Retirement()
             };
         if (text is not null && RequiredLibraries.In(text).GetValueOrDefault(name) is { } export)
@@ -436,7 +444,8 @@ public sealed partial class Completer(Evaluator evaluator)
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name))
         {
-            Retired = evaluator.RetirementOf(name)
+            Retired = evaluator.RetirementOf(name),
+            Types = evaluator.TypeNoteOf(name)
         };
     }
 

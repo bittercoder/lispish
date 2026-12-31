@@ -1,3 +1,5 @@
+using P = Lispish.CoreFormParts;
+
 namespace Lispish;
 
 /// <summary>
@@ -9,7 +11,7 @@ internal sealed class DefenumForm() : DefinitionForm("defenum")
     {
         CheckStatically = static (_, form) => Evaluator.ReadDefenum(form),
         Example = "(defenum Colour :red (:green \"go\"))",
-        Parts = [FormPart.Defines("name", DefinitionKind.Class), FormPart.Data("[rest...]")],
+        Parts = [FormPart.Defines("name", DefinitionKind.Class), P.Meta, FormPart.Data("[rest...]")],
         Arity = new(2, int.MaxValue, "name", "values")
     };
 

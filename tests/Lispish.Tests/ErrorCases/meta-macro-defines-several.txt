@@ -1,0 +1,7 @@
+error: Metadata would be dropped
+  ┌─ meta-macro-defines-several.lsp:2:6
+  │
+2 │ (two (:meta (since "1.0")))
+  │      ^^^^^^^^^^^^^^^^^^^^^ two defines several things
+
+The macro has to say which, by writing (:meta ...) in the code that it returns.

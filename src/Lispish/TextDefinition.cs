@@ -12,16 +12,20 @@ internal static class TextDefinition
     {
         if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..]) return null;
         second = DefName(text, Word(text, head), second);
+        // (def name (:meta ...) value), where the value is last.
+        var value = form.Children.Count > 3 && form.Children[2].Children is [var said, ..] && Word(text, said) == ":meta" ? 3 : 2;
         switch (Word(text, head))
         {
             case var word when DefinitionHeads.IsDefine(word) && word != "def" && second.Kind == NodeKind.List:
                 return second.Children is [{ Kind: NodeKind.Atom } named, ..] ? new Found(named, second, 1) : null;
             case var word when DefinitionHeads.IsDefine(word) && second.Kind == NodeKind.Atom:
-                return form.Children.Count > 2 && FunctionParameters(text, form.Children[2]) is { } written
+                return form.Children.Count > value && FunctionParameters(text, form.Children[value]) is { } written
                     ? new Found(second, written, 0)
                     : null;
             case var word when DefinitionHeads.IsDefn(word) && second.Kind == NodeKind.Atom:
                 var at = form.Children.Count > 3 && form.Children[2].Kind == NodeKind.String ? 3 : 2;
+                if (form.Children.Count > at + 1 && form.Children[at].Children is [var clause, ..] && Word(text, clause) == ":meta")
+                    at++;
                 return form.Children.Count > at && form.Children[at].IsSequence
                     ? new Found(second, form.Children[at], 0)
                     : null;
@@ -32,12 +36,23 @@ internal static class TextDefinition
                     ? new Found(second, init[1], 0)
                     : null;
             case "defmacro" or "defpattern" or "defrecord" or "defgeneric" when second.Kind == NodeKind.Atom:
-                return form.Children.Count > 2 && form.Children[2].IsSequence
-                    ? new Found(second, form.Children[2], 0)
+                var bound = form.Children.Skip(2)
+                    .FirstOrDefault(c => c.Children is not [var first, ..] || Word(text, first) != ":meta");
+                return bound is { IsSequence: true }
+                    ? new Found(second, bound, 0)
                     : null;
             default:
                 return null;
         }
+    }
+
+    // The T of the ":returns T" that follows the parameters of a definition or a fn, or null. A doc may come first.
+    public static Node? Returns(string text, Node parameters)
+    {
+        if (parameters.Parent is not { } form) return null;
+        var at = form.Children.IndexOf(parameters) + 1;
+        if (at < form.Children.Count && form.Children[at].Kind == NodeKind.String) at++;
+        return at + 1 < form.Children.Count && Word(text, form.Children[at]) == ":returns" ? form.Children[at + 1] : null;
     }
 
     // The name in (def (name :type T) value), which is no signature; anything else as it is.
@@ -72,7 +87,7 @@ internal static class TextDefinition
         Evaluator.SplitTypes(parameters as List ?? BindingList.Build([.. parameters], default));
 
     internal static IEnumerable<SExprBase> Parameters(List form, string head) =>
-        (head == "defmacro" ? BindingList.Items(form[2])
+        (head == "defmacro" ? BindingList.Items(MetaClause.Take(form, 2).Left[2])
             : DefinitionHeads.IsDefn(head) ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
             : TypeSyntax.IsTypedDef(head, form[1]) ? List.Empty
             : (form[1] as List)?.Rest) ?? List.Empty;
@@ -82,10 +97,13 @@ internal static class TextDefinition
     public static string? Doc(List form)
     {
         if (form is not { Count: > 3, First: Symbol head }) return null;
+        if (Evaluator.Unprefixed(head.Name) == "defmacro") form = MetaClause.Take(form, 2).Left;
+        if (form.Count <= 3) return null;
         var word = Evaluator.Unprefixed(head.Name);
         if (DefinitionHeads.IsDefn(word)) return OptionNotes.AddTo(DefnLayout.Doc(form), Split(Parameters(form, word)));
         var at = word == "defmacro" ? 3 : DefinitionHeads.IsDefine(word) && form[1] is List ? 2 : 0;
         if (at == 0) return null;
+        at = DefnLayout.AfterReturns(form, at);
         var written = form.Count > at + 1 && form[at] is StringValue doc ? doc.Value : null;
         // A list among a macro's parameters takes an argument apart, so it describes nothing.
         return word == "defmacro" ? written : OptionNotes.AddTo(written, Split(Parameters(form, word)));

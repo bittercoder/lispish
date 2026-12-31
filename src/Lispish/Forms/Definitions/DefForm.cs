@@ -11,41 +11,47 @@ internal sealed class DefForm() : WaitingForm("def")
     {
         CheckStatically = static (context, form) =>
         {
-            Target(form, context.WrittenIn, out var type);
+            Target(MetaClause.TakeDef(form).Left, context.WrittenIn, out var type);
             if (type is not null) TypeSyntax.Read(type);
         },
         Example = "(def total 0)",
         WrittenParts = ["name", "value"],
         Fits = static f => f.Length == 3 && f[1] is Symbol,
-        Parts = [FormPart.Defines("name"), P.Value("value")],
+        Parts = [FormPart.Defines("name"), P.Meta, P.Value("value")],
         Arity = new(2, 2, "name", "value")
     };
 
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
-        Target(form, env, out _);
-        return Step.Value(Define(evaluator, form, evaluator.Eval(form[2], env), env));
+        var (bare, clause) = MetaClause.TakeDef(form);
+        Target(bare, env, out _);
+        return Step.Value(Define(evaluator, bare, clause, evaluator.Eval(bare[2], env), env));
     }
 
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
     {
-        Target(form, env, out _);
-        return Wait.For(form[2], env);
+        var bare = MetaClause.TakeDef(form).Left;
+        Target(bare, env, out _);
+        return Wait.For(bare[2], env);
     }
 
     public override Wait Resume(
         Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
     {
-        return Wait.Value(Define(evaluator, form, value, env));
+        var (bare, clause) = MetaClause.TakeDef(form);
+        return Wait.Value(Define(evaluator, bare, clause, value, env));
     }
 
-    private static Symbol Define(Evaluator evaluator, List form, SExprBase value, Environment env)
+    private static Symbol Define(Evaluator evaluator, List form, List? clause, SExprBase value, Environment env)
     {
         var name = Target(form, env, out var type);
         if (value is NilValue && evaluator.CallsForNothing(form[2], env)) throw Evaluator.NoResult(form[2]);
         if (type is not null) value = evaluator.CheckDefined(name, type, value, form[2], env);
+        var meta = new MetaSet();
+        evaluator.ReadMeta(clause, meta, "value", env);
         env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
+        evaluator.Annotate(env, name.Name, meta, form.Position);
         return name;
     }
 

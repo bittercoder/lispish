@@ -6,6 +6,6 @@ error: Wrong part
 
 fn is written:
 
-    (fn [parameter...] [doc] body...)
+    (fn [parameter...] [doc] [:returns type] body...)
 
 For example: (fn [x] (+ x 1))
