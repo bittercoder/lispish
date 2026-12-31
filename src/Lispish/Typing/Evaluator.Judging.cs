@@ -32,9 +32,9 @@ public sealed partial class Evaluator
     /// </summary>
     internal ClosureValue? ReadWithoutRunning(string name, List parameters, Func<Symbol, TypeExpr> named)
     {
-        if (SplitTypes(parameters).Types is null) return null;
         try
         {
+            if (SplitTypes(parameters).Types is null) return null;
             var body = BindingList.Build([NilValue.Instance], default);
             return MakeClosure(name, parameters, body, _global, default, running: false, named);
         }

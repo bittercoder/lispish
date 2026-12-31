@@ -53,7 +53,9 @@ internal sealed partial class Server
             {
                 var bare = TypeSyntax.Split(parameter).Parameter;
                 if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is Symbol symbol && symbol.Position.IsKnown
-                    && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types!.Each[at] is { } declared)
+                    && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types!.Each[at] is { } declared
+                    // Within the body the rest parameter is a sequence, and its type is that of each item.
+                    && !(closure.IsVariadic && at == closure.Required + closure.OptionalCount))
                     declaredAt[index.Offset(symbol.Position)] = declared;
             }
         }
@@ -70,8 +72,9 @@ internal sealed partial class Server
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
-            if (Callee(use.Name) is { } closure)
-                foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, DeclaredAs))
+            if (Callee(use.Name) is var (closure, macro))
+                // A macro is given a name as it is written, not what it stands for.
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
                     Report(wrong, "wrong-type");
             else if (use.Name == "sharing-check" && _crossFile.OriginOf(file, use.Name) is null
                      && file.Definitions.All(d => d.Name != use.Name)
@@ -80,7 +83,7 @@ internal sealed partial class Server
         }
 
         // What a name calls, where there is one thing that it can be.
-        ClosureValue? Callee(string name)
+        (ClosureValue Closure, bool Macro)? Callee(string name)
         {
             var origin = _crossFile.OriginOf(file, name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
@@ -94,13 +97,13 @@ internal sealed partial class Server
                 if (FormAt(source, definition.Start) is not { } form
                     || Function(defining, source, form, unknown: false) is not var (closure, _))
                     return null;
-                return here ? closure : Elsewhere(closure);
+                return (here ? closure : Elsewhere(closure), definition.Form == "defmacro");
             }
 
             if (definitions.Count > 0 || !names.Complete && Session is null) return null;
             return Evaluator.ValueWithoutRunning(name, Session) switch
             {
-                ClosureValue { Types: not null } closure => Elsewhere(closure),
+                ClosureValue { Types: not null } closure => (Elsewhere(closure), false),
                 _ => null
             };
         }

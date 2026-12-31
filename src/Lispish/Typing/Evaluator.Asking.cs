@@ -40,15 +40,21 @@ public sealed partial class Evaluator
         {
             Symbol symbol => env.TryLookup(symbol.Name, out var value)
                 ? Known(TypeOf(value))
-                : Unknown($"{symbol.Name} is not defined"),
+                : Unknown(Missing(symbol)),
             List { Count: 2, First: Symbol { Name: "quote" } } quoted => Known(TypeOf(quoted[1])),
             List { IsEmpty: false, First: Symbol head } => Unknown(env.TryLookup(head.Name, out _) || SpecialFormOf(head.Name) is not null
                 ? $"{head.Name} does not say what it returns"
-                : $"{head.Name} is not defined"),
+                : Missing(head)),
             List { IsEmpty: false } => Unknown("what is called is only known when it runs"),
             _ => Known(TypeOf(code))
         };
     }
+
+    // A name with a dot, a colon or a capital is .NET's, which is not looked into here.
+    private static string Missing(Symbol name) =>
+        name.Package is not null || name.Name.Contains('.') || name.Name.Length > 0 && char.IsUpper(name.Name[0])
+            ? "what a .NET member gives is not known"
+            : $"{name.Name} is not defined";
 
     private static MapValue MapOf(params (string Key, SExprBase? Value)[] entries) => new(entries
         .Where(e => e.Value is not null)

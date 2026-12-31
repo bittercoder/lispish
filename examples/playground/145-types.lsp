@@ -14,3 +14,4 @@
 (try (order "coffee" :count 0)
   (catch System.Exception e (.Message e)))
 (println (:message (first (check (order 42))))) ; without running
+(println (:knowledge (infer (order "tea"))))

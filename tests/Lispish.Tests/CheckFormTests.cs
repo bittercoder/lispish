@@ -31,6 +31,7 @@ public sealed class CheckFormTests
     [InlineData("(check (paint total))", "")]
     [InlineData("(check (paint :red :coats \"two\"))", "Wrong type")]
     [InlineData("(check (fn [paint] (paint :gren)))", "")]
+    [InlineData("(do (defmacro with-name [n body] `(let [~n 1] ~body)) (check (with-name y (+ y 1))))", "")]
     [InlineData("(check (mystery 1))", "'mystery' is not defined")]
     public void Check_finds_what_the_session_defines(string source, string title)
     {
@@ -46,6 +47,8 @@ public sealed class CheckFormTests
     [InlineData("(infer total)", "{:type Integer :knowledge :known}")]
     [InlineData("(infer (paint :red))", "{:type Any :knowledge :unknown :because \"paint does not say what it returns\"}")]
     [InlineData("(infer nothing-here)", "{:type Any :knowledge :unknown :because \"nothing-here is not defined\"}")]
+    [InlineData("(infer (.Length \"abc\"))", "{:type Any :knowledge :unknown :because \"what a .NET member gives is not known\"}")]
+    [InlineData("(infer (System.Math:Abs -1))", "{:type Any :knowledge :unknown :because \"what a .NET member gives is not known\"}")]
     public void Infer_says_what_type_an_expression_would_give(string source, string expected) =>
         Assert.Equal("true", Eval($"(= {source} {expected.Replace("Integer", "(quote Integer)").Replace("String", "(quote String)").Replace("Vector", "(quote Vector)").Replace("Any", "(quote Any)")})"));
 }
