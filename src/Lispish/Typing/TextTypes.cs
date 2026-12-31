@@ -24,7 +24,11 @@ internal static class TextTypes
             ?? new NamedType(TypeSyntax.Canonical(symbol.Name));
         try
         {
-            return Evaluator.Declared(Evaluator.ReadDefconstraint(form), type => TypeSyntax.Read(type, Named));
+            var source = Evaluator.ReadDefconstraint(form);
+            return Evaluator.Declared(source, type => TypeSyntax.Read(type, Named)) with
+            {
+                Source = (source.Check, source.Error)
+            };
         }
         catch (EvalException)
         {

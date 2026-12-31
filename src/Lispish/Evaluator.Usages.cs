@@ -525,6 +525,11 @@ public sealed partial class Evaluator
             (= (:type (infer [1 2 3])) (quote Vector))   ;=> true
             (:knowledge (infer (first [1 2])))           ;=> :unknown
             """,
+        ["effect-of"] = """
+            (defn shout [x] (println x))
+            (:effect (effect-of shout))   ;=> :effects
+            (:effect (effect-of +))       ;=> :pure
+            """,
         ["unknowns"] = """
             (defn answer [] 42)
             (:in (first (unknowns)))   ;=> answer

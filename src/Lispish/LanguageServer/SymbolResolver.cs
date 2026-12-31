@@ -526,6 +526,8 @@ internal sealed class SymbolResolver
                     return;
                 }
 
+                if (DeclaredRules.IsDeclaration(list)) items = [.. items.Where(i => !DeclaredRules.IsPure(i))];
+
                 // A host's form of a name, or a macro's, is never one of those below, whatever it is called.
                 var form = seen.Find(head.Name);
                 if (form is { ByPartsOnly: true })

@@ -12,6 +12,8 @@ internal sealed partial class Server
         List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
         var index = new TextIndex(text);
+        var constraints = JudgingConstraints(file, text, lists);
+        Func<string, Constraint?> constraint = name => constraints.GetValueOrDefault(name);
         var enums = new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance);
         var programs = new Dictionary<string, Dictionary<string, TypeExpr>>();
         var declaredAt = new Dictionary<int, DeclaredParameter>();
@@ -46,11 +48,11 @@ internal sealed partial class Server
                 && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
                 && TypeSyntax.Split(annotated) is (Symbol name, var type))
             {
-                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), Read) is { } wrong)
+                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), Read, constraint) is { } wrong)
                     Report(wrong);
                 if (resolver.Resolve(index.Offset(name.Position)) is not null
                     && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
-                        Named(file, lists)) is { Types.Each: [{ } defined] })
+                        Named(file, lists), constraints: constraint) is { Types.Each: [{ } defined] })
                     declaredAt[index.Offset(name.Position)] = defined;
                 continue;
             }
@@ -179,7 +181,7 @@ internal sealed partial class Server
         {
             if (members is not null) return members;
             members = new HashSet<string>(StringComparer.Ordinal);
-            TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members);
+            TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members, constraints);
             return members;
         }
 
@@ -258,7 +260,7 @@ internal sealed partial class Server
             // (def name (fn ...)) declares its rules inside the fn.
             var function = DefinitionHeads.IsDefine(word) && form is { Count: 3 } && form[2] is List lambdaForm ? lambdaForm : form;
             return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown),
-                    function.FirstOrDefault(DeclaredRules.IsDeclaration), ResultIn(word, form)) is { } read
+                    function.FirstOrDefault(DeclaredRules.IsDeclaration), ResultIn(word, form), constraint) is { } read
                     && (read.Types is not null || read.Rules is not null || read.Returns is not null)
                 ? (read with
                 {
@@ -274,7 +276,7 @@ internal sealed partial class Server
             return written =>
             {
                 if (!programs.TryGetValue(from.Uri, out var types))
-                    programs[from.Uri] = types = TypesOf(from, source, enums);
+                    programs[from.Uri] = types = TypesOf(from, source, enums, constraints: constraints);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, Session) is { } known) return known;
                 var name = written.Name;
@@ -333,7 +335,7 @@ internal sealed partial class Server
 
     // The types that a file and what it requires declare, as read from their text.
     private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums,
-        HashSet<string>? members = null)
+        HashSet<string>? members = null, IReadOnlyDictionary<string, Constraint>? constraints = null)
     {
         var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
         Declared(source);
@@ -384,7 +386,8 @@ internal sealed partial class Server
                         {
                             var written = Evaluator.ReadDeftype(form).Type;
                             var meant = TypeSyntax.Read(written, symbol => types.GetValueOrDefault(symbol.Name)
-                                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any);
+                                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any,
+                                name => constraints?.GetValueOrDefault(name), _ => { });
                             var aliased = meant.Named(name);
                             // A name for an enum takes its members as the enum does.
                             if (enums.Contains(meant)) enums.Add(aliased);

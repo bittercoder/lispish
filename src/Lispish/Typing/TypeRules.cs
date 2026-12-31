@@ -255,6 +255,7 @@ internal static class TypeRules
     };
 
     private static bool Within(SExprBase value, Bound bound, Func<SExprBase, SExprBase, bool>? passes) =>
-        bound.Constraint?.Native is { } native ? native(value, bound.Values)
+        (bound.Constraint?.Native ?? (EditorLimits.IsReading ? bound.Constraint?.Proven : null)) is { } holds
+            ? holds(value, bound.Values)
         : bound.Test is null || passes is null || passes(bound.Test, value);
 }

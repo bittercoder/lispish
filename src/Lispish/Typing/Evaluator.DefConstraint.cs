@@ -102,6 +102,7 @@ public sealed partial class Evaluator
         var at = form.Position;
         var constraint = declared with
         {
+            Source = (check, error),
             Run = (value, args) => Answer(Invoke(check, [value, .. args], at), $"the :check of {name.Name}", at),
             Says = error is null
                 ? null
@@ -110,7 +111,7 @@ public sealed partial class Evaluator
                     : throw Unwritten(at, "this gives no string",
                         $"the :error of {name.Name} must give a string", "Return the text, such as (str \"has to be at least \" n).")
         };
-        env.DefineChecked(name.Name, new ConstraintValue(constraint));
+        env.DefineChecked(name.Name, new ConstraintValue(Judging(constraint, null)));
         _constraints[name.Name] = true;
         return name;
     }
