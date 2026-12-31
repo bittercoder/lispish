@@ -94,6 +94,11 @@ public sealed partial class Completer
         var typed = text[start..cursor];
         if (typed.StartsWith(':') && place.Part is not (TypePlace.Part.Marker or TypePlace.Part.Bounds or TypePlace.Part.Default))
             return null;
+        // Another constraint may follow one that takes nothing.
+        if (place is { Part: TypePlace.Part.Other, Head: not null, List: { } list }
+            && list.Children.LastOrDefault(c => c.End <= start && c.Start < start) is { } last && text[last.Start] == ':'
+            && ConstraintsSeen(text).GetValueOrDefault(text[(last.Start + 1)..last.End]) is { Parameters.Count: 0 })
+            place = place with { Part = TypePlace.Part.Bounds };
         switch (place.Part)
         {
             case TypePlace.Part.Marker when place.Head == TypePlace.Defaulted && typed.Length > 0:
@@ -111,7 +116,9 @@ public sealed partial class Completer
             case TypePlace.Part.Operator:
                 return Matching(start, typed, TypeHelp.Operators.Keys, name => TypeHelp.Operators[name].Doc, _ => "type") with { Exclusive = true };
             case TypePlace.Part.Bounds:
-                var narrowing = ConstraintsSeen(text).Where(c => c.Value.Narrows(new NamedType(place.Head!), place.Head!))
+                var stands = TextTypes.Alias(text, place.Head!) ?? evaluator.AliasInSession(place.Head!);
+                var narrowed = (stands is null ? null : Mismatch.Held(stands) as NamedType) ?? new NamedType(place.Head!);
+                var narrowing = ConstraintsSeen(text).Where(c => c.Value.Narrows(narrowed, narrowed.Name))
                     .ToDictionary(c => ":" + c.Key, c => c.Value.Doc);
                 var written = place.List!.Children.Where(c => c.Start != start).Select(c => text[c.Start..c.End]).ToHashSet();
                 return typed.Length == 0 || typed[0] == ':'
@@ -147,7 +154,7 @@ public sealed partial class Completer
         {
             if (place.Part == TypePlace.Part.Bounds && name.StartsWith(':')
                 && ConstraintsSeen(text).GetValueOrDefault(name[1..]) is { } constraint)
-                return new(constraint.Signature, "constraint", constraint.Doc, null);
+                return new($"({name}{constraint.Signature[(constraint.Name.Length + 2)..]}", "constraint", constraint.Doc, null);
             var asOperator = place.Part == TypePlace.Part.Operator || name == place.Head
                 || place.Part == TypePlace.Part.Type && name is "or" or "where" or "one-of" or "suggest";
             if (asOperator && TypeHelp.Operators.TryGetValue(name, out var op))

@@ -145,7 +145,9 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
 public sealed record Bound(string Name, params IReadOnlyList<SExprBase> Values)
 {
     // Null where the type was read without knowing the program's constraints.
-    internal Constraint? Constraint { get; init; }
+    internal Constraint? Constraint { get => _constraint ?? Lispish.Constraint.BuiltIn(Name); init => _constraint = value; }
+
+    private readonly Constraint? _constraint;
 
     // What runs the check of a program's own, as a function of the value.
     internal SExprBase? Test { get; init; }

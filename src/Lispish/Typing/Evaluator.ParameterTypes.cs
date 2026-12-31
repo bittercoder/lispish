@@ -316,9 +316,11 @@ public sealed partial class Evaluator
     private static string? Complaint(TypeExpr type, SExprBase given)
     {
         if (WithoutNil(type) is not BoundedType bounded || !TypeRules.Accepts(given, bounded.Type)) return null;
-        var broken = bounded.Bounds.FirstOrDefault(b => b.Constraint is { Says: not null, Run: { } run } && !run(given, b.Values));
-        if (broken is null) return null;
-        var said = broken.Constraint!.Says!(given, broken.Values);
+        // The first that refuses, as a later check may rely on an earlier one.
+        var broken = bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
+            && (held.Native ?? held.Run) is { } holds ? holds(given, b.Values) : true));
+        if (broken?.Constraint?.Says is not { } says) return null;
+        var said = says(given, broken.Values);
         return ReferenceEquals(bounded, type) ? said : said + ", or be nil";
     }
 

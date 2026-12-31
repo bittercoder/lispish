@@ -10,7 +10,8 @@ internal sealed class DefconstraintForm() : DefinitionForm("defconstraint")
         CheckStatically = static (_, form) => Evaluator.ReadDefconstraint(form),
         Example = "(defconstraint multiple-of :on Integer [(n :type Integer)] :check (fn [value n] (zero? (mod value n))))",
         Parts = [FormPart.Defines("name", DefinitionKind.Function), FormPart.Data("[rest...]")],
-        Arity = new(6, int.MaxValue, "name", ":on", "parameters", ":check")
+        Arity = new(6, int.MaxValue, "name", ":on", "parameters", ":check"),
+        Types = ["Type"]
     };
 
     protected override SExprBase Define(Evaluator evaluator, List form, Environment env) =>

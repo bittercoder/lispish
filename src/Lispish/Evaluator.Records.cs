@@ -131,7 +131,7 @@ public sealed partial class Evaluator
             ? new DeclaredType(symbol.Name, record, null)
             : _pendingUnions.ContainsKey((env.ModuleName ?? "", symbol.Name))
                 ? new DeclaredType(symbol.Name, null, CaseTest(env.ModuleName ?? "", symbol.Name))
-                : TypeNamedBy(symbol, env));
+                : TypeNamedBy(symbol, env), constraint => ConstraintNamedBy(constraint, env));
         return Declare(field, written, type, form);
     }
 

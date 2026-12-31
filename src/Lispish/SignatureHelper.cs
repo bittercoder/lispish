@@ -57,12 +57,12 @@ public sealed class SignatureHelper(Evaluator evaluator)
         var before = list.Children.Skip(1).Where(c => c.Start < start && c.End <= start).ToList();
         var at = before.FindLastIndex(c => text[c.Start] == ':');
         if (at < 0
-            || Completer.ConstraintsSeen(text).GetValueOrDefault(text[(before[at].Start + 1)..before[at].End]) is not { } found)
+            || text[(before[at].Start + 1)..before[at].End] is var name && Completer.ConstraintsSeen(text).GetValueOrDefault(name) is not { } found)
             return null;
         var active = before.Count - at - 1;
         if (active >= found.Parameters.Count) return null;
         var parameters = CallSignature.ReadAll(found.Signature.Replace($"(:{found.Name}", "(constraint"))[0].Words.ToList();
-        return Line(":" + found.Name, parameters, active) with { Name = ":" + found.Name, Start = list.Start };
+        return Line(":" + name, parameters, active) with { Name = ":" + name, Start = list.Start };
     }
 
     private static IReadOnlySet<string>? ExcludedAt(CallSignature way, string text, Node list, int cursor)

@@ -24,6 +24,8 @@ public sealed class ConstraintTests
 
     [Theory]
     [InlineData("(defn f [(x :type (Integer :multiple-of 5 :min 1))] x) (f 10)", "10")]
+    [InlineData("(deftype Age Integer) (defn f [(x :type (Age :min 3))] x) (f 4)", "4")]
+    [InlineData("(defconstraint among :on String [(all :type (Vector String))] :check (fn [v all] true)) (defn f [(x :type (String :among [\"a\"]))] x) (f \"a\")", "\"a\"")]
     [InlineData("(deftype Even (Integer :multiple-of 2)) (defn f [(x :type (List Even))] (count x)) (f (list 2 4))", "2")]
     [InlineData("(defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3))) (defn f [(x :type (String :short))] x) (f \"ab\")", "\"ab\"")]
     [InlineData("(defrecord Order [total]) (defconstraint paid :on Order [] :check (fn [o] true)) (defn f [(x :type (Order :paid))] 1) (f (Order 1))", "1")]
@@ -31,6 +33,10 @@ public sealed class ConstraintTests
         Assert.Equal(value, Value(Multiple + code));
 
     [Theory]
+    [InlineData("(defconstraint divides :on Integer [(n :type Integer)] :check (fn [v n] (= 0 (mod n v)))) (defn f [(x :type (Integer :min 1 :divides 100))] x) (f 0)", "f: x must be (Integer :min 1 :divides 100), but was given 0, an Integer")]
+    [InlineData("(defrecord O [(n :type (Integer :multiple-of 6))]) (O 7)", "O: n has to be a multiple of 6, but was given 7, an Integer")]
+    [InlineData("(defrecord O [(n :type (Integer :mni 0))])", "(Integer :mni 0) is not a type")]
+    [InlineData("(deftype Name String) (defn f [(x :type (Name :min 1))] x)", ":min bounds a number, and Name is not one")]
     [InlineData("(defn f [(x :type (Integer :multiple-of 5))] x) (f 7)", "f: x has to be a multiple of 5, but was given 7, an Integer")]
     [InlineData("(def (x :type (or (Integer :multiple-of 2) nil)) 3)", "def: x has to be a multiple of 2, or be nil, but was given 3, an Integer")]
     [InlineData("(defn f [x] :returns (Integer :multiple-of 2) x) (f 1)", "f: the result has to be a multiple of 2, but is 1, an Integer")]
@@ -105,11 +111,15 @@ public sealed class ConstraintTests
     [Theory]
     [InlineData("(defn f [(x :type (Integer :multiple-of 2))] x)\n(f 4)")]
     [InlineData("(defn f [(x :type (Integer :multiple-of 2))] x)\n(f 3)")]
+    [InlineData("(deftype Size Integer)\n(defconstraint c :on Size [(n :type Size)] :check (fn [v n] true))\n(defn f [(x :type (Integer :c 6))] x)\n(f 1)")]
+    [InlineData("(defn g [&key type] type)\n(g :type (List :a :b))")]
+    [InlineData("(deftype Age Integer)\n(defn f [(x :type (Age :min 3))] x)\n(f 4)")]
     public void The_editor_does_not_run_a_check_and_counts_a_use(string source) => Assert.Empty(Found(Multiple + source));
 
     [Theory]
     [InlineData("(defn f [(x :type (String :multiple-of 2))] x)\n(f \"a\")", "this does not suit the type")]
     [InlineData("(defn f [(x :type (Integer :multiple-of \"2\"))] x)\n(f 1)", "this is not a value of type Integer for n")]
+    [InlineData("(defrecord R [(a :type (String :multiple-of 2))])", "this does not suit the type")]
     [InlineData("(defn f [x] :returns (Integer :multiple-off 2) x)\n(f 1)", "this is not a type")]
     public void The_editor_reports_a_constraint_that_is_used_wrongly(string source, string message) =>
         Assert.Contains(Found(Multiple + source), m => m.Contains(message, StringComparison.Ordinal));

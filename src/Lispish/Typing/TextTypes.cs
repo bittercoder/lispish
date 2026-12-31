@@ -11,16 +11,20 @@ internal static class TextTypes
 
     public static IEnumerable<(string Name, Constraint Constraint)> Constraints(string text)
     {
+        var aliases = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
+        foreach (var (name, type) in Aliases(text)) aliases[name] = type;
         foreach (var form in Declarations(text, "defconstraint"))
-            if (Constraint(form) is { } found) yield return (found.Name, found);
+            if (Constraint(form, aliases) is { } found) yield return (found.Name, found);
     }
 
     /// <summary>A constraint as its <c>defconstraint</c> writes it, without what runs it; null if it is half written.</summary>
-    public static Constraint? Constraint(List form)
+    public static Constraint? Constraint(List form, IReadOnlyDictionary<string, TypeExpr>? aliases = null)
     {
+        TypeExpr Named(Symbol symbol) => aliases?.GetValueOrDefault(symbol.Name)
+            ?? new NamedType(TypeSyntax.Canonical(symbol.Name));
         try
         {
-            return Evaluator.Declared(Evaluator.ReadDefconstraint(form), type => TypeSyntax.Read(type));
+            return Evaluator.Declared(Evaluator.ReadDefconstraint(form), type => TypeSyntax.Read(type, Named));
         }
         catch (EvalException)
         {

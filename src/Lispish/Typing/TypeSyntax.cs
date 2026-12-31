@@ -211,7 +211,7 @@ internal static class TypeSyntax
             try
             {
                 if (constraint is null && naming.Constraints is not null) throw NotBound(list);
-                bounds.Add(constraint is null ? new Bound(keyword.Name, values) : Bind(constraint, type, list, keyword, values));
+                bounds.Add(constraint is null ? new Bound(keyword.Name, values) : Bind(naming, constraint, type, list, keyword, values));
             }
             catch (EvalException e) when (naming.Report is not null && constraint?.IsBuiltIn != true)
             {
@@ -227,12 +227,16 @@ internal static class TypeSyntax
         + "as in (Integer :min 0), or a constraint that defconstraint declares.");
 
     // A bound is applied without being evaluated, so its values have to be written out, and to suit it.
-    private static Bound Bind(Constraint constraint, TypeExpr type, List list, KeywordValue keyword, SExprBase[] values)
+    private static Bound Bind(Naming naming, Constraint constraint, TypeExpr type, List list, KeywordValue keyword, SExprBase[] values)
     {
         var name = ":" + keyword.Name;
         var head = Canonical(((Symbol)list.First).Name);
-        // What a name stands for cannot be told where it is read without the program.
-        if (!constraint.Narrows(type, head) && !(type.Equals(TypeExpr.Any) && head != "Any"))
+        // A built-in one is asked of what a deftype's name stands for. That cannot be told where a type is read without
+        // the program.
+        var stands = type is NamedType named ? named.Name : head;
+        var unknown = head != "Any" && (type.Equals(TypeExpr.Any)
+            || naming.Constraints is null && !BuiltInType.All.ContainsKey(stands));
+        if (!unknown && !constraint.Narrows(type, constraint.IsBuiltIn ? stands : head))
             throw Unsuited(constraint, keyword, head);
         if (values.Length < constraint.Parameters.Count) throw Miscounted(constraint, list);
 
@@ -246,7 +250,7 @@ internal static class TypeSyntax
 
             var (fits, takes, example) = constraint.IsBuiltIn
                 ? BuiltInTakes(constraint.Name, value)
-                : (IsLiteral(value) && TypeRules.Accepts(value, constraint.Parameters[i].Type),
+                : (Mismatch.IsData(value) && TypeRules.Accepts(value, constraint.Parameters[i].Type),
                     $"a value of type {constraint.Parameters[i].Type} for {constraint.Parameters[i].Name}", null);
             if (!fits)
                 throw Bad($"{name} takes {takes}, but was given {value.ToSyntax()}", at, $"this is not {takes}",

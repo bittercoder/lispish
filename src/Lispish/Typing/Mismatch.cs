@@ -169,7 +169,7 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
         _ => name is "Array" or "Seq"
     };
 
-    private static bool IsData(SExprBase code) => code switch
+    internal static bool IsData(SExprBase code) => code switch
     {
         MapValue map => map.Items.All(e => IsData(e.Key) && IsData(e.Value)),
         VectorValue vector => vector.Items.All(IsData),

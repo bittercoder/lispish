@@ -62,27 +62,24 @@ internal sealed partial class Server
 
         static string Constrained(EvalException error) => error.Detail.Split(' ')[0].TrimStart(':');
 
-        void Visit(List form)
-        {
-            if (TypeSyntax.IsAnnotated(form) && form[form.Count - 2] is KeywordValue) Judge(form[form.Count - 1]);
-            if (form is { Count: >= 3, First: Symbol { Name: var word } })
-            {
-                if (word == "deftype") Judge(form[form.Count - 1]);
-                else if (ResultIn(word, form) is { } result) Judge(result);
-            }
+        // Only where a type is written, as a call may be given :type too.
+        var index = new TextIndex(text);
+        var types = TypePlace.Written(text, Syntax.Of(text).Top).Select(n => n.Start).ToHashSet();
 
-            foreach (var inner in form)
-                switch (inner)
-                {
-                    case List list:
-                        Visit(list);
-                        break;
-                    case VectorValue vector:
-                        foreach (var item in vector.Items.OfType<List>()) Visit(item);
-                        break;
-                }
+        void Visit(SExprBase written)
+        {
+            if (written.Position.IsKnown && types.Contains(index.Offset(written.Position))) Judge(written);
+            else if (written is List list)
+                foreach (var inner in list) Visit(inner);
+            else if (written is VectorValue vector)
+                foreach (var inner in vector.Items) Visit(inner);
         }
 
-        foreach (var form in forms.OfType<List>()) Visit(form);
+        foreach (var form in forms) Visit(form);
+
+        // The fields of a record are typed too.
+        foreach (var record in forms.OfType<List>().Where(f => f is { IsEmpty: false, First: Symbol { Name: "defrecord" } }))
+        foreach (var field in record.Skip(2).Select(BindingList.Items).OfType<List>().SelectMany(fields => fields))
+            if (TypeSyntax.IsAnnotated(field)) Judge(((List)field)[((List)field).Count - 1]);
     }
 }
