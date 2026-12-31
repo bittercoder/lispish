@@ -13,18 +13,22 @@ internal sealed partial class Server
     {
         var index = new TextIndex(text);
         var enums = new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance);
-        var programs = new Dictionary<string, ProgramTypes>();
+        var programs = new Dictionary<string, Dictionary<string, TypeExpr>>();
         var declaredAt = new Dictionary<int, DeclaredParameter>();
         var reassigned = new HashSet<string>(resolver.Calls
             .Where(c => c.Form is { Count: > 1, First: Symbol { Name: "set!" } } && c.Form[1] is Symbol)
             .Select(c => ((Symbol)c.Form[1]).Name));
 
-        void Report(EvalException error, string code)
+        var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
+
+        void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
         {
             if (SeverityOf(code, Error) is not (> 0 and var severity)) return;
-            var found = Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, code);
+            var found = Diagnostics.From(text, diagnostic, position, detail, severity, code);
             if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
         }
+
+        void Report(EvalException error) => Emit(error.Diagnostic, error.Position, error.Detail, "wrong-type");
 
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
@@ -39,7 +43,7 @@ internal sealed partial class Server
                 && TypeSyntax.Split(annotated) is (Symbol name, var type))
             {
                 if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), Read) is { } wrong)
-                    Report(wrong, "wrong-type");
+                    Report(wrong);
                 if (resolver.Resolve(index.Offset(name.Position)) is not null
                     && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
                         Named(file, lists)) is { Types.Each: [{ } defined] })
@@ -48,7 +52,7 @@ internal sealed partial class Server
             }
 
             if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
-            foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong, "wrong-type");
+            foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong);
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
                 var bare = TypeSyntax.Split(parameter).Parameter;
@@ -72,14 +76,15 @@ internal sealed partial class Server
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
-            if (Callee(use.Name) is var (closure, macro))
+            if (!callees.TryGetValue(use.Name, out var callee)) callees[use.Name] = callee = Callee(use.Name);
+            if (callee is var (closure, macro))
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
-                    Report(wrong, "wrong-type");
+                    Report(wrong);
             else if (use.Name == "sharing-check" && _crossFile.OriginOf(file, use.Name) is null
                      && file.Definitions.All(d => d.Name != use.Name)
                      && Evaluator.SharingModeRefused(written) is { } refused)
-                Report(refused, "wrong-type");
+                Report(refused);
         }
 
         // What a name calls, where there is one thing that it can be.
@@ -134,11 +139,11 @@ internal sealed partial class Server
             var (name, parameters) = word switch
             {
                 _ when DefinitionHeads.IsDefn(word) && form.Count > DefnLayout.ParametersAt(form) =>
-                    ((form[1] as Symbol)?.Name, BindingList.Items(form[DefnLayout.ParametersAt(form)])),
-                "defmacro" when form.Count > 2 => ((form[1] as Symbol)?.Name, BindingList.Items(form[2])),
+                    ((form[1] as Symbol)?.Name, TextDefinition.Parameters(form, word)),
+                "defmacro" when form.Count > 2 => ((form[1] as Symbol)?.Name, TextDefinition.Parameters(form, word)),
                 _ when DefinitionHeads.IsLambda(word) => (null, BindingList.Items(form[1])),
                 _ when DefinitionHeads.IsDefine(word) && form[1] is List { IsEmpty: false } signature =>
-                    ((signature.First as Symbol)?.Name, signature.Rest),
+                    ((signature.First as Symbol)?.Name, TextDefinition.Parameters(form, word)),
                 // (def name (fn [a] a)) names what it defines.
                 _ when DefinitionHeads.IsDefine(word) && form.Count == 3 && form[2] is List { Count: >= 2, First: Symbol lambda } made
                     && DefinitionHeads.IsLambda(Evaluator.Unprefixed(lambda.Name)) =>
@@ -155,23 +160,19 @@ internal sealed partial class Server
         // What names mean as types in a file. Those of no type are reported where asked, if every name can be told.
         Func<Symbol, TypeExpr> Named(FileInfo from, SourceLists source, bool unknown = false)
         {
-            if (!programs.TryGetValue(from.Uri, out var types))
-                programs[from.Uri] = types = TypesOf(from, source, enums);
             return written =>
             {
-                if (types.Find(written.Name) is { } own) return own;
+                if (!programs.TryGetValue(from.Uri, out var types))
+                    programs[from.Uri] = types = TypesOf(from, source, enums);
+                if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, Session) is { } known) return known;
                 var name = written.Name;
                 // A full name may be of an assembly that is not loaded here.
-                var certain = name.StartsWith("lispish/", StringComparison.Ordinal)
-                    || name.IndexOfAny(['.', '/']) < 0 && names.Complete && !names.Known.Contains(name)
-                    && !_workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name));
-                if (unknown && certain && written.Position.IsKnown && SeverityOf("unknown-type", Error) is > 0 and var severity)
-                {
-                    var found = Diagnostics.From(text, Evaluator.UnknownTypeDiagnostic(written), written.Position,
-                        $"unknown type {name}", severity, "unknown-type");
-                    if (seen.Add((found.Range, found.Message, "unknown-type"))) findings.Add(found);
-                }
+                if (unknown && written.Position.IsKnown
+                    && (name.StartsWith("lispish/", StringComparison.Ordinal)
+                        || name.IndexOfAny(['.', '/']) < 0 && names.Complete && !names.Known.Contains(name)
+                        && !_workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name))))
+                    Emit(Evaluator.UnknownTypeDiagnostic(written), written.Position, $"unknown type {name}", "unknown-type");
 
                 return TypeExpr.Any;
             };
@@ -190,24 +191,15 @@ internal sealed partial class Server
     }
 
     // The types that a file and what it requires declare, as read from their text.
-    private sealed class ProgramTypes
+    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums)
     {
-        private readonly Dictionary<string, TypeExpr> _found = new(StringComparer.Ordinal);
-
-        public TypeExpr? Find(string name) => _found.GetValueOrDefault(name);
-
-        public void Add(string name, TypeExpr type) => _found.TryAdd(name, type);
-    }
-
-    private ProgramTypes TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums)
-    {
-        var types = new ProgramTypes();
+        var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
         Declared(source);
         foreach (var require in file.Requires)
             if (_workspace.Resolve(file, require) is { IsBuiltIn: false } module)
                 Declared(new SourceLists(module.Text));
         foreach (var (alias, full) in _crossFile.ImportedAliases(file))
-            types.Add(alias, new NamedType(full));
+            types.TryAdd(alias, new NamedType(full));
         return types;
 
         void Declared(SourceLists lists)
@@ -228,7 +220,7 @@ internal sealed partial class Server
         void Visit(List form)
         {
             foreach (var (alias, full) in TypeAliases.In(form))
-                types.Add(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
+                types.TryAdd(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
             if (form is { Count: >= 2, First: Symbol head } && form[1] is Symbol { Name: var name })
                 switch (head.Name)
                 {
@@ -237,18 +229,18 @@ internal sealed partial class Server
                         {
                             var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values);
                             enums.Add(set);
-                            types.Add(name, set);
+                            types.TryAdd(name, set);
                         }
                         catch (EvalException)
                         {
-                            types.Add(name, TypeExpr.Any);
+                            types.TryAdd(name, TypeExpr.Any);
                         }
 
                         break;
                     // A record's name is no .NET type's, so that no literal is one.
-                    case "defrecord": types.Add(name, new NamedType("record " + name)); break;
+                    case "defrecord": types.TryAdd(name, new NamedType("record " + name)); break;
                     case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":
-                        types.Add(name, TypeExpr.Any);
+                        types.TryAdd(name, TypeExpr.Any);
                         break;
                 }
 

@@ -1,5 +1,3 @@
-using P = Lispish.CoreFormParts;
-
 namespace Lispish;
 
 /// <summary>

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Lispish.LanguageServer;
 
 namespace Lispish;
@@ -16,24 +15,23 @@ public sealed partial class Evaluator
 
         static SExprBase Data(Finding finding)
         {
-            var entries = new (string Key, SExprBase? Value)[]
+            var entries = new System.Collections.Generic.List<(string, SExprBase)>
             {
                 ("title", new StringValue(finding.Whole?.Title ?? finding.Message)),
-                ("message", new StringValue(finding.Message)),
-                ("hint", finding.Hint is { Length: > 0 } hint ? new StringValue(hint) : null),
-                ("meant", finding.Fixes is [{ Confidence: Confidence.Likely, Edits: [var edit] }]
-                    ? Parser.ParseAll(edit.Text) is [var meant] ? meant : null
-                    : null)
+                ("message", new StringValue(finding.Message))
             };
-            return MapOf(entries);
+            if (finding.Hint is { Length: > 0 } hint) entries.Add(("hint", new StringValue(hint)));
+            if (finding.Fixes is [{ Confidence: Confidence.Likely, Edits: [var edit] }] && Parser.ParseAll(edit.Text) is [var meant])
+                entries.Add(("meant", meant));
+            return Entries([.. entries]);
         }
     }
 
     internal SExprBase Infer(SExprBase code, Environment env)
     {
-        SExprBase Known(SExprBase type) => MapOf(("type", type), ("knowledge", new KeywordValue("known")));
+        SExprBase Known(SExprBase type) => Entries(("type", type), ("knowledge", new KeywordValue("known")));
 
-        SExprBase Unknown(string because) => MapOf(("type", new Symbol("Any")), ("knowledge", new KeywordValue("unknown")),
+        SExprBase Unknown(string because) => Entries(("type", new Symbol("Any")), ("knowledge", new KeywordValue("unknown")),
             ("because", new StringValue(because)));
 
         return code switch
@@ -56,7 +54,4 @@ public sealed partial class Evaluator
             ? "what a .NET member gives is not known"
             : $"{name.Name} is not defined";
 
-    private static MapValue MapOf(params (string Key, SExprBase? Value)[] entries) => new(entries
-        .Where(e => e.Value is not null)
-        .ToImmutableDictionary(e => (SExprBase)new KeywordValue(e.Key), e => e.Value!));
 }
