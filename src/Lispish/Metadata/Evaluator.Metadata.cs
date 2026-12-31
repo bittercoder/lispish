@@ -296,6 +296,9 @@ public sealed partial class Evaluator
                 k => (SExprBase)new KeywordValue(k.Name), set.Of))
             : NilValue.Instance;
 
+    /// <summary>The keys that have been declared at the top level.</summary>
+    internal IEnumerable<MetaKey> GlobalMetaKeys() => (_replScope ?? _global).Bindings().Select(b => b.Value).OfType<MetaKey>();
+
     private void DefineMetaKeys() => DefineBuiltin("meta-keys", args =>
     {
         if (args is not [KeywordValue target] || !MetaTargets.Contains(target.Name))

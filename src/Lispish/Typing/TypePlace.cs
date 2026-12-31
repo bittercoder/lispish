@@ -41,6 +41,8 @@ internal static class TypePlace
     {
         var chain = CompletionScope.Around(syntax, cursor);
         if (chain.Count > 0 && IsInTest(text, chain[^1])) return null;
+        // What a key of metadata is given is no parameter, though it is written where one might be.
+        if (chain.Any(list => list.Children is [var first, ..] && Word(text, first) == ":meta")) return null;
         for (var depth = chain.Count - 1; depth >= 0; depth--)
         {
             var parameter = chain[depth];

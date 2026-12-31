@@ -86,6 +86,8 @@ public sealed partial class Completer(Evaluator evaluator)
         // A ? before a name gives nil if it is nil, so it is not part of what is being completed.
         if (start < cursor && text[start] == '?') start++;
 
+        if (MetaKeyCompletions(text, start, cursor) is { } keys) return keys;
+
         if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
             && TypedCompletions(text, start, cursor) is { } typedPlace)
             return typedPlace;
