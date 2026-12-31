@@ -12,7 +12,7 @@ An order is a dictionary. The program runs as it is.
   (* (:price order) (:cups order)))
 
 (cost {:price 2.50M :cups 2})
-;=> 5.00
+;=> 5.00M
 ```
 
 Nothing says what an order holds, so a wrong value gets as far as `*`. The error is about the multiplication, inside the
@@ -36,7 +36,7 @@ more.
   (* price cups))
 
 (cost 2.50M 2)
-;=> 5.00
+;=> 5.00M
 (cost 2.50M 0)
 ;error> cups must be (Integer :min 1), but was given 0, an Integer
 ```
@@ -60,7 +60,7 @@ so describe it with [`deftype`](shapes.md).
   (* (price (:size order)) (:cups order)))
 
 (cost {:drink "tea" :size :large :cups 2})
-;=> 7.00
+;=> 7.00M
 (cost {:drink "tea" :sise :large :cups 2})
 ;error> order has no key :sise
 ```
@@ -132,9 +132,9 @@ This is the finished program. Strict mode has nothing to report.
 (def received {:drink "tea" :size :large :cups 2})
 
 (cost (expect Order received))
-;=> 7.00
-(count (strict-check))
-;=> 0
+;=> 7.00M
+(strict-check)
+;=> ()
 ```
 
 Add `:medium` to `Size` and `lispish check` reports that the `match` in `price` misses it.
