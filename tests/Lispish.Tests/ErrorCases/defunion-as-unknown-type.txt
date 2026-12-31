@@ -1,0 +1,9 @@
+error: Unknown type
+  ┌─ defunion-as-unknown-type.lsp:1:52
+  │
+1 │ (defunion Expr<T> (lit (n :type Integer) :as (Expr Integr)))
+  │                                                    ^^^^^^ no type has this name
+
+Did you mean Integer?
+
+    (defunion Expr<T> (lit (n :type Integer) :as (Expr Integer)))

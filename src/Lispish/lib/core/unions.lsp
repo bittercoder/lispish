@@ -99,7 +99,7 @@
 ; (defunion name (case field...)...) defines a record for each case, as (defrecord case [field...]) would, and name? to
 ; test for a value of any of them. match takes such a value apart.
 (defmacro defunion [name & written]
-  "Defines a record for each case, as defrecord would, and name? to test for a value of any of them. match takes such a value apart. (:members ...) gives every case its methods."
+  "Defines a record for each case, as defrecord would, and name? to test for a value of any of them. match takes such a value apart. (:members ...) gives every case its methods, and a case of a generic union may end :as with the instance that it makes."
   (unless (symbol? name)
     (%union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
   ; Name<A,B> is Name, and a field of a variable's type takes anything when it runs.
