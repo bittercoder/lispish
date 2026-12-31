@@ -247,16 +247,12 @@ internal sealed partial class Inference
                         : new(Unify.Join(NotNil(result.Type), next.Type));
                 return true;
             case "expect" when parts.Length == 3:
-                result = source.ReadType(parts[1], []) is { } expected && !expected.Equals(TypeExpr.Any)
+                result = source.ReadType(parts[1], []) is { } expected && (Strict || !expected.Equals(TypeExpr.Any))
                     ? new(expected, $"it is expected to be {expected}", parts[1].Position)
                     : null;
                 return true;
             case "->" or "->>" when parts.Length > 1:
                 result = TypeOf(Threaded(parts, last: head == "->>"));
-                return true;
-            // Only strict mode holds what expect checked to its type, as nothing else changes outside it.
-            case "expect" when Strict && parts.Length == 3:
-                result = source.ReadType(parts[1], []) is { } expected ? new(expected) : null;
                 return true;
             case "throw" or "raise-error":
                 result = new(Never);
