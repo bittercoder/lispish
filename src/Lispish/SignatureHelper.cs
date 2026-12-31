@@ -152,7 +152,8 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
-            if (GuidedLine(text, syntax, list, cursor, locals) is { } guided)
+            // The code in a template may have given this line already.
+            if (GuidedLine(text, syntax, list, cursor, locals) is { } guided && found.Add(guided.Start))
             {
                 yield return ([guided], 0);
                 continue;

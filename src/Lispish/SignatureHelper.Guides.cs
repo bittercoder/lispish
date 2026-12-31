@@ -11,9 +11,7 @@ public sealed partial class SignatureHelper
 
     private SignatureLine? GuidedLine(string text, Syntax syntax, Node node, int cursor, IReadOnlySet<string> locals)
     {
-        if (node.Kind == NodeKind.Atom || text[node.Start] is not ('(' or '[' or '{')
-            || cursor <= node.Start || cursor >= node.End && text[node.End - 1] is ')' or ']' or '}')
-            return null;
+        if (!node.IsContainer || !IsInside(node, cursor)) return null;
 
         // From the part of a call down to the node at the cursor.
         var path = new List<Node> { node };
@@ -50,7 +48,7 @@ public sealed partial class SignatureHelper
         {
             // The list of parameters, and the one of them that the cursor may be inside.
             var list = path[deeper - 1];
-            if (deeper == path.Count) return WholeList(text, list, cursor) with { Name = name };
+            if (deeper == path.Count) return InAParameter(list, cursor) ? null : WholeList(text, list, cursor) with { Name = name };
             return deeper == path.Count - 1 && path[deeper].Kind == NodeKind.List
                 ? OneParameter(text, path[deeper], cursor, name, Section(text, list, path[deeper].Start))
                 : null;

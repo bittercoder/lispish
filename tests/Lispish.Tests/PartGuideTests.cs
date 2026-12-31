@@ -53,4 +53,20 @@ public class PartGuideTests
         Assert.Equal(label, line.Label);
         Assert.StartsWith(hint, line.Hint);
     }
+
+    [Theory]
+    [InlineData("(defgeneric show [(x ", "(name [:type type])", "[parameter... [&optional parameter...] [&key parameter...] [& rest]]")]
+    [InlineData("(let [a (inc 1)", "[name value ...]", null)]
+    [InlineData("(let [x ($ \"{(inc ", "[name value ...]", "[name value ...]")]
+    public void EachPartLineIsShownOnce(string source, string shown, string? never)
+    {
+        using var evaluator = new Evaluator();
+        var labels = new SignatureHelper(evaluator).Enclosing(source, source.Length).Select(l => l.Label).ToList();
+        if (never == shown) Assert.Single(labels, shown);
+        else
+        {
+            Assert.Contains(shown, labels);
+            if (never is not null) Assert.DoesNotContain(never, labels);
+        }
+    }
 }
