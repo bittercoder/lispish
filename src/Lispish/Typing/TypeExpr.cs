@@ -74,7 +74,18 @@ public sealed class NamedType(string name, params TypeExpr[] arguments) : TypeEx
     public IReadOnlyList<TypeExpr> Arguments { get; } = arguments;
 
     /// <inheritdoc/>
-    private protected override string Spelled() => Arguments.Count == 0 ? Name : Applied(Name, Arguments);
+    private protected override string Spelled() =>
+        Arguments.Count == 0 ? Unnumbered(Name) : Applied(Unnumbered(Name), Arguments);
+
+    // A type that a program declares is found by its name and a number, which the program did not write.
+    private static string Unnumbered(string name)
+    {
+        var number = name.IndexOf('#');
+        if (number < 0) return name;
+        var end = number + 1;
+        while (end < name.Length && char.IsAsciiDigit(name[end])) end++;
+        return name[..number] + name[end..];
+    }
 }
 
 /// <summary>A record or union that the program declares, which is matched by what it was declared as.</summary>

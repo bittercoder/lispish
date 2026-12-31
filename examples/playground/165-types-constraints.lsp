@@ -1,5 +1,5 @@
 ;; title: Constraints
-;; topic: The language
+;; topic: Types
 ;; description: Give a limit on a value a name and an error of its own.
 ;; icon: types.svg
 

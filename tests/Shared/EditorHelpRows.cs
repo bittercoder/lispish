@@ -8,6 +8,9 @@ internal static class EditorHelpRows
     private const string Frames = "(require lispish.frames :as f)\n";
     private const string Colour = "(defenum Colour :red (:green \"go\"))\n(defn paint [(c :type Colour)] c)\n";
 
+    private const string Order =
+        "(defenum Size :small :large)\n(deftype Order {:size Size :cups Integer})\n(defn cost [(o :type Order)] o)\n";
+
     // The definitions, the call with the cursor at |, what has to be offered and what must not be.
     private static readonly (string Setup, string Call, string Has, string Lacks)[] Rows =
     [
@@ -36,6 +39,9 @@ internal static class EditorHelpRows
         ("", "(child :s supervisor :|", ":one-for-all", ""),
         (Colour, "(paint |", ":red :green", ""),
         ("(defn say [(v :type (one-of :lo :hi))] v)\n", "(say :|", ":lo :hi", ""),
+        // Inside a dictionary that a shape describes, as the types tutorial says.
+        (Order, "(cost {|", ":size :cups", ""),
+        (Order, "(cost {:size :|", ":small :large", ""),
     ];
 
     public static TheoryData<int, bool> All()

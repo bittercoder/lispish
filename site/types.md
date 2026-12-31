@@ -102,4 +102,4 @@ check doesn't convert the value:
 `nil` is .NET's `null`. A parameter of type `String` refuses it, so say `(or String nil)` where `nil` is allowed. This
 is like `string?` in C#, except that Lispish also checks it as the program runs.
 
-Next, [types on parameters](typed-parameters.md) lists the types you can write.
+Next, the [types tutorial](types-tutorial.md) takes a program from no types to strict mode.

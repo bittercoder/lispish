@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ enum-inside-shape.lsp:6:7
+  │
+3 │ (defn show [(o :type Order)] o)
+  │                      ----- o is declared here
+  ⋮
+6 │ (show order)
+  │       ^^^^^ key :size of o is a Keyword
+
+show expects key :size of o to be:
+
+    Size
+
+But it was given:
+
+    :huge
+
+Give a value that fits, or change the declared type.

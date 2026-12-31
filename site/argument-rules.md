@@ -30,7 +30,7 @@ check` report it before the program runs.
 
 The value after `:when` can be a vector, such as `[:json :edn]`, to match any of them.
 
-Where a parameter takes only some keywords, such as a [`one-of`](typed-parameters.md) or an enum, a value after
+Where a parameter takes only some keywords, such as a [`one-of`](type-names.md) or an enum, a value after
 `:when` has to be one of them.
 
 The names are the function's own parameters, and except in `limit` each has to be one that can be left out.
@@ -45,5 +45,5 @@ Before running, only literal values are compared. A value that has to be worked 
 In an editor, completion stops offering an option once a rule excludes it: after `:format :csv`, `:shape` is gone.
 Where a `limit` applies, only the values it leaves are offered.
 
-For a test that these rules can't say, use a [`where` type](typed-parameters.md). `signature` includes the rules under
+For a test that these rules can't say, use a [`where` type](type-names.md#bounds-and-tests). `signature` includes the rules under
 `:rules`.
