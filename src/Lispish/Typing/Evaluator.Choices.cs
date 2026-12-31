@@ -12,6 +12,19 @@ public sealed partial class Evaluator
         _ => EnumOf(type) is { } found ? DotNet.EnumValues(found) : null
     };
 
+    // The values of the enum or set that a name stands for in the session, if it stands for one.
+    internal IReadOnlyList<TypeValue>? ChoicesNamed(string name)
+    {
+        try
+        {
+            return ValuesOf(new Symbol(name), _replScope ?? _global);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
     private static EvalException WrongChoice(string function, DeclaredParameter declared, IReadOnlyList<TypeValue> choices,
         SExprBase given, SourcePosition written, SourcePosition at) =>
         WrongChoice(function, declared.Name, choices, given, written.IsKnown ? written : at, declared.At, written.IsKnown);

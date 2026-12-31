@@ -67,7 +67,7 @@ public sealed partial class Evaluator
             if (options.TryGetValue("error-mode", out var mode)) agent.ContinuesAfterError = Continues("agent", mode.Value);
             return agent;
         },
-            signature: ["value", "&key", "validator", "error-handler", "error-mode", "meta"], doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @. With no validator any value is accepted. An action that fails stops the agent, unless it has an :error-handler or :error-mode :continue.");
+            signature: ["value", "&key", "validator", "error-handler", (Parameter)"error-mode" with { Type = Choices.ErrorModes }, "meta"], doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @. With no validator any value is accepted. An action that fails stops the agent, unless it has an :error-handler or :error-mode :continue.");
         DefineBuiltin("agent?", args => Boolean(One("agent?", args) is AgentCell),
             signature: ["x"], doc: "True if x is an agent.");
         DefineBuiltin("send-off", (args, at) => args.Count >= 2
@@ -113,7 +113,7 @@ public sealed partial class Evaluator
             AgentOf("set-error-mode!", args[0]).ContinuesAfterError = Continues("set-error-mode!", args[1]);
             return NilValue.Instance;
         },
-            signature: ["agent", "mode"], doc: "With :fail, an agent stops at an action that fails. With :continue, it goes on to the next.");
+            signature: ["agent", (Parameter)"mode" with { Type = Choices.ErrorModes }], doc: "With :fail, an agent stops at an action that fails. With :continue, it goes on to the next.");
         DefineBuiltin("error-mode", args =>
                 new KeywordValue(AgentOf("error-mode", One("error-mode", args)).ContinuesAfterError ? "continue" : "fail"),
             signature: ["agent"], doc: "The agent's error mode, :fail or :continue.");
