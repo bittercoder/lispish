@@ -22,6 +22,8 @@ internal static class TextDefinition
                     : null;
             case var word when DefinitionHeads.IsDefn(word) && second.Kind == NodeKind.Atom:
                 var at = form.Children.Count > 3 && form.Children[2].Kind == NodeKind.String ? 3 : 2;
+                if (form.Children.Count > at + 1 && form.Children[at].Children is [var clause, ..] && Word(text, clause) == ":meta")
+                    at++;
                 return form.Children.Count > at && form.Children[at].IsSequence
                     ? new Found(second, form.Children[at], 0)
                     : null;
@@ -32,8 +34,10 @@ internal static class TextDefinition
                     ? new Found(second, init[1], 0)
                     : null;
             case "defmacro" or "defpattern" or "defrecord" or "defgeneric" when second.Kind == NodeKind.Atom:
-                return form.Children.Count > 2 && form.Children[2].IsSequence
-                    ? new Found(second, form.Children[2], 0)
+                var bound = form.Children.Skip(2)
+                    .FirstOrDefault(c => c.Children is not [var first, ..] || Word(text, first) != ":meta");
+                return bound is { IsSequence: true }
+                    ? new Found(second, bound, 0)
                     : null;
             default:
                 return null;
@@ -72,7 +76,7 @@ internal static class TextDefinition
         Evaluator.SplitTypes(parameters as List ?? BindingList.Build([.. parameters], default));
 
     internal static IEnumerable<SExprBase> Parameters(List form, string head) =>
-        (head == "defmacro" ? BindingList.Items(form[2])
+        (head == "defmacro" ? BindingList.Items(MetaClause.Take(form, 2).Left[2])
             : DefinitionHeads.IsDefn(head) ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
             : TypeSyntax.IsTypedDef(head, form[1]) ? List.Empty
             : (form[1] as List)?.Rest) ?? List.Empty;

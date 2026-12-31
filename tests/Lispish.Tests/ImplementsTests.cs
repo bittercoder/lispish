@@ -167,12 +167,12 @@ public class ImplementsTests
         Assert.Equal("(\"c\" \"m\" \"p\" \"a\")", Eval("""
             (definterface IThing (Do [this (x int)] int))
             (defclass Thing
-              (:attributes (System.ComponentModel.Description "c"))
+              (:meta (System.ComponentModel.Description "c"))
               (:implements IThing
-                (Do [this (x (:attributes (System.ComponentModel.Description "a")))]
-                  (:attributes (System.ComponentModel.Description "m"))
+                (Do [this (x (:meta (System.ComponentModel.Description "a")))]
+                  (:meta (System.ComponentModel.Description "m"))
                   x))
-              (property P int (:attributes (System.ComponentModel.Description "p"))))
+              (property P int (:meta (System.ComponentModel.Description "p"))))
             (defn described [m]
               (.Description (cast System.ComponentModel.DescriptionAttribute (first (.GetCustomAttributes m false)))))
             (def t (.GetType (new Thing)))

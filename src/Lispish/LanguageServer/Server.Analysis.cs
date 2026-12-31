@@ -138,6 +138,7 @@ internal sealed partial class Server
         DeprecatedNames(file, text, uses, unjudged, Add);
         WrongArity(file, text, lists, syntax, byStart, resolver, unjudged, Add);
         WrongTypes(file, text, lists, syntax, byStart, resolver, unjudged, names, result, seen);
+        WrongMetadata(file, text, lists, names, result, seen);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);

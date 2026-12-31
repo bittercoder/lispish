@@ -44,7 +44,7 @@ It needs ASP.NET Core as well as the .NET runtime. With no file, it starts a REP
 `options`, and a parameter is `(name Type)`. An endpoint with no body, or a verb and route written twice, is an error.
 
 The option `(:prefix "/misc")` goes in front of every route. [Attributes](class-members.md#attributes) are written as
-`(:attributes ...)`: as an option for the class, first in a clause's body for an endpoint, or after a parameter's type.
+`(:meta ...)`: as an option for the class, first in a clause's body for an endpoint, or after a parameter's type.
 
 ```lisp no-run
 (defendpoints MiscEndpoints
@@ -55,12 +55,12 @@ The option `(:prefix "/misc")` goes in front of every route. [Attributes](class-
     (System.String:Concat "searching for " q ", at most " limit))
 
   ; This parameter is read from a header.
-  (get "/whoami" [(agent string (:attributes (FromHeader :Name "X-Agent")))] string
+  (get "/whoami" [(agent string (:meta (FromHeader :Name "X-Agent")))] string
     (System.String:Concat "hello, " agent))
 
   ; An attribute on the endpoint.
   (delete "/cache" [] void
-    (:attributes (Tags "maintenance"))
+    (:meta (Tags "maintenance"))
     nil))
 
 (serve :urls "http://localhost:5050")
@@ -82,11 +82,11 @@ curl -i -X DELETE http://localhost:5050/misc/cache
 | named in the route, as `{id}` | that part of the path |
 | a [registered service](web-services.md#services) | the service |
 | of a class type | the JSON body |
-| with `(:attributes (FromHeader :Name "..."))` | that header |
+| with `(:meta (FromHeader :Name "..."))` | that header |
 | any other | the query string, by name |
 
 A missing query string value leaves the parameter at its default, such as `0`. A value that can't be read as the
-parameter's type is a 400. `(:attributes (FromServices))` forces a parameter to come from a service.
+parameter's type is a 400. `(:meta (FromServices))` forces a parameter to come from a service.
 
 ## Request and response classes
 

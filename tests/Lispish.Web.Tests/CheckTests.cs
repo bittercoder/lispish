@@ -43,7 +43,7 @@ public sealed class CheckTests : IDisposable
             (service System.Object :scoped (fn [provider] (new System.Object)))
             (defendpoints E
               (:prefix "/api")
-              (get "/a/{id}" [(id int)] (:attributes (Authorize)) (if (> id 0) (ok (Results:Text "x")) (not-found)))
+              (get "/a/{id}" [(id int)] (:meta (Authorize)) (if (> id 0) (ok (Results:Text "x")) (not-found)))
               (post "/a" [(http HttpContext)] (created "/a" (bad-request (status 400))))
               (delete "/a" [] (no-content)))
             """;

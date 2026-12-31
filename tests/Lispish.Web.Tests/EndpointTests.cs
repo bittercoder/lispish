@@ -47,10 +47,10 @@ public sealed class ServerFixture : IAsyncLifetime
             (.RemoveAll todos (fn [t] (= (.Id t) id))))
           (get "/search" [(q string) (limit int)] string
             (System.String:Concat q ":" limit))
-          (get "/agent" [(agent string (:attributes (FromHeader :Name "X-Agent")))] string
+          (get "/agent" [(agent string (:meta (FromHeader :Name "X-Agent")))] string
             agent)
           (get "/secret" [] string
-            (:attributes (Authorize :Roles "admin"))
+            (:meta (Authorize :Roles "admin"))
             "hidden")
           (get "/missing" [] Microsoft.AspNetCore.Http.IResult
             (not-found))

@@ -40,6 +40,7 @@ public sealed partial class Evaluator
             scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", scope.Type.Assembly);
             env.DefineAlias(name.Name, Made(key));
+            Annotate(env, name.Name, reader.Meta, form.Position);
         });
         return name;
     }
@@ -103,22 +104,25 @@ public sealed partial class Evaluator
         }
     }
 
-    // (:attributes (Attribute arg... :Name value...)...), or a list of attributes where it is not written first.
-    private IReadOnlyList<CustomAttributeBuilder> ReadAttributes(SExprBase option, Environment env)
+    // (:meta (Attribute arg... :Name value...) (key argument...) ...): the .NET attributes are given back, and the
+    // Lispish keys are added to the set.
+    private IReadOnlyList<CustomAttributeBuilder> ReadAttributes(SExprBase option, Environment env, string target, MetaSet set)
     {
-        if (option is not List { Count: >= 1, First: KeywordValue { Name: "attributes" } } list)
-            throw new EvalException(
-                $"defclass: expected (:attributes ...), got {option.ToSyntax()}", option.Position);
+        if (!MetaClause.Is(option))
+            throw new EvalException($"defclass: expected (:meta ...), got {option.ToSyntax()}", option.Position);
 
         var made = new System.Collections.Generic.List<CustomAttributeBuilder>();
-        foreach (var attribute in list.Rest)
+        foreach (var attribute in ((List)option).Rest)
         {
-            if (attribute is not List { Count: >= 1, First: Symbol { Package: null } written } call)
-                throw new EvalException(
-                    $"defclass: an attribute is (Type arg...), got {attribute.ToSyntax()}", attribute.Position);
+            var (written, call) = MetaEntry(attribute);
+            if (FindMetaKey(written.Name, env) is not null)
+            {
+                AddMeta(set, attribute, target, env);
+                continue;
+            }
 
             var type = FindAttribute(written, env)
-                ?? throw new EvalException($"defclass: unknown attribute {written.Name}", written.Position);
+                ?? throw UnknownMetaKey(written, KeyNames(env));
             var positional = new System.Collections.Generic.List<SExprBase>();
             var named = new System.Collections.Generic.List<(string, SExprBase)>();
             var items = call.Rest.ToArray();

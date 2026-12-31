@@ -125,6 +125,7 @@ public sealed partial class Evaluator
         DefineReflection();
         DefineNamespaces();
         DefineNames();
+        DefineMetaKeys();
         DefineGensym();
         DefineUnionValue();
         DefineRecordFields();

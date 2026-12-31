@@ -19,7 +19,7 @@
 ;---- checks of what was written, each shown at the part that is wrong
 
 (def %endpoint-verbs '("get" "post" "put" "delete" "patch" "head" "options"))
-(def %endpoint-options '(":prefix" ":attributes" ":assembly-load-context"))
+(def %endpoint-options '(":prefix" ":meta" ":assembly-load-context"))
 (def %lifetimes '(":singleton" ":scoped" ":transient"))
 
 (def %endpoint-shape
@@ -122,7 +122,7 @@
                      "End it with a result helper: (ok x) for what you found, or return (not-found) for a missing item")
       value))
 
-; (verb route [parameter...] [ReturnType] [(:attributes ...)] body...) as a static method of the endpoint class.
+; (verb route [parameter...] [ReturnType] [(:meta ...)] body...) as a static method of the endpoint class.
 (defn endpoint-member [clause]
   (let [verb (first clause)
         route (second clause)
@@ -132,7 +132,7 @@
         returns (if typed (first after) 'Microsoft.AspNetCore.Http.IResult)
         body (if typed (rest after) after)
         written (and (not (empty? body)) (list? (first body)) (not (empty? (first body)))
-                     (equals (first (first body)) :attributes))
+                     (equals (first (first body)) :meta))
         extra (if written (rest (first body)) ())
         body (if written (rest body) body)
         named (pr-str returns)
@@ -140,26 +140,26 @@
                  (list `(%endpoint-result (do ~@body) ~(%endpoint-title verb route) (quote ~route)))
                  body)]
     `(static ~(endpoint-name verb route) ~parameters ~returns
-       (:attributes (~(endpoint-verb-attribute verb) ~route) ~@extra)
+       (:meta (~(endpoint-verb-attribute verb) ~route) ~@extra)
        ~@body)))
 
 ; (defendpoints Name option... (verb route [parameter...] [ReturnType] body...)...) defines a class of endpoints.
 ;   option: (:prefix "/api") puts that in front of every route
-;           (:attributes ...) puts attributes on the class
+;           (:meta ...) puts attributes on the class
 ;           (:assembly-load-context :default) keeps the class for as long as the process, which endpoints need and a
 ;           web evaluator does anyway
 ;   verb:   get, post, put, delete, patch, head or options
 ;   route:  "/todos/{id}", whose values are given to the parameters of the same name
-;   parameter: (name Type [(:attributes (FromHeader :Name "X-Agent"))]); one that is not in the route is read from the
+;   parameter: (name Type [(:meta (FromHeader :Name "X-Agent"))]); one that is not in the route is read from the
 ;           query string, or from the JSON body if it is of a class, or from a service if it has [FromServices]
-;   body:   starts with (:attributes ...) to put attributes, such as (Authorize), on the method
+;   body:   starts with (:meta ...) to put attributes, such as (Authorize), on the method
 (defmacro defendpoints [name & clauses]
   (unless (symbol? name)
     (%syntax-error name "Bad name" (System.String:Concat "defendpoints: expected a name, got " (pr-str name))
                    "this is not a name" "Name the endpoints, as in (defendpoints Todos (get \"/todos\" [] string \"x\"))."))
   (doseq [clause clauses] (%check-endpoint clause))
   (let [is-option (fn [clause] (equals (first clause) :prefix))
-        is-attributes (fn [clause] (equals (first clause) :attributes))
+        is-attributes (fn [clause] (equals (first clause) :meta))
         prefixes (map (fn [clause] `(RoutePrefix ~(second clause))) (filter is-option clauses))
         written (append-all (map rest (filter is-attributes clauses)))
         is-context (fn [clause] (equals (first clause) :assembly-load-context))
@@ -170,7 +170,7 @@
       (raise-error "defendpoints: endpoints need the default assembly load context"))
     `(defclass ~name
        ~@contexts
-       (:attributes ~@prefixes ~@written)
+       (:meta ~@prefixes ~@written)
        ~@(map endpoint-member endpoints))))
 
 ; ---- services

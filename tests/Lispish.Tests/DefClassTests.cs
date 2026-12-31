@@ -61,14 +61,14 @@ public class DefClassTests
     [Fact]
     public void ClassAttributes() =>
         Assert.Equal("\"old\"", Eval(Reflect + """
-            (defclass Legacy (:attributes (Obsolete "old")) (property A int))
+            (defclass Legacy (:meta (Obsolete "old")) (property A int))
             (.Message (cast System.ObsoleteAttribute (first (attributes (.GetType (new Legacy))))))
             """));
 
     [Fact]
     public void AttributesTakeNamedValues() =>
         Assert.Equal("true", Eval(Reflect + """
-            (defclass Marker (:attributes (AttributeUsage System.AttributeTargets:Class :AllowMultiple true)) (property A int))
+            (defclass Marker (:meta (AttributeUsage System.AttributeTargets:Class :AllowMultiple true)) (property A int))
             (.AllowMultiple (cast System.AttributeUsageAttribute (first (attributes (.GetType (new Marker))))))
             """));
 
@@ -77,7 +77,7 @@ public class DefClassTests
         Assert.Equal("(\"a\" \"b\")", Eval(Reflect + """
             (defclass Many
               (static Run [] int
-                (:attributes (System.Diagnostics.CodeAnalysis.MemberNotNull "a" "b"))
+                (:meta (System.Diagnostics.CodeAnalysis.MemberNotNull "a" "b"))
                 1))
             (list-of (.Members (cast System.Diagnostics.CodeAnalysis.MemberNotNullAttribute
                                       (first (attributes (.GetMethod (.GetType (new Many)) "Run"))))))
@@ -86,7 +86,7 @@ public class DefClassTests
     [Fact]
     public void AttributesCanBeWrittenInFull() =>
         Assert.Equal("\"old\"", Eval(Reflect + """
-            (defclass Legacy (:attributes (System.ObsoleteAttribute "old")) (property A int))
+            (defclass Legacy (:meta (System.ObsoleteAttribute "old")) (property A int))
             (.Message (cast System.ObsoleteAttribute (first (attributes (.GetType (new Legacy))))))
             """));
 
@@ -94,9 +94,9 @@ public class DefClassTests
     public void PropertyAndMethodAttributes() =>
         Assert.Equal("(\"m\" \"p\" \"x\")", Eval(Reflect + """
             (defclass Tagged
-              (property Name string (:attributes (System.ComponentModel.Description "p")))
-              (static Run [(x int (:attributes (System.ComponentModel.Description "x")))] int
-                (:attributes (System.ComponentModel.Description "m"))
+              (property Name string (:meta (System.ComponentModel.Description "p")))
+              (static Run [(x int (:meta (System.ComponentModel.Description "x")))] int
+                (:meta (System.ComponentModel.Description "m"))
                 x))
             (def type (.GetType (new Tagged)))
             (defn described [member] (.Description (cast System.ComponentModel.DescriptionAttribute (first (attributes member)))))
@@ -108,7 +108,7 @@ public class DefClassTests
     [Theory]
     [InlineData("(defclass A (property B Nonsense))", "defclass: unknown type Nonsense")]
     [InlineData("(defclass A (property B int) (property B int))", "defclass: duplicate member: B")]
-    [InlineData("(defclass A (:attributes (NoSuchThing)))", "defclass: unknown attribute NoSuchThing")]
+    [InlineData("(defclass A (:meta (NoSuchThing)))", "defclass: unknown attribute NoSuchThing")]
     [InlineData("(defclass 5 (property B int))", "defclass expects (defclass Name option... member...)")]
     [InlineData("(defclass A (wat B))", "defclass: unknown member (wat B)")]
     public void Mistakes(string source, string message) => Fails(message, source);

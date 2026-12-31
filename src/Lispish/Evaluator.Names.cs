@@ -50,8 +50,19 @@ public sealed partial class Evaluator
     // (names [:kind...] [option...]) lists what can be named where it is called.
     internal List EvalNames(List list, Environment env)
     {
-        var options = ReadOptions(list.Rest, env, "names", Kinds);
+        var asked = list.Rest;
+        MetaKey? carried = null;
+        var items = asked.ToArray();
+        var at = Array.FindIndex(items, i => i is KeywordValue { Name: "meta" });
+        if (at >= 0 && at + 1 < items.Length)
+        {
+            carried = KeyWritten(items[at + 1], env);
+            asked = new List([.. items[..at], .. items[(at + 2)..]]) { Position = asked.Position };
+        }
+
+        var options = ReadOptions(asked, env, "names", Kinds);
         var found = NamesIn(env)
+            .Where(n => carried is null || NamedMeta(n.Name, env)?.Has(carried) == true)
             .Where(n => !IsRemovedName(n.Name))
             .Where(n => options.Flags.Count == 0 || options.Flags.Contains(n.Kind))
             // A record type and its constructor share a name, and the type is listed first.
@@ -59,6 +70,15 @@ public sealed partial class Evaluator
             .ThenBy(n => n.Kind is "record-type" ? 0 : 1)
             .Select(n => new RecordValue(_nameType, [new Symbol(n.Name), new KeywordValue(n.Kind)]));
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
+    }
+
+    internal static List WithoutMetaOption(List options)
+    {
+        var items = options.ToArray();
+        var at = Array.FindIndex(items, i => i is KeywordValue { Name: "meta" });
+        return at >= 0 && at + 1 < items.Length
+            ? new List([.. items[..at], .. items[(at + 2)..]]) { Position = options.Position }
+            : options;
     }
 
     // A name that has had another take its place is not listed or suggested, unless a program has given it a meaning

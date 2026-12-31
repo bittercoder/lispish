@@ -109,7 +109,7 @@ public sealed partial class Evaluator
         for (var rest = parameters; !any && !rest.IsEmpty; rest = rest.Rest)
         {
             defaulted |= rest.First is Symbol { Name: "&optional" or "&key" };
-            any = IsAnnotated(rest.First, defaulted);
+            any = IsAnnotated(rest.First, defaulted) || MetaClause.Strip(rest.First).Clause is not null;
         }
 
         if (!any) return (parameters, null);
@@ -123,10 +123,11 @@ public sealed partial class Evaluator
             for (var i = 0; i < found.Length; i++)
             {
                 defaulted |= found[i] is Symbol { Name: "&optional" or "&key" };
+                found[i] = MetaClause.Strip(found[i]).Bare;
                 if (IsAnnotated(found[i], defaulted))
                     (found[i], types[i]) = TypeSyntax.Split((List)found[i]);
             }
-            return Tuple.Create(BindingList.Build(found, written.Position), (SExprBase?[]?)types);
+            return Tuple.Create(BindingList.Build(found, written.Position), types.Any(t => t is not null) ? types : null);
         });
         return (split, types);
     }

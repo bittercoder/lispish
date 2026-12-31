@@ -9,7 +9,7 @@ public sealed partial class Evaluator
 {
     internal static RecordShape ReadDefrecord(List form, Environment env)
     {
-        var parts = form.ToArray();
+        var parts = MetaClause.Take(form, 2).Left.ToArray();
         var isStruct = parts.Length > 2 && parts[2] is KeywordValue { Name: "struct" };
         var at = isStruct ? 3 : 2;
         var members = parts.Length == at + 2 && parts[at + 1] is List { IsEmpty: false, First: KeywordValue { Name: "members" } } written_
@@ -29,8 +29,9 @@ public sealed partial class Evaluator
 
         var fields = ImmutableArray.CreateBuilder<string>(fieldList.Count);
         var types = ImmutableArray.CreateBuilder<SExprBase?>(fieldList.Count);
-        foreach (var written in fieldList)
+        foreach (var annotated in fieldList)
         {
+            var written = MetaClause.Strip(annotated).Bare;
             var (field, type) = TypeSyntax.IsAnnotated(written) ? TypeSyntax.Split((List)written) : (written, null);
             if (field is not Symbol { Package: null } symbol)
                 throw new EvalException(
@@ -68,9 +69,16 @@ public sealed partial class Evaluator
         type.Numbers = [.. type.Types.Select(d => d is null ? null : FractionalCarrier(d.Type))];
         // Members are read and their functions made where they are written, so the class is made there too.
         if (members is not null) Define(form, "defrecord", () => type.ClrType());
+        var meta = new MetaSet();
+        var (bare, clause) = MetaClause.Take(form, 2);
+        ReadMeta(clause, meta, "record", env);
+        foreach (var item in BindingList.Of(bare[isStruct ? 3 : 2], "defrecord")!)
+            if (MetaClause.Strip(item) is (var field, { } said))
+                ReadMeta(said, meta.Member(((Symbol)(field is List list ? list.First : field)).Name), "field", env);
         env.DefineType(type);
         _recordTypes[name.Name] = type;
         DefineRecordFunctions(type, env, form.Position);
+        Annotate(env, name.Name, meta, form.Position);
         return name;
     }
 

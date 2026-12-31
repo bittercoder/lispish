@@ -19,6 +19,8 @@ internal static class DefinitionHeads
         ["define-async"] = Kind.Define | Kind.Async,
         ["def"] = Kind.Define,
         ["defn"] = Kind.Defn,
+        // A key is declared as a function is, so that it is completed and its arguments checked like one.
+        ["defmeta"] = Kind.Defn,
         ["defn-async"] = Kind.Defn | Kind.Async,
         ["lambda"] = Kind.Lambda,
         ["fn"] = Kind.Lambda,

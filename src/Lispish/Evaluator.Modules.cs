@@ -38,12 +38,15 @@ public sealed partial class Evaluator
     }
 
     // What a module exports is what it has defined by the end of its file, so it may be defined in any order.
-    private static Module MakeModule(ModuleHeader header, string path, Environment scope)
+    private Module MakeModule(ModuleHeader header, string path, Environment scope)
     {
         var exports = new Dictionary<string, Cell>(StringComparer.Ordinal);
         var types = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in header.Exports)
         {
+            if (IsPrivate(scope, name.Name))
+                throw MetaProblem($"module {header.Name} exports {name.Name}, which is private", name.Position,
+                    "Private definition", "its (:meta (private)) keeps it in the module", "Take it out of the export list, or remove (private).");
             if (scope.OwnCell(name.Name) is { } cell) exports[name.Name] = cell;
             else if (scope.TryGetOwnAlias(name.Name, out var type)) types[name.Name] = type;
             else throw new EvalException($"module {header.Name} exports {name.Name}, which it does not define", name.Position);
