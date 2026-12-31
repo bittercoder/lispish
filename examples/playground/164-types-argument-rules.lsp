@@ -1,6 +1,6 @@
 ;; title: Argument rules
 ;; description: Say which arguments go together, and have wrong calls reported.
-;; topic: The language
+;; topic: Types
 ;; icon: types.svg
 
 (defn fetch [&key (source :net) path url]

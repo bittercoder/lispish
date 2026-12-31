@@ -1,6 +1,6 @@
 ;; title: Shapes
 ;; description: Say what a dictionary holds, and see which key is wrong.
-;; topic: The language
+;; topic: Types
 ;; icon: types.svg
 
 (deftype Order {:id Integer :lines (List String)})

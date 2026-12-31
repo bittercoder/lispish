@@ -1,6 +1,6 @@
 ;; title: Sets of values
 ;; description: List what a parameter takes, and get told which one you meant.
-;; topic: The language
+;; topic: Types
 ;; icon: types.svg
 
 (defenum Colour :red (:green "go"))

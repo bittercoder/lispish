@@ -1,6 +1,6 @@
 ;; title: Strict mode
 ;; description: Have every type accounted for before the program runs.
-;; topic: The language
+;; topic: Types
 ;; icon: types.svg
 
 (strict)
