@@ -50,6 +50,9 @@ internal interface ITypeSource
         IReadOnlyList<string> near, Inferred origin);
 
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
+
+    // What only strict mode asks.
+    void ReportStrict(string message, SourcePosition at, string label, Inferred origin, string hint);
 }
 
 // The types of code that declares none, worked out on demand: from literals, what is declared, what functions return and
@@ -75,7 +78,8 @@ internal sealed partial class Inference(ITypeSource source)
     public void BindValue(int declaration, Symbol name, SExprBase value) => Bind(declaration, () =>
         TypeOf(value) is not { } found
             ? null
-            : found with { Type = SumTypes.Widened(found.Type), Why = found.Why ?? $"{name.Name} is {Said(value)}" });
+            // What a test has found a name to be is not widened again.
+            : found with { Type = value is Symbol tested && Narrows(tested) ? found.Type : SumTypes.Widened(found.Type), Why = found.Why ?? $"{name.Name} is {Said(value)}" });
 
     // The names that were worked out, with where each is declared.
     public IEnumerable<(int Declaration, TypeExpr Type)> Bound()
@@ -176,7 +180,9 @@ internal sealed partial class Inference(ITypeSource source)
         }
         else if (Shaped(call) is { } shaped) return Result(shaped);
 
-        if (source.CalleeOf(head) is not { } callee) return source.ResultOf(head);
+        if (source.CalleeOf(head) is not { } callee)
+            return source.ResultOf(head)
+                ?? (DeclaredPredicate(head) is null ? null : new(new NamedType("Boolean")));
         switch (callee)
         {
             case Callable.Constructor made:
@@ -548,21 +554,54 @@ internal sealed partial class Inference(ITypeSource source)
             return shape.Entries.FirstOrDefault(e => e.Key == key.Name) is { } entry
                 ? new(entry.Type, target.Why, target.At)
                 : null;
-        if (type is not RecordStaticType record) return null;
-        if (record.Fields.FirstOrDefault(f => f.Name == key.Name) is { } field)
+        var cases = Members(type).Select(CaseOf).ToList();
+        if (cases.Count == 0 || cases.Any(c => c is null)) return null;
+        var lacking = cases.Where(c => c!.Fields.All(f => f.Name != key.Name)).Select(c => c!).ToList();
+        if (lacking.Count > 0)
         {
-            var held = DeclaredIn(record, field, ArgumentsOf(type, record));
-            return held.Equals(TypeExpr.Any)
-                ? null
-                : new(held, $"{record.Name}'s {key.Name} is declared {held}", field.At);
+            var all = cases.SelectMany(c => c!.Fields.Select(f => f.Name)).Distinct().ToList();
+            var near = Suggest.Similar(key.Name, all).Select(n => ":" + n).ToList();
+            var names = Suggest.Join([.. lacking.Select(c => c.Name)], "and");
+            var hint = Suggest.DidYouMean(near);
+            if (cases is [{ } only])
+                source.Report($"{only.Name} has no key :{key.Name}", at, $"{Said(written)} is {Article(only.Name)}", target,
+                    hint ?? (all.Count == 0
+                        ? $"{only.Name} has no keys."
+                        : $"{only.Name} has {Suggest.Join([.. all.Select(f => ":" + f)])}."));
+            else
+            {
+                Action<string, SourcePosition, string, Inferred, string> report =
+                    lacking.Count == cases.Count ? source.Report : source.ReportStrict;
+                report($"{names} {(lacking.Count == 1 ? "has" : "have")} no key :{key.Name}", at,
+                    $"{Said(written)} may be {Article(lacking[0].Name)}, which has no :{key.Name}", target,
+                    hint ?? $"Take {Said(written)} apart with match, or ask with {lacking[0].Name}? first.");
+            }
+
+            return null;
         }
 
-        var near = Suggest.Similar(key.Name, record.Fields.Select(f => f.Name)).Select(n => ":" + n).ToList();
-        source.Report($"{record.Name} has no key :{key.Name}", at, $"{Said(written)} is {Article(record.Name)}", target,
-            Suggest.DidYouMean(near) ?? (record.Fields.Count == 0
-                ? $"{record.Name} has no keys."
-                : $"{record.Name} has {Suggest.Join([.. record.Fields.Select(f => ":" + f.Name)])}."));
-        return null;
+        var held = cases.Select(c => c!.Fields.First(f => f.Name == key.Name)).ToList();
+        if (held.Any(f => f.Type.Equals(TypeExpr.Any))) return null;
+        var joined = held.Select(f => f.Type).Aggregate(Unify.Join);
+        if (joined.Equals(TypeExpr.Any)) return null;
+        return cases is [{ } single]
+            ? new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At)
+            : new(joined, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(joined)}");
+    }
+
+    private sealed record Case(string Name, IReadOnlyList<(string Name, TypeExpr Type, SourcePosition At)> Fields);
+
+    // The one constructor that a type is of, with what its fields hold, or null where it is of none.
+    private static Case? CaseOf(TypeExpr type)
+    {
+        if (type is RecordStaticType record)
+            return new(record.Name,
+                [.. record.Fields.Select(f => (f.Name, DeclaredIn(record, f, ArgumentsOf(type, record)), f.At))]);
+        if (type.Declared is not { Definition: { Kind: not TypeDefKind.Choice } definition } use
+            || definition.Case(use.CaseName ?? definition.Name) is not { } made)
+            return null;
+        return new(made.Name,
+            [.. made.Fields.Select(f => (f.Name, FieldType(f.Type, definition, use.Arguments), default(SourcePosition)))]);
     }
 
     private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, RecordStaticType record) =>

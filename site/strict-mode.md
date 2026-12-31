@@ -49,6 +49,15 @@ that no value of the type fits.
   (match c :red "R"))   ; error: missing :green
 ```
 
+A key of a union has to be in every case that the value can be. Take the value apart with `match`, or test it first:
+
+```lisp no-run
+(defunion Payment (paid amount) (refused reason))
+
+(defn amount-of [(p :type Payment)]
+  (:amount p))   ; error: refused has no key :amount
+```
+
 ## Before you turn it on
 
 `(strict-check my.module)` lists what strict mode would report of a loaded module. Without a module it looks at what is

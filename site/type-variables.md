@@ -56,18 +56,24 @@ walk a collection keep the type of its items.
 A function needs no `:returns` for a call of it to have a type. `if`, `when`, `cond`, `match`, `try`, `let`, `for`,
 `->` and `->>` give what their branches or bodies can give.
 
-A test also says something about the name it tests. After `some?`, `nil?`, `if-let`, `when-let`, `matches?`, a record
-pattern in `match`, or `and`, `or` and `not` of these, the name has the narrower type in the code that only runs when
-the test passed or failed.
+A test also says something about the name it tests. This applies to `nil?`, `some?`, `matches?`, `=` and `/=` with a
+literal, the test of a record or a union's case, and type tests such as `string?`. `not`, `and` and `or` of these count
+too, and so do `if-let`, `when-let` and the patterns of `match`. The name has the narrower type in the code that runs
+only when the test passed, or only when it failed.
 
 ```lisp
-(defrecord Order [(total :type Decimal)])
+(defunion Payment<A> (paid (amount :type A)) (refused (reason :type String)))
 
-(defn amount [(order :type (or Order nil))]
-  (if (some? order)
-    (:total order)    ; order is an Order here
-    0M))
+(defn summary [(p :type (Payment Integer))]
+  (if (paid? p)
+    (str (+ (:amount p) 0))   ; p is paid here
+    (:reason p)))             ; and refused here
+
+(summary (refused "no funds"))   ;=> "no funds"
 ```
+
+A key that every case of a union has can be read without a test. Its type is any of the types the cases give it.
+[Strict mode](strict-mode.md) reports a key that only some cases have.
 
 Your editor shows the type beside each name, and on hover, and completes members from it. A value is reported only when
 it can never fit, such as a list of strings where numbers are taken, a `String` as a condition, or `(:totl order)` for a
