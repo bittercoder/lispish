@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-and-records.lsp:3:19
+  │
+3 │ (defn f [(x :type (and cat dog))] x)
+  │                   ^^^^^^^^^^^^^ no value is both cat and dog
+
+For a value that may be either, write (or cat dog).

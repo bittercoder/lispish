@@ -103,6 +103,9 @@ public sealed partial class Completer
     {
         if (type is null || depth > MaxTypeDepth) return null;
         var held = Mismatch.Held(type);
+        if (held is IntersectionType all)
+            return Intersection.ShapeIn(Intersection.Again([.. all.All.Select(c => Expanded(text, c, depth + 1) ?? c)]))
+                   ?? held;
         return held is NamedType { Arguments.Count: 0 } named && BuiltInType.Named(named.Name) is null
             ? Expanded(text, TextTypes.Alias(text, named.Name) ?? evaluator.AliasInSession(named.Name), depth + 1) ?? named
             : held;
@@ -134,6 +137,7 @@ public sealed partial class Completer
             GenericType generic => Keys(generic.Body, depth + 1),
             NamedType named => named.Arguments.SelectMany(a => Keys(a, depth + 1)),
             UnionType union => union.Choices.SelectMany(c => Keys(c, depth + 1)),
+            IntersectionType all => all.All.SelectMany(c => Keys(c, depth + 1)),
             _ => []
         };
     }

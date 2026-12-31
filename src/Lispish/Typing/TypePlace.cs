@@ -231,7 +231,7 @@ internal static class TypePlace
             MatchType.Word => before == 1 ? Part.Other : Part.Type,
             _ when last.StartsWith(':') && last != ":type" => Part.Other,
             "Integer" or "Number" or "String" => Part.Bounds,
-            "or" or "Tuple" or "Optional" => Part.Type,
+            "or" or "and" or "Tuple" or "Optional" => Part.Type,
             "fn" => before == 1 ? Part.Type : Part.Other,
             "where" => before == 0 ? Part.Type : Part.Other,
             "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" => before == 0 ? Part.Type : Part.Bounds,

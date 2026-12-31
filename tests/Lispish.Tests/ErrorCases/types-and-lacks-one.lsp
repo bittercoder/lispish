@@ -1,0 +1,5 @@
+(defprotocol Show (show [x]))
+(defprotocol Size (size [x]))
+(extend int Show (show [x] "n"))
+(defn f [(x :type (and Show Size))] x)
+(f 5)

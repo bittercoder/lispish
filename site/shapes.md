@@ -37,6 +37,28 @@ parsed JSON, may carry more keys, as may one given to a record's field. Your edi
 
 Shapes nest, as in `(List {:id Int32 :total Decimal})`. C# sees a shape as a dictionary.
 
+## Both of two types
+
+`(and A B)` takes a value that is both an `A` and a `B`. Ask for two interfaces or two protocols of one argument, or add
+keys to a shape:
+
+```lisp
+(deftype Named {:name String})
+(deftype Priced {:price Decimal})
+
+(defn label [(item :type (and Named Priced))]
+  (str (:name item) " costs " (:price item)))
+
+(label {:name "tea" :price 3M})
+;=> "tea costs 3"
+(label {:name "tea"})
+;error> item is missing the key :price
+```
+
+Two shapes make one shape with the keys of both, and a key that both have must fit both of its types. A combination that
+no value can be, such as `(and String Integer)`, is an error where you write it. .NET sees the class of the type if one
+of them is a class, otherwise the first interface.
+
 ## Distinct types
 
 A name that `deftype` gives is another way to write the same type, so two names for `Double` take each other's values.
