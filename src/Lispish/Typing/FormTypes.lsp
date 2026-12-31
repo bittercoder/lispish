@@ -62,6 +62,8 @@
 (check [form Any])
 (infer [expression Any])
 (unknowns [module Symbol])
+(strict [])
+(strict-check [module Symbol])
 (values-of [type (or Symbol List)])
 (doc [name (or Symbol String)])
 (signature [name (or Symbol String)])

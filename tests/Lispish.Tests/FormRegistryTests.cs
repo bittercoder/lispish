@@ -262,7 +262,7 @@ public class FormRegistryTests
     {
         var others = BuiltInForms.All().Where(form => form is not KernelForm).Select(form => form.Name);
         Assert.Equal(
-            ["reflect", "namespaces", "types", "values-of", "expect", "matches?", "explain", "fits?", "check", "infer", "unknowns", "lazy-seq", "new", "add!", "remove!", "cast", "as", "typeof", "import"],
+            ["reflect", "namespaces", "types", "values-of", "expect", "matches?", "explain", "fits?", "check", "infer", "unknowns", "strict", "strict-check", "lazy-seq", "new", "add!", "remove!", "cast", "as", "typeof", "import"],
             others);
     }
 
@@ -331,8 +331,8 @@ public class FormRegistryTests
         // The groups it is made of are put together in one order, which completions and listings show.
         const string order =
             "quote quasiquote unquote unquote-splicing def defn defn-async define declare defmacro macroexpand-1 macroexpand " +
-            "macroexpand-all defrecord defexception defenum deftype defconstraint defmeta meta meta-of defclass definterface reify base raise-event " +
-            "defgeneric defmethod defprotocol extend fn fn-async lambda async-lambda await reflect namespaces types values-of expect matches? explain fits? check infer unknowns " +
+            "macroexpand-all defrecord defexception defenum deftype declare-dotnet declare-dotnet-assembly defconstraint defmeta meta meta-of defclass definterface reify base raise-event " +
+            "defgeneric defmethod defprotocol extend fn fn-async lambda async-lambda await reflect namespaces types values-of expect matches? explain fits? check infer unknowns strict strict-check " +
             "names modules lazy-seq new mutable-dict mutable-set set! add! remove! cast as typeof " +
             "defunion-types try throw raise-error check-on-error using import require module needs if dosync " +
             "let cond and or do recur";

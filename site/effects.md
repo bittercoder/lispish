@@ -23,7 +23,7 @@ Lispish works out what a function does besides returning a result. You don't wri
 | `:unknown` | calls something that Lispish can't tell about |
 
 A function has the effect of what it calls. `:unknown` covers most .NET calls, macros of your own, and a function that
-calls a function that is only known when it runs. A pure function can still throw, or never end.
+calls a function that is only known when it runs. [`declare-dotnet`](dotnet-effects.md) says what .NET calls do. A pure function can still throw, or never end.
 
 `effect-of` doesn't run the function. Its `:because` names the calls:
 

@@ -71,6 +71,7 @@ async function start() {
         inlayHints: vscode.workspace.getConfiguration("lispish").get("inlayHints"),
         diagnostics: vscode.workspace.getConfiguration("lispish").get("diagnostics"),
         flow: vscode.workspace.getConfiguration("lispish").get("flow"),
+        types: vscode.workspace.getConfiguration("lispish").get("types"),
       },
       synchronize: { configurationSection: "lispish" },
     }

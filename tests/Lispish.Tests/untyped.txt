@@ -3,6 +3,8 @@ $
 ->>
 add!
 declare
+declare-dotnet
+declare-dotnet-assembly
 defclass
 defconstraint
 defenum

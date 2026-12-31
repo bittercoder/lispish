@@ -13,19 +13,33 @@ public sealed partial class Evaluator
 
         private readonly Dictionary<string, int> _names;
 
-        public Locals() => _names = new(StringComparer.Ordinal);
+        // The .NET types that are certain, of the parameters that declare one.
+        private readonly Dictionary<string, Type> _types;
 
-        public Locals(Locals around) => _names = new(around._names, StringComparer.Ordinal);
+        public Locals() => (_names, _types) = (new(StringComparer.Ordinal), new(StringComparer.Ordinal));
+
+        public Locals(Locals around) =>
+            (_names, _types) = (new(around._names, StringComparer.Ordinal), new(around._types, StringComparer.Ordinal));
 
         public bool Contains(string name) => _names.ContainsKey(name);
 
         public int this[string name] => _names[name];
 
-        public void Bind(string name, int known = Plain) => _names[name] = known;
+        public void Bind(string name, int known = Plain, Type? type = null)
+        {
+            _names[name] = known;
+            if (type is null) _types.Remove(name);
+            else _types[name] = type;
+        }
+
+        public Type? TypeOf(string name) => _types.GetValueOrDefault(name);
     }
 
-    private sealed class EffectWalk(Evaluator evaluator)
+    private sealed class EffectWalk(Evaluator evaluator, DotNetDeclarations declared)
     {
+        // Whether what is found decides what an editor runs, so that only what it may believe counts.
+        public bool Running { get; init; }
+
         // A function whose body is being looked at: the parameters that it calls, by their places, and the calls of
         // itself, whose arguments in those places are looked at once all of them are known.
         private sealed class Frame
@@ -67,6 +81,13 @@ public sealed partial class Evaluator
             _of.AddRange(Closure(closure, name).Select(i => closure.Parameters[i].TrimEnd()));
         }
 
+        // The .NET type that a parameter of the declared type holds; a generic one as its definition.
+        private static Type? CertainType(NamedType typed, Environment env) =>
+            typed.Name == "String" ? typeof(string)
+            : NamedDotNetType(typed.Arguments.Count == 0
+                ? typed.Name
+                : $"{typed.Name}<{new string(',', typed.Arguments.Count - 1)}>", env);
+
         // Looks at a body, and gives the places of the parameters that it calls.
         private IReadOnlyCollection<int> Closure(ClosureValue closure, string caller)
         {
@@ -94,7 +115,10 @@ public sealed partial class Evaluator
                 Add(Effect.Unknown, caller, "a where test", closure.DefinedAt);
             var locals = new Locals();
             for (var i = 0; i < closure.Parameters.Length; i++)
-                locals.Bind(closure.Parameters[i].TrimEnd(), i < closure.Required ? i : Locals.Plain);
+                locals.Bind(closure.Parameters[i].TrimEnd(), i < closure.Required ? i : Locals.Plain,
+                    closure.Types?.Each.ElementAtOrDefault(i)?.Type is NamedType typed
+                        ? CertainType(typed, closure.Environment)
+                        : null);
             foreach (var fallback in closure.Defaults.IsDefaultOrEmpty ? [] : closure.Defaults)
                 if (fallback is not null) Code(fallback, closure.Environment, locals, caller);
             foreach (var form in closure.Body) Code(form, closure.Environment, locals, caller);
@@ -145,6 +169,10 @@ public sealed partial class Evaluator
                     else Add(Effect.Unknown, caller, $"{symbol.Name}, which it is given", symbol.Position);
                     break;
                 // Called with nothing, so that one that is given a function in turn cannot be told.
+                // With no call written, any of its overloads may be.
+                case Symbol { Package: not null } member:
+                    Member(member, null, env, locals, caller, member.Position);
+                    break;
                 case Symbol symbol:
                     Call(new List([symbol]) { Position = symbol.Position }, env, locals, caller);
                     break;
@@ -173,8 +201,8 @@ public sealed partial class Evaluator
 
             switch (code)
             {
-                case Symbol { Package: not null } member:
-                    Add(Effect.Unknown, caller, member.ToSyntax(), member.Position);
+                case Symbol symbol when StaticMember(symbol, env, locals) is { } member:
+                    Member(member, null, env, locals, caller, symbol.Position);
                     break;
                 case Symbol symbol when !locals.Contains(symbol.Name) && IsDotNet(symbol.Name) && !env.TryLookup(symbol.Name, out _):
                     Add(Effect.Unknown, caller, symbol.Name, symbol.Position);
@@ -223,10 +251,18 @@ public sealed partial class Evaluator
             }
 
             if (head.Position.IsKnown) at = head.Position;
-            // A .NET member.
-            if (head.Package is not null && EffectTable.Of(head.ToSyntax()) != "pure")
+            // A .NET member, as Type:Member, Type.Member or (.Member receiver ...).
+            var member = StaticMember(head, env, locals);
+            if (member is not null)
             {
-                Add(Effect.Unknown, caller, head.ToSyntax(), at);
+                Member(member, call, env, locals, caller, at);
+                Arguments();
+                return;
+            }
+
+            if (DotNet.IsMemberName(name) && !locals.Contains(name) && !env.TryLookup(name, out _))
+            {
+                Instance(name[1..], call, env, locals, caller, at);
                 Arguments();
                 return;
             }
@@ -234,12 +270,6 @@ public sealed partial class Evaluator
             if (locals.Contains(name))
             {
                 Function(head, env, locals, caller);
-                Arguments();
-                return;
-            }
-
-            if (head.Package is not null)
-            {
                 Arguments();
                 return;
             }
@@ -279,6 +309,54 @@ public sealed partial class Evaluator
                      && !record.Types.Any(t => t is not null && CallSignature.IsTested(t.Type))) { }
             else if (value is not GenericFunction) Add(Effect.Unknown, caller, name, at);
             Arguments();
+        }
+
+        // The Type:Member that a symbol is or, written Type.Member, stands for.
+        private static Symbol? StaticMember(Symbol symbol, Environment env, Locals locals) =>
+            symbol.Package is not null ? symbol
+            : !locals.Contains(symbol.Name) && MayBeChain(symbol) && !env.TryLookup(symbol, out _)
+              && DotChain(symbol, env) is { StaticRoot: true, Links.Length: 0 } chain ? chain.Root : null;
+
+        // A static member, called or, with no call, read.
+        private void Member(Symbol symbol, List? call, Environment env, Locals locals, string caller, SourcePosition at)
+        {
+            var written = symbol.ToSyntax();
+            var type = symbol.Package is { } package ? NamedDotNetType(ExpandTypeName(package, symbol, env), env) : null;
+            var name = symbol.Name.Split('<')[0];
+            Claimed(type, name, call is null ? null : call.Count - 1, call, 1, env, locals, caller, written, at);
+        }
+
+        // (.Member receiver ...), where the receiver's type is certain.
+        private void Instance(string name, List call, Environment env, Locals locals, string caller, SourcePosition at)
+        {
+            var type = call.Count < 2 ? null : call[1] switch
+            {
+                StringValue => typeof(string),
+                Symbol { Package: null } receiver => locals.TypeOf(receiver.Name),
+                _ => null
+            };
+            name = name.Split('<')[0];
+            // A class that can be derived from may have other methods when it runs.
+            if (Running && type is { IsSealed: false }) type = null;
+            Claimed(type, name, call.Count - 2, call, 2, env, locals, caller, "." + name, at);
+        }
+
+        private void Claimed(Type? type, string name, int? arguments, List? call, int first, Environment env,
+            Locals locals, string caller, string written, SourcePosition at)
+        {
+            var definition = type is null ? null : DotNetDeclarations.Definition(type);
+            var said = definition is null ? null : declared.Of(definition, name, arguments);
+            if (said is null || Running && !declared.MayRun(definition!, name, arguments))
+            {
+                Add(Effect.Unknown, caller, written, at);
+                return;
+            }
+
+            if (said.Effect != "pure") Add(said.Effect == "reads" ? Effect.Reads : Effect.Effects, caller, written, at);
+            if (call is null) return;
+            var given = call.Skip(first).ToArray();
+            foreach (var place in said.Calls)
+                if (place < given.Length) Function(given[place], env, locals, caller);
         }
 
         private void Marked(string mark, List call, Environment env, Locals locals, string caller, string name,
@@ -475,9 +553,10 @@ public sealed partial class Evaluator
         }
     }
 
-    private Effects EffectsOf(SExprBase value, string name, Environment env)
+    private Effects EffectsOf(SExprBase value, string name, Environment env, DotNetDeclarations? declared = null,
+        bool running = false)
     {
-        var walk = new EffectWalk(this);
+        var walk = new EffectWalk(this, declared ?? Declarations()) { Running = running };
         // What is not written in Lispish is known only by the name that the language has it by.
         var own = value switch
         {
@@ -508,6 +587,13 @@ public sealed partial class Evaluator
     private void DefineEffects() => DefineBuiltin("%effect-of", (args, _) =>
     {
         var scope = _replScope ?? _global;
+        if (args[0] is Symbol { Package: not null } dotNet)
+        {
+            var walk = new EffectWalk(this, Declarations());
+            walk.Code(dotNet, scope, new(), dotNet.ToSyntax());
+            return EffectData(new Effects([.. walk.Found.Causes.Select(c => c with { Chain = [] })], []));
+        }
+
         var (name, value) = args[0] switch
         {
             Symbol symbol when scope.TryLookup(symbol.Name, out var found) => (symbol.Name, found),
@@ -531,12 +617,16 @@ public sealed partial class Evaluator
                     Hint = "Ask of a function, as in (effect-of map)."
                 }
             };
-        var effects = EffectsOf(value, name, scope);
+        return EffectData(EffectsOf(value, name, scope));
+    }, signature: ["f"]);
+
+    private SExprBase EffectData(Effects effects)
+    {
         var because = effects.Causes.SelectMany(c => c.Chain).Distinct()
             .Select(c => (SExprBase)new List([new Symbol(c.Caller), new Symbol("calls"), new Symbol(c.Callee)]));
         return Entries(("effect", Word(effects.Effect.ToString())), ("because", new List([.. because])),
             ("of", new List([.. effects.Of.Select(n => new Symbol(n))])));
-    }, signature: ["f"]);
+    }
 
     // The error of a function that declares itself pure and is not, or null.
     private EvalException? NotPure(ClosureValue closure, Effects effects)
@@ -560,7 +650,7 @@ public sealed partial class Evaluator
 
     private void RequirePure(ClosureValue closure)
     {
-        var walk = new EffectWalk(this) { SkipsUndefined = true };
+        var walk = new EffectWalk(this, Declarations()) { SkipsUndefined = true };
         walk.Asked(closure, closure.Name ?? "the function");
         if (NotPure(closure, walk.Found) is { } broken) throw broken;
     }

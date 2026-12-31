@@ -34,6 +34,7 @@ public sealed partial class Completer
         var typed = text[start..cursor];
         if (typed.Length > 0 && typed.IndexOfAny(['/', '.']) >= 0) return null;
         if (InDeclaration(text, start, cursor) is { } rule) return rule;
+        if (InDotNetDeclaration(text, start, cursor) is { } member) return member;
         if (ShapeKeys(text, start, cursor) is { } keys) return keys;
         if (TypePlace.At(text, Read(text), start, cursor) is { } place) return InType(text, start, cursor, place);
         if (typed.Length > 0 && typed[0] != ':') return null;
@@ -43,6 +44,24 @@ public sealed partial class Completer
         var offered = ValueCompletions(start, typed, argument.Values);
         // Where other types are allowed too, what matches no value is completed as anything else is.
         return offered.Items.Count == 0 && !argument.Closed ? null : offered;
+    }
+
+    // Within (declare-dotnet Type ...): the names of the type's members, and the effects.
+    private Completions? InDotNetDeclaration(string text, int start, int cursor)
+    {
+        var chain = CompletionScope.Around(Read(text), cursor);
+        var form = chain.FindLast(n => n.Head is { } head && text[head.Start..head.End] == "declare-dotnet");
+        if (form is null || form.Children.Count < 2) return null;
+        var typed = text[start..cursor];
+        var list = chain[^1].Kind == NodeKind.List ? chain[^1] : form;
+        var before = list.Children.Where(c => c.End <= start && c.Start < start).Select(c => text[c.Start..c.End]).ToList();
+        if (before is [.., ":effect"])
+            return Matching(start, typed, DotNetDeclaration.Effects, kind: _ => "keyword") with { Exclusive = true };
+        if (list == form || before is not ["member"]) return null;
+
+        var written = text[form.Children[1].Start..form.Children[1].End];
+        if (DotNetDeclarations.Named(written) is not { } type) return null;
+        return Matching(start, typed, DotNetDeclarations.MemberNames(type), kind: _ => "method") with { Exclusive = true };
     }
 
     // Within (declare rule...): the rules, the names of the function's parameters, and the values that :when can ask for.

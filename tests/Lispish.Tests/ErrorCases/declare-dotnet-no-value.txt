@@ -1,0 +1,7 @@
+error: Bad .NET declaration
+  ┌─ declare-dotnet-no-value.lsp:1:29
+  │
+1 │ (declare-dotnet System.Math :effect)
+  │                             ^^^^^^^ nothing follows this
+
+Write a value after :effect.

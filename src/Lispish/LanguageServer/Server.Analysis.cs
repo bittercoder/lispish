@@ -41,7 +41,7 @@ internal sealed partial class Server
     private static readonly HashSet<string> NotCalls =
     [
         "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
-        "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
+        "extend", "reify", "defserver", "declare-dotnet", "flow", "pipeline", "import", "module", "require", "quote",
         "quasiquote", .. DefinitionHeads.Functions
     ];
 
@@ -106,6 +106,7 @@ internal sealed partial class Server
 
     private List<Finding> Examine(string uri, string text)
     {
+        _scopes.Clear();
         // Nothing in a package is the user's to put right.
         if (_workspace.Find(uri) is { IsPackaged: true }) return [];
         var result = Diagnostics.Of(text);
@@ -152,7 +153,8 @@ internal sealed partial class Server
         _worked[uri] = (text, worked);
         WrongMetadata(file, text, lists, names, result, seen);
         WrongConstraints(uri, text, lists, names, result, seen);
-        WrongEffects(text, lists, result, seen);
+        WrongEffects(file, text, lists, result, seen);
+        WrongDeclarations(file, text, lists, resolver, Add);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
@@ -396,7 +398,7 @@ internal sealed partial class Server
         if (OpaqueHeads.Contains(name)) return true;
         // What is asked about is not run, so a mistake in it is not one of the program's.
         if (Session?.TryLookup(name, out var held) == true && held is MacroValue) return true;
-        if (name is "check" or "infer" or "unknowns" && file.Definitions.All(d => d.Name != name)) return true;
+        if (name is "check" or "infer" or "unknowns" or "strict-check" && file.Definitions.All(d => d.Name != name)) return true;
         if (IsReadByShape(file, name)) return false;
         if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.
