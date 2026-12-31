@@ -57,14 +57,22 @@ public sealed partial class Completer
     }
 
     // The type after the :type of a list, or null if there is none or it is half written.
-    private static TypeExpr? WrittenType(string text, Node list)
+    private static TypeExpr? WrittenType(string text, Node list, Func<Symbol, TypeExpr>? named = null)
     {
         var marker = list.Children.FindIndex(c => text[c.Start..c.End] == ":type");
-        if (marker < 1 || marker + 1 >= list.Children.Count) return null;
-        var type = list.Children[marker + 1];
+        return marker < 1 || marker + 1 >= list.Children.Count
+            ? null
+            : ReadInText(text, list.Children[marker + 1], named ?? TextTypes.Named(text));
+    }
+
+    // The type that is written at a node, or null if it cannot be read.
+    private static TypeExpr? ReadInText(string text, Node node, Func<Symbol, TypeExpr> named)
+    {
         try
         {
-            return Parser.ParseAll(text[type.Start..Math.Min(type.End, text.Length)]) is [var one] ? TypeSyntax.Read(one) : null;
+            return Parser.ParseAll(text[node.Start..Math.Min(node.End, text.Length)]) is [var one]
+                ? TypeSyntax.Read(one, named)
+                : null;
         }
         catch (Exception e) when (e is ParseException or EvalException)
         {
@@ -86,6 +94,7 @@ public sealed partial class Completer
     private IEnumerable<(string Owner, string Key)> ShapeKeysWritten(string text, Syntax syntax)
     {
         var found = TextTypes.Aliases(text).Concat(evaluator.AliasedInSession()).ToList();
+        var named = TextTypes.Named(text);
         Gather(syntax.Top);
         return found.SelectMany(f => Keys(f.Type, 0).Select(key => (f.Name, key)));
 
@@ -94,7 +103,7 @@ public sealed partial class Completer
             foreach (var node in nodes.Where(n => n.IsContainer))
             {
                 var parts = node.Children;
-                if (node.Kind == NodeKind.List && WrittenType(text, node) is { } type)
+                if (node.Kind == NodeKind.List && WrittenType(text, node, named) is { } type)
                     found.Add((text[parts[0].Start..parts[0].End], type));
 
                 Gather(parts);
@@ -104,6 +113,7 @@ public sealed partial class Completer
         static IEnumerable<string> Keys(TypeExpr type, int depth) => depth > MaxTypeDepth ? [] : type switch
         {
             ShapeType shape => shape.Entries.SelectMany(e => Keys(e.Type, depth + 1).Prepend(e.Key)),
+            GenericType generic => Keys(generic.Body, depth + 1),
             NamedType named => named.Arguments.SelectMany(a => Keys(a, depth + 1)),
             UnionType union => union.Choices.SelectMany(c => Keys(c, depth + 1)),
             _ => []

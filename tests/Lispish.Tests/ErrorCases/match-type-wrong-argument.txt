@@ -1,0 +1,19 @@
+error: Wrong type
+  ┌─ match-type-wrong-argument.lsp:3:4
+  │
+2 │ (defn f [(x :type (Element (List Int32)))] x)
+  │                   ---------------------- x is declared here
+3 │ (f "a")
+  │    ^^^ this is a String
+
+(Element (List Int32)) is Int32, as (List Int32) fits (List E).
+
+f expects x to be:
+
+    Int32
+
+But it was given:
+
+    "a"
+
+Give x a value that fits, or change its declared type.

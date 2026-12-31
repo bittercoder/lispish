@@ -232,9 +232,15 @@ public sealed partial class Evaluator
         Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs) =>
         Judged(function, declared.Name, declared, given, call.Position, read,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
-        : given is Symbol or List && declaredAs(given) is { } from && Unify.Never(from.Type, declared.Type)
+        : given is Symbol or List && declaredAs(given) is { } from
+          && (Unify.Never(from.Type, declared.Type)
+              || from.Type.Because is not null && Unify.Never(Head(from.Type), Head(declared.Type)))
             ? from.Why is null ? WrongName(function, declared, given, from) : WrongInferred(function, declared, given, from)
             : null;
+
+    // A container without what it holds, as one case of a match-arg that is a List is never a Map.
+    private static TypeExpr Head(TypeExpr type) =>
+        type is NamedType { Arguments.Count: > 0 } named ? new NamedType(named.Name) : type;
 
     private static EvalException WrongInferred(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
@@ -255,13 +261,17 @@ public sealed partial class Evaluator
     private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? declared.Written;
-        var how = from.Matched ? "matches? has found to be" : "is declared";
-        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which {how} {from.Written}";
+        var source = from.Type.Because is { } because
+            ? $"which gives {from.Type}, as {because}"
+            : $"which {(from.Matched ? "matches? has found to be" : "is declared")} {from.Written}";
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, {source}";
         return new EvalException(message, given.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Primary = new Label(default, from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
+                Primary = new Label(default, from.Type.Because is { } why
+                    ? $"{why}, so this gives {from.Type}, not {expected}"
+                    : from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Text = message,
                 Hint = from.Matched

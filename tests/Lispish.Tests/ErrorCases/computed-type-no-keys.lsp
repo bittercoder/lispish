@@ -1,0 +1,1 @@
+(deftype None (KeysOf {}))

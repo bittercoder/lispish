@@ -104,12 +104,20 @@ public sealed partial class Evaluator
             parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type && ChoicesOf(type) is { } values ? (values, EnumOf(type) is not null) : null,
             name ?? "the function");
 
+        var returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables);
+        if (returns?.Type.Match is { } match)
+        {
+            var taken = names.Select(n => n.TrimEnd()).ToList();
+            var matched = taken.IndexOf(match.Parameter);
+            match.Check(result!, taken, matched < 0 || declared is null ? null : declared[matched]?.Type, name ?? "the function");
+        }
+
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
             Rules = rules,
             IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
             Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env),
-            Returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables),
+            Returns = returns,
             TypeVariables = typeVariables ?? []
         };
     }

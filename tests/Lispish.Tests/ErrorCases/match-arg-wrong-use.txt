@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ match-arg-wrong-use.lsp:5:8
+  │
+4 │ (defn total [(xs :type (List Int32))] xs)
+  │                        ------------ xs is declared here
+5 │ (total (f :map))
+  │        ^^^^^^^^ this is a Map
+
+total expects xs to be:
+
+    (List Int32)
+
+But it was given:
+
+    {:a 1}
+
+Give xs a value that fits, or change its declared type.

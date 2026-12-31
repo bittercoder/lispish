@@ -380,7 +380,7 @@ public sealed partial class Evaluator
                 }
                 else debugged?.Replace(closure, args);
 
-                if (closure.Returns is not null) Expect(ref expected, closure, list.Position);
+                if (closure.Returns is not null) Expect(ref expected, closure, env, list.Position);
 
                 expandingOutside ??= _nestedExpansions;
                 _nestedExpansions = 0;

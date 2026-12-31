@@ -147,6 +147,13 @@ public sealed record Parameter
             : Of(written, ParameterKind.Positional);
     }
 
+    // The parameter written again with another type.
+    internal Parameter Retyped(TypeExpr type)
+    {
+        var written = TypeSyntax.Annotate(Name, Default, type.ToString());
+        return new(Kind == ParameterKind.Rest ? "& " + written : written, Name, Kind) { Default = Default, Type = type, Doc = Doc };
+    }
+
     internal Parameter As(ParameterKind kind)
     {
         if (Kind != ParameterKind.Positional) return this;
@@ -243,7 +250,9 @@ public sealed record CallSignature
         if (Result is { } result && !result.Equals(TypeExpr.Any))
             {
             var gives = IsAwaited ? "Await gives" : "Returns";
-            said.Add(Knowledge == Knowledge.CheckedAtRunTime ? $"{gives} {result}, checked when it runs." : $"{gives} {result}.");
+            var how = result.Because is { } why ? $", as {why}" : result.Rule is { } rule ? $", from {rule}" : "";
+            var checkedLater = Knowledge == Knowledge.CheckedAtRunTime ? ", checked when it runs" : "";
+            said.Add($"{gives} {result}{how}{checkedLater}.");
         }
         else if (Result is null && IsFunction && sayUnknown)
             said.Add($"Returns: unknown until it runs, as {Name} does not say what it returns."

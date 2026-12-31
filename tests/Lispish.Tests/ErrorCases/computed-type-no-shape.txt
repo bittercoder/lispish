@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ computed-type-no-shape.lsp:1:21
+  │
+1 │ (deftype Name (Pick String :id))
+  │                     ^^^^^^ this has no keys
+
+Write a shape such as {:id Integer}, a name that deftype gave to one, or a record.

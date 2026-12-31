@@ -230,13 +230,20 @@ public sealed class SignatureHelper(Evaluator evaluator)
             {
                 Hint = i == chosenWay ? hint ?? values : null,
                 Way = ways[i],
-                Result = ways[i].TypeNote(),
+                Result = ForCall(ways[i], text, list).TypeNote(),
                 Name = called,
                 Excluded = excluded,
                 Start = list.Start
             })], chosenWay);
         }
     }
+
+    // The way of calling with the result that what is written picks, where a match-arg says it.
+    private static CallSignature ForCall(CallSignature way, string text, Node list) =>
+        way.Result is { Match: { } match } all
+        && RuleCheck.ValueOf(way, WrittenBefore(way, text, list, list.End), match.Parameter, complete: false) is { } given
+            ? way.Returning(match.For(all, given))
+            : way;
 
     // The name of the parameter that a word of a signature line writes: "x", "(x 1)", "[:x 1]", "[x]" or "& x".
     private static string NameOf(string shown) =>
@@ -435,13 +442,15 @@ public sealed class SignatureHelper(Evaluator evaluator)
         var form = definition.Parameters.Parent;
         var word = form is { Head: { } head } ? Evaluator.Unprefixed(text[head.Start..head.End]) : "";
         // What a macro, a record and the like are called with is not a function of the program's to declare.
+        var named = new Lazy<Func<Symbol, TypeExpr>>(() => TextTypes.Named(text));
         if (word is "defmacro" or "defpattern" or "defrecord" or "defgeneric" or "defserver")
-            return word == "defmacro" ? signature.Returning(ResultWritten(text, definition)) : signature;
+            return ComputedTypes.Resolve(
+                word == "defmacro" ? signature.Returning(ResultWritten(text, definition)) : signature, named);
         var result = ResultWritten(text, definition);
-        return signature.Returning(result) with
+        return ComputedTypes.Resolve(signature.Returning(result) with
         {
             IsFunction = true, CanDeclareResult = result is null, IsAwaited = DefinitionHeads.IsAsync(word)
-        };
+        }, named);
     }
 
     // The type after :returns as it is written, or null where there is none or it is still being typed.

@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-arg-named.lsp:1:17
+  │
+1 │ (deftype Result (match-arg as :n Int32))
+  │                 ^^^^^^^^^^^^^^^^^^^^^^^ this is not a function's result
+
+Write match-arg as the whole type after :returns, and here write (or A B).

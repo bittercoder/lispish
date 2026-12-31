@@ -243,9 +243,13 @@ public sealed partial class Evaluator
             TypeSyntax.Read(type, meaning, running ? keyword => ConstraintNamedBy(keyword, env) : null), whole);
     }
 
-    private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole) =>
-        new(name, type, Unify.HasVariables(type) ? Unify.Show(type) : TypeSyntax.Written(written, type),
+    private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole)
+    {
+        MatchArg.RequireResult(written, isResult: name == TheResult);
+        return new(name, type,
+            type is not MatchType && Unify.HasVariables(type) ? Unify.Show(type) : TypeSyntax.Written(written, type),
             written.Position.IsKnown ? written.Position : whole.Position);
+    }
 
     // The declared types of a macro's parameters, in step with them.
     internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
@@ -347,12 +351,14 @@ public sealed partial class Evaluator
             return WrongChoice(name, declared, choices, given, written, at);
 
         var (shown, kind, expected, must) = Said(declared, given);
-        return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}",
+        var because = declared.Type.Because is { } why ? $". {why}" : "";
+        return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
+                Text = declared.Type.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 ExpectedIntro = $"{name} expects {declared.Name} to be:",
                 Expected = expected,
@@ -434,8 +440,12 @@ public sealed partial class Evaluator
             ? bound
             : throw (WrongInside(name, TheResult, returns, value, scope, null, at) ?? WrongResult(name, returns, value, at));
 
-    private SExprBase CheckResult(ClosureValue closure, SExprBase value, SourcePosition at) =>
-        CheckResult(closure.Name ?? "the function", closure.Returns!, value, closure.Environment, at);
+    // The declared result of one call, which the value of an argument may pick.
+    private static DeclaredParameter ResultFor(ClosureValue closure, Environment call) =>
+        closure.Returns!.Type.Match is { } match && call.TryLookup(match.Parameter, out var given)
+            && match.For(closure.Returns.Type, given) is var chosen && !ReferenceEquals(chosen, closure.Returns.Type)
+            ? closure.Returns with { Type = chosen, Written = chosen.ToString() }
+            : closure.Returns!;
 
     // A result that is still to be checked, where a call in tail position has taken the place of its caller.
     private readonly record struct Pending(string Name, DeclaredParameter Returns, Environment Scope, SourcePosition At);
@@ -460,17 +470,19 @@ public sealed partial class Evaluator
     }
 
     private static void Expect(
-        ref System.Collections.Generic.List<Pending>? pending, ClosureValue closure, SourcePosition at) =>
-        Expect(ref pending, new Pending(closure.Name ?? "the function", closure.Returns!, closure.Environment, at));
+        ref System.Collections.Generic.List<Pending>? pending, ClosureValue closure, Environment call, SourcePosition at) =>
+        Expect(ref pending, new Pending(closure.Name ?? "the function", ResultFor(closure, call), closure.Environment, at));
 
     private static EvalException WrongResult(string name, DeclaredParameter returns, SExprBase given, SourcePosition at)
     {
         var (shown, kind, expected, must) = Said(returns, given);
-        return new EvalException($"{name}: the result {must}, but is {shown}, {kind}", at)
+        var because = returns.Type.Because is { } why ? $". {why}" : "";
+        return new EvalException($"{name}: the result {must}, but is {shown}, {kind}{because}", at)
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
                 Primary = new Label(default, $"this call of {name} gives {kind}"),
+                Text = returns.Type.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
                 ExpectedIntro = $"{name} declares that it returns:",
                 Expected = expected,

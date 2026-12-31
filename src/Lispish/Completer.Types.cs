@@ -92,6 +92,7 @@ public sealed partial class Completer
     private Completions? InType(string text, int start, int cursor, TypePlace.Found place)
     {
         var typed = text[start..cursor];
+        if (place.Part == TypePlace.Part.Key) return ComputedKeys(text, start, cursor, place);
         if (typed.StartsWith(':') && place.Part is not (TypePlace.Part.Marker or TypePlace.Part.Bounds or TypePlace.Part.Default))
             return null;
         // Another constraint may follow one that takes nothing.
@@ -133,6 +134,52 @@ public sealed partial class Completer
         }
     }
 
+    // The keys that a computed type can name, or the parameter of a match-arg and then its values.
+    private Completions? ComputedKeys(string text, int start, int cursor, TypePlace.Found place)
+    {
+        var typed = text[start..cursor];
+        var list = place.List!;
+        var written = list.Children.Where(c => c.Start != start).Select(c => text[c.Start..c.End]).ToList();
+        var before = list.Children.Skip(1).Count(c => c.Start < start && c.End <= start);
+        if (place.Head != MatchArg.Word)
+        {
+            var shape = ReadInText(text, list.Children[1], TextTypes.Named(text, evaluator)) is { } type ? ComputedTypes.ShapeOf(type) : null;
+            var entries = (shape?.Entries ?? []).ToDictionary(e => ":" + e.Key, e => e.Type.ToString());
+            return Matching(start, typed, entries.Keys.Where(k => !written.Contains(k)), k => entries[k], _ => "keyword")
+                with { Exclusive = true };
+        }
+
+        if (list.Parent is not { } definition
+            || (TextDefinition.Of(text, definition)?.Parameters ?? TextDefinition.FunctionParameters(text, definition)) is not { } found)
+            return null;
+        var parameters = SignatureHelper.SignatureOf("", text, new(found, found, 0)).Parameters;
+        if (before == 0)
+            return Matching(start, typed, parameters.Select(p => p.Name), _ => null, _ => "local") with { Exclusive = true };
+
+        var chosen = text[list.Children[1].Start..list.Children[1].End];
+        return parameters.FirstOrDefault(p => p.Name == chosen)?.Type is { } of
+               && ValueHelp.ValuesWritten(evaluator, text, of.ToString()) is { } values
+            ? ValueCompletions(start, typed, [.. values.Where(v => !written.Contains(v.Value.ToSyntax()))])
+            : null;
+    }
+
+    // What a computed type, or a name that was given to one, works out to where the cursor is.
+    private NameHelp? ComputedHelp(string name, string text, TypePlace.Found place)
+    {
+        if (place.List is { Children: [var head, ..] } list && text[head.Start..head.End] == name
+            && ReadInText(text, list, TextTypes.Named(text, evaluator)) is { Rule: not null } worked)
+        {
+            var op = TypeHelp.Operators.GetValueOrDefault(name);
+            var here = $"Here it is `{worked}`.";
+            return new(op?.Signature ?? worked.Rule, "type", op is null ? here : $"{op.Doc}\n\n{here}", op?.Example);
+        }
+
+        return place.Part == TypePlace.Part.Type
+               && (TextTypes.Alias(text, name) ?? evaluator.AliasInSession(name)) is { Rule: { } rule } alias
+            ? new(rule, "type", $"Worked out to `{alias.WorkedOut}`.", null)
+            : null;
+    }
+
     private static Completions ValueCompletions(int start, string typed, IReadOnlyList<TypeValue> values)
     {
         var offered = values.Where(v => v.Value is not NilValue)
@@ -155,6 +202,7 @@ public sealed partial class Completer
             if (place.Part == TypePlace.Part.Bounds && name.StartsWith(':')
                 && ConstraintsSeen(text).GetValueOrDefault(name[1..]) is { } constraint)
                 return new(constraint.SignatureAs(name[1..]), "constraint", constraint.Doc, null);
+            if (ComputedHelp(name, text, place) is { } computed) return computed;
             var asOperator = place.Part == TypePlace.Part.Operator || name == place.Head
                 || place.Part == TypePlace.Part.Type && name is "or" or "where" or "one-of" or "suggest";
             if (asOperator && TypeHelp.Operators.TryGetValue(name, out var op))
