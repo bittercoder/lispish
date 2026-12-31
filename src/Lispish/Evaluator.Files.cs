@@ -350,6 +350,7 @@ public sealed partial class Evaluator
         if (header is not null) env = ModuleScope(path, header);
         var outer = _evaluatingFile;
         _evaluatingFile = path;
+        DeclareAhead(expressions, env);
         try
         {
             SExprBase result = NilValue.Instance;
@@ -369,6 +370,7 @@ public sealed partial class Evaluator
         if (header is not null) env = ModuleScope(path, header);
         var outer = _evaluatingFile;
         _evaluatingFile = path;
+        DeclareAhead(expressions, env);
         try
         {
             SExprBase result = NilValue.Instance;

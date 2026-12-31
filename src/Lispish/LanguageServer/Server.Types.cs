@@ -496,7 +496,7 @@ internal sealed partial class Server
             }
 
         if (strict)
-            StrictRules(new StrictFile(file, text, index, lists, resolver, inference, typeSource, KnownAs, DeclarationOf,
+            StrictRules(new StrictFile(file, text, index, lists, resolver, inference, typeSource, KnownAs, DeclarationOf, Records,
                 [.. judged.Where(j => !j.HeadIsLocal && !skipped.Holds(j.Span)).Select(j => (j.Form, j.IsStep))]),
                 findings, seen);
 
@@ -785,114 +785,5 @@ internal sealed partial class Server
 
         void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Report(message, at, label, origin, hint);
-    }
-
-    // The types that a file and what it requires declare, as read from their text.
-    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source,
-        HashSet<string>? members = null, IReadOnlyDictionary<string, Constraint>? constraints = null)
-    {
-        var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
-        Declared(source);
-        foreach (var require in file.Requires)
-            if (_workspace.Resolve(file, require) is { IsBuiltIn: false } module)
-                Declared(new SourceLists(module.Text));
-        foreach (var (alias, full) in _crossFile.ImportedAliases(file))
-            types.TryAdd(alias, new NamedType(full));
-        return types;
-
-        void Declared(SourceLists lists)
-        {
-            IReadOnlyList<SExprBase> forms;
-            try
-            {
-                forms = lists.Forms;
-            }
-            catch (ParseException)
-            {
-                return;
-            }
-
-            foreach (var form in forms.OfType<List>()) Visit(form, ReferenceEquals(lists, source));
-        }
-
-        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record, Dictionary<string, TypeExpr> known, bool own) =>
-            TextTypes.Fields(record, symbol => known.GetValueOrDefault(symbol.Name)
-                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any, placed: own);
-
-        static RecordStaticType CaseRecord(string name, List written) => new(name,
-            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => [.. written.Rest
-                .Select(f => MetaClause.Strip(f).Bare)
-                .Select(f => f is List { IsEmpty: false } typed ? typed.First : f)
-                .OfType<Symbol>().Select(f => new RecordStaticType.Field(f.Name, TypeExpr.Any, default))]));
-
-        void Visit(List form, bool own)
-        {
-            foreach (var (alias, full) in TypeAliases.In(form))
-                types.TryAdd(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
-            if (form is { Count: >= 2, First: Symbol head } && form[1] is Symbol written_)
-            {
-                var (name, variables) = GenericName.Split(written_.Name);
-                switch (head.Name)
-                {
-                    case "defenum":
-                        try
-                        {
-                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values) { IsEnum = true };
-                            types.TryAdd(name, set);
-                        }
-                        catch (EvalException)
-                        {
-                            types.TryAdd(name, TypeExpr.Any);
-                        }
-
-                        break;
-                    case "deftype":
-                        try
-                        {
-                            var written = Evaluator.ReadDeftype(form).Type;
-                            var meant = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)
-                                ? new TypeVariable(symbol.Name)
-                                : types.GetValueOrDefault(symbol.Name)
-                                  ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any,
-                                name => constraints?.GetValueOrDefault(name), _ => { });
-                            if (variables.Count > 0)
-                            {
-                                types.TryAdd(name, new GenericType(name, variables, meant));
-                                break;
-                            }
-
-                            types.TryAdd(name, meant.Named(name));
-                        }
-                        catch (EvalException)
-                        {
-                            types.TryAdd(name, TypeExpr.Any);
-                        }
-
-                        break;
-                    // A record's name is no .NET type's, so that no literal is one.
-                    case "defrecord":
-                        var (record, declaredFields) = (name, form);
-                        types.TryAdd(name, new RecordStaticType(record,
-                            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => FieldsOf(declaredFields, types, own))));
-                        break;
-                    case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":
-                        // Each case of a union of records is a record. One that is named as its union is comes first.
-                        if (head.Name == "defunion")
-                            foreach (var each in form.Skip(2).OfType<List>())
-                                if (each is { IsEmpty: false, First: Symbol caseName } && !MetaClause.Is(each))
-                                    types.TryAdd(caseName.Name, CaseRecord(caseName.Name, each));
-                        types.TryAdd(name, variables.Count > 0 && head.Name == "defunion"
-                            ? new GenericType(name, variables, new NamedType(name))
-                            : TypeExpr.Any);
-                        break;
-                }
-            }
-
-            if (form is { Count: >= 3, First: Symbol { Name: "defprotocol" or "definterface" } })
-                foreach (var member in form.Skip(2).OfType<List>().Where(m => !m.IsEmpty))
-                    if (member.First is Symbol function) members?.Add(function.Name);
-
-            foreach (var inner in form.OfType<List>()) Visit(inner, own);
-        }
     }
 }

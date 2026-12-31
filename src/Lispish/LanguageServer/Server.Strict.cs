@@ -49,11 +49,12 @@ internal sealed partial class Server
     private sealed record StrictFile(
         FileInfo File, string Text, TextIndex Index, SourceLists Lists, SymbolResolver Resolver, Inference Inference,
         ITypeSource Types, Func<SExprBase, DeclaredParameter?> KnownAs, Func<Symbol, int?> DeclarationOf,
+        Func<IReadOnlyDictionary<string, TypeExpr>> Named,
         IReadOnlyList<(List Form, bool IsStep)> Forms);
 
     private void StrictRules(StrictFile strict, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
-        var (file, text, index, lists, resolver, inference, types, knownAs, declarationOf, forms) = strict;
+        var (file, text, index, lists, resolver, inference, types, knownAs, declarationOf, named_, forms) = strict;
 
         void Add(Diagnostic diagnostic, SourcePosition at, int severity)
         {
@@ -333,33 +334,21 @@ internal sealed partial class Server
         static IEnumerable<SExprBase> Alternatives(SExprBase pattern) =>
             pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } any ? any.Rest.SelectMany(Alternatives) : [pattern];
 
-        // The cases of the unions of records that the file can see, by the name of each case.
+        // The cases of the unions of records that the file can name, by the name of each case.
         Dictionary<string, List<(string Name, string Pattern)>> Unions()
         {
             var unions = new Dictionary<string, List<(string Name, string Pattern)>>(StringComparer.Ordinal);
-            Read(lists);
-            foreach (var require in file.Requires)
-                if (_workspace.Resolve(file, require) is { } module)
-                    Read(new SourceLists(module.Text));
-            return unions;
-
-            void Read(SourceLists from)
+            // A union is reached by its own name and by each of its cases'.
+            foreach (var sum in Declarations(named_()).Select(d => d.Use.Definition).Where(d => d.Kind == TypeDefKind.Sum)
+                         .Distinct((IEqualityComparer<TypeDef>)ReferenceEqualityComparer.Instance))
             {
-                foreach (var form in from.Forms.OfType<List>())
-                {
-                    if (form is not { Count: > 2, First: Symbol { Name: "defunion" } }) continue;
-                    var cases = new List<(string Name, string Pattern)>();
-                    foreach (var written in form.Skip(2).OfType<List>())
-                    {
-                        if (written is not { IsEmpty: false, First: Symbol name }) continue;
-                        var fields = written.Rest.Where(f => !MetaClause.Is(f))
-                            .Select(f => f is List { IsEmpty: false } typed ? typed.First : f);
-                        cases.Add((name.Name, $"({string.Join(' ', fields.Select(f => f.ToSyntax()).Prepend(name.Name))})"));
-                    }
-
-                    foreach (var one in cases) unions.TryAdd(one.Name, cases);
-                }
+                var cases = sum.Cases
+                    .Select(c => (c.Name, $"({string.Join(' ', c.Fields.Select(f => f.Name).Prepend(c.Name))})"))
+                    .ToList();
+                foreach (var one in cases) unions.TryAdd(one.Name, cases);
             }
+
+            return unions;
         }
     }
 }

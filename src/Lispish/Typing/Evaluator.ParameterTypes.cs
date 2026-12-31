@@ -33,6 +33,48 @@ public sealed partial class Evaluator
     // The names of the unions that defunion has made of records.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _unionTypes = new();
 
+    // The declarations of unions, by module and name.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Space, string Name), TypeDef> _sums = new();
+
+    // What a name means within a declaration, where one that means nothing is kept as written.
+    private TypeExpr MeaningIn(Symbol symbol, Environment env) =>
+        TypeWithoutRunning(symbol, env) ?? new NamedType(symbol.Name);
+
+    // (%union-def 'Name<A> '((case field...)...) case?...) keeps what a union of records declares, as it is written.
+    private void DeclareSum(Symbol written, List cases, IReadOnlyList<RecordType> records)
+    {
+        var (name, parameters) = GenericName.Split(written.Name);
+        var env = records[0].Scope!;
+        var sum = TypeDef.Sum(env.ModuleName ?? "", name, parameters, () => TypeDefs.Cases(
+            cases, parameters, symbol => MeaningIn(symbol, env), keyword => ConstraintNamedBy(keyword, env)));
+        foreach (var record in records) record.Sum = sum;
+        _sums[(sum.Module, name)] = sum;
+        env.DefineDeclaration(name, sum);
+    }
+
+    // A field may name a union that the file declares further down, so their names are noted before any of it runs.
+    private void DeclareAhead(IEnumerable<SExprBase> forms, Environment env)
+    {
+        foreach (var form in forms)
+            if (form is List { Count: > 2, First: Symbol { Name: "defunion" } } union && union[1] is Symbol written)
+            {
+                var (name, variables) = GenericName.Split(written.Name);
+                var cases = union.Skip(2).OfType<List>().Where(c => c is { IsEmpty: false, First: Symbol }).ToList();
+                // Only a union of records that has a name of its own becomes one: a lone case named as it is, is it.
+                if (cases.Count == 0 || cases is [{ First: Symbol only }] && only.Name == name) continue;
+                var key = (env.ModuleName ?? "", name);
+                _pendingUnions.TryAdd(key, true);
+                if (variables.Count > 0) _genericUnions.TryAdd(key, variables);
+            }
+    }
+
+    /// <summary>
+    /// The declaration that a type name leads to where the REPL's input is evaluated, as the code that has run declared it;
+    /// null where the name is of no declared type.
+    /// </summary>
+    internal TypeDef? DeclarationNamed(string name) =>
+        TypeWithoutRunning(new Symbol(name), _replScope ?? _global) is { } type ? TypeDefs.Of(type)?.Definition : null;
+
     private bool IsUnionName(string name, Environment env) =>
         _unionTypes.ContainsKey(name) && env.TryLookup(name + "?", out _);
 
@@ -69,7 +111,7 @@ public sealed partial class Evaluator
         // Every module sees the built-in types, and a union may be exported by its test alone.
         return module is null ? null : TypesInScope(module.Scope).Where(t => module.Types.ContainsKey(t.Name)
             || t.Kind != "built-in" && module.Exports.ContainsKey(t.Name)
-            || t.Kind == "union" && module.Exports.ContainsKey(t.Name + "?"));
+            || t.Kind == "union" && (module.Declarations.ContainsKey(t.Name) || module.Exports.ContainsKey(t.Name + "?")));
     }
 
     private void DefineTypeForms()
@@ -119,6 +161,11 @@ public sealed partial class Evaluator
                     throw;
                 }
             });
+            return NilValue.Instance;
+        });
+        DefineBuiltin("%union-def", args =>
+        {
+            DeclareSum((Symbol)args[0], (List)args[1], [.. args.Skip(2).Select(test => ((BuiltinFunction)test).Tests!)]);
             return NilValue.Instance;
         });
         DefineBuiltin("%union-generics", args => UnionGenerics(args[0], args[1], args[2] is StringValue module ? module.Value : ""));
@@ -228,22 +275,38 @@ public sealed partial class Evaluator
             TypeExpr Generic(TypeExpr declared) => _genericUnions.TryGetValue((space, bare), out var variables)
                 ? new GenericType(name, variables, declared)
                 : declared;
-            if (test is BuiltinFunction { Tests: { } record }) return Generic(new DeclaredType(name, record, null));
-            if (_unionTypes.ContainsKey(bare)) return Generic(new DeclaredType(name, null, test));
+            if (test is BuiltinFunction { Tests: { } record })
+                return Generic(Declaring(new DeclaredType(name, record, null), record.Use));
+            if (_unionTypes.ContainsKey(bare))
+                return Generic(Declaring(new DeclaredType(name, null, test),
+                    _sums.TryGetValue((space, bare), out var found) ? new(found, []) : null));
+        }
+
+        // A union's name that require has given, without the test that goes with it.
+        var declaration = first.LookupDeclaration(name) ?? then?.LookupDeclaration(name);
+        if (declaration is { Kind: TypeDefKind.Sum })
+        {
+            var union = new DeclaredType(name, null, CaseTest(declaration.Module, declaration.Name))
+                .Declaring(new(declaration, []));
+            return declaration.Parameters.Count == 0 ? union : new GenericType(name, declaration.Parameters, union);
         }
 
         var expanded = ExpandTypeName(written, env);
+        // A union of .NET types is a type of .NET's, and a choice besides.
+        var choice = declaration is { Kind: TypeDefKind.Choice } ? new TypeDefUse(declaration, []) : null;
         // A defenum's .NET type has a number in its name, which is not shown.
         if (expanded != name)
             return DotNet.TryFindType(expanded, out var made) && made is { IsEnum: true, Assembly.IsDynamic: true }
                 ? new NamedType(expanded).Named(name)
-                : new NamedType(expanded);
+                : Declaring(new NamedType(expanded), choice);
         var canonical = TypeSyntax.Canonical(name);
         if (BuiltInType.All.ContainsKey(canonical)) return new NamedType(canonical);
         if (DotNet.TryFindType(name, out _) || TypeNames.TrySplitGeneric(name, out var open, out _) && DotNet.TryFindType(open, out _))
             return new NamedType(name);
         throw UnknownType(written);
     }
+
+    private static TypeExpr Declaring(TypeExpr type, TypeDefUse? use) => use is null ? type : type.Declaring(use);
 
     private static EvalException UnknownType(Symbol written) => new($"unknown type {written.Name}", written.Position)
     {

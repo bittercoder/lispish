@@ -1,0 +1,200 @@
+namespace Lispish.LanguageServer;
+
+// The types that a file declares and can name, as read from text without running it.
+internal sealed partial class Server
+{
+    /// <summary>
+    /// The declarations that an open file can name, by each name it can write for them, as read from its text and that of
+    /// what it requires. Null where the file is not open.
+    /// </summary>
+    internal IReadOnlyDictionary<string, TypeDef>? DeclarationsOf(string uri) =>
+        _workspace.Find(uri) is not { } file
+            ? null
+            : Declarations(TypesOf(file, new SourceLists(file.Text))).ToDictionary(d => d.Name, d => d.Use.Definition);
+
+    // Those of the types that lead to a declaration, in the order the types were read, so the file's own come first.
+    private static IEnumerable<(string Name, TypeDefUse Use)> Declarations(IReadOnlyDictionary<string, TypeExpr> types) =>
+        types.Select(t => (t.Key, Use: TypeDefs.Of(t.Value))).Where(t => t.Use is not null).Select(t => (t.Key, t.Use!));
+
+    // What a file can name, and which of those names it declares itself.
+    private sealed record FileTypes(Dictionary<string, TypeExpr> All, HashSet<string> Own, HashSet<string> Members);
+
+    // Every file that is required is read for each check, so what it parses to is kept for as long as it is the same.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<FileInfo, SourceLists> _parsed = [];
+
+    private SourceLists Parsed(FileInfo file) => _parsed.GetValue(file, static f => new SourceLists(f.Text));
+
+    // The types that a file and what it requires declare, as read from their text.
+    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source,
+        HashSet<string>? members = null, IReadOnlyDictionary<string, Constraint>? constraints = null) =>
+        TypesOf(file, source, members, constraints, isRoot: true, [], null).All;
+
+    // What a loaded file is read with is what the file that loads it declares, which it can name.
+    private FileTypes TypesOf(FileInfo file, SourceLists source, HashSet<string>? members,
+        IReadOnlyDictionary<string, Constraint>? constraints, bool isRoot, Dictionary<string, FileTypes> seen,
+        Dictionary<string, TypeExpr>? loader)
+    {
+        // Filled as it is read, so a file that requires itself, however far round, sees what there is so far.
+        if (seen.TryGetValue(file.Uri, out var known)) return known;
+        var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
+        var result = seen[file.Uri] = new FileTypes(types, new(StringComparer.Ordinal), new(StringComparer.Ordinal));
+        TypeExpr? Known(string name) => types.GetValueOrDefault(name) ?? loader?.GetValueOrDefault(name);
+        var module = file.ModuleName ?? "";
+        Declared(source);
+        result.Own.UnionWith(types.Keys);
+        members?.UnionWith(result.Members);
+        foreach (var require in file.Requires)
+            if (_workspace.Resolve(file, require) is { } required)
+                Require(require, required);
+        // Followed through every file that this one reaches, so asked once.
+        if (isRoot)
+            foreach (var (alias, full) in _crossFile.ImportedAliases(file))
+                types.TryAdd(alias, new NamedType(full));
+        return result;
+
+        // A type's name goes with what a module exports of it, under the names that the require gives.
+        void Require(RequireInfo require, FileInfo required)
+        {
+            var theirs = TypesOf(required, Parsed(required), null, constraints, isRoot: false, seen,
+                require.IsLoad && required.ModuleName is null ? types : null);
+            if (isRoot && !required.IsBuiltIn) members?.UnionWith(theirs.Members);
+            foreach (var exported in required.Exports)
+            {
+                var name = exported.TrimEnd('?');
+                if (!theirs.All.TryGetValue(name, out var type) || TypeDefs.Of(type) is null) continue;
+                foreach (var referred in require.Refer)
+                    if (referred.Name == exported) types.TryAdd(referred.Local.TrimEnd('?'), type);
+                if (require.Alias is { } alias) types.TryAdd($"{alias}/{name}", type);
+                else if (require.Refer.Count == 0 && required.ModuleName is { } full) types.TryAdd($"{full}/{name}", type);
+            }
+
+            // And what a program's own file declares is taken to be meant by its name, however it was required.
+            if (required.IsBuiltIn) return;
+            foreach (var name in theirs.Own) types.TryAdd(name, theirs.All[name]);
+        }
+
+        void Declared(SourceLists lists)
+        {
+            IReadOnlyList<SExprBase> forms;
+            try
+            {
+                forms = lists.Forms;
+            }
+            catch (ParseException)
+            {
+                return;
+            }
+
+            foreach (var form in forms.OfType<List>()) Visit(form);
+        }
+
+        // What a name means within a declaration, asked once every declaration has been read.
+        TypeExpr Meaning(Symbol symbol) => Known(symbol.Name) switch
+        {
+            // An enum is named where a declaration writes it, not spelled out as its values.
+            ValuesType { IsEnum: true } => new NamedType(symbol.Name),
+            { } own => own,
+            _ => Evaluator.TypeWithoutRunning(symbol, Session) ?? new NamedType(symbol.Name)
+        };
+
+        Constraint? Rule(string name) => constraints?.GetValueOrDefault(name);
+
+        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record) =>
+            TextTypes.Fields(record, symbol => Known(symbol.Name)
+                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any, placed: isRoot);
+
+        static RecordStaticType CaseRecord(TypeDef sum, string name) => new(name,
+            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() =>
+                [.. sum.Case(name)!.Fields.Select(f => new RecordStaticType.Field(f.Name, TypeExpr.Any, default))]));
+
+        void Union(List form, string name, IReadOnlyList<string> variables)
+        {
+            var written = form.Skip(2).Where(c => !MetaClause.Is(c)).ToList();
+            var cases = written.OfType<List>()
+                .Where(c => c is { IsEmpty: false, First: Symbol }).ToList();
+            var symbols = written.OfType<Symbol>().ToList();
+            if (cases.Count == 0)
+            {
+                var choice = TypeDef.Choice(module, name,
+                    () => [.. symbols.Select(s => TypeDefs.Read(s, [], Meaning, Rule))]);
+                types.TryAdd(name, symbols.Count == 0 ? TypeExpr.Any : TypeExpr.Any.Declaring(new(choice, [])));
+                return;
+            }
+
+            var sum = TypeDef.Sum(module, name, variables, () => TypeDefs.Cases(cases, variables, Meaning, Rule));
+            // Each case of a union of records is a record. One that is named as its union is comes first.
+            foreach (var each in cases)
+            {
+                var of = ((Symbol)each.First).Name;
+                types.TryAdd(of, CaseRecord(sum, of).Declaring(new(sum, [], of == name ? null : of)));
+            }
+
+            types.TryAdd(name, variables.Count > 0 ? sum.Reference() : TypeExpr.Any.Declaring(new(sum, [])));
+        }
+
+        void Visit(List form)
+        {
+            foreach (var (alias, full) in TypeAliases.In(form))
+                types.TryAdd(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
+            if (form is { Count: >= 2, First: Symbol head } && form[1] is Symbol written_)
+            {
+                var (name, variables) = GenericName.Split(written_.Name);
+                switch (head.Name)
+                {
+                    case "defenum":
+                        try
+                        {
+                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values) { IsEnum = true };
+                            types.TryAdd(name, set);
+                        }
+                        catch (EvalException)
+                        {
+                            types.TryAdd(name, TypeExpr.Any);
+                        }
+
+                        break;
+                    case "deftype":
+                        try
+                        {
+                            var written = Evaluator.ReadDeftype(form).Type;
+                            var meant = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)
+                                ? new TypeVariable(symbol.Name)
+                                : Known(symbol.Name)
+                                  ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any,
+                                Rule, _ => { });
+                            types.TryAdd(name, variables.Count > 0
+                                ? new GenericType(name, variables, meant)
+                                : meant.Named(name));
+                        }
+                        catch (EvalException)
+                        {
+                            types.TryAdd(name, TypeExpr.Any);
+                        }
+
+                        break;
+                    // A record's name is no .NET type's, so that no literal is one.
+                    case "defrecord":
+                        var (record, declaredFields) = (name, form);
+                        var declaration = TypeDef.Record(module, record,
+                            () => TypeDefs.Fields(Evaluator.WrittenFields(declaredFields), [], Meaning, Rule));
+                        types.TryAdd(name, new RecordStaticType(record,
+                                new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => FieldsOf(declaredFields)))
+                            .Declaring(new(declaration, [])));
+                        break;
+                    case "defunion":
+                        Union(form, name, variables);
+                        break;
+                    case "defclass" or "definterface" or "defexception" or "defprotocol":
+                        types.TryAdd(name, TypeExpr.Any);
+                        break;
+                }
+            }
+
+            if (form is { Count: >= 3, First: Symbol { Name: "defprotocol" or "definterface" } })
+                foreach (var member in form.Skip(2).OfType<List>().Where(m => !m.IsEmpty))
+                    if (member.First is Symbol function) result.Members.Add(function.Name);
+
+            foreach (var inner in form.OfType<List>()) Visit(inner);
+        }
+    }
+}

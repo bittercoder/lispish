@@ -52,6 +52,14 @@ public sealed partial class Evaluator
         return new(name, fields.MoveToImmutable(), types.MoveToImmutable(), isStruct, members);
     }
 
+    // The fields of a defrecord as written, for what reads them without running it.
+    internal static IEnumerable<SExprBase> WrittenFields(List form)
+    {
+        form = WithoutMeta(WithoutRecordDoc(form).Left).Left;
+        var at = form.Count > 2 && form[2] is KeywordValue { Name: "struct" } ? 3 : 2;
+        return form.Count > at ? BindingList.Items(form[at]) ?? [] : [];
+    }
+
     // A doc string follows the name, so the rest of the form is read without it.
     internal static (List Left, string? Doc) WithoutRecordDoc(List form)
     {
@@ -77,9 +85,12 @@ public sealed partial class Evaluator
         type.Check = values => CheckFields(type, values);
         type.Types = [.. written.Select((w, i) => w is null ? null : FieldType(type, fields[i], w, form, env))];
         type.Numbers = [.. type.Types.Select(d => d is null ? null : FractionalCarrier(d.Type))];
+        var (bare, clauses) = WithoutMeta(undocumented);
+        var vector = bare[isStruct ? 3 : 2];
+        type.Declaration = TypeDef.Record(env.ModuleName ?? "", name.Name, () => TypeDefs.Fields(
+            BindingList.Of(vector, "defrecord")!, [], symbol => MeaningIn(symbol, env), keyword => ConstraintNamedBy(keyword, env)));
         // Members are read and their functions made where they are written, so the class is made there too. Those that a
         // union gives its cases are made once every case is known, so that they can match on the union.
-        var (bare, clauses) = WithoutMeta(undocumented);
         type.SharedMembers = clauses.Any(c => c is { Count: > 1 } && c[1] is KeywordValue { Name: "later" });
         if (members is not null && !type.SharedMembers) Define(form, "defrecord", () => type.ClrType());
         var meta = new MetaSet();
@@ -142,10 +153,14 @@ public sealed partial class Evaluator
     // A record's field can be of the record itself, or of the union it is a case of, which have no names yet.
     private DeclaredParameter FieldType(RecordType record, string field, SExprBase written, List form, Environment env)
     {
+        var space = env.ModuleName ?? "";
+        // A union that is not made yet is generic where it was declared with variables, as (Tree A) writes it.
+        TypeExpr Unmade(string name, DeclaredType type) =>
+            _genericUnions.TryGetValue((space, name), out var variables) ? new GenericType(name, variables, type) : type;
         var type = TypeSyntax.Read(written, symbol => symbol.Name == record.Name
-            ? new DeclaredType(symbol.Name, record, null)
-            : _pendingUnions.ContainsKey((env.ModuleName ?? "", symbol.Name))
-                ? new DeclaredType(symbol.Name, null, CaseTest(env.ModuleName ?? "", symbol.Name))
+            ? Unmade(symbol.Name, new DeclaredType(symbol.Name, record, null))
+            : _pendingUnions.ContainsKey((space, symbol.Name))
+                ? Unmade(symbol.Name, new DeclaredType(symbol.Name, null, CaseTest(space, symbol.Name)))
                 : TypeNamedBy(symbol, env), constraint => ConstraintNamedBy(constraint, env));
         return Declare(field, written, type, form);
     }

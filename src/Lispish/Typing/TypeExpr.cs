@@ -39,6 +39,11 @@ public abstract class TypeExpr : IEquatable<TypeExpr>
         return named;
     }
 
+    // The declaration that this is of, which changes nothing of how it is written or compared.
+    internal TypeDefUse? Declared { get; private set; }
+
+    internal TypeExpr Declaring(TypeDefUse use) => With(copy => copy.Declared = use);
+
     // What a computed type is written as, where this is what it was worked out to.
     internal string? Rule { get; private set; }
 
