@@ -1,0 +1,9 @@
+error: Unknown clause
+  ┌─ defunion-misspelled-clause.lsp:1:29
+  │
+1 │ (defunion Shape (circle r) (:memebrs (method area [this] Double 1.0)))
+  │                             ^^^^^^^^ defunion has no :memebrs clause
+
+Did you mean :members? The clauses are :members and :meta.
+
+    (defunion Shape (circle r) (:members (method area [this] Double 1.0)))

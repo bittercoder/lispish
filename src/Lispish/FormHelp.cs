@@ -31,6 +31,7 @@ internal static class FormHelp
     private static readonly Member[] InClass = [Constructor, Event, Field, Method, Property, Static, Attributes, Extends, Implements];
     private static readonly Member[] InInterface = [Event, Property, Static, Attributes, ExtendsInterface];
     private static readonly Member[] InReify = [Event, Method, Property, Attributes, Extends, Implements];
+    private static readonly Member[] InMembers = [Method, Property, Implements];
 
     /// <summary>Every form that is written in a class body, by the form it is written in.</summary>
     public static IReadOnlyDictionary<string, Member[]> Bodies { get; } =
@@ -51,10 +52,15 @@ internal static class FormHelp
         if (body.Children is not [{ Kind: NodeKind.Atom } head, ..]) return [];
         var word = text[head.Start..head.End];
         if (Bodies.TryGetValue(word, out var found)) return found;
+        // The members of a record or a union.
+        if (word == ":members") return Around(text, body) is "defrecord" or "defunion" ? InMembers : [];
         // A base class clause takes the members of the class around it.
         return word == ":extends" && body.Parent is { Children: [{ Kind: NodeKind.Atom } outer, ..] } parent
             && text[outer.Start..outer.End] is "defclass" or "reify" ? Bodies[text[outer.Start..outer.End]] : [];
     }
+
+    private static string? Around(string text, Node body) =>
+        body.Parent is { Children: [{ Kind: NodeKind.Atom } head, ..] } ? text[head.Start..head.End] : null;
 
     /// <summary>The member form that a list is, if it is written in a class body.</summary>
     public static Member? MemberForm(string text, Node form)

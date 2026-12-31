@@ -66,6 +66,16 @@ public class ClassBodyHelpTests
         Assert.Equal("method", resolved);
     }
 
+    [Theory]
+    [InlineData("(defrecord R [a] (:members (method Show [this |")]
+    [InlineData("(defunion U (a) (:members (method Show [this |")]
+    public void AMemberOfAClauseSaysHowItsParametersAreWritten(string text) =>
+        Assert.StartsWith("[this parameter...]", (string?)Help(text)!["signatures"]![0]!["label"]);
+
+    [Fact]
+    public void TheMembersOfARecordAreOffered() =>
+        Assert.Contains("method", Labels("(defrecord R [a] (:members (me|"));
+
     [Fact]
     public void ABaseClassClauseOffersTheSameForms() =>
         Assert.Contains("property", Labels("(defclass MyClass (:extends Base (pr|"));

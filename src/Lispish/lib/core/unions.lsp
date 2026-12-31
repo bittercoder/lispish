@@ -59,6 +59,15 @@
         (any? (fn [m] (equals m (first names))) (rest names)) (first names)
         :else (%union-first-duplicate (rest names))))
 
+; A clause of a union starts with a keyword, which lispish check also reads.
+(defn %union-check-clause [clause]
+  (when (and (list? clause) (not (empty? clause)) (keyword? (first clause))
+             (not (equals (first clause) :members)) (not (equals (first clause) :meta)))
+    (%old-option clause "defunion")
+    (%unknown-word (first clause) "Unknown clause"
+                   (str "defunion: unknown clause " (pr-str (first clause)))
+                   (str "defunion has no " (pr-str (first clause)) " clause") '(":members" ":meta") "clauses")))
+
 ; (name :type T)
 (defn %union-typed-field? [f]
   (and (list? f) (= (count f) 3) (symbol? (first f)) (equals (second f) :type)))
@@ -115,6 +124,7 @@
           members (filter members? rest-written)
           said (filter %meta-clause? rest-written)
           cases (filter (fn [c] (not (or (members? c) (%meta-clause? c)))) rest-written)]
+      (doseq [c cases] (%union-check-clause c))
       (when (string? (first cases))
         (raise-error "defunion takes no doc string"
                      :title "No place for a doc string" :label "a union's name is followed by its cases"

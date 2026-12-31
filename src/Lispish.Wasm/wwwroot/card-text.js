@@ -63,6 +63,6 @@ export function codeParts(text) {
 /** The first sentence of a doc, and the paragraphs that follow it. */
 export function summaryAndRest(doc) {
     const [first, ...others] = doc.trim().split(/\n+/);
-    const [, summary, rest] = first.match(/^(.*?(?<!e\.g|i\.e)[.!?])(?:\s+(.*))?$/) ?? [null, first, ''];
+    const [, summary, rest] = first.match(/^(.*?(?<!e\.g|i\.e)(?:\.|[!?](?=$|\s+[A-Z])))(?:\s+(.*))?$/) ?? [null, first, ''];
     return [summary, [rest, ...others].filter(part => part)];
 }
