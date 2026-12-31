@@ -18,7 +18,11 @@ internal sealed partial class PartGuides(IEnumerable<(string Form, PartGuide Par
         .. QueryOptions(),
         .. Flows(),
         .. SmallLanguages(),
-    ]);
+    ])
+    { OfTheLibrary = true };
+
+    /// <summary>Whether these are of the language's names, so that a session's own use of one has none of them.</summary>
+    public bool OfTheLibrary { get; init; }
 
     public IEnumerable<string> Forms => _byForm.Select(g => g.Key);
 
