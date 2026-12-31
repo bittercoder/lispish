@@ -24,7 +24,7 @@ internal sealed partial class Server
     private static readonly HashSet<string> UnderstoodMacros =
     [
         "case", "->", "->>", "=>", "doto", "define-async", "defn-async", "go", "<!", ">!", "delay-async", "select",
-        "receive", "defserver", "match", "defpattern",
+        "receive", "defserver", "match", "defpattern", "defunion", "defunion-types",
         "check-arg", "flow", "pipeline", "defstage",
         // The web host's, which are described as macros once it has been used.
         "defendpoints", "service"
