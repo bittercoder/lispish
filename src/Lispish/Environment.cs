@@ -57,6 +57,9 @@ public sealed class Environment(Environment? parent = null)
         // Record types have names of their own, as some built-in types (list, int) share theirs with functions.
         public ConcurrentDictionary<string, RecordType>? Types;
 
+        // What the names of unions are declared as.
+        public ConcurrentDictionary<string, TypeDef>? Declarations;
+
         // Short names given to .NET types by import.
         public ConcurrentDictionary<string, string>? Aliases;
 
@@ -280,10 +283,38 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>Binds (or rebinds) a record type's name in this scope.</summary>
-    public void DefineType(RecordType type)
+    public void DefineType(RecordType type) => DefineType(type.Name, type);
+
+    // Under another name, as require gives it.
+    internal void DefineType(string name, RecordType type)
     {
-        if (Refuses(type.Name, Taking.Type)) return;
-        LazyInitializer.EnsureInitialized(ref Extras.Types)[type.Name] = type;
+        if (Refuses(name, Taking.Type)) return;
+        LazyInitializer.EnsureInitialized(ref Extras.Types)[name] = type;
+        _rare?.Declarations?.TryRemove(name, out _);
+    }
+
+    internal RecordType? OwnType(string name) => _rare?.Types?.GetValueOrDefault(name);
+
+    /// <summary>Gives a name the declaration of a type in this scope.</summary>
+    internal void DefineDeclaration(string name, TypeDef declaration)
+    {
+        if (Refuses(name, Taking.Type)) return;
+        LazyInitializer.EnsureInitialized(ref Extras.Declarations)[name] = declaration;
+    }
+
+    internal TypeDef? OwnDeclaration(string name) => _rare?.Declarations?.GetValueOrDefault(name);
+
+    /// <summary>The declaration that a name has in this scope or the nearest enclosing one, or null.</summary>
+    internal TypeDef? LookupDeclaration(string name)
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            if (scope.OwnDeclaration(name) is { } found) return found;
+            // A nearer type of the name, such as a class, is what it means.
+            if (scope.TryGetOwnAlias(name, out _) || scope.OwnType(name) is not null) return null;
+        }
+
+        return null;
     }
 
     /// <summary>

@@ -50,7 +50,9 @@ public sealed partial class Evaluator
     public SExprBase EvalAll(string source)
     {
         SExprBase result = NilValue.Instance;
-        foreach (var expression in SourceStore.Parse(source)) result = Eval(expression);
+        var expressions = SourceStore.Parse(source);
+        DeclareAhead(expressions, _replScope ?? _global);
+        foreach (var expression in expressions) result = Eval(expression);
         return result;
     }
 

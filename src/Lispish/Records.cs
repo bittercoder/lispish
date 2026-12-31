@@ -24,6 +24,15 @@ public sealed class RecordType : LispType
 
     internal Environment? Scope { get; init; }
 
+    // The record's own declaration, and that of the union it is a case of, where it is one.
+    internal TypeDef? Declaration { get; set; }
+
+    internal TypeDef? Sum { get; set; }
+
+    // What a type that is this record leads to. A lone case that is named as its union is, is the union.
+    internal TypeDefUse? Use => Sum is { } sum ? new(sum, [], sum.Name == Name ? null : Name)
+        : Declaration is { } own ? new(own, []) : null;
+
     /// <summary>The doc string written after the name, or null.</summary>
     internal string? Doc { get; init; }
 

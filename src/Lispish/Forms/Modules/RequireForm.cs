@@ -217,15 +217,22 @@ internal sealed class RequireForm() : WaitingForm("require")
         {
             foreach (var (name, cell) in module.Exports) LinkName(env, $"{alias.Name}/{name}", cell, form.Position, reload);
             foreach (var (name, type) in module.Types) LinkType(env, $"{alias.Name}/{name}", type, form.Position, reload);
+            foreach (var (name, declaration) in module.Declarations) env.DefineDeclaration($"{alias.Name}/{name}", declaration);
+            foreach (var (name, record) in module.Records) env.DefineType($"{alias.Name}/{name}", record);
             env.DefineModuleAlias(alias.Name, module);
         }
 
         foreach (var name in refer)
         {
             var target = rename.TryGetValue(name.Name, out var other) ? other.Name : name.Name;
+            var declared = module.Declarations.TryGetValue(name.Name, out var declaration);
             if (module.Exports.TryGetValue(name.Name, out var cell)) LinkName(env, target, cell, name.Position, reload);
             else if (module.Types.TryGetValue(name.Name, out var type)) LinkType(env, target, type, name.Position, reload);
-            else throw NotExported(module, name);
+            else if (!declared) throw NotExported(module, name);
+
+            // Only once the name is linked, so that a require that fails takes no type's place.
+            if (declared) env.DefineDeclaration(target, declaration!);
+            if (module.Records.TryGetValue(name.Name, out var record)) env.DefineType(target, record);
         }
 
         return NilValue.Instance;

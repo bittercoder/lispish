@@ -63,6 +63,7 @@ public sealed partial class Evaluator
             throw new EvalException("defunion: union types over .NET types need .NET 11 or later", form.Position);
 
         var cases = new System.Collections.Generic.List<Type>();
+        var symbols = new System.Collections.Generic.List<Symbol>();
         var items = form.Rest.Rest;
         var isStruct = items is { IsEmpty: false, First: KeywordValue { Name: "struct" } };
         if (isStruct) items = items.Rest;
@@ -77,6 +78,7 @@ public sealed partial class Evaluator
             if (cases.Contains(type))
                 throw new EvalException($"defunion: duplicate case type: {caseName.Name}", caseName.Position);
             cases.Add(type);
+            symbols.Add(caseName);
         }
 
         Define(form, "defunion", () =>
@@ -93,6 +95,8 @@ public sealed partial class Evaluator
             scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", type.Assembly);
             env.DefineAlias(name.Name, Made(key));
+            env.DefineDeclaration(name.Name, TypeDef.Choice(env.ModuleName ?? "", name.Name,
+                () => [.. symbols.Select(s => TypeDefs.Read(s, [], symbol => MeaningIn(symbol, env)))]));
         });
         return name;
     }

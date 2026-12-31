@@ -134,7 +134,7 @@ public sealed partial class Evaluator
     // The hint for a name a module does not export, and the near ones as fixes.
     internal static Diagnostic NotExportedBy(Module module, string name, string prefix, SourcePosition at)
     {
-        var exports = module.Exports.Keys.Concat(module.Types.Keys).Order(StringComparer.Ordinal).ToList();
+        var exports = module.ExportedNames.Order(StringComparer.Ordinal).ToList();
         var near = Suggest.Similar(name, exports);
         // read-csv, where there are read and to-csv.
         if (near.Count == 0 && name.Split('-') is { Length: > 1 } words)
@@ -204,7 +204,7 @@ public sealed partial class Evaluator
         var qualified = slash > 0 && slash < name.Length - 1;
         var alias = qualified ? name[..slash] : null;
         var member = qualified ? name[(slash + 1)..] : name;
-        var module = modules.FirstOrDefault(m => (m.Exports.ContainsKey(member) || m.Types.ContainsKey(member))
+        var module = modules.FirstOrDefault(m => m.ExportedNames.Contains(member)
             && (alias is null || m.Name == alias || m.Name.EndsWith("." + alias, StringComparison.Ordinal)));
         if (module is null) return null;
 

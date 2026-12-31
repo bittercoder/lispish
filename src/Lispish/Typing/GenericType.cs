@@ -23,9 +23,10 @@ internal sealed class GenericType(string name, IReadOnlyList<string> variables, 
             return chosen.Computed(asked);
         }
 
-        return applied is DeclaredType declared
+        var made = applied is DeclaredType declared
             ? declared.WithArguments(arguments)
             : arguments.Count == 0 ? applied.Named(name) : applied.Named(Applied(name, arguments));
+        return applied.Declared is { } use ? made.Declaring(use with { Arguments = arguments }) : made;
     }
 }
 

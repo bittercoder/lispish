@@ -94,8 +94,9 @@ internal static class Definitions
     {
         var start = index.Offset(form.Position);
         if (Parser.EndOfExpression(text, start) is not { } end) return;
-        if (form.ElementAt(1) is Symbol { Position.IsKnown: true } name)
+        if (form.ElementAt(1) is Symbol { Position.IsKnown: true } written)
         {
+            var name = GenericName.Bare(written);
             var at = index.Offset(name.Position);
             found.Add(new Definition(name.Name, head.Name, Interface, at, at + name.Name.Length, start, end));
         }

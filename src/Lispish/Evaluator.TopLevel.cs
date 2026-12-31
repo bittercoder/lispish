@@ -23,7 +23,9 @@ public sealed partial class Evaluator
     public Task<SExprBase> EvalAllAsync(string source) => Started(mustNotWait: true, async () =>
     {
         SExprBase result = NilValue.Instance;
-        foreach (var expression in SourceStore.Parse(source))
+        var expressions = SourceStore.Parse(source);
+        DeclareAhead(expressions, _replScope ?? _global);
+        foreach (var expression in expressions)
             result = await Carry(EvalTopAsync(expression, _replScope ?? _global));
         return result;
     });
