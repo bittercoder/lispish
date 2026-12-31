@@ -95,7 +95,8 @@ The functions of the core library have types too, and `doc` shows them:
 
 Your editor and `lispish check` judge a call of one as they judge yours, so `(take "two" [1 2])` is reported. These
 types add no check as the program runs: each function checks its own arguments. Some names have no types yet, such as
-special forms, macros and the data frame library.
+special forms and macros. The types of the data frame and DuckDB libraries show in `doc`, `signature` and `infer`, and
+`lispish check` does not yet judge calls of their functions.
 
 ## Which types there are
 
