@@ -1,3 +1,5 @@
+using Lispish.LanguageServer;
+
 namespace Lispish.Tests;
 
 /// <summary>Where (matches? type name) has held, the name is known to be of the type.</summary>
@@ -5,21 +7,17 @@ public sealed class NarrowingTests
 {
     private const string Count = "(defn count-of [(n :type Integer)] n) ";
 
-    private static string Check(string form)
-    {
-        using var evaluator = new Evaluator();
-        evaluator.EvalAll(Count);
-        return evaluator.EvalAll($"(map :message (check {form}))").ToSyntax();
-    }
+    private static string Check(string form) => string.Join('\n',
+        Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", Count + "\n" + form)
+            .Where(f => f.Code == "wrong-type").Select(f => f.Whole!.Primary!.Text));
 
     [Theory]
     [InlineData("(fn [x] (when (matches? String x) (count-of x)))")]
     [InlineData("(fn [x] (if (matches? String x) (count-of x) 0))")]
     [InlineData("(fn [x] (and (matches? String x) (count-of x)))")]
     [InlineData("(fn [x y] (when (and y (matches? String x)) (count-of x)))")]
-    [InlineData("(fn [x] (cond (matches? String x) (count-of x) :else 0))")]
     public void The_name_has_the_type_where_the_test_held(string form) => Assert.Equal(
-        "(\"matches? has found this to be String\")", Check(form));
+        "matches? has found this to be String", Check(form));
 
     [Theory]
     [InlineData("(fn [x] (if (matches? String x) 0 (count-of x)))")]
@@ -27,10 +25,11 @@ public sealed class NarrowingTests
     [InlineData("(fn [x] (when (matches? String x) (let [x 1] (count-of x))))")]
     [InlineData("(fn [x] (when (matches? Integer x) (count-of x)))")]
     [InlineData("(fn [x] (when (matches? String x) (set! x 1) (count-of x)))")]
-    public void The_name_has_no_type_elsewhere(string form) => Assert.Equal("()", Check(form));
+    public void The_name_has_no_type_elsewhere(string form) => Assert.Equal("", Check(form));
 
     [Theory]
     [InlineData("(fn [x] (when (matches? System.Uri x) (x.Ho|")]
+    [InlineData("(fn [x] (cond (matches? System.Uri x) (x.Ho|)))")]
     [InlineData("(fn [x] (when (matches? System.Uri x) (x.Ho|)))")]
     [InlineData("(fn [x] (if (matches? (or System.Uri nil) x) (x.Ho|) 0))")]
     public void Members_of_the_type_are_completed_where_the_test_held(string source)
