@@ -85,9 +85,11 @@ export function createSignaturePanel(runtime, changed) {
             return row;
         }).reverse();
         const stairs = create('div', { class: 'lispish-stairs' }, ...rows);
-        const { hint } = calls[0];
+        const { hint, result } = calls[0];
         sized.disconnect();
-        panel.replaceChildren(stairs, ...hint ? [create('div', { class: 'lispish-signature-hint' }, hint)] : []);
+        panel.replaceChildren(stairs,
+            ...hint ? [create('div', { class: 'lispish-signature-hint' }, hint)] : [],
+            ...result ? [create('div', { class: 'lispish-signature-result' }, result)] : []);
         sized.observe(stairs);
         changed();
     }

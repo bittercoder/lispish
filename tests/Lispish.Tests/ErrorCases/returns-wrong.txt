@@ -1,0 +1,18 @@
+error: Wrong result
+  ┌─ returns-wrong.lsp:4:1
+  │
+1 │ (defn half [n] :returns Int32
+  │                         ----- the result is declared here
+  ⋮
+4 │ (half 3)
+  │ ^^^^^^^^ this call of half gives a Ratio
+
+half declares that it returns:
+
+    Int32
+
+But it gave:
+
+    3/2
+
+Make half give a value that fits, or change its :returns.

@@ -7,13 +7,13 @@ namespace Lispish;
 /// </summary>
 internal sealed class DefmacroForm() : KernelForm("defmacro")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(defmacro name [parameter...] [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.")
+    protected override Evaluator.SpecialForm Describe() => new("(defmacro name [parameter...] [doc] [:returns type] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.")
     {
         CheckStatically = static (context, form) => Check(Reach(context).Item1, form, context.WrittenIn, running: false),
         Example = "(defmacro twice [x] `(do ~x ~x))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
         Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List or VectorValue,
-        Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.NameList("vector of parameters"), P.Deferred("body...")],
+        Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.NameList("vector of parameters"), P.Option(":returns"), P.Deferred("body...")],
         MayWait = true
     };
 
@@ -23,10 +23,12 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         var (name, parameters, types) = Check(evaluator, form, env, running: true);
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
+        var returns = evaluator.DeclaredResult(ref body, env, running: true);
+        doc ??= returns is null ? null : Evaluator.TakeDoc(ref body);
         var shape = MacroShape.Take(name, parameters, ref body, doc, env.TryLookup("declare", out _), out var onlyCounts);
         env.Define(name.Name,
             new MacroValue(name.Name, parameters, [..body], env)
-                { DefinedAt = form[2].Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts, Types = types });
+                { DefinedAt = form[2].Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts, Types = types, Returns = returns });
         evaluator.MacrosChanged();
         return Step.Value(name);
     }
@@ -34,9 +36,12 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
     private static (Symbol Name, List Parameters, ParameterTypes? Types) Check(
         Evaluator evaluator, List form, Environment env, bool running)
     {
-        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || BindingList.Of(form[2], "defmacro") is not { } list)
+        // A :returns and its type are no body.
+        var bodiless = form.Count < 4
+            || DefnLayout.AfterReturns(form, form.Count > 4 && form[3] is StringValue ? 4 : 3) == form.Count;
+        if (bodiless || form[1] is not Symbol { Package: null } name || BindingList.Of(form[2], "defmacro") is not { } list)
         {
-            var (wrong, label) = form.Count < 4 ? (null, null)
+            var (wrong, label) = bodiless ? (null, null)
                 : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a vector of parameters");
             throw Evaluator.BadForm("defmacro expects (defmacro name [parameter...] body...)", form, env, wrong, label);
         }

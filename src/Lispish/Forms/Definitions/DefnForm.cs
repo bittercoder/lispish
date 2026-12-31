@@ -9,7 +9,7 @@ namespace Lispish;
 internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async" : "defn")
 {
     protected override Evaluator.SpecialForm Describe() => new(
-        $"({Name} name [doc] [parameter...] body...)",
+        $"({Name} name [doc] [parameter...] [:returns type] body...)",
         isAsync
             ? "Defines a function that can await, and gives a task when called."
             : "Defines a function. A string before the parameters, or before more body forms, is its doc.")
@@ -21,7 +21,7 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
         Parts =
         [
             FormPart.Defines("name", DefinitionKind.Function), P.Docstring,
-            P.Parameters("vector of parameters"), P.Deferred("body...")
+            P.Parameters("vector of parameters"), P.Option(":returns"), P.Deferred("body...")
         ],
         Arity = new(3, int.MaxValue, "name", "vector of parameters", "body")
     };

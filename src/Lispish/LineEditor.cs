@@ -380,7 +380,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
 
             NewRow();
             output.Write(shown);
-            if (call.Hint is { Length: > 0 } hint)
+            foreach (var hint in new[] { call.Hint, call.Result }.Where(h => h is { Length: > 0 }))
             {
                 var hinted = "  " + hint;
                 if (hinted.Length >= columns) hinted = hinted[..(columns - 1)];

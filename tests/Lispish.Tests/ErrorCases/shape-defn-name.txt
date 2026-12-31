@@ -6,6 +6,6 @@ error: Wrong part
 
 defn is written:
 
-    (defn name [doc] [parameter...] body...)
+    (defn name [doc] [parameter...] [:returns type] body...)
 
 For example: (defn add [a b] (+ a b))

@@ -22,7 +22,7 @@ public sealed partial class Evaluator
                     : $"({string.Join(" ", macro.Parameters.Select(p => p.ToSyntax()).Prepend(name))})"
                 : Brief(name);
             return written is { } brief
-                ? new StringValue(string.Join('\n', new[] { brief, TypesLine(name), DocOf(name) }.OfType<string>()))
+                ? new StringValue(string.Join('\n', new[] { brief, TypeNoteOf(name, sayUnknown: false), DocOf(name) }.OfType<string>()))
                 : throw new EvalException($"doc-string: {name} is not defined", default);
         },
             signature: ["name"], doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
@@ -31,20 +31,12 @@ public sealed partial class Evaluator
         DefineRecordPredicate(_nameType, _core);
     }
 
-    // The types of a library function, which its signature line leaves out; null if none of them says anything.
-    private string? TypesLine(string name)
+    /// <summary>What is said of the types of what a name at the top level calls, or null.</summary>
+    internal string? TypeNoteOf(string name, bool sayUnknown = true)
     {
-        if (!TryGlobalValue(name, out var value) || !IsLibrarys(Unprefixed(name), value)
-            || SignaturesOf(name) is not [var signature])
-            return null;
-        var parameters = signature.Parameters.Where(p => p.Type is { } type && !type.Equals(TypeExpr.Any))
-            .Select(p => $"{p.Name.Split(' ')[0]} {p.Type}").ToList();
-        var said = new[]
-        {
-            parameters.Count > 0 ? $"Types: {string.Join(", ", parameters)}." : null,
-            signature.Result is { } result && !result.Equals(TypeExpr.Any) ? $"Returns {result}." : null
-        };
-        return said.OfType<string>().ToList() is { Count: > 0 } found ? string.Join(' ', found) : null;
+        if (FormOf(name) is not null) return null;
+        var ways = SignaturesOf(name);
+        return ways is [var signature] ? signature.TypeNote(sayUnknown) : null;
     }
 
     // (names [:kind...] [option...]) lists what can be named where it is called.
@@ -133,9 +125,10 @@ public sealed partial class Evaluator
         if (!(_replScope ?? _global).TryLookup(name, out var value)) return [];
         name = Unprefixed(name);
         IEnumerable<CallSignature> ways = value is MacroValue macro
-            ? CallSignature.ReadAll(MacroText(name, macro))
+            ? CallSignature.ReadAll(MacroText(name, macro)).Select(way => way.Returning(macro.Returns?.Type))
             : SignatureOfValue(name, value) is { } function
-                ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) : function]
+                ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) with { CanDeclareResult = false }
+                    : value is BuiltinFunction { Async: null } ? function with { IsFunction = false } : function]
                 : [];
         var definedAt = value is ClosureValue closure ? closure.DefinedAt
             : value is GenericFunction generic ? generic.DefinedAt : default;
@@ -150,8 +143,9 @@ public sealed partial class Evaluator
     private static CallSignature? SignatureOfValue(string name, SExprBase value) => value switch
     {
         ClosureValue closure => Ruled(Described(CallSignature.Of(name, closure.Written()), closure), closure),
-        BuiltinFunction { Signature: { } declared } => declared with { Name = name },
-        BuiltinFunction { Async: { } async } => Ruled(Described(CallSignature.Of(name, async.Written()), async), async),
+        BuiltinFunction { Signature: { } declared } => declared with { Name = name, IsFunction = true },
+        BuiltinFunction { Async: { } async } =>
+            Ruled(Described(CallSignature.Of(name, async.Written()), async), async) with { IsAwaited = true },
         GenericFunction { Parameters: { } written } =>
             CallSignature.Of(name, written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
         _ => null
@@ -163,11 +157,12 @@ public sealed partial class Evaluator
     // What is written of a set leaves out what is said of each value, which its declared type still has.
     private static CallSignature Described(CallSignature signature, ClosureValue closure)
     {
+        signature = signature.Returning(closure.Returns?.Type) with { CanDeclareResult = closure.Returns is null, IsFunction = true };
         if (closure.Types is not { } types) return signature;
         var sets = types.Each.OfType<DeclaredParameter>().Where(d => d.Type is ValuesType or UnionType)
             .ToDictionary(d => d.Name, d => d.Type);
-        return sets.Count == 0 ? signature : new CallSignature(signature.Name,
-            signature.AsWritten.Select(p => sets.TryGetValue(p.Name, out var type) ? p with { Type = type } : p));
+        return sets.Count == 0 ? signature
+            : signature.With(signature.AsWritten.Select(p => sets.TryGetValue(p.Name, out var type) ? p with { Type = type } : p));
     }
 
     private string MacroText(string name, MacroValue macro) =>

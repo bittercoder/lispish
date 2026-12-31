@@ -227,6 +227,7 @@ typeof
 types
 union-missing
 union-value
+unknowns
 unless
 unquote
 unquote-splicing

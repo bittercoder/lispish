@@ -32,6 +32,9 @@ public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SEx
     // The declared types of its parameters, which the arguments as written are held to; null if none has one.
     internal ParameterTypes? Types { get; init; }
 
+    // The type of what a call of it gives, where :returns declares that.
+    internal DeclaredParameter? Returns { get; init; }
+
     /// <summary>Where its parameters were written.</summary>
     internal SourcePosition DefinedAt { get; init; }
 

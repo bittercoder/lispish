@@ -224,7 +224,8 @@ internal sealed partial class Server
         if (Definitions.Find(text, KnownForms).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
         {
             var signature = shaped ?? definition.Signature(text);
-            return (signature, $"```lispish\n{signature}\n```\n{definition.Form}");
+            var note = SignatureHelper.DefinedIn(text, Syntax.Of(text), name)?.TypeNote();
+            return (signature, $"```lispish\n{signature}\n```\n{definition.Form}" + (note is null ? "" : $"\n\n{note}"));
         }
 
         if (origin is not null && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
@@ -239,7 +240,8 @@ internal sealed partial class Server
         {
             var signature = builtIn ?? Evaluator.FormOf(name)?.Signature ?? name;
             var doc = Evaluator.DocOf(name);
-            return (signature, $"```lispish\n{signature}\n```\n{kind}" + (doc is null ? "" : $"\n\n{doc}"));
+            var types = Evaluator.TypeNoteOf(name);
+            return (signature, $"```lispish\n{signature}\n```\n{kind}" + (doc is null ? "" : $"\n\n{doc}") + (types is null ? "" : $"\n\n{types}"));
         }
         return null;
     }

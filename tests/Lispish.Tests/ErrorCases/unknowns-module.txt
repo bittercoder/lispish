@@ -1,0 +1,7 @@
+error: Unknown module
+  ┌─ unknowns-module.lsp:1:11
+  │
+1 │ (unknowns orders)
+  │           ^^^^^^ no loaded module has this name
+
+Load it first with require, as in (require "orders.lsp").
