@@ -27,6 +27,7 @@ code.
 
 ## Types and errors
 
+[Types and type safety](types.md) says what a type is and how to write one on a function.
 [Records](records.md) name a bundle of values, and [unions](unions.md) describe a value that is one of a fixed set of
 cases. [Generic functions](generics.md) and [protocols](protocols.md) choose what to run from the types of the
 arguments. [Throwing and catching](errors.md) covers exceptions.
