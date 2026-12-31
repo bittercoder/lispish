@@ -30,9 +30,9 @@ channel that never gets a value.
 
 (defn-async collect []
   (let [ok (atom (list)) bad (atom (list)) v valid r rejected]
-    (while (or v r)
-      (select ((<! (or v (chan))) o (if o (push! ok (get o :id)) (set! v nil)))
-              ((<! (or r (chan))) o (if o (push! bad (get o :id)) (set! r nil)))))
+    (while (or (some? v) (some? r))
+      (select ((<! (?? v (chan))) o (if (some? o) (push! ok (get o :id)) (set! v nil)))
+              ((<! (?? r (chan))) o (if (some? o) (push! bad (get o :id)) (set! r nil)))))
     (list (reverse (deref ok)) (reverse (deref bad)))))
 
 (await (collect))

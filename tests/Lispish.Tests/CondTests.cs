@@ -15,7 +15,7 @@ public class CondTests
 
     [Theory]
     [InlineData("(cond true 1 true 2)", "1")]
-    [InlineData("(cond false 1 nil 2 0 3)", "3")]
+    [InlineData("(cond false 1 false 2 true 3)", "3")]
     [InlineData("(cond (= 1 2) 'no :else 'yes)", "yes")]
     [InlineData("(cond false 1)", "nil")]
     [InlineData("(cond)", "nil")]

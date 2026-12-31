@@ -23,7 +23,11 @@ public sealed partial class Evaluator
             {
                 [BooleanValue value] => Boolean(!value.Value),
                 [var value] => throw EvalException.Blaming($"not: expected a Boolean, got {Blame.Shown(value)}",
-                    new Blame(0, "not", "Boolean", value) { Hint = "To ask whether there is no value, use nil?." }),
+                    new Blame(0, "not", "Boolean", value)
+                    {
+                        Fault = ("Condition is not a Boolean", $"this is {Blame.Describe(value)}"),
+                        Hint = "To ask whether there is no value, use nil?."
+                    }),
                 _ => throw EvalException.Misused("not expects (not x)")
             },
             signature: ["x"], doc: "True if x is false, and false if x is true.");

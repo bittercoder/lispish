@@ -41,8 +41,8 @@ public class CoreTests
     public void Works(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("(not nil)", "true")]
-    [InlineData("(not 0)", "false")]
+    [InlineData("(not false)", "true")]
+    [InlineData("(not true)", "false")]
     [InlineData("(identity 5)", "5")]
     [InlineData("((constantly 7) 1 2 3)", "7")]
     [InlineData("((complement list?) 1)", "true")]
@@ -79,7 +79,7 @@ public class CoreTests
     [Theory]
     [InlineData("(if-let [x 1] (+ x 1) 0)", "2")]
     [InlineData("(if-let [x nil] x 0)", "0")]
-    [InlineData("(if-let [x false] x)", "nil")]
+    [InlineData("(if-let [x false] x)", "false")]
     [InlineData("(let [x 5] (if-let [x nil] 1 x))", "5")] // the name is bound only for the first branch
     [InlineData("(when-let [x 2] (def y x) (+ y 1))", "3")]
     [InlineData("(when-let [x nil] (undefined))", "nil")]

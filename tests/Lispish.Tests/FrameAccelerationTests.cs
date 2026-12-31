@@ -326,11 +326,11 @@ public class FrameAccelerationTests
     // The same expression as a column expression and as a function of each row, which is one value at a time.
     [Theory]
     [InlineData("(+ :i 1)", "(+ (get row :i) 1)")]
-    [InlineData("(+ 1 :ni)", "(if (get row :ni) (+ 1 (get row :ni)) nil)")]
+    [InlineData("(+ 1 :ni)", "(if (some? (get row :ni)) (+ 1 (get row :ni)) nil)")]
     [InlineData("(- :x 2)", "(- (get row :x) 2)")]
     [InlineData("(* 2.5 :i)", "(* 2.5 (get row :i))")]
     [InlineData("(- :i)", "(- (get row :i))")]
-    [InlineData("(+ :i :ni 3)", "(if (get row :ni) (+ (get row :i) (get row :ni) 3) nil)")]
+    [InlineData("(+ :i :ni 3)", "(if (some? (get row :ni)) (+ (get row :i) (get row :ni) 3) nil)")]
     [InlineData("(* :m 3)", "(* (get row :m) 3)")]
     [InlineData("(* :i 9223372036854775807)", "(* (get row :i) 9223372036854775807)")]
     [InlineData("(+ :i 9223372036854775800)", "(+ (get row :i) 9223372036854775800)")]

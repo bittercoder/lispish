@@ -140,7 +140,7 @@ public class FrameTests
     [InlineData("(count (rest people))", "1")]
     [InlineData("(get (nth 1 people) :name)", "\"bob\"")]
     [InlineData("(map (fn [r] (get r :name)) people)", "(\"ann\" \"bob\")")]
-    [InlineData("(map (fn [r] (get r :age)) (filter (fn [r] (get r :age)) people))", "(41)")]
+    [InlineData("(map (fn [r] (get r :age)) (filter (fn [r] (some? (get r :age))) people))", "(41)")]
     [InlineData("(reduce (fn [n r] (inc n)) 0 people)", "2")]
     [InlineData("(= people (list {:name \"ann\" :age 41} {:name \"bob\" :age nil}))", "true")]
     public void AFrameIsASequenceOfRowMaps(string source, string expected) => Assert.Equal(expected, Eval(source));

@@ -30,7 +30,7 @@ public class ShadowingTests
     public void AndOnlyWhereTheBindingIsSeen(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("(defn and [a b] 0) (lisp/and true 2)", "2")]
+    [InlineData("(defn and [a b] 0) (lisp/and true false)", "false")]
     [InlineData("(defn cond [x] x) (lisp/cond false 1 :else 2)", "2")]
     [InlineData("(defn let [x] x) (lisp/let [a 1] a)", "1")]
     [InlineData("(defn map [f xs] 0) (lisp/map inc (list 1))", "(2)")]

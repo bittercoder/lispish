@@ -36,7 +36,6 @@ public sealed class ConditionTests
     [InlineData("(and true 1)")]
     [InlineData("(not nil)")]
     [InlineData("(while nil 1)")]
-    [InlineData("(for [x [1] :when x] x)")]
     [InlineData("(doseq [x [1] :while x] x)")]
     [InlineData("(vec (for [x [1] :when x] x))")]
     public void A_condition_that_is_not_a_boolean_is_an_error(string source) =>

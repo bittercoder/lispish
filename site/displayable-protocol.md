@@ -41,7 +41,7 @@ Maps and lists have no type of their own to extend. For these, pass `register-di
 returns the bundle.
 
 ```lisp
-(register-display! (fn [x] (and (hash-map? x) (get x :celsius)))
+(register-display! (fn [x] (and (hash-map? x) (some? (get x :celsius))))
                    (fn [x]
                      {"text/plain" (str (get x :celsius) " C")
                       "text/html" (str "<b>" (get x :celsius) "</b> &deg;C")}))

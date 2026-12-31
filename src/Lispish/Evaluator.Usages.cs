@@ -384,12 +384,16 @@ public sealed partial class Evaluator
             (select ((<! b) v v)
                     (:default :none))   ;=> :none
             """,
+        ["??"] = """
+            (?? nil 8080)              ;=> 8080
+            (?? false true)            ;=> false
+            """,
         ["add!"] = """
             (def timer (new System.Timers.Timer))
             (add! (.Elapsed timer) (fn [sender args] (println "tick")))
             """,
         ["and"] = """
-            (and true 1 "last")   ;=> "last"
+            (and true (< 1 2))    ;=> true
             (and true false)      ;=> false
             (and)                 ;=> true
             """,
@@ -416,7 +420,7 @@ public sealed partial class Evaluator
             """,
         ["cond"] = """
             (cond (< 1 0) "no" :else "yes")   ;=> "yes"
-            (cond false 1 nil 2)              ;=> nil
+            (cond false 1 (= 1 2) 2)          ;=> nil
             """,
         ["def"] = """
             (def price 3)
@@ -575,8 +579,8 @@ public sealed partial class Evaluator
             (new System.Text.StringBuilder "ab")
             """,
         ["or"] = """
-            (or false nil 3)   ;=> 3
-            (or false 1 2)     ;=> 1
+            (or false true)    ;=> true
+            (or)               ;=> false
             """,
         ["quasiquote"] = """
             `(1 ~(+ 1 1))          ;=> (1 2)

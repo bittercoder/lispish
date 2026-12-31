@@ -75,7 +75,7 @@ public class ClojureCollectionTests
 
     [Theory]
     [InlineData("(remove even? [1 2 3 4])", "(1 3)")]
-    [InlineData("(remove :done [{:done true} {:n 1}])", "({:n 1})")]
+    [InlineData("(remove (fn [m] (has? m :done)) [{:done true} {:n 1}])", "({:n 1})")]
     [InlineData("(take 3 (remove even? (range)))", "(1 3 5)")]
     [InlineData("(mapcat (fn [x] [x x]) [1 2])", "(1 1 2 2)")]
     [InlineData("(mapcat list [1 2] [3 4])", "(1 3 2 4)")]

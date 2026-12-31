@@ -118,7 +118,7 @@ public class FixTests
     [InlineData("(def x 1)\n(if (> x 0)\n    then \"yes\" ; told\n    else \"no\")",
         "(def x 1)\n(if (> x 0)\n    \"yes\" ; told\n    \"no\")", Confidence.Certain)]
     [InlineData("(def x 1)\n(if true then (5))", "(def x 1)\n(if true 5)", Confidence.Certain)]
-    [InlineData("(def x 1)\n(cond (= x 2) :a else :b)", "(def x 1)\n(cond (= x 2) :a true :b)", Confidence.Certain)]
+    [InlineData("(def x 1)\n(cond (= x 2) :a else :b)", "(def x 1)\n(cond (= x 2) :a :else :b)", Confidence.Certain)]
     [InlineData("(def x 1)\n(cond ((= x 2) :a)\n      (else :b))",
         "(def x 1)\n(cond (= x 2) :a\n      true :b)", Confidence.Likely)]
     [InlineData("(let ((x 1)\n      (y 2)) ; both\n  (+ x y))", "(let [x 1\n      y 2] ; both\n  (+ x y))",
