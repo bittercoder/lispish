@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ with-not-a-record.lsp:1:7
+  │
+1 │ (with {:pages 1} :pages 2)
+  │       ^^^^^^^^^^ this is a Map
+
+The with function expects this argument to be of this type:
+
+    a record
+
+But this argument has this value:
+
+    {:pages 1}
+
+Give with the record to copy first, as in (with book :pages 500).

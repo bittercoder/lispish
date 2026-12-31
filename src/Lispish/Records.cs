@@ -162,3 +162,12 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
         return text.Append('>').ToString();
     }
 }
+
+/// <summary>What is wrong with a record, with what is under the caret and what to do about it.</summary>
+internal static class RecordFaults
+{
+    public static EvalException Of(string message, SourcePosition at, string label, string hint) => new(message, at)
+    {
+        Explain = _ => new Diagnostic("Wrong record") { Primary = new Label(default, label), Hint = hint }
+    };
+}

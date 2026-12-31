@@ -1,0 +1,7 @@
+error: Wrong record
+  ┌─ record-members-constructor.lsp:2:13
+  │
+2 │   (:members (constructor [this (y Int32)] y)))
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a record has one already
+
+Leave it out. To work a value out first, write a function that calls the record's name.

@@ -28,7 +28,6 @@ public class RecordTests
 
     [Theory]
     [InlineData("(defrecord point [x y])", "point")] // returns the type name
-    [InlineData("(:radius (circle 2))", "2")]
     [InlineData("(:height (rect 2 3))", "3")]
     [InlineData("(circle? (circle 2))", "true")]
     [InlineData("(circle? (rect 1 2))", "false")]
@@ -97,9 +96,6 @@ public class RecordTests
     [Theory]
     [InlineData("(circle)", "circle takes 1 argument(s) but was given 0")]
     [InlineData("(rect 1 2 3)", "rect takes 2 argument(s) but was given 3")]
-    [InlineData("(:radius)", ":radius takes exactly one argument")]
-    [InlineData("(:radius 2)", ":radius: expected a circle, got 2")]
-    [InlineData("(:radius (unit))", ":radius: expected a circle, got #<unit>")]
     [InlineData("(circle? 1 2)", "circle? takes exactly one argument")]
     [InlineData("(defrecord)", "defrecord expects (defrecord name [field...])")]
     [InlineData("(defrecord a b)", "defrecord expects (defrecord name [field...])")]

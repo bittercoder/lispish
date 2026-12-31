@@ -80,12 +80,11 @@ public sealed class BlameTests
         Blames(source, 1, column, label);
 
     [Fact]
-    public void Record_accessors_name_the_record_they_expect()
+    public void A_field_that_a_record_lacks_is_shown_with_the_record()
     {
-        var error = Fails("(defrecord Order [id])\n(:id 5)");
-        Assert.Equal("Order", error.Diagnostic.Expected);
-        Assert.Equal("5", error.Diagnostic.Actual);
-        Assert.Equal((2, 11), (error.Position.Line, error.Position.Column));
+        var error = Fails("(defrecord Order [id])\n(:di (Order 5))");
+        Assert.Equal(":di: Order has no field :di", error.Detail);
+        Assert.Equal(2, error.Position.Line);
     }
 
     [Theory]

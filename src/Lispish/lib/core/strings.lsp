@@ -4,7 +4,8 @@
   "How str shows x. Add a method to say how a type of your own is shown.")
 
 ; A .NET collection, whose own text is only its type's name, is shown with what it holds.
-(defmethod to-str [x] (or (%collection-text x) (System.String:Concat "" x)))
+; .ToString on a record is what C# shows, so str writes it as Lispish does.
+(defmethod to-str [x] (if (%record? x) (pr-str x) (or (%collection-text x) (System.String:Concat "" x))))
 
 (defmethod to-str [(x nil)] "")
 

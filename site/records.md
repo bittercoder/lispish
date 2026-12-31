@@ -1,9 +1,9 @@
 # Records
 
-A record is a named bundle of values, much like a C# `record`.
+A record is a named bundle of values, much like a C# `record`, and is a .NET class like one.
 
-`(defrecord name [field...])` defines three things: a constructor called `name`, a test called `name?`, and a reader
-called `name-field` for each field.
+`(defrecord name [field...])` defines a constructor called `name` and a test called `name?`. A keyword with a field's
+name reads that field.
 
 ```lisp
 (defrecord book [title pages])
@@ -19,18 +19,48 @@ b
 ;=> false
 ```
 
-## Changing a record
-
-You can't change a record. To get a different value, make a new one.
+A keyword that names no field is an error, unless you give a default.
 
 ```lisp
 (defrecord book [title pages])
 
-(defn add-pages [b n]
-  (book (:title b) (+ (:pages b) n)))
+(:author (book "Dune" 412) "unknown")
+;=> "unknown"
+(:titel (book "Dune" 412))
+;error> :titel: book has no field :titel
+```
+
+`{:keys [...]}` takes fields apart, and [`match`](matching-data.md#unions-and-records) takes the whole record apart.
+
+```lisp
+(defrecord book [title pages])
+
+(let [{:keys [title pages]} (book "Dune" 412)]
+  [title pages])
+;=> ["Dune" 412]
+```
+
+## Typed fields
+
+Write `(field :type T)` to give a field a type, with the types that [parameters](typed-parameters.md) take. The
+constructor checks it. A record can name itself, as in `(next :type (or node nil))`.
+
+```lisp
+(defrecord book [title (pages :type Integer)])
+
+(book "Dune" "412")
+;error> book: pages must be Integer, but was given "412", a String
+```
+
+## Changing a record
+
+You can't change a record. `with` makes a copy that has some fields changed.
+
+```lisp
+(defrecord book [title pages])
 
 (def old (book "Dune" 412))
-(add-pages old 8)
+(with old :pages 420)
 ;=> #<book :title "Dune" :pages 420>
 (:pages old)
 ;=> 412
@@ -56,18 +86,48 @@ Two records of one type are equal when their fields are equal.
 
 `=` throws for records of two types. `equals` returns `false`.
 
-A reader throws when it gets any other kind of value.
+## Records in .NET
+
+.NET is given an object of the record's class, so a record goes wherever an object goes: into a `List<object>`, a method
+that takes an interface, or `System.Text.Json`. The class is made the first time .NET needs it.
+
+Each field is a property, named as C# names it: `title` is `Title` and `read-write` is `ReadWrite`. A field with a type
+has that type in .NET, and one without is `object`.
 
 ```lisp
-(defrecord point [x y])
-(defrecord size [x y])
+(defrecord user [name (login-count :type Integer)])
 
-(:x (size 1 2))
-;error> :x: expected a point
+(def u (user "Ann" 3))
+(.LoginCount u)
+;=> 3
+(.ToString u)
+;=> "user { Name = Ann, LoginCount = 3 }"
+(System.Text.Json.JsonSerializer:Serialize (cast object u))
+;=> "{\"Name\":\"Ann\",\"LoginCount\":3}"
+```
+
+The class is what C# calls a sealed record. It has value equality, `==`, `Deconstruct` and works with C#'s `with`.
+[`defclass`](classes.md) can use the record's name as a type.
+
+Write `:struct` after the name for a record struct.
+
+```lisp
+(defrecord point :struct [(x :type Double) (y :type Double)])
+```
+
+`(:members ...)` adds methods, computed properties and interfaces, written as in [`defclass`](classes.md).
+
+```lisp
+(defrecord square [(side :type Integer)]
+  (:members
+    (method Area [this] Int32 (* (:side this) (:side this)))))
+
+(.Area (square 3))
+;=> 9
 ```
 
 ## Related types
 
-- For a value that is one of several kinds of record, use a [union](unions.md).
-- For state that changes, methods or .NET interfaces, use [`defclass`](classes.md).
-- To take a record apart, use [`match`](matching-data.md#unions-and-records).
+- For a value that is one of several kinds of record, use a [union](unions.md). Its cases' classes extend a class of the
+  union's own.
+- For state that changes, use [`defclass`](classes.md).

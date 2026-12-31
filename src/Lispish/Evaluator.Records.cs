@@ -37,9 +37,10 @@ public sealed partial class Evaluator
             if (fields.Contains(symbol.Name))
                 throw new EvalException($"defrecord: duplicate field: {symbol.Name}", symbol.Position);
             if (fields.FirstOrDefault(f => DotNet.MemberName(f) == DotNet.MemberName(symbol.Name)) is { } alike)
-                throw new EvalException(
+                throw RecordFaults.Of(
                     $"defrecord: the fields {alike} and {symbol.Name} are both {DotNet.MemberName(symbol.Name)} in .NET",
-                    symbol.Position);
+                    symbol.Position, $"this is {DotNet.MemberName(symbol.Name)} too",
+                    "Rename one of them, so that .NET can tell them apart.");
             // Without running, what a name means is not known, so only how the type is written is checked.
             if (type is not null) TypeSyntax.Read(type);
             fields.Add(symbol.Name);

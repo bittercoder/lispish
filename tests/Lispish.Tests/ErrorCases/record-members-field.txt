@@ -1,0 +1,7 @@
+error: Wrong record
+  ┌─ record-members-field.lsp:2:13
+  │
+2 │   (:members (field y Int32)))
+  │             ^^^^^^^^^^^^^^^ this stores a value
+
+Add y to the record's fields, or give it a body that works it out.

@@ -57,9 +57,10 @@ internal static partial class DotNet
             else if (takes.IsInstanceOfType(value)) arguments[i] = value;
             else if (TryConvert(value, takes, out var converted)) arguments[i] = converted.Value;
             else
-                throw new EvalException(
+                throw RecordFaults.Of(
                     $"{record.Type.Name}: {record.Type.Fields[i]} is {value.ToSyntax()}, which .NET cannot hold as {NameOf(takes)}",
-                    default);
+                    default, "this needs the record as a .NET object",
+                    $"Give {record.Type.Fields[i]} the type BigInteger if it can be this large.");
         }
 
         made = constructor.Invoke(arguments);
@@ -122,14 +123,18 @@ internal static partial class DotNet
         RecordType record, TypeBuilder builder, Func<TypeBuilder, (TypeSpec, IMethodBodies)> describe)
     {
         var (spec, functions) = describe(builder);
-        if (spec.Base is not null) throw new EvalException("defrecord: a record has no base class", default);
+        if (spec.Base is not null)
+            throw RecordFaults.Of("defrecord: a record has no base class", default, "this record extends a class",
+                "Leave (:extends ...) out. Implement an interface, or use defunion for alternatives.");
         if (spec.Constructors.Count > 0)
-            throw new EvalException("defrecord: a record's constructor takes its fields", spec.Constructors[0].At);
+            throw RecordFaults.Of("defrecord: a record's constructor takes its fields", spec.Constructors[0].At,
+                "a record has one already", "Leave it out. To work a value out first, write a function that calls the record's name.");
         var stored = spec.Fields.Select(f => (f.Name, f.At)).Concat(spec.Properties.Concat(spec.Events)
             .Where(p => p.Accessors.Any(a => a.Function < 0)).Select(p => (p.Name, p.At))).ToList();
         if (stored is [var first, ..])
-            throw new EvalException(
-                $"defrecord: {first.Name} holds a value, so write it as a field of the record", first.At);
+            throw RecordFaults.Of(
+                $"defrecord: {first.Name} holds a value, so write it as a field of the record", first.At,
+                "this stores a value", $"Add {first.Name} to the record's fields, or give it a body that works it out.");
         foreach (var attribute in spec.Attributes) builder.SetCustomAttribute(attribute);
         foreach (var implemented in spec.Interfaces.SelectMany(WithInherited).Distinct())
             builder.AddInterfaceImplementation(implemented);

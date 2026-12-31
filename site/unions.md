@@ -31,7 +31,8 @@ A union can also be made of types that already exist, such as `long` and `string
 
 ## Cases
 
-Each case is an ordinary record, so it has a constructor, a test and a reader for each field.
+Each case is an ordinary [record](records.md), so it has a constructor and a test, and its fields are read by keyword.
+A field can be typed, and can be of the union itself, as in `(Node (left :type Tree) (right :type Tree))`.
 
 ```lisp
 (defunion shape (circle radius) (rect width height))
@@ -137,4 +138,4 @@ Defining a union again in the same module replaces its cases. A case you leave o
 
 Two modules can use the same union or case names, and `match` checks each against its own cases. In a pattern, write a
 case's name as your code would call it, such as `s/circle` after `(require "shapes.lsp" :as s)`. If you use `:refer`
-instead, refer the case's test and readers, such as `circle?` and `:radius`.
+instead, refer the case's test, such as `circle?`.

@@ -47,9 +47,11 @@ public sealed partial class Evaluator
             return NilValue.Instance;
         });
         DefineBuiltin("%record?", args => Boolean(args[0] is RecordValue));
-        DefineBuiltin("%field", args => args[0] is RecordValue record
-            ? record.Values[record.Type.Fields.IndexOf(((StringValue)args[1]).Value)]
-            : throw EvalException.Misused("%field expects a record"));
+        DefineBuiltin("%field", args =>
+        {
+            var record = (RecordValue)args[0];
+            return record.Values[record.Type.Fields.IndexOf(((StringValue)args[1]).Value)];
+        });
         DefineBuiltin("%union-type", args =>
         {
             var name = ((StringValue)args[0]).Value;

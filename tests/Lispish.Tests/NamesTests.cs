@@ -19,8 +19,6 @@ public class NamesTests
         [
             "#<record-type point>",
             "#<function point>",
-            "#<function :x>",
-            "#<function :y>",
             "#<function point?>"
         ],
         Items("(defrecord point [x y]) (names :match \"point\")"));

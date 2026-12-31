@@ -1,3 +1,2 @@
-(defrecord book [title pages])
-(defrecord film [title])
-(:title (film "x"))
+(defrecord book [title (pages :type Integer)])
+(book "Dune" "412")

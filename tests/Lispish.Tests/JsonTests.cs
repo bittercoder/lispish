@@ -25,8 +25,8 @@ public class JsonTests
     public void DataIsWrittenAsData(string source, string expected) => Assert.Equal(expected, Json(source));
 
     [Fact]
-    public void ARecordIsAnObjectOfItsFields() =>
-        Assert.Equal("{\"x\":1,\"next\":{\"x\":2,\"next\":null}}", Json("(P 1 (P 2 nil))", "(defrecord P [x next])"));
+    public void ARecordIsWrittenAsCSharpWritesIt() =>
+        Assert.Equal("{\"X\":1,\"Next\":{\"X\":2,\"Next\":null}}", Json("(P 1 (P 2 nil))", "(defrecord P [x next])"));
 
     [Fact]
     public void EveryKindOfValueSaysHowItIsWritten()

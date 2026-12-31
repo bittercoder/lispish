@@ -58,7 +58,6 @@ public class FixTests
         Assert.Empty(Fails("(zzzzqqq 1)").Diagnostic.Fixes);
 
     [Theory]
-    [InlineData("(defrecord book [title])\n(book-titel 1)", "(defrecord book [title])\n(:title 1)")]
     [InlineData("(require lispish.testing :refer (deftset))", "(require lispish.testing :refer (deftest))")]
     [InlineData("(def s \"abc\")\ns.Lenght", "(def s \"abc\")\ns.Length")]
     [InlineData("(def s \"abc\")\n(.ToUper s)", "(def s \"abc\")\n(.ToUpper s)")]

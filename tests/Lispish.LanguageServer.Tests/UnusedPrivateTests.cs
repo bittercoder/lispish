@@ -44,10 +44,9 @@ public class UnusedPrivateTests
     }
 
     [Fact]
-    public void ARecordUsedOnlyThroughItsPredicateOrAnAccessorIsUsed()
+    public void ARecordUsedOnlyThroughItsPredicateIsUsed()
     {
         const string module = "(module m)\n(defrecord pt [x y])\n";
-        Assert.Empty(Unused(module + "(defn get [r] (:x r))\n(get 1)"));
         Assert.Empty(Unused(module + "(defn is [r] (pt? r))\n(is 1)"));
         Assert.Equal(["'pt' is defined but never used"], Unused(module));
     }
