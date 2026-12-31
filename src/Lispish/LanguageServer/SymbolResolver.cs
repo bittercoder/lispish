@@ -518,6 +518,19 @@ internal sealed class SymbolResolver
                     items = [.. items.Where(i => !clauses.Contains(i))];
                 }
 
+                // The words of a rule call nothing, and its other names are the parameters.
+                if (DeclaredRules.IsDeclaration(list) && !seen.IsOwn("declare"))
+                {
+                    Reference(items[0], scope);
+                    foreach (var rule in items.Skip(1).OfType<List>().Where(r => !r.IsEmpty))
+                    {
+                        NotACall(rule);
+                        foreach (var named in rule.Rest.OfType<Symbol>()) Reference(named, scope);
+                    }
+
+                    return;
+                }
+
                 // What a macro declares of its shape is data, not a call.
                 if (MacroShape.IsShapeDeclaration(list))
                 {

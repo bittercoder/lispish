@@ -33,12 +33,33 @@ internal static class DeclaredRules
     /// <summary>
     /// The rules of a declaration. The parameters are those of the function, each with whether it may be left out.
     /// </summary>
-    public static IReadOnlyList<ArgumentRule> Read(List declaration, IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters)
+    /// <param name="choices">The only values that a parameter takes, or null where it takes others.</param>
+    public static IReadOnlyList<ArgumentRule> Read(List declaration, IReadOnlyList<(string Name, bool MayBeLeftOut, bool IsRest)> parameters,
+        Func<string, IReadOnlyList<TypeValue>?>? choices = null, string function = "the function")
     {
         if (declaration.Count < 2)
             throw Wrong(declaration, "Missing part", "declare needs a rule", "nothing is declared",
                 "Write a rule, as in (declare (exactly-one path url)).");
-        return [.. declaration.Rest.Select(rule => ReadRule(rule, declaration, parameters))];
+        IReadOnlyList<ArgumentRule> rules = [.. declaration.Rest.Select(rule => ReadRule(rule, declaration, parameters))];
+        if (choices is null) return rules;
+        foreach (var rule in rules)
+        {
+            if (rule.When is { } deciding) Among(deciding, rule.Matches);
+            if (rule.Kind == RuleKind.Limit) Among(rule.Names[0], rule.Allowed);
+        }
+
+        return rules;
+
+        // A value that the parameter never has would leave the rule saying nothing, without saying so.
+        void Among(string parameter, IReadOnlyList<SExprBase> values)
+        {
+            if (choices(parameter) is not { } takes) return;
+            foreach (var value in values)
+                if (value is KeywordValue keyword && !takes.Any(t => t.Value is KeywordValue taken
+                        && string.Equals(DotNet.MemberNameOf(taken.Name), DotNet.MemberNameOf(keyword.Name), StringComparison.OrdinalIgnoreCase)))
+                    throw Evaluator.WrongChoice(function, parameter, takes, value,
+                        value.Position.IsKnown ? value.Position : declaration.Position, atArgument: value.Position.IsKnown);
+        }
     }
 
     private static ArgumentRule ReadRule(SExprBase written, List declaration,
