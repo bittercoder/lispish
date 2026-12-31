@@ -1,0 +1,1 @@
+(deftype Meters :distint Double)

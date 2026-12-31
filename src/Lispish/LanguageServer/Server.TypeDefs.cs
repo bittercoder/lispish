@@ -134,6 +134,17 @@ internal sealed partial class Server
 
         void Visit(List form)
         {
+            if (DistinctTypes.Is(form))
+                try
+                {
+                    form = DistinctTypes.AsRecord(form);
+                }
+                catch (EvalException)
+                {
+                    // The form's own check says what is wrong with it.
+                    return;
+                }
+
             foreach (var (alias, full) in TypeAliases.In(form))
                 types.TryAdd(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
             if (form is { Count: >= 2, First: Symbol head } && form[1] is Symbol written_)

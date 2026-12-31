@@ -7,23 +7,48 @@ public sealed partial class Evaluator
     // The names that deftype has made, for completion.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _aliasedTypes = new();
 
-    internal static (Symbol Name, string? Doc, SExprBase Type) ReadDeftype(List form)
+    internal static (Symbol Name, string? Doc, SExprBase Type, bool Distinct) ReadDeftype(List form)
     {
-        var items = form.ToArray();
-        var doc = items.Length == 4 ? items[2] as StringValue : null;
-        if (items.Length != (doc is null ? 3 : 4) || items[1] is not Symbol name)
-            throw new EvalException(DeftypeUsage, form.Position)
-            {
-                Explain = _ => new Diagnostic("Bad type declaration")
-                {
-                    Primary = new Label(default, "this is not a name and then a type"),
-                    Hint = "Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535))."
-                }
-            };
+        var items = form.ToList();
+        var doc = items.Count > 3 ? items[2] as StringValue : null;
+        var at = doc is null ? 2 : 3;
+        var distinct = items.Count > at && items[at] is KeywordValue;
+        if (distinct)
+        {
+            var written = (KeywordValue)items[at];
+            if (written.Name != "distinct") throw UnknownDeftypeWord(written);
+            if (items.Count == at + 1)
+                throw BadDeftype("deftype: no type follows :distinct", written.Position, "no type follows this",
+                    "Write the type that it holds after it, as in (deftype Meters :distinct Double).");
+            items.RemoveAt(at);
+        }
+
+        if (items.Count != at + 1 || items[1] is not Symbol name)
+            throw BadDeftype(DeftypeUsage, form.Position, "this is not a name and then a type",
+                "Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535)).");
         RequireIdentifier(GenericName.Bare(name.Name), name, "deftype");
+        if (distinct && GenericName.Split(name.Name).Variables.Count > 0)
+            throw BadDeftype("deftype: a distinct type takes no type variables", name.Position,
+                "a distinct type is not generic", "Leave out :distinct for a generic alias, or the variables for a distinct type.");
         MatchArg.RequireResult(items[^1], isResult: false);
-        return (name, doc?.Value, items[^1]);
+        return (name, doc?.Value, items[^1], distinct);
     }
+
+    private static EvalException BadDeftype(string message, SourcePosition at, string label, string hint) => new(message, at)
+    {
+        Explain = _ => new Diagnostic("Bad type declaration") { Primary = new Label(default, label), Hint = hint }
+    };
+
+    private static EvalException UnknownDeftypeWord(KeywordValue written) =>
+        new($"deftype: unknown option {written.ToSyntax()}", written.Position)
+        {
+            Explain = _ => new Diagnostic("Unknown option")
+            {
+                Primary = new Label(default, $"deftype has no {written.ToSyntax()} option"),
+                Hint = "For a type of its own, write :distinct, as in (deftype Meters :distinct Double).",
+                Fixes = written.Position.IsKnown ? FixEdits.Renames(written.Position, written.ToSyntax(), [":distinct"]) : []
+            }
+        };
 
     // The names that the session has given types to, with the types, for completion.
     internal IEnumerable<(string Name, TypeExpr Type)> AliasedInSession() =>
@@ -39,7 +64,11 @@ public sealed partial class Evaluator
 
     internal Symbol EvalDeftype(List form, Environment env)
     {
-        var (full, doc, written) = ReadDeftype(form);
+        var (full, doc, written, distinct) = ReadDeftype(form);
+        if (distinct && BuiltInType.All.ContainsKey(full.Name))
+            throw BadDeftype($"deftype: {full.Name} is the name of a built-in type", full.Position,
+                "a type has this name already", "Give the distinct type a name of its own.");
+        if (distinct) return EvalDefrecord(DistinctTypes.AsRecord(form), env);
         var (name, variables) = (GenericName.Bare(full), GenericName.Split(full.Name).Variables);
         RequireBindable(name, env);
         var read = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)

@@ -1,0 +1,7 @@
+error: Bad type declaration
+  ┌─ types-distinct-variables.lsp:1:10
+  │
+1 │ (deftype Id<A> :distinct A)
+  │          ^^^^^ a distinct type is not generic
+
+Leave out :distinct for a generic alias, or the variables for a distinct type.

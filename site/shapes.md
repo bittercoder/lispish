@@ -37,6 +37,31 @@ parsed JSON, may carry more keys, as may one given to a record's field. Your edi
 
 Shapes nest, as in `(List {:id Int32 :total Decimal})`. C# sees a shape as a dictionary.
 
+## Distinct types
+
+A name that `deftype` gives is another way to write the same type, so two names for `Double` take each other's values.
+Write `:distinct` to make a type of its own:
+
+```lisp
+(deftype Meters :distinct Double)
+(deftype Feet :distinct Double)
+
+(defn climb [(height :type Meters)]
+  (str "up " (:value height) " metres"))
+
+(climb (Meters 1.5))
+;=> "up 1.5 metres"
+(climb (Feet 5.0))
+;error> height must be Meters
+```
+
+`(Meters x)` makes a value and checks `x` against `Double`. `(:value m)` reads it back, and `Meters?` tests for one.
+Arithmetic is not inherited, so add the numbers that two of them hold and make a new value from the sum. `lispish check`
+and your editor report a mix before the program runs.
+
+The type after `:distinct` can be bounded, as in `(deftype Port :distinct (Integer :min 1 :max 65535))`. A distinct type
+takes no type variables. .NET sees a record struct with a `Value` property.
+
 ## Containers
 
 | Written | Takes |

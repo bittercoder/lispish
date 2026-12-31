@@ -57,7 +57,9 @@ internal static class TypePlace
             }
 
             var before = form.Children.Count(c => c.Start < start && c.End <= start);
-            if (before == 2 || before == 3 && form.Children[2].Kind == NodeKind.String) return new(Part.Type);
+            if (before == 2 || before == 3 && form.Children[2].Kind == NodeKind.String
+                || before > 2 && Word(text, form.Children[before - 1]) == ":distinct")
+                return new(Part.Type);
         }
 
         // After :returns, either the type itself or inside it.

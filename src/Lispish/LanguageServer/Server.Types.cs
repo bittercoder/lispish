@@ -104,7 +104,7 @@ internal sealed partial class Server
                 try
                 {
                     // Read only for the names that no type has, which are reported as they are found.
-                    var (declared_, _, aliased_) = Evaluator.ReadDeftype(form);
+                    var (declared_, _, aliased_, _) = Evaluator.ReadDeftype(form);
                     var variables = GenericName.Split(declared_.Name).Variables;
                     var others = Named(file, lists, unknown: true);
                     TypeSyntax.Read(aliased_, symbol => variables.Contains(symbol.Name) ? new TypeVariable(symbol.Name) : others(symbol));

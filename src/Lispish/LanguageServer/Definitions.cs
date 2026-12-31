@@ -70,7 +70,8 @@ internal static class Definitions
                 var start = index.Offset(list.Position);
                 var nameStart = index.Offset(name.Position);
                 if (Parser.EndOfExpression(text, start) is not { } end) continue;
-                found.Add(new Definition(name.Name, ((Symbol)list.First).Name, SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end)
+                var distinct = DistinctTypes.Is(list);
+                found.Add(new Definition(name.Name, distinct ? "defrecord" : ((Symbol)list.First).Name, distinct ? Struct : SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end)
                 {
                     Aliased = kind == DefinitionKind.TypeAlias
                         ? TypeAliases.In(list).First(a => a.Name.Name == name.Name).Type

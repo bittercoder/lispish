@@ -1,0 +1,7 @@
+error: Unknown option
+  ┌─ types-distinct-unknown-option.lsp:1:17
+  │
+1 │ (deftype Meters :distint Double)
+  │                 ^^^^^^^^ deftype has no :distint option
+
+For a type of its own, write :distinct, as in (deftype Meters :distinct Double).

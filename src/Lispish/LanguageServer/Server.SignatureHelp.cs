@@ -58,6 +58,10 @@ internal sealed partial class Server
     // The signature of a defn, define, defmacro or similar form that is written as a list in the text.
     private static CallSignature? SignatureOfForm(string text, Node form, string name)
     {
+        // (deftype name :distinct type) makes its values from the one that they hold.
+        if (form.Head is { } head && Evaluator.Unprefixed(text[head.Start..head.End]) == "deftype"
+            && form.Children.Any(c => text[c.Start..c.End] == ":distinct"))
+            return CallSignature.Of(name, ["value"]);
         if ((TextDefinition.Case(text, form, name) ?? TextDefinition.Of(text, form)) is not { } definition) return null;
         // (define (name parameter...) ...) says its own name.
         return SignatureHelper.SignatureOf(
