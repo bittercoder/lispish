@@ -43,8 +43,40 @@ It lists under "Change these too" a version that it can't change, such as one wr
 
 ## From 0.7
 
-Lispish {{next}} has no Common Lisp module. A project that used it has to be rewritten in Lispish's own forms. Unquote
-with `~` and `~@`, write characters as `\a` and vectors as `[...]`.
+A condition has to be `true` or `false` in Lispish {{next}}. `nil` and other values are an error.
+
+```lisp
+(if nil 1 2)
+;error> the condition nil is not a Boolean
+```
+
+Test for a value with [`some?`](conditionals.md), and take the first value that isn't `nil` with `??`. This applies to
+`if`, `when`, `cond`, `while`, `not`, `and`, `or` and functions such as the one `filter` calls. In `cond`, write `:else`
+for the last test.
+
+[Records](records.md) and [union](unions.md) cases are now .NET classes:
+
+```lisp
+(defrecord book [title])
+
+(def b (book "Emma"))
+(:title b)
+;=> "Emma"
+```
+
+- Write the fields in a vector, as `[title pages]`.
+- Read a field with `(:title b)` or `(.Title b)`. The `book-title` readers are gone.
+
+Other changes that can stop a program:
+
+- The Common Lisp module is gone. Write `~` and `~@` to unquote, `\a` for a character and `[...]` for a vector.
+- [.NET attributes](class-members.md) go in `(:meta ...)`, which replaces `:attributes`.
+- A list or set is no longer copied into a [.NET collection](dotnet-types.md) that can be written to, such as
+  `List<T>`. Make the copy with `new`, `cast` or `mutable-set`.
+- .NET enum values print as .NET names them, such as `:Monday`. Change code that compares printed text.
+- A `defenum` can't have two values that differ only by case or hyphens.
+- Importing two different types by one name is an error.
+- `lispish check` reports a [`match`](pattern-matching.md) that leaves out a case of a union.
 
 ## From 0.6
 
