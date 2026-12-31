@@ -103,7 +103,7 @@ internal sealed partial class Server
     // Whether a macro's shape says the types of its parts, so that its calls are judged as they are written.
     private bool IsTyped(FileInfo file, string name) =>
         _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
-        && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is { Typing: not null };
+        && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is { Typing.TypesParts: true };
 
     // Every list whose first item is an atom, by where that atom starts.
     private static void CollectCalls(List<Node> nodes, Dictionary<int, Node> found, bool topOnly = false)

@@ -156,7 +156,7 @@ internal sealed partial class Server
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
         UnawaitedTasks(text, syntax, unjudged, Add);
-        if (expansion is not null) AnalyseExpansion(expansion, result, Add);
+        if (expansion is not null) AnalyseExpansion(expansion, text, result, Add);
         return result;
     }
 
@@ -184,7 +184,7 @@ internal sealed partial class Server
     }
 
     // The checks again on the document with its macros expanded, reporting only what lies inside an argument as written.
-    private void AnalyseExpansion(Expansion expansion, List<Finding> written, Report add)
+    private void AnalyseExpansion(Expansion expansion, string original, List<Finding> written, Report add)
     {
         if (SymbolResolver.TryCreate(expansion.Text, FormsFor(expansion.File)) is not { } resolver) return;
         var file = expansion.File;
@@ -201,7 +201,10 @@ internal sealed partial class Server
                 if (expansion.Map[i] != start + i - range.Start) return;
             var at = new TextRange(start, start + range.End - range.Start);
             // What the written code was found to have wrong is not said again in other words.
-            if (!written.Any(f => f.Code == code && f.Range == at)) add(at, message, severity, code, advice: advice);
+            if (!written.Any(f => f.Code == code && f.Range == at))
+                add(at, message, severity, code, advice: advice, whole: whole is null ? null : () => whole() is { } said
+                    ? said with { Primary = said.Primary! with { At = PositionAt(original, at.Start), Length = at.End - at.Start } }
+                    : null);
         }
 
         var names = NamesOf(file, expansion.Text, syntax, uses, expansion);
@@ -211,7 +214,22 @@ internal sealed partial class Server
         WrongArity(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, Mapped);
         var typed = new List<Finding>();
         WrongTypes(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, names, typed, [], []);
-        foreach (var finding in typed) Mapped(finding.Range, Told(finding), finding.Severity, finding.Code!);
+        foreach (var finding in typed)
+            Mapped(finding.Range, finding.Message, finding.Severity, finding.Code!,
+                advice: finding.Hint is { } hint ? new Advice(hint, (_, _) => []) : null,
+                whole: Moved(finding));
+    }
+
+    // What was said of the expansion, without its places there, which are not places of the document.
+    private static Func<Diagnostic?>? Moved(Finding finding) =>
+        finding.Whole is not { Primary: { } primary } whole
+            ? null
+            : () => whole with { Primary = primary with { At = default }, Secondary = [], Fixes = [] };
+
+    private static SourcePosition PositionAt(string text, int offset)
+    {
+        var (line, character) = new TextIndex(text).PositionOf(offset);
+        return new SourcePosition(line + 1, character + 1);
     }
 
     // A use of a name that is marked with deprecate, in the file that defines it or in the language's library. Its own
@@ -394,7 +412,7 @@ internal sealed partial class Server
         _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
         && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is { } shape
         // With types, what is written is judged by them, and nothing need be expanded.
-        && (shape.Typing is not null || FindTemplate(file, name, []) is null);
+        && (shape.Typing is { TypesParts: true } || FindTemplate(file, name, []) is null);
 
     private bool IsOpaque(FileInfo file, string name)
     {

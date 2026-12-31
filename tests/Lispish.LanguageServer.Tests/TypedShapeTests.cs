@@ -125,4 +125,25 @@ public class TypedShapeTests
         Assert.Equal(2, found.Line);
     }
 
+
+    [Fact]
+    public void APlainTypeNameInAShapeStillLetsATemplateBeExpanded()
+    {
+        var found = Assert.Single(Problems("""
+            (defmacro conv [kind value]
+              (declare (shape (:type kind) value))
+              `(list ~value))
+            (defn f [] (conv String (no-such 1)))
+            """));
+        Assert.Contains("no-such", found.Message);
+    }
+
+    [Fact]
+    public void ANameInTurnWithNoTypeIsNotTakenToHoldTheCollection() => Assert.Empty(Problems("""
+        (defmacro each [bindings body]
+          (declare (shape (:in-turn name coll) (:body body R) (:forall [R])))
+          `(for ~bindings ~body))
+        (defn f [(os :type (List Order))] (each [o os] (:total o)))
+        """));
+
 }

@@ -5,7 +5,8 @@ namespace Lispish;
 internal sealed partial class Inference
 {
     // Instance tells apart the pairs of a list of names and values, each of which has its own type variables.
-    private sealed record Slot(SExprBase Code, FormPart Part, PartType? Type, int Instance);
+    // Let is set for what is under :let, where a name holds the value that it is written beside.
+    private sealed record Slot(SExprBase Code, FormPart Part, PartType? Type, int Instance, bool Let = false);
 
     private sealed record ShapedCall(ShapeTyping Typing, string Name, List<Slot> Slots, List<(SExprBase Name, Slot Value)> Pairs);
 
@@ -19,22 +20,22 @@ internal sealed partial class Inference
 
         var shaped = new ShapedCall(typing, head.Name, [], []);
         var instances = 0;
-        Walk(PartWalk.Of(call, shape), 0);
+        Walk(PartWalk.Of(call, shape), 0, let: false);
         return _shaped[call] = shaped;
 
-        void Walk(PartWalk walk, int instance)
+        void Walk(PartWalk walk, int instance, bool let)
         {
             foreach (var item in walk)
             {
                 if (item.Part == PartMatcher.Beyond) continue;
                 if (item.TryGroup(out var members))
                 {
-                    Walk(members, instance);
+                    Walk(members, instance, let || item.Part.Name == ":let");
                     continue;
                 }
 
                 var own = item.NameBoundAfter is null ? instance : ++instances;
-                var slot = new Slot(item.Code, item.Part, typing.Parts.GetValueOrDefault(item.Part), own);
+                var slot = new Slot(item.Code, item.Part, typing.Parts.GetValueOrDefault(item.Part), own, let);
                 if (item.NameBoundAfter is { } name) shaped.Pairs.Add((name, slot));
                 shaped.Slots.Add(slot);
             }
@@ -53,7 +54,7 @@ internal sealed partial class Inference
         foreach (var (name, value) in shaped.Pairs)
             if (typing.Names.GetValueOrDefault(value.Part) is { } declared)
                 bindPattern(name, () => Solved(shaped, declared.Type, value.Instance));
-            else bindValue(name, value.Code);
+            else if (value.Let) bindValue(name, value.Code);
 
         return true;
     }
@@ -75,7 +76,8 @@ internal sealed partial class Inference
                 Say(Tested(test.Code), slot.Code);
             foreach (var (name, type) in shaped.Typing.Introduces)
                 if (!Reassigned.Contains(name.Name))
-                    Mark(slot.Code, name, source.BindingOf(name), new(Holds.Is, Solved(shaped, type, 0)?.Type ?? TypeExpr.Any));
+                    // It is declared nowhere, and the shape's own writing of it may be of another file.
+                    Mark(slot.Code, name, null, new(Holds.Is, Solved(shaped, type, 0)?.Type ?? TypeExpr.Any));
         }
 
         // The test of a shape may be a name, of which to pass is to hold something.

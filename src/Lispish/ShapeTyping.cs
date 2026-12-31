@@ -31,5 +31,8 @@ internal sealed class ShapeTyping
     // Whether a part is a body, which sees the names that the macro binds without their being written.
     public bool IsBody(FormPart part) => Parts.GetValueOrDefault(part)?.Kind == PartTypeKind.Body;
 
+    // Whether it types what is written, rather than only what the call gives, so that nothing need be expanded.
+    public bool TypesParts => Parts.Count > 0 || Names.Count > 0;
+
     public bool IsEmpty => Parts.Count == 0 && Names.Count == 0 && Returns is null && Introduces.Count == 0;
 }

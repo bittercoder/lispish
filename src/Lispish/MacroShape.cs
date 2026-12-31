@@ -133,6 +133,7 @@ internal static class MacroShape
 
         var parts = Parts(written, declaration, typing);
         var signature = parts.Count == 0 ? $"({name})" : $"({name} {string.Join(' ', parts.Select(NativeSignature.Render))})";
+        RequireTypes(typing, declaration);
         var descriptor = new Evaluator.SpecialForm(signature, doc ?? "")
         {
             Parts = parts,
@@ -141,7 +142,6 @@ internal static class MacroShape
             DeclaredName = name,
             Typing = typing.IsEmpty ? null : typing
         };
-        RequireTypes(typing, declaration);
         RequireAgreement(name, parameters, parts, declaration, shape);
         if (checkExample && example is not null) CheckExample(name, descriptor, (List)example[1], declaration);
         return descriptor;
