@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ expect-wrong-item.lsp:1:59
+  │
+1 │ (expect (List {:total Decimal}) (list {:total 1M} {:total "12.50"}))
+  │                                                           ^^^^^^^ this is a String
+
+expect expects key :total of item 2 of the value to be:
+
+    Decimal
+
+But it was given:
+
+    "12.50"
+
+Give a value that fits, or change the declared type.

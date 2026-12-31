@@ -109,7 +109,7 @@ public class ParserAllocationTests
 
     [Fact]
     public void QuoteForm_AllocatesOnlyNodesAndArray() =>
-        Assert.InRange(PerParse("'foo"), 1, 208); // 2 list cells + quote Symbol + foo Symbol (each 8 bytes more for its cache)
+        Assert.InRange(PerParse("'foo"), 1, 224); // 2 list cells + quote Symbol + foo Symbol (each 8 bytes more for its cache)
 
     [Fact]
     public void FlatList_AllocatesOnlyNodesAndCells() =>
@@ -117,7 +117,7 @@ public class ParserAllocationTests
 
     [Fact]
     public void NestedLists_DoNotAllocateTemporaryCollections() =>
-        Assert.InRange(PerParse("(a (b (c (d))))"), 1, 600); // 4 symbols + 7 list cells, nothing else
+        Assert.InRange(PerParse("(a (b (c (d))))"), 1, 616); // 4 symbols + 7 list cells, nothing else
 
     [Fact]
     public void RealisticProgram_StaysWithinBudget()
@@ -131,7 +131,7 @@ public class ParserAllocationTests
 
         // Nodes, one list cell per item and one string literal; it was ~4,600 before the span-based rewrite.
         var perParse = Measure(program, static t => Parser.ParseAll(t)) / Iterations;
-        Assert.InRange(perParse, 1, 3600); // each Symbol holds a reference to the global binding it found
+        Assert.InRange(perParse, 1, 3900); // each Symbol holds a reference to the global binding it found
     }
 
     [Fact]

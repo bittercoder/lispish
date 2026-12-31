@@ -6,6 +6,9 @@ namespace Lispish;
 // The type declared for one parameter, or for a name that def binds.
 internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At)
 {
+    // Whether the type was not declared but is what a matches? found.
+    public bool Matched { get; init; }
+
     // Why the type is what it is, where it was worked out and not declared.
     public string? Why { get; init; }
 }
@@ -280,10 +283,11 @@ public sealed partial class Evaluator
             : null;
 
     // Whether a value fits, and what is bound for it.
-    private bool TryAdmit(SExprBase value, TypeExpr type, Environment scope, SourcePosition at, out SExprBase bound)
+    private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
+        out SExprBase bound)
     {
-        var fits = Fits(value, type, scope, at);
-        bound = fits ? Converted(value, type) : value;
+        var fits = Fits(value, declared.Type, scope, at);
+        bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         return fits;
     }
 
@@ -297,7 +301,7 @@ public sealed partial class Evaluator
         {
             var index = i < positional ? i : closure.IsVariadic ? positional : -1;
             if (index < 0 || types.Each[index] is not { } declared) continue;
-            if (!TryAdmit(args[i], declared.Type, types.Scope, at, out var converted))
+            if (!TryAdmit(CalledName(closure, call), declared, args[i], types.Scope, at, out var converted))
                 throw WrongArgument(CalledName(closure, call), declared, args[i], types.Scope,
                     ExpressionAt(call, args.Length, i), at);
             if (Mismatch.HasShape(declared.Type)
@@ -421,7 +425,7 @@ public sealed partial class Evaluator
 
     // What a function or macro gave, as it is to be passed on; a result that its :returns refuses is an error.
     private SExprBase CheckResult(string name, DeclaredParameter returns, SExprBase value, Environment scope, SourcePosition at) =>
-        TryAdmit(value, returns.Type, scope, at, out var bound)
+        TryAdmit(name, returns, value, scope, at, out var bound)
             ? bound
             : throw (WrongInside(name, TheResult, returns, value, scope, null, at) ?? WrongResult(name, returns, value, at));
 
@@ -484,7 +488,7 @@ public sealed partial class Evaluator
     {
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
         var unknown = UnknownKey("def", declared, written, written.Position);
-        if (TryAdmit(value, declared.Type, env, written.Position, out var bound))
+        if (TryAdmit("def", declared, value, env, written.Position, out var bound))
             return unknown is null ? bound : throw unknown;
         throw unknown
               ?? WrongInside("def", declared.Name, declared, value, env, written, written.Position)

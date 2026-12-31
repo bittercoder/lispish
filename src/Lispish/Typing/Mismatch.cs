@@ -69,15 +69,24 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
     /// literal as the type takes it.
     /// </summary>
     public static Mismatch? Find(SExprBase value, TypeExpr type, bool written, Func<SExprBase, SExprBase, bool>? passes = null,
-        Func<SExprBase, TypeExpr, SExprBase>? read = null)
+        Func<SExprBase, TypeExpr, SExprBase>? read = null) => All(value, type, written, passes, read).FirstOrDefault();
+
+    /// <summary>As <see cref="Find"/>, but everything that the type refuses.</summary>
+    public static IEnumerable<Mismatch> All(SExprBase value, TypeExpr type, bool written,
+        Func<SExprBase, SExprBase, bool>? passes = null, Func<SExprBase, TypeExpr, SExprBase>? read = null)
     {
-        if (written && value is Symbol or List) return null;
-        var inner = Inner(value, type, written, passes, read);
-        if (inner is not null) return inner;
+        if (written && value is Symbol or List) yield break;
+        var inner = false;
+        foreach (var found in Inner(value, type, written, passes, read))
+        {
+            inner = true;
+            yield return found;
+        }
+
         // What holds code is not yet the value that it will be.
-        if (written && !IsData(value)) return null;
+        if (inner || written && !IsData(value)) yield break;
         var given = read?.Invoke(value, type) ?? value;
-        return TypeRules.Accepts(given, type, passes) ? null : new(Trouble.Wrong, [], value, type);
+        if (!TypeRules.Accepts(given, type, passes)) yield return new(Trouble.Wrong, [], value, type);
     }
 
     /// <summary>The first key of a written map that its shape does not have, or null.</summary>
@@ -119,13 +128,13 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
         _ => type
     };
 
-    private static Mismatch? Inner(SExprBase value, TypeExpr type, bool written, Func<SExprBase, SExprBase, bool>? passes,
-        Func<SExprBase, TypeExpr, SExprBase>? read)
+    private static IEnumerable<Mismatch> Inner(SExprBase value, TypeExpr type, bool written,
+        Func<SExprBase, SExprBase, bool>? passes, Func<SExprBase, TypeExpr, SExprBase>? read)
     {
-        Mismatch? Of(SExprBase held, TypeExpr of) => Find(held, of, written, passes, read);
+        IEnumerable<Mismatch> Of(SExprBase held, TypeExpr of) => All(held, of, written, passes, read);
 
-        Mismatch? Items(IEnumerable<SExprBase> items, Func<int, TypeExpr> of) =>
-            items.Select((held, i) => Of(held, of(i))?.Within(new(i))).FirstOrDefault(m => m is not null);
+        IEnumerable<Mismatch> Items(IEnumerable<SExprBase> items, Func<int, TypeExpr> of) =>
+            items.SelectMany((held, i) => Of(held, of(i)).Select(m => m.Within(new(i))));
 
         var held = Held(type);
         switch (value, held)
@@ -133,32 +142,37 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
             case (MapValue map, ShapeType shape):
                 // A key that is worked out may be any of them.
                 var computed = written && map.Items.Keys.Any(k => k is Symbol or List);
-                if (written && FindUnknownKey(value, held) is { Path.Count: 0 } unknown) return unknown;
+                if (written && FindUnknownKey(value, held) is { Path.Count: 0 } unknown) yield return unknown;
                 if (!computed)
                     foreach (var entry in shape.Entries)
                         if (!entry.Optional && !map.Items.ContainsKey(new KeywordValue(entry.Key)))
-                            return new(Trouble.MissingKey, [], value, type) { Key = new KeywordValue(entry.Key) };
-                return Each(map, shape, Of);
+                            yield return new(Trouble.MissingKey, [], value, type) { Key = new KeywordValue(entry.Key) };
+                foreach (var entry in shape.Entries)
+                    if (map.Items.TryGetValue(new KeywordValue(entry.Key), out var has))
+                        foreach (var wrong in Of(has, entry.Type))
+                            yield return wrong.Within(new(0, new KeywordValue(entry.Key)));
+                break;
             case (MapValue map, NamedType { Name: "Map", Arguments: [var key, var of] }):
                 foreach (var entry in map.Items.OrderBy(e => (e.Key.Position.Line, e.Key.Position.Column))
                              .ThenBy(e => e.Key.ToSyntax(), StringComparer.Ordinal))
                 {
-                    if (Of(entry.Key, key) is { } wrongKey) return wrongKey.Within(new(0, entry.Key, IsKey: true));
-                    if (Of(entry.Value, of) is { } wrong) return wrong.Within(new(0, entry.Key));
+                    foreach (var wrong in Of(entry.Key, key)) yield return wrong.Within(new(0, entry.Key, IsKey: true));
+                    foreach (var wrong in Of(entry.Value, of)) yield return wrong.Within(new(0, entry.Key));
                 }
 
-                return null;
+                break;
             case (List or VectorValue or DotNetObject, TupleType tuple) when TypeRules.Items(value) is { } items:
                 var all = items.ToList();
-                return all.Count == tuple.Items.Count
-                    ? Items(all, i => tuple.Items[i])
-                    : new(Trouble.Count, [], value, tuple);
-            // A set has no places to name, so only lists and vectors are walked.
-            case (List or VectorValue or DotNetObject, NamedType { Arguments: [var each] } named)
-                when IsKind(value, named.Name) && TypeRules.Items(value) is { } walked:
-                return Items(walked, _ => each);
-            default:
-                return null;
+                if (all.Count != tuple.Items.Count) yield return new(Trouble.Count, [], value, tuple);
+                else
+                    foreach (var wrong in Items(all, i => tuple.Items[i]))
+                        yield return wrong;
+                break;
+            // A set has no places to name, so only sequences are walked.
+            case (_, NamedType { Arguments: [var each] } named)
+                when value is not SetValue && IsKind(value, named.Name) && TypeRules.Items(value) is { } walked:
+                foreach (var wrong in Items(walked, _ => each)) yield return wrong;
+                break;
         }
     }
 
@@ -166,7 +180,8 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
     {
         List => name is "List" or "Seq",
         VectorValue => name is "Vector" or "Seq",
-        _ => name is "Array" or "Seq"
+        DotNetObject => name is "Array" or "Seq",
+        _ => name is "Seq"
     };
 
     internal static bool IsData(SExprBase code) => code switch
