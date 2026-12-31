@@ -567,7 +567,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
             ['(defn f [(s :type String)] (.| s', '|', 'ToUpper'],
             [`${union}(defn f [(s :type Shape)] (match s (|)))`, '|', 'circle r'],
             [`${union}(defn f [(s :type Shape)] (match s (|`, '|', 'circle r'],
-            ['(defn f [(o :type (one-of :a :b))] (= o |', '|', ':a'],
+            ['(defn f [(o :type (one-of :a :b))] (= o :|', '|', ':a'],
             ['(defrecord Order [id total])\n(defn f [(o :type Order)] (:| o))', '|', ':total'],
         ]) {
             await typeAt(code.replace(mark, ''), code.indexOf(mark));
