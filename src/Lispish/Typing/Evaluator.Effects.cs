@@ -169,6 +169,10 @@ public sealed partial class Evaluator
                     else Add(Effect.Unknown, caller, $"{symbol.Name}, which it is given", symbol.Position);
                     break;
                 // Called with nothing, so that one that is given a function in turn cannot be told.
+                // With no call written, any of its overloads may be.
+                case Symbol { Package: not null } member:
+                    Member(member, null, env, locals, caller, member.Position);
+                    break;
                 case Symbol symbol:
                     Call(new List([symbol]) { Position = symbol.Position }, env, locals, caller);
                     break;
@@ -199,6 +203,10 @@ public sealed partial class Evaluator
             {
                 case Symbol { Package: not null } member:
                     Member(member, null, env, locals, caller, member.Position);
+                    break;
+                case Symbol symbol when !locals.Contains(symbol.Name) && MayBeChain(symbol) && !env.TryLookup(symbol, out _)
+                                        && DotChain(symbol, env) is { StaticRoot: true, Links.Length: 0 } chain:
+                    Member(chain.Root, null, env, locals, caller, symbol.Position);
                     break;
                 case Symbol symbol when !locals.Contains(symbol.Name) && IsDotNet(symbol.Name) && !env.TryLookup(symbol.Name, out _):
                     Add(Effect.Unknown, caller, symbol.Name, symbol.Position);
@@ -584,7 +592,7 @@ public sealed partial class Evaluator
         if (args[0] is Symbol { Package: not null } dotNet)
         {
             var walk = new EffectWalk(this, Declarations());
-            walk.Code(new List([dotNet]), scope, new(), dotNet.ToSyntax());
+            walk.Code(dotNet, scope, new(), dotNet.ToSyntax());
             return EffectData(new Effects([.. walk.Found.Causes.Select(c => c with { Chain = [] })], []));
         }
 

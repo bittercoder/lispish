@@ -12,7 +12,7 @@ Reflection doesn't say what a .NET method changes. `declare-dotnet` does, so tha
 ;=> :effects
 ```
 
-`:effect` is `:pure`, `:reads` or `:effects`. A member that nothing is said of stays `:unknown`. An `:effect` after the
+`:effect` is `:pure`, `:reads` or `:effects`. Write the type's full name. A member that nothing is said of stays `:unknown`. An `:effect` after the
 type covers every member that has no line of its own.
 
 ```lisp
@@ -36,8 +36,8 @@ declaration of a member that .NET doesn't have.
 A library can carry declarations for another library's types, in [its `.lsp` files](making-libraries.md). Listing the
 package in `project.lsp` is enough.
 
-Your program's declarations win over a package's, and a package's over Lispish's own. Where two packages disagree, your
-editor warns and the more cautious effect is used.
+Your program's declarations win over a package's, and a package's over Lispish's own. Where two packages disagree, the
+more cautious effect is used, and your editor warns at a call written `Type:Member`.
 
 A file can name the versions of an assembly that it describes. Its declarations are ignored for other versions.
 

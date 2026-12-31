@@ -39,47 +39,27 @@ internal sealed class DeclarationSet
         }
     }
 
+    public bool HasCollectibleTypes => _types.Keys.Any(t => t.IsCollectible);
+
     private static bool SameParameters(MemberLine one, MemberLine other) =>
         one.Parameters is null || other.Parameters is null
             ? one.Parameters is null && other.Parameters is null
             : one.Parameters.SequenceEqual(other.Parameters);
 
-    /// <summary>
-    /// What this source says of a member called with a number of arguments, or read where that is null. Null where
-    /// an overload that may be picked is not covered.
-    /// </summary>
-    public Declared? Of(Type type, string member, int? arguments)
+    /// <summary>What this source says of one overload of a member, or of a property or field where that is null.</summary>
+    public Declared? On(Type type, string member, ParameterInfo[]? parameters)
     {
         if (!_types.TryGetValue(type, out var held)) return null;
-        var whole = held.LastOrDefault(l => l.Member is null);
-        var lines = held.Where(l => l.Member == member).ToArray();
-        var plain = lines.LastOrDefault(l => l.Parameters is null) ?? whole;
-        var methods = DotNetDeclarations.Methods(type, member);
-        if (methods.Length == 0)
-            return plain?.Effect is { } effect ? new Declared(effect, []) : null;
-
-        Declared? found = null;
-        foreach (var method in methods)
-        {
-            var parameters = method.GetParameters();
-            if (arguments is { } count && !Takes(parameters, count)) continue;
-            var line = lines.LastOrDefault(l => l.Parameters is not null && Matches(l.Parameters, parameters)) ?? plain;
-            if (line?.Effect is not { } effect) return null;
-            // What a member is handed to call is looked at, whether or not the line says so.
-            var calls = Enumerable.Range(0, parameters.Length)
-                .Where(i => typeof(Delegate).IsAssignableFrom(parameters[i].ParameterType) || parameters[i].Name == line.Of);
-            var here = new Declared(effect, [.. calls]);
-            found = found is null ? here : found.With(here);
-        }
-
-        return found;
-    }
-
-    private static bool Takes(ParameterInfo[] parameters, int count)
-    {
-        var required = parameters.Count(p => !p.IsOptional && !p.IsDefined(typeof(ParamArrayAttribute)));
-        return count >= required
-               && (count <= parameters.Length || parameters is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute)));
+        var line = (parameters is null
+                       ? null
+                       : held.LastOrDefault(l => l.Member == member && l.Parameters is not null && Matches(l.Parameters, parameters)))
+                   ?? held.LastOrDefault(l => l.Member == member && l.Parameters is null)
+                   ?? held.LastOrDefault(l => l.Member is null);
+        if (line?.Effect is not { } effect) return null;
+        // What a member is handed to call is looked at, whether or not the line says so.
+        var calls = Enumerable.Range(0, parameters?.Length ?? 0).Where(i =>
+            typeof(Delegate).IsAssignableFrom(parameters![i].ParameterType) || parameters[i].Name == line.Of);
+        return new Declared(effect, [.. calls]);
     }
 
     internal static bool Matches(IReadOnlyList<(string Name, string? Type)> written, ParameterInfo[] parameters) =>
@@ -101,23 +81,68 @@ internal sealed class DeclarationSet
 internal sealed class DotNetDeclarations(
     DeclarationSet program, IReadOnlyList<(string Id, DeclarationSet Set)> packages, IReadOnlySet<string>? trusted = null)
 {
-    /// <summary>What is said of a member; null if nothing is.</summary>
+    /// <summary>
+    /// What is said of a member called with a number of arguments, or named where that is null. Null where an overload
+    /// that may be picked is not covered.
+    /// </summary>
     public Declared? Of(Type type, string member, int? arguments) =>
-        program.Of(type, member, arguments)
-        ?? Most(packages.Select(p => p.Set.Of(type, member, arguments)))
-        ?? BuiltIn.Value.Of(type, member, arguments);
+        Over(type, member, arguments, parameters =>
+            program.On(type, member, parameters) ?? Packaged(type, member, parameters, packages)
+            ?? BuiltIn.Value.On(type, member, parameters));
 
     /// <summary>Whether an editor may run the member: it is pure by every account, and by one that it may believe.</summary>
     public bool MayRun(Type type, string member, int? arguments) =>
         Of(type, member, arguments)?.Effect == "pure"
-        && (Most(packages.Where(p => trusted?.Contains(p.Id) == true).Select(p => p.Set.Of(type, member, arguments)))
-            ?? BuiltIn.Value.Of(type, member, arguments))?.Effect == "pure";
+        && Over(type, member, arguments, parameters =>
+                Packaged(type, member, parameters, packages.Where(p => trusted?.Contains(p.Id) == true))
+                ?? BuiltIn.Value.On(type, member, parameters))?.Effect == "pure";
+
+    private static Declared? Packaged(
+        Type type, string member, ParameterInfo[]? parameters, IEnumerable<(string Id, DeclarationSet Set)> among) =>
+        Most(among.Select(p => p.Set.On(type, member, parameters)));
+
+    // Each overload that may be picked is answered for on its own, so that a line for one of them is not lost.
+    private static Declared? Over(
+        Type type, string member, int? arguments, Func<ParameterInfo[]?, Declared?> said)
+    {
+        var overloads = Overloads(type, member);
+        if (overloads.Length == 0) return said(null);
+        Declared? found = null;
+        foreach (var parameters in overloads.Select(o => o.GetParameters()))
+        {
+            if (arguments is { } count && !Takes(parameters, count)) continue;
+            if (said(parameters) is not { } here) return null;
+            found = found is null ? here : found.With(here);
+        }
+
+        return found;
+    }
+
+    private static bool Takes(ParameterInfo[] parameters, int count)
+    {
+        var required = parameters.Count(p => !p.IsOptional && !p.IsDefined(typeof(ParamArrayAttribute)));
+        return count >= required
+               && (count <= parameters.Length || parameters is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute)));
+    }
+
+    // The methods of a name, or the constructors, which are written new.
+    internal static MethodBase[] Overloads(Type type, string name) =>
+        name == "new"
+            ? type.GetConstructors()
+            :
+            [
+                .. type.GetMember(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static
+                                        | BindingFlags.FlattenHierarchy)
+                    .OfType<MethodInfo>().Where(m => !m.IsSpecialName)
+            ];
 
     /// <summary>The packages that say different things of a member, where the program says nothing of it.</summary>
     public (string[] Packages, string Effect)? Disagreement(Type type, string member)
     {
-        if (program.Of(type, member, null) is not null) return null;
-        var said = packages.Select(p => (p.Id, Said: p.Set.Of(type, member, null))).Where(p => p.Said is not null).ToArray();
+        if (Over(type, member, null, parameters => program.On(type, member, parameters)) is not null) return null;
+        var said = packages
+            .Select(p => (p.Id, Said: Over(type, member, null, parameters => p.Set.On(type, member, parameters))))
+            .Where(p => p.Said is not null).ToArray();
         if (said.Select(p => p.Said!.Effect).Distinct().Count() < 2) return null;
         return ([.. said.Select(p => p.Id)], Most(said.Select(p => p.Said))!.Effect);
     }
@@ -132,12 +157,6 @@ internal sealed class DotNetDeclarations(
 
     // The type that declarations are kept by: a generic type's definition.
     internal static Type Definition(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
-
-    internal static MethodInfo[] Methods(Type type, string name) =>
-    [
-        .. type.GetMember(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
-            .OfType<MethodInfo>().Where(m => !m.IsSpecialName)
-    ];
 
     internal static readonly Lazy<DeclarationSet> BuiltIn = new(() =>
     {
@@ -158,7 +177,8 @@ internal sealed class DotNetDeclarations(
             if (form is not { IsEmpty: false, First: Symbol { Name: var head } }) continue;
             try
             {
-                if (head == "declare-dotnet-assembly" && !DotNetDeclaration.Assembly(form).Holds) return [];
+                // As when the file is run, it covers what follows it.
+                if (head == "declare-dotnet-assembly" && !DotNetDeclaration.Assembly(form).Holds) break;
                 if (head == "declare-dotnet") lines.AddRange(DotNetDeclaration.Read(form).Lines(named));
             }
             // What is written wrongly is reported where it is run or checked.
@@ -170,12 +190,17 @@ internal sealed class DotNetDeclarations(
         return lines;
     }
 
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PackageLibrary, DeclarationSet> OfPackages = new();
+    private sealed record Resolved(int Assemblies, DeclarationSet Set);
 
-    internal static DeclarationSet OfPackage(PackageLibrary library) => OfPackages.GetValue(library, static found =>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PackageLibrary, Resolved> OfPackages = new();
+
+    internal static DeclarationSet OfPackage(PackageLibrary library)
     {
+        // A type is found only once its assembly is loaded, so what was found is good until another is.
+        var assemblies = DotNet.AssembliesLoaded;
+        if (OfPackages.TryGetValue(library, out var known) && known.Assemblies == assemblies) return known.Set;
         var set = new DeclarationSet([]);
-        foreach (var text in found.Files.Values.Where(t => t.Contains("declare-dotnet", StringComparison.Ordinal)))
+        foreach (var text in library.Files.Values.Where(t => t.Contains("declare-dotnet", StringComparison.Ordinal)))
         {
             try
             {
@@ -186,6 +211,8 @@ internal sealed class DotNetDeclarations(
             }
         }
 
+        // What may be unloaded is not kept.
+        if (!set.HasCollectibleTypes) OfPackages.AddOrUpdate(library, new Resolved(assemblies, set));
         return set;
-    });
+    }
 }

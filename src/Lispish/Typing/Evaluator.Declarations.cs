@@ -10,13 +10,13 @@ public sealed partial class Evaluator
 
     internal void UsePackages(PackageScope packages) => _packages = packages;
 
-    internal void EvalDeclareDotnet(List form, Environment env)
+    internal void EvalDeclareDotnet(List form)
     {
         var declaration = DotNetDeclaration.Read(form);
         // What a package declares is read from the package, so that it is not taken for the program's own.
         if (PackagePath.Is(form.Position.File)) return;
         if (SourceStore.Find(form.Position) is { } source && _declaredForOthers.Contains(source)) return;
-        _declaredMembers.Add(declaration.Lines(written => NamedDotNetType(written, env)));
+        _declaredMembers.Add(declaration.Lines(DotNetDeclarations.Named));
     }
 
     internal void EvalDeclareDotnetAssembly(List form)
@@ -25,7 +25,7 @@ public sealed partial class Evaluator
         if (SourceStore.Find(form.Position) is { } source) _declaredForOthers.Add(source);
     }
 
-    // A .NET type as it is written in a declaration, with the names that are imported there.
+    // A .NET type as it is written in code, with the names that are imported there.
     internal static Type? NamedDotNetType(string written, Environment env)
     {
         return DotNetDeclarations.Named(ExpandAliases(written, env));

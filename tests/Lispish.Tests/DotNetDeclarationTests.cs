@@ -97,3 +97,31 @@ public sealed class DotNetDeclarationCompletionTests
     [InlineData("(declare-dotnet System.Gui|")]
     public void Type_names_are_completed(string source) => Assert.Contains("Guid", Offered(source));
 }
+
+/// <summary>Overloads, members that are named rather than called, and constructors.</summary>
+public sealed class DotNetDeclarationOverloadTests
+{
+    private static string Effect(string program)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(program);
+        return evaluator.EvalAll("(:effect (effect-of f))").ToSyntax();
+    }
+
+    [Theory]
+    // Trim(char) is the program's, and Trim(params char[]) is still the built-in one.
+    [InlineData("(declare-dotnet System.String (member Trim [trimChar] :effect :effects))\n(defn f [] (.Trim \"a\" \\x))", ":effects")]
+    [InlineData("(defn f [] (map System.Math:Abs [1]))", ":pure")]
+    [InlineData("(defn f [] System.Environment.NewLine)\n(declare-dotnet System.Environment (member NewLine :effect :reads))", ":reads")]
+    [InlineData("(declare-dotnet System.Threading.Thread :effect :pure)\n(defn f [] (System.Threading.Thread:new (fn [] (println 1))))", ":effects")]
+    public void The_declaration_that_fits_is_used(string program, string expected) =>
+        Assert.Equal(expected, Effect(program));
+
+    [Fact]
+    public void A_member_that_is_named_is_asked_about()
+    {
+        using var evaluator = new Evaluator();
+
+        Assert.Equal(":pure", evaluator.EvalAll("(:effect (effect-of System.Math:Abs))").ToSyntax());
+    }
+}

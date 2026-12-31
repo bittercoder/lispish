@@ -60,7 +60,7 @@ public sealed partial class Completer
         if (list == form || before is not ["member"]) return null;
 
         var written = text[form.Children[1].Start..form.Children[1].End];
-        if (Evaluator.NamedDotNetType(ExpandAlias(written, text), evaluator.GlobalScope) is not { } type) return null;
+        if (DotNetDeclarations.Named(written) is not { } type) return null;
         var members = type.GetMembers(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance
                                       | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.FlattenHierarchy)
             .Where(m => m is not System.Reflection.ConstructorInfo

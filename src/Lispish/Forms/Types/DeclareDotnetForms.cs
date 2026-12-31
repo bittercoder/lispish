@@ -10,13 +10,14 @@ internal sealed class DeclareDotnetForm() : KernelForm("declare-dotnet")
         CheckStatically = static (_, form) => DotNetDeclaration.Read(form),
         Example = "(declare-dotnet System.Environment (member GetEnvironmentVariable :effect :reads))",
         Parts = [FormPart.Data("[rest...]")],
+        Types = ["Type"],
         Arity = new(1, int.MaxValue, "type")
     };
 
     public override Step Evaluate(EvalContext context, List form)
     {
-        var (evaluator, env) = Reach(context);
-        evaluator.EvalDeclareDotnet(form, env);
+        var (evaluator, _) = Reach(context);
+        evaluator.EvalDeclareDotnet(form);
         return Step.Value(NilValue.Instance);
     }
 }
@@ -29,7 +30,7 @@ internal sealed class DeclareDotnetAssemblyForm() : KernelForm("declare-dotnet-a
     protected override Evaluator.SpecialForm Describe() => new(DotNetDeclaration.AssemblyUsage, "Says which versions of an assembly the file's declare-dotnet forms describe; they are passed over for others.")
     {
         CheckStatically = static (_, form) => DotNetDeclaration.Assembly(form),
-        Example = "(declare-dotnet-assembly \"System.Private.CoreLib\" :versions \"[10.0,)\")",
+        Example = "(declare-dotnet-assembly \"System.Private.CoreLib\" :versions \"(9.0,)\")",
         Parts = [FormPart.Data("[rest...]")],
         Arity = new(3, 4, "name", ":versions")
     };

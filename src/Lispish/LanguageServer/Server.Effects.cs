@@ -79,7 +79,7 @@ internal sealed partial class Server
             return new TextRange(start, start + written.ToSyntax().Length);
         }
 
-        if (declares) Missing(forms, scope, Over, add);
+        if (declares) Missing(forms, Over, add);
         if (!packaged) return;
         foreach (var qualified in resolver.QualifiedNames)
         {
@@ -93,8 +93,7 @@ internal sealed partial class Server
         }
     }
 
-    private void Missing(
-        IReadOnlyList<SExprBase> forms, Evaluator.TextScope scope, Func<SExprBase, TextRange> over, Report add)
+    private void Missing(IReadOnlyList<SExprBase> forms, Func<SExprBase, TextRange> over, Report add)
     {
         foreach (var form in forms.OfType<List>())
         {
@@ -118,10 +117,13 @@ internal sealed partial class Server
             }
 
             var written = declaration.Type.ToSyntax();
-            if (Evaluator.NamedDotNetType(written, scope.Env) is not { } type)
+            if (DotNetDeclarations.Named(written) is not { } type)
             {
+                if (!written.Contains('.'))
+                    add(over(declaration.Type), $"declare-dotnet: write the full name of {written}, with its namespace",
+                        Warning, "unknown-type");
                 // Another may be of an assembly that is not loaded here.
-                if (written.StartsWith("System.", StringComparison.Ordinal))
+                else if (written.StartsWith("System.", StringComparison.Ordinal))
                     add(over(declaration.Type), $"'{written}' is not a .NET type", Warning, "unknown-type",
                         advice: AdviseType(written.Split('<')[0]));
                 continue;
@@ -142,9 +144,7 @@ internal sealed partial class Server
 
                 if (member.Parameters is not { } parameters) continue;
                 (string, string?)[] asked = [.. parameters.Select(p => (p.Name.Name, (p.Type as Symbol)?.ToSyntax()))];
-                System.Reflection.MethodBase[] overloads = name == "new"
-                    ? type.GetConstructors()
-                    : DotNetDeclarations.Methods(type, name);
+                var overloads = DotNetDeclarations.Overloads(type, name);
                 if (!overloads.Any(o => DeclarationSet.Matches(asked, o.GetParameters())))
                     add(over(member.Member),
                         $"no overload of {written}:{name} takes [{string.Join(' ', parameters.Select(p => p.Type is null ? p.Name.Name : $"({p.Name.Name} :type {p.Type.ToSyntax()})"))}]",

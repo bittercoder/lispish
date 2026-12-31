@@ -31,7 +31,7 @@ public sealed partial class Evaluator
 
         var program = new DeclarationSet(_declaredMembers);
         foreach (var file in (modules ?? []).Append(forms))
-            program.Add(DotNetDeclarations.Read(file, written => NamedDotNetType(written, scope)));
+            program.Add(DotNetDeclarations.Read(file, DotNetDeclarations.Named));
         return new TextScope(scope, atoms, Declarations(program, libraries, trusted));
     }
 
