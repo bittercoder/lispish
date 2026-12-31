@@ -110,12 +110,37 @@ public sealed partial class Completer
         return current;
     }
 
+    // The .NET type that a type as written is carried by, or null where that says nothing of its members.
+    private Type? MatchedType(string text, Node written)
+    {
+        try
+        {
+            var type = Narrowing.Read(text, written) is { } one ? Mismatch.Held(TypeSyntax.Read(one)) : null;
+            if (type is not NamedType named) return null;
+            var carrier = BuiltInType.All.GetValueOrDefault(named.Name)?.Carrier
+                          ?? (DotNet.TryFindType(ExpandAlias(named.Name, text), out var found) ? found : null);
+            return Usable(carrier) && carrier != typeof(object) ? carrier : null;
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
     // What a name is, if it is a variable: a local of the forms around the cursor, then what the text defines, then what
     // the session has.
     private Type? TypeOfVariable(string name, string text, int cursor, int depth)
     {
         var syntax = Syntax.Of(text);
         string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
+
+        // A test of a name says nothing of another that is bound by it nearer the cursor.
+        int? BoundAt(int offset) => CompletionScope.Locals(text, syntax, offset, -1, Forms)
+            .Where(l => l.Name == name).Select(l => (int?)l.At.Start).FirstOrDefault();
+
+        foreach (var (type, asked) in Narrowing.At(text, syntax, cursor, name))
+            if (BoundAt(asked.Start) == BoundAt(cursor) && MatchedType(text, type) is { } matched)
+                return matched;
 
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {

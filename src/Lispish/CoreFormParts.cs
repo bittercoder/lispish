@@ -15,6 +15,8 @@ internal static class CoreFormParts
 
     public static FormPart NameOrValue(string written) => Value(written) with { Special = PartSpecial.NameOrValue };
 
+    public static FormPart Type(string written) => Data(written) with { Special = PartSpecial.TypeName };
+
     public static FormPart Template(string written) => Code(written) with { Special = PartSpecial.Template };
 
     public static FormPart Place(string written) => Value(written) with { Special = PartSpecial.Place };

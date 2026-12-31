@@ -86,12 +86,15 @@ public sealed partial class Evaluator
     private static TypeExpr TypeOfKey(Mismatch wrong) =>
         ShapeOf(wrong.Type).Entries.First(e => e.Key == ((KeywordValue)wrong.Key!).Name).Type;
 
+    // Runs a test that was written in a type, as of where.
+    private Func<SExprBase, SExprBase, bool> Passes(Environment scope, SourcePosition at) =>
+        (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy;
+
     // The error of what is inside a value that was refused, or null if the value as a whole is what is wrong.
     private EvalException? WrongInside(string name, string subject, DeclaredParameter declared, SExprBase value,
         Environment scope, SExprBase? written, SourcePosition at)
     {
-        var found = Mismatch.Find(value, declared.Type, written: false,
-            (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy);
+        var found = Mismatch.Find(value, declared.Type, written: false, Passes(scope, at));
         if (found is null || found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return null;
         var reached = false;
         var position = written is null ? default : found.PositionIn(written, out reached);

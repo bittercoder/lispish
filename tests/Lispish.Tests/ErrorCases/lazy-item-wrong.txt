@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ lazy-item-wrong.lsp:4:1
+  │
+1 │ (defn total [(prices :type (Seq Integer))]
+  │                            ------------- prices is declared here
+  ⋮
+4 │ (total (map (fn [p] (if (= p 2) "two" p)) (list 1 2 3)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ item 2 of prices is a String
+
+total expects item 2 of prices to be:
+
+    Integer
+
+But it was given:
+
+    "two"
+
+Give a value that fits, or change the declared type.
