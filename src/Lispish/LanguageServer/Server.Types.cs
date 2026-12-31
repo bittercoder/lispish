@@ -143,9 +143,10 @@ internal sealed partial class Server
             results[use.Name] = null;
             var origin = _crossFile.OriginOf(file, use.Name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
-            var gives = defining.Uri == file.Uri
-                ? Body(defining, lists, own) is { } body ? inference.TypeOf(body) : null
-                : ResultElsewhere(defining, own);
+            var gives = origin is null && file.Definitions.All(d => d.Name != own) ? ResultInSession(own)
+                : defining.Uri != file.Uri ? ResultElsewhere(defining, own)
+                : Body(defining, lists, own) is { } body ? inference.TypeOf(body)
+                : null;
             return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
                 ? null
                 : new(gives.Type, $"{use.Name} gives {Unify.Show(gives.Type)}");
@@ -171,7 +172,7 @@ internal sealed partial class Server
             if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
             if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
             if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
-            return library is null ? null : new Callable.Library(library);
+            return library is null || !LibraryClaims ? null : new Callable.Library(library);
         };
         typeSource.Report = (message, at, label, origin, hint) => Emit(new Diagnostic("Wrong type")
         {
@@ -213,8 +214,11 @@ internal sealed partial class Server
             if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                 for (var i = 0; i + 1 < bindings.Count; i += 2)
                     BindValue(bindings[i], bindings[i + 1]);
-            else if (head.Name == "def" && form.Count == 3)
-                BindValue(form[1], form[2]);
+            else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
+                     && !DefinitionHeads.IsAsync(definer))
+                BindValue(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                    ? TypeSyntax.Split(annotated).Parameter
+                    : form[1], form[2]);
             else if (language && head.Name is "if-let" or "when-let" && form.Count > 2
                      && BindingList.Items(form[1]) is [var named_, var value])
                 BindPattern(named_, () => inference.TypeOf(value) is not { } found

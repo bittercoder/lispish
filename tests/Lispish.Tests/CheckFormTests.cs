@@ -51,4 +51,18 @@ public sealed class CheckFormTests
     [InlineData("(infer (System.Math:Abs -1))", "{:type Any :knowledge :unknown :because \"what a .NET member gives is not known\"}")]
     public void Infer_says_what_type_an_expression_would_give(string source, string expected) =>
         Assert.Equal("true", Eval($"(= {source} {expected.Replace("Integer", "(quote Integer)").Replace("String", "(quote String)").Replace("Vector", "(quote Vector)").Replace("Any", "(quote Any)")})"));
+
+    [Theory]
+    [InlineData("(infer (if (pos? total) 1 2))", "Integer")]
+    [InlineData("(infer (let [a \"a\"] a))", "String")]
+    [InlineData("(do (defn one [] 1) (infer (one)))", "Integer")]
+    [InlineData("(do (defn twice [(n :type Int32)] (if (pos? n) n n)) (defn both [] (let [a (twice 1)] a)) (infer (both)))", "Int32")]
+    public void Infer_works_through_the_forms_of_an_expression(string source, string type) =>
+        Assert.Equal(type, Eval($"(:type {source})"));
+
+    [Theory]
+    [InlineData("(defn pick [(f :type Boolean)] (if f 1 2))", "Write :returns Integer after its parameters.")]
+    [InlineData("(defn pick [] (let [a \"a\"] a))", "Write :returns String after its parameters.")]
+    public void Unknowns_offers_what_is_worked_out_of_a_body(string source, string fix) =>
+        Assert.Equal($"\"{fix}\"", Eval($"{source} (:fix (first (filter (fn [u] (= (:in u) 'pick)) (unknowns))))"));
 }

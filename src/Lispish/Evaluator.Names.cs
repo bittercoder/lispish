@@ -150,7 +150,7 @@ public sealed partial class Evaluator
     }
 
     // Whether a value is what the language itself has by a name.
-    private bool IsLibrarys(string name, SExprBase value) =>
+    internal bool IsLibrarys(string name, SExprBase value) =>
         _core.TryLookup(name, out var library) && ReferenceEquals(library, value);
 
     // How a function is called, or null for a value that does not say.

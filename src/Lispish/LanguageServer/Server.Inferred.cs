@@ -12,6 +12,70 @@ internal sealed partial class Server
         public Inferred? Found { get; set; }
     }
 
+    // Whether what a function of the library says it returns is taken, though it was never checked.
+    public bool LibraryClaims { get; init; } = true;
+
+    // What a function of the session's that declares no result gives, as read from how it was written.
+    public Inferred? ResultOfClosure(string name, ClosureValue closure)
+    {
+        if (closure.IsAsync || closure.Returns is not null || closure.Body.Length == 0 || !_across.Add(("session", name)))
+            return null;
+        var text = $"(defn {name} [{string.Join(' ', closure.Written())}]\n{string.Join('\n', closure.Body.Select(b => b.ToSyntax()))})";
+        const string uri = "file:///session.lsp";
+        _workspace.SetOpen(uri, text);
+        var found = _workspace.Find(uri) is { } file
+            ? Ask(file, text, (inference, lists) => Body(file, lists, name) is { } body ? inference.TypeOf(body) : null)
+            : null;
+        _across.Remove(("session", name));
+        return found is null ? null : found with { At = default };
+    }
+
+    private Inferred? ResultInSession(string name) =>
+        Session is not null && Evaluator.ValueWithoutRunning(name, Session) is ClosureValue closure
+        && !Evaluator.IsLibrarys(name, closure)
+            ? ResultOfClosure(name, closure)
+            : null;
+
+    // What the type of code is, where the text is one that no client has open. The foreign part answers what is not
+    // Lispish's to say, given the text and what each local by a name was last bound to.
+    public Inferred? TypeAt(string text, int offset,
+        Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign = null)
+    {
+        const string uri = "file:///asked.lsp";
+        _workspace.SetOpen(uri, text);
+        if (_workspace.Find(uri) is not { } file || ResolverOf(uri, text) is not { } resolver) return null;
+        var declared = resolver.Uses.Where(u => u.IsDeclaration && u.Range.Start < offset)
+            .GroupBy(u => u.Name).ToDictionary(g => g.Key, g => g.Last().Range.Start);
+        var index = new TextIndex(text);
+        return Ask(file, text, (inference, lists) =>
+        {
+            if (foreign is not null)
+                inference.Foreign = code => foreign(code, text, inference,
+                    name => declared.TryGetValue(name, out var at) ? inference.OfBinding(at) : null);
+            return Written(lists.Forms, offset, index) is { } code ? inference.TypeOf(code) : null;
+        });
+    }
+
+    // The outermost code that is written at an offset.
+    private static SExprBase? Written(IEnumerable<SExprBase> forms, int offset, TextIndex index)
+    {
+        foreach (var code in forms)
+        {
+            if (code is Symbol or List && code.Position.IsKnown && index.Offset(code.Position) == offset) return code;
+            var within = code switch
+            {
+                List list => Written(list, offset, index),
+                VectorValue vector => Written(vector.Items, offset, index),
+                SetValue set => Written(set.Items, offset, index),
+                MapValue map => Written(map.Items.SelectMany(e => new[] { e.Key, e.Value }), offset, index),
+                _ => null
+            };
+            if (within is not null) return within;
+        }
+
+        return null;
+    }
+
     // The functions whose results are being worked out across files, so that those in terms of each other end.
     private readonly HashSet<(string Uri, string Name)> _across = [];
 

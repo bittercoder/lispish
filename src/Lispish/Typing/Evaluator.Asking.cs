@@ -34,58 +34,33 @@ public sealed partial class Evaluator
         SExprBase Unknown(string because) => Entries(("type", new Symbol("Any")), ("knowledge", new KeywordValue("unknown")),
             ("because", new StringValue(because)));
 
-        // What goes through the type variables of a signature is worked out from what is given.
-        if (code is List { IsEmpty: false, First: Symbol called } call && ResultOfCall(called, env)?.Result is { } generic
-            && Unify.HasVariables(generic))
-            return new Inference(new SessionTypes(this, env)).TypeOf(call) is { } worked
-                ? Known(Parser.ParseAll(worked.Type.ToString())[0])
-                : Unknown($"what {called.Name} gives depends on what it is given, which is not known");
-
-        return code switch
+        switch (code)
         {
-            Symbol symbol => env.TryLookup(symbol.Name, out var value)
-                ? Known(TypeOf(value))
-                : Unknown(Missing(symbol)),
-            List { Count: 2, First: Symbol { Name: "quote" } } quoted => Known(TypeOf(quoted[1])),
-            List { IsEmpty: false, First: Symbol head } => ResultOfCall(head, env) is { } result
-                ? Entries(("type", Parser.ParseAll(result.Result!.ToString())[0]),
-                    ("knowledge", new KeywordValue(result.Knowledge == Knowledge.Known ? "known" : "checked")))
-                : Unknown(env.TryLookup(head.Name, out _) || SpecialFormOf(head.Name) is not null
-                    ? $"{head.Name} does not say what it returns"
-                    : Missing(head)),
-            List { IsEmpty: false } => Unknown("what is called is only known when it runs"),
-            _ => Known(TypeOf(code))
-        };
-    }
-
-    // The names of a session as inference asks of them.
-    private sealed class SessionTypes(Evaluator evaluator, Environment env) : ITypeSource
-    {
-        public Inferred? Declared(Symbol name) =>
-            env.TryLookup(name.Name, out var value) && TypeOf(value) is Symbol type && BuiltInType.All.ContainsKey(type.Name)
-                ? new(new NamedType(type.Name))
-                : null;
-
-        public int? BindingOf(Symbol name) => null;
-
-        public Callable? CalleeOf(Symbol head)
-        {
-            if (SpecialFormOf(head.Name) is not null || !env.TryLookup(head.Name, out var value)) return null;
-            if (evaluator.ResultOfCall(head, env) is not { } signature) return null;
-            return value is ClosureValue closure && !evaluator.IsLibrarys(Unprefixed(head.Name), value)
-                ? new Callable.Program(closure)
-                : new Callable.Library(signature);
+            case Symbol symbol:
+                return env.TryLookup(symbol.Name, out var value) ? Known(TypeOf(value)) : Unknown(Missing(symbol));
+            case List { Count: 2, First: Symbol { Name: "quote" } } quoted:
+                return Known(TypeOf(quoted[1]));
+            case List { IsEmpty: false, First: Symbol head }:
+                var declared = ResultOfCall(head, env);
+                // What goes through the type variables of a signature depends on what is given.
+                var generic = declared?.Result is { } result && Unify.HasVariables(result);
+                if (declared is not null && !generic)
+                    return Entries(("type", Written(declared.Result!)),
+                        ("knowledge", new KeywordValue(declared.Knowledge == Knowledge.Known ? "known" : "checked")));
+                if (Server.ForCheck(() => this, session: env).TypeAt(code.ToSyntax(), 0) is { } worked
+                    && !worked.Type.Equals(TypeExpr.Any))
+                    return Known(Written(worked.Type));
+                return Unknown(generic ? $"what {head.Name} gives depends on what it is given, which is not known"
+                    : env.TryLookup(head.Name, out _) || SpecialFormOf(head.Name) is not null
+                        ? $"{head.Name} does not say what it returns"
+                        : Missing(head));
+            case List { IsEmpty: false }:
+                return Unknown("what is called is only known when it runs");
+            default:
+                return Known(TypeOf(code));
         }
 
-        public bool IsLanguage(Symbol head) => false;
-
-        public Inferred? ResultOf(Symbol head) => null;
-
-        public TypeExpr? ReadType(SExprBase type) => null;
-
-        public void Report(string message, SourcePosition at, string label, Inferred origin, string hint)
-        {
-        }
+        static SExprBase Written(TypeExpr type) => Parser.ParseAll(type.ToString())[0];
     }
 
     // The signature of what a name calls, where it says what it returns.

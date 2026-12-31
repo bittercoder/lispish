@@ -1,3 +1,5 @@
+using Lispish.LanguageServer;
+
 namespace Lispish;
 
 // What (unknowns module) answers: the results and parameters of its functions that have no declared type.
@@ -15,7 +17,7 @@ public sealed partial class Evaluator
 
             if (closure.Returns is null)
             {
-                var type = closure.Body.Length > 0 ? CertainType(closure.Body[^1], scope) : null;
+                var type = Offered(Certain(scope).ResultOfClosure(name, closure));
                 Add(name, new Symbol("result"), $"{name} does not say what it returns",
                     type is null ? "Write :returns and a type after its parameters." : $"Write :returns {type} after its parameters.",
                     type is not null);
@@ -27,7 +29,7 @@ public sealed partial class Evaluator
                 // A parameter that takes its argument apart is bound to a name that is the pattern.
                 var parameter = closure.Parameters[i].TrimEnd();
                 var fallback = closure.Defaults.IsDefaultOrEmpty ? null : closure.Defaults[i];
-                var type = fallback is null or NilValue ? null : CertainType(fallback, scope);
+                var type = fallback is null or NilValue ? null : Offered(Certain(scope).TypeAt(fallback.ToSyntax(), 0));
                 Add(name, new Symbol(parameter), $"{parameter} has no declared type",
                     type is null
                         ? $"Write ({parameter} :type T) in place of {parameter}, with the type that it takes."
@@ -54,16 +56,14 @@ public sealed partial class Evaluator
         return _replScope ?? _global;
     }
 
-    // The type of code that can be told without running it: a literal, or a call of a function of the program's that
-    // declares its result. What the library says it returns was never checked, so it is not offered to be declared.
-    private string? CertainType(SExprBase code, Environment env) => code switch
-    {
-        not NilValue when TypeSyntax.IsLiteral(code) => TypeOf(code).ToSyntax(),
-        List { IsEmpty: false, First: Symbol head }
-            when env.TryLookup(head.Name, out var value) && value is ClosureValue { Returns.Type: var type }
-                 && !IsLibrarys(Unprefixed(head.Name), value) && !type.Equals(TypeExpr.Any) => type.ToString(),
-        _ => null
-    };
+    // Reads code with what can be told of it without running it: what was written and what was declared, and not what the
+    // library says of itself, which was never checked and so is not offered to be declared.
+    private Server Certain(Environment scope) => Server.ForCheck(() => this, session: scope, libraryClaims: false);
+
+    private static string? Offered(Inferred? found) =>
+        found is null || found.Type.Equals(TypeExpr.Any) || found.Type.Equals(TypeExpr.Nil) || found.Type is NamedType { Name: "Nothing" }
+            ? null
+            : found.Type.ToString();
 
     private Environment? ScopeOfModule(string name)
     {

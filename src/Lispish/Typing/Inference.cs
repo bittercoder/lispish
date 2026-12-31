@@ -51,6 +51,9 @@ internal sealed partial class Inference(ITypeSource source)
 
     private int _depth;
 
+    // What answers for code whose type .NET says, where that is asked for.
+    public Func<SExprBase, Inferred?>? Foreign { get; set; }
+
     public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
 
     public void BindValue(int declaration, Symbol name, SExprBase value) => Bind(declaration, () =>
@@ -70,6 +73,7 @@ internal sealed partial class Inference(ITypeSource source)
         _depth++;
         try
         {
+            if (Foreign?.Invoke(code) is { } foreign) return code is Symbol written ? Refine(written, foreign) : foreign;
             return code switch
             {
                 StringValue => new(new NamedType("String")),
@@ -94,7 +98,7 @@ internal sealed partial class Inference(ITypeSource source)
         }
     }
 
-    private Inferred? OfBinding(int declaration)
+    public Inferred? OfBinding(int declaration)
     {
         if (_bound.TryGetValue(declaration, out var found)) return found;
         if (!_bindings.TryGetValue(declaration, out var work) || !_working.Add(declaration)) return null;
