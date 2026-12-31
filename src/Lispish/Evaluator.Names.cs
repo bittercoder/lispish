@@ -135,11 +135,14 @@ public sealed partial class Evaluator
     internal IReadOnlyList<CallSignature> SignaturesOf(string name)
     {
         var doc = DocOf(name);
-        if (FormOf(name) is { } form) return [.. form.Signatures.Select(s => s with { Doc = doc })];
+        if (FormOf(name) is { } form)
+            return [.. form.Signatures.Select(s => LibraryTypes.Apply(Unprefixed(name), s) with { Doc = doc })];
         if (!(_replScope ?? _global).TryLookup(name, out var value)) return [];
         name = Unprefixed(name);
         IEnumerable<CallSignature> ways = value is MacroValue macro
-            ? CallSignature.ReadAll(MacroText(name, macro)).Select(way => way.Returning(macro.Returns?.Type))
+            ? CallSignature.ReadAll(MacroText(name, macro))
+                .Select(way => IsLibrarys(name, value) ? LibraryTypes.Apply(name, way) : way)
+                .Select(way => way.Returning(macro.Returns?.Type))
             : SignatureOfValue(name, value) is { } function
                 ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) with { CanDeclareResult = false }
                     : value is BuiltinFunction { Async: null } ? function with { IsFunction = false } : function]
