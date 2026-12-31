@@ -112,6 +112,10 @@
           members (filter members? rest-written)
           said (filter %meta-clause? rest-written)
           cases (filter (fn [c] (not (or (members? c) (%meta-clause? c)))) rest-written)]
+      (when (string? (first cases))
+        (raise-error "defunion takes no doc string"
+                     :title "No place for a doc string" :label "a union's name is followed by its cases"
+                     :hint "Remove the string, and write what it says in a comment above the defunion."))
       (when (empty? cases)
         (%union-fail "defunion" (str name " needs at least one case")))
       (when (any? keyword? cases)

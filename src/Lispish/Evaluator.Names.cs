@@ -46,7 +46,16 @@ public sealed partial class Evaluator
         var carried = written is null ? null : KeyWritten(written, env);
 
         var options = ReadOptions(asked, env, "names", Kinds);
-        var found = NamesIn(env)
+        var names = NamesIn(env);
+        // A union's name is not bound to anything, but (:meta ...) can be said of it.
+        if (carried is not null)
+        {
+            var listed = names.Select(n => n.Name).ToHashSet(StringComparer.Ordinal);
+            names = names.Concat(_unionTypes.Keys
+                .Where(n => !listed.Contains(n) && IsUnionName(n, env)).Select(n => (n, "type-alias")));
+        }
+
+        var found = names
             .Where(n => carried is null || NamedMeta(n.Name, env)?.Has(carried) == true)
             .Where(n => !IsRemovedName(n.Name))
             .Where(n => options.Flags.Count == 0 || options.Flags.Contains(n.Kind))
