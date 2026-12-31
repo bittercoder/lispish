@@ -229,7 +229,8 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             var fitting = shownWays[chosenWay].Parameters;
             var active = onName ? -1 : (forwarded is null ? ActivePart(seen.Find(name)?.Described, text, list, cursor) : null)
                 ?? PlaceAt(fitting, text, list, cursor);
-            if (FormHelp.Repeats(fitting)) active = Math.Min(active, fitting.Count - 1);
+            // [option...] stands for any number of items, so it stays the one in use.
+            if (FormHelp.Repeats(fitting) || fitting is [.., "[option...]"]) active = Math.Min(active, fitting.Count - 1);
             var argument = onName ? null : ValueHelp.At(evaluator, ways[chosenWay], text, list, cursor);
             if (argument is not null && fitting.FindIndex(p => NameOf(p) == argument.Parameter) is var named and >= 0)
                 active = named;
@@ -240,7 +241,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             if (active >= 1) hint ??= completer.StillToImplement(text, list);
             hint ??= values;
             // What the program has by the name is not what the guides are of.
-            if (own is null && forwarded is null && active >= 0 && active < fitting.Count)
+            if (own is null && !IsOwnInSession(name) && forwarded is null && active >= 0 && active < fitting.Count)
                 hint ??= Guides.Of(name).FirstOrDefault(g => g.Word == fitting[active])?.Hint;
             var called = forwarded?.Target ?? name;
             yield return ([.. shownWays.Select((w, i) => Line(w.Name, w.Parameters, active) with
@@ -338,6 +339,11 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 at = option + 1;
                 continue;
             }
+
+            // A keyword that no word names, such as :record, is one of the options, whatever has not been written before it.
+            if (item.Kind == NodeKind.Atom && text[item.Start] == ':' && parameters is [.., "[option...]"]
+                && at < parameters.Count - 1 && !IsOption(parameters[at]))
+                at = parameters.Count - 1;
 
             // defn also takes its doc string after the parameters, where the signature has no place for it.
             if (IsDocAfterParameters(i))
