@@ -133,10 +133,12 @@ of calling the name, and each map lists the `:parameters`.
 ;=> ("name" "greeting")
 (map :kind (:parameters greet-signature))
 ;=> (:positional :key)
+(:knowledge greet-signature)
+;=> :unknown
 ```
 
 A map also has `:name`, `:doc`, `:result`, `:effect`, `:knowledge` and `:reason`, and each parameter has `:type`,
-`:default` and `:doc`. No types can be declared yet, so `:type` and `:result` are `nil` and `:knowledge` is `:unknown`.
+`:default` and `:doc`. `greet` [declares no types](types.md), so `:type` and `:result` are `nil` and `:knowledge` is `:unknown`.
 
 The REPL and the editors in the browser show the signature and the first line of the docstring beside each name they
 offer to complete.
