@@ -65,9 +65,10 @@ public sealed partial class Evaluator
 
     // The built-in type of what a name holds, or null.
     internal static TypeExpr? TypeOfName(string name, Environment env) =>
-        env.TryLookup(name, out var value) && TypeOf(value) is Symbol type && BuiltInType.All.ContainsKey(type.Name)
-            ? new NamedType(type.Name)
-            : null;
+        !env.TryLookup(name, out var value) ? null
+        : value is FrameValue frame ? new NamedType("Frame", FrameSchema.Of(frame))
+        : TypeOf(value) is Symbol type && BuiltInType.All.ContainsKey(type.Name) ? new NamedType(type.Name)
+        : null;
 
     // The signature of what a name calls, where it says what it returns.
     private CallSignature? ResultOfCall(Symbol head, Environment env)

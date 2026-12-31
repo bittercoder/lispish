@@ -34,7 +34,7 @@ internal static class TypeSubstitution
             UnionType u => Union([.. u.Choices.Select(Each)]),
             IntersectionType all => new IntersectionType([.. all.All.Select(Each)]),
             TupleType t => new TupleType([.. t.Items.Select(Each)]),
-            ShapeType s => new ShapeType([.. s.Entries.Select(e => e with { Type = Each(e.Type) })]),
+            ShapeType s => new ShapeType([.. s.Entries.Select(e => e with { Type = Each(e.Type) })]) { Open = s.Open },
             BoundedType b => new BoundedType(Each(b.Type), [.. b.Bounds]),
             WhereType w => new WhereType(Each(w.Type), w.Test, w.Description),
             FunctionType f => new FunctionType([.. f.Parameters.Select(Each)], Each(f.Result),

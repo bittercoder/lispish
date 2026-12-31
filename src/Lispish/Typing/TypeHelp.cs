@@ -52,7 +52,7 @@ internal static class TypeHelp
         ["Pid"] = "A process's id.", ["Ref"] = "A reference.",
         ["Chan"] = "A channel.", ["Agent"] = "An agent.",
         ["Frame"] = "A data frame.", ["GroupedFrame"] = "A frame in groups, as f/group-by gives.",
-        ["LazyFrame"] = "A lazy plan that gives a frame."
+        ["Plan"] = "A lazy plan that gives a frame."
     };
 
     public static string? DocOf(string name) =>

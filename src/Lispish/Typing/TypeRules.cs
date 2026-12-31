@@ -228,9 +228,11 @@ internal static class TypeRules
         "Ref" => value is RefValue,
         "Chan" => value is ChanValue,
         "Agent" => value is AgentCell,
-        "Frame" => value is FrameValue,
+        "Frame" => value is FrameValue frame && (type.Arguments is not [var columns] || FrameSchema.Columns(columns) is not { } wanted
+            || FrameSchema.Find(frame, wanted, type, passes) is null),
         "GroupedFrame" => value is GroupedFrameValue,
-        "LazyFrame" => value is LazyFrameValue,
+        // A plan has not run, so its columns are not yet there to look at.
+        "Plan" => value is LazyFrameValue,
         "Boolean" => value is BooleanValue,
         "String" => value is StringValue,
         "Char" => value is CharacterValue,

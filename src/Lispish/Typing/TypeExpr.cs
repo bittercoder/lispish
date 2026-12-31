@@ -108,9 +108,19 @@ public sealed class ShapeType(params ShapeEntry[] entries) : TypeExpr
     /// <summary>The keys, in the order written.</summary>
     public IReadOnlyList<ShapeEntry> Entries { get; } = entries;
 
+    /// <summary>Whether there may be more than these, as the <c>(open {...})</c> columns of a frame say.</summary>
+    public bool Open { get; init; }
+
     /// <inheritdoc/>
-    private protected override string Spelled() =>
-        $"{{{string.Join(' ', Entries.Select(e => e.Optional ? $":{e.Key} (Optional {e.Type})" : $":{e.Key} {e.Type}"))}}}";
+    private protected override string Spelled()
+    {
+        var written = $"{{{string.Join(' ', Entries.Select(e => e.Optional ? $"{Key(e)} (Optional {e.Type})" : $"{Key(e)} {e.Type}"))}}}";
+        return Open ? $"(open {written})" : written;
+
+        // A column of a frame may have a name that no keyword spells.
+        static string Key(ShapeEntry entry) =>
+            entry.Key.Any(c => char.IsWhiteSpace(c) || "()[]{}\"';".Contains(c)) ? new StringValue(entry.Key).ToSyntax() : ":" + entry.Key;
+    }
 }
 
 /// <summary>One of several types, in the order written. <c>(or T nil)</c> is a <c>T</c> that may be <c>nil</c>.</summary>
