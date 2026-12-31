@@ -83,6 +83,10 @@ public sealed partial class Completer(Evaluator evaluator)
         if (MetaKeyCompletions(text, start, cursor) is { } keys) return keys;
 
         if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
+            && AskedCompletions(text, start, cursor) is { Items.Count: > 0 } asked)
+            return asked;
+
+        if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
             && TypedCompletions(text, start, cursor) is { } typedPlace)
             return typedPlace;
 
@@ -191,7 +195,7 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         "names" => [.. Evaluator.Kinds, .. Paging, "meta", "accepting", "returning"],
         "types" when form.Children is [_, var space, ..] && DotNet.Children(text[space.Start..space.End]).Count > 0 =>
-            [.. TypesForm.Kinds, "recursive", "implementing", "with", .. Paging],
+            [.. TypesForm.DotNetKinds, "recursive", "implementing", "with", .. Paging],
         "types" => [.. TypesForm.Kinds, "implementing", "with", "recursive", .. Paging],
         "namespaces" => ["recursive", .. Paging],
         "reflect" => ["static", "instance", "all", .. Paging],

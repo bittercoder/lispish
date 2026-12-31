@@ -36,6 +36,8 @@ public sealed partial class Evaluator
     private bool IsUnionName(string name, Environment env) =>
         _unionTypes.ContainsKey(name) && env.TryLookup(name + "?", out _);
 
+    internal IEnumerable<string> UnionNames() => _unionTypes.Keys;
+
     // Every type that a parameter written here can name without saying where it is from.
     internal IEnumerable<(string Name, string? Space, string Kind)> TypesInScope(Environment env)
     {

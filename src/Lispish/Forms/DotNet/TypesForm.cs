@@ -12,7 +12,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
     {
         CheckNames = static form => Evaluator.CheckOptionNames(
             Filters(HasNamespace(form) ? form.Rest.Rest : form.Rest).Options, "types",
-            form is { Count: > 1 } && form[1] is Symbol space && DotNet.Children(space.Name).Count > 0 ? [.. Kinds, "recursive"] : Kinds),
+            form is { Count: > 1 } && form[1] is Symbol space && DotNet.Children(space.Name).Count > 0 ? [.. DotNetKinds, "recursive"] : Kinds),
         Parts = [P.NameOrValue("namespace"), P.Value("[option...]")],
         Arity = new(0, int.MaxValue)
     };
@@ -26,7 +26,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
 
         var name = NamespaceNames.Argument(context, list[1], Usage);
         var (written, implementing, field) = Filters(list.Rest.Rest);
-        var options = context.ReadOptions(written, "types", [.. Kinds, "recursive"]);
+        var options = context.ReadOptions(written, "types", [.. DotNetKinds, "recursive"]);
         var kinds = options.Flags.Where(Kinds.Contains).ToHashSet();
         var target = implementing is null ? null : context.ImplementedType(implementing);
         var recursive = options.Flags.Contains("recursive");
@@ -46,6 +46,9 @@ internal sealed class TypesForm() : BuiltInForm("types")
     private const string Usage = "types expects (types [namespace] option...)";
 
     internal static readonly string[] Kinds = ["built-in", "record", "union", "enum", "alias", "class", "struct", "interface", "delegate"];
+
+    // The kinds that a .NET type can be.
+    internal static readonly string[] DotNetKinds = ["class", "struct", "interface", "enum", "delegate"];
 
     // The options without :implementing and :with, and what they give.
     private static (List Options, SExprBase? Implementing, KeywordValue? Field) Filters(List written)

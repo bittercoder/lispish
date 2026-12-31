@@ -12,23 +12,7 @@ public sealed partial class Completer
             || entry.Children.Any(c => c.Start < start && c.End <= start))
             return null;
 
-        var keys = evaluator.BuiltInMetaKeys.Values.ToDictionary(
-            k => k.Name, k => (Targets: k.Targets.ToArray(), k.Doc), StringComparer.Ordinal);
-        foreach (var key in evaluator.GlobalMetaKeys()) keys[key.Name] = ([.. key.Targets], key.Doc);
-        foreach (var node in Syntax.Of(text).Top)
-        {
-            if (Head(node) != "defmeta") continue;
-            try
-            {
-                if (Parser.ParseAll(text[node.Start..node.End]) is not [List form]) continue;
-                var (name, doc, _, targets, _) = Evaluator.ReadDefmeta(form);
-                keys[name.Name] = ([.. targets], doc);
-            }
-            catch (Exception e) when (e is EvalException or ParseException)
-            {
-                // A key that is half written is not offered yet.
-            }
-        }
+        var keys = MetaKeys(text);
 
         var target = Target(chain);
         return Matching(start, text[start..cursor],
@@ -52,5 +36,31 @@ public sealed partial class Completer
                 _ => "parameter"
             };
         }
+    }
+
+    // The keys there are: the built-in ones, those the session has declared and those the text declares.
+    private Dictionary<string, (string[] Targets, string? Doc)> MetaKeys(string text)
+    {
+        var keys = evaluator.BuiltInMetaKeys.Values.ToDictionary(
+            k => k.Name, k => (Targets: k.Targets.ToArray(), k.Doc), StringComparer.Ordinal);
+        foreach (var key in evaluator.GlobalMetaKeys()) keys[key.Name] = ([.. key.Targets], key.Doc);
+        foreach (var node in Syntax.Of(text).Top)
+        {
+            if (Head(node) != "defmeta") continue;
+            try
+            {
+                if (Parser.ParseAll(text[node.Start..node.End]) is not [List form]) continue;
+                var (name, doc, _, targets, _) = Evaluator.ReadDefmeta(form);
+                keys[name.Name] = ([.. targets], doc);
+            }
+            catch (Exception e) when (e is EvalException or ParseException)
+            {
+                // A key that is half written is not offered yet.
+            }
+        }
+
+        return keys;
+
+        string Head(Node list) => list.Children is [var first, ..] ? text[first.Start..first.End] : "";
     }
 }

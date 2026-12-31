@@ -114,4 +114,31 @@ public class TypeQueryTests
         foreach (var name in expected.Split(' ')) Assert.Contains(name, found);
         Assert.DoesNotContain("anything", found);
     }
+
+    [Theory]
+    [InlineData("(doc ", "Order")]
+    [InlineData("(doc Col", "Color")]
+    [InlineData("(doc own", "owner")]
+    [InlineData("(signature tota", "total-of")]
+    [InlineData("(effect-of tota", "total-of")]
+    [InlineData("(meta Ord", "Order")]
+    [InlineData("(meta-of total-of ", "owner")]
+    [InlineData("(names :meta own", "owner")]
+    [InlineData("(unknowns ", "shop")]
+    [InlineData("(strict-check sh", "shop")]
+    public void Names_keys_and_modules_are_offered(string typed, string expected)
+    {
+        const string program = """
+            (module shop (export save))
+            (defrecord Order [total])
+            (defenum Color :red)
+            (defmeta owner [(team :type String)] :on #{:function})
+            (defn total-of [o] o)
+
+            """;
+        using var evaluator = new Evaluator();
+        var text = program + typed;
+
+        Assert.Contains(expected, new Completer(evaluator).Complete(text, text.Length).Items);
+    }
 }
