@@ -122,7 +122,9 @@ public sealed partial class Evaluator
             }
 
             var type = FindAttribute(written, env)
-                ?? throw UnknownMetaKey(written, KeyNames(env));
+                ?? throw (char.IsUpper(written.Name[0])
+                    ? new EvalException($"defclass: unknown attribute {written.Name}", written.Position)
+                    : UnknownMetaKey(written, KeyNames(env)));
             var positional = new System.Collections.Generic.List<SExprBase>();
             var named = new System.Collections.Generic.List<(string, SExprBase)>();
             var items = call.Rest.ToArray();

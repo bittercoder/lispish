@@ -132,10 +132,15 @@
 ;  name? of the union would replace the test of a case of the same name, and then call itself. A lone case needs no other
 ; test, as it is the whole union.
 (defn %union-define-records [name written said]
-  (%union-records name (map (fn [c] (if (some %meta-clause? c) (apply list (filter (fn [part] (not (%meta-clause? part))) c)) c)) written)
-                  (filter (fn [c] (some %meta-clause? c)) written) said))
+  (%union-records name (map %union-case-without-meta written)
+                  (map (fn [c] (if (list? c) (filter %meta-clause? c) '())) written) said))
 
-(defn %union-records [name cases annotated said]
+(defn %union-case-without-meta [c]
+  (if (and (list? c) (some %meta-clause? c))
+      (apply list (filter (fn [part] (not (%meta-clause? part))) c))
+      c))
+
+(defn %union-records [name cases case-meta said]
   (when (and (> (count cases) 1) (some (fn [c] (equals (str (first c)) (str name))) cases))
     (%union-fail "defunion" (str name " is the name of the union, so it can only name a case that is the only one")))
   (%union-check-name name)
@@ -144,7 +149,12 @@
     `(do ~@(if (equals (str (first (first cases))) (str name))
                '()
                (list `(%union-declare ~(calling-module) ~(str name))))
-       ~@(map (fn [c] `(defrecord ~(first c) [~@(rest c)])) cases)
+       ~@(map (fn [c meta i]
+                `(defrecord ~(first c)
+                   ~@(map (fn [clause] `(:meta :case ~@(rest clause))) meta)
+                   ~@(if (= i 0) (map (fn [clause] `(:meta :union ~name ~@(rest clause))) said) '())
+                   [~@(rest c)]))
+              cases case-meta (range (count cases)))
        ~@(if (equals (str (first (first cases))) (str name))
              '()
              (list `(defn ~(symbol (str name "?")) [~x]
@@ -153,6 +163,4 @@
              '()
              (list `(%union-type ~(str name) ~@(map (fn [c] (symbol (str (first c) "?"))) cases))))
        (%union-made ~(calling-module) ~(str name) (list ~@(map (fn [c] (symbol (str (first c) "?"))) cases)))
-       ~@(map (fn [c] `(%meta ~(first c) :case ~(first (filter %meta-clause? c)))) annotated)
-       ~@(map (fn [clause] `(%meta ~name :union ~clause)) said)
        '~name)))

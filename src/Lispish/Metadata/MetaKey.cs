@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 namespace Lispish;
 
 /// <summary>A key that <c>(defmeta name [parameter...] :on targets)</c> declares, for metadata of definitions.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record MetaKey(string Name, ClosureValue Shape, ImmutableArray<string> Targets, bool Repeats) : AtomBase
 {
     internal override string KindName => "MetaKey";

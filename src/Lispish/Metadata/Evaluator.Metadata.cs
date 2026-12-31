@@ -137,14 +137,6 @@ public sealed partial class Evaluator
     private IEnumerable<string> KeyNames(Environment env) =>
         BuiltInMetaKeys.Keys.Concat(env.Bindings().Where(b => b.Value is MetaKey).Select(b => b.Name));
 
-    // (%meta name target (:meta ...)), which a macro of the language writes for what it defines in another way.
-    internal void EvalPercentMeta(List form, Environment env)
-    {
-        var set = new MetaSet();
-        ReadMeta(form[3] as List, set, ((KeywordValue)form[2]).Name, env);
-        Annotate(env, ((Symbol)form[1]).Name, set, form.Position);
-    }
-
     // Adds what one entry says to a set. The values are literals, so nothing of the program runs.
     private void AddMeta(MetaSet set, SExprBase entry, string target, Environment env)
     {

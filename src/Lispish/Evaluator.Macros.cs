@@ -237,7 +237,7 @@ public sealed partial class Evaluator
         var scope = new Environment(macro.Environment) { Frame = Frame.Call, Expanding = (macro, call) };
         try
         {
-            Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false, call);
+            Destructure(macro, macro.Parameters, Arguments(macro, call), scope, call.Position, nested: false, call);
             if (macro.Types is { } types) CheckMacroArguments(macro, types, call);
         }
         catch (EvalException error)
@@ -259,7 +259,7 @@ public sealed partial class Evaluator
         {
             SExprBase result = NilValue.Instance;
             foreach (var expression in macro.Body) result = Eval(expression, scope);
-            code = ToCode(result, macro, call.Position);
+            code = KeepMetadata(macro, call, ToCode(result, macro, call.Position));
         }
         // What a macro raises on purpose is about the call of it, as what a function raises is about its argument.
         catch (EvalException e) when (e.Deliberate && call.Position.IsKnown)

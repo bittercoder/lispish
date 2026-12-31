@@ -107,6 +107,7 @@ internal sealed partial class Server
 
         void Member(List member)
         {
+            if (member.IsEmpty) return;
             var target = member.First is Symbol { Name: "property" or "event" or "field" } ? "field" : "function";
             var field = member.First is Symbol { Name: "field" };
             foreach (var item in member.Rest)

@@ -9,7 +9,7 @@ public sealed partial class Evaluator
 {
     internal static RecordShape ReadDefrecord(List form, Environment env)
     {
-        var parts = MetaClause.Take(form, 2).Left.ToArray();
+        var parts = WithoutMeta(form).Left.ToArray();
         var isStruct = parts.Length > 2 && parts[2] is KeywordValue { Name: "struct" };
         var at = isStruct ? 3 : 2;
         var members = parts.Length == at + 2 && parts[at + 1] is List { IsEmpty: false, First: KeywordValue { Name: "members" } } written_
@@ -70,8 +70,24 @@ public sealed partial class Evaluator
         // Members are read and their functions made where they are written, so the class is made there too.
         if (members is not null) Define(form, "defrecord", () => type.ClrType());
         var meta = new MetaSet();
-        var (bare, clause) = MetaClause.Take(form, 2);
-        ReadMeta(clause, meta, "record", env);
+        var (bare, clauses) = WithoutMeta(form);
+        // What defunion writes says what the clause is of, where that is not the record: (:meta :case entry...), and
+        // (:meta :union Name entry...).
+        foreach (var clause in clauses)
+            switch (clause.Count > 1 ? clause[1] : null)
+            {
+                case KeywordValue { Name: "union" } when clause[2] is Symbol union:
+                    var said = new MetaSet();
+                    ReadMeta(Entries(clause, 3), said, "union", env);
+                    Annotate(env, union.Name, said, form.Position);
+                    break;
+                case KeywordValue { Name: "case" }:
+                    ReadMeta(Entries(clause, 2), meta, "case", env);
+                    break;
+                default:
+                    ReadMeta(clause, meta, "record", env);
+                    break;
+            }
         foreach (var item in BindingList.Of(bare[isStruct ? 3 : 2], "defrecord")!)
             if (MetaClause.Strip(item) is (var field, { } said))
                 ReadMeta(said, meta.Member(((Symbol)(field is List list ? list.First : field)).Name), "field", env);
@@ -81,6 +97,21 @@ public sealed partial class Evaluator
         Annotate(env, name.Name, meta, form.Position);
         return name;
     }
+
+    private static (List Left, System.Collections.Generic.List<List> Clauses) WithoutMeta(List form)
+    {
+        var clauses = new System.Collections.Generic.List<List>();
+        while (MetaClause.Take(form, 2) is (var left, { } clause))
+        {
+            clauses.Add(clause);
+            form = left;
+        }
+
+        return (form, clauses);
+    }
+
+    private static List Entries(List clause, int from) =>
+        new([new KeywordValue("meta"), .. clause.ToArray()[from..]]) { Position = clause.Position };
 
     private Func<TypeBuilder, (TypeSpec, IMethodBodies)> DescribeMembers(string name, List members, Environment env) =>
         builder =>

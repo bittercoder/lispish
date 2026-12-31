@@ -479,6 +479,22 @@ public sealed partial class Evaluator
               (:one-for-one "restarts the child that ended")
               (:one-for-all "restarts them all"))
             """,
+        ["defmeta"] = """
+            (defmeta owner [(team :type String)] :on #{:function})
+            (defmeta route "Where it is served." [(path :type String)] :on #{:function} :repeats true)
+            """,
+        ["meta"] = """
+            (defn old-total (:meta (since "1.0")) [] 0)
+            (:version (:since (meta old-total)))   ;=> "1.0"
+            (defn total [] 0)
+            (meta total)   ;=> nil
+            """,
+        ["meta-of"] = """
+            (defmeta owner [(team :type String)] :on #{:function :parameter})
+            (defn pay (:meta (owner "billing")) [amount] amount)
+            (:team (meta-of pay owner))   ;=> "billing"
+            (meta-of pay.amount owner)   ;=> nil
+            """,
         ["values-of"] = """
             (count (values-of System.DayOfWeek))  ;=> 7
             (values-of (one-of :light :dark))    ;=> ([:light nil] [:dark nil])
