@@ -39,7 +39,8 @@ internal static partial class DotNet
     /// <c>TryGetValue</c> for each case, which read it without boxing.
     /// </summary>
     public static (string Key, Type Type) DefineUnion(AssemblyLoadContext context, string? space, string name, IReadOnlyList<Type> cases, bool isStruct = false,
-        Func<Type, TypeSpec>? describe = null, Func<TypeBuilder, IMethodBodies>? bodies = null)
+        Func<Type, TypeSpec>? describe = null, Func<TypeBuilder, IMethodBodies>? bodies = null,
+        CustomAttributeBuilder? declaration = null)
     {
         var attributes = TypeAttributes.Public | TypeAttributes.Sealed
             | (isStruct ? TypeAttributes.SequentialLayout | TypeAttributes.BeforeFieldInit : TypeAttributes.Class);
@@ -164,6 +165,7 @@ internal static partial class DotNet
             foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
         }
 
+        if (declaration is not null) builder.SetCustomAttribute(declaration);
         var made = assembly.Load();
         return (assembly.Publish(made), made);
     }

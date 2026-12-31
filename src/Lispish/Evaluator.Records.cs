@@ -80,7 +80,8 @@ public sealed partial class Evaluator
             Scope = env, Space = env.ModuleName, IsStruct = isStruct,
             Members = members is null ? null : DescribeMembers(name.Name, members, env),
             Emit = record => DotNet.MakeRecords(context, record.Union?.Cases ?? [record], record.Union),
-            UnionClass = union => FindUnion(union, env) is { } found ? ClassOf(found) : null
+            UnionClass = union => FindUnion(union, env) is { } found ? ClassOf(found) : null,
+            ClassOf = DeclarationClass
         };
         type.Check = values => CheckFields(type, values);
         type.Types = [.. written.Select((w, i) => w is null ? null : FieldType(type, fields[i], w, form, env))];
@@ -189,6 +190,32 @@ public sealed partial class Evaluator
     {
         union.Cases[0].ClrType();
         return union.Base!;
+    }
+
+    // The declarations whose classes are being made for another's attribute, which may lead back to them.
+    [ThreadStatic] private static HashSet<TypeDef>? _referring;
+
+    // The class of a declaration, or null where it has none yet or it is being made, and the attribute that refers to it
+    // has its name alone.
+    private Type? DeclarationClass(TypeDef definition)
+    {
+        var referring = _referring ??= new(ReferenceEqualityComparer.Instance);
+        if (!referring.Add(definition)) return null;
+        try
+        {
+            return definition.Kind switch
+            {
+                TypeDefKind.Sum => _unions.TryGetValue((definition.Module, definition.Name), out var union)
+                                   && definition.Equals(union.Cases[0].Sum) && !DotNet.IsMaking(union.Cases[0]) ? ClassOf(union) : null,
+                TypeDefKind.Record => _recordTypes.TryGetValue(definition.Name, out var record)
+                                      && definition.Equals(record.Declaration) && !DotNet.IsMaking(record) ? record.ClrType() : null,
+                _ => null
+            };
+        }
+        finally
+        {
+            referring.Remove(definition);
+        }
     }
 
     private static BuiltinFunction CaseTest(string space, string union) => new(union + "?", (args, _) =>

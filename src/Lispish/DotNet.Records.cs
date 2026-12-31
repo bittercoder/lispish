@@ -72,11 +72,30 @@ internal static partial class DotNet
         return record.Object = made;
     }
 
+    // The records whose classes are being made on this thread, which making one for an attribute would make again.
+    [ThreadStatic] private static HashSet<RecordType>? _making;
+
+    public static bool IsMaking(RecordType record) => _making?.Contains(record) == true;
+
     /// <summary>
     /// Makes the classes of records: one record's, or those of all the cases of a union with the closed class they extend,
     /// which have to be in one assembly.
     /// </summary>
     public static void MakeRecords(AssemblyLoadContext context, IReadOnlyList<RecordType> records, RecordUnion? union)
+    {
+        var making = _making ??= [];
+        var added = records.Where(making.Add).ToList();
+        try
+        {
+            Make(context, records, union);
+        }
+        finally
+        {
+            making.ExceptWith(added);
+        }
+    }
+
+    private static void Make(AssemblyLoadContext context, IReadOnlyList<RecordType> records, RecordUnion? union)
     {
         const TypeAttributes sealedClass = TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.BeforeFieldInit;
         var first = records[0];
@@ -108,10 +127,15 @@ internal static partial class DotNet
             var record = records[i];
             if ((record.IsStruct ? typeof(ValueType) : @base) is { } parent) builders[i].SetParent(parent);
             var members = record.Members?.Invoke(builders[i]);
+            if (union is null && (record.Sum ?? record.Declaration) is { } declared)
+                builders[i].SetCustomAttribute(TypeSchema.Declare(declared, record.ClassOf));
             DefineRecord(builders[i], record, baseConstructor, nullable,
                 declared => CarrierOfField(declared, record, builders[i], union, @base, records, builders), members);
             if (members is var (spec, functions)) DefineRecordMembers(record, builders[i], spec, functions);
         }
+
+        if (union is not null && records[0].Sum is { } sum)
+            @base!.SetCustomAttribute(TypeSchema.Declare(sum, records[0].ClassOf));
 
         var made = assembly.Load();
         if (union is not null) union.Base = made;
@@ -223,9 +247,15 @@ internal static partial class DotNet
             il.Emit(OpCodes.Call, baseConstructor ?? objectConstructor);
         }
 
+        // What a field's carrier says less than, said on what .NET code reads it by.
+        var said = record.Types.Select(d => d is null ? null
+            : TypeSchema.Member(d.Type, record.Sum ?? record.Declaration, record.ClassOf)).ToArray();
+
         for (var i = 0; i < types.Length; i++)
         {
-            Annotate(constructor.DefineParameter(i + 1, ParameterAttributes.None, names[i]).SetCustomAttribute, i);
+            var parameter = constructor.DefineParameter(i + 1, ParameterAttributes.None, names[i]);
+            if (said[i] is { } taken) parameter.SetCustomAttribute(taken);
+            Annotate(parameter.SetCustomAttribute, i);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldarg, (short)(i + 1));
             il.Emit(OpCodes.Stfld, fields[i]);
@@ -253,6 +283,7 @@ internal static partial class DotNet
             property.SetGetMethod(get);
             property.SetSetMethod(set);
             Annotate(property.SetCustomAttribute, i);
+            if (said[i] is { } held) property.SetCustomAttribute(held);
         }
 
         var equals = DefineEquality(builder, isStruct, fields, types);

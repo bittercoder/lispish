@@ -287,6 +287,11 @@ Lispish.LispishRegistrar: method public abstract Function(System.String name, Sy
 Lispish.LispishRegistrar: method public abstract RequireDefaultLoadContext() : System.Void
 Lispish.LispishRegistrar: method public abstract Source(System.String fileName, System.String text) : System.Void
 Lispish.LispishRegistrar: property public abstract Host : Lispish.LispishHost { get; }
+Lispish.LispishTypeAttribute: constructor public (System.Int32 version, System.String schema, params System.Type[] types)
+Lispish.LispishTypeAttribute: field public const CurrentVersion = 1
+Lispish.LispishTypeAttribute: property public Schema : System.String { get; }
+Lispish.LispishTypeAttribute: property public Types : System.Type[] { get; }
+Lispish.LispishTypeAttribute: property public Version : System.Int32 { get; }
 Lispish.List.Enumerator: constructor public (Lispish.List list)
 Lispish.List.Enumerator: method public Dispose() : System.Void
 Lispish.List.Enumerator: method public MoveNext() : System.Boolean
@@ -496,6 +501,7 @@ class sealed Lispish.IntValue : Lispish.AtomBase, System.IEquatable<Lispish.Atom
 class sealed Lispish.KeywordValue : Lispish.AtomBase, System.IEquatable<Lispish.AtomBase>, System.IEquatable<Lispish.KeywordValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.Label : System.Object, System.IEquatable<Lispish.Label>
 class sealed Lispish.LispishExtensionAttribute : System.Attribute
+class sealed Lispish.LispishTypeAttribute : System.Attribute
 class sealed Lispish.List : Lispish.SExprBase, Lispish.ISequence, System.Collections.Generic.IEnumerable<Lispish.SExprBase>, System.Collections.Generic.IReadOnlyCollection<Lispish.SExprBase>, System.Collections.IEnumerable, System.IEquatable<Lispish.List>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.MapValue : Lispish.SExprBase, System.IEquatable<Lispish.MapValue>, System.IEquatable<Lispish.SExprBase>
 class sealed Lispish.NativeForm : Lispish.Form

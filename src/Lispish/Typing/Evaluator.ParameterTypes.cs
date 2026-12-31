@@ -76,7 +76,24 @@ public sealed partial class Evaluator
     /// null where the name is of no declared type.
     /// </summary>
     internal TypeDef? DeclarationNamed(string name) =>
-        TypeWithoutRunning(new Symbol(name), _replScope ?? _global) is { } type ? TypeDefs.Of(type)?.Definition : null;
+        (TypeWithoutRunning(new Symbol(name), _replScope ?? _global) is { } type ? TypeDefs.Of(type)?.Definition : null)
+        ?? (DotNet.TryFindType(ExpandAliases(name, _replScope ?? _global), out var found) ? DeclarationOf(found) : null);
+
+    // The declaration that a .NET type carries. One that cannot be read is said once, and the type is what .NET says.
+    internal TypeDef? DeclarationOf(Type type)
+    {
+        var read = TypeSchema.Declaration(type);
+        if (read.Problem is { } problem && _toldSchemas.TryAdd(type.FullName ?? type.Name, true)) TypeWarning(problem);
+        return read.Value;
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _toldSchemas = new();
+
+    /// <summary>
+    /// Told, once for each .NET type, that what it says of its Lispish type cannot be read. By default this is written
+    /// to standard error.
+    /// </summary>
+    public Action<string> TypeWarning { get; set; } = message => Console.Error.WriteLine("Warning: " + message);
 
     private bool IsUnionName(string name, Environment env) =>
         _unionTypes.ContainsKey(name) && env.TryLookup(name + "?", out _);

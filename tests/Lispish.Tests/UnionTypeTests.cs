@@ -47,7 +47,7 @@ public class UnionTypeTests
     [InlineData("(.Value (new IntOrText 5))", "5")]
     [InlineData("(union-value (new IntOrText 5))", "5")]
     [InlineData("(nil? (as System.Runtime.CompilerServices.IUnion (new IntOrText 5)))", "false")]
-    [InlineData("(count (.GetCustomAttributes (.GetType (new IntOrText 5)) false))", "1")]
+    [InlineData("(count (.GetCustomAttributes (.GetType (new IntOrText 5)) false))", "2")]
     [InlineData("(.StartsWith (.Name (typeof IntOrText)) \"IntOrText\")", "true")]
     public void TheUnionIsADotNetUnionType(string source, string expected) => Assert.Equal(expected, Eval(Text + source));
 
