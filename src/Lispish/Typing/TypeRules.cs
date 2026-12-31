@@ -200,7 +200,8 @@ internal static class TypeRules
         // A lazy sequence is not run to see what is in it.
         "LazySeq" => value is LazySeq,
         // What is walked without a list of its items is not run to see what is in it.
-        "Seq" => Items(value) is { } items ? AllOf(items, type, passes) : Evaluator.IsSeqable(value),
+        "Seq" => Items(value) is { } items ? AllOf(items, type, passes)
+            : value is LazySeq || type.Arguments.Count == 0 && Evaluator.IsSeqable(value),
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
             || map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes))),
         "Function" => Evaluator.IsCallable(value),

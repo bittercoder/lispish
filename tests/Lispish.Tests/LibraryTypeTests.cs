@@ -99,5 +99,9 @@ public class LibraryTypeTests
     [InlineData("(defn take [n coll] n)\n(take \"two\" [1])")]
     [InlineData("(let [count identity] (count 5))")]
     [InlineData("(chan :drop)\n(chan 2 :slide)")]
+    [InlineData("(format nil \"~a\" 1)\n(net-format nil 1)\n(exit \"bye\")\n(atom 0 :validator nil)\n(tref 0 :validator nil)")]
+    [InlineData("(defprotocol Turns (reverse [x]))\n(extend int Turns (reverse [x] x))\n(reverse 5)")]
+    [InlineData("(definterface Turns (reverse [x]))\n(reverse 5)")]
+    [InlineData("(defgeneric reverse [x])\n(defmethod reverse [x] x)\n(reverse 5)")]
     public void Check_says_nothing_of_what_a_built_in_takes(string source) => Assert.Empty(Messages(source));
 }

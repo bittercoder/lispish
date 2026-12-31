@@ -106,7 +106,7 @@ internal sealed class ReflectForm() : BuiltInForm("reflect")
         System.Collections.Generic.List<SExprBase> parts =
         [
             new Symbol(parameter.Name ?? "_"),
-            mode == "params" ? TypeOf(passed) : TypeOf(passed, () => nullability.Create(parameter).WriteState)
+            mode == "params" ? TypeOf(passed, () => nullability.Create(parameter).ElementType!.WriteState) : TypeOf(passed, () => nullability.Create(parameter).WriteState)
         ];
         if (mode is not null) parts.Add(new KeywordValue(mode));
         return new List(parts.ToArray());

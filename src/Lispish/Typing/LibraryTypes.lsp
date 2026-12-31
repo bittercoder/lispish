@@ -72,9 +72,9 @@
 (pad-right [width Integer x Any fill Char] String)
 (center [width Integer x Any fill Char] String)
 (zero-pad [width Integer text String] String)
-(format [control String args Any] String)
+(format [control Any args Any] String)
 (cj-format [control String args Any] String)
-(net-format [spec String x Any] String)
+(net-format [spec Any x Any] String)
 (symbol [name String] Symbol)
 (gensym [prefix Any] Symbol)
 
@@ -115,7 +115,7 @@
 (nth [coll Any index Any not-found Any])
 (sort [x Any more (or Seq nil)] (or Seq nil))
 (sort-by [key Function x Any more (or Seq nil)] (or Seq nil))
-(cached-seq [coll (or Seq nil)])
+(cached-seq [coll Any])
 
 ; functions
 (apply [f Function args Any])
@@ -143,9 +143,9 @@
 (set-pair-second! [p Any value Any])
 
 ; atoms, agents and transactions
-(atom [value Any validator Function meta Any] Atom)
+(atom [value Any validator (or Function nil) meta Any] Atom)
 (agent [value Any validator Function error-handler Function meta Any] Agent)
-(tref [value Any validator Function meta Any] TRef)
+(tref [value Any validator (or Function nil) meta Any] TRef)
 (deref [atom-agent-or-tref (or Atom Agent TRef)])
 (reset! [atom-or-tref (or Atom TRef) value Any])
 (swap! [atom-or-tref (or Atom TRef) f Function args Any])
@@ -178,7 +178,8 @@
 (unregister [name Keyword])
 (process-alive? [pid Pid] Boolean)
 (exit-reason [pid Pid])
-(exit [pid (or Pid Keyword) reason Any])
+; With one argument it is the reason.
+(exit [pid Any reason Any])
 (link [pid Pid])
 (unlink [pid Pid])
 (monitor [pid Pid])

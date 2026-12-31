@@ -19,6 +19,10 @@ internal sealed partial class Server
             .Where(c => c.Form is { Count: > 1, First: Symbol { Name: "set!" } } && c.Form[1] is Symbol)
             .Select(c => ((Symbol)c.Form[1]).Name));
 
+        // What a protocol or an interface names its functions is in no list of definitions.
+        var members = new HashSet<string>(StringComparer.Ordinal);
+        TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members);
+
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
@@ -89,7 +93,7 @@ internal sealed partial class Server
 
         // The signature of the library's function that a name calls, where the file has no other by it.
         CallSignature? Library(string name) =>
-            _crossFile.OriginOf(file, name) is null && file.Definitions.All(d => d.Name != name)
+            _crossFile.OriginOf(file, name) is null && file.Definitions.All(d => d.Name != name) && !members.Contains(name)
             && (Session is null || Evaluator.ValueWithoutRunning(name, Session) == Evaluator.ValueWithoutRunning(name))
                 ? Evaluator.LibrarySignature(name)
                 : null;
@@ -198,7 +202,8 @@ internal sealed partial class Server
     }
 
     // The types that a file and what it requires declare, as read from their text.
-    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums)
+    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums,
+        HashSet<string>? members = null)
     {
         var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
         Declared(source);
@@ -250,6 +255,10 @@ internal sealed partial class Server
                         types.TryAdd(name, TypeExpr.Any);
                         break;
                 }
+
+            if (form is { Count: >= 3, First: Symbol { Name: "defprotocol" or "definterface" } })
+                foreach (var member in form.Skip(2).OfType<List>().Where(m => !m.IsEmpty))
+                    if (member.First is Symbol function) members?.Add(function.Name);
 
             foreach (var inner in form.OfType<List>()) Visit(inner);
         }
