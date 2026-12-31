@@ -55,6 +55,25 @@ public class PartGuideTests
     }
 
     [Theory]
+    [InlineData("(for [x xs :when a y |", "collection")]
+    [InlineData("(for [x xs :when a y ys |", "name")]
+    [InlineData("(doseq [x xs :when |", "[:when test]")]
+    [InlineData("(for [x xs :wh|", "[:when test]")]
+    [InlineData("(doseq [x xs :let [a |", "value")]
+    [InlineData("(dotimes [i 3 a b |", "result...")]
+    [InlineData("(declare-dotnet System.Math (member Abs |", "[parameter...]")]
+    [InlineData("(declare-dotnet System.Math :effect |", "[:effect effect]")]
+    [InlineData("(defconstraint c :on Integer [] :check |", "(fn [value parameter...] ...)")]
+    [InlineData("(defclass A (method f [this |", "parameter...")]
+    [InlineData("(defmethod g [(x |", "type")]
+    public void ThePartOfABindingOrParameterListIsTheOneAtTheCursor(string source, string current)
+    {
+        using var evaluator = new Evaluator();
+        var cursor = source.IndexOf('|');
+        Assert.Equal(current, Current(new SignatureHelper(evaluator).At(source.Remove(cursor, 1), cursor)!));
+    }
+
+    [Theory]
     [InlineData("(defgeneric show [(x ", "(name [:type type])", "[parameter... [&optional parameter...] [&key parameter...] [& rest]]")]
     [InlineData("(let [a (inc 1)", "[name value ...]", null)]
     [InlineData("(let [x ($ \"{(inc ", "[name value ...]", "[name value ...]")]
