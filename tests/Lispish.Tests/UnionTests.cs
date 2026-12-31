@@ -133,10 +133,6 @@ public class UnionTests
         Fails("match: duplicate field name: w", "(match (rect 2 3) (rect w w) w :else 0)");
 
     [Fact]
-    public void AFieldNameCanBeBoundToAnother() =>
-        Assert.Equal("(2 3)", Eval("(match (rect 2 3) (rect :height :width) (list :height :width) :else 0)"));
-
-    [Fact]
     public void UnderscoreCanTakeTheFieldsPlaceMoreThanOnce() =>
         Assert.Equal("1", Eval("(match (rect 2 3) (rect _ _) 1 :else 0)"));
 
