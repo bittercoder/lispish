@@ -121,8 +121,9 @@ internal sealed partial class Server
             foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
             var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
                 && DefinitionHeads.IsDefine(Evaluator.Unprefixed(def)) && form[1] is Symbol ? lambda : form;
-            if (closure is { Returns: { Type: not MatchType } returns, IsAsync: false, TypeVariables.Count: 0 }
-                && !Unify.HasVariables(returns.Type) && body.Last() is (Symbol or List) and var last
+            if (closure is { Returns: { Type: not MatchType } returns }
+                && !Unify.HasVariables(returns.Type)
+                && body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last
                 && !(body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
                 writtenResults.Add((closure, body, last));
             if (closure.Types is null) continue;

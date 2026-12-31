@@ -65,6 +65,13 @@ public sealed class TypeSoundnessTests
     [InlineData("(defunion Shape (circle (r :type Int32)) (dot))\n(defn a [] (circle \"x\"))")]
     [InlineData("(defunion Shape (circle (r :type Int32)) (dot))\n(defn a [] (circle (name)))")]
     [InlineData("(defrecord R [(n :type Int32)])\n(defn a [] (with (R 1) :n (name)))")]
+    [InlineData("(defn a [(s :type String)] :returns (Vector Int32) [s])")]
+    [InlineData("(defn a [(s :type String)] :returns Int32 [s])")]
+    [InlineData("(defn a [(s :type String)] :returns (Set Int32) #{s})")]
+    [InlineData("(defn a [(s :type String)] :returns {:a Int32} {:a s})")]
+    [InlineData("(defn-async a [(s :type String)] :returns Int32 s)")]
+    [InlineData("(defn a<A> [(x :type A) (s :type String)] :returns Int32 s)")]
+    [InlineData("(defn a<A> [(x :type (List A))] :returns Int32 x)")]
     public void What_can_never_fit_is_reported_once(string source) => Assert.Single(Found(Names + source));
 
     [Theory]
@@ -78,5 +85,8 @@ public sealed class TypeSoundnessTests
     [InlineData("(defn f [(v :type (Vector Number))] v)\n(defn a [] (f [1 2.5]))")]
     [InlineData("(defenum C :red)\n(defn f [(v :type (Vector C))] v)\n(defn a [(k :type Keyword)] (f [k]))")]
     [InlineData("(defn a [] (map-of (hash-map :a \"x\" :a 1)))")]
+    [InlineData("(defn a<A> [(x :type A)] :returns Int32 x)")]
+    [InlineData("(defn a [x (s :type String)] :returns Int32 (if x s 1))")]
+    [InlineData("(defn-async one [] :returns Int32 1)\n(defn-async a [] :returns Int32 (one))")]
     public void Nothing_is_said_of_what_may_fit(string source) => Assert.Empty(Found(Names + source));
 }
