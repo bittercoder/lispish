@@ -7,10 +7,11 @@ internal sealed partial class Server
     /// <summary>The scope of a session whose definitions the text may use, as (check ...) at a REPL asks of.</summary>
     private Environment? Session { get; init; }
 
-    private void WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
+    // With a question, nothing is judged: it is put to what was read, and its answer given.
+    private Inferred? WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
         List<Finding> findings, HashSet<(TextRange, string, string)> seen, Dictionary<int, TypeExpr> worked,
-        Probe? probe = null)
+        Func<Inference, SourceLists, Inferred?>? question = null)
     {
         // The names whose types say more than the value written beside them.
         var obvious = new HashSet<int>();
@@ -287,11 +288,7 @@ internal sealed partial class Server
             if (DeclarationOf(name) is { } at) inference.Bind(at, type);
         });
 
-        if (probe is not null)
-        {
-            probe.Found = probe.Ask(inference, lists);
-            return;
-        }
+        if (question is not null) return question(inference, lists);
 
         var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
 
@@ -354,6 +351,8 @@ internal sealed partial class Server
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;
+
+        return null;
 
         // The signature of the library's function that a name calls, where the file has no other by it.
         CallSignature? Library(string name) =>

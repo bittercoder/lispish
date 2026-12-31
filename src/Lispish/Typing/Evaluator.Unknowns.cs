@@ -9,6 +9,7 @@ public sealed partial class Evaluator
     {
         var scope = module is null ? ScopeAround(written) : ScopeOfModule(module.Name) ?? throw NoModule(module);
         var found = new System.Collections.Generic.List<(bool Worked, string In, SExprBase Entry)>();
+        var certain = Certain(scope);
         foreach (var (name, value) in scope.Bindings().Where(b => !b.Name.StartsWith('%')))
         {
             var closure = value as ClosureValue ?? (value as BuiltinFunction)?.Async;
@@ -17,7 +18,7 @@ public sealed partial class Evaluator
 
             if (closure.Returns is null)
             {
-                var type = Offered(Certain(scope).ResultOfClosure(name, closure));
+                var type = Offered(certain.ResultOfClosure(name, closure));
                 Add(name, new Symbol("result"), $"{name} does not say what it returns",
                     type is null ? "Write :returns and a type after its parameters." : $"Write :returns {type} after its parameters.",
                     type is not null);
@@ -29,7 +30,7 @@ public sealed partial class Evaluator
                 // A parameter that takes its argument apart is bound to a name that is the pattern.
                 var parameter = closure.Parameters[i].TrimEnd();
                 var fallback = closure.Defaults.IsDefaultOrEmpty ? null : closure.Defaults[i];
-                var type = fallback is null or NilValue ? null : Offered(Certain(scope).TypeAt($"(do {fallback.ToSyntax()})", 0));
+                var type = fallback is null or NilValue ? null : Offered(certain.TypeAt($"(do {fallback.ToSyntax()})", 0));
                 Add(name, new Symbol(parameter), $"{parameter} has no declared type",
                     type is null
                         ? $"Write ({parameter} :type T) in place of {parameter}, with the type that it takes."

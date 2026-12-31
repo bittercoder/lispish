@@ -4,14 +4,6 @@ namespace Lispish.LanguageServer;
 // REPL asks the type of.
 internal sealed partial class Server
 {
-    // A question put to the types of a file once its names are bound, and its answer.
-    private sealed class Probe(Func<Inference, SourceLists, Inferred?> ask)
-    {
-        public Func<Inference, SourceLists, Inferred?> Ask { get; } = ask;
-
-        public Inferred? Found { get; set; }
-    }
-
     // Whether what a function of the library says it returns is taken, though it was never checked.
     public bool LibraryClaims { get; init; } = true;
 
@@ -149,9 +141,7 @@ internal sealed partial class Server
         var byStart = uses.Where(u => u.Kind == UseKind.Code).GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
         var names = NamesOf(file, text, syntax, uses, ExpandMacros(file, text, syntax, resolver));
         var opaque = Remembered(name => IsOpaque(file, name));
-        var probe = new Probe(question);
-        WrongTypes(file, text, new SourceLists(text), syntax, byStart, resolver,
-            Unjudged(file, text, syntax, byStart, names, opaque), names, [], [], [], probe);
-        return probe.Found;
+        return WrongTypes(file, text, new SourceLists(text), syntax, byStart, resolver,
+            Unjudged(file, text, syntax, byStart, names, opaque), names, [], [], [], question);
     }
 }
