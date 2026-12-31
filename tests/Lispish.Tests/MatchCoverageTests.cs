@@ -172,6 +172,14 @@ public sealed class MatchCoverageTests
         Assert.Equal(expected, evaluator.EvalAll(source).ToSyntax());
     }
 
+    private const string Exprs = """
+        (defunion Expr<T>
+          (lit (n :type Integer) :as (Expr Integer))
+          (yes :as (Expr Boolean))
+          (var (name :type String)))
+
+        """;
+
     // What check says of the source in both modes and what running the call says.
     private static void Judges(string source, string? missing, string call)
     {
@@ -197,6 +205,14 @@ public sealed class MatchCoverageTests
     [InlineData("(def (u :type a) (a 1))\n(defn f [_] :returns Integer (match u (a x) 1))", "b")]
     public void A_value_declared_as_one_case_needs_only_that_case(string source, string? missing) =>
         Judges(Types + source, missing, "(f (a 1))");
+
+    [Theory]
+    [InlineData("(defn f [(e :type (Expr Boolean))] :returns Integer (match e (var n) 1 (yes) 2))", null, "(f (yes))")]
+    [InlineData("(defn f [(e :type (Expr Boolean))] :returns Integer (match e (var n) 1))", "yes", "(f (var \"x\"))")]
+    [InlineData("(defn f<T> [(e :type (Expr T))] :returns Integer (match e (lit n) 1 (var v) 2))", "yes", "(f (lit 1))")]
+    [InlineData("(defn f<T> [(e :type (Expr T))] :returns Integer (match e (lit n) 1))", "yes and var", "(f (lit 1))")]
+    public void A_declared_instance_says_which_cases_are_needed(string source, string? missing, string call) =>
+        Judges(Exprs + source, missing, call);
 
     [Fact]
     public void A_clause_for_a_case_that_the_declared_case_rules_out_warns()

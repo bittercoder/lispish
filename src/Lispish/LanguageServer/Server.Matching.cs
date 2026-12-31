@@ -49,12 +49,12 @@ internal sealed partial class Server
         var reachable = declared is not null ? CoverType.Of(parameter)
             : said is not null ? CoverType.Of(SumTypes.Widened(said))
             : CoverType.Unknown;
-        var missing = MatchCoverage.Missing(clauses, declared ?? (indexed ? CoverType.Of(subject) : CoverType.Unknown));
+        var missing = MatchCoverage.Missing(clauses, declared ?? CoverType.Unknown);
         var code = "incomplete-match";
         var known = strict ? CoverType.Of(subject) : CoverType.Unknown;
         if (known.Ctors is not null && MatchCoverage.Missing(clauses, known) is { Count: > 0 } more)
         {
-            if (missing.Count == 0 && !indexed) code = "strict";
+            if (missing.Count == 0) code = "strict";
             missing = more;
         }
 

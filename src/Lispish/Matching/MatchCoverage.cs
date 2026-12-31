@@ -86,19 +86,22 @@ internal static class MatchCoverage
 
     /// <summary>
     /// What the declared type of a matched parameter says of the cases that are needed, or null where the patterns alone
-    /// say as much, as it is not of some cases only.
+    /// say as much: it is neither of some cases only nor of a sum whose cases say which instance they make.
     /// </summary>
     public static CoverType? Declared(TypeExpr? declared, IReadOnlyList<CoverClause> clauses)
     {
         if (declared is null || Sums(declared) is not { } sums) return null;
-        if (sums.Any(s => SumTypes.IsIndexed(s.Definition)) || sums.All(s => s.CaseName is null)) return null;
+        var indexed = sums.Any(s => SumTypes.IsIndexed(s.Definition));
+        if (!indexed && sums.All(s => s.CaseName is null)) return null;
         if (CoverType.Of(declared).Ctors is not { } ctors) return null;
         // Cases of another sum are judged by the patterns, which say what is wrong with them.
         var stray = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.Con>()
             .Any(c => c.Ctor.Kind == CoverKind.Sum && ctors.All(known => known.Family?.Id != c.Ctor.Family!.Id));
         if (stray) return null;
-        // What the fields are declared is left to strict mode.
-        return CoverType.Of(() => [.. ctors.Select(c => c with { Field = static _ => CoverType.Unknown })]);
+        // What the fields are declared is left to strict mode, unless it decides which cases there are.
+        return indexed
+            ? CoverType.Of(declared)
+            : CoverType.Of(() => [.. ctors.Select(c => c with { Field = static _ => CoverType.Unknown })]);
     }
 
     private static IReadOnlyList<TypeDefUse>? Sums(TypeExpr type)
