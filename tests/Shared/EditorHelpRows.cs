@@ -64,6 +64,12 @@ internal static class EditorHelpRows
         ("", "(defn f [(c :type (one-of :a :b))] (= c |", ":a :b", ""),
         ("", "(defn f [(c :type (one-of :a :b))] (= :| c", ":a :b", ""),
         (Colour, "(defn f [(c :type Colour)] (match c |", ":red :green", ""),
+        // A guarded arm does not cover its case or value, and a case is found by its name.
+        (Shapes, "(defn f [(s :type Shape)] (match s (circle r) :when true r (|", "circle_r sq_s", ""),
+        ("", "(defn f [(c :type (one-of :a :b))] (match c :a :when true 1 |", ":a :b", ""),
+        (Shapes, "(defn f [(s :type Shape)] (match s cir|", "(circle_r)", "(sq_s)"),
+        ("(defn paint [(c :type (one-of :red :green))] c)\n",
+            "(defn f [(shade :type (one-of :red :green))] (paint sh|", "shade", ":red"),
         // Names that fit the parameter.
         (Records, "(defn ship [(o :type Order)] o)\n(defn f [(o :type Order) (n :type Integer)] (ship |", "o", "n"),
         // Types, without the C# names.
@@ -77,6 +83,7 @@ internal static class EditorHelpRows
         (Records, "(defn f [(o :type Order)] (:|", ":id :total"),
         ("(defrecord Point [x y])\n(defenum Size :s :l)\n(deftype Cup {:n Integer})\n", "(defn f [(x :type |", "Cup Point Size"),
         ("", "(defn f [(x :type |", "String Integer Boolean"),
+        ("(defclass Person)\n(definterface IShape)\n(defexception Oops [])\n", "(defn f [(x :type |", "IShape Oops Person"),
         ("(defn ship [(n :type Integer)] n)\n", "(defn f [(zed :type Integer) (abc :type String)] (ship |", "zed"),
         ("(defn ship [(n :type Integer)] n)\n", "(defn f [(zed :type Integer) (abc :type String)] (ship z|", "zed"),
     ];

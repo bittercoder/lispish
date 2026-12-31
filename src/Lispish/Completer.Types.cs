@@ -44,7 +44,7 @@ public sealed partial class Completer
         if (argument is null) return null;
         var offered = ValueCompletions(start, typed, argument.Values);
         // A name that holds one of the values is offered before them.
-        if (offered.Items.Count > 0 && FittingNames(text, start, cursor) is { Count: > 0 } names)
+        if (FittingNames(text, start, cursor) is { Count: > 0 } names)
             offered = WithNames(offered, names);
         // Where other types are allowed too, what matches no value is completed as anything else is.
         return offered.Items.Count == 0 && !argument.Closed ? null : offered;

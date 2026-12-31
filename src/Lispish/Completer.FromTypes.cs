@@ -146,7 +146,7 @@ public sealed partial class Completer
             {
                 var used = word switch
                 {
-                    "match" => Patterned(text, start, arguments).Select(c => Word(text, c)).ToHashSet(),
+                    "match" => Covering(text, start, arguments).Select(c => Word(text, c)).ToHashSet(),
                     "case" => arguments.Where((c, i) => c.Start != start && i % 2 == 1).Select(c => Word(text, c)).ToHashSet(),
                     _ => []
                 };
@@ -171,9 +171,10 @@ public sealed partial class Completer
         return false;
     }
 
-    // The patterns that are written, apart from the one being typed.
-    private static IEnumerable<Node> Patterned(string text, int start, List<Node> arguments) =>
-        arguments.Where((c, i) => c.Start != start && c.Start != start - 1 && IsPattern(text, arguments, i));
+    // The patterns that need no other arm: those written without a guard, apart from the one being typed.
+    private static IEnumerable<Node> Covering(string text, int start, List<Node> arguments) =>
+        arguments.Where((c, i) => c.Start != start && c.Start != start - 1 && IsPattern(text, arguments, i)
+                                  && !(i + 1 < arguments.Count && Word(text, arguments[i + 1]) == ":when"));
 
     private static IReadOnlyList<TypeCase>? CasesOf(TypeExpr type) =>
         Mismatch.Held(type).Declared is { Definition: { Kind: TypeDefKind.Sum } sum, CaseName: null } ? sum.Cases : null;
@@ -181,7 +182,7 @@ public sealed partial class Completer
     private static Completions? Patterns(string text, int start, int cursor, IReadOnlyList<TypeCase> cases,
         List<Node> arguments, bool opened)
     {
-        var matched = Patterned(text, start, arguments)
+        var matched = Covering(text, start, arguments)
             .Select(c => c.Kind == NodeKind.List && c.Children.Count > 0 ? Word(text, c.Children[0]) : Word(text, c))
             .ToHashSet();
         // Inside brackets that hold nothing else yet, the fields are written too.
@@ -194,9 +195,12 @@ public sealed partial class Completer
             patterns[!opened ? $"({inside})" : bare ? inside : one.Name] = $"({inside})";
         }
 
+        // A case is found by its name, whether or not the bracket before it is offered with it.
         var typed = text[start..cursor];
-        var found = Matching(start, typed, patterns.Keys, name => patterns[name], _ => "record-type");
-        return found.Items.Count > 0 ? found with { Exclusive = true } : null;
+        string[] items = [.. patterns.Keys.Where(p => p.TrimStart('(').StartsWith(typed, StringComparison.OrdinalIgnoreCase))];
+        return items.Length == 0 || items is [var only] && only == typed
+            ? null
+            : new(start, items, [.. items.Select(p => patterns[p])], [.. items.Select(_ => "record-type")], Exclusive: true);
     }
 
     // The names around the cursor, and those the text defines, whose types fit the parameter being written.

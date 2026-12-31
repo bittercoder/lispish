@@ -326,7 +326,8 @@ internal sealed partial class Server
                     item["detail"] = detail;
                 // Enum values match however they are spelled, which the editor's filter does not know, so filterText is
                 // what was typed and the list is incomplete.
-                if (typed is [':', ..] && !name.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+                if ((typed is [':', ..] || name is ['(', ..]) && typed.Length > 0
+                    && !name.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
                 {
                     item["filterText"] = typed;
                     loose = true;
