@@ -62,7 +62,7 @@ public class PartGuideTests
     [InlineData("(select ((>! |", "(>! channel value)")]
     [InlineData("(receive x x (after |", "(after milliseconds body...)")]
     [InlineData("(defrecord a [x (|", "(name :type Type)")]
-    [InlineData("(defunion a (b x) (|", "(case field...)")]
+    [InlineData("(defunion a (b x) (|", "(case field... [:as type])")]
     [InlineData("(mutable-dict (string int) (|", "(key value)")]
     [InlineData("(defenum Colour (|", "(keyword \"description\")")]
     [InlineData("(defenum Colour \"Paint.\" :red (|", "(keyword \"description\")")]
