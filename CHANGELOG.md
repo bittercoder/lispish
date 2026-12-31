@@ -1,5 +1,214 @@
 # Changelog
 
+## 0.8.0 - 2026-12-31
+
+Types: typed parameters and results, shapes, generics and checks before a program runs. Some programs need changes: see https://lispish.bittercoder.net/upgrading.html#from-07
+
+### Added
+
+- A function can state rules between its arguments with `declare`: `only`, `require`, `limit`, `exactly-one`,
+  `at-most-one` and `together`. A call that breaks one fails, the editor and `check` report it before running, and
+  completion stops offering what a rule excludes.
+- `(any? pred coll)` is `true` if `pred` is true of some item of the collection.
+- Types can be computed from shapes and records with `Pick`, `Omit`, `Merge`, `Partial`, `Get` and `KeysOf`, chosen by pattern with `match-type`, and a
+  function can say with `match-arg` what it returns for each value of a parameter. Editors show the worked-out type and
+  complete the keys.
+- `defconstraint` declares a constraint of your own, such as `(Integer :multiple-of 6)`, with its own doc and error text.
+  It is exported and required like any name, and editors complete and describe it.
+- `declare-dotnet` says whether a .NET type's members are `:pure`, `:reads` or `:effects`, and Lispish declares some of its
+  own. A NuGet package can carry declarations for another library. Editors run a .NET method as you type only where
+  Lispish, or a package that you trust in your own editor settings (`lispish.types.trustedPackages`), says it is pure.
+- The editor and `lispish check` report a literal or a declared name that a parameter's type refuses, and a type that does
+  not exist, in the words that running would use and with the same fixes. `(check form)` and `(infer expression)` answer at
+  the REPL without running anything.
+- Editors help with types and sets of values, in the language server, the Playground and the REPL, while the code is still
+  being typed. Types, type operators and bounds complete after `:type`. A parameter that takes a set of values offers them
+  at the argument, including the modes of built-ins such as `sharing-check` and calls through `spawn` and `child`, and
+  parameter help lists them. Type operators have signatures and docs. Types are coloured as types.
+- Lispish works out whether a function is pure, reads, has effects or is unknown: ask with `effect-of`, or insist with
+  `(declare pure)`. Your editor warns of an effect in `dosync` that a retry would repeat, and runs a constraint's
+  `:check` as you type where it is pure.
+- `expect` checks a value against a type and names the item or key that doesn't fit, `matches?` tests it and narrows a
+  name's type where it held, `explain` lists everything that doesn't fit, and `fits?` compares two types. The items of a
+  lazy sequence are checked as they are used. A list, vector, dictionary or set remembers what it was found to fit, so a
+  recursive function over typed items checks each of them once.
+- Many special forms and macros now give the types of their parts, such as the `Boolean` test of `if` and `when`, in
+  what `(signature name)` returns.
+- A frame type can say its columns, as in `(Frame {:fruit String :units Int64})` or `(Frame Sale)`, and `expect` and typed
+  parameters check them. The editor and `lispish check` work out the columns that each frame verb returns, complete them
+  and report a column that isn't there. `LazyFrame` is now written `Plan`.
+- Type variables: `defn`, `deftype` and `defunion` take `Name<A,B>`, and `(where-type A T)` holds one to a .NET type.
+  `lispish check` and editors now follow types through `map`, `filter`, `reduce` and the rest, report values that can
+  never fit, and show the worked-out types beside names and on hover. `lispish.results` has `Option` and `Result`.
+- A union of records takes `(:members ...)`, which gives every case its methods, properties and interfaces. A method can
+  `match` on `this`.
+- Definitions can carry metadata. `defmeta` declares a key, a `(:meta ...)` clause gives it to a function, value, macro,
+  record, union, enum, class, member, field or parameter, and `meta`, `meta-of`, `meta-keys` and `(names :meta key)` read
+  it. Editors complete keys and their values and report ones that are wrong.
+- `lispish check` and editors work out types through `let`, `if`, `cond`, `match`, `try`, `for`, `->` and calls of
+  functions with no `:returns`, and narrow a name after `some?`, `nil?`, `matches?`, `if-let` and `match` patterns. A
+  condition of a worked-out type that is never a Boolean is reported, as is a wrong call written directly in a `cond`.
+  Completion, `(infer ...)` and `(unknowns)` use the same worked-out types.
+- Signature help now says how a parameter is written. In the parameters of `defn`, `fn` or `defmacro` it shows
+  `&optional`, `&key` and `&`, and inside `(name ...)` it shows where the default, description and `:type` go.
+- `:returns T` after the parameters of `defn`, `fn`, `defn-async` and `defmacro` says what a call gives, and the result is
+  checked. Signature help and doc cards show the result, the parameter types of the core library, and why a result is
+  unknown. `(unknowns module)` lists what has no declared type, with a fix for each. `nil` is now refused for a .NET
+  parameter or property that its assembly declares as never null.
+- Types can describe what a value holds: shapes such as `{:city String}`, `(Optional T)`, `(Tuple A B)`, `(fn [A] B)` and
+  containers such as `(List Int32 :min-length 1)`. `deftype` names a type. Errors name the item and key that do not fit, a
+  misspelled key in a dictionary written at the call is reported, and editors complete the keys of a shape.
+- `(signature name)` gives how a function, macro or form is called as data, with each parameter's name, kind and default.
+  The signatures and argument counts of some built-in functions are now more accurate.
+- Strict mode, turned on with `(strict)` in a file or `(:strict)` in `project.lsp`. `check` and the editor then report
+  results that can't be told, unknown values given to typed parameters and a `match` that leaves a case out.
+  `(strict-check my.module)` shows what it would report before you turn it on.
+- `(types shop)` lists the types a module exports, a module takes `(:meta ...)`, and `doc` reads a `(:meta (doc ...))` on a
+  value or an async function. Editors offer to add `:returns`, and `check` reports a field name that `with` is given and the
+  record does not have. It also warns of a type that hides a built-in type and of C#'s `int`, `long`, `string` and `bool`
+  as types.
+- `doc` describes records, enums, unions, `deftype` names, metadata keys and .NET methods, with types, effect and where
+  they are defined, and `signature` takes a .NET method. `types` takes `:implementing` and `:with`, `names` takes
+  `:accepting` and `:returning`, `defrecord` takes a doc string, and editors complete the names these forms are given.
+  The kind of a `deftype` name in `types` is now `:alias`.
+- A macro's shape can give the types of its parts, so `lispish check` and the editor check and complete a call as you
+  wrote it. `for`, `doseq`, `if-let`, `when-let` and `dotimes` now say theirs, and a shape that its macro contradicts is a
+  warning.
+- Parameters and `def` can declare a type, as in `(name :type String)`. A wrong value fails as the function is called, with
+  the argument underlined. `defmethod` and `defclass` accept the same type names, and `type-of` and `(types)` list and
+  name types.
+- The functions of the core library have types. `doc` shows them, completion and signature help can use them, and
+  `check` and the editor say when a literal or a declared value does not fit one, as in `(take "two" items)`.
+  `reflect` shows where a .NET member may give or take `nil`, such as `(or System.String nil)`, and marks `params` and
+  optional parameters. `Chan` and `Agent` can be written as types.
+- The functions of `lispish.frames` and `lispish.duck` have types, which `doc` and `signature` show and `infer` uses, and
+  `show-frame` has them too. `Frame`, `GroupedFrame` and `Plan` can be written as types.
+- The functions for flows, channels, processes, supervisors, display, code formatting, records and unions have types, as do
+  `cadr` and the other accessors. `doc`, completion and signature help show them, and `check` and the editor say when a
+  literal or a declared value does not fit one. The `flow/map` family of functions now shows its parameter as `args`, and
+  `mailbox->chan` shows `[tags] [n]`.
+- A parameter can list the values it takes, as in `(theme :type (one-of :light :dark))`, and `defenum` names such a set as
+  a .NET enum. A wrong value fails with the choices listed and the nearest one suggested. An enum's values are written as
+  keywords, including a set of them for a `[Flags]` enum, and print that way, where a .NET enum printed as
+  `#<System.DayOfWeek>` before. `values-of` lists them. The options of the built-in libraries declare their values.
+- A case of a generic union can say which instance it makes, as in `(lit (n :type Integer) :as (Expr Integer))`. A value
+  of another instance is refused, and `match` doesn't ask for a case that can't be the type it is given.
+- Signature help says how the clauses of `try`, `select`, `receive`, `or-else` and `alts` are written, and the parts of
+  `defrecord`, `defunion`, `defexception`, `defenum`, `defmeta`, `mutable-dict`, `property`, `event` and `constructor`.
+  Completion in `defmeta` offers the targets of `:on`. In `receive`, `or-else` and `select`, one more clause is no longer
+  shown as the optional last one.
+- `(deftype Meters :distinct Double)` makes a type of its own: `(Meters 1.5)` makes a value, `(:value m)` reads it and
+  `Meters?` tests for one. It passes as no other type, when run and in `check`, and C# sees a record struct.
+- `(and A B)` is a type that takes a value that is both, such as two interfaces, two protocols, or the keys of two shapes.
+  A combination that no value can be is an error where it is written.
+- The .NET classes made for records and unions carry their Lispish types in a `LispishType` attribute, so that what .NET
+  cannot say, such as a bound or a set of values, can be read from the class. C# code can apply the attribute too.
+- `check`, the editor and strict mode now check the bodies of the members of records, unions, classes, `reify` and
+  `extend`: the values given to typed parameters, keys and properties of `this`, and what a method returns. The editor
+  completes members of a method's typed parameters. A method of a record that returns `void` is no longer reported as an
+  unknown name, and nor is the type given to `typeof`.
+- The editor now says how to write the vectors that bind names, such as those of `for`, `doseq`, `loop` and `using`,
+  and the parameter lists of definitions, class members, protocols and `declare-dotnet`. It offers `:pure`, `:reads`
+  and `:effects` after the `:effect` of `declare-dotnet`.
+- Signature help now says how to write the options of `names`, `types`, `namespaces`, `reflect` and the `lispish.frames`
+  verbs, the clauses of `flow`, `defserver`, `module` and `require`, and the parts of `fstr`, `$`, the threading forms and
+  rules. It no longer shows that help on a function of your own that has the same name.
+- Signature help now says how the names and values of `let` are written, and shows the parameters of `defgeneric` as it does
+  those of `defn`.
+- The checker knows what a pattern binds: in `(node left v right)` of a `(Tree Int32)`, `v` is an `Int32`. It also knows
+  what a case of a generic union is made of, so `(some 1)` is a `(some Integer)` and `(none)` fits any `Option`.
+- A protocol's name is a type, which takes whatever satisfies it. A `defprotocol` signature may give types to the
+  parameters after the first and say `:returns`; they are checked on every call, and your editor checks `extend` methods
+  against the result. `check` says that a value does not satisfy a protocol in strict mode.
+- The checker knows more after a test, in both branches: after `(if (ok? r) ...)` the other branch knows `r` is an `err`.
+  Strict mode reports a key, such as `(:v r)`, that only some cases of a union have.
+
+### Changed
+
+- A condition has to be `true` or `false`: `if`, `when`, `unless`, `cond`, `while`, `not`, `and`, `or`, `:when` and
+  `:while` in `for`, and predicates such as the one `filter` calls. `nil` and other values are an error, when the code runs
+  and, where the type is known, before it. Ask whether there is a value with `some?`, and take the first value that is not
+  `nil` with `??`. `and` and `or` give a Boolean, except that a last operand that is a call is not checked, so that it stays a tail call. Frame
+  expressions keep their own rule for `nil`. In `cond`, `:else` is the only keyword that stands for a test. `if-let`
+  and `when-let` skip only `nil`, so `false` is bound. Binding the result of `println` with `def` or `let` is reported.
+- Passing values to .NET has fewer gaps. A keyword names an enum member (`:read-write` is `ReadWrite`), a map converts to
+  read-only dictionary interfaces, a type's implicit operators are used as in C#, and `case` matches members such as
+  `System.DayOfWeek:Monday`. `check` and editors report a keyword that a function does not take, or takes twice. A list or
+  set is no longer copied into a collection that .NET can write to, such as `List<T>`: make one with `new`, `cast` or
+  `mutable-set`.
+- A value of a .NET enum is now printed, listed and completed as .NET names it, such as `:Monday` or `:ReadWrite`, not
+  `:monday` or `:read-write`. Enum values are accepted in any case, with or without hyphens, including those of a
+  `defenum`, where `:dark-red` now names `:DarkRed`. A `defenum` can no longer have two values that differ only by case
+  or hyphens.
+- .NET attributes are written in `(:meta ...)`, which replaces `:attributes` in `defclass`, `definterface`, `reify` and
+  `defendpoints`.
+- Records and union cases are .NET classes, like C# records, so they can be passed to .NET, serialized and used as types
+  in `defclass`. Read a field with `(:title book)` or `(.Title book)`: the `book-title` readers are gone. `defrecord`
+  takes typed fields, `:struct` and `:members`, and `with` makes a changed copy.
+- The Common Lisp module is removed, with its `,` unquoting, `#\a` characters and `#(...)` vectors. Write code in
+  Lispish's own forms. A `require` no longer changes how the rest of a file is read.
+- Importing two different types by one name is an error. A value after `:when` in a `declare` rule that the parameter
+  cannot have is refused, `check` no longer says that a rule's word is not defined, and renaming a parameter renames it
+  inside `declare`.
+- Type arguments of a generic union are now checked all the way down when a program runs: a parameter of type
+  `(Tree Int32)` refuses a tree that holds a string anywhere in it, and says where. Each value is looked through once.
+- `lispish check` and the editor now report a `match` that leaves out a case of a union, at any depth, and warn about
+  clauses that never run. The error shows the missing patterns, such as `(add (add _ _) _)`. Strict mode also asks for
+  every member of a declared `(or ...)`, `Boolean`, list or .NET enum.
+
+### Fixed
+
+- `check` now reports a misspelled enum keyword such as `:seagren` for `:sea-green`, a wrong value in a step of `->` or
+  `->>`, and mistakes inside a local function's call that is named `check` or `infer`. `(check ...)` looks inside `when`,
+  `->` and `match`. A wrong enum keyword in `=` is shown at the comparison, not where the keyword was first written.
+- `check` no longer reports a wrong type or number of arguments inside `throws?`, where a test writes such a call on
+  purpose.
+- Editor help now works while code is half written. A definition that does not parse no longer removes help from the rest
+  of the file, and keeps its own signature. The language server now gives the same signature help as the Playground and the
+  REPL, including just after typing `:` and inside an empty `()`, and no longer shows option descriptions in the signature
+  line.
+- The editor checks a file, completes and shows signature help with much less memory and work, above all in a file that
+  calls names from its `require`s, and an evaluator allocates less as it starts.
+- `lispish check` and the editor now refuse a function's result that can never fit its `:returns`, a parameterised type
+  such as `(Vector Integer)` where another type is wanted, a record field or a `(list ...)` item of the wrong type, and a
+  `->` step with the wrong number of arguments. `(strict)` checks a `match` inside a record, union or class member.
+  `.GetType` works on lists, maps and other values of the language. A `(List A)` parameter is shown as written, an item of
+  a `defenum` is named by it, a union whose `(:members ...)` fail can no longer be made, and argument-rule hints and VS Code
+  completion accept any spelling of an enum value.
+- `(signature name)` gives the whole name of a part of a form that may be left out: `else` of `if` was shown as `lse`, and `body` of
+  `when` as `[body...]`, taken for a part that had to be given.
+- The browser REPL suggests and explains what you have defined in it. Completion, signature help and value hints there had
+  known only the built-in names.
+- The terminal REPL now completes the values of a key inside a dictionary that a shape describes, as editors and the
+  Playground do.
+- An error about an enum, class or interface inside a shape or collection type now names it as written, such as `Size`,
+  without an internal number after it.
+- `check` and the editor no longer call `one-of` or `suggest` undefined in the type given to `matches?`, `explain`,
+  `fits?` or `values-of`, or `object` in `cast`.
+  Nor do they count a `(:meta ...)` on a macro call as an argument too many.
+- `meta` gives nil for an enum or union with no metadata, and `(names :meta key)` lists unions. `unknowns` no longer lists the
+  test that `defunion` makes. A doc string on a `defunion` is refused with a clear message. The options of `names`,
+  `types`, `reflect` and `meta-keys` complete.
+- A type's bound that can't be applied, such as `(Integer :max limit)`, is now reported where it is written. A typed `def`
+  is no longer taken for a function by the editor, `&key (mode :type "description")` is again a default of `:type` with its
+  description, and a variadic function with types keeps its hash after `recur`.
+- The editor and `check` now use the types of the modules that ship with Lispish, such as `lispish.frames`. Hover,
+  completion and signature help show what `f/column` takes and gives, and `(f/column 5 :a)` is reported before it runs.
+- Signature help now shows the fields of a union's cases, such as `(results/Ok (value :type T))`, and of a record or case
+  from another file. `check` no longer reports a module's generic type, such as `(results/Result Integer)`, as a bad type.
+- A `match` pattern can name any type, such as `(Integer n)`, `(Keyword k)` or a name from `deftype`, so the clauses that
+  `lispish check` offers to add now run. `check` and the editor report a type that no value can be, such as
+  `(and String Integer)`, as an error.
+- A record or union case field typed as an enum now holds the enum's value, as a parameter does, so `match` takes it
+  however the keyword was spelled. An enum value finds the keyword key that it is written as in a map or set.
+  `lispish check` and the editor now report items of a vector, set or map that can never fit, including ones built by
+  `list`, `vector`, `set` and `hash-map` and ones whose type has to be worked out, as well as wrong values for union case
+  fields and `with`. A `:returns` is checked against a vector, set or map result, and in `defn-async` and generic functions.
+  A `defenum` value is written by `str` and `println` as `defenum` writes it, such as `:large`, not by its .NET name.
+- A union's name is exported and referred like any other name, so `(require lispish.results :refer (Result))` lets
+  `Result` be written as a type, and `check` knows it too. A field of a generic union can name it applied, as in
+  `(Tree A)`, and unions in one file can name each other.
+
 ## 0.7.0 - 2026-12-30
 
 Editors list, complete and describe the named options of functions.
