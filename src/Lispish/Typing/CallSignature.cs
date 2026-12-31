@@ -132,12 +132,20 @@ public sealed record Parameter
     }
 
     // In a form, what may be left out or repeats is shown so. Other brackets are the vectors that the form takes.
-    internal static Parameter OfForm(string written) =>
-        written is ['[', not ':', .. var inner, ']'] && !inner.Contains(' ') && !inner.EndsWith("...", StringComparison.Ordinal)
-            ? new(written, inner, ParameterKind.Optional)
-            : written.EndsWith("...", StringComparison.Ordinal) && !written.StartsWith('[')
-                ? new(written, written[..^3], ParameterKind.Rest)
-                : Of(written, ParameterKind.Positional);
+    internal static Parameter OfForm(string written)
+    {
+        if (written is ['[', not ':', .., ']'] && !written.Contains(' '))
+        {
+            var inner = written[1..^1];
+            return inner.EndsWith("...", StringComparison.Ordinal)
+                ? new(written, inner[..^3], ParameterKind.Rest)
+                : new(written, inner, ParameterKind.Optional);
+        }
+
+        return written.EndsWith("...", StringComparison.Ordinal) && !written.StartsWith('[')
+            ? new(written, written[..^3], ParameterKind.Rest)
+            : Of(written, ParameterKind.Positional);
+    }
 
     internal Parameter As(ParameterKind kind)
     {

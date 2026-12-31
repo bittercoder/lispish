@@ -121,7 +121,6 @@
 (register-display! [test Function bundle Function])
 (update-display [id Any value Any])
 (show-image [x Any more Any])
-(show-frame [frame Any limit (or Integer nil)])
 (image-type [bytes Any] (or String nil))
 
 ; code as text
