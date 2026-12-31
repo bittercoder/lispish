@@ -30,6 +30,9 @@ public sealed partial class Evaluator
     // The names of the unions that defunion has made of records.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _unionTypes = new();
 
+    private bool IsUnionName(string name, Environment env) =>
+        _unionTypes.ContainsKey(name) && env.TryLookup(name + "?", out _);
+
     // Every type that a parameter written here can name without saying where it is from.
     internal IEnumerable<(string Name, string? Space, string Kind)> TypesInScope(Environment env)
     {
@@ -41,7 +44,7 @@ public sealed partial class Evaluator
         // But for the records that the language makes for itself.
         foreach (var name in env.TypeNames().Except(_core.TypeNames())) found[name] = (null, "record");
         foreach (var name in _unionTypes.Keys)
-            if (env.TryLookup(name + "?", out _)) found[name] = (null, "union");
+            if (IsUnionName(name, env)) found[name] = (null, "union");
         foreach (var name in _aliasedTypes.Keys)
             if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "type");
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));

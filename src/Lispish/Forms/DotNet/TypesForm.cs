@@ -38,7 +38,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
 
     private const string Usage = "types expects (types [namespace] option...)";
 
-    private static readonly string[] Kinds = ["built-in", "record", "union", "enum", "class", "struct", "interface", "delegate"];
+    internal static readonly string[] Kinds = ["built-in", "record", "union", "enum", "class", "struct", "interface", "delegate"];
 
     private static bool HasNamespace(List form) => form.Count > 1 && form.Rest.First is not KeywordValue;
 

@@ -143,6 +143,11 @@ public class UnknownsAndNilTests
         "((b \"Write :returns Integer after its parameters.\") (a \"Write :returns and a type after its parameters.\") (a \"Write (x :type T) in place of x, with the type that it takes.\"))",
         Run("(defn a [x] x) (defn b [] 1) (defn c [(x :type Int32)] :returns Int32 x) (map (fn [u] (list (:in u) (:fix u))) (unknowns))"));
 
+    // The test that defunion makes for the union is not the program's to declare.
+    [Fact]
+    public void Unknowns_leaves_out_what_defunion_made() =>
+        Assert.Equal("()", Run("(defunion R (ok v) (bad w)) (unknowns)"));
+
     [Fact]
     public void Unknowns_of_a_module_that_is_not_loaded() => Assert.Equal("unknowns: no module named nope has been loaded",
         Assert.Throws<EvalException>(() => Run("(unknowns nope)")).Detail);

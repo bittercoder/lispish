@@ -33,6 +33,8 @@ public sealed class MetadataTests
     [InlineData("(defunion Box (:meta (since \"1\")) (Box value)) (:version (meta-of Box since))", "\"1\"")]
     [InlineData("(defn old (:meta (since \"1\")) [] 0) (def other (:meta (since \"2\")) old) (list (:version (meta-of old since)) (:version (meta-of other since)))", "(\"1\" \"2\")")]
     [InlineData("(defclass C (method M [this] int (:meta (since \"1\")) 1) (method M [this (a int)] int (:meta (since \"1\")) a)) (:version (meta-of C.M since))", "\"1\"")]
+    [InlineData("(defenum E :a) (defunion U (one x) (two y)) (list (meta E) (meta U) (meta-of U since))", "(nil nil nil)")]
+    [InlineData("(defunion S (:meta (tag \"u\")) (sq w) (ci r)) (map :name (names :meta tag))", "(S)")]
     public void Metadata_is_kept_and_read(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Theory]

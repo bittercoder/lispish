@@ -1,0 +1,11 @@
+error: No place for a doc string
+  ┌─ defunion-doc-string.lsp:1:1
+  │
+1 │ ╭ (defunion shape "A shape."
+2 │ │   (square side)
+3 │ │   (circle radius))
+  │ ╰──────────────────^ a union's name is followed by its cases
+
+defunion takes no doc string
+
+Remove the string, and write what it says in a comment above the defunion.

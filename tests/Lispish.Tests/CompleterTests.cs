@@ -26,6 +26,23 @@ public class CompleterTests
     }
 
     [Theory]
+    [InlineData("(names :fun|", ":function")]
+    [InlineData("(names :fun|)", ":function")]
+    [InlineData("(types :en|", ":enum")]
+    [InlineData("(types :en|)", ":enum")]
+    [InlineData("(types :rec|)", ":record")]
+    [InlineData("(reflect System.String :mat|)", ":match")]
+    [InlineData("(meta-keys :enum-v|", ":enum-value")]
+    [InlineData("(meta-keys :enum-v|)", ":enum-value")]
+    public void TheOptionsOfAQueryAreCompleted(string source, string option) => Assert.Contains(option, Complete(source).Items);
+
+    [Theory]
+    [InlineData("(names :k|)", ":kind")]
+    [InlineData("(types System.IO :en|)", ":enum")]
+    public void AnOptionThatAQueryDoesNotTakeIsNotOffered(string source, string option) =>
+        Assert.DoesNotContain(option, Complete(source).Items);
+
+    [Theory]
     [InlineData("(my/")]
     [InlineData("(my/th")]
     public void ANameWithASlash_IsStillMatchedOnceTheSlashIsTyped(string source)

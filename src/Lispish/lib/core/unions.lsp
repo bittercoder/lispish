@@ -112,6 +112,10 @@
           members (filter members? rest-written)
           said (filter %meta-clause? rest-written)
           cases (filter (fn [c] (not (or (members? c) (%meta-clause? c)))) rest-written)]
+      (when (string? (first cases))
+        (raise-error "defunion takes no doc string"
+                     :title "No place for a doc string" :label "a union's name is followed by its cases"
+                     :hint "Remove the string, and write what it says in a comment above the defunion."))
       (when (empty? cases)
         (%union-fail "defunion" (str name " needs at least one case")))
       (when (any? keyword? cases)
@@ -157,27 +161,26 @@
     (%union-fail "defunion" (str name " is the name of the union, so it can only name a case that is the only one")))
   (%union-check-name name)
   (%union-check-cases name cases '())
-  (let [x (gensym "x")]
-    `(do ~@(if (equals (str (first (first cases))) (str name))
-               '()
-               (list `(%union-declare ~(calling-module) ~(str name))))
-       ~@(map (fn [c meta i]
-                `(defrecord ~(first c)
-                   ~@(map (fn [clause] `(:meta :case ~@(rest clause))) meta)
-                   ~@(if (= i 0) (map (fn [clause] `(:meta :union ~name ~@(rest clause))) said) '())
-                   ~@(if (empty? members) '() '((:meta :later)))
-                   [~@(rest c)]
-                   ~@members))
-              cases case-meta (range (count cases)))
-       ~@(if (equals (str (first (first cases))) (str name))
+  `(do ~@(if (equals (str (first (first cases))) (str name))
              '()
-             (list `(defn ~(symbol (str name "?")) [~x]
-                      (or ~@(map (fn [c] `(~(symbol (str (first c) "?")) ~x)) cases)))))
-       ~@(if (equals (str (first (first cases))) (str name))
-             '()
-             (list `(%union-type ~(str name) ~@(map (fn [c] (symbol (str (first c) "?"))) cases))))
-       (%union-made ~(calling-module) ~(str name) (list ~@(map (fn [c] (symbol (str (first c) "?"))) cases)))
-       ~@(if (empty? members)
-             '()
-             (list `(%union-members ~@(map (fn [c] (symbol (str (first c) "?"))) cases))))
-       '~name)))
+             (list `(%union-declare ~(calling-module) ~(str name))))
+     ~@(map (fn [c meta i]
+              `(defrecord ~(first c)
+                 ~@(map (fn [clause] `(:meta :case ~@(rest clause))) meta)
+                 ~@(if (= i 0) (map (fn [clause] `(:meta :union ~name ~@(rest clause))) said) '())
+                 ~@(if (empty? members) '() '((:meta :later)))
+                 [~@(rest c)]
+                 ~@members))
+            cases case-meta (range (count cases)))
+     ~@(if (equals (str (first (first cases))) (str name))
+           '()
+           (list `(defn ~(symbol (str name "?")) [(value# :type Any)] :returns Boolean
+                    (or ~@(map (fn [c] `(~(symbol (str (first c) "?")) value#)) cases)))))
+     ~@(if (equals (str (first (first cases))) (str name))
+           '()
+           (list `(%union-type ~(str name) ~@(map (fn [c] (symbol (str (first c) "?"))) cases))))
+     (%union-made ~(calling-module) ~(str name) (list ~@(map (fn [c] (symbol (str (first c) "?"))) cases)))
+     ~@(if (empty? members)
+           '()
+           (list `(%union-members ~@(map (fn [c] (symbol (str (first c) "?"))) cases))))
+     '~name))

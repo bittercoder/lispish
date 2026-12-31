@@ -296,6 +296,8 @@ public sealed partial class Evaluator
             if (env.TryLookupType(symbol.Name, out _)) return NamedMeta(symbol.Name, env);
             if (NamedMeta(symbol.Name, env) is { } own) return own;
             if (_moduleMeta.TryGetValue(symbol.Name, out var module)) return module;
+            // An enum or a union is a name of a type with no value of its own.
+            if (env.TryLookupAlias(symbol.Name, out _) || IsUnionName(symbol.Name, env)) return null;
             var dot = symbol.Name.LastIndexOf('.');
             if (dot > 0)
                 return MetaOf(new Symbol(symbol.Name[..dot]) { Position = symbol.Position }, env)
