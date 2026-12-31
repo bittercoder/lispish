@@ -1,0 +1,7 @@
+error: Bad constraint
+  ┌─ defconstraint-error-not-string.lsp:1:1
+  │
+1 │ (defconstraint c :on Integer [] :check (fn [v] false) :error (fn [v] 1))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this gives no string
+
+Return the text, such as (str "has to be at least " n).

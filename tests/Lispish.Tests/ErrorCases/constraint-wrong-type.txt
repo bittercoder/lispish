@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ constraint-wrong-type.lsp:4:27
+  │
+4 │ (defn f [(x :type (String :multiple-of 6))] x)
+  │                           ^^^^^^^^^^^^ this does not suit the type
+
+Write :multiple-of on Integer, or use where.

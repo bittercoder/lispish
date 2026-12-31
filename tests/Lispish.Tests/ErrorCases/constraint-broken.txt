@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ constraint-broken.lsp:5:4
+  │
+4 │ (defn f [(x :type (Integer :multiple-of 6))] x)
+  │                   ------------------------ x is declared here
+5 │ (f 8)
+  │    ^ this is an Integer
+
+f expects x to be:
+
+    (Integer :multiple-of 6), which has to be a multiple of 6
+
+But it was given:
+
+    8
+
+Give x a value that fits, or change its declared type.

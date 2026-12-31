@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ constraint-missing-value.lsp:4:19
+  │
+4 │ (defn f [(x :type (Integer :multiple-of))] x)
+  │                   ^^^^^^^^^^^^^^^^^^^^^^ a value is missing
+
+Write n after :multiple-of.

@@ -28,6 +28,7 @@ functions.md
 typed-parameters.md
 value-sets.md
 shapes.md
+constraints.md
 argument-rules.md
 destructuring.md
 quoting.md
