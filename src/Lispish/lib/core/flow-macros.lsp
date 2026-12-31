@@ -8,7 +8,7 @@
 
 ; Raises "flow g: detail", marked at the form it is about.
 (defn %flowm-fail [name form detail & more]
-  (%flow-raise (str "flow" (if name (str " " name) "") ": " detail) nil
+  (%flow-raise (str "flow" (if (some? name) (str " " name) "") ": " detail) nil
                (list (list form detail (first more) nil nil))))
 
 (def %flowm-clause-help
@@ -75,29 +75,29 @@
     (unless (and (list? step) (not (empty? step)))
       (%flowm-fail name step (str "a pipeline step is a call such as (ch/map f), got " (pr-str step)) "Write the step as a call, as in (ch/map f)."))
     (let [op (%flowm-step-op (first step))
-          entry (if op (flow/stage (%flow-kw op)) nil)]
+          entry (if (some? op) (flow/stage (%flow-kw op)) nil)]
       (when (nil? entry)
         (%flowm-fail name step
                      (str "a pipeline step is a call of a ch/ or flow/ stage, got " (pr-str step)
-                          (if op
+                          (if (some? op)
                               (str "; the stages are "
                                    (join " " (sort (fn [a b] (< (System.String:CompareOrdinal a b) 0))
                                                    (map (fn [e] (%flow-kw-name (get e :op))) (vals (flow/stages))))))
                               ""))
                      "Start the step with ch/ or flow/, as in (ch/map f)."))
-      (unless (some (fn [k] (equals k (get entry :kind))) kinds)
+      (unless (any? (fn [k] (equals k (get entry :kind))) kinds)
         (%flowm-fail name step
                      (str op " cannot be a step of a pipeline, which is a line with one input and one output; use flow to branch")
                      "Make it a node of a flow, as in (id (flow/...) :in ref)."))
-      (when (or (< (%flow-count (rest step)) (%flow-count (get entry :args))) (some keyword? (take (%flow-count (get entry :args)) (rest step))))
+      (when (or (< (%flow-count (rest step)) (%flow-count (get entry :args))) (any? keyword? (take (%flow-count (get entry :args)) (rest step))))
         (%flowm-fail name step (str op " needs " (%flow-count (get entry :args)) " argument(s) before its options: " (join " " (get entry :args)) ", got " (pr-str step))
                      (str "Write (" op " " (join " " (get entry :args)) " ...).")))
       (let [args (rest step)
             n (%flow-count (get entry :args))
             positional (take n args)
             taken-id (%flowm-take-id name step (drop n args))
-            fn-index (if (get entry :fn-arg) (%flowm-index-of (get entry :args) (get entry :fn-arg)) nil)
-            fn-form (if (and fn-index (< fn-index (%flow-count positional))) (nth fn-index positional) nil)]
+            fn-index (if (some? (get entry :fn-arg)) (%flowm-index-of (get entry :args) (get entry :fn-arg)) nil)
+            fn-form (if (and (some? fn-index) (< fn-index (%flow-count positional))) (nth fn-index positional) nil)]
         ; The descriptor is made from the stage, as flow/map and the rest make it, so a program's own flow/map is not used.
         (hash-map :desc `(%flow-describe (flow/stage ~(get entry :op)) (list ~@positional ~@(second taken-id)))
                   :explicit (first taken-id)
@@ -182,7 +182,7 @@
       (when (= (%flow-count body) 3)
         (malformed (nth 2 body) ":in needs one or more input references" shape))
       (let [word (first (filter keyword? (drop 3 body)))]
-        (when word
+        (when (some? word)
           (%flowm-fail name word (str (pr-str word) " is not an input, and everything after :in is one")
                        (cond (equals word :doc) "A node's docstring goes between its id and its descriptor, as in (id \"what it does\" descriptor :in ref)."
                              (or (equals word :buffer) (equals word :overflow)) "An edge's options are written with the input they are for, as in :in (a :buffer 5)."
@@ -201,7 +201,7 @@
 
 (defn %flowm-node-item [id desc refs loc form & more]
   (let [doc (first more)]
-    `(list '~id ~desc '~refs (hash-map :id '~id :loc ~loc :form '~form ~@(if doc (list :doc doc) '())))))
+    `(list '~id ~desc '~refs (hash-map :id '~id :loc ~loc :form '~form ~@(if (some? doc) (list :doc doc) '())))))
 
 ; The id every node of the clauses has, so that the macro knows the explicit ones before it makes up the others.
 (defn %flowm-explicit-ids [name clauses]
@@ -210,7 +210,7 @@
                 (let [kind (%flowm-kind name clause)]
                   (cond (equals kind :node) (list (first clause))
                         (equals kind :pipeline)
-                        (filter (fn [id] id)
+                        (filter (fn [id] (some? id))
                                 (map (fn [s] (get s :explicit)) (second (%flowm-read-pipeline name clause))))
                         :else '())))
               clauses)))
@@ -222,12 +222,12 @@
         start (first read)]
     (reduce (fn [state step]
               (let [items (nth 0 state) seen (nth 1 state) previous (nth 2 state)
-                    id (or (get step :explicit) (%flowm-fresh (get step :base) seen))
-                    refs (if (nil? previous) (if start (list start) '()) (list previous))]
+                    id (?? (get step :explicit) (%flowm-fresh (get step :base) seen))
+                    refs (if (nil? previous) (if (some? start) (list start) '()) (list previous))]
                 (list (append items (list (%flowm-node-item id (get step :desc) refs (get step :loc) (get step :form))))
                       (%flowm-take seen id)
                       id
-                      (append (nth 3 state) (list (list id (or (get step :step) clause)))))))
+                      (append (nth 3 state) (list (list id (?? (get step :step) clause)))))))
             (list '() taken nil '())
             (second read))))
 
@@ -248,7 +248,7 @@
                  "Write (on-error id :retry n :backoff b :then action)."))
   (let [pairs (%flowm-pairs name clause "on-error" (drop 2 clause))]
     (doseq [pair pairs]
-      (unless (some (fn [k] (equals k (first pair))) %flowm-on-error-keys)
+      (unless (any? (fn [k] (equals k (first pair))) %flowm-on-error-keys)
         (%flowm-fail name (first pair) (str "on-error does not take " (pr-str (first pair))) "It takes :retry, :backoff and :then.")))
     `(list '~(second clause) '~clause
            (hash-map ~@(apply concat (map (fn [pair]
@@ -263,11 +263,11 @@
     (%flowm-fail-node name form id said "Correct the node's descriptor or its inputs." nil)))
 
 (defn %flowm-fail-node [name form id detail hint wrapper]
-  (%flow-raise (str "flow" (if name (str " " name) "") ": node " id ": " detail) nil
+  (%flow-raise (str "flow" (if (some? name) (str " " name) "") ": node " id ": " detail) nil
                (list (list form (str "node " id ": " detail) hint nil wrapper))))
 
 (defn %flow-make-node [name id desc refs info]
-  (unless (and (hash-map? desc) (get desc :kind))
+  (unless (and (hash-map? desc) (some? (get desc :kind)))
     (let [function? (%flow-code? desc)]
       (%flowm-fail-node name (get info :form) id
                         (str "needs a descriptor from a flow/ function such as (flow/map f), got " (pr-str desc))
@@ -284,27 +284,27 @@
     (assoc graph :nodes
            (assoc (get graph :nodes) id
                   (assoc node :opts (reduce (fn [m k] (assoc m k (get (nth 2 tuning) k)))
-                                            (or (get node :opts) {}) (keys (nth 2 tuning))))))))
+                                            (?? (get node :opts) {}) (keys (nth 2 tuning))))))))
 
 ; The first part of a form that is wanted, looking into lists and vectors, or nil.
 (defn %flow-find [form wanted?]
   (cond (wanted? form) form
         (or (list? form) (vector? form))
-        (first (filter (fn [x] x) (map (fn [part] (%flow-find part wanted?)) form)))
+        (first (filter (fn [x] (some? x)) (map (fn [part] (%flow-find part wanted?)) form)))
         :else nil))
 
 ; The code a problem is in, given the (id form) pairs of the nodes and the clauses of the flow, with the misspelt name
 ; and what was meant: (form written meant).
 (defn %flow-place [places clauses p]
   (let [place (first (filter (fn [x] (equals (first x) (get p :node))) places))
-        form (if place (second place) nil)
+        form (if (some? place) (second place) nil)
         data (get p :data)]
     (cond (equals (get p :code) :unbound-input)
           (let [ref (%flow-find form (fn [x] (equals x (get data :from))))]
-            (list (or ref form) (if ref (str ref) nil) (if (get data :near) (str (get data :near)) nil)))
-          form (list (first form) nil nil)
+            (list (?? ref form) (if (some? ref) (str ref) nil) (if (some? (get data :near)) (str (get data :near)) nil)))
+          (some? form) (list (first form) nil nil)
           ; What the flow says about its open ends is in its :inputs and :outputs.
-          (get data :side)
+          (some? (get data :side))
           (list (first (filter (fn [c] (and (list? c) (equals (first c) (get data :side)))) clauses))
                 nil nil)
           :else (list nil nil nil))))
@@ -332,9 +332,9 @@
   (doseq [i (range 0 (%flow-count places))]
     (let [id (first (nth i places))
           before (first (filter (fn [p] (equals (first p) id)) (take i places)))]
-      (when before
+      (when (some? before)
         (let [detail (str "the id " (pr-str (str id)) " is used by two nodes")]
-          (%flow-raise (str "flow" (if name (str " " name) "") ": node " id ": " detail) nil
+          (%flow-raise (str "flow" (if (some? name) (str " " name) "") ": node " id ": " detail) nil
                        (list (list (first (second (nth i places))) (str detail) "Give one of them another name." nil nil)
                              (list (first (second before)) "it is used here first" nil nil nil))))))))
 
@@ -349,7 +349,7 @@
     (%flowm-fail nil name (str "flow needs a name, a symbol, as in (flow name clause...), got " (pr-str name))
                  "Put the name first, as in (flow work clause...)."))
   (let [doc (if (and (not (empty? body)) (string? (first body))) (first body) nil)
-        clauses (if doc (rest body) body)
+        clauses (if (some? doc) (rest body) body)
         kinds (map (fn [clause] (%flowm-kind name clause)) clauses)
         pairs (map (fn [i] (list (nth i clauses) (nth i kinds))) (range 0 (%flow-count clauses)))
         explicit (%flowm-explicit-ids name clauses)
@@ -357,7 +357,7 @@
         ids (atom (reduce (fn [m id] (assoc m id true)) {} explicit))
         items (atom '())
         tunings (atom '())
-        options (atom (if doc (list (list :doc doc)) '()))
+        options (atom (if (some? doc) (list (list :doc doc)) '()))
         seen (atom taken)
         places (atom '())]
     (doseq [pair pairs]
@@ -382,13 +382,13 @@
       (let [clause (first pair) kind (second pair)]
         (cond (equals kind :defaults)
               (do
-                (when (some (fn [o] (equals (first o) :defaults)) (deref options))
+                (when (any? (fn [o] (equals (first o) :defaults)) (deref options))
                   (%flowm-fail name clause "defaults is given twice; a flow has at most one (defaults :key value ...) clause"
                                "Put all the keys in one defaults clause."))
                 (swap! options (fn [xs] (append xs (list (list :defaults (%flowm-defaults-form name clause (deref ids))))))))
               (equals kind :open)
               (let [side (first clause)]
-                (when (some (fn [o] (equals (first o) side)) (deref options))
+                (when (any? (fn [o] (equals (first o) side)) (deref options))
                   (%flowm-fail name clause (str side " is given twice") (str "Put all the ports in one " side " map.")))
                 (unless (= (%flow-count clause) 2)
                   (%flowm-fail name clause (str "malformed clause " (pr-str clause)) (str "Write (" side " {port id}).")))

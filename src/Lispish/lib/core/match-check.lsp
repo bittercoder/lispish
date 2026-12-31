@@ -17,7 +17,7 @@
 ; Whether a clause fits anything at all that gets to it.
 (defn %match-catch-all? [clause]
   (or (%match-else? clause)
-      (and (not (%match-guarded? clause)) (some symbol? (%match-alternatives (first clause))))))
+      (and (not (%match-guarded? clause)) (any? symbol? (%match-alternatives (first clause))))))
 
 ;  Whether rows of patterns (each a list of n) cover every value: a name takes any, a case takes only itself, and the
 ; fields of a case are looked at as further columns. Types and constants cannot be counted, so only a name covers them.
@@ -38,9 +38,9 @@
         (equals (%match-head pattern) "%empty") (list "list" "empty" '())
         (equals (%match-head pattern) "%cons") (list "list" "cons" (rest pattern))
         ; The name is the record's own, which the pattern may write another way, as alias/name.
-        (%match-record-of pattern)
+        (some? (%match-record-of pattern))
         (let [record (%match-record-of pattern)]
-          (list (or (%match-union-of record) (list "record" (second record) (rest (rest record))))
+          (list (?? (%match-union-of record) (list "record" (second record) (rest (rest record))))
                 (second record)
                 (rest pattern)))
         :else nil))
@@ -56,7 +56,7 @@
   (if (= n 0)
       (not (empty? rows))
       (let [rows (%match-rows rows)
-            ctors (filter (fn [c] c) (map (fn [r] (%match-ctor (first r))) rows))]
+            ctors (filter (fn [c] (some? c)) (map (fn [r] (%match-ctor (first r))) rows))]
         (if (empty? ctors)
             (%match-exhaustive? (map rest (filter (fn [r] (symbol? (first r))) rows)) (- n 1))
             (every? (fn [c] (%match-case-exhaustive? c rows n)) (%match-family (first (first ctors))))))))
@@ -68,7 +68,7 @@
           (map (fn [r]
                  (let [ctor (%match-ctor (first r))]
                    (cond (symbol? (first r)) (list (append (map (fn [_] '_) (rest c)) (rest r)))
-                         (and ctor (equals (second ctor) (first c))) (list (append (nth 2 ctor) (rest r)))
+                         (and (some? ctor) (equals (second ctor) (first c))) (list (append (nth 2 ctor) (rest r)))
                          :else '())))
                (%match-rows rows)))
    (+ (count (rest c)) (- n 1))))
@@ -82,7 +82,7 @@
 ; The families that are not a union's, which only a match that tells the cases apart has to cover: true and false, and
 ; an empty and a non-empty sequence. One clause of them is only taking a value apart, and throws if it does not fit.
 (defn %match-check-families [alternatives rows catch-all?]
-  (let [ctors (filter (fn [c] c) (map %match-ctor alternatives))]
+  (let [ctors (filter (fn [c] (some? c)) (map %match-ctor alternatives))]
     (doseq [family (list "bool" "list")]
       (when (and (not catch-all?)
                  (>= (count (filter (fn [c] (equals (first c) family)) ctors)) 2))
@@ -115,16 +115,16 @@
 
 ; Checks the clauses, against the unions that defunion has made where their patterns are of those.
 (defn %match-check [clauses]
-  (when (and (some %match-else? clauses) (not (%match-else? (last clauses))))
+  (when (and (any? %match-else? clauses) (not (%match-else? (last clauses))))
     (%union-fail "match" ":else must be the last clause"))
   (let [patterns (filter (fn [p] (not (equals p :else))) (map first clauses))]
     (doseq [pattern patterns] (%match-names pattern))
     (let [alternatives (apply concat (map %match-alternatives patterns))
           covering (apply concat (map %match-covering clauses))
-          catch-all? (some %match-catch-all? clauses)]
+          catch-all? (any? %match-catch-all? clauses)]
       (let [records (filter %match-union-case? alternatives)
             types (filter %match-type? alternatives)]
-        (when (and (not (empty? records)) (or (not (empty? types)) (some (fn [p] (equals p nil)) alternatives)))
+        (when (and (not (empty? records)) (or (not (empty? types)) (any? (fn [p] (equals p nil)) alternatives)))
           (%union-fail "match" (str (if (empty? types) "nil" (first (first types))) " is not a case of "
                                     (nth 2 (first (%match-info (first records)))))))
         (when-let [twice (%union-first-duplicate (map (fn [p] (str (first p))) (filter %match-type? covering)))]

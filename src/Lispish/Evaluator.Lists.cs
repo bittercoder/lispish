@@ -182,7 +182,7 @@ public sealed partial class Evaluator
     {
         while (source.TryUncons(out var first, out var rest))
         {
-            if (IsTruthy(Invoke(predicate, [first], at))) return new ConsSequence(first, Filter(predicate, rest, at));
+            if (Answer(Invoke(predicate, [first], at), "filter", at)) return new ConsSequence(first, Filter(predicate, rest, at));
             source = rest;
         }
 

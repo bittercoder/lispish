@@ -83,13 +83,15 @@ These four return [lazy sequences](lazy.md), whatever you give them.
 ;=> ((1 "a") (2 "b"))
 ```
 
-`some` returns the first true result of a function, or `nil`. `every?` returns `true` if every item passes, and also
-for an empty sequence.
+`some` returns the first result of a function that isn't `nil` or `false`, or `nil`. `any?` returns `true` if an item
+passes, and `every?` if every item does, as it does for an empty sequence.
 
 ```lisp
 (def numbers (list 1 2 3 4 5))
 
-(some (fn [x] (> x 4)) numbers)
+(some (fn [x] (if (> x 3) (* x 10) nil)) numbers)
+;=> 40
+(any? (fn [x] (> x 4)) numbers)
 ;=> true
 (every? (fn [x] (> x 1)) numbers)
 ;=> false

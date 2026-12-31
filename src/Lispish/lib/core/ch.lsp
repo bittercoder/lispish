@@ -17,7 +17,7 @@
   (cond (empty? xs) {}
         (empty? (rest xs)) (%ch-fail who (str "option " (pr-str (first xs)) " has no value"))
         (not (keyword? (first xs))) (%ch-fail who (str "expected an option keyword, got " (pr-str (first xs))))
-        (not (some (fn [k] (equals k (first xs))) allowed)) (%unknown-option (str "ch/" who) (first xs) allowed nil)
+        (not (any? (fn [k] (equals k (first xs))) allowed)) (%unknown-option (str "ch/" who) (first xs) allowed nil)
         :else (assoc (%ch-pairs who allowed (rest (rest xs))) (first xs) (second xs))))
 
 (defn %ch-check-options [who opts]
@@ -29,7 +29,7 @@
       (%ch-fail who ":buffer needs an integer of 0 or more"))
     (when (and (has? opts :overflow) (not (has? %ch-overflows overflow)))
       (%ch-fail who ":overflow is :block, :slide or :drop"))
-    (when (and (has? opts :overflow) (not (equals overflow :block)) (zero? (or buffer 0)))
+    (when (and (has? opts :overflow) (not (equals overflow :block)) (zero? (?? buffer 0)))
       (%ch-fail who (str ":overflow " overflow " needs a :buffer of at least 1")))
     (when (and (has? opts :retry) (not (and (integer? retry) (not (neg? retry)))))
       (%ch-fail who ":retry needs an integer of 0 or more"))
@@ -63,8 +63,8 @@
 ; ---- the output channel, and calling the function
 
 (defn %ch-out [opts]
-  (let [buffer (or (get opts :buffer) 0)
-        overflow (or (get opts :overflow) :block)]
+  (let [buffer (?? (get opts :buffer) 0)
+        overflow (?? (get opts :overflow) :block)]
     (cond (zero? buffer) (chan)
           (equals overflow :block) (chan buffer)
           :else (chan buffer overflow))))
@@ -75,13 +75,13 @@
 (defn %ch-backoff-ms [backoff attempt]
   (cond (nil? backoff) 0
         (number? backoff) backoff
-        :else (let [initial (or (get backoff :initial) 0) factor (or (get backoff :factor) 2) top (get backoff :max)
+        :else (let [initial (?? (get backoff :initial) 0) factor (?? (get backoff :factor) 2) top (get backoff :max)
                     ms (* initial (apply * (map (fn [i] factor) (range attempt))))]
-                (if top (min top ms) ms))))
+                (if (some? top) (min top ms) ms))))
 
 ; Calls (f x), awaiting a task, and retrying a failure as the options say. Gives the result, or throws the last failure.
 (defn-async %ch-invoke [f x opts]
-  (let [retries (or (get opts :retry) 0)
+  (let [retries (?? (get opts :retry) 0)
         attempt (atom 0)
         failure (atom nil)
         result (atom nil)
@@ -107,7 +107,7 @@
     (fn-async [x]
       (let [failure (atom nil) result (atom '())]
         (try
-          (unless (and drop-if (let [d (drop-if x)] (if (%ch-task? d) (await d) d)))
+          (unless (and (some? drop-if) (let [d (drop-if x)] (if (%ch-task? d) (await d) d)))
             (reset! result (shape x (await (%ch-invoke f x opts)))))
           (catch System.Exception e (reset! failure e)))
         (cond (nil? (deref failure)) (deref result)
@@ -184,13 +184,13 @@
                            (when (deref going)
                              (unless (>! out r) (reset! going false) (stop!)))))))
             (catch System.Exception e (fail! e) (reset! source-error nil)))
-          (if (deref source-error) (fail! (deref source-error)) (close! out))))
+          (if (some? (deref source-error)) (fail! (deref source-error)) (close! out))))
     out))
 
 (defn %ch-stage [who op shape f args]
   (let [parsed (%ch-args who (%ch-allowed op) 1 (cons f args))
         opts (get parsed :opts)
-        n (or (get opts :parallel) 1)
+        n (?? (get opts :parallel) 1)
         work (%ch-work f shape opts)
         out (%ch-out opts)]
     (if (and (> n 1) (not (equals (get opts :ordered) false)))
@@ -213,7 +213,7 @@
   "(ch/mapcat f option... in) gives the output channel of the items of each sequence (f item), in order. It takes the options of ch/map."
   [f & args]
   (check-arg f (%function? f) "a function")
-  (%ch-stage "mapcat" :mapcat (fn [x r] (%ch-some (or r '()))) f args))
+  (%ch-stage "mapcat" :mapcat (fn [x r] (%ch-some (?? r '()))) f args))
 
 (defn ch/distinct
   "(ch/distinct option... in) gives the output channel of the items of in, each the first time it is seen. :by key-fn compares (key-fn item). It remembers every key it has seen. It takes :buffer and :overflow."
@@ -223,7 +223,7 @@
         seen (atom #{})]
     (%ch-run-unordered
      (fn-async [x]
-       (let [k (if by (by x) x)]
+       (let [k (if (some? by) (by x) x)]
          (if (has? (deref seen) k)
              '()
              (do (swap! seen conj k) (list x)))))
@@ -253,7 +253,7 @@
                       (unless (await (%ch-flush out batch)) (reset! going false) (close! in)))]
           (try
             (while (deref going)
-                   (let [r (if (deref timer)
+                   (let [r (if (some? (deref timer))
                                (await (alts (list in (deref timer))))
                                (list (<! in) in))
                          v (nth 0 r)]
@@ -261,13 +261,13 @@
                            (do (when (equals (nth 1 r) in) (reset! going false))
                              (await (emit! (take!))))
                            :else
-                           (do (when (and ms (nil? (deref timer))) (reset! timer (timeout ms)))
+                           (do (when (and (some? ms) (nil? (deref timer))) (reset! timer (timeout ms)))
                              (swap! items (fn [xs] (cons v xs)))
                              (swap! n inc)
                              (when (>= (deref n) size) (await (emit! (take!))))))))
             (catch System.Exception e (reset! failure e)))
-          (when (deref failure) (await (%ch-flush out (deref items))))
-          (if (deref failure) (do (close! out (deref failure)) (close! in)) (close! out))))
+          (when (some? (deref failure)) (await (%ch-flush out (deref items))))
+          (if (some? (deref failure)) (do (close! out (deref failure)) (close! in)) (close! out))))
     out))
 
 ; ---- merge, split, take
@@ -316,7 +316,7 @@
         in (get parsed :in)
         ports (%ch-check-ports (get opts :ports))
         outs (reduce (fn [m port] (assoc m port (%ch-out opts))) {} ports)
-        close-all! (fn [e] (doseq [port ports] (if e (close! (get outs port) e) (close! (get outs port)))))
+        close-all! (fn [e] (doseq [port ports] (if (some? e) (close! (get outs port) e) (close! (get outs port)))))
         work (%ch-work classify (fn [x r] (list r)) opts)]
     (go (let [going (atom true) failure (atom nil)]
           (try
@@ -355,7 +355,7 @@
                          (swap! left dec))))
             (catch System.Exception e (reset! failure e)))
           (close! in)
-          (if (deref failure) (close! out (deref failure)) (close! out))))
+          (if (some? (deref failure)) (close! out (deref failure)) (close! out))))
     out))
 
 ; ---- pipe, each, sink
@@ -372,8 +372,8 @@
                    (unless (>! to x) (reset! going false) (close! in)))))
       (catch System.Exception e (reset! failure e)))
     (when close?
-      (if (deref failure) (close! to (deref failure)) (close! to)))
-    (when (deref failure) (throw (deref failure)))
+      (if (some? (deref failure)) (close! to (deref failure)) (close! to)))
+    (when (some? (deref failure)) (throw (deref failure)))
     nil))
 
 (defn ch/pipe
@@ -387,7 +387,7 @@
 
 (defn %ch-each [f opts in]
   (let [out (chan)]
-    (%ch-run-unordered (%ch-work f (fn [x r] '()) opts) (or (get opts :parallel) 1) in out)
+    (%ch-run-unordered (%ch-work f (fn [x r] '()) opts) (?? (get opts :parallel) 1) in out)
     (go (<! out) nil)))
 
 (defn ch/each

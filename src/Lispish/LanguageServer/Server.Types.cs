@@ -73,6 +73,35 @@ internal sealed partial class Server
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 
+        foreach (var (written, _, _, _) in resolver.Calls)
+        {
+            if (!written.Position.IsKnown) continue;
+            var start = index.Offset(written.Position);
+            if (opaque.Holds(new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1))
+                || lists.At(start) is not { IsEmpty: false, First: Symbol head } form
+                || file.Definitions.Any(d => d.Name == head.Name))
+                continue;
+
+            if (head.Name == "def" && form.Count == 3 && IsNothing(form[2])) Report(Evaluator.NoResult(form[2]));
+            if (head.Name == "let" && form.Count > 1)
+            {
+                var bindings = BindingList.Items(form[1]) ?? [];
+                for (var i = 1; i < bindings.Count; i += 2)
+                    if (IsNothing(bindings[i])) Report(Evaluator.NoResult(bindings[i]));
+            }
+
+            foreach (var test in ConditionsOf(head.Name, form))
+                if (IsNothing(test)) Report(Evaluator.NoResult(test));
+                else if (TypeSyntax.IsLiteral(test) && test is not BooleanValue)
+                    Report(Evaluator.NotCondition(test, test, form));
+                else if (test is Symbol symbol && DeclaredAs(symbol) is { } declared
+                         && Evaluator.NeverBoolean(declared.Type))
+                    Report(Evaluator.NotConditionType(symbol, form, declared));
+        }
+
+        bool IsNothing(SExprBase code) => Evaluator.GivesNothing(code)
+            && file.Definitions.All(d => d.Name != ((Symbol)((List)code).First).Name);
+
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
@@ -188,6 +217,21 @@ internal sealed partial class Server
                 string.Equals(DotNet.MemberNameOf(((KeywordValue)v.Value).Name), member, StringComparison.OrdinalIgnoreCase))
                 ?.Value ?? value;
         }
+    }
+
+    // The expressions that a form tests.
+    private static IEnumerable<SExprBase> ConditionsOf(string head, List form)
+    {
+        var parts = form.ToArray();
+        return head switch
+        {
+            "if" or "when" or "unless" or "while" or "not" => parts.Skip(1).Take(1),
+            "and" or "or" => parts.Skip(1),
+            "cond" => parts.Where((part, i) => i % 2 == 1 && part is not KeywordValue { Name: "else" }),
+            "for" or "doseq" when parts.Length > 1 && BindingList.Items(parts[1]) is { } bindings =>
+                bindings.Where((_, i) => i > 0 && bindings[i - 1] is KeywordValue { Name: "when" or "while" }),
+            _ => []
+        };
     }
 
     // The types that a file and what it requires declare, as read from their text.

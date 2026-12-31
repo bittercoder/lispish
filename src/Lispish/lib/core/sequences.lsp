@@ -27,9 +27,8 @@
 (defn %last [items]
   (if (empty? (rest items)) (first items) (%last (rest items))))
 
-; The first true value that pred gives, or nil if there is none.
 (defn some
-  "The first true value that pred gives for an item of coll, or nil if there is none."
+  "The first value other than nil and false that pred gives for an item of coll, or nil if there is none."
   [pred coll]
   (check-arg pred (%function? pred) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
@@ -38,7 +37,22 @@
 (defn %some [pred items]
   (if (empty? items)
       nil
-      (or (pred (first items)) (%some pred (rest items)))))
+      (let [found (pred (first items))]
+        (if (or (equals found nil) (equals found false))
+            (%some pred (rest items))
+            found))))
+
+(defn any?
+  "True if pred is true of an item of coll, and false if there is none."
+  [pred coll]
+  (check-arg pred (%function? pred) "a function")
+  (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
+  (%any? pred (cached-seq coll)))
+
+(defn %any? [pred items]
+  (cond (empty? items) false
+        (pred (first items)) true
+        :else (%any? pred (rest items))))
 
 (defn every?
   "True if pred is true of every item of coll, as it is of none."
@@ -115,7 +129,7 @@
   "How many items x has: nil has none, and a string has its characters.")
 
 (defmethod count [x]
-  (check-on-error x (as System.Collections.IEnumerable x) "a collection" (System.Linq.Enumerable:Count x)))
+  (check-on-error x (some? (as System.Collections.IEnumerable x)) "a collection" (System.Linq.Enumerable:Count x)))
 
 (defmethod count [(x nil)] 0)
 

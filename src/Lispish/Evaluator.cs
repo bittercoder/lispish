@@ -463,6 +463,9 @@ public sealed partial class Evaluator
         };
     }
 
-    /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
+    /// <summary>
+    /// False for <c>nil</c> and <c>false</c>, and true for everything else. A condition in Lispish has to be a Boolean;
+    /// this is for a value that is only asked whether it is there.
+    /// </summary>
     public static bool IsTruthy(SExprBase value) => value?.IsTruthy ?? true;
 }

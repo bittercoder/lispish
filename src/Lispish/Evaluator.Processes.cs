@@ -349,8 +349,8 @@ public sealed partial class Evaluator
         DefineEffect("trap-exit", args =>
         {
             var self = Self("trap-exit");
-            if (args is not [var flag]) throw EvalException.Misused("trap-exit expects true or false");
-            return Boolean(ProcessSystem.TrapExits(self, IsTruthy(flag)));
+            if (args is not [BooleanValue flag]) throw EvalException.Misused("trap-exit expects true or false");
+            return Boolean(ProcessSystem.TrapExits(self, flag.Value));
         },
             signature: ["flag"], doc: "With true, an exit signal that would have ended the process is a message, (:exit pid reason), instead. Gives what it was before.");
 

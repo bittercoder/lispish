@@ -38,7 +38,7 @@ async functions wait on trefs. It takes :isolation :snapshot or :serializable fi
 (defn-async %dosync-until [body snapshot]
   (loop [deadlines nil]
     (let [[changed result later] (%attempt-dosync body deadlines snapshot)]
-      (if changed
+      (if (some? changed)
           (do (await changed) (recur later))
           result))))
 

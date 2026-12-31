@@ -15,6 +15,15 @@
                   (:example (unless (> n 0) (println "none")))))
   `(if ~test nil (do ~@body)))
 
+(defmacro ?? [x & more]
+  "Gives the first of the values that is not nil, so false is kept. What comes after it is not evaluated."
+  (declare (shape x & more
+                  (:example (?? port 8080))))
+  (if (empty? more)
+      x
+      `(let [value# ~x]
+         (if (equals value# nil) (?? ~@more) value#))))
+
 ; For a function that takes one optional argument by way of & more, which would otherwise ignore the rest.
 (defn %too-many [who shape]
   (raise-error (str who ": too many arguments")

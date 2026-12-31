@@ -31,7 +31,7 @@
     (let [items (blocking-queue-items queue)
           limit (blocking-queue-limit queue)
           {:keys [front back n]} @items]
-      (when (and limit (>= n limit))
+      (when (and (some? limit) (>= n limit))
         (retry))
       (reset! items {:front front :back (cons item back) :n (inc n)})
       nil)))

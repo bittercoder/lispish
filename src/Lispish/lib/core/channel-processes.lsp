@@ -25,7 +25,7 @@
     (let [step (await (%forward-loop ch control deliver))]
       (cond
        (equals (first step) :closed)
-       (do (when on-close (deliver (list :channel-closed ch))) :normal)
+       (do (when (?? on-close false) (deliver (list :channel-closed ch))) :normal)
        (equals (first step) :error)
        (if (equals on-error :exit)
            (exit (list :channel-error (second step)))

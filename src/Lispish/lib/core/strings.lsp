@@ -4,11 +4,11 @@
   "How str shows x. Add a method to say how a type of your own is shown.")
 
 ; A .NET collection, whose own text is only its type's name, is shown with what it holds.
-(defmethod to-str [x] (or (%collection-text x) (System.String:Concat "" x)))
+(defmethod to-str [x] (?? (%collection-text x) (System.String:Concat "" x)))
 
 (defmethod to-str [(x nil)] "")
 
-(defmethod to-str [(x boolean)] (if x "true" "false"))
+(defmethod to-str [(x boolean)] (if (not (or (equals x nil) (equals x false))) "true" "false"))
 
 (defmethod to-str [(x list)] (pr-str x))
 

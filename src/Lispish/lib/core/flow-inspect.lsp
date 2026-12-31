@@ -17,7 +17,7 @@
 (def %fi-max-samples 64)
 (def %fi-terminal '(:completed :stopped :failed))
 
-(defn %fi-in? [x xs] (some (fn [y] (equals x y)) xs))
+(defn %fi-in? [x xs] (any? (fn [y] (equals x y)) xs))
 
 ; ---- rates: the running flow keeps a short list of timestamped totals, one entry added by each inspect
 
@@ -37,7 +37,7 @@
         all (append (filter (fn [x] (< (get x :at) at)) samples) (list s))
         cutoff (- at %fi-window)
         base (last (filter (fn [x] (<= (get x :at) cutoff)) all))
-        kept (if base (filter (fn [x] (>= (get x :at) (get base :at))) all) all)
+        kept (if (some? base) (filter (fn [x] (>= (get x :at) (get base :at))) all) all)
         n (count kept)]
     (if (> n %fi-max-samples) (drop (- n %fi-max-samples) kept) kept)))
 
@@ -46,7 +46,7 @@
 (defn %fi-rate [samples id]
   (let [base (first samples) now (last samples)
         dt (- (get now :at) (get base :at))
-        b (or (get (get base :totals) id) [0 0])
+        b (?? (get (get base :totals) id) [0 0])
         n (get (get now :totals) id)]
     (hash-map :in (%fi-per-second (nth 0 n) (nth 0 b) dt) :out (%fi-per-second (nth 1 n) (nth 1 b) dt))))
 
@@ -88,20 +88,20 @@
 (defn %fi-state [snapshot id] (get (%fi-node snapshot id) :state))
 
 (defn %fi-order [snapshot]
-  (or (get snapshot :order) (sort (fn [a b] (< (str a) (str b))) (keys (get snapshot :nodes)))))
+  (?? (get snapshot :order) (sort (fn [a b] (< (str a) (str b))) (keys (get snapshot :nodes)))))
 
 (defn %fi-verdict [reason bottleneck chain explanation]
-  (hash-map :stuck? true :bottleneck bottleneck :reason reason :chain (and chain (apply vector chain)) :explanation explanation))
+  (hash-map :stuck? true :bottleneck bottleneck :reason reason :chain (if (some? chain) (apply vector chain) nil) :explanation explanation))
 
 (def %fi-fine (hash-map :stuck? false :bottleneck nil :reason nil :chain nil :explanation nil))
 
 (defn %fi-failed [snapshot order]
   (let [failed (filter (fn [id] (equals (%fi-state snapshot id) :failed)) order)
-        at (fn [id] (or (get (get (%fi-node snapshot id) :last-error) :at) 0))
-        first-failed (and (not (empty? failed)) (reduce (fn [a b] (if (< (at b) (at a)) b a)) (first failed) (rest failed)))
-        message (and first-failed (get (get (%fi-node snapshot first-failed) :last-error) :message))]
-    (when first-failed
-      (%fi-verdict :failed first-failed (list first-failed) (str first-failed " failed" (if message (str ": " message) ""))))))
+        at (fn [id] (?? (get (get (%fi-node snapshot id) :last-error) :at) 0))
+        first-failed (if (empty? failed) nil (reduce (fn [a b] (if (< (at b) (at a)) b a)) (first failed) (rest failed)))
+        message (if (some? first-failed) (get (get (%fi-node snapshot first-failed) :last-error) :message) nil)]
+    (when (some? first-failed)
+      (%fi-verdict :failed first-failed (list first-failed) (str first-failed " failed" (if (some? message) (str ": " message) ""))))))
 
 (defn %fi-consumers [snapshot id]
   (reduce (fn [cs e]
@@ -121,11 +121,11 @@
 
 (defn %fi-edge-text [snapshot from to]
   (let [e (first (filter (fn [e] (and (equals (get e :from) from) (equals (get e :to) to) (> (get e :pending-puts) 0))) (get snapshot :edges)))]
-    (if e (str " (" (get e :depth) "/" (or (get e :cap) "unbounded") ")") "")))
+    (if (some? e) (str " (" (get e :depth) "/" (?? (get e :cap) "unbounded") ")") "")))
 
 (defn %fi-workers-text [node]
   (let [w (get node :workers)]
-    (if w (str (nth 0 w) " of " (nth 1 w) " workers busy") "no workers")))
+    (if (some? w) (str (nth 0 w) " of " (nth 1 w) " workers busy") "no workers")))
 
 ; an each stage has the kind :stage, so it is told by its op
 (defn %fi-sink? [node] (or (equals (get node :kind) :sink) (equals (get node :op) :each)))
@@ -160,12 +160,12 @@
                    (str (first starved) " is waiting for items and none are arriving, so the flow downstream is idle")))))
 
 (defn %fi-why [snapshot]
-  (let [order (%fi-order snapshot) status (get snapshot :status) failed (and (not (%fi-in? status '(:completed :stopped :created))) (%fi-failed snapshot order))]
-    (cond failed failed
+  (let [order (%fi-order snapshot) status (get snapshot :status) failed (if (%fi-in? status '(:completed :stopped :created)) nil (%fi-failed snapshot order))]
+    (cond (some? failed) failed
           (equals status :failed) (%fi-verdict :failed nil nil "the flow failed")
           (equals status :paused) (%fi-verdict :paused nil nil "the flow is paused: no worker starts a new item until it is resumed")
           (not (%fi-in? status '(:running :draining))) %fi-fine
-          :else (or (%fi-blocked snapshot order) (%fi-starved snapshot order) %fi-fine))))
+          :else (?? (%fi-blocked snapshot order) (%fi-starved snapshot order) %fi-fine))))
 
 (defn %fi-diagnosis [snapshot]
   (let [w (%fi-why snapshot)]
@@ -187,7 +187,7 @@
   (unless (%fi-running? fl) (raise-error (str "flow/subscribe: expected a running flow, got " (pr-str fl))))
   (check-arg every (or (nil? every) (and (integer? every) (pos? every))) "a number of milliseconds above zero"
              :hint "Give the time between snapshots, such as :every 500.")
-  (let [ms (or every 500)
+  (let [ms (?? every 500)
         stopped (atom false)
         stop (promise-chan)
         ended (promise-chan)]
@@ -209,7 +209,7 @@
    &key (every 500 "the milliseconds between snapshots")]
   (check-arg every (or (nil? every) (and (integer? every) (pos? every))) "a number of milliseconds above zero"
              :hint "Give the time between snapshots, such as :every 500.")
-  (let [ms (or every 500)
+  (let [ms (?? every 500)
         id (str "flow-" (get fl :id))]
     (hash-map :kind :flow-watch :id id
               :stop (flow/subscribe fl (fn [snapshot] (display! (update-display id snapshot))) :every ms))))

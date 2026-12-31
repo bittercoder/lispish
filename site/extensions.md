@@ -142,7 +142,7 @@ first.
 `ToLispish` converts a .NET value to a Lispish one. `ToDotNet` converts back, so use it to read a .NET object that a
 program passes to you. `Extension<T>()` returns the extension of that type.
 
-A value's `IsTruthy` is `false` only for `false` and `nil`.
+A value's `IsTruthy` is `false` only for `false` and `nil`. A condition in Lispish has to be a `BooleanValue`.
 
 ## Limits
 

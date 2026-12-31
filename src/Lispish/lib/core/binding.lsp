@@ -1,17 +1,17 @@
 (needs sequences)
 
-; (if-let [name value] then else) binds name for then, if value is true.
+; (if-let [name value] then else) binds name for then, unless value is nil.
 (defmacro if-let [[name value] then & else]
-  "Binds name to the value, and evaluates then with it if the value is true, and otherwise else. With no else, gives nil when the value is not true."
+  "Binds name to the value, and evaluates then with it unless the value is nil, and otherwise else. A false value is bound. With no else, gives nil when the value is nil."
   (declare (shape [(:binding name) (:outside value)] then &optional (:outside else)
                   (:example (if-let [x (first items)] x :none))))
   `(let [value# ~value]
-     (if value#
-         (let [~name value#] ~then)
-         ~@else)))
+     (if (equals value# nil)
+         ~(if (empty? else) nil (first else))
+         (let [~name value#] ~then))))
 
 (defmacro when-let [[name value] & body]
-  "Binds name to the value, and evaluates the body with it if the value is true, and otherwise gives nil."
+  "Binds name to the value, and evaluates the body with it unless the value is nil, and otherwise gives nil. A false value is bound."
   (declare (shape [(:binding name) (:outside value)] & body
                   (:example (when-let [x (first items)] (println x)))))
   `(if-let [~name ~value] (do ~@body)))

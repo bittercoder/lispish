@@ -148,5 +148,5 @@
     (let [value (gensym "match")
           types (filter %match-type? (apply concat (map %match-covering parsed)))]
       `(let [~value ~x]
-         ~@(if (and (not (empty? types)) (not (some %match-catch-all? parsed))) (list (%match-covered value types)) '())
+         ~@(if (and (not (empty? types)) (not (any? %match-catch-all? parsed))) (list (%match-covered value types)) '())
          ~(%match-build value parsed (awaits? `(do ~@(map second parsed) ~@(apply concat (map (fn [c] (nth 2 c)) parsed)))))))))

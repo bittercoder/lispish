@@ -28,7 +28,7 @@
 (defn %endpoint-fail [part message label hint]
   (%syntax-error part "Bad endpoint" (System.String:Concat "defendpoints: " message) label hint))
 
-(defn %endpoint-one-of? [x xs] (some (fn [y] (equals x y)) xs))
+(defn %endpoint-one-of? [x xs] (any? (fn [y] (equals x y)) xs))
 
 (defn endpoint-verb-attribute [verb]
   (case verb
@@ -104,10 +104,10 @@
 
 ; Only a method that returns a Task can wait. The expression that awaits is shown.
 (defn %check-endpoint-await [clause returns body title]
-  (unless (and returns (.StartsWith (pr-str returns) "System.Threading.Tasks."))
+  (unless (and (some? returns) (.StartsWith (pr-str returns) "System.Threading.Tasks."))
     (let [waiting (filter (fn [e] (awaits? e)) body)]
       (unless (empty? waiting)
-        (let [written (if returns (pr-str returns) "Microsoft.AspNetCore.Http.IResult")]
+        (let [written (if (some? returns) (pr-str returns) "Microsoft.AspNetCore.Http.IResult")]
           (%syntax-error (first waiting) "Await needs a Task"
                          (System.String:Concat "defendpoints: " title " uses await, so it has to return a Task")
                          (System.String:Concat title " returns " written ", so it cannot await")
@@ -186,8 +186,8 @@
     (%syntax-error type "Bad service" (System.String:Concat "service: expected a type, got " (pr-str type))
                    "this is not a type" "Give the type to register, as in (service Counter)."))
   (let [named (and (not (empty? options)) (.StartsWith (pr-str (first options)) ":"))
-        lifetime (if named (first options) :singleton)
-        value (if named (rest options) options)
+        lifetime (if (some? named) (first options) :singleton)
+        value (if (some? named) (rest options) options)
         method (case lifetime
                  :singleton "AddSingleton"
                  :scoped "AddScoped"

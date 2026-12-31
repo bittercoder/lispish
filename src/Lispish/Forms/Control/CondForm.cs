@@ -6,10 +6,10 @@ namespace Lispish;
 /// </summary>
 internal sealed class CondForm() : WaitingForm("cond")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.")
+    protected override Evaluator.SpecialForm Describe() => new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is. A test must be true or false, or be :else.")
     {
         Check = static (context, form) => Check(form, context.WrittenIn),
-        Example = "(cond (> x 0) :more true :none)",
+        Example = "(cond (> x 0) :more :else :none)",
         Parts = [FormPart.Code("[test and result...]")],
         Arity = Evaluator.Arity.Unchecked,
         Layout = FormLayout.Pairs
@@ -18,7 +18,7 @@ internal sealed class CondForm() : WaitingForm("cond")
     public override Step Evaluate(EvalContext context, List form)
     {
         for (var clause = form.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
-            if (Evaluator.IsTruthy(context.Eval(clause.First))) return context.Tail(clause.Rest.First);
+            if (Holds(context.Eval(clause.First), clause.First, form)) return context.Tail(clause.Rest.First);
         return context.Tail(NilValue.Instance);
     }
 
@@ -31,10 +31,13 @@ internal sealed class CondForm() : WaitingForm("cond")
         Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
     {
         var clause = (List)progress.State!;
-        return Evaluator.IsTruthy(value)
+        return Holds(value, clause.First, form)
             ? Wait.Tail(clause.Rest.First, env)
             : Test(clause.Rest.Rest, env, ref progress);
     }
+
+    private static bool Holds(SExprBase value, SExprBase test, List form) =>
+        value is KeywordValue { Name: "else" } && test is KeywordValue || Evaluator.Condition(value, test, form);
 
     private static Wait Test(List clauses, Environment env, ref Progress progress)
     {

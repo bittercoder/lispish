@@ -19,7 +19,7 @@
 (def %pattern-expanders (mutable-dict))
 
 (defn %pattern-check-name [name]
-  (when (some (fn [h] (equals h name)) (append %match-core-heads (list "list" "quote")))
+  (when (any? (fn [h] (equals h name)) (append %match-core-heads (list "list" "quote")))
     (%union-fail "defpattern" (str name " is a pattern that match has"))))
 
 (defmacro defpattern [name params & body]
@@ -47,7 +47,7 @@
 
 ;  #(a b) was a vector pattern, and is now read as a function, which prints as it was written.
 (defn %match-old-vector? [pattern]
-  (and (%match-head pattern) (.StartsWith (pr-str pattern) "#(")))
+  (and (some? (%match-head pattern)) (.StartsWith (pr-str pattern) "#(")))
 
 (defn %match-old-vector [pattern]
   (let [written (pr-str (apply vector (nth 2 pattern)))]
@@ -61,8 +61,8 @@
   (let [head (%match-head pattern)]
     (cond (%match-old-vector? pattern) (%match-old-vector pattern)
           (vector? pattern) (%match-list-pattern (%list-items pattern))
-          (not head) pattern
-          (get %pattern-expanders head)
+          (nil? head) pattern
+          (some? (get %pattern-expanders head))
           (%match-expand (apply (get %pattern-expanders head) (rest pattern)))
           (equals head "list") (%match-list-pattern (rest pattern))
           (equals head "quote") (list '== pattern)
@@ -111,19 +111,21 @@
 
 ;  The name of the head of a pattern that is a list, as a string, or nil.
 (defn %match-head [pattern]
-  (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern)) (str (first pattern))))
+  (if (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern)))
+      (str (first pattern))
+      nil))
 
 ; The patterns that the compiler knows, which every other pattern is rewritten to. A name cannot be given to a pattern
 ; of another kind, and defpattern cannot redefine them.
 (def %match-core-heads (list "or" "and" "not" "?" "app" "==" "dict" "%cons" "%empty"))
 
-(defn %match-core? [pattern] (and (%match-head pattern) (some (fn [h] (equals h (%match-head pattern))) %match-core-heads) true))
+(defn %match-core? [pattern] (and (some? (%match-head pattern)) (any? (fn [h] (equals h (%match-head pattern))) %match-core-heads)))
 
 ;  The record that the head of a pattern names where the match is, as record-of describes it, or nil.
 (defn %match-record-of [pattern]
-  (when (and (%match-head pattern) (not (%match-core? pattern)))
+  (when (and (some? (%match-head pattern)) (not (%match-core? pattern)))
     (when-let [record (record-of (first pattern))]
-      (unless (get %union-retired (first record))
+      (unless (some? (get %union-retired (first record)))
         record))))
 
 (defn %match-union-of [record] (get %union-of (first record)))
@@ -131,14 +133,14 @@
 ; Whether a pattern is a case of a union, which a type is not.
 (defn %match-union-case? [pattern]
   (let [record (%match-record-of pattern)]
-    (and record (%match-union-of record) true)))
+    (and (some? record) (some? (%match-union-of record)))))
 
 ; Whether a pattern names a record that defrecord made, other than as a case of a union.
 (defn %match-plain-record? [pattern]
   (let [record (%match-record-of pattern)]
-    (and record (not (%match-union-of record)) true)))
+    (and (some? record) (nil? (%match-union-of record)))))
 
-(defn %match-record? [pattern] (and (%match-record-of pattern) true))
+(defn %match-record? [pattern] (some? (%match-record-of pattern)))
 
 ; What is known of a record pattern: its union, or nil, then its fields.
 (defn %match-info [pattern]

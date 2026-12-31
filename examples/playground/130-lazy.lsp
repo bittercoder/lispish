@@ -9,7 +9,7 @@
 (take 5 (numbers-from 100))
 
 (defn prime? [n]
-  (not (some (fn [d] (= 0 (rem n d)))
+  (not (any? (fn [d] (= 0 (rem n d)))
              (take-while (fn [d] (<= (* d d) n)) (numbers-from 2)))))
 
 ; Only as much is worked out as you take

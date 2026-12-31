@@ -248,7 +248,7 @@ internal static partial class DotNet
         Evaluator.Current = evaluator;
         try
         {
-            if (typeof(T) == typeof(bool)) return (T)(object)Evaluator.IsTruthy(result);
+            if (typeof(T) == typeof(bool)) return (T)(object)Evaluator.Answer(result, "a .NET delegate", default);
             return TryConvert(result, typeof(T), out var converted)
                 ? (T)converted.Value!
                 : throw new EvalException(

@@ -39,13 +39,13 @@
 ; ---- the words and the size of a node
 
 (defn %sv-parallel [node]
-  (let [p (get (or (get node :opts) {}) :parallel)]
-    (if (and p (> p 1)) p nil)))
+  (let [p (get (?? (get node :opts) {}) :parallel)]
+    (if (and (some? p) (> p 1)) p nil)))
 
 (defn %sv-detail [node]
   (let [text (%fr-detail node)
         p (%sv-parallel node)]
-    (if p (.Replace text (str " x" p) "") text)))
+    (if (some? p) (.Replace text (str " x" p) "") text)))
 
 (defn %sv-kind [node]
   (let [kind (get node :kind)]
@@ -80,7 +80,7 @@
     (reduce round start (range 0 (%flow-count ids)))))
 
 (defn %sv-index-by-layer [ids layers]
-  (reduce (fn [m id] (assoc m (get layers id) (append (or (get m (get layers id)) '()) (list id)))) {} ids))
+  (reduce (fn [m id] (assoc m (get layers id) (append (?? (get m (get layers id)) '()) (list id)))) {} ids))
 
 (defn %sv-positions [orders]
   (reduce (fn [m l]
@@ -88,7 +88,7 @@
           {} (keys orders)))
 
 (defn %sv-neighbours [edges key other]
-  (reduce (fn [m e] (assoc m (get e key) (append (or (get m (get e key)) '()) (list (get e other))))) {} edges))
+  (reduce (fn [m e] (assoc m (get e key) (append (?? (get m (get e key)) '()) (list (get e other))))) {} edges))
 
 ; One layer ordered by the average position of the nodes it is joined to in the other layers, those that are not joined
 ; to any staying where they are.
@@ -96,7 +96,7 @@
   (let [pos (%sv-positions orders)
         current (get orders l)
         key (fn [id]
-              (let [ns (filter (fn [m] (not (= (get layers m) l))) (or (get nbrs id) '()))]
+              (let [ns (filter (fn [m] (not (= (get layers m) l))) (?? (get nbrs id) '()))]
                 (if (empty? ns)
                     (get pos id)
                     (/ (apply + (map (fn [m] (get pos m)) ns)) (%flow-count ns)))))
@@ -104,7 +104,7 @@
     (assoc orders l (map second (sort (fn [a b] (< (first a) (first b))) keyed)))))
 
 (defn %sv-merge-lists [a b]
-  (reduce (fn [m k] (assoc m k (concat (or (get m k) '()) (get b k)))) a (keys b)))
+  (reduce (fn [m k] (assoc m k (concat (?? (get m k) '()) (get b k)))) a (keys b)))
 
 (defn %sv-sweeps [orders layers edges top]
   (let [all (%sv-merge-lists (%sv-neighbours edges :to :from) (%sv-neighbours edges :from :to))
@@ -149,7 +149,7 @@
 ; longest label.
 (defn %sv-label-width [view e]
   (let [label (%fr-edge-label view e)]
-    (if label (+ 20 (max (%sv-width label 10) (if (get (get (get view :occupancies) (%fr-edge-key (get e :from) (get e :port) (get e :to))) :cap) 44 0))) 0)))
+    (if (some? label) (+ 20 (max (%sv-width label 10) (if (some? (get (get (get view :occupancies) (%fr-edge-key (get e :from) (get e :port) (get e :to))) :cap)) 44 0))) 0)))
 
 (defn %sv-layout [view]
   (let [nodes (get view :nodes)
@@ -248,18 +248,18 @@
         cx (+ x (quot w 2))
         cy (+ y (quot h 2))
         parallel (%sv-parallel node)
-        badge (if parallel (str "x" parallel) nil)
-        bw (if badge (+ 10 (%sv-width badge 10)) 0)]
+        badge (if (some? parallel) (str "x" parallel) nil)
+        bw (if (some? badge) (+ 10 (%sv-width badge 10)) 0)]
     (join ""
           (list "<g" (%sv-a "id" (get ids (get entry :id)))
-                (%sv-a "class" (str "node " (%flow-kw-name (or (get node :kind) :stage))
+                (%sv-a "class" (str "node " (%flow-kw-name (?? (get node :kind) :stage))
                                     (if (get view :snapshot?) (str " " (%fr-class (%fr-state view entry))) "")))
                 ">"
                 "<title>" (%sv-text (if (string? (get node :doc)) (str (get entry :id) ": " (get node :doc)) (get entry :id))) "</title>"
                 (%sv-shape pal shape x y w h (first colours) (second colours))
                 (%sv-label cx (- cy 1) "middle" 12 (get pal :text) (get entry :label))
                 (%sv-label cx (+ cy 13) "middle" 10 (get pal :muted) (%sv-detail node))
-                (if badge
+                (if (some? badge)
                     (str "<rect" (%sv-a "x" (- (+ x w) bw -4)) (%sv-a "y" (- y 8)) (%sv-a "width" bw) (%sv-a "height" 15)
                          (%sv-a "rx" 7) (%sv-a "fill" (second colours)) "/>"
                          (%sv-label (+ (- (+ x w) bw -4) (quot bw 2)) (+ y 3) "middle" 10 (get pal :bg) badge))
@@ -277,7 +277,7 @@
 
 (defn %sv-edge-bar [pal view e mx my]
   (let [found (get (get view :occupancies) (%fr-edge-key (get e :from) (get e :port) (get e :to)))]
-    (if (and found (get found :depth) (get found :cap) (> (get found :cap) 0))
+    (if (and (some? found) (some? (get found :depth)) (some? (get found :cap)) (> (get found :cap) 0))
         (let [full (>= (get found :depth) (get found :cap))
               filled (quot (* 40 (min (get found :depth) (get found :cap))) (get found :cap))]
           (str "<rect" (%sv-a "x" (- mx 20)) (%sv-a "y" (+ my 4)) (%sv-a "width" 40) (%sv-a "height" 5) (%sv-a "rx" 2)
@@ -301,7 +301,7 @@
         label (%fr-edge-label view e)
         long? (> (- (get (get layout :layers) (get e :to)) (get (get layout :layers) (get e :from))) 1)
         mx (cond back (quot (+ x1 x2) 2)
-                 long? (- x2 20 (quot (max 40 (+ 8 (%sv-width (or label "") 10))) 2))
+                 long? (- x2 20 (quot (max 40 (+ 8 (%sv-width (?? label "") 10))) 2))
                  :else (quot (+ x1 x2) 2))
         my (cond back dip long? y2 :else (quot (+ y1 y2) 2))
         d (if back
@@ -313,7 +313,7 @@
                 (%sv-a "stroke" (get pal :edge)) (%sv-a "stroke-width" 1.5) "/>")
      :tip (str "<polygon" (%sv-a "points" (str x2 "," y2 " " (- x2 10) "," (- y2 4) " " (- x2 10) "," (+ y2 4)))
                (%sv-a "fill" (get pal :edge)) "/>")
-     :label (if label
+     :label (if (some? label)
                 (let [w (+ 8 (%sv-width label 10))]
                   (str "<rect" (%sv-a "x" (- mx (quot w 2))) (%sv-a "y" (- my 17)) (%sv-a "width" w) (%sv-a "height" 14)
                        (%sv-a "rx" 3) (%sv-a "fill" (get pal :bg)) "/>"

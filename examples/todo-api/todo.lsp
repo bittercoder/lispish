@@ -83,4 +83,4 @@
   (get "/teapot" []
       (status 418)))
 
-(serve :urls (or (System.Environment:GetEnvironmentVariable "LISPISH_URLS") "http://localhost:5000"))
+(serve :urls (?? (System.Environment:GetEnvironmentVariable "LISPISH_URLS") "http://localhost:5000"))
