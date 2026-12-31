@@ -55,6 +55,10 @@ public class CompleterChainTests
         Assert.Equal("Le", written);
     }
 
+    [Fact]
+    public void ATypedDefIsCompletedByTheTypeOfItsValue() =>
+        Assert.Contains("Length", Complete("(def (s :type Object) \"abc\")\n(s.Le").Items);
+
     [Theory]
     [InlineData("(s.Le")]
     [InlineData("(s?.Le")]

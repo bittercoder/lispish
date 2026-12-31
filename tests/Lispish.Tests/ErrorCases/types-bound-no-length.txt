@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bound-no-length.lsp:1:35
+  │
+1 │ (defn wait [(times :type (Integer :min-length 2))] times)
+  │                                   ^^^^^^^^^^^ this does not suit the type
+
+Write :min-length on String, List, Vector, Set or Seq, or use where.

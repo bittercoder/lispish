@@ -43,8 +43,8 @@ one.
 
 ## Bounds and tests
 
-`Integer` and `Number` take `:min` and `:max`, and `String` takes `:min-length`, `:max-length` and `:matches`. Each
-bound is written out as a value. For anything else, such as a limit that is worked out, `where` takes a type, a test and
+`Integer` and `Number` take `:min` and `:max`. `String`, `List`, `Vector`, `Set` and `Seq` take `:min-length` and
+`:max-length`, and `String` also takes `:matches`. Each bound is written out as a value. For anything else, such as a limit that is worked out, `where` takes a type, a test and
 a description. The description is what the error says was expected.
 
 ```lisp
