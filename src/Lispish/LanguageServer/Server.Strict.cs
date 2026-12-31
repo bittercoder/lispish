@@ -1,0 +1,331 @@
+namespace Lispish.LanguageServer;
+
+// What strict mode asks of a file: that results are declared or can be worked out, that nothing of unknown type is given
+// to a typed parameter, and that a match covers every case. Nothing here is said of a file that is not strict.
+internal sealed partial class Server
+{
+    private bool _allStrict;
+
+    /// <summary>Has every text that is checked held to strict mode, whatever it says.</summary>
+    public Server AsStrict()
+    {
+        _allStrict = true;
+        return this;
+    }
+
+    private readonly Dictionary<string, (DateTime Written, bool Strict)> _strictProjects = [];
+
+    private bool IsStrict(FileInfo file, SourceLists lists)
+    {
+        if (_allStrict) return true;
+        try
+        {
+            if (lists.Forms.Any(f => f is List { Count: 1, First: Symbol { Name: "strict" } })) return true;
+        }
+        catch (ParseException)
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(file.Uri, UriKind.Absolute, out var uri) || !uri.IsFile
+            || Path.GetDirectoryName(uri.LocalPath) is not { } folder || Project.FindAbove(folder) is not { } project)
+            return false;
+        try
+        {
+            var written = File.GetLastWriteTimeUtc(project);
+            if (!_strictProjects.TryGetValue(project, out var known) || known.Written != written)
+                _strictProjects[project] = known = (written, Project.Read(project, needsMain: false).Strict);
+            return known.Strict;
+        }
+        catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+        {
+            // The project file says for itself what is wrong with it.
+            return false;
+        }
+    }
+
+    // What the rules are told of the file by the check of its types.
+    private sealed record StrictFile(
+        FileInfo File, string Text, TextIndex Index, SourceLists Lists, SymbolResolver Resolver, Inference Inference,
+        ITypeSource Types, Func<SExprBase, DeclaredParameter?> KnownAs, Func<Symbol, int?> DeclarationOf,
+        IReadOnlyList<(List Form, bool IsStep, TextRange Span)> Forms, Func<Dictionary<string, TypeExpr>> Declared);
+
+    private void StrictRules(StrictFile strict, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
+    {
+        var (file, text, index, lists, resolver, inference, types, knownAs, declarationOf, forms, _) = strict;
+
+        void Add(Diagnostic diagnostic, SourcePosition at, int severity)
+        {
+            if (SeverityOf("strict", severity) is not (> 0 and var shown)) return;
+            // What is only offered stays a hint.
+            var found = Diagnostics.From(text, diagnostic, at, diagnostic.Text ?? diagnostic.Title,
+                severity == Hint ? Hint : shown, "strict");
+            if (seen.Add((found.Range, found.Message, "strict"))) findings.Add(found);
+        }
+
+        SourcePosition PositionAt(int offset)
+        {
+            var (line, character) = index.PositionOf(offset);
+            return new SourcePosition(line + 1, character + 1);
+        }
+
+        string Written(SExprBase code)
+        {
+            var start = index.Offset(code.Position);
+            return Parser.EndOfExpression(text, start) is { } end ? text[start..end] : code.ToSyntax();
+        }
+
+        // The parameters that are written as a name alone, by where each is declared.
+        var bare = new Dictionary<int, Symbol>();
+        foreach (var (form, _, _) in forms)
+        {
+            if (form.First is not Symbol head) continue;
+            var word = Evaluator.Unprefixed(head.Name);
+            if (word == "dotimes" && form.Count > 1 && BindingList.Items(form[1]) is [Symbol counter, ..]
+                && declarationOf(counter) is { } counted)
+                inference.Bind(counted, () => new(new NamedType("Integer")));
+            var written = DefinitionHeads.IsLambda(word) && form.Count > 1 ? BindingList.Items(form[1])
+                : DefinitionHeads.IsDefn(word) && form.Count > DefnLayout.ParametersAt(form)
+                    ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
+                    : null;
+            foreach (var parameter in written ?? List.Empty)
+            {
+                if (parameter is Symbol { Name: ['&', ..] }) break;
+                if (parameter is Symbol name && declarationOf(name) is { } at) bare[at] = name;
+            }
+        }
+
+        foreach (var (form, isStep, _) in forms)
+        {
+            if (form.First is not Symbol head || !form.Position.IsKnown) continue;
+            var word = Evaluator.Unprefixed(head.Name);
+            if (DefinitionHeads.IsDefn(word) || DefinitionHeads.IsDefine(word)) Result(word, form);
+            else if (head.Name == "match" && form.Count > 3 && types.IsLanguage(head)) Match(form);
+            else if (!isStep) Arguments(head, form);
+        }
+
+        void Result(string word, List form)
+        {
+            form = MetaClause.TakeDef(form).Left;
+            var (name, parameters, body) = word switch
+            {
+                _ when DefinitionHeads.IsDefn(word) && form.Count > DefnLayout.ParametersAt(form) + 1 =>
+                    (form[1] as Symbol, form[DefnLayout.ParametersAt(form)], form.Last()),
+                _ when DefinitionHeads.IsDefine(word) && form.Count > 2 && form[1] is List { IsEmpty: false } signature =>
+                    (signature.First as Symbol, signature, form.Last()),
+                _ when DefinitionHeads.IsDefine(word) && form.Count == 3 && form[2] is List { Count: > 2, First: Symbol lambda } made
+                    && DefinitionHeads.IsLambda(Evaluator.Unprefixed(lambda.Name)) => (form[1] as Symbol, made[1], made.Last()),
+                _ => (null, null, null)
+            };
+            if (name is null || !name.Position.IsKnown || !parameters!.Position.IsKnown || ResultIn(word, form) is not null)
+                return;
+
+            var worked = GenericName.Split(name.Name).Variables.Count > 0 ? null : inference.TypeOf(body!);
+            var said = Label(name);
+            if (worked is null || worked.Type.Equals(TypeExpr.Any))
+            {
+                Add(new Diagnostic("Result of unknown type")
+                {
+                    Primary = new Label(name.Position, $"what {said} returns is unknown"),
+                    Text = $"{said}: strict mode needs to know what it returns",
+                    Hint = "Write :returns and a type after its parameters."
+                }, name.Position, Error);
+                return;
+            }
+
+            // A function that only throws has no result to write.
+            if (worked.Type is NamedType { Name: "Nothing" } || !Reads(worked.Type)) return;
+            var end = Parser.EndOfExpression(text, index.Offset(parameters.Position));
+            if (end is not { } after) return;
+            Add(new Diagnostic("Result not written")
+            {
+                Primary = new Label(name.Position, $"{said} returns {worked.Type}, as worked out"),
+                Hint = "Write it, so that it is checked and stays so.",
+                Fixes = [new Fix($"Write :returns {worked.Type}", [new Edit(PositionAt(after), 0, $" :returns {worked.Type}")],
+                    Confidence.Certain)]
+            }, name.Position, Hint);
+        }
+
+        static string Label(Symbol name) => GenericName.Split(name.Name).Name;
+
+        // Whether a type that was worked out can be written back.
+        bool Reads(TypeExpr type)
+        {
+            try
+            {
+                return Parser.ParseAll(type.ToString()) is [var written] && types.ReadType(written) is not null;
+            }
+            catch (ParseException)
+            {
+                return false;
+            }
+        }
+
+        void Arguments(Symbol head, List call)
+        {
+            switch (types.CalleeOf(head))
+            {
+                case Callable.Program { Closure: { Types: { } declared } closure }:
+                    foreach (var (at, argument) in Evaluator.Placed(closure, call))
+                        if (declared.Each[at] is { } wanted)
+                            Unknown(head, closure.Parameters[at], wanted.Type, argument, call);
+                    break;
+                case Callable.Library { Signature: var signature }:
+                    foreach (var (name, wanted, argument) in Evaluator.Placed(signature, call))
+                        Unknown(head, name, wanted, argument, call);
+                    break;
+                case Callable.Constructor { Record: var record }:
+                    var values = call.Rest.ToArray();
+                    for (var i = 0; i < values.Length && i < record.Fields.Count; i++)
+                        Unknown(head, record.Fields[i].Name, record.Fields[i].Type, values[i], call);
+                    break;
+            }
+        }
+
+        // Whether a parameter of a type asks anything of what it is given.
+        static bool Asks(TypeExpr type) => !type.Equals(TypeExpr.Any) && !Unify.HasVariables(type) && type switch
+        {
+            FunctionType => false,
+            NamedType { Name: "Function" or "Object" } => false,
+            UnionType union => union.Choices.All(Asks) || union.Choices.All(c => c.Equals(TypeExpr.Nil) || Asks(c)),
+            _ => true
+        };
+
+        void Unknown(Symbol function, string parameter, TypeExpr wanted, SExprBase argument, List call)
+        {
+            if (!Asks(wanted) || argument is not (Symbol or List { IsEmpty: false }) || !argument.Position.IsKnown) return;
+            if (knownAs(argument) is { } known && !known.Type.Equals(TypeExpr.Any)) return;
+            int? declaration = null;
+            if (argument is Symbol symbol)
+            {
+                // Only what the file binds: a name of another file or of the library says nothing here.
+                declaration = declarationOf(symbol);
+                if (declaration is null || file.Definitions.Any(d => d.Name == symbol.Name && d.Form != "def")) return;
+            }
+            else if (((List)argument).First is Symbol made && IsUnasked(made))
+            {
+                return;
+            }
+
+            var said = Blame.ShownWithin(argument, 60);
+            var written = Written(argument);
+            var fixes = new System.Collections.Generic.List<Fix>();
+            if (declaration is { } at && bare.TryGetValue(at, out var named) && Reads(wanted))
+                fixes.Add(new Fix($"Declare {named.Name} as {wanted}",
+                    [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely));
+            else if (Reads(wanted))
+                fixes.Add(new Fix($"Check it with (expect {wanted} ...)",
+                    [new Edit(argument.Position, written.Length, $"(expect {wanted} {written})")],
+                    Confidence.Likely));
+            Add(new Diagnostic("Unknown value")
+            {
+                Primary = new Label(argument.Position, $"the type of {said} is unknown until it runs"),
+                Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs",
+                Hint = declaration is { } own && bare.ContainsKey(own)
+                    ? $"Declare what {said} takes, or check it with expect or matches? before the call."
+                    : "Check it with expect, or ask with matches? before the call.",
+                Fixes = fixes
+            }, argument.Position, Error);
+        }
+
+        // What makes a function or a value as written, and .NET, whose types are not read here.
+        bool IsUnasked(Symbol head) =>
+            Evaluator.Unprefixed(head.Name) is var word && (DefinitionHeads.IsLambda(word)
+                || word is "quote" or "quasiquote" or "new" or "expect")
+            || head.Name.AsSpan().IndexOfAny('.', ':') >= 0 && _crossFile.OriginOf(file, head.Name) is null
+               && types.CalleeOf(head) is null;
+
+        void Match(List form)
+        {
+            var clauses = Inference.MatchClauses(form);
+            var covered = new HashSet<SExprBase>();
+            var deep = new HashSet<string>(StringComparer.Ordinal);
+            var cases = new List<(string Name, string Pattern)>();
+            foreach (var clause in clauses.Where(c => c.Guard is null))
+            foreach (var pattern in Alternatives(clause.Pattern))
+            {
+                if (pattern is KeywordValue { Name: "else" } or Symbol) return;
+                if (pattern is List { IsEmpty: false, First: Symbol name } record)
+                {
+                    var word = name.Name[(name.Name.LastIndexOf('/') + 1)..];
+                    if (record.Rest.All(part => part is Symbol)) covered.Add(new Symbol(word));
+                    else deep.Add(word);
+                }
+                else covered.Add(pattern);
+            }
+
+            var missing = new System.Collections.Generic.List<(string Name, string Pattern)>();
+            var unions = Unions();
+            var head = clauses.SelectMany(c => Alternatives(c.Pattern)).OfType<List>()
+                .Select(p => p is { IsEmpty: false, First: Symbol s } ? s.Name[(s.Name.LastIndexOf('/') + 1)..] : null)
+                .FirstOrDefault(n => n is not null && unions.ContainsKey(n));
+            if (head is not null)
+            {
+                missing.AddRange(unions[head]
+                    .Where(c => !covered.Contains(new Symbol(c.Name)) && !deep.Contains(c.Name)));
+            }
+            else
+            {
+                if (knownAs(form[1]) is not { Type: var subject }) return;
+                var nil = subject is UnionType union && union.Choices.Contains(TypeExpr.Nil);
+                if (TypeSubstitution.WithoutNil(subject) is not ValuesType { Open: false } values) return;
+                var keywords = values.Values.Select(v => v.Value).ToArray();
+                if (!keywords.All(v => v is KeywordValue)) return;
+                var written = covered.OfType<KeywordValue>().Select(k => DotNet.MemberNameOf(k.Name))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                missing.AddRange(keywords.Cast<KeywordValue>()
+                    .Where(k => !written.Contains(DotNet.MemberNameOf(k.Name))).Select(k => (":" + k.Name, ":" + k.Name)));
+                if (nil && !covered.Contains(NilValue.Instance)) missing.Add(("nil", "nil"));
+            }
+
+            if (missing.Count == 0) return;
+            var names = string.Join(", ", missing.Select(m => m.Name));
+            var start = index.Offset(form.Position);
+            var fixes = Parser.EndOfExpression(text, start) is { } end
+                ? [new Fix("Add the missing cases",
+                    [new Edit(PositionAt(end - 1), 0, string.Concat(missing.Select(m => $" {m.Pattern} nil")))],
+                    Confidence.Suggestion)]
+                : Array.Empty<Fix>();
+            var word_ = (Symbol)form.First;
+            Add(new Diagnostic("Match does not cover every case")
+            {
+                Primary = new Label(word_.Position, $"nothing here fits {names}"),
+                Text = $"match: not exhaustive, missing {names}",
+                Hint = $"Add a clause for {string.Join(" and ", missing.Select(m => m.Pattern))}, or :else with a result for the rest.",
+                Fixes = fixes
+            }, word_.Position, Error);
+        }
+
+        static IEnumerable<SExprBase> Alternatives(SExprBase pattern) =>
+            pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } any ? any.Rest.SelectMany(Alternatives) : [pattern];
+
+        // The cases of the unions of records that the file can see, by the name of each case.
+        Dictionary<string, List<(string Name, string Pattern)>> Unions()
+        {
+            var unions = new Dictionary<string, List<(string Name, string Pattern)>>(StringComparer.Ordinal);
+            Read(lists);
+            foreach (var require in file.Requires)
+                if (_workspace.Resolve(file, require) is { } module)
+                    Read(new SourceLists(module.Text));
+            return unions;
+
+            void Read(SourceLists from)
+            {
+                foreach (var form in from.Forms.OfType<List>())
+                {
+                    if (form is not { Count: > 2, First: Symbol { Name: "defunion" } }) continue;
+                    var cases = new List<(string Name, string Pattern)>();
+                    foreach (var written in form.Skip(2).OfType<List>())
+                    {
+                        if (written is not { IsEmpty: false, First: Symbol name }) continue;
+                        var fields = written.Rest.Where(f => !MetaClause.Is(f))
+                            .Select(f => f is List { IsEmpty: false } typed ? typed.First : f);
+                        cases.Add((name.Name, $"({string.Join(' ', fields.Select(f => f.ToSyntax()).Prepend(name.Name))})"));
+                    }
+
+                    foreach (var one in cases) unions.TryAdd(one.Name, cases);
+                }
+            }
+        }
+    }
+}

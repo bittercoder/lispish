@@ -1,0 +1,149 @@
+using Lispish.LanguageServer;
+
+namespace Lispish.Tests;
+
+/// <summary>What strict mode asks of a file or a project, which nothing else does.</summary>
+public sealed class StrictModeTests
+{
+    private const string Colour = "(defenum Colour :red :green :blue)\n";
+
+    private const string Shape = "(defunion Shape (Circle r) (Square s))\n";
+
+    private static List<Finding> Found(string source) =>
+        [.. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Where(f => f.Code == "strict")];
+
+    private static List<Finding> Errors(string source) => [.. Found("(strict)\n" + source).Where(f => f.Severity == 1)];
+
+    private static string Fixed(string source, Finding finding)
+    {
+        var text = "(strict)\n" + source;
+        foreach (var (start, end, with) in finding.Fixes[0].Edits.OrderByDescending(e => e.Start))
+            text = text[..start] + with + text[end..];
+        return text["(strict)\n".Length..];
+    }
+
+    [Theory]
+    [InlineData("(defn f [x] x)")]
+    [InlineData(Colour + "(defn f [(c :type Colour)] :returns Integer (match c :red 1))")]
+    [InlineData("(defn f [(n :type Integer)] :returns Integer n)\n(defn g [x] :returns Integer (f x))")]
+    public void Nothing_is_said_outside_strict_mode(string source) => Assert.Empty(Found(source));
+
+    [Fact]
+    public void A_result_that_cannot_be_worked_out_has_to_be_declared()
+    {
+        var found = Assert.Single(Errors("(defn id [x] x)"));
+        Assert.Equal("Result of unknown type", found.Whole!.Title);
+    }
+
+    [Theory]
+    [InlineData("(defn f [x] :returns Any x)")]
+    [InlineData("(defn f [x] (throw \"no\"))")]
+    [InlineData("(defmacro m [x] x)")]
+    public void A_result_that_need_not_be_written(string source) => Assert.Empty(Errors(source));
+
+    [Theory]
+    [InlineData("(defn f [] 1)", "(defn f [] :returns Integer 1)")]
+    [InlineData("(define (f) \"a\")", "(define (f) :returns String \"a\")")]
+    [InlineData("(def f (fn [] true))", "(def f (fn [] :returns Boolean true))")]
+    public void An_inferred_result_is_shown_with_a_fix_that_writes_it(string source, string expected)
+    {
+        var found = Assert.Single(Found("(strict)\n" + source));
+        Assert.Equal(4, found.Severity);
+        Assert.Equal(expected, Fixed(source, found));
+    }
+
+    private const string Nap = "(defn nap [(n :type Integer)] :returns Integer n)\n";
+
+    [Theory]
+    [InlineData("(defn g [x] :returns Integer (nap x))", "(defn g [(x :type Integer)] :returns Integer (nap x))")]
+    [InlineData("(defn load [] :returns Any 1)\n(nap (load))", "(defn load [] :returns Any 1)\n(nap (expect Integer (load)))")]
+    [InlineData("(def m {:a 1})\n(nap (:b m))", "(def m {:a 1})\n(nap (expect Integer (:b m)))")]
+    public void An_unknown_value_is_not_given_to_a_typed_parameter(string source, string expected)
+    {
+        var found = Assert.Single(Errors(Nap + source));
+        Assert.Equal("Unknown value", found.Whole!.Title);
+        Assert.Equal(Nap + expected, Fixed(Nap + source, found));
+    }
+
+    [Theory]
+    [InlineData("(defn g [x] :returns Integer (nap (expect Integer x)))")]
+    [InlineData("(defn g [x] :returns Integer (if (matches? Integer x) (nap x) 0))")]
+    [InlineData("(defn g [(x :type Integer)] :returns Integer (nap x))")]
+    [InlineData("(dotimes [i 3] (nap i))")]
+    [InlineData("(defn twice [x] :returns Any x)\n(map twice [1 2])")]
+    [InlineData("(println (System.Environment/GetEnvironmentVariable \"A\"))")]
+    public void A_known_value_is(string source) => Assert.Empty(Errors(Nap + source));
+
+    [Fact]
+    public void An_unknown_value_is_not_given_to_a_library_function()
+    {
+        var found = Assert.Single(Errors("(defn f [x] :returns Any (inc x))"));
+        Assert.Equal("Unknown value", found.Whole!.Title);
+    }
+
+    [Fact]
+    public void The_type_that_expect_checks_is_held_to() =>
+        Assert.Single(Server.ForCheck(() => new Evaluator())
+            .CheckText("file:///check.lsp", "(strict)\n" + Nap + "(defn g [x] :returns Integer (nap (expect String x)))")
+            .ToList(), f => f.Code == "wrong-type");
+
+    [Theory]
+    [InlineData(Colour + "(defn f [(c :type Colour)] :returns Integer (match c :red 1 :green 2))", ":blue")]
+    [InlineData(Colour + "(defn f [(c :type Colour)] :returns Integer (match c (or :red :green) 2 :blue :when false 1))", ":blue")]
+    [InlineData(Colour + "(defn f [(c :type (or Colour nil))] :returns Integer (match c (or :red :green :blue) 1))", "nil")]
+    [InlineData(Shape + "(defn f [s] :returns Integer (match s (Circle r) 1))", "Square")]
+    [InlineData("(require lispish.results :as results)\n(defn f [s] :returns Integer (match s (results/Some v) 1))", "None")]
+    public void A_match_has_to_cover_every_case(string source, string missing)
+    {
+        var found = Assert.Single(Errors(source));
+        Assert.Equal($"match: not exhaustive, missing {missing}", found.Whole!.Text);
+        Assert.Empty(Errors(Fixed(source, found)));
+    }
+
+    [Theory]
+    [InlineData(Colour + "(defn f [(c :type Colour)] :returns Integer (match c :red 1 :else 2))")]
+    [InlineData(Colour + "(defn f [(c :type Colour)] :returns Integer (match c :red 1 other 2))")]
+    [InlineData(Colour + "(defn f [(c :type Colour)] :returns Integer (match c :red 1 :GREEN 2 :blue 3))")]
+    [InlineData(Shape + "(defn f [s] :returns Integer (match s (Circle r) 1 (Square s) 2))")]
+    [InlineData(Shape + "(defn f [s] :returns Integer (match s (Circle 1) 1 (Square s) 2 :else 0))")]
+    public void A_match_that_covers_every_case(string source) => Assert.Empty(Errors(source));
+
+    [Fact]
+    public void A_project_can_be_strict()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("project.lsp", $"(project p (:lispish \"{LispishVersion.Current}\") (:main \"main.lsp\") (:strict))");
+        folder.Write("main.lsp", "(defn id [x] x)");
+        var output = new StringWriter();
+        var errors = new StringWriter();
+        Assert.Equal(1, Check.Run(folder.Path, output, errors));
+        Assert.Contains("Result of unknown type", errors.ToString());
+    }
+
+    [Fact]
+    public void Strict_takes_nothing_and_stands_at_the_top()
+    {
+        using var evaluator = new Evaluator();
+        Assert.Equal("nil", evaluator.EvalAll("(strict)").ToSyntax());
+        Assert.Throws<EvalException>(() => evaluator.EvalAll("(strict 1)"));
+        Assert.Throws<EvalException>(() => evaluator.EvalAll("((fn [] (strict)))"));
+    }
+
+    [Fact]
+    public void Strict_check_says_what_strict_mode_would_report()
+    {
+        using var evaluator = new Evaluator();
+        Assert.Equal("\"Result of unknown type\"",
+            evaluator.EvalAll("(defn id [x] x)\n(:title (first (strict-check)))").ToSyntax());
+    }
+
+    [Fact]
+    public void Strict_check_of_a_module()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("orders.lsp", "(module my.orders (export id))\n(defn id [x] x)");
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll($"(require \"{System.IO.Path.Combine(folder.Path, "orders.lsp").Replace("\\", "/")}\")");
+        Assert.Equal("2", evaluator.EvalAll("(:line (first (strict-check my.orders)))").ToSyntax());
+    }
+}

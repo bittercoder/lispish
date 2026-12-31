@@ -73,9 +73,17 @@ public sealed partial class Evaluator
         Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs)
     {
         if (closure.Types is not { } types) yield break;
+        var name = CalledName(closure, call);
+        foreach (var (index, argument) in Placed(closure, call))
+            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, read, declaredAs) is { } wrong)
+                yield return wrong;
+    }
+
+    // Which parameter each argument of a call is for, as far as that can be told.
+    internal static IEnumerable<(int Parameter, SExprBase Argument)> Placed(ClosureValue closure, List call)
+    {
         var arguments = call.Rest.ToArray();
         var positional = closure.Required + closure.OptionalCount;
-        var name = CalledName(closure, call);
         for (var i = 0; i < arguments.Length; i++)
         {
             int index;
@@ -88,8 +96,7 @@ public sealed partial class Evaluator
             }
             else break;
 
-            if (index < 0 || types.Each[index] is not { } declared) continue;
-            if (Unfit(name, declared, arguments[i], call, read, declaredAs) is { } wrong) yield return wrong;
+            if (index >= 0) yield return (index, arguments[i]);
         }
     }
 
@@ -191,6 +198,16 @@ public sealed partial class Evaluator
     internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
         Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs)
     {
+        foreach (var (name, written, argument) in Placed(signature, call))
+        {
+            var declared = new DeclaredParameter(name, written, written.ToString(), default);
+            if (Unfit(signature.Name, declared, argument, call, read, declaredAs) is { } wrong) yield return wrong;
+        }
+    }
+
+    // The parameter of a library function that each argument of a call is for, where it says a type.
+    internal static IEnumerable<(string Name, TypeExpr Type, SExprBase Argument)> Placed(CallSignature signature, List call)
+    {
         var arguments = call.Rest.ToArray();
         // A call with the wrong number of arguments is reported as that, and which was meant for which is not known.
         if (!signature.Accepts(arguments.Length)) yield break;
@@ -210,10 +227,7 @@ public sealed partial class Evaluator
             }
             else break;
 
-            if (parameter?.Type is not { } written) continue;
-            var type = WithoutVariables(written);
-            var declared = new DeclaredParameter(parameter.Name, type, type.ToString(), default);
-            if (Unfit(signature.Name, declared, arguments[i], call, read, declaredAs) is { } wrong) yield return wrong;
+            if (parameter?.Type is { } written) yield return (parameter.Name, WithoutVariables(written), arguments[i]);
         }
     }
 

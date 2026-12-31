@@ -28,7 +28,9 @@ internal sealed partial class Server
 
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
         var typeSource = new TypeSource();
-        var inference = new Inference(typeSource) { Reassigned = reassigned };
+        // A question is of the types alone, whatever mode its file is in.
+        var strict = question is null && IsStrict(file, lists);
+        var inference = new Inference(typeSource) { Reassigned = reassigned, Strict = strict };
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
         {
@@ -348,6 +350,20 @@ internal sealed partial class Server
         // What is wrong between the types that go through a call is found as its own type is worked out.
         foreach (var (form, headIsLocal, isStep, span) in judged)
             if (!headIsLocal && !isStep && !skipped.Holds(span)) inference.TypeOf(form);
+
+        // One that is inside something does not turn the mode on, so it is said wherever it is.
+        foreach (var (form, headIsLocal, _, span) in judged)
+            if (!headIsLocal && form.First is Symbol { Name: "strict" } word && typeSource.IsLanguage(word)
+                && syntax.Top.All(n => n.Start != span.Start))
+            {
+                var wrong = Evaluator.StrictOutOfPlace(form);
+                Emit(wrong.Diagnostic, wrong.Position, wrong.Detail, "bad-form");
+            }
+
+        if (strict)
+            StrictRules(new StrictFile(file, text, index, lists, resolver, inference, typeSource, KnownAs, DeclarationOf,
+                [.. judged.Where(j => !j.HeadIsLocal && !skipped.Holds(j.Span)).Select(j => (j.Form, j.IsStep, j.Span))],
+                Records), findings, seen);
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;

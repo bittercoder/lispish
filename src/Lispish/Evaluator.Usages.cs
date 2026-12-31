@@ -547,6 +547,17 @@ public sealed partial class Evaluator
             (:in (first (unknowns)))   ;=> answer
             (unknowns nope)            ;; an error: no module of that name
             """,
+        ["strict"] = """
+            (strict)
+            (defn double [(n :type Integer)] (* n 2))
+            (double 2)         ;=> 4
+            (strict 1)         ;; an error: it takes nothing
+            """,
+        ["strict-check"] = """
+            (defn id [x] x)
+            (:title (first (strict-check)))   ;=> "Result of unknown type"
+            (strict-check nope)               ;; an error: no module of that name
+            """,
         ["defrecord"] = """
             (defrecord book [title author])
             (:title (book "Emma" "Austen"))   ;=> "Emma"
