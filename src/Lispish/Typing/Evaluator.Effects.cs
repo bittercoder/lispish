@@ -1,0 +1,400 @@
+namespace Lispish;
+
+// What a function does besides giving a result, worked out from the code of it and of what it calls. Nothing of the
+// program is run: only the language's own macros are expanded. What cannot be told is unknown.
+public sealed partial class Evaluator
+{
+    private sealed class EffectWalk(Evaluator evaluator)
+    {
+        private readonly HashSet<ClosureValue> _walking = new(ReferenceEqualityComparer.Instance);
+        private readonly List<Cause> _causes = [];
+
+        // The names that are bound to atoms in a text that has not run.
+        public IReadOnlySet<string> Atoms { get; init; } = new HashSet<string>();
+
+        // Whether a name that nothing has yet is passed over, as it may be defined further on.
+        public bool SkipsUndefined { get; init; }
+
+        public Effects Found => new([.. _causes]);
+
+        public void Closure(ClosureValue closure, string caller)
+        {
+            if (!_walking.Add(closure)) return;
+            if (closure.IsAsync) Add(Effect.Unknown, caller, "an async function", default);
+            // A where test runs when the function is called.
+            if (closure.Types?.Each.Any(t => t is not null && CallSignature.IsTested(t.Type)) == true
+                || closure.Returns is { } returns && CallSignature.IsTested(returns.Type))
+                Add(Effect.Unknown, caller, "a where test", closure.DefinedAt);
+            var locals = closure.Parameters.Select(p => p.TrimEnd()).ToHashSet(StringComparer.Ordinal);
+            foreach (var fallback in closure.Defaults.IsDefaultOrEmpty ? [] : closure.Defaults)
+                if (fallback is not null) Code(fallback, closure.Environment, locals, caller);
+            foreach (var form in closure.Body) Code(form, closure.Environment, locals, caller);
+            _walking.Remove(closure);
+        }
+
+        private void Add(Effect effect, string caller, string callee, SourcePosition at, bool repeats = false) =>
+            _causes.Add(new Cause(effect, repeats, [(caller, callee)], at));
+
+        public void Code(SExprBase code, Environment env, HashSet<string> locals, string caller)
+        {
+            if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            {
+                Add(Effect.Unknown, caller, "code that is nested too deeply", code.Position);
+                return;
+            }
+
+            switch (code)
+            {
+                case Symbol { Package: not null } member:
+                    Add(Effect.Unknown, caller, member.ToSyntax(), member.Position);
+                    break;
+                case Symbol symbol when !locals.Contains(symbol.Name) && IsDotNet(symbol.Name) && !env.TryLookup(symbol.Name, out _):
+                    Add(Effect.Unknown, caller, symbol.Name, symbol.Position);
+                    break;
+                case VectorValue vector:
+                    foreach (var item in vector.Items) Code(item, env, locals, caller);
+                    break;
+                case SetValue set:
+                    foreach (var item in set.Items) Code(item, env, locals, caller);
+                    break;
+                case MapValue map:
+                    foreach (var (key, value) in map.Items)
+                    {
+                        Code(key, env, locals, caller);
+                        Code(value, env, locals, caller);
+                    }
+
+                    break;
+                case List { IsEmpty: false } list:
+                    Call(list, env, locals, caller);
+                    break;
+            }
+        }
+
+        private static bool IsDotNet(string name) =>
+            name.Contains(':') || name.Contains('.') && name != "..." || name.Length > 0 && char.IsUpper(name[0]);
+
+        private void Call(List call, Environment env, HashSet<string> locals, string caller)
+        {
+            var at = call.Position;
+            var arguments = call.Rest;
+            void Arguments()
+            {
+                foreach (var argument in arguments) Code(argument, env, locals, caller);
+            }
+
+            if (call.First is not Symbol { Name: var name } head)
+            {
+                // A keyword, a map or a set that is called only looks up.
+                if (call.First is List { IsEmpty: false, First: Symbol { Name: "fn" or "lambda" } })
+                    Code(call.First, env, locals, caller);
+                else if (call.First is not (KeywordValue or MapValue or SetValue))
+                    Add(Effect.Unknown, caller, "a function that is only known when it runs", at);
+                Arguments();
+                return;
+            }
+
+            if (head.Position.IsKnown) at = head.Position;
+            // A .NET member.
+            if (head.Package is not null && EffectTable.Of(head.ToSyntax()) != "pure")
+            {
+                Add(Effect.Unknown, caller, head.ToSyntax(), at);
+                Arguments();
+                return;
+            }
+
+            if (locals.Contains(name))
+            {
+                // Its body was looked at where it was written.
+                if (locals.Contains(LocalFunction + name))
+                {
+                    Arguments();
+                    return;
+                }
+
+                Add(Effect.Unknown, caller, $"{name}, which it is given", at);
+                Arguments();
+                return;
+            }
+
+            if (head.Package is not null)
+            {
+                Arguments();
+                return;
+            }
+
+            if (!env.TryLookup(name, out var value))
+            {
+                if (SpecialFormOf(name) is not null) Form(name, call, env, locals, caller, at);
+                else
+                {
+                    if (!SkipsUndefined || IsDotNet(name) || name.StartsWith('.'))
+                        Add(Effect.Unknown, caller, name, at);
+                    Arguments();
+                }
+
+                return;
+            }
+
+            if (value is MacroValue macro)
+            {
+                Expanded(macro, call, env, locals, caller, name, at);
+                return;
+            }
+
+            var library = evaluator._core.TryLookup(Unprefixed(name), out var own) && ReferenceEquals(own, value);
+            // A method that a program adds to one of the language's generic functions is run by it.
+            if (value is GenericFunction generic)
+                foreach (var body in generic.ClosureBodies)
+                    if (!library || body.Environment != evaluator._core) Named(body, name, caller, at);
+            var mark = library ? EffectTable.Of(Unprefixed(name)) : null;
+            if (mark is not null) Marked(mark, call, env, locals, caller, name, at);
+            else if (value is ClosureValue closure) Named(closure, name, caller, at);
+            // What defrecord makes only makes and tests records, unless a field has a test of the program's.
+            else if (value is BuiltinFunction { Tests: not null }
+                     || value is BuiltinFunction { Makes: { } record }
+                     && !record.Types.Any(t => t is not null && CallSignature.IsTested(t.Type))) { }
+            else if (value is not GenericFunction) Add(Effect.Unknown, caller, name, at);
+            Arguments();
+        }
+
+        private void Marked(string mark, List call, Environment env, HashSet<string> locals, string caller, string name,
+            SourcePosition at)
+        {
+            if (mark == "pure") return;
+            // An atom is no part of a transaction, so a change to one is made again by a retry.
+            var repeats = mark == "repeats" || name is "swap!" or "reset!" or "compare-and-set!" && call.Count > 1
+                && call[1] is Symbol target && !locals.Contains(target.Name)
+                && (Atoms.Contains(target.Name) || env.TryLookup(target.Name, out var held) && held is AtomCell);
+            Add(mark == "reads" ? Effect.Reads : Effect.Effects, caller, name, at, repeats);
+        }
+
+        // The causes within a function, each as reached through the call of it.
+        private void Named(ClosureValue closure, string name, string caller, SourcePosition at)
+        {
+            var from = _causes.Count;
+            Closure(closure, name);
+            // What the language's own functions call is nothing that the reader wrote.
+            var own = closure.Environment.ModuleName?.StartsWith("lispish.", StringComparison.Ordinal) == true
+                || ReferenceEquals(closure.Environment, evaluator._core);
+            for (var i = from; i < _causes.Count; i++)
+                _causes[i] = _causes[i] with { At = at, Chain = [(caller, name), .. own ? [] : _causes[i].Chain] };
+        }
+
+        private void Expanded(MacroValue macro, List call, Environment env, HashSet<string> locals, string caller,
+            string name, SourcePosition at)
+        {
+            if (!IsBuiltInMacro(macro))
+            {
+                Add(Effect.Unknown, caller, $"the macro {name}", at);
+                return;
+            }
+
+            // What runs once, after a commit, is not run again by a retry.
+            var once = name == "after-commit";
+            var from = _causes.Count;
+            SExprBase expansion;
+            try
+            {
+                expansion = evaluator.Expand(macro, call, env);
+            }
+            catch (EvalException)
+            {
+                Add(Effect.Unknown, caller, name, at);
+                return;
+            }
+
+            Code(expansion, env, locals, caller);
+            if (once)
+                for (var i = from; i < _causes.Count; i++)
+                    _causes[i] = _causes[i] with { Repeats = false };
+        }
+
+        private void Form(string name, List call, Environment env, HashSet<string> locals, string caller, SourcePosition at)
+        {
+            var mark = EffectTable.Of(name);
+            var items = call.Rest.ToArray();
+            switch (name)
+            {
+                case "quote" or "declare":
+                    return;
+                case "quasiquote":
+                    foreach (var item in items) Unquoted(item);
+                    return;
+                case "let" when items.Length > 0 && BindingList.Items(items[0]) is { } bindings:
+                    var inner = new HashSet<string>(locals, StringComparer.Ordinal);
+                    for (var i = 0; i + 1 < bindings.Count; i += 2)
+                    {
+                        var function = bindings[i] is Symbol
+                            && bindings[i + 1] is List { IsEmpty: false, First: Symbol { Name: "fn" or "lambda" } };
+                        // One that calls itself is bound before its body is looked at.
+                        if (function) BindFunction(((Symbol)bindings[i]).Name, inner);
+                        Code(bindings[i + 1], env, inner, caller);
+                        if (!function) Bind(bindings[i], inner);
+                    }
+
+                    foreach (var item in items.Skip(1)) Code(item, env, inner, caller);
+                    return;
+                case "fn" or "lambda":
+                    var bound = new HashSet<string>(locals, StringComparer.Ordinal);
+                    var first = items.Length > 1 && items[0] is Symbol ? 1 : 0;
+                    if (items.Length <= first) return;
+                    Bind(items[first], bound);
+                    if (bound.Contains("where")) Add(Effect.Unknown, caller, "a where test", at);
+                    foreach (var item in items.Skip(first + 1)) Code(item, env, bound, caller);
+                    return;
+                case "set!":
+                    var local = items.Length > 0 && items[0] is Symbol target && locals.Contains(target.Name);
+                    Add(Effect.Effects, caller, name, at, repeats: !local);
+                    break;
+                case "dosync":
+                    break;
+                case "try":
+                    foreach (var item in items) Attempted(item);
+                    return;
+                default:
+                    if (mark is null) Add(Effect.Unknown, caller, name, at);
+                    else if (mark != "pure") Add(Effect.Effects, caller, name, at, mark == "repeats");
+                    break;
+            }
+
+            foreach (var item in items) Code(item, env, locals, caller);
+
+            // A part of try: a form of the body, or a catch or finally clause.
+            void Attempted(SExprBase code)
+            {
+                if (code is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } clause } part)
+                {
+                    Code(code, env, locals, caller);
+                    return;
+                }
+
+                // No limit on what an editor runs would end a finally that does not.
+                if (clause.Name == "finally") Add(Effect.Unknown, caller, "finally", at);
+                var within = new HashSet<string>(locals, StringComparer.Ordinal);
+                var parts = part.Rest.ToArray();
+                if (clause.Name == "catch" && parts.Length > 1) Bind(parts[1], within);
+                foreach (var inner in parts.Skip(clause.Name == "catch" ? 2 : 0)) Code(inner, env, within, caller);
+            }
+
+            void Unquoted(SExprBase code)
+            {
+                if (code is List { IsEmpty: false, First: Symbol { Name: "unquote" or "unquote-splicing" } } unquote)
+                    foreach (var item in unquote.Rest) Code(item, env, locals, caller);
+                else if (code is List list)
+                    foreach (var item in list) Unquoted(item);
+                else if (code is VectorValue vector)
+                    foreach (var item in vector.Items) Unquoted(item);
+            }
+        }
+
+        // Marks a local that is a function written there, which no name written by a program can be.
+        private const string LocalFunction = "\0fn ";
+
+        private static void BindFunction(string name, HashSet<string> names)
+        {
+            names.Add(name);
+            names.Add(LocalFunction + name);
+        }
+
+        // Every name in a pattern, or in a parameter list.
+        public static void Bind(SExprBase pattern, HashSet<string> names)
+        {
+            switch (pattern)
+            {
+                case Symbol symbol:
+                    names.Add(symbol.Name);
+                    names.Remove(LocalFunction + symbol.Name);
+                    break;
+                case List list:
+                    foreach (var item in list) Bind(item, names);
+                    break;
+                case VectorValue vector:
+                    foreach (var item in vector.Items) Bind(item, names);
+                    break;
+                case MapValue map:
+                    foreach (var (key, value) in map.Items)
+                    {
+                        Bind(key, names);
+                        Bind(value, names);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    private Effects EffectsOf(SExprBase value, string name, Environment env)
+    {
+        var walk = new EffectWalk(this);
+        // What the table says of one of the language's own functions is taken before what its code shows.
+        var marked = _core.TryLookup(Unprefixed(name), out var own) && ReferenceEquals(own, value)
+            && EffectTable.Of(Unprefixed(name)) is not null;
+        var closure = marked ? null : value as ClosureValue;
+        if (closure is not null) walk.Closure(closure, name);
+        // A value that is called by its name, as a built-in is.
+        else walk.Code(new List([new Symbol(name)]), env, [], name);
+        var found = walk.Found;
+        // A built-in does it itself, with no call to name.
+        return closure is not null ? found : new Effects([.. found.Causes.Select(c => c with { Chain = [] })]);
+    }
+
+    private void DefineEffects() => DefineBuiltin("%effect-of", (args, _) =>
+    {
+        var scope = _replScope ?? _global;
+        var (name, value) = args[0] switch
+        {
+            Symbol symbol when scope.TryLookup(symbol.Name, out var found) => (symbol.Name, found),
+            Symbol symbol => throw new EvalException($"effect-of: {symbol.Name} is not defined", default)
+            {
+                Explain = _ => new Diagnostic("Unknown name")
+                {
+                    Primary = new Label(default, $"nothing is called {symbol.Name} here"),
+                    Hint = $"Define {symbol.Name} before asking what it does, or check how it is spelled."
+                }
+            },
+            List { IsEmpty: false, First: Symbol { Name: "fn" or "lambda" } } written => ("fn", Eval(written, scope)),
+            var other => throw NotA(0, "effect-of", "a function, or its name", other)
+        };
+        if (value is not (ClosureValue or BuiltinFunction or GenericFunction))
+            throw new EvalException($"effect-of: {name} is not a function", args[0].Position)
+            {
+                Explain = _ => new Diagnostic("Not a function")
+                {
+                    Primary = new Label(default, $"this is {Blame.Describe(value)}"),
+                    Hint = "Ask of a function, as in (effect-of map)."
+                }
+            };
+        var effects = EffectsOf(value, name, scope);
+        var because = effects.Causes.SelectMany(c => c.Chain).Distinct()
+            .Select(c => (SExprBase)new List([new Symbol(c.Caller), new Symbol("calls"), new Symbol(c.Callee)]));
+        return Entries(("effect", Word(effects.Effect.ToString())), ("because", new List([.. because])));
+    }, signature: ["f"]);
+
+    // The error of a function that declares itself pure and is not, or null.
+    private EvalException? NotPure(ClosureValue closure, Effects effects)
+    {
+        if (effects.Causes.FirstOrDefault() is not { } cause) return null;
+        var name = closure.Name ?? "the function";
+        var message = $"{name}: declared pure, but calls {cause.Called}";
+        var at = cause.At.IsKnown ? cause.At : closure.DefinedAt;
+        return new EvalException(message, at)
+        {
+            Explain = _ => new Diagnostic("Not pure")
+            {
+                Primary = new Label(default, cause.Effect == Effect.Unknown
+                    ? "what this does is not known"
+                    : cause.Effect == Effect.Reads ? "this reads what can change" : "this has an effect"),
+                Text = message,
+                Hint = "Take the call out, or take pure out of the declare."
+            }
+        };
+    }
+
+    private void RequirePure(ClosureValue closure)
+    {
+        var walk = new EffectWalk(this) { SkipsUndefined = true };
+        walk.Closure(closure, closure.Name ?? "the function");
+        if (NotPure(closure, walk.Found) is { } broken) throw broken;
+    }
+}

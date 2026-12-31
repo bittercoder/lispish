@@ -18,6 +18,13 @@ internal static class DeclaredRules
             ["together"] = (RuleKind.Together, "(together name...)", "All of the names are given, or none of them.")
         };
 
+    // "pure" says of the whole function that it only works out a result.
+    public const string Pure = "pure";
+
+    public const string PureDoc = "The function only works out a result from its arguments, which is checked.";
+
+    public static bool IsPure(SExprBase written) => written is Symbol { Package: null, Name: Pure };
+
     public static string WordOf(RuleKind kind) => Words.First(w => w.Value.Kind == kind).Key;
 
     // Macros declare their shape the same way, which is not this.
@@ -38,7 +45,7 @@ internal static class DeclaredRules
         if (declaration.Count < 2)
             throw Wrong(declaration, "Missing part", "declare needs a rule", "nothing is declared",
                 "Write a rule, as in (declare (exactly-one path url)).");
-        return [.. declaration.Rest.Select(rule => ReadRule(rule, declaration, parameters))];
+        return [.. declaration.Rest.Where(rule => !IsPure(rule)).Select(rule => ReadRule(rule, declaration, parameters))];
     }
 
     private static ArgumentRule ReadRule(SExprBase written, List declaration,

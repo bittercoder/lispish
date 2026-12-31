@@ -68,6 +68,23 @@ public sealed partial class Evaluator
         }
     }
 
+    private EditorLimits? _limits;
+
+    // Runs what an editor runs while code is typed, which is given up where it takes too long.
+    private T WithinEditorLimits<T>(Func<T> work)
+    {
+        var (taken, limit, outer) = (_steps, _stepLimit, _limits);
+        (_limits, _stepLimit) = (new EditorLimits(), _steps);
+        try
+        {
+            return work();
+        }
+        finally
+        {
+            (_steps, _stepLimit, _limits) = (taken, limit, outer);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void CountStep()
     {
@@ -77,6 +94,13 @@ public sealed partial class Evaluator
     // The limit is taken away as it is passed, so that what cleans up after the code is not stopped as well.
     private void Exceeded()
     {
+        // What an editor runs is looked at after each step, for the time and memory that it has taken.
+        if (_limits is { } limits && limits.AllowsAnother())
+        {
+            _stepLimit = _steps + 1;
+            return;
+        }
+
         _stepLimit = long.MaxValue;
         throw new StepLimitExceeded();
     }
@@ -151,6 +175,7 @@ public sealed partial class Evaluator
         DefineArguments([]);
         DefineFiles();
         DefineSignatures();
+        DefineEffects();
         DefinePackages();
         DefineVersion();
         DefineDeprecation();

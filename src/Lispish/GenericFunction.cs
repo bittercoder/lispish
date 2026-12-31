@@ -36,6 +36,9 @@ public sealed record GenericFunction : AtomBase
 
     private Method[] _methods => _table.Methods;
 
+    // The methods that are written in Lispish.
+    internal IEnumerable<ClosureValue> ClosureBodies => _methods.Select(m => m.Body).OfType<ClosureValue>();
+
     internal GenericFunction(string name, int arity) => (Name, Arity) = (name, arity);
 
     public string Name { get; }

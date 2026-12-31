@@ -227,7 +227,10 @@ public sealed partial class Evaluator
         env.Define(type.Name, new BuiltinFunction(type.Name, (args, at) => args.Count == type.Fields.Length
             ? new RecordValue(type, CheckFields(type, args)) { Position = at }
             : throw WrongArity(type, args.Count, definedAt))
-            { Signature = CallSignature.Of(type.Name, type.Fields), Doc = $"Makes a {type.Name} record from its fields." });
+            {
+                Signature = CallSignature.Of(type.Name, type.Fields), Doc = $"Makes a {type.Name} record from its fields.",
+                Makes = type
+            });
         DefineRecordPredicate(type, env);
     }
 
