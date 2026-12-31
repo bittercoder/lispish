@@ -13,7 +13,8 @@ internal sealed class DefrecordForm() : DefinitionForm("defrecord")
         Example = "(defrecord book [title (pages :type Integer)])",
         WrittenParts = ["name", "field", "fields"],
         Fits = static f => f.Length >= 3 && f[1] is Symbol && f[2] is List or VectorValue or KeywordValue or StringValue,
-        Parts = [FormPart.Defines("name", DefinitionKind.Record), P.Docstring, P.Meta, FormPart.Data("vector of fields"), FormPart.Data("[vector of fields after :struct]"), P.AnyClause(":members", P.Method)]
+        Parts = [FormPart.Defines("name", DefinitionKind.Record), P.Docstring, P.Meta, FormPart.Data("vector of fields"), FormPart.Data("[vector of fields after :struct]"), P.AnyClause(":members", P.Method)],
+        Arity = new(2, int.MaxValue, "name", "vector of fields")
     };
 
     protected override SExprBase Define(Evaluator evaluator, List form, Environment env) =>

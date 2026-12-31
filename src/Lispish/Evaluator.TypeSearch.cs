@@ -41,9 +41,6 @@ public sealed partial class Evaluator
         };
     }
 
-    internal static bool Implements(Type type, Type target) =>
-        type != target && (target.IsGenericTypeDefinition ? TypeRules.Is(type, target) : target.IsAssignableFrom(type));
-
     // The field that :with names.
     internal string AskedField(SExprBase written, Environment env) =>
         Eval(written, env) is KeywordValue field
@@ -64,10 +61,10 @@ public sealed partial class Evaluator
         var record = kind == "record" && env.TryLookupType(name, out var declared) ? declared : null;
         // A record's class is made when it is first needed, and one with no members implements only what every record does.
         if (implementing is not null
-            && !(record is { Members: not null } && Implements(record.ClrType(), implementing)
+            && !(record is { Members: not null } && DotNet.Implements(record.ClrType(), implementing)
                  || kind == "union" && FindUnion(name, env) is { } shared
-                     && shared.Cases.Any(c => c.Members is not null && Implements(c.ClrType(), implementing))
-                 || clr is not null && Implements(clr, implementing)))
+                     && shared.Cases.Any(c => c.Members is not null && DotNet.Implements(c.ClrType(), implementing))
+                 || clr is not null && DotNet.Implements(clr, implementing)))
             return false;
         if (field is null) return true;
         if (record is not null) return record.Fields.Contains(field);

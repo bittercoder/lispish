@@ -85,10 +85,9 @@ internal static partial class CoreEvalContext
 
         internal Type ImplementedType(SExprBase written) => context.Evaluator.ImplementedType(written, context.WrittenIn);
 
-        internal bool TypePasses(string name, string kind, Type? implementing, string? field, Environment? module) =>
-            context.Evaluator.TypePasses(name, kind, module ?? context.WrittenIn, implementing, field);
-
-        internal Environment? ModuleScope(string name) => context.Evaluator.ModuleScope(name);
+        internal bool TypePasses(string name, string kind, Type? implementing, string? field, string? module) =>
+            context.Evaluator.TypePasses(name, kind,
+                (module is null ? null : context.Evaluator.ModuleScope(module)) ?? context.WrittenIn, implementing, field);
 
         internal string AskedField(SExprBase written) => context.Evaluator.AskedField(written, context.WrittenIn);
 

@@ -22,7 +22,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
         var record = context.LanguageType("dotnet-type");
         if (!HasNamespace(list)) return Step.Value(InScope(context, context.TypesInScope(), list.Rest, record));
         if (list[1] is Symbol module && context.TypesExported(module.Name) is { } exported)
-            return Step.Value(InScope(context, exported, list.Rest.Rest, record, context.ModuleScope(module.Name)));
+            return Step.Value(InScope(context, exported, list.Rest.Rest, record, module.Name));
 
         var name = NamespaceNames.Argument(context, list[1], Usage);
         var (written, implementing, field) = Filters(list.Rest.Rest);
@@ -37,7 +37,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
         var found = DotNet.PublicTypes()
             .Where(t => t.Namespace == name || recursive && t.Namespace?.StartsWith(name + ".", StringComparison.Ordinal) == true)
             .Where(t => kinds.Count == 0 || kinds.Contains(KindOf(t)))
-            .Where(t => target is null || Evaluator.Implements(t, target))
+            .Where(t => target is null || DotNet.Implements(t, target))
             .Where(t => member is null || DotNet.HasValueMember(t, member))
             .OrderBy(DotNet.NameOfDefinition, StringComparer.Ordinal)
             .Select(t => Describe(record, t));
@@ -62,7 +62,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
     private static bool HasNamespace(List form) => form.Count > 1 && form.Rest.First is not KeywordValue;
 
     private static List InScope(EvalContext context, IEnumerable<(string Name, string? Space, string Kind)> types, List written,
-        RecordType record, Environment? module = null)
+        RecordType record, string? module = null)
     {
         var (rest, implementing, field) = Filters(written);
         var options = context.ReadOptions(rest, "types", Kinds);

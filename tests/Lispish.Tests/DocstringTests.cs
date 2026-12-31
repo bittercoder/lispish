@@ -30,7 +30,7 @@ public class DocstringTests : IDisposable
 
     [Fact]
     public void AProtocolAndItsFunctionsMayHaveDocstrings() =>
-        Assert.Equal("\"(area s)\\nThe area.\"", Last(
+        Assert.Equal("\"(area s)\\nEffect: pure.\\nThe area.\"", Last(
             "(defprotocol shape \"Things with a size.\" (area [s] \"The area.\")) (doc-string 'area)"));
 
     [Fact]
@@ -74,7 +74,7 @@ public class DocstringTests : IDisposable
 
     [Fact]
     public void Doc_PrintsTheSignatureAndTheDoc() =>
-        Assert.Equal("\"(inc x)\\nAdds one.\"", Last("(defn inc\n  \"Adds one.\"\n  [x] (+ x 1)) (doc-string 'inc)"));
+        Assert.Equal("\"(inc x)\\nEffect: pure.\\nAdds one.\"", Last("(defn inc\n  \"Adds one.\"\n  [x] (+ x 1)) (doc-string 'inc)"));
 
     [Fact]
     public void Doc_PrintsWhatDocStringGives()
@@ -84,12 +84,12 @@ public class DocstringTests : IDisposable
         Console.SetOut(written);
         try { Last("(defn inc\n  \"Adds one.\"\n  [x] (+ x 1)) (doc inc)"); }
         finally { Console.SetOut(before); }
-        Assert.Equal("(inc x)\nAdds one.", written.ToString().TrimEnd().Replace("\r", ""));
+        Assert.Equal("(inc x)\nEffect: pure.\nAdds one.", written.ToString().TrimEnd().Replace("\r", ""));
     }
 
     [Fact]
     public void Doc_OfAnUndocumentedName_IsJustTheSignature() =>
-        Assert.Equal("\"(f x)\"", Last("(defn f [x] x) (doc-string 'f)"));
+        Assert.Equal("\"(f x)\\nEffect: pure.\"", Last("(defn f [x] x) (doc-string 'f)"));
 }
 
 public class SpecialFormTableTests

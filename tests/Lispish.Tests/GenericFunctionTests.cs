@@ -175,7 +175,7 @@ public class GenericFunctionTests
 
     [Fact]
     public void ADocStringSaysWhatAGenericFunctionDoes() =>
-        Assert.Equal("\"(area shape)\\nThe area of shape.\"",
+        Assert.Equal("\"(area shape)\\nEffect: pure.\\nThe area of shape.\"",
             Eval("(defgeneric area [shape] \"The area of shape.\") (doc-string 'area)"));
 
     [Theory]
