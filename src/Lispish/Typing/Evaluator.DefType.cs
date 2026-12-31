@@ -30,6 +30,9 @@ public sealed partial class Evaluator
         if (distinct && GenericName.Split(name.Name).Variables.Count > 0)
             throw BadDeftype("deftype: a distinct type takes no type variables", name.Position,
                 "a distinct type is not generic", "Leave out :distinct for a generic alias, or the variables for a distinct type.");
+        if (distinct && (BuiltInType.All.ContainsKey(name.Name) || BuiltinType.TryFind(name.Name, out _)))
+            throw BadDeftype($"deftype: {name.Name} is the name of a built-in type", name.Position,
+                "a type has this name already", "Give the distinct type a name of its own.");
         MatchArg.RequireResult(items[^1], isResult: false);
         return (name, doc?.Value, items[^1], distinct);
     }
@@ -65,9 +68,6 @@ public sealed partial class Evaluator
     internal Symbol EvalDeftype(List form, Environment env)
     {
         var (full, doc, written, distinct) = ReadDeftype(form);
-        if (distinct && BuiltInType.All.ContainsKey(full.Name))
-            throw BadDeftype($"deftype: {full.Name} is the name of a built-in type", full.Position,
-                "a type has this name already", "Give the distinct type a name of its own.");
         if (distinct) return EvalDefrecord(DistinctTypes.AsRecord(form), env);
         var (name, variables) = (GenericName.Bare(full), GenericName.Split(full.Name).Variables);
         RequireBindable(name, env);

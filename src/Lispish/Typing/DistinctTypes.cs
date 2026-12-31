@@ -8,6 +8,16 @@ internal static class DistinctTypes
         form is { Count: >= 3, First: Symbol head } && Evaluator.Unprefixed(head.Name) == "deftype"
         && form.Skip(2).Any(part => part is KeywordValue { Name: "distinct" });
 
+    public static bool Is(string text, Node form) =>
+        form.Head is { } head && Evaluator.Unprefixed(text[head.Start..head.End]) == "deftype"
+        && form.Children.Any(c => text[c.Start..c.End] == ":distinct");
+
+    // How a distinct type is made, where the form is one.
+    public static CallSignature? Signature(string text, Node form, string name) =>
+        Is(text, form) && form.Children is [_, var named, ..] && text[named.Start..named.End] == name
+            ? CallSignature.Of(name, ["value"])
+            : null;
+
     public static List AsRecord(List form)
     {
         var (name, doc, type, _) = Evaluator.ReadDeftype(form);

@@ -804,6 +804,7 @@ internal sealed partial class Server
                 definition[DefnLayout.ParametersAt(definition)].Position,
             [Symbol { Name: "defmacro" }, _, ..] when MetaClause.Take(definition, 2).Left is [_, _, var parameters, ..] => parameters.Position,
             [Symbol { Name: "defrecord" or "defgeneric" }, ..] => definition.Position,
+            _ when DistinctTypes.Is(definition) => definition.Position,
             _ => default
         };
 
