@@ -1,0 +1,15 @@
+base .Method
+constructor [(:base argument...)]
+defenum value...
+defexception [field...]
+defmeta #{:function ...}
+defrecord (:members member...)?
+defrecord [field...]
+defunion (case field...)...
+defunion [(:members member...)]
+defunion-types Type...
+event [(add [this handler] body...)]
+event [(remove [this handler] body...)]
+mutable-dict (key value)...
+mutable-dict [(KeyType ValueType)]
+property [accessor...]

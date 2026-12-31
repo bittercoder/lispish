@@ -6,16 +6,20 @@ public sealed partial class SignatureHelper
     // The line for a list of parameters, or for one (name :type T) in it, or null where the node is neither.
     private static SignatureLine? ParameterLine(string text, Node node, int cursor)
     {
-        if (cursor <= node.Start || cursor >= node.End && text[node.End - 1] is ')' or ']') return null;
+        if (!IsInside(node, cursor)) return null;
         // Inside one parameter's own brackets, its line says enough.
         if (node.IsSequence && IsParameterList(text, node, out _))
-            return node.Children.Any(c => c.Kind == NodeKind.List && c.Start < cursor && (cursor < c.End || text[c.End - 1] != ')'))
-                ? null
-                : WholeList(text, node, cursor);
+            return InAParameter(node, cursor) ? null : WholeList(text, node, cursor);
         return node.Kind == NodeKind.List && node.Parent is { IsSequence: true } list && IsParameterList(text, list, out var head)
             ? OneParameter(text, node, cursor, head, Section(text, list, node.Start))
             : null;
     }
+
+    // Past the opening bracket, and not past the closing one, which may not be written yet.
+    private static bool IsInside(Node node, int cursor) => cursor > node.Start && (!node.Closed || cursor < node.End);
+
+    private static bool InAParameter(Node list, int cursor) =>
+        list.Children.Any(c => c.Kind == NodeKind.List && IsInside(c, cursor));
 
     private static bool IsParameterList(string text, Node list, out string head)
     {

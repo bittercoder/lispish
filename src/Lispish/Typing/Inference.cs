@@ -28,6 +28,9 @@ internal interface ITypeSource
 
     Callable? CalleeOf(Symbol head);
 
+    // What a property or field of the first parameter of a member of a class is declared.
+    Inferred? Property(Symbol target, string name);
+
     // Whether a name is the language's own here, and not a local or something that the program defines.
     bool IsLanguage(Symbol head);
 
@@ -161,6 +164,8 @@ internal sealed partial class Inference(ITypeSource source)
         if (call.First is KeywordValue key)
             return arguments is [var target] && TypeOf(target) is { } record ? Field(key, record, target, call.Position) : null;
         if (call.First is not Symbol head) return null;
+        if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
+            return property;
         if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;
         if (source.FrameVerb(head) is { } verb)
         {
