@@ -35,7 +35,7 @@ internal sealed partial class Server
         bool Report(Func<List, EvalException?> check, List list, bool hides = true)
         {
             if (check(list) is not { } found) return false;
-            if (SeverityOf("bad-form", found.IsOldForm ? Error : Warning) is not (> 0 and var severity)) return false;
+            if (SeverityOf("bad-form", found.IsOldForm || found.IsImpossibleType ? Error : Warning) is not (> 0 and var severity)) return false;
             var error = lists.At(index.Offset(list.Position)) is { } same ? check(same) ?? found : found;
             findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
             // What is in a form of the wrong shape may not be what it looks to be, so nothing more is said of it. An old

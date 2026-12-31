@@ -30,7 +30,7 @@ internal static class EvaluationErrors
         /// <summary>The same error, shown at the call of the macro that raised it.</summary>
         internal EvalException RefusedBy(string macro, SourcePosition call) => new(error.Detail, call, error.InnerException)
         {
-            InExpansion = true, Trace = error.Trace, OldFormRefusal = error.OldFormRefusal, IsOldForm = error.IsOldForm,
+            InExpansion = true, Trace = error.Trace, OldFormRefusal = error.OldFormRefusal, IsOldForm = error.IsOldForm, IsImpossibleType = error.IsImpossibleType,
             Explain = _ =>
             {
                 var shown = error.Diagnostic;
@@ -148,7 +148,7 @@ internal static class EvaluationErrors
             {
                 InExpansion = true,
                 OldFormRefusal = error.OldFormRefusal,
-                IsOldForm = error.IsOldForm,
+                IsOldForm = error.IsOldForm, IsImpossibleType = error.IsImpossibleType,
                 Blame = error.Blame,
                 Fault = error.Fault,
                 CallAt = error.CallAt,

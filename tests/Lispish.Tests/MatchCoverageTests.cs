@@ -112,4 +112,62 @@ public sealed class MatchCoverageTests
         Assert.Equal(2, found.Severity);
         Assert.Contains($"fits {clause}", found.Whole!.Text);
     }
+
+    private const string Uncovered = "Match does not cover every case";
+
+    // Each type name that the suggested clause can have, with a value of it.
+    [Theory]
+    [InlineData("", "String", "\"a\"")]
+    [InlineData("", "Integer", "10N")]
+    [InlineData("", "Int64", "1")]
+    [InlineData("", "Number", "1.5")]
+    [InlineData("", "Ratio", "1/2")]
+    [InlineData("", "Keyword", ":a")]
+    [InlineData("", "Map", "{:a 1}")]
+    [InlineData("", "Set", "#{1}")]
+    [InlineData("", "Seq", "[1]")]
+    [InlineData("", "Function", "inc")]
+    [InlineData("", "Atom", "(atom 1)")]
+    [InlineData("", "System.Guid", "(System.Guid:NewGuid)")]
+    [InlineData("", "nil", "nil")]
+    [InlineData("", "(one-of :x :y)", ":x")]
+    [InlineData("(deftype P {:a Integer})", "P", "{:a 1}")]
+    [InlineData("(deftype Id Integer)", "Id", "3")]
+    [InlineData("(defprotocol Sh (sh [x]))\n(extend int Sh (sh [x] 1))", "Sh", "1")]
+    public void The_suggested_clause_runs(string setup, string type, string value)
+    {
+        var other = type == "String" ? "Boolean System.Boolean" : "String System.String";
+        var source = $"(strict)\n{setup}\n(defn f [(x :type (or {other.Split(' ')[0]} {type}))] "
+            + $"(match x ({other.Split(' ')[1]} s) s))";
+        var found = Assert.Single(Found(source), f => f.Whole!.Title == Uncovered);
+
+        var whole = Fixed(source, found);
+
+        Assert.DoesNotContain(Found(whole), f => f.Whole!.Title is Uncovered or "Bad form" or "Unknown type");
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(whole + $"\n(f {value})");
+    }
+
+    // A shape is no head of a pattern, so no clause is offered for one.
+    [Fact]
+    public void No_clause_is_offered_for_a_type_that_cannot_head_a_pattern()
+    {
+        var found = Assert.Single(Found(
+            "(strict)\n(defn f [(x :type (or String {:a Integer}))] (match x (System.String s) s))"), f => f.Whole!.Title == Uncovered);
+
+        Assert.Empty(found.Fixes);
+    }
+
+    [Theory]
+    [InlineData("(match 10N (Integer n) (+ n 1))", "11")]
+    [InlineData("(match \"a\" (String s :Length n) n)", "1")]
+    [InlineData("(match 5 (String s) 1 :else 2)", "2")]
+    [InlineData("(defunion V long string) (match (new V 5) (Integer n) n (String s) 0)", "5")]
+    [InlineData("(defunion V long string) (try (match (new V 5) (String s) 0) (catch System.Exception e (.Contains (.Message e) \"missing Int64\")))",
+        "true")]
+    public void A_pattern_can_name_a_type_that_only_Lispish_has(string source, string expected)
+    {
+        using var evaluator = new Evaluator();
+        Assert.Equal(expected, evaluator.EvalAll(source).ToSyntax());
+    }
 }

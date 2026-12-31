@@ -165,21 +165,27 @@ internal sealed partial class Server
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 
-        // What is wrong with a computed type wherever one is written, which reading it in passing does not say.
-        // Most texts have none, which spares reading each type again.
+        // What is wrong with a computed type, or an intersection that nothing can be, wherever one is written, which
+        // reading it in passing does not say. Most texts have neither, which spares reading each type again.
         var computes = ComputedTypes.Operators.Append(MatchType.Word).Any(word => text.Contains(word, StringComparison.Ordinal));
-        foreach (var node in computes ? TypePlace.Written(text, syntax.Top) : [])
+        foreach (var node in computes || text.Contains("(and", StringComparison.Ordinal) ? TypePlace.Written(text, syntax.Top) : [])
         {
             if (opaque.Holds(new TextRange(node.Start, node.End))
-                || HalfWritten.Forms(text, node.Start, node.End) is not [var code] || !ComputedTypes.IsIn(code))
+                || HalfWritten.Forms(text, node.Start, node.End) is not [var code])
                 continue;
+            var computed = ComputedTypes.IsIn(code);
             try
             {
-                TypeSyntax.Read(code, Named(file, lists));
+                TypeSyntax.Read(code, Named(file, lists, quiet: !computed));
             }
-            catch (EvalException error)
+            catch (EvalException error) when (computed || error.IsImpossibleType)
             {
-                Report(error);
+                if (error.IsImpossibleType) Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
+                else Report(error);
+            }
+            catch (EvalException)
+            {
+                // Said by the form's own check.
             }
         }
 
@@ -601,6 +607,36 @@ internal sealed partial class Server
                 if (!(tests && type is NamedType { Name: "Boolean" }) && Evaluator.Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form,
                         KnownAs, typeSource.IsLanguage) is { } wrong)
                     Report(wrong);
+        }
+
+        // The types that are written elsewhere than after :type and :returns, of which only an intersection that nothing
+        // can be is said here, as it fails wherever it is read.
+        foreach (var (form, headIsLocal, _, span) in judged)
+        {
+            if (headIsLocal || skipped.Holds(span) || form.First is not Symbol head || !typeSource.IsLanguage(head))
+                continue;
+            var written = head.Name switch
+            {
+                "expect" or "matches?" or "explain" when form.Count == 3 => [form[1]],
+                "defunion" => form.Skip(2).OfType<List>().SelectMany(c => c.Skip(1)).OfType<List>()
+                    .Where(TypeSyntax.IsAnnotated).Select(field => TypeSyntax.Split(field).Type),
+                _ => Enumerable.Empty<SExprBase>()
+            };
+            foreach (var type in written)
+            {
+                try
+                {
+                    TypeSyntax.Read(type, Named(file, lists, quiet: true));
+                }
+                catch (EvalException error) when (error.IsImpossibleType)
+                {
+                    Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
+                }
+                catch (EvalException)
+                {
+                    // Said by the form's own check.
+                }
+            }
         }
 
         // A verb of frames reads keywords as columns, so nothing else checks what is written in it.

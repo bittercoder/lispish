@@ -1,3 +1,5 @@
+using Lispish.LanguageServer;
+
 namespace Lispish.Tests;
 
 public class IntersectionTypeTests
@@ -47,6 +49,24 @@ public class IntersectionTypeTests
     [InlineData("(defrecord cat []) (defn f [(x :type (and cat String))] x)")]
     [InlineData("(defrecord cat []) (defn f [(x :type (and cat {:a Integer}))] x)")]
     public void WhatNothingCanBeIsSaidWhereWritten(string source) => Assert.StartsWith("nothing can be (and ", Fails(source));
+
+    [Theory]
+    [InlineData("(defn f [(x :type (and String Integer))] x)")]
+    [InlineData("(defn f [] :returns (and String Integer) 1)")]
+    [InlineData("(deftype T (and String Integer))")]
+    [InlineData("(defrecord r [(a :type (and String Integer))])")]
+    [InlineData("(defunion U (u (a :type (and String Integer))))")]
+    [InlineData("(def (x :type (and String Integer)) 1)")]
+    [InlineData("(defn f [(x :type (List (and String Integer)))] x)")]
+    [InlineData("(def v (expect (and String Integer) 1))")]
+    [InlineData("(defn f [x] (matches? (and String Integer) x))")]
+    [InlineData("(defn f [x] (explain (and {:a String} {:a Integer}) x))")]
+    public void CheckCountsItAsAnError(string source)
+    {
+        var found = Assert.Single(Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source),
+            f => f.Message == "no value is both String and Integer");
+        Assert.Equal(1, found.Severity);
+    }
 
     [Fact]
     public void OneTypeIsNotEnough() => Assert.Contains("is not a type", Fails("(defn f [(x :type (and String))] x)"));

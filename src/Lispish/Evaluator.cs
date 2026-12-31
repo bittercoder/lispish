@@ -169,6 +169,7 @@ public sealed partial class Evaluator
         DefineCallingModule();
         DefineUnionMissing();
         DefineMatchCoverage();
+        DefinePatternTypes();
         DefineProcesses();
         DefineChannels();
         DefineChannelInterop();
