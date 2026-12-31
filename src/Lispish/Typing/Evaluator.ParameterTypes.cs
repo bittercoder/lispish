@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -10,6 +11,11 @@ internal sealed record ParameterTypes(ImmutableArray<DeclaredParameter?> Each, E
 {
     // What recur checks against, made the first time it goes round.
     public ParameterTypes? Recurring { get; set; }
+
+    // By identity: a function's hash includes this, and must not change when Recurring is filled in.
+    public bool Equals(ParameterTypes? other) => ReferenceEquals(this, other);
+
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
 }
 
 public sealed partial class Evaluator

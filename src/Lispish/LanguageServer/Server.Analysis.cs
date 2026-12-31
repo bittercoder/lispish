@@ -693,9 +693,10 @@ internal sealed partial class Server
         definition.ToArray() switch
         {
             // define-async says nowhere when it is run.
-            [Symbol { Name: var head }, List signature, ..] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
+            [Symbol { Name: var head }, List signature, ..] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head)
+                && !TypeSyntax.IsTypedDef(head, signature) =>
                 signature.Position,
-            [Symbol { Name: var head }, Symbol, List { Count: >= 2 } lambda] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
+            [Symbol { Name: var head }, _, List { Count: >= 2 } lambda] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
                 lambda[1].Position,
             [Symbol { Name: var head }, _, _, ..] when DefinitionHeads.IsDefn(head) && definition.Count > DefnLayout.ParametersAt(definition) =>
                 definition[DefnLayout.ParametersAt(definition)].Position,

@@ -131,10 +131,12 @@ public sealed partial class Evaluator
         return (split, types);
     }
 
-    // Where a parameter may have a default, (name :type) is one whose default is the keyword :type.
+    // Where a parameter may have a default, (name :type) and (name :type "description") are ones whose default is the
+    // keyword :type, as a string is no type.
     private static bool IsAnnotated(SExprBase parameter, bool defaulted) =>
         TypeSyntax.IsAnnotated(parameter)
-        && !(defaulted && parameter is List { Count: 2 } pair && TypeSyntax.IsTypeKeyword(pair[1]));
+        && !(defaulted && parameter is List list && TypeSyntax.IsTypeKeyword(list[1])
+            && (list.Count == 2 || list is { Count: 3 } && list[2] is StringValue));
 
     private static EvalException BadOption(List option) =>
         new("A &key parameter with a default must be (name default) or (name default \"description\")", option.Position)

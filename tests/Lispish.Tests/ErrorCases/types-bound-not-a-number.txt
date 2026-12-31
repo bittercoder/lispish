@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bound-not-a-number.lsp:2:40
+  │
+2 │ (defn wait [(times :type (Integer :max limit))] times)
+  │                                        ^^^^^ this is not a number
+
+Write the value itself, as in :max 10. For one that is worked out, use where.
