@@ -3,9 +3,9 @@ namespace Lispish;
 // What (unknowns module) answers: the results and parameters of its functions that have no declared type.
 public sealed partial class Evaluator
 {
-    internal SExprBase Unknowns(Symbol? module)
+    internal SExprBase Unknowns(Symbol? module, Environment written)
     {
-        var scope = module is null ? _replScope ?? _global : ScopeOfModule(module.Name) ?? throw NoModule(module);
+        var scope = module is null ? ScopeAround(written) : ScopeOfModule(module.Name) ?? throw NoModule(module);
         var found = new System.Collections.Generic.List<(bool Worked, string In, SExprBase Entry)>();
         foreach (var (name, value) in scope.Bindings().Where(b => !b.Name.StartsWith('%')))
         {
@@ -43,11 +43,25 @@ public sealed partial class Evaluator
                 ("because", new StringValue(because)), ("fix", new StringValue(fix)))));
     }
 
-    // The type of code that can be told without running it: a literal, or a call that declares its result.
+    // The module that code is written in, or else the top level.
+    private Environment ScopeAround(Environment written)
+    {
+        System.Collections.Generic.HashSet<Environment> modules;
+        lock (_gate) modules = [.. _required.Values.Select(r => r.Module?.Scope).OfType<Environment>()];
+        for (var scope = written; scope is not null; scope = scope.Parent)
+            if (scope == _global || modules.Contains(scope))
+                return scope;
+        return _replScope ?? _global;
+    }
+
+    // The type of code that can be told without running it: a literal, or a call of a function of the program's that
+    // declares its result. What the library says it returns was never checked, so it is not offered to be declared.
     private string? CertainType(SExprBase code, Environment env) => code switch
     {
         not NilValue when TypeSyntax.IsLiteral(code) => TypeOf(code).ToSyntax(),
-        List { IsEmpty: false, First: Symbol head } => ResultOfCall(head, env)?.Result?.ToString(),
+        List { IsEmpty: false, First: Symbol head }
+            when env.TryLookup(head.Name, out var value) && value is ClosureValue { Returns.Type: var type }
+                 && !IsLibrarys(Unprefixed(head.Name), value) && !type.Equals(TypeExpr.Any) => type.ToString(),
         _ => null
     };
 

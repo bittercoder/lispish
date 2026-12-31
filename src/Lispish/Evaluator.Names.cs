@@ -127,7 +127,8 @@ public sealed partial class Evaluator
         IEnumerable<CallSignature> ways = value is MacroValue macro
             ? CallSignature.ReadAll(MacroText(name, macro)).Select(way => way.Returning(macro.Returns?.Type))
             : SignatureOfValue(name, value) is { } function
-                ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) with { CanDeclareResult = false } : function]
+                ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) with { CanDeclareResult = false }
+                    : value is BuiltinFunction { Async: null } ? function with { IsFunction = false } : function]
                 : [];
         var definedAt = value is ClosureValue closure ? closure.DefinedAt
             : value is GenericFunction generic ? generic.DefinedAt : default;
@@ -143,7 +144,8 @@ public sealed partial class Evaluator
     {
         ClosureValue closure => Ruled(Described(CallSignature.Of(name, closure.Written()), closure), closure),
         BuiltinFunction { Signature: { } declared } => declared with { Name = name, IsFunction = true },
-        BuiltinFunction { Async: { } async } => Ruled(Described(CallSignature.Of(name, async.Written()), async), async),
+        BuiltinFunction { Async: { } async } =>
+            Ruled(Described(CallSignature.Of(name, async.Written()), async), async) with { IsAwaited = true },
         GenericFunction { Parameters: { } written } =>
             CallSignature.Of(name, written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
         _ => null

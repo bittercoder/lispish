@@ -81,7 +81,8 @@ internal sealed partial class Server
                     || use.IsLocal || reassigned.Contains(use.Name))
                     return null;
                 if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
-                if (found is var (function, _)) return function.Returns;
+                // An async function gives a task, not what it declares.
+                if (found is var (function, _)) return function.IsAsync ? null : function.Returns;
                 if (!libraries.TryGetValue(use.Name, out var known)) libraries[use.Name] = known = Library(use.Name);
                 return known?.Result is { } result ? new DeclaredParameter("the result", result, result.ToString(), default) : null;
             }
@@ -209,7 +210,11 @@ internal sealed partial class Server
             return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown),
                     function.FirstOrDefault(DeclaredRules.IsDeclaration), ResultIn(word, form)) is { } read
                     && (read.Types is not null || read.Rules is not null || read.Returns is not null)
-                ? (read, list)
+                ? (read with
+                {
+                    IsAsync = DefinitionHeads.IsAsync(word)
+                        || function.First is Symbol lambdaHead && DefinitionHeads.IsAsync(Evaluator.Unprefixed(lambdaHead.Name))
+                }, list)
                 : null;
         }
 

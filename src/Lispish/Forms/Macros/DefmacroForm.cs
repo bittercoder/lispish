@@ -36,9 +36,12 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
     private static (Symbol Name, List Parameters, ParameterTypes? Types) Check(
         Evaluator evaluator, List form, Environment env, bool running)
     {
-        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || BindingList.Of(form[2], "defmacro") is not { } list)
+        // A :returns and its type are no body.
+        var bodiless = form.Count < 4
+            || DefnLayout.AfterReturns(form, form.Count > 4 && form[3] is StringValue ? 4 : 3) == form.Count;
+        if (bodiless || form[1] is not Symbol { Package: null } name || BindingList.Of(form[2], "defmacro") is not { } list)
         {
-            var (wrong, label) = form.Count < 4 ? (null, null)
+            var (wrong, label) = bodiless ? (null, null)
                 : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a vector of parameters");
             throw Evaluator.BadForm("defmacro expects (defmacro name [parameter...] body...)", form, env, wrong, label);
         }

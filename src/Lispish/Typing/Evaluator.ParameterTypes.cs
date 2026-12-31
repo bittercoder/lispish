@@ -322,23 +322,31 @@ public sealed partial class Evaluator
     private SExprBase CheckResult(ClosureValue closure, SExprBase value, SourcePosition at) =>
         CheckResult(closure.Name ?? "the function", closure.Returns!, value, closure.Environment, at);
 
-    // The results that are still to be checked, where a call in tail position has taken the place of its caller.
-    private SExprBase CheckResults(System.Collections.Generic.List<(ClosureValue Closure, SourcePosition At)> pending, SExprBase value)
+    // A result that is still to be checked, where a call in tail position has taken the place of its caller.
+    private readonly record struct Pending(string Name, DeclaredParameter Returns, Environment Scope, SourcePosition At);
+
+    private SExprBase CheckResults(System.Collections.Generic.List<Pending> pending, SExprBase value)
     {
-        for (var i = pending.Count - 1; i >= 0; i--) value = CheckResult(pending[i].Closure, value, pending[i].At);
+        for (var i = pending.Count - 1; i >= 0; i--)
+            value = CheckResult(pending[i].Name, pending[i].Returns, value, pending[i].Scope, pending[i].At);
         return value;
     }
 
-    // Once for each declaration, so that tail calls that go round do not add up.
-    private static void Expect(
-        ref System.Collections.Generic.List<(ClosureValue Closure, SourcePosition At)>? pending, ClosureValue closure, SourcePosition at)
+    // Once for each declaration, so that tail calls that go round do not add up. A where test may read what a closure
+    // holds, so each closure's is asked.
+    private static void Expect(ref System.Collections.Generic.List<Pending>? pending, Pending next)
     {
         pending ??= [];
-        foreach (var (other, _) in pending)
-            if (other.Returns == closure.Returns)
+        var tested = CallSignature.IsTested(next.Returns.Type);
+        foreach (var other in pending)
+            if (other.Returns == next.Returns && (!tested || ReferenceEquals(other.Scope, next.Scope)))
                 return;
-        pending.Add((closure, at));
+        pending.Add(next);
     }
+
+    private static void Expect(
+        ref System.Collections.Generic.List<Pending>? pending, ClosureValue closure, SourcePosition at) =>
+        Expect(ref pending, new Pending(closure.Name ?? "the function", closure.Returns!, closure.Environment, at));
 
     private static EvalException WrongResult(string name, DeclaredParameter returns, SExprBase given, SourcePosition at)
     {
@@ -360,7 +368,7 @@ public sealed partial class Evaluator
         };
     }
 
-    // A macro's :returns is of what the call of it gives, so the code that it is expanded to is wrapped in the check.
+    // A macro's :returns is of what the call of it gives, so the code that it is expanded to is wrapped in the check, where it is not in tail position.
     private List CheckedExpansion(MacroValue macro, SExprBase code, List call) =>
         List.Cons(new BuiltinFunction(macro.Name, (args, at) => CheckResult(macro.Name, macro.Returns!, args[0], macro.Environment, at)),
             new List(code), call.Position);

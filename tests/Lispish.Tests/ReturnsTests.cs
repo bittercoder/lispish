@@ -158,3 +158,34 @@ public class UnknownsAndNilTests
         else Run(code);
     }
 }
+
+public class ReturnsReviewTests
+{
+    private static string Run(string code)
+    {
+        using var evaluator = new Evaluator();
+        return evaluator.EvalAll(code).ToSyntax();
+    }
+
+    [Theory]
+    [InlineData("(defn-async f [] :returns String \"a\") (:knowledge (infer (f)))", ":unknown")]
+    [InlineData("(defn-async f [] :returns String \"a\") (defn w [] (f)) (:fix (first (unknowns)))", "\"Write :returns and a type after its parameters.\"")]
+    [InlineData("(defmacro unless* [c body] :returns Any `(if ~c 0 ~body)) (defn down [n] (unless* (= n 0) (down (- n 1)))) (down 100000)", "0")]
+    [InlineData("(defn elapsed [a b] (- a b)) (:fix (first (unknowns)))", "\"Write :returns and a type after its parameters.\"")]
+    public void Findings_of_review(string code, string expected) => Assert.Equal(expected, Run(code));
+
+    [Fact]
+    public void A_where_test_of_each_closure_of_a_tail_chain_is_asked() => Assert.Throws<EvalException>(() => Run(
+        "(defn below [limit g] (fn [x] :returns (where Integer (fn [v] (< v limit)) \"small\") (if g (g x) x))) ((below 100 (below 5 nil)) 50)"));
+
+    [Fact]
+    public void A_macro_with_only_returns_has_no_body() => Assert.Throws<EvalException>(() => Run("(defmacro m [] :returns String)"));
+
+    [Fact]
+    public void A_record_constructor_says_nothing_of_an_unknown_result()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defrecord point [x y])");
+        Assert.DoesNotContain("unknown", new SignatureHelper(evaluator).At("(point ", 7)!.Result ?? "");
+    }
+}

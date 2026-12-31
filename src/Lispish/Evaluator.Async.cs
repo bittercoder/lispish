@@ -84,8 +84,8 @@ public sealed partial class Evaluator
         try
         {
             var last = await Carry(EvalAllButLastAsync(closure.Body, scope));
-            var expected = new System.Collections.Generic.List<(ClosureValue, SourcePosition)>();
-            if (closure.Returns is not null) expected.Add((closure, at));
+            var expected = new System.Collections.Generic.List<Pending>();
+            if (closure.Returns is not null) Expect(ref expected!, closure, at);
             var result = await Carry(EvalAsync(last, scope, tail: true, expected));
             if (awaitsResult && TaskOf(result) is { } task)
             {
@@ -117,7 +117,7 @@ public sealed partial class Evaluator
     // is that of an async function, so that awaiting a call of another can carry on with its body, and async tail calls
     // use neither stack nor a chain of tasks.
     private async ValueTask<SExprBase> EvalAsync(SExprBase expr, Environment env, bool tail,
-        System.Collections.Generic.List<(ClosureValue, SourcePosition)>? expected = null)
+        System.Collections.Generic.List<Pending>? expected = null)
     {
         var expansions = 0; // since a function was last called
         (string Name, SourcePosition At, bool BuiltIn)? expanded = null;
@@ -244,7 +244,11 @@ public sealed partial class Evaluator
                     if (++expansions > MaxExpansions)
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
                     expr = ExpandForAsync(macro, list, env);
-                    if (macro.Returns is not null) expr = CheckedExpansion(macro, expr, list);
+                    if (macro.Returns is { } returns)
+                    {
+                        if (expected is null) expr = CheckedExpansion(macro, expr, list);
+                        else Expect(ref expected, new Pending(macro.Name, returns, macro.Environment, list.Position));
+                    }
                     expanded ??= (macro.Name, list.Position, IsBuiltInMacro(macro));
                     continue;
                 }

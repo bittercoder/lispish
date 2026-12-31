@@ -501,8 +501,8 @@ public sealed partial class Evaluator
             (:knowledge (infer (first [1 2])))           ;=> :unknown
             """,
         ["unknowns"] = """
-            (defn half [n] (/ n 2))
-            (:in (first (unknowns)))   ;=> half
+            (defn answer [] 42)
+            (:in (first (unknowns)))   ;=> answer
             (unknowns nope)            ;; an error: no module of that name
             """,
         ["defrecord"] = """

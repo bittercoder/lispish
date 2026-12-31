@@ -215,6 +215,9 @@ public sealed record CallSignature
     // Whether it is a function of the program's, which could say what it returns and does not.
     internal bool CanDeclareResult { get; init; }
 
+    // Whether a call gives a task, and the result is that of awaiting it.
+    internal bool IsAwaited { get; init; }
+
     // Whether it is how a function is called, rather than a form or a macro, so that it is said what it returns.
     internal bool IsFunction { get; init; }
 
@@ -230,7 +233,10 @@ public sealed record CallSignature
         }
 
         if (Result is { } result && !result.Equals(TypeExpr.Any))
-            said.Add(Knowledge == Knowledge.CheckedAtRunTime ? $"Returns {result}, checked when it runs." : $"Returns {result}.");
+            {
+            var gives = IsAwaited ? "Await gives" : "Returns";
+            said.Add(Knowledge == Knowledge.CheckedAtRunTime ? $"{gives} {result}, checked when it runs." : $"{gives} {result}.");
+        }
         else if (Result is null && IsFunction && sayUnknown)
             said.Add($"Returns: unknown until it runs, as {Name} does not say what it returns."
                 + (CanDeclareResult ? " Write :returns and a type after its parameters." : ""));
@@ -241,7 +247,7 @@ public sealed record CallSignature
     internal CallSignature Returning(TypeExpr? result) => result is null ? this
         : this with { Result = result, Knowledge = IsTested(result) ? Knowledge.CheckedAtRunTime : Knowledge.Known };
 
-    private static bool IsTested(TypeExpr type) => type switch
+    internal static bool IsTested(TypeExpr type) => type switch
     {
         WhereType => true,
         NamedType named => named.Arguments.Any(IsTested),
@@ -254,7 +260,7 @@ public sealed record CallSignature
     internal CallSignature With(IEnumerable<Parameter> written) => new(Name, written)
     {
         TypeVariables = TypeVariables, Result = Result, Effect = Effect, Knowledge = Knowledge, Doc = Doc,
-        DefinedAt = DefinedAt, CanDeclareResult = CanDeclareResult, IsFunction = IsFunction
+        DefinedAt = DefinedAt, CanDeclareResult = CanDeclareResult, IsFunction = IsFunction, IsAwaited = IsAwaited
     };
 
     /// <summary>What it does, or null if that was not written.</summary>

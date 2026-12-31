@@ -62,7 +62,8 @@ public sealed partial class Evaluator
                 ? IsLibrarys(Unprefixed(head.Name), value) ? LibraryTypes.Apply(Unprefixed(head.Name), found) : found
                 : null
         };
-        return signature?.Result is null ? null : signature;
+        // What an async function declares is what await gives, and the call itself gives a task.
+        return signature is { Result: not null, IsAwaited: false } ? signature : null;
     }
 
     // A name with a dot, a colon or a capital is .NET's, which is not looked into here.

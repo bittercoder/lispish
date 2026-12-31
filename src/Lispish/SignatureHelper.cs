@@ -410,7 +410,10 @@ public sealed class SignatureHelper(Evaluator evaluator)
         if (word is "defmacro" or "defpattern" or "defrecord" or "defgeneric" or "defserver")
             return word == "defmacro" ? signature.Returning(ResultWritten(text, definition)) : signature;
         var result = ResultWritten(text, definition);
-        return signature.Returning(result) with { IsFunction = true, CanDeclareResult = result is null };
+        return signature.Returning(result) with
+        {
+            IsFunction = true, CanDeclareResult = result is null, IsAwaited = DefinitionHeads.IsAsync(word)
+        };
     }
 
     // The type after :returns as it is written, or null where there is none or it is still being typed.
