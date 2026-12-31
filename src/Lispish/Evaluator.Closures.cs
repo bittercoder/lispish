@@ -93,9 +93,9 @@ public sealed partial class Evaluator
             else if (section == Section.Key) keys++;
         }
 
+        var required = names.Count - optional - keys - (rest ? 1 : 0);
         var rules = declaration is null ? null : DeclaredRules.Read(declaration,
-            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= names.Count - keys || rest && i == names.Count - keys - 1
-                || i >= names.Count - keys - (rest ? 1 : 0) - optional))]);
+            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required))]);
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
@@ -341,13 +341,12 @@ public sealed partial class Evaluator
             Given(name) is { } place ? args[IsKey(name) ? place + 1 : place]
             : scope.TryLookup(closure.Parameters[IndexOf(name)], out var bound) ? bound : null;
 
-        foreach (var broken in RuleCheck.Of(closure.Rules!, n => Given(n) is not null, ValueOf, complete: true))
-        {
-            var written = default(SourcePosition);
-            if (Given(broken.Name) is { } place)
-                written = WrittenAt(call, args.Length, IsKey(broken.Name) && broken.Rule.Kind == RuleKind.Limit ? place + 1 : place);
-            throw RuleCheck.Error(CalledName(closure, call), broken, IsKey, n => Given(n) is not null, ValueOf, written, at);
-        }
+        bool IsGiven(string name) => Given(name) is not null;
+        if (RuleCheck.Of(closure.Rules!, IsGiven, ValueOf, complete: true).FirstOrDefault() is not { } broken) return;
+        var written = default(SourcePosition);
+        if (Given(broken.Name) is { } place)
+            written = WrittenAt(call, args.Length, IsKey(broken.Name) && broken.Rule.Kind == RuleKind.Limit ? place + 1 : place);
+        throw RuleCheck.Error(CalledName(closure, call), broken, IsKey, IsGiven, ValueOf, written, at);
     }
 
     private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope)

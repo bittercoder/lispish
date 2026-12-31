@@ -55,8 +55,7 @@ internal static class RuleCheck
             else if (keywordName(items[i]) is { } name && signature.Parameters.Any(p => p.Kind == ParameterKind.Key && p.Name == name))
             {
                 var value = i + 1 < items.Count ? items[i + 1] : null;
-                fits &= value is not null && written.TryAdd(name, (items[i], value));
-                if (value is null) written.TryAdd(name, (items[i], null));
+                fits &= written.TryAdd(name, (items[i], value)) && value is not null;
                 i++;
             }
             else fits = false;

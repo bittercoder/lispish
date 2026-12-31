@@ -86,10 +86,9 @@ internal sealed partial class Server
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
                     Report(wrong);
-                if (closure.Rules is { } rules)
-                    foreach (var broken in Evaluator.BrokenRules(
-                        CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written))
-                        Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
+                if (closure.Rules is { } rules && Evaluator.BrokenRule(
+                        CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written) is { } broken)
+                    Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
             else if (!skipped.Holds(new TextRange(call.Start, call.End)))
             {
@@ -185,8 +184,10 @@ internal sealed partial class Server
             };
             if (parameters is null) return null;
             var list = parameters as List ?? BindingList.Build([.. parameters], form.Position);
+            // (def name (fn ...)) declares its rules inside the fn.
+            var function = DefinitionHeads.IsDefine(word) && form is { Count: 3 } && form[2] is List lambdaForm ? lambdaForm : form;
             return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown),
-                form.FirstOrDefault(DeclaredRules.IsDeclaration)) is { } read
+                function.FirstOrDefault(DeclaredRules.IsDeclaration)) is { } read
                 ? (read, list)
                 : null;
         }

@@ -82,27 +82,22 @@ public sealed partial class Evaluator
         }
     }
 
-    /// <summary>The errors of the rules that a call, as it is written, breaks.</summary>
-    internal static IEnumerable<EvalException> BrokenRules(CallSignature signature, List call)
+    /// <summary>The error of a rule that a call, as it is written, breaks, or null.</summary>
+    internal static EvalException? BrokenRule(CallSignature signature, List call)
     {
-        if (signature.Rules.Count == 0) yield break;
         var arguments = call.Rest.ToArray();
-        if (!signature.Accepts(arguments.Length)) yield break;
+        if (!signature.Accepts(arguments.Length)) return null;
         var written = RuleCheck.Written(signature, arguments, a => (a as KeywordValue)?.Name, out var fits);
-        if (!fits) yield break;
+        if (!fits) return null;
 
         bool Given(string name) => written.ContainsKey(name);
         SExprBase? ValueOf(string name) => RuleCheck.ValueOf(signature, written, name, complete: true);
         bool IsKey(string name) => signature.Parameters.Any(p => p.Kind == ParameterKind.Key && p.Name == name);
+        if (RuleCheck.Of(signature.Rules, Given, ValueOf, complete: true).FirstOrDefault() is not { } broken) return null;
+        var (keyword, value) = written.GetValueOrDefault(broken.Name);
+        var at = (broken.Rule.Kind == RuleKind.Limit ? value : keyword ?? value)?.Position ?? default;
         var called = call.First is Symbol head ? head.Name : signature.Name;
-        foreach (var broken in RuleCheck.Of(signature.Rules, Given, ValueOf, complete: true))
-        {
-            var at = written.GetValueOrDefault(broken.Name) is var (keyword, value)
-                ? (broken.Rule.Kind == RuleKind.Limit ? value : keyword ?? value)?.Position ?? default
-                : default;
-            yield return RuleCheck.Error(called, broken, IsKey, Given, ValueOf, at, call.Position);
-            yield break;
-        }
+        return RuleCheck.Error(called, broken, IsKey, Given, ValueOf, at, call.Position);
     }
 
     /// <summary>The error of (def (name :type T) literal) where the literal is not of the type, or null.</summary>

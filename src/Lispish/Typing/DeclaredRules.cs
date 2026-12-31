@@ -25,6 +25,11 @@ internal static class DeclaredRules
         code is List { IsEmpty: false, First: Symbol { Package: null, Name: "declare" } } list
         && !MacroShape.IsShapeDeclaration(list);
 
+    // The same, of code that is being edited, whose rules may not be written yet.
+    public static bool IsDeclaration(string text, Node node) =>
+        node.Children is [var head, ..] && text.AsSpan(head.Start, head.End - head.Start) is "declare"
+        && !MacroShape.IsShapeDeclaration(text, node);
+
     /// <summary>
     /// The rules of a declaration. The parameters are those of the function, each with whether it may be left out.
     /// </summary>

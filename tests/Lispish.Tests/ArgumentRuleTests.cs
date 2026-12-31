@@ -72,6 +72,14 @@ public sealed class ArgumentRuleTests
         Assert.Contains("go together", Assert.Throws<EvalException>(() => evaluator.EvalAll(source)).Detail);
     }
 
+    [Fact]
+    public void A_function_that_def_names_is_checked_before_running()
+    {
+        var found = Found("(def f (fn [&key a b] (declare (together a b)) 1))\n(f :a 1)");
+
+        Assert.Equal("Argument rule", Assert.Single(found).Title);
+    }
+
     [Theory]
     [InlineData("(defn f [a] (declare (onyl a :when a 1)) a)")]
     [InlineData("(defn f [&key path] (declare (at-most-one path ulr)) 1)")]

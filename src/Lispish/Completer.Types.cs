@@ -5,8 +5,9 @@ public sealed partial class Completer
     /// <summary>The signature of a function that another file defines, where a host can see other files.</summary>
     internal Func<string, int, CallSignature?>? Elsewhere { get; init; }
 
-    private ValueHelp.Argument? ArgumentAt(string text, int cursor) =>
-        new SignatureHelper(evaluator) { Imported = Imported, Forms = Forms, Elsewhere = Elsewhere }.ArgumentAt(text, cursor);
+    private SignatureHelper Signatures => new(evaluator) { Imported = Imported, Forms = Forms, Elsewhere = Elsewhere };
+
+    private ValueHelp.Argument? ArgumentAt(string text, int cursor) => Signatures.ArgumentAt(text, cursor);
 
     // What can be written at the cursor of a parameter's type, or as an argument that takes one of a set of values.
     private Completions? TypedCompletions(string text, int start, int cursor)
@@ -28,7 +29,7 @@ public sealed partial class Completer
     private Completions? InDeclaration(string text, int start, int cursor)
     {
         var chain = CompletionScope.Around(Read(text), cursor);
-        var at = chain.FindLastIndex(n => n.Kind == NodeKind.List && RuleHelp.IsDeclaration(text, n));
+        var at = chain.FindLastIndex(n => n.Kind == NodeKind.List && DeclaredRules.IsDeclaration(text, n));
         if (at < 1 || chain.Count <= at + 1) return null;
         var (definition, rule) = (chain[at - 1], chain[at + 1]);
         if (rule.Kind != NodeKind.List) return null;

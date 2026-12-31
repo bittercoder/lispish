@@ -138,7 +138,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
-            if (list.Parent is { } around && RuleHelp.IsDeclaration(text, around)
+            if (list.Parent is { } around && DeclaredRules.IsDeclaration(text, around)
                 && DeclaredRules.Words.TryGetValue(name, out var rule))
             {
                 var parameters = FormHelp.Parse(rule.Signature).Parameters.ToList();
@@ -402,7 +402,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
     {
         if (parameters.Parent is not { } definition
             || definition.Children.FirstOrDefault(c => c.Start >= parameters.End
-                && c.Children is [var head, ..] && text.AsSpan(head.Start, head.End - head.Start) is "declare") is not { } node
+                && DeclaredRules.IsDeclaration(text, c)) is not { } node
             || HalfWritten.Forms(text, node.Start, node.End) is not [List declaration]
             || !DeclaredRules.IsDeclaration(declaration))
             return signature;
