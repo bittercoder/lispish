@@ -279,7 +279,9 @@
         node (assoc (assoc descriptor :opts (dissoc (dissoc (dissoc opts :label) :id) :doc))
                     :in (%flow-vec (map flow/ref refs)))]
     (when (and (some? doc) (not (string? doc)))
-      (raise-error (str "a docstring is a string, but the :doc of " (if (some? (get info :id)) (str "node " (get info :id)) "a node") " is " (pr-str doc))))
+      (raise-error (str "a docstring is a string, but the :doc of " (if (some? (get info :id)) (str "node " (get info :id)) "a node") " is " (pr-str doc))
+                   :label "the :doc is not a string"
+                   :hint "Write the :doc in quotes, or leave it out."))
     (reduce (fn [n k] (if (some? (nth 1 k)) (assoc n (nth 0 k) (nth 1 k)) n))
             node (list (list :label label) (list :doc doc) (list :loc (get info :loc)) (list :form (get info :form))))))
 

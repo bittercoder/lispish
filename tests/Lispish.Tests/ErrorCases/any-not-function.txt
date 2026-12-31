@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ any-not-function.lsp:1:7
+  │
+1 │ (any? 5 [1 2])
+  │       ^ this is an Integer
+
+The any? function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

@@ -1,0 +1,13 @@
+error: Condition is not a Boolean
+  ┌─ predicate-not-boolean.lsp:1:6
+  │
+1 │ (vec (filter identity [1 2]))
+  │      ^^^^^^^^^^^^^^^^^^^^^^^ the function given to filter gave an Integer
+
+filter: the function must give a Boolean, but gave 1
+
+To ask whether there is a value, end the function with (some? value).
+
+Called from:
+
+    predicate-not-boolean.lsp:1:1, calling vec
