@@ -125,8 +125,9 @@ internal sealed partial class Server
             foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
             var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
                 && DefinitionHeads.IsDefine(Evaluator.Unprefixed(def)) && form[1] is Symbol ? lambda : form;
-            if (closure is { Returns: { Type: not MatchType } returns, IsAsync: false, TypeVariables.Count: 0 }
-                && !Unify.HasVariables(returns.Type) && body.Last() is (Symbol or List) and var last
+            if (closure is { Returns: { Type: not MatchType } returns }
+                && !Unify.HasVariables(returns.Type)
+                && body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last
                 && !(body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
                 writtenResults.Add((closure, body, last));
             if (closure.Types is null) continue;
@@ -523,18 +524,19 @@ internal sealed partial class Server
         {
             if (thrown.Holds(span)) return;
             if (!callees.TryGetValue(name, out var callee)) callees[name] = callee = Callee(name);
-            if (name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
+            if (name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CheckCopy(written);
             if (callee is null && RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
                     if (Evaluator.Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
-                            argument, written, KnownAs) is { } wrong)
+                            argument, written, KnownAs, typeSource.IsLanguage) is { } wrong)
                         Report(wrong);
             }
             else if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
-                foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs))
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs,
+                         typeSource.IsLanguage))
                     Report(wrong);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
@@ -544,7 +546,7 @@ internal sealed partial class Server
             {
                 var library = Made(name) ?? LibraryOnce(name);
                 if (library is null) return;
-                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs))
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, typeSource.IsLanguage))
                     Report(wrong);
                 if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
@@ -553,7 +555,7 @@ internal sealed partial class Server
 
         foreach (var (closure, form, last) in writtenResults)
             if (last.Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position)))
-                && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs) is { } wrong)
+                && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
 
         foreach (var member in bodies)
@@ -567,7 +569,7 @@ internal sealed partial class Server
                 || KnownAs(last) is { } given && !ConvertsNot(given.Type, meant))
                 continue;
             if (Evaluator.Unfit(member.Name, new DeclaredParameter("returns", meant, Unify.Show(meant), at), last, member.Written,
-                    KnownAs) is { } wrong)
+                    KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
         }
 
@@ -585,7 +587,7 @@ internal sealed partial class Server
             var tests = typeSource.IsLanguage(head) && ReadsAValue.Contains(head.Name);
             foreach (var (code, part, type) in inference.Expected(form))
                 if (!(tests && type is NamedType { Name: "Boolean" }) && Evaluator.Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form,
-                        KnownAs) is { } wrong)
+                        KnownAs, typeSource.IsLanguage) is { } wrong)
                     Report(wrong);
         }
 
@@ -625,8 +627,8 @@ internal sealed partial class Server
 
         return null;
 
-        // The field names that with is given, where the record that is copied is certain.
-        void CopiedFields(List call)
+        // The fields that with is given and their values, where the record that is copied is certain.
+        void CheckCopy(List call)
         {
             // A function of the file that has a record's name is what is called, not the record.
             if (call.Count < 3
@@ -637,7 +639,17 @@ internal sealed partial class Server
             var fields = record.Fields.Select(f => f.Name).ToList();
             for (var i = 2; i < call.Count; i += 2)
             {
-                if (call[i] is not KeywordValue { Position.IsKnown: true } key || fields.Contains(key.Name)) continue;
+                if (call[i] is not KeywordValue { Position.IsKnown: true } key) continue;
+                if (fields.IndexOf(key.Name) is >= 0 and var at)
+                {
+                    var field = record.Fields[at];
+                    if (i + 1 < call.Count && Evaluator.Unfit(record.Name,
+                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
+                            call[i + 1], call, KnownAs, typeSource.IsLanguage) is { } wrong)
+                        Report(wrong);
+                    continue;
+                }
+
                 var diagnostic = Evaluator.UnknownFieldDiagnostic(record.Name, fields, key);
                 Emit(diagnostic, key.Position, diagnostic.Primary!.Text!, "unknown-field");
             }

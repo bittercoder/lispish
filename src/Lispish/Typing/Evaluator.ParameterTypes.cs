@@ -124,8 +124,9 @@ public sealed partial class Evaluator
             return NilValue.Instance;
         });
         DefineBuiltin("%record?", args => Boolean(args[0] is RecordValue));
-        // A record that str writes as Lispish does, rather than by its own ToString.
-        DefineBuiltin("%plain-record?", args => Boolean(args[0] is RecordValue { Type.OwnText: false }));
+        // What str writes as Lispish does, rather than by its own ToString: most records, and a defenum's values.
+        DefineBuiltin("%written-by-lispish?", args => Boolean(args[0] is RecordValue { Type.OwnText: false }
+            || args[0] is DotNetObject { Value: System.Enum value } && value.GetType().Assembly.IsDynamic));
         DefineBuiltin("%field", args =>
         {
             var record = (RecordValue)args[0];

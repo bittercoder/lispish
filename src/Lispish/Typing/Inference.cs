@@ -266,6 +266,15 @@ internal sealed partial class Inference(ITypeSource source)
     {
         switch (name)
         {
+            // Its signature has one parameter, but one collection gives a set of its items, and so do several arguments.
+            case "set":
+                if (arguments is not [var only]) return Items("Set", arguments);
+                if (TypeOf(only) is not { } collection) return null;
+                return collection with
+                {
+                    Type = new NamedType("Set", ItemsOf(collection.Type, "Seq")
+                        ?? (collection.Type is NamedType { Name: var scalar } && Unify.IsNumber(scalar) ? collection.Type : TypeExpr.Any))
+                };
             case "sort" or "sort-by" when arguments.Length > 0:
                 return TypeOf(arguments[^1]) is { } sorted && ItemsOf(sorted.Type, "Seq") is { } item
                     ? sorted with { Type = new NamedType("Seq", item) }

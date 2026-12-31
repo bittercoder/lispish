@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ main.lsp:5:11
+  │
+5 │ (total [3 (name)])
+  │           ^^^^^^ this is declared String
+
+total: item 2 of prices must be Integer, but was given (name), which is declared String
+
+Give item 2 of prices a value that fits, or change one of the declared types.
+Checked 1 file: 1 error.
