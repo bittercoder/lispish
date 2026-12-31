@@ -1,60 +1,72 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 // The functions that a text's defprotocol forms declare, read without running them.
 internal static class ProtocolText
 {
-    public sealed record Function(string Protocol, CallSignature Signature);
+    public sealed record Written(string Protocol, Node Signature, Node Parameters);
 
-    public static Function? Find(string text, Syntax syntax, string name)
+    public sealed record Function(string Protocol, CallSignature Signature)
     {
-        foreach (var form in syntax.Top)
+        // What is said of it, as markdown.
+        public string Markdown
         {
-            if (form is not { Head: { } head, Children: [_, { Kind: NodeKind.Atom } protocol, ..] }
-                || head.TextIn(text) != "defprotocol")
-                continue;
-            foreach (var written in form.Children.Skip(2))
-                if (written is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } named, { IsSequence: true } parameters, ..] }
-                    && named.TextIn(text) == name)
-                    return new(protocol.TextIn(text), Read(text, name, written, parameters));
+            get
+            {
+                var note = Signature.TypeNote();
+                return $"```lispish\n{Signature}\n```\nfunction of the protocol {Protocol}"
+                    + (Signature.Doc is null ? "" : $"\n\n{Signature.Doc}") + (note is null ? "" : $"\n\n{note}");
+            }
         }
-
-        return null;
     }
 
-    private static CallSignature Read(string text, string name, Node written, Node parameters)
-    {
-        var signature = CallSignature.Of(name, parameters.Children.Select(p => p.TextIn(text))) with
+    // Read once from each tree, as every name that is not otherwise defined asks.
+    private static readonly ConditionalWeakTable<Syntax, Dictionary<string, Written>> Read = new();
+
+    public static IReadOnlyDictionary<string, Written> All(string text, Syntax syntax) =>
+        Read.GetValue(syntax, read =>
         {
-            IsFunction = true,
-            Doc = Said(text, written.Children.ElementAtOrDefault(2))
-        };
-        var marker = written.Children.FindIndex(c => c.TextIn(text) == ":returns");
-        if (marker > 0 && written.Children.ElementAtOrDefault(marker + 1) is { } returns)
+            var found = new Dictionary<string, Written>();
+            Visit(text, read.Top, found);
+            return found;
+        });
+
+    public static Function? Find(string text, Syntax syntax, string name) =>
+        All(text, syntax).GetValueOrDefault(name) is { } written
+            ? new(written.Protocol, SignatureOf(text, name, written))
+            : null;
+
+    private static void Visit(string text, List<Node> level, Dictionary<string, Written> found)
+    {
+        foreach (var node in level.Where(n => n.IsContainer))
+        {
+            if (node.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.Atom } protocol, ..]
+                && head.TextIn(text) == "defprotocol")
+                foreach (var each in node.Children.Skip(2))
+                    if (each is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } named, { IsSequence: true } parameters, ..] })
+                        found[named.TextIn(text)] = new(protocol.TextIn(text), each, parameters);
+            Visit(text, node.Children, found);
+        }
+    }
+
+    private static CallSignature SignatureOf(string text, string name, Written written)
+    {
+        var signature = CallSignature.Of(name, written.Parameters.Children.Select(p => p.TextIn(text))) with { IsFunction = true };
+        if (HalfWritten.Forms(text, written.Signature.Start, written.Signature.End) is [var form])
         {
             try
             {
-                if (Parser.ParseAll(returns.TextIn(text)) is [var type])
-                    signature = signature.Returning(TypeSyntax.Read(type));
+                var (_, _, _, returns, doc) = Evaluator.ReadSignature(form);
+                signature = signature with { Doc = doc };
+                if (returns is not null) signature = signature.Returning(TypeSyntax.Read(returns));
             }
-            catch (Exception e) when (e is ParseException or EvalException)
+            catch (EvalException)
             {
-                // Half-written: nothing is said of what it returns.
+                // Half-written or wrong: only its parameters are said.
             }
         }
 
         return ComputedTypes.Resolve(signature, new Lazy<Func<Symbol, TypeExpr>>(() => TextTypes.Named(text)));
-    }
-
-    private static string? Said(string text, Node? node)
-    {
-        if (node is not { Kind: NodeKind.String }) return null;
-        try
-        {
-            return Parser.ParseAll(node.TextIn(text)) is [StringValue said] ? said.Value : null;
-        }
-        catch (ParseException)
-        {
-            return null;
-        }
     }
 }

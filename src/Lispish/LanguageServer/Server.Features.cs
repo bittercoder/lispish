@@ -245,12 +245,7 @@ internal sealed partial class Server
         // A protocol's functions are no definitions of the file's own, so they are looked for in its text.
         var declaring = origin?.File.Text ?? text;
         if (!local && ProtocolText.Find(declaring, Syntax.Of(declaring), origin?.Name ?? name) is { } declared)
-        {
-            var signature = declared.Signature.ToString();
-            var note = declared.Signature.TypeNote();
-            return (signature, $"```lispish\n{signature}\n```\nfunction of the protocol {declared.Protocol}"
-                + (declared.Signature.Doc is null ? "" : $"\n\n{declared.Signature.Doc}") + (note is null ? "" : $"\n\n{note}"));
-        }
+            return (declared.Signature.ToString(), declared.Markdown);
 
         if (Evaluator.Describe(name) is var (kind, builtIn))
         {
