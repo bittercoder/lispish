@@ -69,4 +69,40 @@ public class PartGuideTests
             if (never is not null) Assert.DoesNotContain(never, labels);
         }
     }
+
+    [Theory]
+    [InlineData("(names |", "(names [:kind...] [option...])", "Kinds to list")]
+    [InlineData("(names :function |", "(names [:kind...] [option...])", "More kinds")]
+    [InlineData("(require \"a.lsp\" :rename (|", "((name other)...)", "A referred name")]
+    [InlineData("(module m (|", "(export name...)", "The names that a file")]
+    [InlineData("(flow work (|", "(id descriptor :in ref...)", "The name by which")]
+    [InlineData("(flow work (on-error a :then |", "(on-error id [:retry n] [:backoff b] [:then action])", "One of :fail-flow")]
+    [InlineData("(defserver s (call |", "(call pattern state body...)", "A match pattern")]
+    [InlineData("(fstr (:each |", "(:each [name coll] part...)", "A name for each item")]
+    [InlineData("($ [n 1] |", "($ [binding...] [:culture culture] template)", null)]
+    [InlineData("(chan 1 |", "(chan [n [:drop | :slide]])", "policy: :drop  :slide")]
+    [InlineData("(dosync :isolation |", "(dosync [:isolation level] body...)", "isolation: :snapshot")]
+    [InlineData("(check-arg x (f x) \"y\" :confidence |", "(check-arg parameter test expected [option...])", "confidence: :certain")]
+    public void TheGuidesOfTheLibraryAreShown(string source, string label, string? hint)
+    {
+        using var evaluator = new Evaluator();
+        var cursor = source.IndexOf('|');
+        var line = new SignatureHelper(evaluator).At(source.Remove(cursor, 1), cursor)!;
+        Assert.Equal(label, line.Label);
+        if (hint is not null) Assert.StartsWith(hint, line.Hint);
+    }
+
+    [Theory]
+    [InlineData("(defn with [r & changes] r)", "(with r |")]
+    [InlineData("(defn rename [a & names] a)", "(rename 1 |")]
+    [InlineData("(defmacro flow [name & clause] nil)", "(flow work (|")]
+    public void TheProgramsOwnNameHasNoGuideOfTheLibrary(string own, string source)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(own);
+        var cursor = source.IndexOf('|');
+        var line = new SignatureHelper(evaluator).At(source.Remove(cursor, 1), cursor);
+        Assert.Null(line?.Hint);
+        Assert.DoesNotContain("descriptor", line?.Label ?? "");
+    }
 }

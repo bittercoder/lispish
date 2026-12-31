@@ -86,7 +86,10 @@ public partial class ParameterGuidanceTests
     {
         for (var active = helper.At(lead, lead.Length)?.Active; active < part;)
         {
-            var next = new[] { "x ", "[x] ", "\"x\" ", "(x) ", ":x " }
+            // An option is reached by writing its keyword.
+            var options = helper.At(lead, lead.Length)?.Parameters.Select(p => helper.At(lead, lead.Length)!.Label[p.Start..p.End])
+                .Where(w => w.StartsWith("[:", StringComparison.Ordinal)).Select(w => w[1..].Split(' ', ']')[0] + " ") ?? [];
+            var next = new[] { "x ", "[x] ", "\"x\" ", "(x) ", ":x " }.Concat(options).Concat(options.Select(o => o + "x "))
                 .Select(item => (Lead: lead + item, helper.At(lead + item, lead.Length + item.Length)?.Active))
                 .Where(n => n.Active > active && n.Active <= part)
                 .OrderBy(n => n.Active)
@@ -185,7 +188,9 @@ public partial class ParameterGuidanceTests
         foreach (var word in words)
         {
             if (FixedSetOption().Match(word) is not { Success: true } option) continue;
-            var written = UpTo(helper, lead, words.IndexOf(word)) + $":{option.Groups[1].Value} ";
+            var written = UpTo(helper, lead, words.IndexOf(word));
+            var keyword = $":{option.Groups[1].Value} ";
+            if (!written.EndsWith(keyword, StringComparison.Ordinal)) written += keyword;
             if (helper.At(written, written.Length)?.Hint?.StartsWith($"{option.Groups[1].Value}: :", StringComparison.Ordinal) != true)
                 silent.Add($"{name} {word}");
         }

@@ -215,6 +215,15 @@ public sealed partial class Evaluator
             ? $"{module}/{own}"
             : null;
 
+    // Whether the session has made a name its own, so that what is known of the language's by it does not apply.
+    internal bool SessionHasOwn(string name) =>
+        TryGlobalValue(name, out var value) && !IsLibrarys(name, value) && value switch
+        {
+            ClosureValue { Environment.ModuleName: { } module } => !Libraries.IsReserved(module),
+            MacroValue { Environment.ModuleName: { } module } => !Libraries.IsReserved(module),
+            _ => true
+        };
+
     // How a function is called, or null for a value that does not say.
     private static CallSignature? SignatureOfValue(string name, SExprBase value) => value switch
     {
