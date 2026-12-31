@@ -21,6 +21,11 @@ internal static partial class CoreEvalContext
 
         internal SExprBase Check(SExprBase form) => context.Evaluator.CheckForm(form, context.WrittenIn);
 
+        internal SExprBase Expect(SExprBase type, SExprBase value) => context.Evaluator.Expect(type, value, context.WrittenIn);
+        internal bool Matches(SExprBase type, SExprBase value) => context.Evaluator.MatchesType(type, value, context.WrittenIn);
+        internal SExprBase Explain(SExprBase type, SExprBase value) => context.Evaluator.Explain(type, value, context.WrittenIn);
+        internal bool FitsType(SExprBase type, SExprBase other) => context.Evaluator.FitsType(type, other, context.WrittenIn);
+
         internal SExprBase Infer(SExprBase expression) => context.Evaluator.Infer(expression, context.WrittenIn);
         internal SExprBase Unknowns(Symbol? module) => context.Evaluator.Unknowns(module, context.WrittenIn);
 

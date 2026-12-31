@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ explain-no-value.lsp:1:1
+  │
+1 │ (explain Integer)
+  │ ^^^^^^^^^^^^^^^^^ explain needs more than this
+
+explain is written:
+
+    (explain type value)
+
+For example: (explain (List Integer) (list 1 "two" 3))
