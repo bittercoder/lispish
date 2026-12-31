@@ -7,7 +7,7 @@ internal static class BuiltInForms
     public static BuiltInForm[] All() =>
     [
         new QuoteForm(), new QuasiquoteForm(), new UnquoteForm(), new UnquoteSplicingForm(), new DefForm(), new DefnForm(isAsync: false), new DefnForm(isAsync: true), new DefineForm(),
-        new DefmacroForm(), new MacroexpandOnceForm(), new MacroexpandForm(), new MacroexpandAllForm(),
+        new DeclareForm(), new DefmacroForm(), new MacroexpandOnceForm(), new MacroexpandForm(), new MacroexpandAllForm(),
         new DefrecordForm(), new DefexceptionForm(), new DefenumForm(), new DefmetaForm(), new MetaForm(), new MetaOfForm(), new DefclassForm(), new DefinterfaceForm(),
         new ReifyForm(), new BaseForm(), new RaiseEventForm(), new DefgenericForm(), new DefmethodForm(),
         new DefprotocolForm(), new ExtendForm(), new FnForm(), new FnAsyncForm(), new LambdaForm(), new AsyncLambdaForm(), new AwaitForm(),

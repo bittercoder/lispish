@@ -1,0 +1,12 @@
+error: Argument rule
+  ┌─ rule-at-most-one.lsp:4:12
+  │
+2 │   (declare (at-most-one path url))
+  │            ---------------------- the rule is declared here
+  ⋮
+4 │ (f :path 1 :url 2)
+  │            ^^^^ :url cannot be given with :path
+
+f: give at most one of :path and :url, but :path and :url were given
+
+Take out :url or :path.

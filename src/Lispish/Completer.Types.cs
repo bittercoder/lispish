@@ -5,14 +5,16 @@ public sealed partial class Completer
     /// <summary>The signature of a function that another file defines, where a host can see other files.</summary>
     internal Func<string, int, CallSignature?>? Elsewhere { get; init; }
 
-    private ValueHelp.Argument? ArgumentAt(string text, int cursor) =>
-        new SignatureHelper(evaluator) { Imported = Imported, Forms = Forms, Elsewhere = Elsewhere }.ArgumentAt(text, cursor);
+    private SignatureHelper Signatures => new(evaluator) { Imported = Imported, Forms = Forms, Elsewhere = Elsewhere };
+
+    private ValueHelp.Argument? ArgumentAt(string text, int cursor) => Signatures.ArgumentAt(text, cursor);
 
     // What can be written at the cursor of a parameter's type, or as an argument that takes one of a set of values.
     private Completions? TypedCompletions(string text, int start, int cursor)
     {
         var typed = text[start..cursor];
         if (typed.Length > 0 && typed.IndexOfAny(['/', '.']) >= 0) return null;
+        if (InDeclaration(text, start, cursor) is { } rule) return rule;
         if (TypePlace.At(text, Read(text), start, cursor) is { } place) return InType(text, start, cursor, place);
         if (typed.Length > 0 && typed[0] != ':') return null;
 
@@ -21,6 +23,50 @@ public sealed partial class Completer
         var offered = ValueCompletions(start, typed, argument.Values);
         // Where other types are allowed too, what matches no value is completed as anything else is.
         return offered.Items.Count == 0 && !argument.Closed ? null : offered;
+    }
+
+    // Within (declare rule...): the rules, the names of the function's parameters, and the values that :when can ask for.
+    private Completions? InDeclaration(string text, int start, int cursor)
+    {
+        var chain = CompletionScope.Around(Read(text), cursor);
+        var at = chain.FindLastIndex(n => n.Kind == NodeKind.List && DeclaredRules.IsDeclaration(text, n));
+        if (at < 1 || chain.Count <= at + 1) return null;
+        var (definition, rule) = (chain[at - 1], chain[at + 1]);
+        if (rule.Kind != NodeKind.List) return null;
+        // A macro declares its shape, and no rules.
+        if (definition.Head is { } head && text[head.Start..head.End] == "defmacro") return null;
+        var typed = text[start..cursor];
+        var before = rule.Children.Where(c => c.Start < start && c.End <= start).Select(c => text[c.Start..c.End]).ToList();
+        if (before.Count == 0)
+            return Matching(start, typed, DeclaredRules.Words.Keys, name => DeclaredRules.Words[name].Doc, _ => "special-form")
+                with { Exclusive = true };
+
+        var parameters = TextDefinition.Of(text, definition) is { } found
+            ? SignatureHelper.SignatureOf("", text, found)
+            : TextDefinition.FunctionParameters(text, definition) is { } written
+                ? SignatureHelper.SignatureOf("", text, new(written, written, 0))
+                : null;
+        if (parameters is null) return null;
+
+        var when = before.IndexOf(":when");
+        if (when >= 0 && before.Count == when + 2 || chain.Count > at + 2 && when >= 0 && before.Count >= when + 2)
+        {
+            var deciding = parameters.Parameters.FirstOrDefault(p => p.Name == before[when + 1]);
+            return deciding?.Type is { } type && ValueHelp.ValuesWritten(evaluator, text, type.ToString()) is { } values
+                ? ValueCompletions(start, typed, values)
+                : null;
+        }
+
+        if (before is ["limit", var limited, ..] && chain.Count > at + 2)
+            return parameters.Parameters.FirstOrDefault(p => p.Name == limited)?.Type is { } of
+                && ValueHelp.ValuesWritten(evaluator, text, of.ToString()) is { } choices
+                    ? ValueCompletions(start, typed, choices)
+                    : null;
+
+        if (typed.StartsWith(':'))
+            return Matching(start, typed, [":when"], _ => null, _ => "keyword") with { Exclusive = true };
+        var names = parameters.Parameters.Select(p => p.Name).Where(n => !before.Contains(n));
+        return Matching(start, typed, names, _ => null, _ => "local") with { Exclusive = true };
     }
 
     private Completions? InType(string text, int start, int cursor, TypePlace.Found place)

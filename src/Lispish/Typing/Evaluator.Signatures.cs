@@ -27,6 +27,7 @@ public sealed partial class Evaluator
         ("doc", Text(signature.Doc)),
         ("type-variables", new List([.. signature.TypeVariables.Select(v => new StringValue(v))])),
         ("parameters", new List([.. signature.Parameters.Select(Data)])),
+        ("rules", new List([.. signature.Rules.Select(r => new StringValue(r.ToString()))])),
         ("result", Text(signature.Result?.ToString())),
         ("effect", Word(signature.Effect.ToString())),
         ("knowledge", Word(signature.Knowledge == Knowledge.CheckedAtRunTime ? "checked" : signature.Knowledge.ToString())),

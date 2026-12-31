@@ -163,13 +163,16 @@ public sealed partial class Evaluator
     // How a function is called, or null for a value that does not say.
     private static CallSignature? SignatureOfValue(string name, SExprBase value) => value switch
     {
-        ClosureValue closure => Described(CallSignature.Of(name, closure.Written()), closure),
+        ClosureValue closure => Ruled(Described(CallSignature.Of(name, closure.Written()), closure), closure),
         BuiltinFunction { Signature: { } declared } => declared with { Name = name },
-        BuiltinFunction { Async: { } async } => Described(CallSignature.Of(name, async.Written()), async),
+        BuiltinFunction { Async: { } async } => Ruled(Described(CallSignature.Of(name, async.Written()), async), async),
         GenericFunction { Parameters: { } written } =>
             CallSignature.Of(name, written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
         _ => null
     };
+
+    private static CallSignature Ruled(CallSignature signature, ClosureValue closure) =>
+        closure.Rules is { } rules ? signature with { Rules = rules } : signature;
 
     // What is written of a set leaves out what is said of each value, which its declared type still has.
     private static CallSignature Described(CallSignature signature, ClosureValue closure)

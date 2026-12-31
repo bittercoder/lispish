@@ -1,0 +1,12 @@
+error: Argument rule
+  ┌─ rule-only.lsp:4:7
+  │
+2 │   (declare (only shape :when format :json))
+  │            ------------------------------- the rule is declared here
+  ⋮
+4 │ (emit :shape :deep)
+  │       ^^^^^^ :shape is not allowed here
+
+emit: :shape is allowed only when :format is :json, but it is :csv
+
+Take out :shape, or give :format as :json.
