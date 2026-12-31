@@ -229,6 +229,8 @@ internal static partial class DotNet
     /// <summary>Loads the runtime's own libraries, once, so that everything in them can be found.</summary>
     public static void LoadFramework() => _ = Framework.Value;
 
+    internal static Type? FindTypeOrNull(string name) => TryFindType(name, out var type) ? type : null;
+
     public static Type FindType(string name, SourcePosition at) =>
         TryFindType(name, out var type) ? type : throw UnknownType(name, at);
 

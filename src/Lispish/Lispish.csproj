@@ -35,6 +35,7 @@
     <EmbeddedResource Include="lib\*.lsp" LogicalName="Lispish.lib.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Typing\LibraryTypes.lsp" LogicalName="Lispish.LibraryTypes.lsp" />
     <EmbeddedResource Include="Typing\Effects.lsp" LogicalName="Lispish.Effects.lsp" />
+    <EmbeddedResource Include="Typing\DotNet.lsp" LogicalName="Lispish.DotNet.lsp" />
   </ItemGroup>
 
   <ItemGroup>

@@ -4,9 +4,13 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     // What a text defines, as far as a check of it may use it.
-    internal sealed record TextScope(Environment Env, IReadOnlySet<string> Atoms);
+    internal sealed record TextScope(Environment Env, IReadOnlySet<string> Atoms, DotNetDeclarations Declarations);
 
-    internal TextScope ScopeOfText(IReadOnlyList<SExprBase> forms)
+    // The declarations of .NET members are those of the session and then of the modules that the text requires and of
+    // the text, over those of the packages.
+    internal TextScope ScopeOfText(
+        IReadOnlyList<SExprBase> forms, IEnumerable<IReadOnlyList<SExprBase>>? modules = null,
+        IEnumerable<PackageLibrary>? libraries = null, IReadOnlySet<string>? trusted = null)
     {
         var scope = new Environment(_core);
         var atoms = new HashSet<string>(StringComparer.Ordinal);
@@ -25,7 +29,10 @@ public sealed partial class Evaluator
             scope.Define(name, function ?? (SExprBase)NilValue.Instance);
         }
 
-        return new TextScope(scope, atoms);
+        var program = new DeclarationSet(_declaredMembers);
+        foreach (var file in (modules ?? []).Append(forms))
+            program.Add(DotNetDeclarations.Read(file, written => NamedDotNetType(written, scope)));
+        return new TextScope(scope, atoms, Declarations(program, libraries, trusted));
     }
 
     // (defn name doc? [parameter...] body...), made without running any of it; null for any other writing.
@@ -70,7 +77,7 @@ public sealed partial class Evaluator
         if (value is not (ClosureValue or BuiltinFunction or GenericFunction)) return null;
         var name = written is Symbol named ? named.Name : "fn";
         var env = text?.Env ?? _replScope ?? _global;
-        return EffectsOf(value, name, env).IsPure ? value : null;
+        return EffectsOf(value, name, env, text?.Declarations, running: true).IsPure ? value : null;
     }
 
     // The constraint with what an editor may run of it: its own :check and :error, each only where it is proven pure.
@@ -116,7 +123,7 @@ public sealed partial class Evaluator
                 || form[1] is not Symbol { Name: var name } || !text.Env.TryLookup(name, out var value)
                 || value is not ClosureValue { DeclaredPure: true } closure)
                 continue;
-            var walk = new EffectWalk(this) { Atoms = text.Atoms };
+            var walk = new EffectWalk(this, text.Declarations) { Atoms = text.Atoms };
             walk.Asked(closure, name);
             // A name that the text does not have may be another file's.
             var found = new Effects([.. walk.Found.Causes.Where(c => c.Effect != Effect.Unknown)], []);
@@ -139,7 +146,7 @@ public sealed partial class Evaluator
             if (code is not List { IsEmpty: false } list) return;
             if (list.First is Symbol { Package: null, Name: "dosync" or "dosync-async" })
             {
-                var walk = new EffectWalk(this) { Atoms = text.Atoms };
+                var walk = new EffectWalk(this, text.Declarations) { Atoms = text.Atoms };
                 foreach (var item in list.Rest) walk.Code(item, text.Env, new(locals), "dosync");
                 foreach (var cause in walk.Found.Causes.Where(c => c.Repeats))
                 {
