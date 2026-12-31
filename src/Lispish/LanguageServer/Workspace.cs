@@ -348,7 +348,7 @@ internal sealed class Workspace
             if (Evaluator.Is(head, "module") && i == 0 && list[1] is Symbol { Package: null } name)
             {
                 module = name.Name;
-                if (list.Count == 3 && list[2] is List { IsEmpty: false } export)
+                if (MetaClause.Take(list, 2).Left is { Count: 3 } bare && bare[2] is List { IsEmpty: false } export)
                     exports.AddRange(export.Rest.OfType<Symbol>().Where(s => s.Package is null).Select(s => s.Name));
             }
             else CollectRequires(list, requires);

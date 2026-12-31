@@ -1,0 +1,15 @@
+error: Unknown mode
+  ┌─ declare-value-not-taken.lsp:2:33
+  │
+2 │   (declare (only sep :when mode :fsat))
+  │                                 ^^^^^ f has no such mode
+
+f: the mode is one of
+
+    :fast
+    :safe
+
+Did you mean :fast?
+
+    (defn f [&key (mode :fast "d" :type (one-of :fast :safe)) (sep "," "d")]
+      (declare (only sep :when mode :fast))

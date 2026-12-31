@@ -153,11 +153,11 @@ public sealed partial class Evaluator
     }
 
     // Whether a value is what the language itself has by a name.
-    private bool IsLibrarys(string name, SExprBase value) =>
+    internal bool IsLibrarys(string name, SExprBase value) =>
         _core.TryLookup(name, out var library) && ReferenceEquals(library, value);
 
     // The name that LibraryTypes has a value under, or null if it is not the language's own.
-    private string? LibraryNameOf(string name, SExprBase value) =>
+    internal string? LibraryNameOf(string name, SExprBase value) =>
         IsLibrarys(name, value) ? name
         : value is ClosureValue { Name: { } own, Environment.ModuleName: { } module } && Libraries.IsReserved(module)
             ? $"{module}/{own}"
@@ -208,8 +208,9 @@ public sealed partial class Evaluator
     public string? DocOf(string name)
     {
         if (FormOf(name) is { } form) return form.Doc;
-        if (!(_replScope ?? _global).TryLookup(name, out var value)) return null;
-        return value switch
+        var scope = _replScope ?? _global;
+        if (!scope.TryLookup(name, out var value)) return null;
+        return (value switch
         {
             ClosureValue closure => closure.Doc,
             MacroValue macro => macro.Doc,
@@ -217,7 +218,7 @@ public sealed partial class Evaluator
             GenericFunction generic => generic.Doc,
             ProtocolValue protocol => protocol.Doc,
             _ => null
-        };
+        }) ?? MetaDocOf(name, scope);
     }
 
     private IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>

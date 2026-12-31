@@ -1,7 +1,11 @@
 namespace Lispish;
 
 // A type that was worked out, and why it is what it is, for an error to say.
-internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePosition At = default);
+internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePosition At = default)
+{
+    // That a (matches? type name) which has held says so, rather than a declaration.
+    public bool Matched { get; init; }
+}
 
 // What a name calls, as far as the types of a call are worked out from it.
 internal abstract record Callable
@@ -24,12 +28,21 @@ internal interface ITypeSource
 
     Callable? CalleeOf(Symbol head);
 
+    // Whether a name is the language's own here, and not a local or something that the program defines.
+    bool IsLanguage(Symbol head);
+
+    // What a function of the program's that declares no result gives, or null.
+    Inferred? ResultOf(Symbol head);
+
+    // The type that a written type means, or null.
+    TypeExpr? ReadType(SExprBase type);
+
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
 }
 
 // The types of code that declares none, worked out on demand: from literals, what is declared, what functions return and
 // what goes through the type variables of their signatures. Unknown is null, and nothing is said of it.
-internal sealed class Inference(ITypeSource source)
+internal sealed partial class Inference(ITypeSource source)
 {
     private readonly Dictionary<int, Func<Inferred?>> _bindings = [];
 
@@ -41,6 +54,9 @@ internal sealed class Inference(ITypeSource source)
     private readonly HashSet<int> _working = [];
 
     private int _depth;
+
+    // What answers for code whose type .NET says, where that is asked for.
+    public Func<SExprBase, Inferred?>? Foreign { get; set; }
 
     public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
 
@@ -55,23 +71,31 @@ internal sealed class Inference(ITypeSource source)
                 yield return (declaration, found.Type);
     }
 
+    /// <summary>The name of the type of a literal that has one; null for nil and for what is not a literal.</summary>
+    public static string? LiteralName(SExprBase code) => code switch
+    {
+        StringValue => "String",
+        IntValue or BigIntValue or ByteValue => "Integer",
+        DecimalValue => "Decimal",
+        DoubleValue => "Double",
+        BooleanValue => "Boolean",
+        KeywordValue => "Keyword",
+        CharacterValue => "Char",
+        _ => null
+    };
+
     public Inferred? TypeOf(SExprBase code)
     {
         if (_depth > 40) return null;
         _depth++;
         try
         {
+            if (Foreign?.Invoke(code) is { } foreign) return code is Symbol written ? Refine(written, foreign) : foreign;
             return code switch
             {
-                StringValue => new(new NamedType("String")),
-                IntValue or BigIntValue or ByteValue => new(new NamedType("Integer")),
-                DecimalValue => new(new NamedType("Decimal")),
-                DoubleValue => new(new NamedType("Double")),
-                BooleanValue => new(new NamedType("Boolean")),
-                KeywordValue => new(new NamedType("Keyword")),
-                CharacterValue => new(new NamedType("Char")),
+                _ when LiteralName(code) is { } name => new(new NamedType(name)),
                 NilValue => new(TypeExpr.Nil),
-                Symbol symbol => source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null),
+                Symbol symbol => Refine(symbol, source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null)),
                 VectorValue vector => Items("Vector", vector.Items),
                 SetValue set => Items("Set", set.Items),
                 MapValue map => Map(map),
@@ -85,7 +109,7 @@ internal sealed class Inference(ITypeSource source)
         }
     }
 
-    private Inferred? OfBinding(int declaration)
+    public Inferred? OfBinding(int declaration)
     {
         if (_bound.TryGetValue(declaration, out var found)) return found;
         if (!_bindings.TryGetValue(declaration, out var work) || !_working.Add(declaration)) return null;
@@ -127,7 +151,9 @@ internal sealed class Inference(ITypeSource source)
         var arguments = call.Rest.ToArray();
         if (call.First is KeywordValue key)
             return arguments is [var target] && TypeOf(target) is { } record ? Field(key, record, target, call.Position) : null;
-        if (call.First is not Symbol head || source.CalleeOf(head) is not { } callee) return null;
+        if (call.First is not Symbol head) return null;
+        if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;
+        if (source.CalleeOf(head) is not { } callee) return source.ResultOf(head);
         switch (callee)
         {
             case Callable.Constructor made:
@@ -135,10 +161,13 @@ internal sealed class Inference(ITypeSource source)
             case Callable.Program { Closure: var closure }:
                 if (closure.IsAsync) return null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
-                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call);
+                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
+                        ?? (closure.Returns is null ? source.ResultOf(head) : null);
+                if (closure.Returns is { Type.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
+                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Because}", all.At);
                 return closure.Returns is { } returns
                     ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At)
-                    : null;
+                    : source.ResultOf(head);
             case Callable.Library { Signature: var signature }:
                 if (!signature.Accepts(arguments.Length)) return null;
                 if (Special(head.Name, arguments) is { } special) return special;
@@ -380,6 +409,8 @@ internal sealed class Inference(ITypeSource source)
                 return TypeOf(lambda.Last());
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
                 return ResultOfNamed(caller, symbol, callee, given, origin, call);
+            case Symbol symbol:
+                return source.ResultOf(symbol);
             default:
                 return null;
         }
@@ -414,7 +445,7 @@ internal sealed class Inference(ITypeSource source)
             bindings.Match(type, given[i], from);
         }
 
-        if (result is null) return null;
+        if (result is null) return callee is Callable.Program ? source.ResultOf(name) : null;
         var gives = bindings.Apply(result);
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }

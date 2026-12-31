@@ -22,6 +22,7 @@ see: argument-rules.md declare
 see: effects.md effect-of
 see: dotnet-effects.md declare-dotnet declare-dotnet-assembly
 see: typed-parameters.md check infer unknowns
+see: strict-mode.md strict strict-check
 names: type-of
 see: lambdas.md fn
 see: classes.md defclass new base

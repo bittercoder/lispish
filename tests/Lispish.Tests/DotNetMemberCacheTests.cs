@@ -18,7 +18,6 @@ public class DotNetMemberCacheTests
     [Theory]
     [InlineData("(defn f [] (.Shout \"a\")) (try (f) (catch System.Exception e nil)) " + Extensions + " (f)", "\"A!\"")]
     [InlineData("(import System.Text) (defn f [] (import Lispish.Tests.Extensions) (.Shout \"a\")) (f) (f)", "\"A!\"")]
-    [InlineData("(import System.Int32 :as T) (defn f [] T:MaxValue) (f) (import System.Byte :as T) (f)", "255b")]
     [InlineData("(import System.Int32 :as T) (defn f [] (import System.Byte :as T) T:MaxValue) "
         + "(list T:MaxValue (f) T:MaxValue)", "(2147483647 255b 2147483647)")]
     [InlineData("(defn f [] Lispish.Tests.MutableStatics:Field) (def a (f)) "

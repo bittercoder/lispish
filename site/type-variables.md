@@ -45,16 +45,34 @@ still checked: `(List A)` has to be a list. Two arguments of one variable may di
 walk a collection keep the type of its items.
 
 ```lisp
-(defrecord Order [(total :type Decimal)])
+(defrecord Order [(id :type Int32) (total :type Decimal)])
 
-(defn totals [(orders :type (List Order))]
-  (let [amounts (map :total orders)]    ; amounts is (Seq Decimal)
-    (reduce + 0M amounts)))
+(defn large [(orders :type (List Order))]
+  (for [o orders
+        :when (> (:total o) 100M)]   ; o is an Order
+    (:id o)))                        ; (large orders) is (Seq Int32)
 ```
 
-Your editor shows the type beside each name, and on hover. A value is reported only when it can never fit, such as a
-list of strings where numbers are taken, or `(:totl order)` for a record with no such key. Nothing is said of a type
-that isn't known. `(infer (first [1 2]))` gives the type of an expression.
+A function needs no `:returns` for a call of it to have a type. `if`, `when`, `cond`, `match`, `try`, `let`, `for`,
+`->` and `->>` give what their branches or bodies can give.
+
+A test also says something about the name it tests. After `some?`, `nil?`, `if-let`, `when-let`, `matches?`, a record
+pattern in `match`, or `and`, `or` and `not` of these, the name has the narrower type in the code that only runs when
+the test passed or failed.
+
+```lisp
+(defrecord Order [(total :type Decimal)])
+
+(defn amount [(order :type (or Order nil))]
+  (if (some? order)
+    (:total order)    ; order is an Order here
+    0M))
+```
+
+Your editor shows the type beside each name, and on hover, and completes members from it. A value is reported only when
+it can never fit, such as a list of strings where numbers are taken, a `String` as a condition, or `(:totl order)` for a
+record with no such key. Nothing is said of a type that isn't known. `(infer (if true 1 2))` gives the type of an
+expression.
 
 ## Option and Result
 

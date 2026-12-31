@@ -13,7 +13,7 @@ internal static class Unify
 
     public static bool HasVariables(TypeExpr type) => type switch
     {
-        TypeVariable => true,
+        TypeVariable or MatchType => true,
         NamedType n => n.Arguments.Any(HasVariables),
         UnionType u => u.Choices.Any(HasVariables),
         TupleType t => t.Items.Any(HasVariables),
@@ -26,6 +26,9 @@ internal static class Unify
     public static TypeExpr Join(TypeExpr a, TypeExpr b)
     {
         if (a.Equals(b)) return a;
+        // Code that only throws adds nothing to what else could be given.
+        if (a is NamedType { Name: "Nothing" }) return b;
+        if (b is NamedType { Name: "Nothing" }) return a;
         if (a.Equals(TypeExpr.Any) || b.Equals(TypeExpr.Any)) return TypeExpr.Any;
         if (a is NamedType { Arguments.Count: 0 } x && b is NamedType { Arguments.Count: 0 } y
             && NumberNames.Contains(x.Name) && NumberNames.Contains(y.Name))
@@ -39,7 +42,9 @@ internal static class Unify
     /// <summary>Whether no value of the one type can be of the other. Nothing is said where either is not known.</summary>
     public static bool Never(TypeExpr given, TypeExpr wanted)
     {
-        if (given.Equals(TypeExpr.Any) || wanted.Equals(TypeExpr.Any) || given is TypeVariable or GenericType) return false;
+        if (given.Equals(TypeExpr.Any) || wanted.Equals(TypeExpr.Any) || given is TypeVariable or GenericType
+            or NamedType { Name: "Nothing" })
+            return false;
         switch (given, wanted)
         {
             case (UnionType union, _):

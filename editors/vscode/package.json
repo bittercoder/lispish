@@ -289,6 +289,18 @@
               "default": "warning",
               "description": "A call to an async function whose task is neither awaited nor kept."
             },
+            "strict": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "What strict mode asks of a file or project that is in it."
+            },
             "shadowed-form": {
               "type": "string",
               "enum": [
@@ -300,6 +312,54 @@
               ],
               "default": "warning",
               "description": "A definition that hides a built-in form, such as a function named and."
+            },
+            "unknown-field": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "A field name given to with that the record does not have."
+            },
+            "shadowed-type": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A type that hides a built-in type, such as a record named List."
+            },
+            "clashing-import": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "An import that gives a type a name another has."
+            },
+            "type-spelling": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "C#'s name for a type, such as int for Int32."
             },
             "deprecated": {
               "type": "string",

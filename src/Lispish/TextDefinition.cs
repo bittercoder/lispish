@@ -95,7 +95,17 @@ internal static class TextDefinition
 
     // The doc string of a read definition: (define (name a) doc body...), (defn name doc [a] body...) or
     // (defmacro name [a] doc body...).
-    public static string? Doc(List form)
+    public static string? Doc(List form) => WrittenDoc(form) ?? MetaDoc(form);
+
+    // What (:meta (doc "...")) says, where there is no doc string.
+    private static string? MetaDoc(List form) =>
+        form is { Count: > 3, First: Symbol head } && Evaluator.MetaTargetOf(Evaluator.Unprefixed(head.Name)) is "function" or "value" or "macro"
+            ? form.Skip(2).Take(2).Where(MetaClause.IsClause).SelectMany(clause => ((List)clause).Rest).OfType<List>()
+                .Select(entry => entry is { Count: 2, First: Symbol { Name: "doc" } } && entry[1] is StringValue said ? said.Value : null)
+                .FirstOrDefault(said => said is not null)
+            : null;
+
+    private static string? WrittenDoc(List form)
     {
         if (form is not { Count: > 3, First: Symbol head }) return null;
         if (Evaluator.Unprefixed(head.Name) == "defmacro") form = MetaClause.Take(form, 2).Left;

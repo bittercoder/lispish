@@ -212,6 +212,7 @@ public sealed partial class Evaluator
         ["types"] = """
             (types System.IO)             ; directly in System.IO
             (types System.IO :recursive)  ; and in namespaces inside it
+            (types :record)               ; the records that can be named here
             """,
         ["require"] = """
             (require "shapes.lsp")                  ; runs the file, once
@@ -559,6 +560,17 @@ public sealed partial class Evaluator
             (defn answer [] 42)
             (:in (first (unknowns)))   ;=> answer
             (unknowns nope)            ;; an error: no module of that name
+            """,
+        ["strict"] = """
+            (strict)
+            (defn double [(n :type Integer)] (* n 2))
+            (double 2)         ;=> 4
+            (strict 1)         ;; an error: it takes nothing
+            """,
+        ["strict-check"] = """
+            (defn id [x] x)
+            (:title (first (strict-check)))   ;=> "Result of unknown type"
+            (strict-check nope)               ;; an error: no module of that name
             """,
         ["defrecord"] = """
             (defrecord book [title author])

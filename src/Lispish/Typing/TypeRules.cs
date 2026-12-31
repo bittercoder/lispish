@@ -28,7 +28,7 @@ internal static class TypeRules
 
     private static readonly HashSet<string> Fractional = ["Single", "Double", "Decimal", "Ratio"];
 
-    private static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "Map", "LazySeq", "Array", "Seq"];
+    internal static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "Map", "LazySeq", "Array", "Seq"];
 
     public static CarriedType Carry(TypeExpr type)
     {

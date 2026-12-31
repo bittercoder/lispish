@@ -36,6 +36,8 @@
     <EmbeddedResource Include="Typing\LibraryTypes.lsp" LogicalName="Lispish.LibraryTypes.lsp" />
     <EmbeddedResource Include="Typing\Effects.lsp" LogicalName="Lispish.Effects.lsp" />
     <EmbeddedResource Include="Typing\DotNet.lsp" LogicalName="Lispish.DotNet.lsp" />
+    <EmbeddedResource Include="Typing\TypeOperators.lsp" LogicalName="Lispish.TypeOperators.lsp" />
+    <EmbeddedResource Include="Typing\ModuleTypes.lsp" LogicalName="Lispish.ModuleTypes.lsp" />
     <EmbeddedResource Include="Typing\LibraryTypes.Frames.lsp" LogicalName="Lispish.LibraryTypes.Frames.lsp" />
     <EmbeddedResource Include="Typing\FormTypes.lsp" LogicalName="Lispish.FormTypes.lsp" />
   </ItemGroup>

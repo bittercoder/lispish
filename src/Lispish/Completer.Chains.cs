@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text;
+using Lispish.LanguageServer;
 
 namespace Lispish;
 
@@ -8,7 +10,6 @@ public sealed partial class Completer
 {
     private const BindingFlags InstanceFlags = BindingFlags.Public | BindingFlags.Instance;
     private const BindingFlags StaticFlags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
-    private const int MaxDepth = 8;
 
     // A part without the ? that passes nil along, which is written after it.
     private static string Bare(string part) => part.EndsWith('?') ? part[..^1] : part;
@@ -50,7 +51,7 @@ public sealed partial class Completer
         var typed = parts[^1];
         var before = parts[..^1];
         var from = start + token.Length - typed.Length;
-        if (TypeOfChain(before, text, cursor, 0) is { } type)
+        if (TypeOfChain(before, text, cursor) is { } type)
         {
             var members = InstanceMembers(type).GroupBy(m => m.Name).Select(g => g.First()).ToDictionary(m => m.Name);
             return Matching(from, typed, members.Keys, name => members[name].Detail, _ => "member") with { Exclusive = true };
@@ -73,29 +74,17 @@ public sealed partial class Completer
         if (Parts(name[(colon + 1)..], lastMayBeEmpty: true) is not { Count: > 1 } parts) return null;
 
         var typed = parts[^1];
-        if (TypeOfName(name[..colon] + ":" + string.Join('.', parts[..^1]), text, 0, 0) is not { } type) return null;
+        if (TypeOfWritten(name[..colon] + ":" + string.Join('.', parts[..^1]), text, start) is not { } type) return null;
 
         var members = InstanceMembers(type).GroupBy(m => m.Name).Select(g => g.First()).ToDictionary(m => m.Name);
         return Matching(start + token.Length - typed.Length, typed, members.Keys, name => members[name].Detail, _ => "member") with { Exclusive = true };
     }
 
     /// <summary>The type of what a dotted name gives, or null if it cannot be told without running it.</summary>
-    private Type? TypeOfChain(List<string> parts, string text, int cursor, int depth)
-    {
-        if (depth > MaxDepth) return null;
-        if (TypeOfVariable(Bare(parts[0]), text, cursor, depth) is { } root) return Walk(root, parts.Skip(1));
-
-        // A static member of the longest start of the name that is a type, and then what follows it. A type is not nil, so
-        // none of its parts is followed by a ?.
-        for (var member = parts.Count - 1; member >= 1; member--)
-        {
-            if (parts.Take(member).Any(part => part.EndsWith('?'))) continue;
-            if (!DotNet.TryFindType(ExpandAlias(string.Join('.', parts.Take(member)), text), out var type)) continue;
-            return StaticMemberType(type, Bare(parts[member])) is { } first ? Walk(first, parts.Skip(member + 1)) : null;
-        }
-
-        return null;
-    }
+    private Type? TypeOfChain(List<string> parts, string text, int cursor) =>
+        TypeOfVariable(Bare(parts[0]), text, cursor) is { } root ? Walk(root, parts.Skip(1))
+        : parts.Count > 1 ? TypeOfWritten(string.Join('.', parts), text, cursor)
+        : null;
 
     private static Type? Walk(Type type, IEnumerable<string> names)
     {
@@ -110,101 +99,84 @@ public sealed partial class Completer
         return current;
     }
 
-    // The .NET type that a type as written is carried by, or null where that says nothing of its members.
-    private Type? MatchedType(string text, Node written)
+    // What a name is, if it is a variable: what inference works out for it where the cursor is, from the text around it,
+    // or else what the session has.
+    private Type? TypeOfVariable(string name, string text, int cursor) => TypeOfWritten(name, text, cursor);
+
+    // The .NET type of an expression written where the cursor is, or null if it cannot be told without running it.
+    private Type? TypeOfWritten(string expression, string text, int cursor)
     {
-        try
-        {
-            var type = Narrowing.Read(text, written) is { } one ? Mismatch.Held(TypeSyntax.Read(one)) : null;
-            if (type is not NamedType named) return null;
-            var carrier = BuiltInType.All.GetValueOrDefault(named.Name)?.Carrier
-                          ?? (DotNet.TryFindType(ExpandAlias(named.Name, text), out var found) ? found : null);
-            return Usable(carrier) && carrier != typeof(object) ? carrier : null;
-        }
-        catch (EvalException)
-        {
-            return null;
-        }
+        var at = Math.Min(cursor, text.Length);
+        while (at > 0 && !Highlighter.EndsName(text, at - 1)) at--;
+        // In a do, so that a literal is found where it is written as a name or call is.
+        var (closed, offset) = Closed(text, at, cursor, $"(do {expression})");
+        return Server.ForCheck(() => evaluator).TypeAt(closed, offset, Foreign) is { } found ? ClrType(found.Type) : null;
     }
 
-    // What a name is, if it is a variable: a local of the forms around the cursor, then what the text defines, then what
-    // the session has.
-    private Type? TypeOfVariable(string name, string text, int cursor, int depth)
+    // The text with an expression in place of what is being typed. What follows the cursor is kept if the text then
+    // parses, and otherwise the forms that are open before it are closed.
+    private static (string Text, int Offset) Closed(string text, int at, int cursor, string expression)
     {
-        var syntax = Syntax.Of(text);
-        string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
+        var after = Math.Min(cursor, text.Length);
+        while (after < text.Length && !Highlighter.EndsName(text, after)) after++;
+        var before = text[..at] + " ";
+        var whole = before + expression + text[after..];
+        if (HalfWritten.Of(whole).IsWhole) return (whole, before.Length);
 
-        // A test of a name says nothing of another that is bound by it nearer the cursor.
-        int? BoundAt(int offset) => CompletionScope.Locals(text, syntax, offset, -1, Forms)
-            .Where(l => l.Name == name).Select(l => (int?)l.At.Start).FirstOrDefault();
-
-        foreach (var (type, asked) in Narrowing.At(text, syntax, cursor, name))
-            if (BoundAt(asked.Start) == BoundAt(cursor) && MatchedType(text, type) is { } matched)
-                return matched;
-
-        foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
+        var written = before + expression;
+        var open = new Stack<string>();
+        var level = Syntax.Of(written).Top;
+        while (level is [.., { IsContainer: true, Closed: false } node])
         {
-            if (form.Children is not [{ Kind: NodeKind.Atom } head, { IsSequence: true } bindings, ..]
-                || Evaluator.Unprefixed(Word(head)) is not ("let" or "if-let" or "when-let"))
-                continue;
-
-            Node? init = null;
-            for (var i = 0; i + 1 < bindings.Children.Count; i += 2)
-                if (bindings.Children[i] is { Kind: NodeKind.Atom } bound && Word(bound) == name && bound.End <= cursor
-                    && bindings.Children[i + 1].End <= cursor)
-                    init = bindings.Children[i + 1];
-            if (init is not null) return TypeOfNode(init, text, cursor, depth + 1);
+            var bracket = written[written.IndexOfAny(['(', '[', '{'], node.Start)];
+            // A map that is half written may have a key with no value.
+            open.Push(bracket == '(' ? ")" : bracket == '[' ? "]" : node.Children.Count % 2 == 0 ? "}" : " nil}");
+            level = node.Children;
         }
 
-        foreach (var top in syntax.Top)
-            if (top.Kind == NodeKind.List && top.End <= cursor && top.Children is [{ Kind: NodeKind.Atom } definer, var target, { } value, ..]
-                && IsValueDefinition(Evaluator.Unprefixed(Word(definer)))
-                && TextDefinition.DefName(text, Word(definer), target) is { Kind: NodeKind.Atom } defined && Word(defined) == name)
-                return TypeOfNode(value, text, cursor, depth + 1);
-
-        return evaluator.TryGlobalValue(name, out var global) && DotNet.Natural(global) is { } natural and not SExprBase
-            ? natural.GetType()
-            : null;
+        return (written + string.Concat(open), before.Length);
     }
 
-    // define-async gives its name a task or a function, so says nothing of a type.
-    private static bool IsValueDefinition(string head) => DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head);
-
-    // The type of an expression, as far as it can be told from how it is written.
-    private Type? TypeOfNode(Node node, string text, int cursor, int depth)
+    private static Type? ClrType(TypeExpr type) => TypeSubstitution.WithoutNil(type) switch
     {
-        if (depth > MaxDepth) return null;
-        string Word(Node n) => text[n.Start..Math.Min(n.End, text.Length)];
-        switch (node.Kind)
+        DotNetType held => held.Type,
+        NamedType named => BuiltInType.Named(named.Name) is { } own
+            ? own.Carrier is { } carrier && carrier != typeof(object) && carrier != typeof(void) ? carrier : null
+            : DotNet.TryFindType(named.Name, out var found) && Usable(found) ? found : null,
+        _ => null
+    };
+
+    private static Inferred? Given(Type? type) => type is null ? null : new(new DotNetType(type));
+
+    // What only .NET can say of an expression, which checks do not ask, as what it gives is converted as it comes back.
+    private Inferred? Foreign(SExprBase code, string text, Inference inference, Func<string, Inferred?> named)
+    {
+        switch (code)
         {
-            case NodeKind.String:
-                return typeof(string);
-            case NodeKind.Atom:
-                var word = Word(node);
-                if (word is "true" or "false") return typeof(bool);
-                if (word.Length > 0 && (char.IsAsciiDigit(word[0]) || word[0] == '-' && word.Length > 1 && char.IsAsciiDigit(word[1])))
-                    return word.Contains('.') ? typeof(double) : typeof(long);
-                return TypeOfName(word, text, cursor, depth);
-            case NodeKind.List when node.Children is [{ Kind: NodeKind.Atom } head, ..]:
-                var call = Evaluator.Unprefixed(Word(head));
-                var rest = node.Children;
-                if (call == "$") return typeof(string);
-                if (call == "new" && rest.Count > 1 && rest[1].Kind == NodeKind.Atom)
-                    return DotNet.TryFindType(ExpandAlias(Word(rest[1]), text), out var made) ? made : null;
-                if (call is "cast" or "as" && rest.Count > 1 && rest[1].Kind == NodeKind.Atom)
-                    return DotNet.TryFindType(ExpandAlias(Word(rest[1]), text), out var cast) ? cast : null;
-                if (call.Length > 1 && call[0] == '.' && rest.Count > 1 && TypeOfNode(rest[1], text, cursor, depth + 1) is { } owner)
-                    return Walk(owner, [call[1..]]);
-                return TypeOfName(call, text, cursor, depth);
+            case Symbol symbol:
+                return Given(TypeOfSymbol(symbol, text, named));
+            case List { IsEmpty: false, First: Symbol head } call:
+                var word = Evaluator.Unprefixed(head.Name);
+                var arguments = call.Rest.ToArray();
+                if (word == "$") return Given(typeof(string));
+                if (word is "new" or "cast" or "as" && arguments is [Symbol type, ..])
+                    return DotNet.TryFindType(ExpandAlias(type.Name, text), out var made) ? Given(made) : null;
+                if (word.Length > 1 && word[0] == '.' && arguments.Length > 0)
+                    return inference.TypeOf(arguments[0]) is { } owner && ClrType(owner.Type) is { } held
+                        ? Given(Walk(held, [word[1..]]))
+                        : null;
+                return head.Package is not null || head.Name.Contains('.') || head.Name.Contains(':')
+                    ? Given(TypeOfSymbol(head, text, named))
+                    : null;
             default:
                 return null;
         }
     }
 
-    // The type of a name written as an expression: a variable, Type:Member, or a dotted chain, with or without a ?.
-    private Type? TypeOfName(string written, string text, int cursor, int depth)
+    // What Type:Member, a dotted chain or a name of the session gives.
+    private Type? TypeOfSymbol(Symbol symbol, string text, Func<string, Inferred?> named)
     {
-        var name = written.TrimStart('?');
+        var name = (symbol.Package is null ? symbol.Name : symbol.Package + ":" + symbol.Name).TrimStart('?');
         var colon = name.IndexOf(':');
         if (colon > 0)
         {
@@ -215,7 +187,25 @@ public sealed partial class Completer
             return StaticMemberType(type, Bare(chain[0])) is { } first ? Walk(first, chain.Skip(1)) : null;
         }
 
-        return Parts(name, lastMayBeEmpty: false) is { } parts ? TypeOfChain(parts, text, cursor, depth + 1) is { } found ? found : null : null;
+        if (Parts(name, lastMayBeEmpty: false) is not { } parts) return null;
+        var root = Bare(parts[0]);
+        var bound = named(root);
+        if (bound is not null && ClrType(bound.Type) is { } held) return Walk(held, parts.Skip(1));
+        // An alias is declared too, and nothing is known of it as a value: it is left to be read as a type's name.
+        if (bound is null && evaluator.TryGlobalValue(root, out var global)
+            && DotNet.Natural(global) is { } natural and not SExprBase)
+            return Walk(natural.GetType(), parts.Skip(1));
+
+        // A static member of the longest start of the name that is a type, and then what follows it. A type is not nil, so
+        // none of its parts is followed by a ?.
+        for (var member = parts.Count - 1; member >= 1; member--)
+        {
+            if (parts.Take(member).Any(part => part.EndsWith('?'))) continue;
+            if (!DotNet.TryFindType(ExpandAlias(string.Join('.', parts.Take(member)), text), out var type)) continue;
+            return StaticMemberType(type, Bare(parts[member])) is { } first ? Walk(first, parts.Skip(member + 1)) : null;
+        }
+
+        return null;
     }
 
     // What a static property, field or method of the type gives. A nested type is not a value, so gives nothing.
@@ -351,7 +341,7 @@ public sealed partial class Completer
             {
                 // Type:Member.A.Method: the method is the last part, of what the parts before it give.
                 member = chain[^1];
-                if (TypeOfName(name[..colon] + ":" + string.Join('.', chain[..^1]), text, cursor, 0) is { } given)
+                if (TypeOfWritten(name[..colon] + ":" + string.Join('.', chain[..^1]), text, cursor) is { } given)
                     found = Methods(given, member, isStatic: false);
             }
             else if (DotNet.TryFindType(ExpandAlias(name[..colon], text), out var type)) found = Methods(type, member, isStatic: true);
@@ -359,13 +349,13 @@ public sealed partial class Completer
         else if (name.Length > 1 && name[0] == '.')
         {
             (member, skip) = (name[1..], 1);
-            if (call.Children.Count > 1 && TypeOfNode(call.Children[1], text, cursor, 0) is { } owner) found = Methods(owner, member, isStatic: false);
+            if (call.Children.Count > 1 && TypeOfWritten(text[call.Children[1].Start..Math.Min(call.Children[1].End, text.Length)], text, cursor) is { } owner) found = Methods(owner, member, isStatic: false);
         }
         else if (Parts(name, lastMayBeEmpty: false) is { Count: > 1 } parts)
         {
             member = parts[^1];
             var before = parts[..^1];
-            if (TypeOfChain(before, text, cursor, 0) is { } value) found = Methods(value, member, isStatic: false);
+            if (TypeOfChain(before, text, cursor) is { } value) found = Methods(value, member, isStatic: false);
             else if (!before.Any(part => part.EndsWith('?'))
                 && DotNet.TryFindType(ExpandAlias(string.Join('.', before), text), out var named))
                 found = Methods(named, member, isStatic: true);

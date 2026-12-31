@@ -101,7 +101,18 @@ public sealed partial class Evaluator
         var required = names.Count - optional - keys - (rest ? 1 : 0);
         // Only rules between arguments are left to look at when it is called.
         var rules = declaration is null || declaration.Count > 1 && declaration.Rest.All(DeclaredRules.IsPure) ? null : DeclaredRules.Read(declaration,
-            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: rest && i == required + optional))], typeVariables ?? []);
+            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: rest && i == required + optional))], typeVariables ?? [],
+
+            parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type && ChoicesOf(type) is { } values ? (values, EnumOf(type) is not null) : null,
+            name ?? "the function");
+
+        var returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables);
+        if (returns?.Type.Match is { } match)
+        {
+            var taken = names.Select(n => n.TrimEnd()).ToList();
+            var matched = taken.IndexOf(match.Parameter);
+            match.Check(result!, taken, matched < 0 || declared is null ? null : declared[matched]?.Type, name ?? "the function");
+        }
 
         var closure = new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
@@ -109,7 +120,7 @@ public sealed partial class Evaluator
             Rules = rules,
             IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
             Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env),
-            Returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables, constraints),
+            Returns = returns,
             TypeVariables = typeVariables ?? []
         };
         if (running && closure.DeclaredPure) RequirePure(closure);

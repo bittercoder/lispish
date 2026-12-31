@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-type-no-fallback.lsp:1:21
+  │
+1 │ (deftype Element<T> (match-type T [E] (List E) E (Vector E) E))
+  │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no _ case comes last
+
+End it with _ and the result for any other type, as in (match-type T [E] (List E) E _ T).

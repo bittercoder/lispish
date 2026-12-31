@@ -33,7 +33,7 @@ internal sealed partial class Server
     // Forms whose list arguments are clauses or steps, not calls as written.
     private static readonly HashSet<string> ClauseHeads =
     [
-        "cond", "condp", "extend", "->", "->>", "doto", "try", "catch", "defendpoints", "defserver", "select", "flow",
+        "condp", "extend", "->", "->>", "doto", "try", "catch", "defendpoints", "defserver", "select", "flow",
         "pipeline"
     ];
 
@@ -143,6 +143,7 @@ internal sealed partial class Server
             name => !RunsItsArguments(file, name) && opaque(name));
         BadForms(file, text, lists, resolver, names, badlyFormed, unjudged, result, Add);
         ShadowedForms(text, resolver, result, Add);
+        TypeNamings(text, lists, syntax, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
         DotNetNames(file, uses, resolver, unjudged, Add);
         DeprecatedNames(file, text, uses, unjudged, Add);
@@ -397,7 +398,7 @@ internal sealed partial class Server
         if (OpaqueHeads.Contains(name)) return true;
         // What is asked about is not run, so a mistake in it is not one of the program's.
         if (Session?.TryLookup(name, out var held) == true && held is MacroValue) return true;
-        if (name is "check" or "infer" or "unknowns" && file.Definitions.All(d => d.Name != name)) return true;
+        if (name is "check" or "infer" or "unknowns" or "strict-check" && file.Definitions.All(d => d.Name != name)) return true;
         if (IsReadByShape(file, name)) return false;
         if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.

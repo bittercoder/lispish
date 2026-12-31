@@ -2,12 +2,17 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private sealed record ModuleHeader(string Name, IReadOnlyList<Symbol> Exports, SourcePosition At);
+    private sealed record ModuleHeader(string Name, IReadOnlyList<Symbol> Exports, SourcePosition At)
+    {
+        public List? Meta { get; init; }
+    }
 
     // (module name (export name...)), the first form of a file that is a module.
     private ModuleHeader ReadModuleHeader(List form, string path)
     {
         const string usage = "module expects (module name (export name...))";
+        var (bare, meta) = MetaClause.Take(form, 2);
+        form = bare;
         if (form.Count is < 2 or > 3 || form[1] is not Symbol { Package: null } name) throw Misshapen(usage, form);
 
         var exports = new System.Collections.Generic.List<Symbol>();
@@ -34,7 +39,7 @@ public sealed partial class Evaluator
             _moduleNames[key] = path;
         }
 
-        return new ModuleHeader(name.Name, exports, name.Position);
+        return new ModuleHeader(name.Name, exports, name.Position) { Meta = meta };
     }
 
     // What a module exports is what it has defined by the end of its file, so it may be defined in any order.
@@ -52,6 +57,7 @@ public sealed partial class Evaluator
             else throw new EvalException($"module {header.Name} exports {name.Name}, which it does not define", name.Position);
         }
 
+        ReadModuleMeta(header.Name, header.Meta, scope);
         return new Module(header.Name, path, scope, exports, types);
     }
 

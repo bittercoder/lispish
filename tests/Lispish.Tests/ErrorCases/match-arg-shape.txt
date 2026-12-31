@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ match-arg-shape.lsp:2:12
+  │
+2 │   :returns (match-arg as :n)
+  │            ^^^^^^^^^^^^^^^^^ this is not a type
+
+match-arg takes a parameter, then each value with the type it gives, as in (match-arg shape :list (List Int32) :count Int32).

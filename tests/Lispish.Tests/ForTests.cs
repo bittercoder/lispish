@@ -70,7 +70,7 @@ public class ForTests
     {
         using var folder = new ScriptFolder();
         folder.Write("app.lsp", """
-            (for [x [1] :let [y x] :when (pos? y) [a b] [[x y]] :while a] (list a b x y))
+            (for [x [1] :let [y x] :when (pos? y) [a b] [[x y]] :while (pos? a)] (list a b x y))
             (doseq [x [1] :let [{:keys [z]} x] y [z] :when y] (println y z))
             (loop [a 1 b (+ a 1)] (when (< b 0) (recur a b)))
             """);

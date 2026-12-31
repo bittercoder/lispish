@@ -57,7 +57,8 @@ The [debugger](debugging.md) does treat a project's `:main` file as the project.
 
 ## The parts of the file
 
-The name comes straight after `project`. `:lispish` and `:main` are required, and `:packages` isn't.
+The name comes straight after `project`. `:lispish` and `:main` are required. `:packages` and `:strict` aren't, and `(:strict)` puts every file of the project
+into [strict mode](strict-mode.md).
 
 `:main` is a path from the folder that holds `project.lsp`. It can't be a full path. Paths inside your program work as
 they do in any file: [`load` and `require`](loading.md) read them from the file they're written in.
