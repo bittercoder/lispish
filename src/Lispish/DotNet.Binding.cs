@@ -30,6 +30,9 @@ internal static partial class DotNet
         ? byRef.GetElementType()!
         : parameter.ParameterType;
 
+    // The .NET types that an integer can be of.
+    internal static IEnumerable<Type> WholeTypes => Integrals.Select(i => i.Type).Append(typeof(BigInteger));
+
     // The integral types, closest first. Narrowing is allowed when the value fits.
     private static readonly (Type Type, BigInteger Min, BigInteger Max)[] Integrals =
     [

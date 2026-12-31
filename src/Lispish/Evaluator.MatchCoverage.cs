@@ -29,41 +29,23 @@ public sealed partial class Evaluator
     // one that deftype made. It gives the .NET types whose values the pattern takes, and nil for any other head.
     private void DefinePatternTypes() => DefineBuiltin("%pattern-types", args =>
     {
-        if (args is not [Symbol head] || TypedByLispish(head) is not { } type) return NilValue.Instance;
-        return Cons(new Symbol("list"), new List([.. Carriers(type).Select(carrier =>
-            (SExprBase)new List([new Symbol("typeof"), new Symbol(carrier.FullName!)]))]));
-
-        static List Cons(SExprBase first, List rest) => List.Cons(first, rest);
-    });
-
-    private TypeExpr? TypedByLispish(Symbol head)
-    {
         var scope = _expandingIn ?? _global;
-        if (DotNet.TryFindType(ExpandTypeName(head, scope), out _)) return null;
-        try
-        {
-            return TypeNamedBy(head, scope);
-        }
-        catch (EvalException)
-        {
-            // A name that is no type is left for typeof to report.
-            return null;
-        }
-    }
+        // A name that is no type is left for typeof to report.
+        if (args is not [Symbol head] || DotNet.TryFindType(ExpandTypeName(head, scope), out _)
+            || TypeWithoutRunning(head, scope) is not { } type)
+            return NilValue.Instance;
+        return new List([new Symbol("list"), .. Carriers(type).Select(carrier =>
+            (SExprBase)new List([new Symbol("typeof"), new Symbol(carrier.FullName!)]))]);
+    });
 
     // What a .NET union can hold that is of the type.
     private static IEnumerable<Type> Carriers(TypeExpr type)
     {
         if (type is not NamedType { Name: var name } || !BuiltInType.All.TryGetValue(name, out var built)) return [];
-        Type[] whole =
-        [
-            typeof(byte), typeof(sbyte), typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long),
-            typeof(ulong), typeof(System.Numerics.BigInteger)
-        ];
         return name switch
         {
-            "Integer" => whole,
-            "Number" => [.. whole, typeof(float), typeof(double), typeof(decimal), typeof(RatioValue)],
+            "Integer" => DotNet.WholeTypes,
+            "Number" => [.. DotNet.WholeTypes, typeof(float), typeof(double), typeof(decimal), typeof(RatioValue)],
             _ => built.Carrier is { } carrier && carrier != typeof(void) ? [carrier] : []
         };
     }

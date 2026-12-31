@@ -48,6 +48,28 @@ internal sealed partial class Server
 
         void Report(EvalException error) => Emit(error.Diagnostic, error.Position, error.Detail, "wrong-type");
 
+        // Reads a written type for what is wrong with it that reading it in passing does not say: an intersection that
+        // nothing can be, and anything at all with a computed type.
+        void Judge(SExprBase written, bool computed)
+        {
+            try
+            {
+                TypeSyntax.Read(written, Named(file, lists, quiet: !computed));
+            }
+            catch (EvalException error) when (error.IsImpossibleType)
+            {
+                Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
+            }
+            catch (EvalException error) when (computed)
+            {
+                Report(error);
+            }
+            catch (EvalException)
+            {
+                // Said by the form's own check.
+            }
+        }
+
         void Spelled(Symbol written, string spelled)
         {
             var start = index.Offset(written.Position);
@@ -169,28 +191,18 @@ internal sealed partial class Server
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 
-        // What is wrong with a computed type, or an intersection that nothing can be, wherever one is written, which
-        // reading it in passing does not say. Most texts have neither, which spares reading each type again.
+        // Computed types and intersections wherever one is written. Most texts have neither, which spares reading each
+        // type again.
         var computes = ComputedTypes.Operators.Append(MatchType.Word).Any(word => text.Contains(word, StringComparison.Ordinal));
-        foreach (var node in computes || text.Contains("(and", StringComparison.Ordinal) ? TypePlace.Written(text, syntax.Top) : [])
+        var intersects = text.Contains("(and", StringComparison.Ordinal);
+        foreach (var node in computes || intersects ? TypePlace.Written(text, syntax.Top) : [])
         {
             if (opaque.Holds(new TextRange(node.Start, node.End))
+                || !computes && !text.AsSpan(node.Start, node.End - node.Start).Contains("(and", StringComparison.Ordinal)
                 || HalfWritten.Forms(text, node.Start, node.End) is not [var code])
                 continue;
             var computed = ComputedTypes.IsIn(code);
-            try
-            {
-                TypeSyntax.Read(code, Named(file, lists, quiet: !computed));
-            }
-            catch (EvalException error) when (computed || error.IsImpossibleType)
-            {
-                if (error.IsImpossibleType) Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
-                else Report(error);
-            }
-            catch (EvalException)
-            {
-                // Said by the form's own check.
-            }
+            if (computed || intersects) Judge(code, computed);
         }
 
         // What is declared, or else what can be worked out. Where a test narrows a name, what is worked out says more.
@@ -643,10 +655,9 @@ internal sealed partial class Server
 
         // The types that are written elsewhere than after :type and :returns, of which only an intersection that nothing
         // can be is said here, as it fails wherever it is read.
-        foreach (var (form, headIsLocal, _, span) in judged)
+        foreach (var (form, headIsLocal, _, span) in intersects ? judged : [])
         {
-            if (headIsLocal || skipped.Holds(span) || form.First is not Symbol head || !typeSource.IsLanguage(head))
-                continue;
+            if (headIsLocal || skipped.Holds(span) || form.First is not Symbol head) continue;
             var written = head.Name switch
             {
                 "expect" or "matches?" or "explain" when form.Count == 3 => [form[1]],
@@ -654,21 +665,8 @@ internal sealed partial class Server
                     .Where(TypeSyntax.IsAnnotated).Select(field => TypeSyntax.Split(field).Type),
                 _ => Enumerable.Empty<SExprBase>()
             };
-            foreach (var type in written)
-            {
-                try
-                {
-                    TypeSyntax.Read(type, Named(file, lists, quiet: true));
-                }
-                catch (EvalException error) when (error.IsImpossibleType)
-                {
-                    Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
-                }
-                catch (EvalException)
-                {
-                    // Said by the form's own check.
-                }
-            }
+            if (!typeSource.IsLanguage(head)) continue;
+            foreach (var type in written) Judge(type, computed: false);
         }
 
         // A verb of frames reads keywords as columns, so nothing else checks what is written in it.
