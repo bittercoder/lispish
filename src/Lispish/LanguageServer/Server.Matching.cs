@@ -6,11 +6,11 @@ internal sealed partial class Server
 {
     private sealed record MatchForm(
         string Text, TextIndex Index, List Form, IReadOnlyDictionary<string, TypeExpr> Types, TypeExpr? Subject,
-        bool Strict);
+        TypeExpr? Declared, bool Strict);
 
     private void MatchRules(MatchForm match, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
-        var (text, index, form, types, subject, strict) = match;
+        var (text, index, form, types, subject, parameter, strict) = match;
         var written = Inference.MatchClauses(form);
         // A form with a part left over is reported as that.
         if (!form.Position.IsKnown || written.Count == 0
@@ -41,15 +41,17 @@ internal sealed partial class Server
             return;
         }
 
-        // A case that says what it makes is judged by the declared type wherever that is known, as the patterns alone do
-        // not say which cases the value can be of.
+        var declared = MatchCoverage.Declared(parameter, clauses);
+        // A case that says what it makes leaves some of the others without a use, so a clause for one of them warns.
         var indexed = subject is not null && TypeDefs.Of(subject) is { Definition: var sum } && SumTypes.IsIndexed(sum);
-        var declared = (strict || indexed) && subject is not null ? subject : null;
-        var known = declared is not null ? CoverType.Of(declared) : CoverType.Unknown;
-        // Every case of a union is asked for, so a clause for one that the value cannot be has to stay.
-        var reachable = declared is not null ? CoverType.Of(SumTypes.Widened(declared)) : CoverType.Unknown;
-        var missing = MatchCoverage.Missing(clauses, CoverType.Unknown);
+        var said = declared is not null ? parameter : strict || indexed ? subject : null;
+        // Every case of a union is asked for, so a clause for one that an inferred value cannot be has to stay.
+        var reachable = declared is not null ? CoverType.Of(parameter)
+            : said is not null ? CoverType.Of(SumTypes.Widened(said))
+            : CoverType.Unknown;
+        var missing = MatchCoverage.Missing(clauses, declared ?? (indexed ? CoverType.Of(subject) : CoverType.Unknown));
         var code = "incomplete-match";
+        var known = strict ? CoverType.Of(subject) : CoverType.Unknown;
         if (known.Ctors is not null && MatchCoverage.Missing(clauses, known) is { Count: > 0 } more)
         {
             if (missing.Count == 0 && !indexed) code = "strict";
@@ -65,10 +67,10 @@ internal sealed partial class Server
                 && at + 1 < any.Count)
                 pattern = any[at + 1];
             var position = pattern.Position.IsKnown ? pattern.Position : keyword.Position;
-            var said = Blame.ShownWithin(pattern, 60);
+            var shown = Blame.ShownWithin(pattern, 60);
             var why = useless.Impossible
-                ? $"no value of {subject} fits {said}"
-                : $"earlier clauses fit all that {said} does";
+                ? $"no value of {said} fits {shown}"
+                : $"earlier clauses fit all that {shown} does";
             Add(new Diagnostic("Unreachable clause")
             {
                 Primary = new Label(position, why),

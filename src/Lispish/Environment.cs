@@ -656,6 +656,25 @@ public sealed class Environment(Environment? parent = null)
         return false;
     }
 
+    /// <summary>
+    /// What a function declares of a name, where the name is its parameter here rather than something bound inside it.
+    /// </summary>
+    internal TypeExpr? DeclaredParameterType(string name)
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            if (scope.Closure is { } closure && closure.Parameters.IndexOf(name) is >= 0 and var at)
+                // A rest parameter's type is that of each of its items.
+                return closure.IsVariadic && at == closure.Required + closure.OptionalCount
+                    ? null
+                    : closure.Types?.Each[at]?.Type;
+            if (scope._bindings?.ContainsKey(name) == true || scope._bindings is null && scope.IndexOf(name) >= 0)
+                return null;
+        }
+
+        return null;
+    }
+
     private string NameAt(int index) => _names is { } names ? names[index] : _name!;
 
     // A lone value that is gone by the time it is read has moved to the array.

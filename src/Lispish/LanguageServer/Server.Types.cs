@@ -20,6 +20,7 @@ internal sealed partial class Server
         Func<string, Constraint?> constraint = name => constraints.GetValueOrDefault(name);
         var programs = new Dictionary<string, Dictionary<string, TypeExpr>>();
         var declaredAt = new Dictionary<int, DeclaredParameter>();
+        var parametersAt = new Dictionary<int, TypeExpr>();
         // The types of the properties and fields that the first parameter of a member has, by where it is declared.
         var selves = new Dictionary<int, IReadOnlyDictionary<string, TypeExpr>>();
         // Where each such name can be written before a dot, which the resolver does not follow to its declaration.
@@ -164,7 +165,10 @@ internal sealed partial class Server
                     && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types?.Each[at] is { } declared
                     // Within the body the rest parameter is a sequence, and its type is that of each item.
                     && !(closure.IsVariadic && at == closure.Required + closure.OptionalCount))
+                {
                     declaredAt[index.Offset(symbol.Position)] = declared;
+                    parametersAt[index.Offset(symbol.Position)] = declared.Type;
+                }
             }
         }
 
@@ -190,6 +194,13 @@ internal sealed partial class Server
                 return null;
             return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
+
+        // What match is told when it runs, which assigning the parameter does not change.
+        TypeExpr? ParameterDeclared(SExprBase given) =>
+            given is Symbol { Position.IsKnown: true } symbol
+            && resolver.Resolve(index.Offset(symbol.Position)) is { Declaration: { } declaration }
+                ? parametersAt.GetValueOrDefault(declaration.Range.Start)
+                : null;
 
         // What is declared, or else what can be worked out. Where a test narrows a name, what is worked out says more.
         DeclaredParameter? KnownAs(SExprBase given) => (given is Symbol named && inference.Narrows(named) ? null : DeclaredAs(given))
@@ -698,7 +709,8 @@ internal sealed partial class Server
         foreach (var (form, headIsLocal, isStep, span) in judged)
             if (!headIsLocal && !isStep && !skipped.Holds(span) && !thrown.Holds(span)
                 && form.First is Symbol { Name: "match" } match && typeSource.IsLanguage(match))
-                MatchRules(new MatchForm(text, index, form, Records(), KnownAs(form[1])?.Type, strict), findings, seen);
+                MatchRules(new MatchForm(text, index, form, Records(), KnownAs(form[1])?.Type,
+                    ParameterDeclared(form[1]), strict), findings, seen);
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;

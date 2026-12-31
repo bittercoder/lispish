@@ -78,7 +78,6 @@ public sealed class MatchCoverageTests
 
     [Theory]
     [InlineData("(defn f [(xs :type (List Integer))] :returns Integer (match xs (System.Collections.IEnumerable l) 1))")]
-    [InlineData("(defunion S (a) (b))\n(defn f [(s :type a)] :returns Integer (match s (a) 1 (b) 2))")]
     [InlineData("(defunion Box<T> (box (v :type T)))\n(defn f [(x :type (or (Box Integer) (Box String)))] :returns Integer (match x (box (System.String s)) 1 (box v) 2))")]
     public void Strict_says_nothing_of_what_it_cannot_tell(string source) => Assert.Empty(Found("(strict)\n" + source));
 
@@ -171,5 +170,38 @@ public sealed class MatchCoverageTests
     {
         using var evaluator = new Evaluator();
         Assert.Equal(expected, evaluator.EvalAll(source).ToSyntax());
+    }
+
+    // What check says of the source in both modes and what running the call says.
+    private static void Judges(string source, string? missing, string call)
+    {
+        var expected = missing is null ? null : $"match: not exhaustive, missing {missing}";
+        foreach (var mode in new[] { "", "(strict)\n" })
+        {
+            var found = Found(mode + source).Where(f => f.Severity == 1).Select(f => f.Whole!.Text).ToList();
+            Assert.Equal(expected is null ? [] : [expected], found);
+        }
+
+        using var evaluator = new Evaluator();
+        var ran = Record.Exception(() => evaluator.EvalAll(source + "\n" + call));
+        if (expected is null) Assert.Null(ran);
+        else Assert.Equal(expected, Assert.IsType<EvalException>(ran).Detail);
+    }
+
+    [Theory]
+    [InlineData("(defn f [(u :type a)] :returns Integer (match u (a x) 1))", null)]
+    [InlineData("(defn f [(u :type a)] :returns Integer (let [v 1] (match u (a x) v)))", null)]
+    [InlineData("(def f (fn [(u :type a)] :returns Integer (match u (a x) 1)))", null)]
+    [InlineData("(defn f [(u :type a)] :returns Integer (let [u u] (match u (a x) 1)))", "b")]
+    [InlineData("(defn f [(u :type a)] :returns Integer (set! u u) (match u (a x) 1))", null)]
+    [InlineData("(def (u :type a) (a 1))\n(defn f [_] :returns Integer (match u (a x) 1))", "b")]
+    public void A_value_declared_as_one_case_needs_only_that_case(string source, string? missing) =>
+        Judges(Types + source, missing, "(f (a 1))");
+
+    [Fact]
+    public void A_clause_for_a_case_that_the_declared_case_rules_out_warns()
+    {
+        var found = Assert.Single(Found(Types + "(defn f [(u :type a)] :returns Integer (match u (a x) 1 (b) 2))"));
+        Assert.Equal("match: no value of a fits (b)", found.Whole!.Text);
     }
 }

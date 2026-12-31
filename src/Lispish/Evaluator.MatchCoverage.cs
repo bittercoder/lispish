@@ -2,8 +2,9 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // (%match-coverage clauses) judges the clauses of a match, as %match-clauses gives them, by their patterns alone. It
-    // gives nil, ("wrong" message) or ("incomplete" missing patterns).
+    // (%match-coverage clauses value) judges the clauses of a match, as %match-clauses gives them, by their patterns and,
+    // where the value is a parameter, what it is declared. It gives nil, ("wrong" message) or ("incomplete" missing
+    // patterns).
     private void DefineMatchCoverage() => DefineBuiltin("%match-coverage", args =>
     {
         var clauses = new System.Collections.Generic.List<CoverClause>();
@@ -17,7 +18,14 @@ public sealed partial class Evaluator
 
         if (MatchShape.Wrong(clauses) is { } wrong)
             return new List([new StringValue("wrong"), new StringValue(wrong)]);
-        var missing = MatchCoverage.Missing(clauses, CoverType.Unknown);
+        TypeExpr? declared = null;
+        if (args is [_, Symbol matched] && _expandingIn is { } scope)
+        {
+            declared = scope.DeclaredParameterType(matched.Name);
+            _declaredAsked = new DeclaredAsked(matched.Name, declared);
+        }
+
+        var missing = MatchCoverage.Missing(clauses, MatchCoverage.Declared(declared, clauses) ?? CoverType.Unknown);
         return missing.Count == 0
             ? NilValue.Instance
             : new List([new StringValue("incomplete"), Strings(missing.Select(m => m.Said)), Strings(missing.Select(m => m.Pattern))]);
