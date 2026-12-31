@@ -67,6 +67,10 @@ internal static class RequiredLibraries
                 yield return (referred.Local, export);
     }
 
+    // A module's source declares no types: what its names take and give is in the language's tables.
+    internal static CallSignature Typed(string module, Definition definition, CallSignature signature) =>
+        LibraryTypes.Apply($"{module}/{definition.Name}", signature) with { IsFunction = definition.Form != "defmacro" };
+
     private static IReadOnlyDictionary<string, Export> ExportsOf(string name)
     {
         var found = new Dictionary<string, Export>(StringComparer.Ordinal);
@@ -85,7 +89,7 @@ internal static class RequiredLibraries
                 _ => "value"
             };
             var signature = kind is "function" or "macro"
-                ? CallSignature.ReadAll(TextDefinition.Signature(form, definition.Form, definition.Name))[0]
+                ? Typed(name, definition, CallSignature.ReadAll(TextDefinition.Signature(form, definition.Form, definition.Name))[0])
                 : null;
             // A later method of a generic does not replace what the generic says.
             found.TryAdd(definition.Name, new(kind, signature, TextDefinition.Doc(form))

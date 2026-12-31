@@ -44,7 +44,9 @@ internal sealed partial class Server
             || SignatureOfDefinition(origin.File.Text, imported) is not { } its)
             return null;
         // A built-in module's function is named as it is written here.
-        return origin.File.IsBuiltIn ? its with { Name = name } : its;
+        return origin.File.IsBuiltIn
+            ? RequiredLibraries.Typed(origin.File.ModuleName!, imported, its) with { Name = name }
+            : its;
     }
 
     private static CallSignature? SignatureOfDefinition(string text, Definition definition)

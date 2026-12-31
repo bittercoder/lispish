@@ -82,7 +82,8 @@ public sealed partial class Evaluator
 
     // Whether an enum's value is the one that keywords name, which is what =, case and match ask. A keyword that names
     // no member can only be a mistake.
-    private static bool IsWrittenAs(Enum value, SExprBase written, string form)
+    // With a place in the call, the error is shown there, as the keyword may have been written elsewhere.
+    private static bool IsWrittenAs(Enum value, SExprBase written, string form, Spot? compared = null)
     {
         var type = value.GetType();
         if (DotNet.TryConvert(written, type, out var converted)) return value.Equals(converted.Value);
@@ -92,17 +93,27 @@ public sealed partial class Evaluator
             ? set.Items.FirstOrDefault(i => !values.Contains(i.ToSyntax())) ?? written
             : written;
         var message = $"{form}: {DotNet.NameOf(type)} is one of {Suggest.Join(values, "or")}, not {unknown.ToSyntax()}";
+        var near = () => Suggest.Similar(unknown.ToSyntax(), values).ToList();
+        var title = $"Unknown {DotNet.NameOf(type)}";
+        var label = $"{unknown.ToSyntax()} is not a {DotNet.NameOf(type)}";
+        if (compared is { } at)
+            throw EvalException.About(message, new CallFault(at, title, label)
+            {
+                Hint = Suggest.DidYouMean(near()) ?? "Use one of its values.",
+                Rename = (unknown.ToSyntax(), near())
+            });
+
         // At the keyword where it was written, so that the call is not underlined.
         throw new EvalException(message, unknown.Position)
         {
             Explain = _ =>
             {
-                var near = Suggest.Similar(unknown.ToSyntax(), values).ToList();
-                return new Diagnostic($"Unknown {DotNet.NameOf(type)}")
+                var meant = near();
+                return new Diagnostic(title)
                 {
-                    Primary = new Label(default, $"{unknown.ToSyntax()} is not a {DotNet.NameOf(type)}"),
-                    Hint = Suggest.DidYouMean(near) ?? "Use one of its values.",
-                    Fixes = unknown.Position.IsKnown ? FixEdits.Renames(unknown.Position, unknown.ToSyntax(), near) : []
+                    Primary = new Label(default, label),
+                    Hint = Suggest.DidYouMean(meant) ?? "Use one of its values.",
+                    Fixes = unknown.Position.IsKnown ? FixEdits.Renames(unknown.Position, unknown.ToSyntax(), meant) : []
                 };
             }
         };

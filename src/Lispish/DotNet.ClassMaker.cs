@@ -238,9 +238,16 @@ internal static partial class DotNet
             }
         }
 
+        var lacking = string.Join(", ", missing.Distinct());
         if (missing.Count > 0)
-            throw new EvalException(
-                $"{what}: {name} does not implement {string.Join(", ", missing.Distinct())}", default);
+            throw new EvalException($"{what}: {name} does not implement {lacking}", default)
+            {
+                Explain = _ => new Diagnostic("Missing member")
+                {
+                    Primary = new Label(default, $"{name} is missing {lacking}"),
+                    Hint = "Write a method for each, as in (method Name [this] Type body)."
+                }
+            };
         return inherited;
     }
 

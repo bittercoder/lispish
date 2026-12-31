@@ -3,7 +3,8 @@
 ;; topic: The language
 ;; icon: matching.svg
 
-(defunion shape (circle radius) (rect width height))
+(defunion shape (circle radius) (rect width height)
+  (:members (method Kind [this] string "a shape")))
 
 (defn describe [s]
   (match s
@@ -13,6 +14,6 @@
     (rect _ _) "a rectangle"))
 
 (map describe (list (circle 9) (rect 3 3) (rect 2 5)))
-
+(.Kind (circle 1))
 (match '(1 2 3 4)
   (list x y & more) (str x " and " y ", then " (count more) " more"))

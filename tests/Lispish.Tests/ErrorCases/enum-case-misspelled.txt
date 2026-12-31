@@ -1,0 +1,9 @@
+error: Unknown Colour
+  ┌─ enum-case-misspelled.lsp:3:29
+  │
+3 │ (println (case (hue :green) :gren 1 2))
+  │                             ^^^^^ :gren is not a Colour
+
+Did you mean :green?
+
+    (println (case (hue :green) :green 1 2))

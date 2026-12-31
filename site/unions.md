@@ -72,6 +72,31 @@ reason there is none.
 ;=> "x is not a number"
 ```
 
+## Members
+
+`(:members ...)` after the cases gives every case the methods, properties and interfaces written in it, as
+[`defclass`](classes.md) writes them. A method's `this` is the case. You can match on it.
+
+```lisp
+(defunion shape
+  (circle radius)
+  (square side)
+  (:members
+    (method Area [this] Int32
+      (match this
+        (circle r) (* 3 r r)
+        (square s) (* s s)))))
+
+(.Area (circle 2))
+;=> 12
+(.Area (square 3))
+;=> 9
+```
+
+Each case has its own copy of the members. Statics aren't allowed, so write a function outside the union instead.
+
+A union of records can't be `:struct`. Its cases share a base class in .NET, and a struct can't have one.
+
 ## Matching
 
 A clause is a pattern and a result. The pattern names the case and each of its fields. Use `_` for a field you don't

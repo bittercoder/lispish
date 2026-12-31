@@ -1,0 +1,9 @@
+error: Unknown Colour
+  ┌─ enum-compared-misspelled.lsp:4:26
+  │
+4 │ (println (= (hue :green) wanted))
+  │                          ^^^^^^ :gren is not a Colour
+
+=: Colour is one of :red or :green, not :gren
+
+Did you mean :green?
