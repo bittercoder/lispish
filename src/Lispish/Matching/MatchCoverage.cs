@@ -129,8 +129,23 @@ internal static class MatchCoverage
         if (made.Count == 0 || made.Select(c => c.Family!.Id).Distinct().Count() > 1) return null;
         var family = made[0].Family!;
         return family.Kind is CoverKind.Sum or CoverKind.Record || claimed
-            ? family.Ctors
+            ? Fitting(family.Ctors, made)
             : [.. made.DistinctBy(c => c.Key)];
+    }
+
+    // Where the cases that are written say that they make one instance of their sum, only the cases that can make it are
+    // asked for, as the value may well be of that instance. Where they say different things, all of them are.
+    private static IReadOnlyList<CoverCtor> Fitting(IReadOnlyList<CoverCtor> all, IReadOnlyList<CoverCtor> written)
+    {
+        var said = all.Where(c => c.As is not null && written.Any(w => w.Key == c.Key))
+            .Select(c => c.As!.Declared?.Arguments).OfType<IReadOnlyList<TypeExpr>>().ToList();
+        if (said.Count == 0 || said.Any(one => said.Any(other => !Together(one, other)))) return all;
+        return [.. all.Where(c => c.As?.Declared is not { } instance
+            || said.All(one => Together(instance.Arguments, one)))];
+
+        static bool Together(IReadOnlyList<TypeExpr> one, IReadOnlyList<TypeExpr> other) =>
+            one.Zip(other).All(p => Unify.HasVariables(p.First) || Unify.HasVariables(p.Second)
+                || !Unify.Never(p.First, p.Second));
     }
 
     private static System.Collections.Generic.List<CoverPattern[]> Expanded(System.Collections.Generic.List<CoverPattern[]> rows) =>

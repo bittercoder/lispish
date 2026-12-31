@@ -235,12 +235,18 @@ internal sealed partial class Inference(ITypeSource source)
             else unknown.UnionWith(names);
         }
 
-        TypeExpr[] applied =
-        [
-            .. sum.Parameters.Select(p => unknown.Contains(p) ? TypeExpr.Any
-                : bindings[p]?.Type ?? (mentioned.Contains(p) ? TypeExpr.Any : Never))
-        ];
+        TypeExpr[] applied = made.As?.Declared is { } instance
+            // The case says what it makes, of which its fields say what the parameters are.
+            ? [.. instance.Arguments.Select(a => Unify.HasVariables(a) ? Filled(a) : a)]
+            :
+            [
+                .. sum.Parameters.Select(p => unknown.Contains(p) ? TypeExpr.Any
+                    : bindings[p]?.Type ?? (mentioned.Contains(p) ? TypeExpr.Any : Never))
+            ];
         return applied.All(a => a.Equals(TypeExpr.Any)) ? record : SumTypes.Applied(record, use with { Arguments = applied });
+
+        TypeExpr Filled(TypeExpr said) =>
+            Variables(said).All(v => !unknown.Contains(v) && bindings[v] is not null) ? bindings.Apply(said) : TypeExpr.Any;
 
         static IReadOnlyList<string> Variables(TypeExpr type)
         {
@@ -261,9 +267,10 @@ internal sealed partial class Inference(ITypeSource source)
             : [];
 
     // The declared type of a field of a case, with what the sum is applied to filled in; Any where that is not known.
-    private static TypeExpr FieldType(TypeExpr declared, TypeDef sum, IReadOnlyList<TypeExpr> arguments)
+    private static TypeExpr FieldType(TypeExpr declared, TypeDef sum, TypeCase made, IReadOnlyList<TypeExpr> arguments)
     {
-        var filled = SumTypes.Filled(declared, sum, arguments);
+        var solved = SumTypes.Solve(sum, made, arguments);
+        var filled = TypeSubstitution.Of(declared, v => solved?.GetValueOrDefault(v.Name) ?? TypeExpr.Any);
         return Unify.HasVariables(filled) ? TypeExpr.Any : filled;
     }
 
@@ -611,7 +618,7 @@ internal sealed partial class Inference(ITypeSource source)
             || definition.Case(use.CaseName ?? definition.Name) is not { } made)
             return null;
         return new(made.Name,
-            [.. made.Fields.Select(f => (f.Name, FieldType(f.Type, definition, use.Arguments), default(SourcePosition)))]);
+            [.. made.Fields.Select(f => (f.Name, FieldType(f.Type, definition, made, use.Arguments), default(SourcePosition)))]);
     }
 
     private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, RecordStaticType record) =>
@@ -620,8 +627,9 @@ internal sealed partial class Inference(ITypeSource source)
     // A case of a sum is read with its fields untyped, so their types come from the declaration.
     private static TypeExpr DeclaredIn(RecordStaticType record, RecordStaticType.Field field, IReadOnlyList<TypeExpr> arguments) =>
         record.Declared is { Definition: { Kind: TypeDefKind.Sum } sum } use
-        && sum.Case(use.CaseName ?? sum.Name)?.Fields.FirstOrDefault(f => f.Name == field.Name) is { } declared
-            ? FieldType(declared.Type, sum, arguments)
+        && sum.Case(use.CaseName ?? sum.Name) is { } made
+        && made.Fields.FirstOrDefault(f => f.Name == field.Name) is { } declared
+            ? FieldType(declared.Type, sum, made, arguments)
             : field.Type;
 
     private static SourcePosition PositionOf(SExprBase written, List call) =>

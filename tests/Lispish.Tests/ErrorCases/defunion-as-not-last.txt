@@ -1,0 +1,7 @@
+error: Bad case type
+  ┌─ defunion-as-not-last.lsp:1:42
+  │
+1 │ (defunion Expr<T> (lit (n :type Integer) :as (Expr Integer) (m :type Integer)))
+  │                                          ^^^ this is not at the end of the case
+
+Write the case as (lit ... :as (Expr Integer)).
