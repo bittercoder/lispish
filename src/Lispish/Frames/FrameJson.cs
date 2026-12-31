@@ -46,7 +46,7 @@ internal sealed class JsonData(JsonElement element) : FrameData
         _ => NilValue.Instance
     };
 
-    private static SExprBase Number(JsonElement element)
+    internal static SExprBase Number(JsonElement element)
     {
         var text = element.GetRawText();
         if (text.AsSpan().ContainsAny('.', 'e', 'E')) return new DoubleValue(element.GetDouble());

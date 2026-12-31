@@ -91,14 +91,9 @@ internal static partial class DotNet
         ref Utf8JsonReader reader, TypeExpr? type, RecordType owner, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.Null) return NilValue.Instance;
+        type = Unwrapped(type);
         switch (type)
         {
-            case BoundedType bounded:
-                return ReadAs(ref reader, bounded.Type, owner, options);
-            case WhereType where:
-                return ReadAs(ref reader, where.Type, owner, options);
-            case UnionType union when union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one]:
-                return ReadAs(ref reader, one, owner, options);
             case ValuesType values when values.Values.All(v => v.Value is KeywordValue or NilValue)
                                         && reader.TokenType == JsonTokenType.String:
                 return new KeywordValue(reader.GetString()!.TrimStart(':'));
@@ -125,27 +120,8 @@ internal static partial class DotNet
         var token = reader.TokenType;
         switch (named.Name)
         {
-            case "List" or "Seq" when token == JsonTokenType.StartArray:
-                return new List(ReadItems(ref reader, _ => first, owner, options));
-            case "Vector" when token == JsonTokenType.StartArray:
-                return VectorValue.Of(ReadItems(ref reader, _ => first, owner, options));
-            case "LazySeq" when token == JsonTokenType.StartArray:
-                var made = new List(ReadItems(ref reader, _ => first, owner, options));
-                return new LazySeq(() => made);
-            case "Ratio" when token == JsonTokenType.String && reader.GetString()!.Split('/') is [var top, var bottom]
-                              && BigInteger.TryParse(top, CultureInfo.InvariantCulture, out var numerator)
-                              && BigInteger.TryParse(bottom, CultureInfo.InvariantCulture, out var denominator)
-                              && !denominator.IsZero:
-                return Numbers.Ratio(numerator, denominator);
-            case "Set" when token == JsonTokenType.StartArray:
-                return new SetValue([.. ReadItems(ref reader, _ => first, owner, options)]);
-            case "Array" when token == JsonTokenType.StartArray:
-                var items = ReadItems(ref reader, _ => first, owner, options);
-                var element = first is null ? typeof(object) : TypeRules.Carry(first).Carrier;
-                // Items that do not fit are left as a list, which the field then refuses.
-                return TryConvert(new List(items), element.MakeArrayType(), out var array)
-                    ? new DotNetObject(array.Value!)
-                    : new List(items);
+            case "List" or "Seq" or "Vector" or "Set" or "LazySeq" or "Array" when token == JsonTokenType.StartArray:
+                return Collection(named, ReadItems(ref reader, _ => first, owner, options));
             case "Map" when token == JsonTokenType.StartObject:
                 var (keys, values) = named.Arguments.Count == 2 ? (first, named.Arguments[1]) : (null, null);
                 return ReadMap(ref reader, key => ReadKey(key, keys, owner, options), _ => values, owner, options);
@@ -155,8 +131,12 @@ internal static partial class DotNet
                 return new Symbol(reader.GetString()!);
             // Larger than a long can be written for an Integer, so it can be read.
             case "BigInteger" or "Integer" when token == JsonTokenType.Number:
-                using (var number = JsonDocument.ParseValue(ref reader))
-                    return Numbers.Integer(BigInteger.Parse(number.RootElement.GetRawText(), CultureInfo.InvariantCulture));
+                return ReadNumber(ref reader);
+            case "Ratio" when token == JsonTokenType.String && reader.GetString()!.Split('/') is [var top, var bottom]
+                              && BigInteger.TryParse(top, CultureInfo.InvariantCulture, out var numerator)
+                              && BigInteger.TryParse(bottom, CultureInfo.InvariantCulture, out var denominator)
+                              && !denominator.IsZero:
+                return Numbers.Ratio(numerator, denominator);
             default:
                 var carrier = BuiltInType.All.TryGetValue(named.Name, out var built) ? built.Carrier
                     : TryFindType(named.Name, out var found) ? found : null;
@@ -178,22 +158,39 @@ internal static partial class DotNet
     {
         switch (reader.TokenType)
         {
-            case JsonTokenType.Null: return NilValue.Instance;
             case JsonTokenType.True: return BooleanValue.True;
             case JsonTokenType.False: return BooleanValue.False;
             case JsonTokenType.String: return new StringValue(reader.GetString()!);
             case JsonTokenType.StartArray: return VectorValue.Of(ReadItems(ref reader, _ => null, owner, options));
             case JsonTokenType.StartObject:
                 return ReadMap(ref reader, key => new StringValue(key), _ => null, owner, options);
-            default:
-                if (reader.TryGetInt64(out var whole)) return Numbers.Int(whole);
-                using (var number = JsonDocument.ParseValue(ref reader))
-                {
-                    var text = number.RootElement.GetRawText();
-                    return text.AsSpan().IndexOfAny('.', 'e', 'E') < 0
-                        ? Numbers.Integer(BigInteger.Parse(text, CultureInfo.InvariantCulture))
-                        : new DoubleValue(number.RootElement.GetDouble());
-                }
+            default: return ReadNumber(ref reader);
+        }
+    }
+
+    private static SExprBase ReadNumber(ref Utf8JsonReader reader)
+    {
+        if (reader.TryGetInt64(out var whole)) return Numbers.Int(whole);
+        using var number = JsonDocument.ParseValue(ref reader);
+        return JsonData.Number(number.RootElement);
+    }
+
+    private static SExprBase Collection(NamedType named, SExprBase[] items)
+    {
+        switch (named.Name)
+        {
+            case "Vector": return VectorValue.Of(items);
+            case "Set": return new SetValue([.. items]);
+            case "LazySeq":
+                var made = new List(items);
+                return new LazySeq(() => made);
+            case "Array":
+                // Items that do not fit are left as a list, which the field then refuses.
+                var element = named.Arguments.Count > 0 ? TypeRules.Carry(named.Arguments[0]).Carrier : typeof(object);
+                return TryConvert(new List(items), element.MakeArrayType(), out var array)
+                    ? new DotNetObject(array.Value!)
+                    : new List(items);
+            default: return new List(items);
         }
     }
 
@@ -225,7 +222,7 @@ internal static partial class DotNet
     {
         BoundedType bounded => Unwrapped(bounded.Type),
         WhereType where => Unwrapped(where.Type),
-        UnionType union when union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one] => Unwrapped(one),
+        UnionType union when TypeSubstitution.WithoutNil(union) is var one && one != (TypeExpr)union => Unwrapped(one),
         _ => type
     };
 
@@ -236,7 +233,7 @@ internal static partial class DotNet
     private static SExprBase ReadKey(string key, TypeExpr? type, RecordType owner, JsonSerializerOptions options)
     {
         // An enum's own value is written as a key as it prints, such as :red, and a keyword as its name.
-        if (type is NamedType named && TryFindType(named.Name, out var found) && found.IsEnum && key.StartsWith(':'))
+        if (key.StartsWith(':') && type is NamedType named && TryFindType(named.Name, out var found) && found.IsEnum)
             return TryConvert(new KeywordValue(key[1..]), found, out var member)
                 ? ToLispish(member.Value)
                 : new KeywordValue(key[1..]);
