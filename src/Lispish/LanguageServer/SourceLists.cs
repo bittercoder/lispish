@@ -18,10 +18,27 @@ internal sealed class SourceLists(string text)
             var index = new TextIndex(text);
             var pending = new Stack<SExprBase>(Forms);
             while (pending.TryPop(out var code))
-                if (code is List { IsEmpty: false } list)
+                // Lists are found in vectors, sets and maps too, as in the bindings of a let.
+                switch (code)
                 {
-                    if (list.Position.IsKnown) _at.TryAdd(index.Offset(list.Position), list);
-                    foreach (var item in list) pending.Push(item);
+                    case List { IsEmpty: false } list:
+                        if (list.Position.IsKnown) _at.TryAdd(index.Offset(list.Position), list);
+                        foreach (var item in list) pending.Push(item);
+                        break;
+                    case VectorValue vector:
+                        foreach (var item in vector.Items) pending.Push(item);
+                        break;
+                    case SetValue set:
+                        foreach (var item in set.Items) pending.Push(item);
+                        break;
+                    case MapValue map:
+                        foreach (var entry in map.Items)
+                        {
+                            pending.Push(entry.Key);
+                            pending.Push(entry.Value);
+                        }
+
+                        break;
                 }
         }
 

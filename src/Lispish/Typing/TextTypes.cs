@@ -47,7 +47,7 @@ internal static class TextTypes
         try
         {
             var (name, _, type) = Evaluator.ReadDeftype(form);
-            return (name.Name, TypeSyntax.Read(type));
+            return (GenericName.Bare(name.Name), TypeSyntax.Read(type));
         }
         catch (EvalException)
         {
