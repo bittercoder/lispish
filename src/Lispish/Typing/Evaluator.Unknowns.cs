@@ -15,6 +15,8 @@ public sealed partial class Evaluator
             var closure = value as ClosureValue ?? (value as BuiltinFunction)?.Async;
             // What was imported belongs to the module that defined it.
             if (closure is null || !ReferenceEquals(closure.Environment, scope) || closure.Name != name) continue;
+            // The test that defunion makes for a union is not the program's to declare.
+            if (name.EndsWith('?') && IsUnionName(name[..^1], scope)) continue;
 
             if (closure.Returns is null)
             {

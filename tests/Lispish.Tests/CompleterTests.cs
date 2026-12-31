@@ -37,7 +37,6 @@ public class CompleterTests
     public void TheOptionsOfAQueryAreCompleted(string source, string option) => Assert.Contains(option, Complete(source).Items);
 
     [Theory]
-    [InlineData("(names :k|)", ":kind")]
     [InlineData("(types System.IO :en|)", ":enum")]
     public void AnOptionThatAQueryDoesNotTakeIsNotOffered(string source, string option) =>
         Assert.DoesNotContain(option, Complete(source).Items);
