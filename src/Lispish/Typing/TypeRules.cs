@@ -64,10 +64,14 @@ internal static class TypeRules
     /// </summary>
     public static bool Accepts(SExprBase value, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes = null) => type switch
     {
+        _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use)
+            && (use.Arguments.Count == 0 || TypeArguments.Accepts((RecordValue)value, use.Arguments, passes)),
         NamedType named => AcceptsNamed(value, named, passes),
-        DeclaredType declared => declared.Record is { } own
+        DeclaredType declared => (declared.Record is { } own
             ? value is RecordValue made && made.Type == own
-            : passes?.Invoke(declared.Test!, value) ?? true,
+            : passes?.Invoke(declared.Test!, value) ?? true)
+            && (declared.Arguments.Count == 0 || value is not RecordValue { Type.Sum: not null } applied
+                || TypeArguments.Accepts(applied, declared.Arguments, passes)),
         UnionType union => union.Choices.Any(c => Accepts(value, c, passes)),
         IntersectionType all => all.All.All(c => Accepts(value, c, passes)),
         ValuesType values => values.Open || values.Has(value),
