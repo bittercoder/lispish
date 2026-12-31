@@ -56,7 +56,7 @@ public sealed partial class Evaluator
         var closure = MakeClosure(name, parameters, BindingList.Build([NilValue.Instance], at), env, at);
         var map = closure.Parameters.ToImmutableDictionary(
             p => (SExprBase)new KeywordValue(p), p => (SExprBase)new Symbol(p));
-        return closure with { Body = [new MapValue(map)], Doc = doc };
+        return closure with { Body = [new MapValue(map)], Doc = doc, DefinedAt = at };
     }
 
     /// <summary>The parts of <c>defmeta</c>, checked as far as they can be without running it.</summary>
@@ -114,7 +114,7 @@ public sealed partial class Evaluator
     {
         var (name, doc, parameters, targets, repeats) = ReadDefmeta(form);
         RequireBindable(name, env);
-        var shape = KeyShape(name.Name, parameters, doc, env, form.Position);
+        var shape = KeyShape(name.Name, parameters, doc, env, name.Position);
         env.DefineChecked(name.Name, new MetaKey(name.Name, shape, targets, repeats));
         return name;
     }

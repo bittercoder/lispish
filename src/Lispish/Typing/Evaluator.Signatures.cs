@@ -7,24 +7,33 @@ public sealed partial class Evaluator
     // (signature name) is the record that completion, help and errors read, as data.
     private void DefineSignatures() => DefineBuiltin("%signature", args =>
     {
+        var scope = _replScope ?? _global;
+        if (NameOfTypeValue(args[0], scope) is { } typed) args = [typed];
+        if (args[0] is Symbol { Package: { } package } method)
+        {
+            var overloads = DotNetSignatures(package, method.Name, scope);
+            if (overloads.Count > 0) return new List([.. overloads.Select(Data)]);
+            throw NothingCalled($"{package}:{method.Name}", $"{package} has no method {method.Name}",
+                "Check how it is spelled; (reflect " + package + ") lists its members.");
+        }
+
         var name = args[0] is Symbol symbol ? symbol.Name
             : args[0] is StringValue text ? text.Value
             : throw NotA(0, "signature", "a name, such as map", args[0]);
-        if (FormOf(name) is null && !(_replScope ?? _global).TryLookup(name, out _))
-            throw new EvalException($"signature: {name} is not defined", default)
+        var bound = TryLookupNamed(name, scope, out var value);
+        if (FormOf(name) is null && !bound)
+            throw NothingCalled(name, $"nothing is called {name} here",
+                $"Define {name} before asking for its signature, or check how it is spelled.");
+        var effect = FormOf(name) is null && value is ClosureValue or BuiltinFunction or GenericFunction
+            ? EffectsOf(value!, name, scope).Effect
+            : Effect.Unknown;
+        return new List([.. TypedSignaturesOf(name, scope).Select(s => Data(s with { Effect = effect }))]);
+
+        static EvalException NothingCalled(string name, string label, string hint) =>
+            new($"signature: {name} is not defined", default)
             {
-                Explain = _ => new Diagnostic("Unknown name")
-                {
-                    Primary = new Label(default, $"nothing is called {name} here"),
-                    Hint = $"Define {name} before asking for its signature, or check how it is spelled."
-                }
+                Explain = _ => new Diagnostic("Unknown name") { Primary = new Label(default, label), Hint = hint }
             };
-        var scope = _replScope ?? _global;
-        var effect = FormOf(name) is null && scope.TryLookup(name, out var value)
-            && value is ClosureValue or BuiltinFunction or GenericFunction
-                ? EffectsOf(value, name, scope).Effect
-                : Effect.Unknown;
-        return new List([.. SignaturesOf(name).Select(s => Data(s with { Effect = effect }))]);
     }, signature: ["name"]);
 
     private static SExprBase Data(CallSignature signature) => Entries(

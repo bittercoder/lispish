@@ -24,6 +24,11 @@ public sealed class RecordType : LispType
 
     internal Environment? Scope { get; init; }
 
+    /// <summary>The doc string written after the name, or null.</summary>
+    internal string? Doc { get; init; }
+
+    internal SourcePosition DefinedAt { get; init; }
+
     /// <summary>The module the record was defined in, which is its namespace in .NET, or null.</summary>
     internal string? Space { get; init; }
 

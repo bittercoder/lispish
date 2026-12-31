@@ -596,7 +596,7 @@ public sealed partial class Evaluator
 
         var (name, value) = args[0] switch
         {
-            Symbol symbol when scope.TryLookup(symbol.Name, out var found) => (symbol.Name, found),
+            Symbol symbol when TryLookupNamed(symbol.Name, scope, out var found) => (symbol.Name, found),
             Symbol symbol => throw new EvalException($"effect-of: {symbol.Name} is not defined", default)
             {
                 Explain = _ => new Diagnostic("Unknown name")

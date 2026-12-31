@@ -83,6 +83,8 @@ internal static partial class CoreEvalContext
         internal IEnumerable<(string Name, string? Space, string Kind)>? TypesExported(string module) =>
             context.Evaluator.TypesExported(module);
 
+        internal SExprBase TypeWritten(SExprBase written) => context.Evaluator.TypeWritten(written, context.WrittenIn);
+
         internal IReadOnlyList<TypeValue>? ValuesOf(SExprBase type) => context.Evaluator.ValuesOf(type, context.WrittenIn);
 
         /// <summary>A record type that the language has, to make records of.</summary>

@@ -9,7 +9,7 @@ public sealed partial class Evaluator
 {
     internal static RecordShape ReadDefrecord(List form, Environment env)
     {
-        var parts = WithoutMeta(form).Left.ToArray();
+        var parts = WithoutMeta(WithoutRecordDoc(form).Left).Left.ToArray();
         var isStruct = parts.Length > 2 && parts[2] is KeywordValue { Name: "struct" };
         var at = isStruct ? 3 : 2;
         var members = parts.Length == at + 2 && parts[at + 1] is List { IsEmpty: false, First: KeywordValue { Name: "members" } } written_
@@ -52,13 +52,23 @@ public sealed partial class Evaluator
         return new(name, fields.MoveToImmutable(), types.MoveToImmutable(), isStruct, members);
     }
 
+    // A doc string follows the name, so the rest of the form is read without it.
+    internal static (List Left, string? Doc) WithoutRecordDoc(List form)
+    {
+        if (form.Count < 4 || form[2] is not StringValue doc) return (form, null);
+        var items = form.ToArray();
+        return (new([.. items[..2], .. items[3..]]) { Position = form.Position }, doc.Value);
+    }
+
     // (defrecord name [field...]) binds a constructor (name) and a predicate (name?) in the current scope.
     internal Symbol EvalDefrecord(List form, Environment env)
     {
         var (name, fields, written, isStruct, members) = ReadDefrecord(form, env);
         var context = LoadContext(null);
+        var (undocumented, doc) = WithoutRecordDoc(form);
         var type = new RecordType(name.Name, fields, this)
         {
+            Doc = doc, DefinedAt = name.Position,
             Scope = env, Space = env.ModuleName, IsStruct = isStruct,
             Members = members is null ? null : DescribeMembers(name.Name, members, env),
             Emit = record => DotNet.MakeRecords(context, record.Union?.Cases ?? [record], record.Union),
@@ -69,7 +79,7 @@ public sealed partial class Evaluator
         type.Numbers = [.. type.Types.Select(d => d is null ? null : FractionalCarrier(d.Type))];
         // Members are read and their functions made where they are written, so the class is made there too. Those that a
         // union gives its cases are made once every case is known, so that they can match on the union.
-        var (bare, clauses) = WithoutMeta(form);
+        var (bare, clauses) = WithoutMeta(undocumented);
         type.SharedMembers = clauses.Any(c => c is { Count: > 1 } && c[1] is KeywordValue { Name: "later" });
         if (members is not null && !type.SharedMembers) Define(form, "defrecord", () => type.ClrType());
         var meta = new MetaSet();
@@ -233,7 +243,7 @@ public sealed partial class Evaluator
             ? new RecordValue(type, CheckFields(type, args)) { Position = at }
             : throw WrongArity(type, args.Count, definedAt))
             {
-                Signature = CallSignature.Of(type.Name, type.Fields), Doc = $"Makes a {type.Name} record from its fields.",
+                Signature = CallSignature.Of(type.Name, type.Fields), Doc = type.Doc ?? $"Makes {("AEIOU".Contains(char.ToUpperInvariant(type.Name[0])) ? "an" : "a")} {type.Name} record from its fields.",
                 Makes = type
             });
         DefineRecordPredicate(type, env);

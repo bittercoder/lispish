@@ -46,7 +46,7 @@ public sealed partial class Evaluator
             ? new TypeVariable(symbol.Name)
             : TypeNamedBy(symbol, env), keyword => ConstraintNamedBy(keyword, env));
         var type = variables.Count == 0 ? read.Named(name.Name) : new GenericType(name.Name, variables, read);
-        env.Define(name.Name, new TypeAliasValue(name.Name, type, doc));
+        env.Define(name.Name, new TypeAliasValue(name.Name, type, doc) { DefinedAt = name.Position });
         _aliasedTypes[name.Name] = true;
         return name;
     }

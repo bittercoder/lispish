@@ -45,7 +45,7 @@ public sealed partial class Evaluator
 
     internal Symbol EvalDefenum(List form, Environment env)
     {
-        var (name, _, values) = ReadDefenum(form);
+        var (name, doc, values) = ReadDefenum(form);
         RequireBindable(name, env);
         var collectible = !_loadingCore && DefaultAssemblyLoadContext == AssemblyLoadContextKind.Collectible;
         var meta = new MetaSet();
@@ -54,7 +54,9 @@ public sealed partial class Evaluator
             if (MetaClause.Is(item)) ReadMeta((List)item, meta, "enum", env);
             else if (MetaClause.Strip(item) is (var bare, { } clause))
                 ReadMeta(clause, meta.Member(((KeywordValue)(bare is List pair ? pair.First : bare)).Name), "enum-value", env);
-        env.DefineAlias(name.Name, Made(DotNet.DefineEnum(env.ModuleName, name.Name, values, collectible)));
+        var made = Made(DotNet.DefineEnum(env.ModuleName, name.Name, values, collectible));
+        env.DefineAlias(name.Name, made);
+        _enumSites[made] = (doc, name.Position);
         Annotate(env, name.Name, meta, form.Position);
         return name;
     }

@@ -12,23 +12,46 @@ public sealed partial class Evaluator
         // (doc-string 'name) is what (doc name) prints: the signature, or the kind if it has none, then the doc.
         DefineBuiltin("doc-string", args =>
         {
-            var name = args.Count == 1 && args[0] is Symbol or StringValue
-                ? args[0] is Symbol symbol ? symbol.Name : ((StringValue)args[0]).Value
-                : throw EvalException.Misused("doc-string expects (doc-string 'name)");
-            // A macro is brief in a list of names, but how it is written is what its doc is read for.
-            var written = TryGlobalValue(name, out var value) && value is MacroValue macro
-                ? macro.Shape is { } shape
-                    ? MacroShape.Named(shape, name).Signature
-                    : $"({string.Join(" ", macro.Parameters.Select(p => p.ToSyntax()).Prepend(name))})"
-                : Brief(name);
-            return written is { } brief
-                ? new StringValue(string.Join('\n', new[] { brief, TypeNoteOf(name, sayUnknown: false), DocOf(name) }.OfType<string>()))
-                : throw new EvalException($"doc-string: {name} is not defined", default);
+            var env = _replScope ?? _global;
+            var name = args.Count != 1 ? null
+                : args[0] is Symbol symbol ? symbol.Package is null ? symbol.Name : $"{symbol.Package}:{symbol.Name}"
+                : args[0] is StringValue text ? text.Value
+                : NameOfTypeValue(args[0], env)?.Name;
+            if (name is null) throw EvalException.Misused("doc-string expects (doc-string 'name)");
+            return new StringValue(DocText(name, env)
+                ?? throw new EvalException($"doc-string: {name} is not defined", default));
         },
-            signature: ["name"], doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
+            signature: ["name"], doc: "What doc prints of a name: how it is written or what kind of type it is, its types and effect, what it does if that was written, its metadata and where it is defined.");
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
         _core.DefineType(_nameType);
         DefineRecordPredicate(_nameType, _core);
+    }
+
+    private string? DocText(string name, Environment env)
+    {
+        if (env.TryLookup(name, out var held) && NameOfTypeValue(held, env) is { } typed) name = typed.Name;
+        if (name.IndexOf(':') is var colon and > 0)
+        {
+            var ways = DotNetSignatures(name[..colon], name[(colon + 1)..], env);
+            return ways.Count == 0 ? null
+                : Lines([.. ways.Select(DotNetText), $"Effect: {ways[0].Effect.ToString().ToLowerInvariant()}."]);
+        }
+
+        if (FormOf(name) is null && DescribeTypeOrKey(name, env) is { } described) return described;
+        var bound = TryLookupNamed(name, env, out var value);
+        // A macro is brief in a list of names, but how it is written is what its doc is read for.
+        var written = bound && value is MacroValue macro
+            ? macro.Shape is { } shape
+                ? MacroShape.Named(shape, name).Signature
+                : $"({string.Join(" ", macro.Parameters.Select(p => p.ToSyntax()).Prepend(name))})"
+            : Brief(name) ?? (bound ? SignatureOfValue(name, value)?.ToString() : null);
+        if (written is null) return null;
+        var own = FormOf(name) is null && bound && value is ClosureValue or GenericFunction && !IsLibrarys(name, value);
+        var effect = own ? EffectsOf(value, name, env).Effect : Effect.Unknown;
+        return Lines(written, TypeNoteOf(name, sayUnknown: false),
+            effect == Effect.Unknown ? null : $"Effect: {effect.ToString().ToLowerInvariant()}.",
+            DocOf(name) ?? (value as ClosureValue)?.Doc, own ? MetaLine(name, env) : null,
+            own ? PlaceLine((value as ClosureValue)?.DefinedAt ?? (value as GenericFunction)?.DefinedAt ?? default) : null);
     }
 
     /// <summary>What is said of the types of what a name at the top level calls, or null.</summary>
