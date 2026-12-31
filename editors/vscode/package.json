@@ -244,6 +244,18 @@
               "default": "warning",
               "description": "A call to an async function whose task is neither awaited nor kept."
             },
+            "strict": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "What strict mode asks of a file or project that is in it."
+            },
             "shadowed-form": {
               "type": "string",
               "enum": [

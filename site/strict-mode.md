@@ -1,0 +1,58 @@
+# Strict mode
+
+Strict mode asks `lispish check` and your editor to report code whose types can't be told before it runs. Turn it on for
+one file with `(strict)` at the top:
+
+```lisp
+(strict)
+
+(defn total [(prices :type (List Integer))] :returns Integer
+  (reduce + 0 prices))
+
+(total (list 3 4))   ;=> 7
+```
+
+To turn it on for every file of a [project](projects.md), add `(:strict)` to `project.lsp`. A program runs the same way
+in strict mode as out of it.
+
+## Results
+
+Every function needs a result type, either declared with `:returns` or worked out from its body. Where Lispish works
+one out, your editor shows it as a hint, with a fix that writes it down. A result it can't work out is an error, such as
+that of a recursive function or of one that gives back an untyped parameter.
+
+## Unknown values
+
+A value of unknown type can't be given to a parameter that has a type, including a built-in function's:
+
+```lisp no-run
+(defn double [n] :returns Integer
+  (* n 2))   ; error: the type of n is unknown until it runs
+```
+
+Declare the parameter, as in `(n :type Integer)`. For a value from outside, check it with
+[`expect`](checking-values.md), or ask with `matches?` before the call. .NET calls aren't held to this.
+
+## Every case
+
+A `match` over an [enum or a set of values](value-sets.md), or over a [union](unions.md) of records, has to cover every
+case, or end with `:else`. An enum that allows `nil` needs a clause for `nil` too.
+
+```lisp no-run
+(defenum Colour :red :green)
+
+(defn name-of [(c :type Colour)] :returns String
+  (match c :red "R"))   ; error: missing :green
+```
+
+## Before you turn it on
+
+`(strict-check my.module)` lists what strict mode would report of a loaded module. Without a module it looks at what is
+written and defined here.
+
+```lisp
+(defn id [x] x)
+
+(:title (first (strict-check)))
+;=> "Result of unknown type"
+```
