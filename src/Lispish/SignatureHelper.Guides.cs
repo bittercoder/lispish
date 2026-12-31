@@ -22,7 +22,7 @@ public sealed partial class SignatureHelper
             if (call is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }) continue;
             var name = text[head.Start..head.End];
             var guides = Guides.Of(name);
-            // What the program has by the name is not what the guides are of.
+            // As for the hint at a part, the program's own function of the name has no guides.
             if (guides.Count == 0 || locals.Contains(name)
                 || (DefinedIn(text, syntax, name) ?? Elsewhere?.Invoke(name, head.Start)) is not null)
                 continue;

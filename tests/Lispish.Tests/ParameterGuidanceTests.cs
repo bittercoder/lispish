@@ -75,22 +75,37 @@ public partial class ParameterGuidanceTests
         var weak = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var (lead, name, words) in calls)
             for (var i = 0; i < words.Count; i++)
-                if (IsStructured(words[i]) && !Guided(helper, lead + Before(words, i), words[i]))
+                if (IsStructured(words[i]) && !Guided(helper, lead, words, i))
                     weak.Add($"{name} {words[i]}");
         return weak;
     }
 
-    // What may be left out before the part is left out, so the cursor is where the part is first written.
-    private static string Before(IReadOnlyList<string> words, int at) =>
-        string.Concat(Enumerable.Repeat("x ", words.Take(at).Count(word => !word.StartsWith('['))));
-
-    private static bool Guided(SignatureHelper helper, string lead, string word)
+    // The call written on from its name until the cursor is at the part, or as near to it as can be got: each time the
+    // item that moves it on least. A part written in brackets may be a list that has to be there, such as [field...].
+    private static string UpTo(SignatureHelper helper, string lead, int part)
     {
+        for (var active = helper.At(lead, lead.Length)?.Active; active < part;)
+        {
+            var next = new[] { "x ", "[x] ", "\"x\" ", "(x) ", ":x " }
+                .Select(item => (Lead: lead + item, helper.At(lead + item, lead.Length + item.Length)?.Active))
+                .Where(n => n.Active > active && n.Active <= part)
+                .OrderBy(n => n.Active)
+                .FirstOrDefault();
+            if (next.Lead is null) break;
+            (lead, active) = (next.Lead, next.Active);
+        }
+
+        return lead;
+    }
+
+    private static bool Guided(SignatureHelper helper, string start, IReadOnlyList<string> words, int part)
+    {
+        var lead = UpTo(helper, start, part);
         var line = helper.At(lead, lead.Length);
         var inside = new[] { "[", "(", "[[", "[(", "{" }.Any(open =>
             helper.At(lead + open, lead.Length + open.Length) is { } inner && inner.Label != line?.Label);
         // A part written as a list of its own needs the line for it: a sentence about it is not enough.
-        return inside || line?.Hint is not null && !word.Contains('(');
+        return inside || line?.Hint is not null && line.Active == part && !words[part].Contains('(');
     }
 
     private static List<string> Listed() =>
@@ -170,7 +185,7 @@ public partial class ParameterGuidanceTests
         foreach (var word in words)
         {
             if (FixedSetOption().Match(word) is not { Success: true } option) continue;
-            var written = lead + Before(words, words.IndexOf(word)) + $":{option.Groups[1].Value} ";
+            var written = UpTo(helper, lead, words.IndexOf(word)) + $":{option.Groups[1].Value} ";
             if (helper.At(written, written.Length)?.Hint?.StartsWith($"{option.Groups[1].Value}: :", StringComparison.Ordinal) != true)
                 silent.Add($"{name} {word}");
         }
@@ -215,7 +230,7 @@ public partial class ParameterGuidanceTests
         {
             var found = calls.FirstOrDefault(c => c.Words.Contains(guide.Word));
             Assert.True(found.Words is not null, $"No signature of {form} has {guide.Word}");
-            Check(helper, guide, found.Lead + Before(found.Words, found.Words.IndexOf(guide.Word)));
+            Check(helper, guide, UpTo(helper, found.Lead, found.Words.IndexOf(guide.Word)));
         }
     }
 
@@ -239,7 +254,7 @@ public partial class ParameterGuidanceTests
             foreach (var part in shape.Parts)
             {
                 Assert.Contains(part.Word, shape.Words);
-                Check(helper, part, open + Before(shape.Words, shape.Words.ToList().IndexOf(part.Word)));
+                Check(helper, part, UpTo(helper, open, shape.Words.ToList().IndexOf(part.Word)));
             }
         }
     }

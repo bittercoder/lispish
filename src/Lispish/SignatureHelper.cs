@@ -237,12 +237,14 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             var values = argument is null ? null : HintOf(argument);
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
             if (active >= 1) hint ??= completer.StillToImplement(text, list);
+            hint ??= values;
+            // What the program has by the name is not what the guides are of.
             if (own is null && forwarded is null && active >= 0 && active < fitting.Count)
-                hint ??= values ?? Guides.Of(name).FirstOrDefault(g => g.Word == fitting[active])?.Hint;
+                hint ??= Guides.Of(name).FirstOrDefault(g => g.Word == fitting[active])?.Hint;
             var called = forwarded?.Target ?? name;
             yield return ([.. shownWays.Select((w, i) => Line(w.Name, w.Parameters, active) with
             {
-                Hint = i == chosenWay ? hint ?? values : null,
+                Hint = i == chosenWay ? hint : null,
                 Way = ways[i],
                 Result = ForCall(ways[i], text, list).TypeNote(),
                 Name = called,
