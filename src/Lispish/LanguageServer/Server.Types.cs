@@ -19,9 +19,8 @@ internal sealed partial class Server
             .Where(c => c.Form is { Count: > 1, First: Symbol { Name: "set!" } } && c.Form[1] is Symbol)
             .Select(c => ((Symbol)c.Form[1]).Name));
 
-        // What a protocol or an interface names its functions is in no list of definitions.
-        var members = new HashSet<string>(StringComparer.Ordinal);
-        TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members);
+        var libraries = new Dictionary<string, CallSignature?>(StringComparer.Ordinal);
+        HashSet<string>? members = null;
 
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
 
@@ -86,17 +85,31 @@ internal sealed partial class Server
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
                     Report(wrong);
-            else if (!skipped.Holds(new TextRange(call.Start, call.End)) && Library(use.Name) is { } library)
+            else if (!skipped.Holds(new TextRange(call.Start, call.End)))
+            {
+                if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
+                if (library is null) continue;
                 foreach (var wrong in Evaluator.UnfitArguments(library, written, Read, DeclaredAs))
                     Report(wrong);
+            }
         }
 
         // The signature of the library's function that a name calls, where the file has no other by it.
         CallSignature? Library(string name) =>
-            _crossFile.OriginOf(file, name) is null && file.Definitions.All(d => d.Name != name) && !members.Contains(name)
+            _crossFile.OriginOf(file, name) is null && file.Definitions.All(d => d.Name != name)
             && (Session is null || Evaluator.ValueWithoutRunning(name, Session) == Evaluator.ValueWithoutRunning(name))
-                ? Evaluator.LibrarySignature(name)
+            && Evaluator.LibrarySignature(name) is { } signature && !Members().Contains(name)
+                ? signature
                 : null;
+
+        // What a protocol or an interface names its functions is in no list of definitions.
+        HashSet<string> Members()
+        {
+            if (members is not null) return members;
+            members = new HashSet<string>(StringComparer.Ordinal);
+            TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members);
+            return members;
+        }
 
         // What a name calls, where there is one thing that it can be.
         (ClosureValue Closure, bool Macro)? Callee(string name)
