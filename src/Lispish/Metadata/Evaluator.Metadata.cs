@@ -257,6 +257,20 @@ public sealed partial class Evaluator
 
     private string? TextOf(MetaSet set, string key, string parameter) => (Given(set, key, parameter) as StringValue)?.Value;
 
+    private string? MetaDocOf(string name, Environment env) =>
+        NamedMeta(name, env) is { } set ? TextOf(set, "doc", "text") : null;
+
+    // By the module's name, which is not bound to anything.
+    private readonly ConcurrentDictionary<string, MetaSet> _moduleMeta = new(StringComparer.Ordinal);
+
+    private void ReadModuleMeta(string module, List? clause, Environment scope)
+    {
+        var set = new MetaSet();
+        ReadMeta(clause, set, "module", scope);
+        if (set.IsEmpty) _moduleMeta.TryRemove(module, out _);
+        else _moduleMeta[module] = set;
+    }
+
     private bool IsPrivate(Environment env, string name) =>
         _namedMeta.TryGetValue(env, out var names) && names.TryGetValue(name, out var set)
         && set.Has(BuiltInMetaKeys["private"]);
@@ -281,6 +295,7 @@ public sealed partial class Evaluator
         {
             if (env.TryLookupType(symbol.Name, out _)) return NamedMeta(symbol.Name, env);
             if (NamedMeta(symbol.Name, env) is { } own) return own;
+            if (_moduleMeta.TryGetValue(symbol.Name, out var module)) return module;
             var dot = symbol.Name.LastIndexOf('.');
             if (dot > 0)
                 return MetaOf(new Symbol(symbol.Name[..dot]) { Position = symbol.Position }, env)

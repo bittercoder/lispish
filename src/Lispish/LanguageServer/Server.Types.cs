@@ -40,6 +40,18 @@ internal sealed partial class Server
 
         void Report(EvalException error) => Emit(error.Diagnostic, error.Position, error.Detail, "wrong-type");
 
+        void Spelled(Symbol written, string spelled)
+        {
+            var start = index.Offset(written.Position);
+            var range = new TextRange(start, start + written.Name.Length);
+            var message = $"write {spelled} for {written.Name}, which is C#'s name for it";
+            if (SeverityOf("type-spelling", Warning) is not (> 0 and var severity) || !seen.Add((range, message, "type-spelling"))) return;
+            findings.Add(new Finding(range, severity, "type-spelling", message)
+            {
+                Fixes = [new DocumentFix($"Write {spelled}", Confidence.Certain, [(range.Start, range.End, spelled)])]
+            });
+        }
+
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
         {
@@ -61,6 +73,20 @@ internal sealed partial class Server
                     declaredAt[index.Offset(name.Position)] = defined;
                 continue;
             }
+
+            // Read only for how its fields' types are written; the form's own check says what is wrong with it.
+            if (form is { Count: >= 3, First: Symbol { Name: "defrecord" } })
+                foreach (var field in form.Skip(2).OfType<VectorValue>().SelectMany(v => BindingList.Items(v)!)
+                             .OfType<List>().Where(TypeSyntax.IsAnnotated))
+                {
+                    try
+                    {
+                        TypeSyntax.Read(TypeSyntax.Split(field).Type, Named(file, lists));
+                    }
+                    catch (EvalException)
+                    {
+                    }
+                }
 
             if (form is { Count: >= 3, First: Symbol { Name: "deftype" } })
             {
@@ -326,6 +352,7 @@ internal sealed partial class Server
         {
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
             if (!callees.TryGetValue(use.Name, out var callee)) callees[use.Name] = callee = Callee(use.Name);
+            if (use.Name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
             if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
@@ -368,6 +395,24 @@ internal sealed partial class Server
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;
 
         return null;
+
+        // The field names that with is given, where the record that is copied is certain.
+        void CopiedFields(List call)
+        {
+            // A function of the file that has a record's name is what is called, not the record.
+            if (call.Count < 3
+                || call[1] is List { IsEmpty: false, First: Symbol made }
+                    && file.Definitions.Any(d => d.Name == made.Name && d.Form is not ("defrecord" or "defunion"))
+                || KnownAs(call[1])?.Type is not RecordStaticType record)
+                return;
+            var fields = record.Fields.Select(f => f.Name).ToList();
+            for (var i = 2; i < call.Count; i += 2)
+            {
+                if (call[i] is not KeywordValue { Position.IsKnown: true } key || fields.Contains(key.Name)) continue;
+                var diagnostic = Evaluator.UnknownFieldDiagnostic(record.Name, fields, key);
+                Emit(diagnostic, key.Position, diagnostic.Primary!.Text!, "unknown-field");
+            }
+        }
 
         // The signature of the library's function that a name calls, where the file has no other by it.
         CallSignature? Library(string name) =>
@@ -488,6 +533,9 @@ internal sealed partial class Server
         {
             return written =>
             {
+                if (from.Uri == file.Uri && written.Position.IsKnown
+                    && TypeSyntax.Canonical(written.Name) is var spelled && spelled != written.Name)
+                    Spelled(written, spelled);
                 if (!programs.TryGetValue(from.Uri, out var types))
                     programs[from.Uri] = types = TypesOf(from, source, enums);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
@@ -509,9 +557,8 @@ internal sealed partial class Server
         {
             if (value is not KeywordValue keyword) return value;
             var values = type is UnionType union ? union.Choices : [type];
-            var member = DotNet.MemberNameOf(keyword.Name);
             return values.Where(enums.Contains).Cast<ValuesType>().SelectMany(t => t.Values).FirstOrDefault(v =>
-                string.Equals(DotNet.MemberNameOf(((KeywordValue)v.Value).Name), member, StringComparison.OrdinalIgnoreCase))
+                DotNet.SameMember(((KeywordValue)v.Value).Name, keyword.Name))
                 ?.Value ?? value;
         }
     }
@@ -642,6 +689,12 @@ internal sealed partial class Server
             return fields;
         }
 
+        static RecordStaticType CaseRecord(string name, List written) => new(name,
+            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => [.. written.Rest
+                .Select(f => MetaClause.Strip(f).Bare)
+                .Select(f => f is List { IsEmpty: false } typed ? typed.First : f)
+                .OfType<Symbol>().Select(f => new RecordStaticType.Field(f.Name, TypeExpr.Any, default))]));
+
         void Visit(List form, bool own)
         {
             foreach (var (alias, full) in TypeAliases.In(form))
@@ -696,6 +749,11 @@ internal sealed partial class Server
                             new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => FieldsOf(declaredFields, types, own))));
                         break;
                     case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":
+                        // Each case of a union of records is a record. One that is named as its union is comes first.
+                        if (head.Name == "defunion")
+                            foreach (var each in form.Skip(2).OfType<List>())
+                                if (each is { IsEmpty: false, First: Symbol caseName } && !MetaClause.Is(each))
+                                    types.TryAdd(caseName.Name, CaseRecord(caseName.Name, each));
                         types.TryAdd(name, variables.Count > 0 && head.Name == "defunion"
                             ? new GenericType(name, variables, new NamedType(name))
                             : TypeExpr.Any);
