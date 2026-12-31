@@ -16,6 +16,32 @@ with the argument underlined and the declaration shown.
 Types are optional, and you can write one on any of the parameters of `defn`, `fn`, `defn-async` and `defmacro`. `def`
 takes one too, as in `(def (port :type Int32) 8080)`, and checks the value it binds. A later `set!` isn't checked.
 
+## Before it runs
+
+Your editor and [`lispish check`](tools.md) report a value that can't fit, in the words that running would use. They
+judge what is written out, such as `"ten"` or `:lihgt`, and names whose type you declared:
+
+```lisp no-run
+(defn wait [(seconds :type Integer)] seconds)
+
+(wait "ten")   ; error: this is a String
+```
+
+They say nothing where they can't be sure which function is called: a local of the same name, a function passed to
+another, or a name that is defined twice. A `suggest` list is never reported.
+
+At the REPL, `(check form)` gives the same findings as data, and `(infer expression)` gives the type that an expression
+would give. Neither runs what you give it:
+
+```lisp
+(defn wait [(seconds :type Integer)] seconds)
+
+(:message (first (check (wait "ten"))))
+;=> "this is a String"
+(:knowledge (infer (wait 1)))
+;=> :unknown
+```
+
 ## Which types there are
 
 | Written | Takes |

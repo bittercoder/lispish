@@ -1,7 +1,9 @@
 error: Unknown Colour
-  ┌─ value-set-enum-compare.lsp:3:1
+  ┌─ value-set-enum-compare.lsp:3:10
   │
 3 │ (= light :rde)
-  │ ^^^^^^^^^^^^^^ :rde is not a Colour
+  │          ^^^^ :rde is not a Colour
 
 Did you mean :red?
+
+    (= light :red)

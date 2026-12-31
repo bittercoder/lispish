@@ -1,0 +1,11 @@
+error: Too many parts
+  ┌─ infer-two-forms.lsp:1:10
+  │
+1 │ (infer 1 2)
+  │          ^ this is one more than infer takes
+
+infer is written:
+
+    (infer expression)
+
+For example: (infer [1 2 3])

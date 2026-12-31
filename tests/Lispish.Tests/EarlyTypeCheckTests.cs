@@ -1,0 +1,95 @@
+using Lispish.LanguageServer;
+
+namespace Lispish.Tests;
+
+/// <summary>What check and the editor say of values that declared types refuse, before anything runs.</summary>
+public sealed class EarlyTypeCheckTests
+{
+    private const string Sleep = "(defn nap [(seconds :type Integer)] seconds)\n";
+
+    private const string Paint =
+        "(defenum Colour (:red \"stop\") :sea-green)\n(defn paint [(colour :type Colour)] colour)\n";
+
+    private static List<Diagnostic> Found(string source) =>
+    [
+        .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source)
+            .Where(f => f.Code is "wrong-type" or "unknown-type").Select(f => f.Whole!)
+    ];
+
+    private static Diagnostic Ran(string source)
+    {
+        using var evaluator = new Evaluator();
+        return Assert.Throws<EvalException>(() => evaluator.EvalAll(source)).Diagnostic;
+    }
+
+    [Theory]
+    [InlineData(Sleep + "(nap \"ten\")")]
+    [InlineData(Paint + "(paint :gren)")]
+    [InlineData(Paint + "(paint 3)")]
+    [InlineData("(defn show [&key (size 1 :type Integer)] size)\n(show :size \"big\")")]
+    [InlineData("(defn show [(theme :type (one-of :light :dark))] theme)\n(show :lihgt)")]
+    [InlineData("(defn show [a & (more :type String)] a)\n(show 1 \"a\" 2)")]
+    [InlineData("(def show (fn [(n :type Integer)] n))\n(show nil)")]
+    [InlineData("(defrecord Order [id])\n(defn ship [(o :type Order)] o)\n(ship 1)")]
+    [InlineData("(def (port :type Integer) \"80\")")]
+    [InlineData("(defn f [&optional (n \"x\" :type Integer)] n)\n(f)")]
+    [InlineData("(sharing-check :stict)")]
+    [InlineData("(defn f [(n :type Strin)] n)")]
+    [InlineData("(defn f [(n :type (List Itneger))] n)")]
+    public void Check_says_what_running_says(string source)
+    {
+        var ran = Ran(source);
+        var found = Assert.Single(Found(source));
+        Assert.Equal(ran.Title, found.Title);
+        Assert.Equal(ran.Primary?.Text, found.Primary?.Text);
+        Assert.Equal(ran.Expected, found.Expected);
+        Assert.Equal(ran.Hint, found.Hint);
+    }
+
+    [Theory]
+    [InlineData("(import System.DayOfWeek)\n(defn on [(day :type DayOfWeek)] day)\n(on :monday)")]
+    [InlineData(Paint + "(paint :sea-green)\n(paint :Red)")]
+    [InlineData("(defn show [(theme :type (suggest :light :dark))] theme)\n(show :lihgt)")]
+    [InlineData(Sleep + "(defn f [nap] (nap \"x\"))")]
+    [InlineData(Sleep + "(let [nap identity] (nap \"x\"))")]
+    [InlineData(Sleep + "(map nap [\"x\"])")]
+    [InlineData(Sleep + "(defn nap [s] s)\n(nap \"x\")")]
+    [InlineData(Sleep + "(nap (str 1))")]
+    [InlineData(Sleep + "(def x \"a\")\n(nap x)")]
+    [InlineData(Sleep + "(defn f [(n :type Number)] (nap n))")]
+    [InlineData(Sleep + "(defn f [&optional (n :type String)] (nap n))\n(nap")]
+    [InlineData("(mystery-nap \"x\")")]
+    [InlineData("(defn g [(l :type List)] l)\n(defn f [& (xs :type Integer)] (g xs))")]
+    [InlineData("(defmacro name-of [(s :type Symbol)] (str s))\n(def (title :type String) \"a\")\n(name-of title)")]
+    [InlineData("(defn f [(x :type)] x)\n(f 1)")]
+    [InlineData(Sleep + "(check (nap \"x\"))\n(infer (nap \"x\"))")]
+    [InlineData("(defn f [(n :type System.Text.Widget)] n)")]
+    [InlineData("(defunion Shape (Dot))\n(defn f [(s :type Shape) (r :type (or Shape nil))] s)\n(f (Dot) nil)")]
+    [InlineData("(defn f [(n :type (where Integer even? \"even\"))] n)\n(f 3)")]
+    public void Nothing_is_said_where_it_is_not_certain(string source) => Assert.Empty(Found(source));
+
+    [Theory]
+    [InlineData(Sleep + "(defn f [(s :type String)] (nap s))", "nap: seconds must be Integer, but was given s, which is declared String")]
+    [InlineData(Sleep + "(def (s :type String) \"a\")\n(nap s)", "nap: seconds must be Integer, but was given s, which is declared String")]
+    [InlineData(Sleep + "(def g (fn [(s :type Keyword)] (nap s)))", "nap: seconds must be Integer, but was given s, which is declared Keyword")]
+    public void A_name_of_a_declared_type_is_judged(string source, string message) =>
+        Assert.Equal(message, Assert.Single(
+            Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source),
+            f => f.Code == "wrong-type").Whole!.Text);
+
+    [Fact]
+    public void A_near_value_is_offered_as_a_fix()
+    {
+        var finding = Assert.Single(Server.ForCheck(() => new Evaluator())
+            .CheckText("file:///check.lsp", Paint + "(paint :redd)"), f => f.Code == "wrong-type");
+        Assert.Equal(":red", Assert.Single(Assert.Single(finding.Fixes).Edits).Text);
+    }
+
+    [Fact]
+    public void A_misspelled_keyword_compared_with_an_enum_is_underlined_and_fixed()
+    {
+        var error = Ran("(import System.DayOfWeek)\n(= DayOfWeek:Monday :mondy)");
+        Assert.Equal(21, error.Primary!.At.Column);
+        Assert.Equal(":monday", Assert.Single(Assert.Single(error.Fixes).Edits).Text);
+    }
+}

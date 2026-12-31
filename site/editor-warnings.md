@@ -16,7 +16,8 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `undefined-symbol` | A name that isn't defined | warning |
 | `wrong-arity` | A call with the wrong number of arguments | warning |
 | `wrong-keyword` | A keyword that the function does not take, or the same one twice | warning |
-| `unknown-type` | A .NET type that doesn't exist | warning |
+| `wrong-type` | A value that [a parameter's type](typed-parameters.md#before-it-runs) refuses | error |
+| `unknown-type` | A type that doesn't exist | error for a parameter's type, otherwise warning |
 | `unknown-member` | A static member that doesn't exist | warning |
 | `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning, or error for an [old form](upgrading.md#from-05) |
 | `shadowed-form` | A definition that hides a [built-in form](names.md#built-in-forms) | warning |

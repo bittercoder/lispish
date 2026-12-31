@@ -341,8 +341,8 @@
           :else (%frun-fail! fl id x e attempts))))
 
 ; Calls (f x), retrying as the policy says, and gives the result. A failure that the policy handles is thrown after it has been
-; handled, to be dropped by the stage, which is given :on-error :skip for that reason. check validates a result.
-(defn-async %frun-attempt [fl id ns f x policy check]
+; handled, to be dropped by the stage, which is given :on-error :skip for that reason. validate checks a result.
+(defn-async %frun-attempt [fl id ns f x policy validate]
   (let [retries (get policy :retry)
         attempt (atom 0)
         failure (atom nil)
@@ -355,7 +355,7 @@
            (let [started (flow/%time (deref (get ns :timing)))]
              (try
                (let [r (f x)]
-                 (reset! result (check (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r))))
+                 (reset! result (validate (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r))))
                (catch System.Exception e
                  (reset! failure e)
                  (when (and (flow/%debugging?) (not (%frun-cancelled? fl e)))
@@ -374,7 +374,7 @@
                            (throw e)))))))
     (deref result)))
 
-(defn %frun-wrap [fl id node ns f check]
+(defn %frun-wrap [fl id node ns f validate]
   (let [policy (%frun-policy fl id node)]
     (fn-async [x]
       (let [debug (flow/%debugging?)
@@ -382,7 +382,7 @@
         (swap! (get ns :busy) inc)
         (try
           (when debug (%frun-debug-enter fl id node x))
-          (await (%frun-attempt fl id ns f x policy check))
+          (await (%frun-attempt fl id ns f x policy validate))
           (finally (swap! (get ns :busy) dec)
             (%frun-step-done! fl ticket)))))))
 
@@ -407,7 +407,7 @@
 
 (def %frun-reserved '(:id :label :retry :backoff :on-error :drop-if :buffer :overflow :parallel :ordered :dead-letter))
 
-(defn %frun-run-args [fl id node ns size f check]
+(defn %frun-run-args [fl id node ns size f validate]
   (let [op (or (get node :op) (get node :kind))
         entry (flow/stage op)
         allowed (get entry :opts)
@@ -415,7 +415,7 @@
         fn-arg (get entry :fn-arg)
         opts (or (get node :opts) {})
         excluded (concat %frun-reserved (map %flow-kw names))
-        wrapped (if (and f (not (chan? f))) (%frun-wrap fl id node ns f check) f)
+        wrapped (if (and f (not (chan? f))) (%frun-wrap fl id node ns f validate) f)
         positional (map (fn [n] (if (equals n fn-arg) wrapped (get opts (%flow-kw n)))) names)
         plain (filter (fn [k] (and (%frun-in? k allowed) (not (%frun-in? k excluded)))) (keys opts))
         pairs (apply concat (map (fn [k] (list k (get opts k))) plain))
@@ -546,13 +546,13 @@
 
 (defn %frun-start-split! [fl id node ns ins out-edges]
   (let [ports (get node :ports)
-        check (fn [r]
-                (unless (%frun-in? r ports)
-                  (throw (new System.InvalidOperationException
-                              (str "classify gave " (pr-str r) ", which is not one of the ports " (pr-str ports)))))
-                r)
+        validate (fn [r]
+                   (unless (%frun-in? r ports)
+                     (throw (new System.InvalidOperationException
+                                 (str "classify gave " (pr-str r) ", which is not one of the ports " (pr-str ports)))))
+                   r)
         size (%frun-size fl node (first (filter (fn [e] (get e :buffer)) out-edges)))
-        args (%frun-run-args fl id node ns size (get node :fn) check)
+        args (%frun-run-args fl id node ns size (get node :fn) validate)
         outs (apply (get args :run) (concat (get args :positional) (list :ports ports) (get args :options) (list (first ins))))]
     (doseq [e out-edges] (%frun-register! fl e (get outs (get e :port))))
     (doseq [p ports]

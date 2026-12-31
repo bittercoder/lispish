@@ -145,9 +145,10 @@ public sealed partial class Evaluator
         }
     };
 
-    // Without running, what a name means is not known, so it is kept as written.
-    private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running) =>
-        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : null),
+    // Without running, what a name means is what the caller says of it, or else it is kept as written.
+    private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running,
+        Func<Symbol, TypeExpr>? named = null) =>
+        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : named),
             TypeSyntax.Undescribed(type).ToSyntax(),
             type.Position.IsKnown ? type.Position : whole.Position);
 
@@ -305,8 +306,13 @@ public sealed partial class Evaluator
     {
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
         if (TryAdmit(value, declared.Type, env, written.Position, out var bound)) return bound;
+        throw WrongDefinition(name, declared, value, written);
+    }
+
+    private static EvalException WrongDefinition(Symbol name, DeclaredParameter declared, SExprBase value, SExprBase written)
+    {
         var (shown, kind, expected) = Said(declared, value);
-        throw new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
+        return new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
             written.Position.IsKnown ? written.Position : name.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")

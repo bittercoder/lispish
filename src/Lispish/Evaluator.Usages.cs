@@ -483,6 +483,14 @@ public sealed partial class Evaluator
             (count (values-of System.DayOfWeek))  ;=> 7
             (values-of (one-of :light :dark))    ;=> ([:light nil] [:dark nil])
             """,
+        ["check"] = """
+            (defn wait [(seconds :type Integer)] seconds)
+            (:title (first (check (wait "ten"))))   ;=> "Wrong type"
+            """,
+        ["infer"] = """
+            (= (:type (infer [1 2 3])) (quote Vector))   ;=> true
+            (:knowledge (infer (count [1 2])))           ;=> :unknown
+            """,
         ["defrecord"] = """
             (defrecord book [title author])
             (:title (book "Emma" "Austen"))   ;=> "Emma"
