@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Lispish;
 
 // What is said before running of the values that declared types refuse. Each error is made by what makes it at run time,
@@ -31,7 +33,8 @@ public sealed partial class Evaluator
     /// be read.
     /// </summary>
     internal ClosureValue? ReadWithoutRunning(string name, List parameters, Func<Symbol, TypeExpr> named,
-        SExprBase? declaration = null, SExprBase? returns = null, IReadOnlyList<string>? typeVariables = null)
+        SExprBase? declaration = null, SExprBase? returns = null, IReadOnlyList<string>? typeVariables = null,
+        Func<string, Constraint?>? constraints = null)
     {
         try
         {
@@ -41,7 +44,7 @@ public sealed partial class Evaluator
             if (declaration is not null) written.Add(declaration);
             written.Add(NilValue.Instance);
             var body = BindingList.Build([.. written], default);
-            return MakeClosure(name, parameters, body, _global, default, running: false, named, typeVariables);
+            return MakeClosure(name, parameters, body, _global, default, running: false, named, typeVariables, constraints);
         }
         catch (EvalException)
         {
@@ -113,11 +116,12 @@ public sealed partial class Evaluator
 
     /// <summary>The error of (def (name :type T) literal) where the literal is not of the type, or null.</summary>
     internal EvalException? UnfitDefinition(Symbol name, SExprBase type, SExprBase value,
-        Func<Symbol, TypeExpr> named, Func<SExprBase, TypeExpr, SExprBase> read)
+        Func<Symbol, TypeExpr> named, Func<SExprBase, TypeExpr, SExprBase> read,
+        Func<string, Constraint?>? constraints = null)
     {
         try
         {
-            var declared = ReadDeclared(name.Name, type, name, _global, running: false, named);
+            var declared = ReadDeclared(name.Name, type, name, _global, running: false, named, constraints: constraints);
             return Judged("def", declared.Name, declared, value, value.Position, read,
                 () => WrongDefinition(name, declared, value, value));
         }
@@ -133,11 +137,12 @@ public sealed partial class Evaluator
     {
         if (!TypeSyntax.IsLiteral(code) && code is not (MapValue or VectorValue or SetValue)) return null;
         Mismatch? found;
+        using var reading = EditorLimits.Reading();
         try
         {
             found = Mismatch.Find(code, declared.Type, written: true, passes: null, read);
         }
-        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException)
+        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
             // A bound that is not written out, or a pattern that is not one, is left to running.
             return null;
@@ -153,11 +158,12 @@ public sealed partial class Evaluator
     private static bool IsRefused(SExprBase value, DeclaredParameter declared, Func<SExprBase, TypeExpr, SExprBase> read)
     {
         if (!TypeSyntax.IsLiteral(value)) return false;
+        using var reading = EditorLimits.Reading();
         try
         {
             return !TypeRules.Accepts(read(value, declared.Type), declared.Type);
         }
-        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException)
+        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
             // A bound that is not written out, or a pattern that is not one, is left to running.
             return false;

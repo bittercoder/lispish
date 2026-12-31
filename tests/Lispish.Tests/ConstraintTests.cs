@@ -110,11 +110,10 @@ public sealed class ConstraintTests
 
     [Theory]
     [InlineData("(defn f [(x :type (Integer :multiple-of 2))] x)\n(f 4)")]
-    [InlineData("(defn f [(x :type (Integer :multiple-of 2))] x)\n(f 3)")]
     [InlineData("(deftype Size Integer)\n(defconstraint c :on Size [(n :type Size)] :check (fn [v n] true))\n(defn f [(x :type (Integer :c 6))] x)\n(f 1)")]
     [InlineData("(defn g [&key type] type)\n(g :type (List :a :b))")]
     [InlineData("(deftype Age Integer)\n(defn f [(x :type (Age :min 3))] x)\n(f 4)")]
-    public void The_editor_does_not_run_a_check_and_counts_a_use(string source) => Assert.Empty(Found(Multiple + source));
+    public void The_editor_takes_a_value_that_fits_and_counts_a_use(string source) => Assert.Empty(Found(Multiple + source));
 
     [Theory]
     [InlineData("(defn f [(x :type (String :multiple-of 2))] x)\n(f \"a\")", "this does not suit the type")]

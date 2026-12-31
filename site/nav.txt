@@ -33,6 +33,7 @@ checking-values.md
 type-variables.md
 constraints.md
 argument-rules.md
+effects.md
 destructuring.md
 quoting.md
 [Values]

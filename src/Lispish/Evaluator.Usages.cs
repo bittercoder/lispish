@@ -543,6 +543,11 @@ public sealed partial class Evaluator
             (= (:type (infer (first [1 2]))) (quote (or Integer nil)))   ;=> true
             (:knowledge (infer (get {} :a)))             ;=> :unknown
             """,
+        ["effect-of"] = """
+            (defn shout [x] (println x))
+            (:effect (effect-of shout))   ;=> :effects
+            (:effect (effect-of +))       ;=> :pure
+            """,
         ["unknowns"] = """
             (defn answer [] 42)
             (:in (first (unknowns)))   ;=> answer

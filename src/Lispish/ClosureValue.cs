@@ -17,6 +17,9 @@ public sealed record ClosureValue(
     // Told where it is applied, once it has been deprecated.
     internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
 
+    // Whether (declare pure) was written for it.
+    internal bool DeclaredPure { get; init; }
+
     // The declared types of its parameters; null if none has one, which is all that an untyped call looks at.
     internal ParameterTypes? Types { get; init; }
 

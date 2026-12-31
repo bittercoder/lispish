@@ -29,7 +29,7 @@ public enum Effect
     Reads,
 
     /// <summary>It changes something.</summary>
-    Changes
+    Effects
 }
 
 /// <summary>How sure it is that a type is what it says.</summary>

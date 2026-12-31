@@ -16,6 +16,13 @@
   (check-arg name (or (symbol? name) (string? name)) "a name, such as map")
   `(%signature '~name))
 
+;; (effect-of name) says what a function does besides giving a result, and which calls make it so.
+(defmacro effect-of [f]
+  "Says what a function does besides giving a result, without running it: a map with :effect, which is :pure, :reads, :effects or :unknown, :because, the calls that make it so, and :of, the parameters whose effects it has too."
+  (check-arg f (or (symbol? f) (and (list? f) (not (empty? f)) (symbol? (first f)) (equals (str (first f)) "fn")))
+             "a function, or its name")
+  `(%effect-of '~f))
+
 (defn println
   "Writes the arguments to the console with a space between each, and nil as nil, then a new line."
   [& xs]

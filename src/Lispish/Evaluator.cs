@@ -68,6 +68,36 @@ public sealed partial class Evaluator
         }
     }
 
+    [ThreadStatic] private static EditorLimits? t_limits;
+    private readonly Lock _editor = new();
+    private int _editorRuns;
+    private long _programLimit;
+
+    // Runs what an editor runs while code is typed, which is given up where it takes too long. The limit is this thread's
+    // alone: the step limit is only lowered so that each step is looked at.
+    private T WithinEditorLimits<T>(Func<T> work)
+    {
+        var outer = t_limits;
+        lock (_editor)
+        {
+            if (_editorRuns++ == 0) _programLimit = _stepLimit;
+            _stepLimit = 0;
+        }
+
+        t_limits = new EditorLimits();
+        try
+        {
+            return work();
+        }
+        finally
+        {
+            t_limits = outer;
+            lock (_editor)
+                if (--_editorRuns == 0)
+                    _stepLimit = _programLimit;
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void CountStep()
     {
@@ -77,7 +107,11 @@ public sealed partial class Evaluator
     // The limit is taken away as it is passed, so that what cleans up after the code is not stopped as well.
     private void Exceeded()
     {
-        _stepLimit = long.MaxValue;
+        // What an editor runs is looked at after each step, for the time and memory that it has taken. Another thread of
+        // the program's is held only to its own limit meanwhile.
+        if (t_limits is { } limits ? limits.AllowsAnother() : _editorRuns > 0 && _steps <= _programLimit) return;
+        // An editor's limit is put back where it was lowered, once what it ran has ended.
+        if (t_limits is null) _stepLimit = long.MaxValue;
         throw new StepLimitExceeded();
     }
 
@@ -151,6 +185,7 @@ public sealed partial class Evaluator
         DefineArguments([]);
         DefineFiles();
         DefineSignatures();
+        DefineEffects();
         DefinePackages();
         DefineVersion();
         DefineDeprecation();

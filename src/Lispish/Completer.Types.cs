@@ -50,9 +50,13 @@ public sealed partial class Completer
     {
         var chain = CompletionScope.Around(Read(text), cursor);
         var at = chain.FindLastIndex(n => n.Kind == NodeKind.List && DeclaredRules.IsDeclaration(text, n));
-        if (at < 1 || chain.Count <= at + 1) return null;
+        if (at < 1) return null;
+        // "pure" stands on its own, not in a rule.
+        if (chain.Count <= at + 1 || chain[at + 1].Kind != NodeKind.List)
+            return cursor > start && DeclaredRules.Pure.StartsWith(text[start..cursor], StringComparison.Ordinal)
+                ? Matching(start, text[start..cursor], [DeclaredRules.Pure], _ => DeclaredRules.PureDoc, _ => "special-form")
+                : null;
         var (definition, rule) = (chain[at - 1], chain[at + 1]);
-        if (rule.Kind != NodeKind.List) return null;
         // A macro declares its shape, and no rules.
         if (definition.Head is { } head && text[head.Start..head.End] == "defmacro") return null;
         var typed = text[start..cursor];

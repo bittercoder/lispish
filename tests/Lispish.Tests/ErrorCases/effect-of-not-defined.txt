@@ -1,0 +1,7 @@
+error: Unknown name
+  ┌─ effect-of-not-defined.lsp:1:1
+  │
+1 │ (effect-of no-such-name)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^ nothing is called no-such-name here
+
+Define no-such-name before asking what it does, or check how it is spelled.
