@@ -84,6 +84,8 @@ src/Lispish/DotNet.Collections.cs | throw BadKey("mutable-dict: a key cannot be 
 src/Lispish/DotNet.Collections.cs | throw BadKey($"mutable-dict: the key {key.ToSyntax()} is given twice", key, 2 * i, "Duplicate key", "this key is already in the dict")
 src/Lispish/DotNet.Collections.cs | throw EvalException.Blaming($"{form}: {value.ToSyntax()} is not a {NameOf(type)}", new Blame(argument, form, Blame.TypeName(type), value) { Sort = "form" })
 src/Lispish/DotNet.Collections.cs | throw new EvalException($"{form}: {NameOf(type)} cannot be the type of an item", default)
+src/Lispish/DotNet.Declared.cs | throw gathered ? new EvalException(message, default)
+src/Lispish/DotNet.Declared.cs | throw new EvalException($"{name}: the result must be {type}, but is {shown}, {kind}", default)
 src/Lispish/DotNet.Delegates.cs | throw Disposed()
 src/Lispish/DotNet.Delegates.cs | throw new EvalException("A delegate can only be made while code is being evaluated", default)
 src/Lispish/DotNet.Events.cs | throw new EvalException( $"{NameOf(type)} has no public instance event named {dotted[1..]}", default)

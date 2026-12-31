@@ -297,11 +297,14 @@ internal static partial class DotNet
         var all = methods as MethodBase[] ?? methods.ToArray();
         return Call(TryResolve(all, args, typeArguments, name, out var chosen)
             ? chosen
-            : Choose([], args, name, all), receiver, name);
+            : Choose([], args, name, all), receiver, name, args);
     }
 
-    private static SExprBase Call(Candidate chosen, object? receiver, string name)
+    // The first of the arguments that the member's parameters take is after those skipped, such as a receiver.
+    private static SExprBase Call(
+        Candidate chosen, object? receiver, string name, IReadOnlyList<SExprBase> args, int skipped = 0)
     {
+        CheckArguments(chosen, args, skipped, name);
         var result = chosen.Profile.UsesSpans
             ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
             : Guard((chosen, receiver, name), static call => call.name, static call =>
@@ -309,12 +312,12 @@ internal static partial class DotNet
                     ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null)
                     : call.chosen.Method.Invoke(
                         call.receiver, BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null));
-        if (chosen.Outputs.Length == 0) return ToLispish(result);
+        if (chosen.Outputs.Length == 0) return CheckResult(chosen.Method, ToLispish(result), name);
 
         // The return value, if there is one, then what was left in each out and ref parameter.
         var outputs = chosen.Outputs.Select(i => ToLispish(chosen.Arguments[i]));
         if (chosen.Method is not MethodInfo method || method.ReturnType != typeof(void))
-            outputs = outputs.Prepend(ToLispish(result));
+            outputs = outputs.Prepend(CheckResult(chosen.Method, ToLispish(result), name));
         return new List(outputs.ToArray());
     }
 
@@ -375,7 +378,7 @@ internal static partial class DotNet
 
         // Methods, and the getters of indexers, which take arguments as methods do.
         var methods = value is not null || type is null ? [] : ProfileOf(type).Callable(name);
-        if (TryResolve(methods, rest, typeArguments, dotted, out var own)) return Call(own, receiver, dotted);
+        if (TryResolve(methods, rest, typeArguments, dotted, out var own)) return Call(own, receiver, dotted, args, skipped: 1);
 
         // As in C#, an extension method is used only if no member of the object's own can be.
         var extensions = IsExtensionTarget(args[0], receiver) ? Extensions(name, imports) : [];
@@ -383,7 +386,7 @@ internal static partial class DotNet
         {
             var (candidates, all) = ApplicableExtensions(extensions, args.ToArray(), typeArguments);
             if (candidates.Count > 0 || methods.Length == 0 && value is null)
-                return Call(Choose(candidates, all, dotted, extensions), null, dotted);
+                return Call(Choose(candidates, all, dotted, extensions), null, dotted, args);
         }
 
         if (methods.Length > 0) Choose([], rest, dotted, methods); // which says why none of them will do

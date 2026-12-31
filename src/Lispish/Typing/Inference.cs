@@ -28,6 +28,9 @@ internal interface ITypeSource
 
     Callable? CalleeOf(Symbol head);
 
+    // What the attributes of the C# member that a call is of declare, and the call with only what its parameters take.
+    (CallSignature Signature, List Call)? DotNetCall(List call);
+
     // What a property or field of the first parameter of a member of a class is declared.
     Inferred? Property(Symbol target, string name);
 
@@ -174,6 +177,8 @@ internal sealed partial class Inference(ITypeSource source)
         if (call.First is KeywordValue key)
             return arguments is [var target] && TypeOf(target) is { } record ? Field(key, record, target, call.Position) : null;
         if (call.First is not Symbol head) return null;
+        if (source.DotNetCall(call) is { Signature: { Result: { } given } dotNet })
+            return new(given, $"{dotNet.Name} returns {Unify.Show(given)}");
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;
         if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;

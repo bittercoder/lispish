@@ -141,5 +141,22 @@ written as data. `typeof` arguments after it are the .NET types that the data re
 public sealed record Price(long Amount);
 ```
 
+On a C# method or constructor, the attribute also goes on a parameter or on the return value. Lispish checks each
+argument and the result against it when the member is called, and `lispish check` and editors report what they can tell
+before the program runs.
+
+```csharp
+public static long Twice([LispishType(1, "(Integer :min 1)")] long n) => n * 2;
+
+[return: LispishType(1, "(Integer :min 1)")]
+public static long NextId() => 1;
+```
+
+```text
+(Shop.Numbers:Twice 0)   ; error: n must be (Integer :min 1)
+```
+
+The result of a method that returns a task isn't checked.
+
 Lispish reads the attribute and never runs it. A test written with `where` isn't run for a type read this way. If the
 version is one that Lispish doesn't know, or the data is broken, Lispish warns once and uses the .NET type.

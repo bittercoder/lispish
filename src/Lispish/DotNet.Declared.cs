@@ -1,0 +1,144 @@
+using System.Collections;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+
+namespace Lispish;
+
+// What the LispishType attributes of a C# member say of its arguments and result, which its .NET types do not.
+internal static partial class DotNet
+{
+    // The types in step with the parameters; null where neither a parameter nor the result declares one.
+    private sealed record MemberTypes(TypeExpr?[] Parameters, TypeExpr? Result);
+
+    private static readonly ConditionalWeakTable<MethodBase, MemberTypes?> DeclaredMembers = new();
+
+    private static MemberTypes? TypesDeclaredOn(MethodBase method) => DeclaredMembers.GetValue(method, static method =>
+    {
+        // The classes that Lispish makes are checked by what makes them.
+        if (method.Module.Assembly.IsDynamic) return null;
+        var parameters = method.GetParameters().Select(p => DeclaredOn(p, p.ParameterType)).ToArray();
+        // What a task gives is not there to check when the call returns it.
+        var result = method is MethodInfo { ReturnParameter: var returns } && returns.ParameterType != typeof(void)
+            && !IsTask(returns.ParameterType)
+                ? DeclaredOn(returns, returns.ParameterType)
+                : null;
+        return result is null && parameters.All(p => p is null) ? null : new(parameters, result);
+    });
+
+    private static bool IsTask(Type type) =>
+        typeof(Task).IsAssignableFrom(type) || type == typeof(ValueTask)
+        || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueTask<>);
+
+    private static TypeExpr? DeclaredOn(ICustomAttributeProvider member, Type carrier)
+    {
+        if (!member.IsDefined(typeof(LispishTypeAttribute), inherit: false)) return null;
+        var (type, problem) = TypeSchema.OfMember(member, carrier);
+        if (problem is null) return type;
+        Console.Error.WriteLine("Warning: " + problem);
+        return null;
+    }
+
+    private static void CheckArguments(Candidate chosen, IReadOnlyList<SExprBase> args, int skipped, string name)
+    {
+        if (TypesDeclaredOn(chosen.Method) is not { } declared) return;
+        var parameters = chosen.Profile.Parameters;
+        var next = skipped;
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            if (chosen.Profile.OutOnly[i]) continue;
+            var gathered = chosen.Expanded && i == parameters.Length - 1;
+            if (!gathered && next >= args.Count) break;
+            var at = next++;
+            if (declared.Parameters[i] is not { } type) continue;
+            var value = gathered ? ToLispish(chosen.Arguments[i])
+                : args[at] is TypedValue typed ? ToLispish(typed.Value)
+                : args[at];
+            if (IsOfDeclared(value, type)) continue;
+            var shown = gathered ? BindingList.Build([.. args.Skip(at)], default) : value;
+            var message = $"{name}: {parameters[i].Name} must be {type}, but was given "
+                + $"{Blame.ShownWithin(shown, 60)}, {(gathered ? "the rest of the arguments" : Blame.Describe(value))}";
+            var hint = $"Give {parameters[i].Name} a value that fits the type that {name} declares for it.";
+            throw gathered
+                ? new EvalException(message, default)
+                {
+                    Explain = _ => new Diagnostic("Wrong type")
+                    {
+                        Primary = new Label(default, $"{parameters[i].Name} is given {Blame.ShownWithin(shown, 60)}"),
+                        Expected = type.ToString(),
+                        Hint = hint
+                    }
+                }
+                : EvalException.Blaming(message, new Blame(at, name, type.ToString(), value) { Hint = hint });
+        }
+    }
+
+    private static SExprBase CheckResult(MethodBase method, SExprBase result, string name)
+    {
+        if (TypesDeclaredOn(method)?.Result is not { } type || IsOfDeclared(result, type)) return result;
+        var (shown, kind) = (Blame.ShownWithin(result, 60), Blame.Describe(result));
+        throw new EvalException($"{name}: the result must be {type}, but is {shown}, {kind}", default)
+        {
+            Explain = _ => new Diagnostic("Wrong result")
+            {
+                Primary = new Label(default, $"this call of {name} gives {kind}"),
+                ExpectedIntro = $"{name} declares that it returns:",
+                Expected = type.ToString(),
+                ActualIntro = "But it gave:",
+                Actual = shown,
+                Hint = "The method is C#'s: correct what it returns, or its LispishType attribute."
+            }
+        };
+    }
+
+    // A .NET value is held to what .NET cannot say of it: its items, where it is a collection.
+    private static bool IsOfDeclared(SExprBase value, TypeExpr type) => (value, Mismatch.Held(type)) switch
+    {
+        (DotNetObject { Value: IDictionary entries }, NamedType { Name: "Map", Arguments: [var key, var held] }) =>
+            entries.Keys.Cast<object>().All(k => IsOfDeclared(ToLispish(k), key) && IsOfDeclared(ToLispish(entries[k]), held)),
+        (DotNetObject { Value: IEnumerable items and not IDictionary },
+                NamedType { Name: "List" or "Vector" or "Set" or "Seq" or "Array", Arguments: [var item] }) =>
+            items.Cast<object?>().All(i => IsOfDeclared(ToLispish(i), item)),
+        // A .NET object that stands for a declared type is as much as .NET says.
+        (DotNetObject, DeclaredType) => true,
+        _ => TypeRules.Accepts(value, type)
+    };
+
+    /// <summary>
+    /// The signature that the attributes of the public members of a name declare for a call of a number of arguments, or
+    /// null where they declare nothing. A type is given where every overload that may be picked declares the same.
+    /// </summary>
+    internal static CallSignature? DeclaredSignature(Type type, string member, bool instance, int count, string name)
+    {
+        MethodBase[] methods = member == "new"
+            ? type.GetConstructors()
+            : [.. type.GetMethods(BindingFlags.Public | BindingFlags.FlattenHierarchy
+                | (instance ? BindingFlags.Instance : BindingFlags.Static)).Where(m => m.Name == member)];
+        var fitting = methods.Where(m => Takes(m.GetParameters(), count)).ToArray();
+        var declared = fitting.Select(TypesDeclaredOn).ToArray();
+        if (declared.Length == 0 || declared.Any(d => d is null)) return null;
+
+        static TypeExpr? Agreed(IEnumerable<TypeExpr?> types) =>
+            types.Distinct().ToArray() is [var one] ? one : null;
+
+        var parameters = Enumerable.Range(0, count).Select(i => (Parameter)$"arg{i}" with
+        {
+            Type = Agreed(fitting.Select((m, at) => i < m.GetParameters().Length && !IsGathering(m.GetParameters()[i])
+                ? declared[at]!.Parameters[i]
+                : null))
+        }).ToArray();
+        // The names are those of the first, which errors show.
+        var names = fitting[0].GetParameters();
+        return new CallSignature(name, parameters.Select((p, i) =>
+            i < names.Length ? (Parameter)names[i].Name! with { Type = p.Type } : p))
+        {
+            Result = Agreed(declared.Select(d => d!.Result))
+        };
+
+        static bool IsGathering(ParameterInfo parameter) => parameter.IsDefined(typeof(ParamArrayAttribute));
+
+        static bool Takes(ParameterInfo[] parameters, int count) =>
+            !parameters.Any(IsOutOnly)
+            && count >= parameters.Count(p => !p.IsOptional && !IsGathering(p))
+            && (count <= parameters.Length || parameters is [.., var last] && IsGathering(last));
+    }
+}
