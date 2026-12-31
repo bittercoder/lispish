@@ -43,7 +43,7 @@ internal static class TypeSubstitution
             MatchType m => m.Substitute(bound),
             NamedType { Arguments.Count: > 0 } n => new NamedType(n.Name, [.. n.Arguments.Select(Each)]),
             UnionType u => Union([.. u.Choices.Select(Each)]),
-            IntersectionType all => new IntersectionType([.. all.All.Select(Each)]),
+            IntersectionType all => Intersection.Again([.. all.All.Select(Each)]),
             TupleType t => new TupleType([.. t.Items.Select(Each)]),
             ShapeType s => new ShapeType([.. s.Entries.Select(e => e with { Type = Each(e.Type) })]) { Open = s.Open },
             BoundedType b => new BoundedType(Each(b.Type), [.. b.Bounds]),

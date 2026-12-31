@@ -483,7 +483,7 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {
         var type = TypeSubstitution.WithoutNil(target.Type);
-        if (type is ShapeType shape)
+        if (Intersection.ShapeIn(type) is { } shape)
             return shape.Entries.FirstOrDefault(e => e.Key == key.Name) is { } entry
                 ? new(entry.Type, target.Why, target.At)
                 : null;
