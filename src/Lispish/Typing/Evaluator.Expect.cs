@@ -1,0 +1,117 @@
+namespace Lispish;
+
+// What (expect type value), (matches? type value), (explain type value) and (fits? type other) answer.
+public sealed partial class Evaluator
+{
+    private const string TheValue = "the value";
+
+    private TypeExpr ReadType(SExprBase written, Environment env) =>
+        TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env));
+
+    internal SExprBase Expect(SExprBase type, SExprBase written, Environment env)
+    {
+        var declared = Declare(TheValue, type, ReadType(type, env), type) with { At = default };
+        var value = Eval(written, env);
+        if (TryAdmit("expect", declared, value, env, written.Position, out var bound)) return bound;
+        throw WrongInside("expect", TheValue, declared, value, env, written, written.Position)
+              ?? WrongValue(declared, value, written.Position);
+    }
+
+    private EvalException WrongValue(DeclaredParameter declared, SExprBase given, SourcePosition at)
+    {
+        if (ChoicesOf(declared.Type) is { } choices) return WrongChoice("expect", declared, choices, given, at, at);
+
+        var (shown, kind, expected) = Said(declared, given);
+        return new EvalException($"expect: {TheValue} must be {expected}, but is {shown}, {kind}", at)
+        {
+            Explain = _ => new Diagnostic("Wrong type")
+            {
+                Primary = new Label(default, $"this is {kind}"),
+                ExpectedIntro = "expect was told to expect:",
+                Expected = expected,
+                ActualIntro = "But it was given:",
+                Actual = shown,
+                Hint = given is NilValue
+                    ? $"To let it be nil, expect (or {declared.Written} nil)."
+                    : "Give a value that fits, or expect another type."
+            }
+        };
+    }
+
+    internal bool MatchesType(SExprBase type, SExprBase written, Environment env)
+    {
+        var asked = ReadType(type, env);
+        return Fits(Eval(written, env), asked, env, written.Position);
+    }
+
+    internal bool FitsType(SExprBase type, SExprBase other, Environment env)
+    {
+        var (from, to) = (ReadType(type, env), ReadType(other, env));
+        // A case of a union is a value of it.
+        return TypeRules.Between(from, to) == Fit.Always
+            || from is DeclaredType { Record.Union.Name: var union } && to is DeclaredType { Record: null } && union == to.ToString();
+    }
+
+    internal SExprBase Explain(SExprBase type, SExprBase written, Environment env)
+    {
+        var asked = ReadType(type, env);
+        var value = Eval(written, env);
+        if (Fits(value, asked, env, written.Position)) return List.Empty;
+        var found = Mismatch.All(value, asked, written: false,
+            (test, given) => Invoke(Eval(test, env), [given], written.Position).IsTruthy);
+        return new List([.. found.Select(Explained)]);
+    }
+
+    private SExprBase Explained(Mismatch wrong)
+    {
+        var at = new VectorValue([.. wrong.Path.Select(step => step.Key ?? new IntValue(step.Index))]);
+        var entries = new System.Collections.Generic.List<(string, SExprBase)> { ("at", at) };
+        if (wrong.Trouble == Trouble.MissingKey)
+        {
+            entries.Add(("expected", AsData(TypeOfKey(wrong))));
+            entries.Add(("missing", wrong.Key!));
+            // A key that the shape does not have, spelled like the missing one, is most likely what was meant.
+            var shape = ShapeOf(wrong.Type);
+            var others = ((MapValue)wrong.Value).Items.Keys.Select(k => k.ToSyntax())
+                .Where(k => shape.Entries.All(e => ":" + e.Key != k));
+            if (Suggest.Similar(wrong.Key!.ToSyntax(), others).FirstOrDefault() is { } near)
+                entries.Add(("meant", Parser.ParseAll(near)[0]));
+        }
+        else
+        {
+            entries.Add(("expected", AsData(wrong.Type)));
+            entries.Add(("got", wrong.Value));
+            entries.Add(("type", TypeOf(wrong.Value)));
+            if (ChoicesOf(wrong.Type) is { } choices
+                && Suggest.Similar(wrong.Value.ToSyntax(), choices.Select(c => c.Value.ToSyntax())).FirstOrDefault() is { } meant)
+                entries.Add(("meant", Parser.ParseAll(meant)[0]));
+        }
+
+        return Entries([.. entries]);
+
+        static SExprBase AsData(TypeExpr type) => Parser.ParseAll(type.ToString())[0];
+    }
+
+    // A lazy sequence is wrapped so that each item is checked as it is used, and only the once: what is left of a
+    // wrapped one is wrapped already.
+    private SExprBase Checking(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at)
+    {
+        if (Mismatch.Held(declared.Type) is not NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] }
+            || value is not ISequence sequence || Remembered.LazyEnd(sequence) is not { } lazy
+            || lazy.Checked is TypeExpr mark && Remembered.Covers(mark, item))
+            return value;
+
+        return Wrapped(sequence, 0);
+
+        LazySeq Wrapped(ISequence rest, int index) => new(() =>
+        {
+            if (!rest.TryUncons(out var first, out var next)) return List.Empty;
+            if (Fits(first, item, scope, at)) return new ConsSequence(first, Wrapped(next, index + 1));
+            var wrong = Mismatch.Find(first, item, written: false,
+                            (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy)
+                        ?? new Mismatch(Trouble.Wrong, [], first, item);
+            throw Inside(name, declared.Name, declared, wrong with { Path = [new PathStep(index), .. wrong.Path] }, at,
+                pointsAtIt: false);
+        }, value.Position) { Checked = item };
+    }
+}

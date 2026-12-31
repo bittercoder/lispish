@@ -73,6 +73,9 @@ internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start) : 
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) : SExprBase
 {
+    // The type that it was found to fit, so that it is not checked again.
+    internal object? Checked;
+
     internal override string KindName => KindNames.Map;
 
     public static readonly MapValue Empty = new(ImmutableDictionary<SExprBase, SExprBase>.Empty);
@@ -95,6 +98,9 @@ public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) :
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record SetValue(ImmutableHashSet<SExprBase> Items) : SExprBase
 {
+    // The type that it was found to fit, so that it is not checked again.
+    internal object? Checked;
+
     internal override string KindName => KindNames.Set;
 
     public static readonly SetValue Empty = new(ImmutableHashSet<SExprBase>.Empty);
