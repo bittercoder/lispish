@@ -28,7 +28,7 @@ public sealed partial class Evaluator
             signature: ["name"], doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
         _core.DefineType(_nameType);
-        DefineRecordPredicateAndAccessors(_nameType, _core);
+        DefineRecordPredicate(_nameType, _core);
     }
 
     // (names [:kind...] [option...]) lists what can be named where it is called.
@@ -127,13 +127,23 @@ public sealed partial class Evaluator
     // How a function is called, or null for a value that does not say.
     private static CallSignature? SignatureOfValue(string name, SExprBase value) => value switch
     {
-        ClosureValue closure => CallSignature.Of(name, closure.Written()),
+        ClosureValue closure => Described(CallSignature.Of(name, closure.Written()), closure),
         BuiltinFunction { Signature: { } declared } => declared with { Name = name },
-        BuiltinFunction { Async: { } async } => CallSignature.Of(name, async.Written()),
+        BuiltinFunction { Async: { } async } => Described(CallSignature.Of(name, async.Written()), async),
         GenericFunction { Parameters: { } written } =>
             CallSignature.Of(name, written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
         _ => null
     };
+
+    // What is written of a set leaves out what is said of each value, which its declared type still has.
+    private static CallSignature Described(CallSignature signature, ClosureValue closure)
+    {
+        if (closure.Types is not { } types) return signature;
+        var sets = types.Each.OfType<DeclaredParameter>().Where(d => d.Type is ValuesType or UnionType)
+            .ToDictionary(d => d.Name, d => d.Type);
+        return sets.Count == 0 ? signature : new CallSignature(signature.Name,
+            signature.AsWritten.Select(p => sets.TryGetValue(p.Name, out var type) ? p with { Type = type } : p));
+    }
 
     private string MacroText(string name, MacroValue macro) =>
         macro.Shape is { } shape ? MacroShape.Named(shape, name).Signature : MacroSignature(name, macro);

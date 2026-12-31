@@ -12,6 +12,19 @@ public sealed partial class Evaluator
         _ => EnumOf(type) is { } found ? DotNet.EnumValues(found) : null
     };
 
+    // The values of the enum or set that a name stands for in the session, if it stands for one.
+    internal IReadOnlyList<TypeValue>? ChoicesNamed(string name)
+    {
+        try
+        {
+            return ValuesOf(new Symbol(name), _replScope ?? _global);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
     private static EvalException WrongChoice(string function, DeclaredParameter declared, IReadOnlyList<TypeValue> choices,
         SExprBase given, SourcePosition written, SourcePosition at) =>
         WrongChoice(function, declared.Name, choices, given, written.IsKnown ? written : at, declared.At, written.IsKnown);
@@ -62,12 +75,18 @@ public sealed partial class Evaluator
             ? set.Items.FirstOrDefault(i => !values.Contains(i.ToSyntax())) ?? written
             : written;
         var message = $"{form}: {DotNet.NameOf(type)} is one of {Suggest.Join(values, "or")}, not {unknown.ToSyntax()}";
-        throw new EvalException(message, default)
+        // At the keyword where it was written, so that the call is not underlined.
+        throw new EvalException(message, unknown.Position)
         {
-            Explain = _ => new Diagnostic($"Unknown {DotNet.NameOf(type)}")
+            Explain = _ =>
             {
-                Primary = new Label(default, $"{unknown.ToSyntax()} is not a {DotNet.NameOf(type)}"),
-                Hint = Suggest.DidYouMean(Suggest.Similar(unknown.ToSyntax(), values).ToList()) ?? "Use one of its values."
+                var near = Suggest.Similar(unknown.ToSyntax(), values).ToList();
+                return new Diagnostic($"Unknown {DotNet.NameOf(type)}")
+                {
+                    Primary = new Label(default, $"{unknown.ToSyntax()} is not a {DotNet.NameOf(type)}"),
+                    Hint = Suggest.DidYouMean(near) ?? "Use one of its values.",
+                    Fixes = unknown.Position.IsKnown ? FixEdits.Renames(unknown.Position, unknown.ToSyntax(), near) : []
+                };
             }
         };
     }

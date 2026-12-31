@@ -9,6 +9,7 @@
     "code": {
       "patterns": [
         { "include": "#comment" },
+        { "include": "#type-annotation" },
         { "include": "#string" },
         { "include": "#character" },
         { "include": "#keyword" },
@@ -36,7 +37,7 @@
     "number": { "name": "constant.numeric.lispish", "match": "(?<![^\\s()\\[\\]{}'`,~@])(?:#[bBoOxX][+-]?[0-9A-Fa-f]+|[+-]?\\d[\\d_]*(?:\\.\\d+)?(?:/\\d+)?(?:[eEdDsSfF][+-]?\\d+)?[A-Za-z]?)(?![^\\s()\\[\\]{}\\\"';`,])" },
     "constant": { "name": "constant.language.lispish", "match": "(?<![^\\s()\\[\\]{}'`,~@])(?:true|false|nil)(?![^\\s()\\[\\]{}\\\"';`,])" },
     "definition": {
-      "match": "(\\()(def|defn|defn-async|define|define-async|defmacro|defrecord|defexception|defclass|definterface|defgeneric|defmethod|defprotocol)\\s+\\(?([^\\s()\\[\\]{}\\\"';`,]+)",
+      "match": "(\\()(def|defn|defn-async|define|define-async|defmacro|defrecord|defexception|defclass|definterface|defgeneric|defmethod|defprotocol|defenum)\\s+\\(?([^\\s()\\[\\]{}\\\"';`,]+)",
       "captures": {
         "2": { "name": "keyword.control.lispish" },
         "3": { "name": "entity.name.function.lispish" }
@@ -46,6 +47,44 @@
       "match": "(?<=\\()(?:quote|quasiquote|unquote|unquote-splicing|fn|fn-async|lambda|async-lambda|await|if|let|cond|and|or|do|try|throw|using|import|require|module|new|set!|cast|as|extend|reify|lazy-seq|raise-error|recur)(?![^\\s()\\[\\]{}\\\"';`,])",
       "name": "keyword.control.lispish"
     },
+    "type-annotation": {
+      "patterns": [
+        {
+          "begin": "(?<![^\\s\\[\\]{})'`,~@])(:type)\\s+\\(\\s*(where)(?![^\\s()\\[\\]{}])\\s*([^\\s()\\[\\]{}\\\"';`,]*)",
+          "beginCaptures": {
+            "1": { "name": "constant.other.keyword.lispish" },
+            "2": { "name": "keyword.operator.type.lispish" },
+            "3": { "name": "support.type.lispish" }
+          },
+          "end": "\\)",
+          "patterns": [{ "include": "#code" }]
+        },
+        {
+          "begin": "(?<![^\\s\\[\\]{})'`,~@])(:type)\\s+(?=\\(\\s*(?:or|one-of|suggest|Integer|Number|String|List|Vector|Set|LazySeq|Array|Seq|Map)(?![A-Za-z0-9_?!-]))",
+          "beginCaptures": { "1": { "name": "constant.other.keyword.lispish" } },
+          "end": "(?<=\\))",
+          "patterns": [{ "include": "#type-list" }]
+        },
+        {
+          "match": "(?<![^\\s\\[\\]{})'`,~@])(:type)\\s+(?!nil(?![^\\s()\\[\\]{}\\\"';`,]))([^\\s()\\[\\]{}\\\"';`,:]+)(?=\\s*(?:\\)|$))",
+          "captures": { "1": { "name": "constant.other.keyword.lispish" }, "2": { "name": "support.type.lispish" } }
+        }
+      ]
+    },
+    "type-list": {
+      "begin": "\\(\\s*(?:(or|one-of|suggest|where)(?![^\\s()\\[\\]{}\\\"';`,])|([^\\s()\\[\\]{}\\\"';`,]*))",
+      "beginCaptures": { "1": { "name": "keyword.operator.type.lispish" }, "2": { "name": "support.type.lispish" } },
+      "end": "\\)",
+      "patterns": [
+        { "include": "#type-list" },
+        { "include": "#string" },
+        { "include": "#keyword" },
+        { "include": "#number" },
+        { "include": "#constant" },
+        { "include": "#type-name" }
+      ]
+    },
+    "type-name": { "name": "support.type.lispish", "match": "[^\\s()\\[\\]{}\\\"';`,]+" },
     "quote": { "name": "keyword.operator.quote.lispish", "match": "['`]" },
     "prefix": { "name": "keyword.operator.quote.lispish", "match": "(?<![^\\s()\\[\\]{}'`,~@])(?:~@|[~@])" }
   }

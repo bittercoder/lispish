@@ -160,6 +160,28 @@ public sealed partial class Evaluator
     // (spawn f a b) calls f as (f a b) would.
     private static List? Spawned(List? call) => call is { Count: > 1 } ? new List(call.Skip(1).ToArray()) : null;
 
+    private static (string Message, CallFault Fault) UnknownSharingMode(SExprBase given) => (
+        $"sharing-check: expected {Choices.SharingModes.Spelled()}, got {given.ToSyntax()}",
+        new CallFault(Spot.Arg(0), "Unknown sharing mode", "sharing-check has no such mode")
+        {
+            Hint = Suggest.DidYouMean(Suggest.Similar(given.ToSyntax(), Choices.SharingModes.Written()).ToList())
+                ?? $"Use {Choices.SharingModes.Spelled()}."
+        });
+
+    private static EvalException SharingModeError(SExprBase given)
+    {
+        var (message, fault) = UnknownSharingMode(given);
+        return EvalException.About(message, fault);
+    }
+
+    // What running would say of a mode that is written out and is not one.
+    internal static EvalException? SharingModeRefused(List call)
+    {
+        if (call is not { Count: 2 } || !TypeSyntax.IsLiteral(call[1]) || Choices.SharingModes.Has(call[1])) return null;
+        var (message, fault) = UnknownSharingMode(call[1]);
+        return new EvalException(message, call[1].Position) { Explain = _ => fault.Explain(message, call) };
+    }
+
     private void DefineProcesses()
     {
         DefineSpawn("spawn", (args, at, call) =>
@@ -177,12 +199,7 @@ public sealed partial class Evaluator
             if (args.Count == 1)
                 SharingCheck = args[0] is KeywordValue setting && Choices.SharingModes.Has(setting)
                     ? Enum.Parse<SharingCheck>(setting.Name, ignoreCase: true)
-                    : throw EvalException.About($"sharing-check: expected {Choices.SharingModes.Spelled()}, got {args[0].ToSyntax()}",
-                        new CallFault(Spot.Arg(0), "Unknown sharing mode", "sharing-check has no such mode")
-                        {
-                            Hint = Suggest.DidYouMean(Suggest.Similar(args[0].ToSyntax(), Choices.SharingModes.Written()).ToList())
-                                ?? $"Use {Choices.SharingModes.Spelled()}."
-                        });
+                    : throw SharingModeError(args[0]);
             return new KeywordValue(SharingCheck.ToString().ToLowerInvariant());
         },
             signature: [(Parameter)"[mode]" with { Type = Choices.SharingModes }], doc: "Gives how spawn, spawn-link and spawn-monitor treat a mutable argument or variable that they would share: :off, :warn or :strict. With a mode, sets it. It is :warn to begin with.");

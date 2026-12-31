@@ -13,10 +13,10 @@ The word "generic" here is unrelated to `List<T>`.
 (defgeneric area [shape])
 
 (defmethod area [(c circle)]
-  (* 3 (circle-radius c) (circle-radius c)))
+  (* 3 (:radius c) (:radius c)))
 
 (defmethod area [(r rect)]
-  (* (rect-width r) (rect-height r)))
+  (* (:width r) (:height r)))
 
 (map area (list (circle 2) (rect 2 5)))
 ;=> (12 10)

@@ -306,7 +306,7 @@ public sealed partial class Evaluator
             """,
         ["defunion"] = """
             (defunion shape (circle radius) (square side))
-            (circle-radius (circle 2))   ;=> 2
+            (:radius (circle 2))   ;=> 2
             (defunion light (red) (green))
             (light? (red))   ;=> true
             """,
@@ -483,9 +483,17 @@ public sealed partial class Evaluator
             (count (values-of System.DayOfWeek))  ;=> 7
             (values-of (one-of :light :dark))    ;=> ([:light nil] [:dark nil])
             """,
+        ["check"] = """
+            (defn wait [(seconds :type Integer)] seconds)
+            (:title (first (check (wait "ten"))))   ;=> "Wrong type"
+            """,
+        ["infer"] = """
+            (= (:type (infer [1 2 3])) (quote Vector))   ;=> true
+            (:knowledge (infer (count [1 2])))           ;=> :unknown
+            """,
         ["defrecord"] = """
             (defrecord book [title author])
-            (book-title (book "Emma" "Austen"))   ;=> "Emma"
+            (:title (book "Emma" "Austen"))   ;=> "Emma"
             (defrecord point [px py])
             (point? (point 1 2))   ;=> true
             """,
@@ -506,7 +514,7 @@ public sealed partial class Evaluator
             (defrecord square [side])
             (defprotocol shape (area [s]))
             (extend square shape
-              (area [s] (* (square-side s) (square-side s))))
+              (area [s] (* (:side s) (:side s))))
             (area (square 3))   ;=> 9
             (defprotocol named (label [v]))
             (extend string named

@@ -10,12 +10,12 @@ public class TypeVectorTests
     }
 
     [Theory]
-    [InlineData("(defrecord point [x y]) (point-y (point 1 2))", "2")]
+    [InlineData("(defrecord point [x y]) (:y (point 1 2))", "2")]
     [InlineData("(defexception Bad [(Code int) Name]) (.Code (new Bad \"m\" 3 \"n\"))", "3")]
     [InlineData("(defexception Worse :base System.ArgumentException [Code]) (.Code (new Worse \"m\" 3))", "3")]
     [InlineData("(defgeneric area [shape]) (defmethod area [(shape int)] shape) (area 4)", "4")]
     [InlineData("(defprotocol Show (show [x])) (extend int Show (show [x] x)) (show 5)", "5")]
-    [InlineData("(defrecord r [a]) (defprotocol Get (got [x])) (extend r Get (got [this] (r-a this))) (got (r 6))", "6")]
+    [InlineData("(defrecord r [a]) (defprotocol Get (got [x])) (extend r Get (got [this] (:a this))) (got (r 6))", "6")]
     [InlineData("(defunion u (one a) (none)) (match (one 1) (one x) x (none) 0)", "1")]
 #if NET11_0_OR_GREATER
     [InlineData("(defunion u (:members (method Twice [this] int 2)) System.String System.Uri) (.Twice (new u \"a\"))", "2")]

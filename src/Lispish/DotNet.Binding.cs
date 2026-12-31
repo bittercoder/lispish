@@ -58,6 +58,7 @@ internal static partial class DotNet
         CharacterValue c => c.Value.IsBmp ? (char)c.Value.Value : c.Value,
         DotNetObject o => TaskSight.Look(o.Value),
         TypedValue t => t.Value,
+        RecordValue { HasObject: true } r => RecordObject(r),
         _ => value
     };
 
@@ -69,6 +70,13 @@ internal static partial class DotNet
         converted = default;
         if (value is TypedValue typed && !IsSpan(target)) return TryConvertTyped(typed, target, out converted);
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
+        if (value is RecordValue record && record.CannotBe(target)) return false;
+        // What takes Lispish's own values is given the record itself.
+        if (value is RecordValue && target.IsInstanceOfType(value) && target != typeof(object))
+        {
+            converted = new(value, 1);
+            return true;
+        }
         if (value is MapValue map && DictionaryTypes(target) is { } types)
             return TryConvertToDictionary(map, types.Key, types.Value, out converted);
         if (value is SetValue flags && target.IsEnum && target.IsDefined(typeof(FlagsAttribute), inherit: false))

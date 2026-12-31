@@ -9,6 +9,7 @@
     --lispish-comment: var(--muted);
     --lispish-error: var(--coral);
     --lispish-variable: color-mix(in srgb, var(--iris) 55%, var(--ink));
+    --lispish-type: color-mix(in srgb, var(--teal) 55%, var(--ink));
     --lispish-bracket1: var(--iris);
     --lispish-bracket2: var(--amber);
     --lispish-bracket3: var(--teal);
@@ -138,6 +139,7 @@
 .lispish-head { color: var(--lispish-head); }
 .lispish-string { color: var(--lispish-string); }
 .lispish-comment { color: var(--lispish-comment); }
+.lispish-type { color: var(--lispish-type); }
 .lispish-unmatched { color: var(--lispish-error); text-decoration: underline wavy; }
 .lispish-bracket1 { color: var(--lispish-bracket1); }
 .lispish-bracket2 { color: var(--lispish-bracket2); }

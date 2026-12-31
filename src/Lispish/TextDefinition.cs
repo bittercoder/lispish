@@ -71,7 +71,7 @@ internal static class TextDefinition
     private static (IEnumerable<SExprBase> Parameters, SExprBase?[]? Types) Split(IEnumerable<SExprBase> parameters) =>
         Evaluator.SplitTypes(parameters as List ?? BindingList.Build([.. parameters], default));
 
-    private static IEnumerable<SExprBase> Parameters(List form, string head) =>
+    internal static IEnumerable<SExprBase> Parameters(List form, string head) =>
         (head == "defmacro" ? BindingList.Items(form[2])
             : DefinitionHeads.IsDefn(head) ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
             : TypeSyntax.IsTypedDef(head, form[1]) ? List.Empty

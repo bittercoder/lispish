@@ -86,6 +86,10 @@ public sealed partial class Completer(Evaluator evaluator)
         // A ? before a name gives nil if it is nil, so it is not part of what is being completed.
         if (start < cursor && text[start] == '?') start++;
 
+        if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
+            && TypedCompletions(text, start, cursor) is { } typedPlace)
+            return typedPlace;
+
         if (start < cursor && text[start] == ':' && !text[start..cursor].Skip(1).Contains(':')) return Keywords(text, start, cursor);
 
         // Where a type is written, types are what is offered; a call that gives one is completed as any call is.
@@ -187,11 +191,20 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         var syntax = Read(text);
         var offered = new Dictionary<string, string?>();
+        var given = new HashSet<string>();
         // The options of the call being written come first, each with how it is written.
         if (new SignatureHelper(evaluator).At(text, cursor) is { } call)
+        {
+            var innermost = CompletionScope.Around(syntax, cursor).LastOrDefault(n => n.Kind == NodeKind.List);
+            var written = innermost?.Children.Where(c => c.Kind == NodeKind.Atom && c.Start != start)
+                .Select(c => text[c.Start..c.End]).ToHashSet() ?? [];
             foreach (var (from, to) in call.Parameters)
                 if (call.Label[from..to] is ['[', ':', ..] option && option.IndexOf(' ') is var space and > 0)
-                    offered.TryAdd(option[1..space], option);
+                {
+                    if (innermost?.Start == call.Start && written.Contains(option[1..space])) given.Add(option[1..space]);
+                    else offered.TryAdd(option[1..space], option);
+                }
+        }
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {
             if (form is not { Head: { } head }) continue;
@@ -215,7 +228,41 @@ public sealed partial class Completer(Evaluator evaluator)
         }
 
         Gather(syntax.Top);
-        return Matching(start, text[start..cursor], offered.Keys, name => offered[name], _ => "keyword");
+        // A field is read by its name, and named to with.
+        var readsField = start > 0 && text[start - 1] == '(';
+        if (readsField || CompletionScope.Around(syntax, cursor) is [.., { Head: { } inner }] && text[inner.Start..inner.End] == "with")
+            foreach (var (record, field) in FieldsWritten(text, syntax.Top).Concat(evaluator.RecordFields()))
+                offered.TryAdd(":" + field, "field of " + record);
+        return Matching(start, text[start..cursor], offered.Keys.Where(k => !given.Contains(k)), name => offered[name], _ => "keyword");
+    }
+
+    // The fields of the records that the text defines, which need not have been run.
+    private static IEnumerable<(string Record, string Field)> FieldsWritten(string text, IEnumerable<Node> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            if (!node.IsContainer) continue;
+            var parts = node.Children;
+            var word = parts is [{ Kind: NodeKind.Atom } first, { Kind: NodeKind.Atom } second, ..]
+                ? (Head: text[first.Start..first.End], Name: text[second.Start..second.End])
+                : default;
+            if (word.Head == "defrecord" && parts.Skip(2).FirstOrDefault(p => p.IsContainer) is { } fields)
+                foreach (var field in fields.Children)
+                    if (NameOfField(field) is { } name) yield return (word.Name, name);
+
+            if (word.Head == "defunion")
+                foreach (var each in parts.Skip(2).Where(p => p.IsContainer && p.Children.Count > 0))
+                    foreach (var field in each.Children.Skip(1))
+                        if (NameOfField(field) is { } name) yield return (text[each.Children[0].Start..each.Children[0].End], name);
+
+            foreach (var found in FieldsWritten(text, parts)) yield return found;
+        }
+
+        string? NameOfField(Node field)
+        {
+            var written = field.IsContainer ? field.Children.FirstOrDefault() : field;
+            return written is { Kind: NodeKind.Atom } && text[written.Start] != ':' ? text[written.Start..written.End] : null;
+        }
     }
 
     // The forms that can be written where a list's first word is being typed, if that list is in a class body.
@@ -373,6 +420,7 @@ public sealed partial class Completer(Evaluator evaluator)
     /// </summary>
     public NameHelp? Help(string name, string? text = null, int? cursor = null)
     {
+        if (text is not null && cursor is { } on && TypedHelp(name, text, Math.Clamp(on, 0, text.Length)) is { } typed) return typed;
         if (text is not null && cursor is { } at && LocalHelp(name, text, Math.Clamp(at, 0, text.Length)) is { } local) return local;
         if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined))
             return new(defined.Detail, defined.Kind, DocOf(text, defined.Form!), null)

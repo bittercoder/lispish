@@ -40,8 +40,33 @@ public sealed partial class Evaluator
 
     private void DefineTypeForms()
     {
+        DefineBuiltin("%union-declare", args =>
+        {
+            var declared = (((StringValue)args[0]).Value, ((StringValue)args[1]).Value);
+            _pendingUnions[declared] = true;
+            _unions.TryRemove(declared, out _);
+            return NilValue.Instance;
+        });
+        DefineBuiltin("%record?", args => Boolean(args[0] is RecordValue));
+        // A record that str writes as Lispish does, rather than by its own ToString.
+        DefineBuiltin("%plain-record?", args => Boolean(args[0] is RecordValue { Type.OwnText: false }));
+        DefineBuiltin("%field", args =>
+        {
+            var record = (RecordValue)args[0];
+            return record.Values[record.Type.Fields.IndexOf(((StringValue)args[1]).Value)];
+        });
         DefineBuiltin("%union-type", args =>
         {
+            var name = ((StringValue)args[0]).Value;
+            var cases = args.Skip(1).Select(test => ((BuiltinFunction)test).Tests!).ToImmutableArray();
+            if (cases.Length > 0)
+            {
+                var key = (Space: cases[0].Space ?? "", name);
+                _pendingUnions.TryRemove(key, out _);
+                var union = new RecordUnion(name, cases[0].Space, cases);
+                foreach (var each in cases) each.Union = union;
+                _unions[key] = union;
+            }
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });
@@ -126,9 +151,10 @@ public sealed partial class Evaluator
         }
     };
 
-    // Without running, what a name means is not known, so it is kept as written.
-    private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running) =>
-        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : null),
+    // Without running, what a name means is what the caller says of it, or else it is kept as written.
+    private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running,
+        Func<Symbol, TypeExpr>? named = null) =>
+        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : named),
             TypeSyntax.Undescribed(type).ToSyntax(),
             type.Position.IsKnown ? type.Position : whole.Position);
 
@@ -286,8 +312,13 @@ public sealed partial class Evaluator
     {
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
         if (TryAdmit(value, declared.Type, env, written.Position, out var bound)) return bound;
+        throw WrongDefinition(name, declared, value, written);
+    }
+
+    private static EvalException WrongDefinition(Symbol name, DeclaredParameter declared, SExprBase value, SExprBase written)
+    {
         var (shown, kind, expected) = Said(declared, value);
-        throw new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
+        return new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
             written.Position.IsKnown ? written.Position : name.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")

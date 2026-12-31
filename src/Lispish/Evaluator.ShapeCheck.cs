@@ -118,9 +118,9 @@ public sealed partial class Evaluator
     /// What running a call of the wrong number of arguments says of a function of the core library; null if it cannot be
     /// told without running it.
     /// </summary>
-    internal Diagnostic? CoreArityDiagnostic(List call, string name)
+    internal Diagnostic? CoreArityDiagnostic(List call, string name, Environment? session = null)
     {
-        if (!_core.TryLookup(name, out var value)) return null;
+        if (!(session ?? _core).TryLookup(name, out var value)) return null;
         var error = value switch
         {
             ClosureValue closure => WrongArity(closure, call.Count - 1, call.Position, call),
@@ -138,9 +138,9 @@ public sealed partial class Evaluator
     }
 
     /// <summary>How few and how many arguments a function of the core library takes, or null if the name is not one.</summary>
-    internal (int Required, int Most)? CoreArity(string name)
+    internal (int Required, int Most)? CoreArity(string name, Environment? session = null)
     {
-        if (!_core.TryLookup(name, out var value)) return null;
+        if (!(session ?? _core).TryLookup(name, out var value)) return null;
         return value switch
         {
             ClosureValue closure => (closure.Required,

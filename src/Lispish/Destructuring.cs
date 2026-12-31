@@ -165,8 +165,9 @@ internal static class Destructuring
 
         void Get(SExprBase name, SExprBase from)
         {
-            var found = name is Symbol && defaults.Items.TryGetValue(name, out var fallback) ? fallback : NilValue.Instance;
-            Bind(name, Call(pattern.Position, "%pattern-get", whole, from, found), into);
+            Bind(name, name is Symbol && defaults.Items.TryGetValue(name, out var fallback)
+                ? Call(pattern.Position, "%pattern-get", whole, from, fallback)
+                : Call(pattern.Position, "%pattern-need", whole, from), into);
         }
     }
 

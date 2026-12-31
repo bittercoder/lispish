@@ -8,7 +8,8 @@ public sealed partial class Evaluator
 {
     // Without running, the types written are read but their names are not looked up, and defaults are not judged.
     internal ClosureValue MakeClosure(
-        string? name, List parameters, List body, Environment env, SourcePosition at, bool running = true)
+        string? name, List parameters, List body, Environment env, SourcePosition at, bool running = true,
+        Func<Symbol, TypeExpr>? named = null)
     {
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
         var doc = TakeDoc(ref body);
@@ -80,7 +81,7 @@ public sealed partial class Evaluator
             DeclaredParameter? type = null;
             if (typed is not null)
             {
-                type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running);
+                type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running, named);
                 if (section is Section.Optional or Section.Key && fallback is null or NilValue) type = Nullable(type);
                 if (running && fallback is not null && TypeSyntax.IsLiteral(fallback) && !Fits(fallback, type.Type, env, fallback.Position))
                     throw WrongDefault(name ?? "the function", type, fallback, fallback.Position);

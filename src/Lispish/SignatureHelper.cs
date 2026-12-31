@@ -13,6 +13,9 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
     /// <summary>Where the call starts in the text.</summary>
     public int Start { get; init; }
 
+    // The way of calling that the line is written from; null for a .NET method.
+    internal CallSignature? Way { get; init; }
+
     /// <summary>Calls that show how the name is used; null if none is written, or the text defines the name.</summary>
     public string? Example { get; init; }
 }
@@ -51,6 +54,19 @@ public sealed class SignatureHelper(Evaluator evaluator)
     public IReadOnlyList<SignatureLine> Enclosing(string text, int cursor) =>
         [.. CallsAround(text, cursor).Select(c => c.Lines[c.Chosen])];
 
+    // The argument being written, if the innermost list is a call and the argument takes one of a set of values.
+    internal ValueHelp.Argument? ArgumentAt(string text, int cursor)
+    {
+        if (CallsAround(text, cursor).FirstOrDefault() is not { Lines: not null } found) return null;
+        var line = found.Lines[found.Chosen];
+        var syntax = Syntax.Of(text);
+        var list = syntax.Around(cursor);
+        while (list is not null && list.Kind != NodeKind.List) list = list.Parent;
+        return list is not null && list.Start == line.Start && line.Way is { } way && line.Active >= 0
+            ? ValueHelp.At(evaluator, way, text, list, cursor)
+            : null;
+    }
+
     /// <summary>
     /// The innermost call around the cursor, past its name, with a line for each way of writing it, such as each overload of a
     /// .NET method, and which of them fits; null outside a call.
@@ -88,6 +104,20 @@ public sealed class SignatureHelper(Evaluator evaluator)
             var head = list.Children[0];
             var onName = cursor <= head.End;
             var name = text[head.Start..head.End];
+            // In a type, the words are type operators, whatever else has their names.
+            if (TypePlace.IsInType(text, list))
+            {
+                if (TypeHelp.Operators.TryGetValue(name, out var type))
+                {
+                    var way = CallSignature.ReadAll(type.Signature)[0];
+                    var parameters = way.Words.ToList();
+                    var at = onName ? -1 : Math.Min(PlaceAt(parameters, text, list, cursor), parameters.Count - 1);
+                    yield return ([Line(way.Name, parameters, at) with { Name = name, Start = list.Start }], 0);
+                }
+
+                continue;
+            }
+
             if (locals.Contains(name)) continue;
 
             if (FormHelp.MemberForm(text, list) is null && completer.InheritedSignature(text, list, cursor) is { } inherited)
@@ -116,26 +146,43 @@ public sealed class SignatureHelper(Evaluator evaluator)
             // A function of the program's own that has the name passes nothing on that is known of.
             var forwarded = own is not null ? null
                 : Forwarding.Of(name, text, list, cursor, function => text[function.Start..function.End] is var target && !locals.Contains(target)
-                    ? (DefinedIn(text, syntax, target) ?? Elsewhere?.Invoke(target, function.Start) ?? RequiredOrSession(text, target))?.Words.ToList()
+                    ? DefinedIn(text, syntax, target) ?? Elsewhere?.Invoke(target, function.Start) ?? RequiredOrSession(text, target)
                     : null);
-            if (forwarded is { } passed) (ways, chosenWay) = ([CallSignature.Of(name, passed.Parameters)], 0);
+            if (forwarded is { } passed) (ways, chosenWay) = ([passed.Signature], 0);
             var shownWays = ways.Select(w => (w.Name, Parameters: FormHelp.ShownOptions([.. w.Words]))).ToList();
             var fitting = shownWays[chosenWay].Parameters;
             var active = onName ? -1 : (forwarded is null ? ActivePart(seen.Find(name)?.Described, text, list, cursor) : null)
                 ?? PlaceAt(fitting, text, list, cursor);
             if (FormHelp.Repeats(fitting)) active = Math.Min(active, fitting.Count - 1);
+            var argument = onName ? null : ValueHelp.At(evaluator, ways[chosenWay], text, list, cursor);
+            if (argument is not null && fitting.FindIndex(p => NameOf(p) == argument.Parameter) is var named and >= 0)
+                active = named;
 
             // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
+            var values = argument is null ? null : HintOf(argument);
             var hint = FormHelp.Bodies.TryGetValue(Evaluator.Unprefixed(name), out var body) && active >= (Evaluator.Unprefixed(name) == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
             if (active >= 1) hint ??= completer.StillToImplement(text, list);
             var called = forwarded?.Target ?? name;
             yield return ([.. shownWays.Select((w, i) => Line(w.Name, w.Parameters, active) with
             {
-                Hint = i == chosenWay ? hint : null,
+                Hint = i == chosenWay ? hint ?? values : null,
+                Way = ways[i],
                 Name = called,
                 Start = list.Start
             })], chosenWay);
         }
+    }
+
+    // The name of the parameter that a word of a signature line writes: "x", "(x 1)", "[:x 1]", "[x]" or "& x".
+    private static string NameOf(string shown) =>
+        shown.TrimStart('&', ' ', '[', '(', ':').Split(' ', ']', ')')[0];
+
+    private static string HintOf(ValueHelp.Argument argument)
+    {
+        const int most = 12;
+        var values = argument.Values.Where(v => v.Value is not NilValue).Select(v => v.Value.ToSyntax()).ToList();
+        var listed = string.Join("  ", values.Take(most));
+        return $"{argument.Label}: {listed}" + (values.Count > most ? $"  and {values.Count - most} more" : "");
     }
 
     private static SignatureLine Line(string written, IReadOnlyList<string> parameters, int active, string prefix = "")

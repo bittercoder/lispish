@@ -21,15 +21,15 @@ public class ProtocolTests : IDisposable
 
     private const string CircleShape = """
         (extend circle shape
-          (area [s]      (* 3 (circle-radius s) (circle-radius s)))
-          (scale [s by]  (circle (* by (circle-radius s)))))
+          (area [s]      (* 3 (:radius s) (:radius s)))
+          (scale [s by]  (circle (* by (:radius s)))))
         """;
 
     private const string CountdownSeq = """
         (extend countdown seq
-          (empty? [c] (= (countdown-n c) 0))
-          (first [c] (countdown-n c))
-          (rest [c] (countdown (- (countdown-n c) 1))))
+          (empty? [c] (= (:n c) 0))
+          (first [c] (:n c))
+          (rest [c] (countdown (- (:n c) 1))))
         """;
 
     private Evaluator Load()

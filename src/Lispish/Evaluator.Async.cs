@@ -100,7 +100,8 @@ public sealed partial class Evaluator
             }
 
             // A task that is the result is only passed on, to whatever awaits this one.
-            return result is DotNetObject passed ? passed.Value : DotNet.Natural(result);
+            // A record stays itself, so that no class is made where only Lispish awaits it.
+            return result is DotNetObject passed ? passed.Value : result is RecordValue ? result : DotNet.Natural(result);
         }
         finally
         {

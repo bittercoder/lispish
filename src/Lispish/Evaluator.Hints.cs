@@ -160,7 +160,6 @@ public sealed partial class Evaluator
         if (_forms.Contains(name))
             return ($"{name} is a special form, so it has no value of its own. Wrap it in a function made with fn.", []);
 
-        if (FieldHint(name, env, at) is { } field) return field;
         if (RequireHint(name, at) is { } required) return required;
         if (DotNet.TryFindType(ExpandAliases(name, env), out _))
             return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
@@ -192,29 +191,6 @@ public sealed partial class Evaluator
     private static string? NumberHint(string name) => char.IsAsciiDigit(name[0]) && name.Contains('.')
         ? $"{name} is not a number, so it is read as a name. To have it as text, write \"{name}\"."
         : null;
-
-    // Order-totl, where there is a record Order.
-    private static (string Hint, IReadOnlyList<Fix> Fixes)? FieldHint(string name, Environment env, SourcePosition at)
-    {
-        foreach (var typeName in env.TypeNames().OrderByDescending(n => n.Length))
-        {
-            if (!name.StartsWith(typeName + "-", StringComparison.Ordinal) || !env.TryLookupType(typeName, out var type))
-                continue;
-            var field = name[(typeName.Length + 1)..];
-            var fields = type.Fields.Length switch
-            {
-                0 => "It has no fields.",
-                1 => $"Its field is {type.Fields[0]}.",
-                _ => $"Its fields are {Suggest.Join(type.Fields)}."
-            };
-            var near = Suggest.Similar(field, type.Fields).Select(f => $"{typeName}-{f}").ToList();
-            var meant = Suggest.DidYouMean(near);
-            return ($"The record {typeName} has no field {field}. {fields}" + (meant is null ? "" : " " + meant),
-                FixEdits.Renames(at, name, near));
-        }
-
-        return null;
-    }
 
     // A module that has been loaded, by this file or another, may export the name.
     private (string Hint, IReadOnlyList<Fix> Fixes)? RequireHint(string name, SourcePosition at)

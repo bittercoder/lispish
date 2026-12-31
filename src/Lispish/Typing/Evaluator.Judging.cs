@@ -1,0 +1,146 @@
+namespace Lispish;
+
+// What is said before running of the values that declared types refuse. Each error is made by what makes it at run time,
+// so that both say the same.
+public sealed partial class Evaluator
+{
+    /// <summary>
+    /// What a name means as a type without running anything, where it is built in, imported by the language or .NET's;
+    /// null where only the program can tell, or nothing has the name.
+    /// </summary>
+    internal TypeExpr? TypeWithoutRunning(Symbol written, Environment? env = null)
+    {
+        try
+        {
+            return TypeNamedBy(written, env ?? _global);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>What a name is bound to in a scope, or in the core library without one; nothing is run.</summary>
+    internal SExprBase? ValueWithoutRunning(string name, Environment? env = null) =>
+        (env ?? _core).TryLookup(name, out var value) ? value : null;
+
+    internal static Diagnostic UnknownTypeDiagnostic(Symbol written) => UnknownType(written).Diagnostic;
+
+    /// <summary>
+    /// The types declared for the parameters of a function that is read and not run; null if it declares none, or cannot
+    /// be read.
+    /// </summary>
+    internal ClosureValue? ReadWithoutRunning(string name, List parameters, Func<Symbol, TypeExpr> named)
+    {
+        try
+        {
+            if (SplitTypes(parameters).Types is null) return null;
+            var body = BindingList.Build([NilValue.Instance], default);
+            return MakeClosure(name, parameters, body, _global, default, running: false, named);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The errors of the literal defaults of a definition that do not fit their types.</summary>
+    internal IEnumerable<EvalException> UnfitDefaults(ClosureValue closure, Func<SExprBase, TypeExpr, SExprBase> read)
+    {
+        if (closure.Types is not { } types) yield break;
+        for (var i = 0; i < types.Each.Length; i++)
+            if (types.Each[i] is { } declared && closure.Defaults[i] is { } fallback && IsRefused(fallback, declared, read))
+                yield return WrongDefault(closure.Name ?? "the function", declared, fallback, fallback.Position);
+    }
+
+    /// <summary>
+    /// The errors of the arguments of a call that its declared types refuse: literals, and names that
+    /// <paramref name="declaredAs"/> knows the type of. <paramref name="read"/> gives a literal as the type takes it.
+    /// </summary>
+    internal IEnumerable<EvalException> UnfitArguments(ClosureValue closure, List call,
+        Func<SExprBase, TypeExpr, SExprBase> read, Func<Symbol, DeclaredParameter?> declaredAs)
+    {
+        if (closure.Types is not { } types) yield break;
+        var arguments = call.Rest.ToArray();
+        var positional = closure.Required + closure.OptionalCount;
+        var name = CalledName(closure, call);
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            int index;
+            if (i < positional) index = i;
+            else if (closure.IsVariadic) index = positional;
+            else if (closure.KeyCount > 0 && i + 1 < arguments.Length && arguments[i] is KeywordValue keyword)
+            {
+                index = closure.Parameters.IndexOf(keyword.Name, closure.FirstKeyIndex);
+                i++;
+            }
+            else break;
+
+            if (index < 0 || types.Each[index] is not { } declared) continue;
+            var given = arguments[i];
+            if (IsRefused(given, declared, read))
+                yield return WrongType(name, declared, given, given.Position, call.Position);
+            else if (given is Symbol symbol && declaredAs(symbol) is { } from && NeverFits(from.Type, declared.Type))
+                yield return WrongName(name, declared, symbol, from);
+        }
+    }
+
+    /// <summary>The error of (def (name :type T) literal) where the literal is not of the type, or null.</summary>
+    internal EvalException? UnfitDefinition(Symbol name, SExprBase type, SExprBase value,
+        Func<Symbol, TypeExpr> named, Func<SExprBase, TypeExpr, SExprBase> read)
+    {
+        try
+        {
+            var declared = ReadDeclared(name.Name, type, name, _global, running: false, named);
+            return IsRefused(value, declared, read) ? WrongDefinition(name, declared, value, value) : null;
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
+    // A test that was written is not run, so it is taken to pass.
+    private static bool IsRefused(SExprBase value, DeclaredParameter declared, Func<SExprBase, TypeExpr, SExprBase> read)
+    {
+        if (!TypeSyntax.IsLiteral(value)) return false;
+        try
+        {
+            return !TypeRules.Accepts(read(value, declared.Type), declared.Type);
+        }
+        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException)
+        {
+            // A bound that is not written out, or a pattern that is not one, is left to running.
+            return false;
+        }
+    }
+
+    // Only between types whose values are never converted, as .NET's conversions are many.
+    private static bool NeverFits(TypeExpr from, TypeExpr to) =>
+        IsUnconverted(from) && IsUnconverted(to, numbers: true) && TypeRules.Between(from, to) == Fit.Never;
+
+    private static bool IsUnconverted(TypeExpr type, bool numbers = false) => type switch
+    {
+        NamedType { Arguments.Count: 0 } named => named.Name is "nil" or "Boolean" or "String" or "Char" or "Keyword"
+                or "Symbol" or "Integer" or "Number" or "List" or "Vector" or "Set" or "Map" or "Function"
+            || numbers && named.Name is "Byte" or "Int16" or "Int32" or "Int64" or "BigInteger" or "Double" or "Decimal",
+        UnionType union => union.Choices.All(c => IsUnconverted(c, numbers)),
+        _ => false
+    };
+
+    private static EvalException WrongName(string function, DeclaredParameter declared, Symbol given, DeclaredParameter from)
+    {
+        var expected = Description(declared.Type) ?? declared.Written;
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {given.Name}, which is declared {from.Written}";
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic("Wrong type")
+            {
+                Primary = new Label(default, $"this is declared {from.Written}"),
+                Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                Text = message,
+                Hint = $"Give {declared.Name} a value that fits, or change one of the declared types."
+            }
+        };
+    }
+}

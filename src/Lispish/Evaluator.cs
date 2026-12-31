@@ -130,6 +130,7 @@ public sealed partial class Evaluator
         DefineRecordFields();
         DefineForgetRecord();
         DefineRecordOf();
+        DefineWith();
         DefineCallingModule();
         DefineUnionMissing();
         DefineProcesses();

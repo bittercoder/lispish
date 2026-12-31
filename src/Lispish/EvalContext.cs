@@ -19,6 +19,10 @@ internal static partial class CoreEvalContext
         /// <summary>The scope the form is written in.</summary>
         internal Environment WrittenIn => Unsafe.As<Environment>(context.Scope);
 
+        internal SExprBase Check(SExprBase form) => context.Evaluator.CheckForm(form, context.WrittenIn);
+
+        internal SExprBase Infer(SExprBase expression) => context.Evaluator.Infer(expression, context.WrittenIn);
+
         /// <summary>The value of an expression in this scope.</summary>
         internal SExprBase Eval(SExprBase expression) => context.Evaluator.Eval(expression, context.WrittenIn);
 

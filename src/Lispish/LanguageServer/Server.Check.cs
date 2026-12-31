@@ -5,9 +5,9 @@ internal sealed partial class Server
 {
     /// <param name="make">What makes the evaluator that is asked what names there are, which a host may add to.</param>
     /// <param name="libraries">What the packages give, where they have been loaded.</param>
-    public static Server ForCheck(Func<Evaluator> make, ProjectLibraries? libraries = null)
+    public static Server ForCheck(Func<Evaluator> make, ProjectLibraries? libraries = null, Environment? session = null)
     {
-        var server = new Server(new JsonRpc(Stream.Null, Stream.Null)) { _make = make };
+        var server = new Server(new JsonRpc(Stream.Null, Stream.Null)) { _make = make, Session = session };
         if (libraries is not null) server._workspace.LibrariesFor = _ => libraries;
         return server;
     }
