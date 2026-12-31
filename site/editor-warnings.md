@@ -17,6 +17,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `wrong-arity` | A call with the wrong number of arguments | warning |
 | `wrong-keyword` | A keyword that the function does not take, or the same one twice | warning |
 | `wrong-type` | A value that [a parameter's type](typed-parameters.md#before-it-runs) refuses | error |
+| `argument-rule` | A call that breaks a [rule between arguments](argument-rules.md) | error |
 | `unknown-type` | A type that doesn't exist | error for a parameter's type, otherwise warning |
 | `unknown-member` | A static member that doesn't exist | warning |
 | `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning, or error for an [old form](upgrading.md#from-05) |

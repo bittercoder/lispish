@@ -219,7 +219,7 @@ public partial class FormPositionTests
     // Forms with nothing in them that is evaluated, so there is nothing to try.
     private static readonly string[] NoCode =
     [
-        "quote", "defrecord", "defexception", "defprotocol", "modules", "typeof", "import", "module", "needs", "defenum", "values-of", "check", "infer", "unknowns"
+        "quote", "defrecord", "defexception", "defprotocol", "modules", "typeof", "import", "module", "needs", "defenum", "values-of", "check", "infer", "unknowns", "declare"
     ];
 
     [Fact]

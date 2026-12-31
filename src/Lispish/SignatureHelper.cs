@@ -10,6 +10,9 @@ public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int E
     /// <summary>The name of the function or form that is called, for asking more of it; null for a .NET method.</summary>
     public string? Name { get; init; }
 
+    // The options that the rules of the function no longer allow.
+    internal IReadOnlySet<string>? Excluded { get; init; }
+
     /// <summary>Where the call starts in the text.</summary>
     public int Start { get; init; }
 
@@ -43,6 +46,23 @@ public sealed class SignatureHelper(Evaluator evaluator)
     /// other files.
     /// </summary>
     internal Func<string, int, CallSignature?>? Elsewhere { get; init; }
+
+    private static IReadOnlySet<string>? ExcludedAt(CallSignature way, string text, Node list, int cursor)
+    {
+        if (way.Rules.Count == 0) return null;
+        var written = WrittenBefore(way, text, list, cursor);
+        return RuleCheck.Excluded(way.Rules, written.ContainsKey, n => RuleCheck.ValueOf(way, written, n, complete: false));
+    }
+
+    // What a call has for each parameter before the cursor's word.
+    internal static Dictionary<string, (SExprBase? Keyword, SExprBase? Value)> WrittenBefore(
+        CallSignature way, string text, Node list, int cursor)
+    {
+        var start = SourceReaders.Of(text).NameStart(cursor);
+        var items = list.Children.Skip(1).Where(c => c.Start < start && c.End <= start)
+            .Select(c => RuleCheck.Read(text[c.Start..c.End]) ?? new Symbol("?")).ToList();
+        return RuleCheck.Written(way, items, i => (i as KeywordValue)?.Name, out _);
+    }
 
     private Completer Completer => new(evaluator) { Imported = Imported, Forms = Forms };
 
@@ -121,6 +141,15 @@ public sealed class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
+            if (list.Parent is { } around && DeclaredRules.IsDeclaration(text, around)
+                && DeclaredRules.Words.TryGetValue(name, out var rule))
+            {
+                var parameters = FormHelp.Parse(rule.Signature).Parameters.ToList();
+                var at = onName ? -1 : Math.Min(PlaceAt(parameters, text, list, cursor), parameters.Count - 1);
+                yield return ([Line(name, parameters, at) with { Name = name, Start = list.Start }], 0);
+                continue;
+            }
+
             if (locals.Contains(name)) continue;
 
             if (FormHelp.MemberForm(text, list) is null && completer.InheritedSignature(text, list, cursor) is { } inherited)
@@ -152,7 +181,10 @@ public sealed class SignatureHelper(Evaluator evaluator)
                     ? DefinedIn(text, syntax, target) ?? Elsewhere?.Invoke(target, function.Start) ?? RequiredOrSession(text, target)
                     : null);
             if (forwarded is { } passed) (ways, chosenWay) = ([passed.Signature], 0);
+            var excluded = ExcludedAt(ways[chosenWay], text, list, cursor);
             var shownWays = ways.Select(w => (w.Name, Parameters: FormHelp.ShownOptions([.. w.Words]))).ToList();
+            if (excluded is not null)
+                shownWays[chosenWay].Parameters.RemoveAll(p => p.StartsWith("[:", StringComparison.Ordinal) && excluded.Contains(NameOf(p)));
             var fitting = shownWays[chosenWay].Parameters;
             var active = onName ? -1 : (forwarded is null ? ActivePart(seen.Find(name)?.Described, text, list, cursor) : null)
                 ?? PlaceAt(fitting, text, list, cursor);
@@ -172,6 +204,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
                 Way = ways[i],
                 Result = ways[i].TypeNote(),
                 Name = called,
+                Excluded = excluded,
                 Start = list.Start
             })], chosenWay);
         }
@@ -368,8 +401,9 @@ public sealed class SignatureHelper(Evaluator evaluator)
 
     internal static CallSignature SignatureOf(string name, string text, TextDefinition.Found definition)
     {
-        var signature = CallSignature.Of(
-            name, Undescribed(definition.Parameters.Children.Skip(definition.Skip), node => text[node.Start..node.End]));
+        var signature = Ruled(CallSignature.Of(
+            name, Undescribed(definition.Parameters.Children.Skip(definition.Skip), node => text[node.Start..node.End])),
+            text, definition.Parameters);
         var form = definition.Parameters.Parent;
         var word = form is { Head: { } head } ? Evaluator.Unprefixed(text[head.Start..head.End]) : "";
         // What a macro, a record and the like are called with is not a function of the program's to declare.
@@ -393,6 +427,33 @@ public sealed class SignatureHelper(Evaluator evaluator)
         {
             return null;
         }
+    }
+
+    // The rules that the text declares after the parameters. A rule that is half-written or wrong is left out.
+    private static CallSignature Ruled(CallSignature signature, string text, Node parameters)
+    {
+        if (parameters.Parent is not { } definition
+            || definition.Children.FirstOrDefault(c => c.Start >= parameters.End
+                && DeclaredRules.IsDeclaration(text, c)) is not { } node
+            || HalfWritten.Forms(text, node.Start, node.End) is not [List declaration]
+            || !DeclaredRules.IsDeclaration(declaration))
+            return signature;
+
+        var names = signature.Parameters.Select(p => (p.Name, p.Kind != ParameterKind.Positional, p.Kind == ParameterKind.Rest)).ToList();
+        var rules = new List<ArgumentRule>();
+        foreach (var rule in declaration.Rest)
+        {
+            try
+            {
+                rules.AddRange(DeclaredRules.Read(BindingList.Build([declaration.First, rule], default), names));
+            }
+            catch (EvalException)
+            {
+                // Said where the function is defined.
+            }
+        }
+
+        return signature with { Rules = rules };
     }
 
     // Parameters as words, with "&" joined to the name after it.

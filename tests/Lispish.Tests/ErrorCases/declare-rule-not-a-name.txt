@@ -1,0 +1,7 @@
+error: Wrong rule
+  ┌─ declare-rule-not-a-name.lsp:2:24
+  │
+2 │   (declare (together a "b"))
+  │                        ^^^ this does not have that shape
+
+Write it as (together name...).

@@ -15,6 +15,7 @@ see: names.md def set!
 see: functions.md defn fn
 see: typed-parameters.md defn def type-of types
 see: value-sets.md defenum values-of
+see: argument-rules.md declare
 see: typed-parameters.md check infer unknowns
 names: type-of
 see: lambdas.md fn

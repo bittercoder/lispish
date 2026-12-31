@@ -60,6 +60,7 @@ internal sealed partial class Server
                 && Evaluator.UnfitResult(closure, form.Last(), Read) is { } result)
                 Report(result);
             foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong);
+            if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
                 var bare = TypeSyntax.Split(parameter).Parameter;
@@ -99,9 +100,14 @@ internal sealed partial class Server
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
             if (!callees.TryGetValue(use.Name, out var callee)) callees[use.Name] = callee = Callee(use.Name);
             if (callee is var (closure, macro))
+            {
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
                     Report(wrong);
+                if (closure.Rules is { } rules && Evaluator.BrokenRule(
+                        CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written) is { } broken)
+                    Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
+            }
             else if (!skipped.Holds(new TextRange(call.Start, call.End)))
             {
                 if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
@@ -149,7 +155,8 @@ internal sealed partial class Server
             if (definitions.Count > 0 || !names.Complete && Session is null) return null;
             return Evaluator.ValueWithoutRunning(name, Session) switch
             {
-                ClosureValue closure when closure.Types is not null || closure.Returns is not null => (Elsewhere(closure), false),
+                ClosureValue closure when closure.Types is not null || closure.Returns is not null || closure.Rules is not null
+                    => (Elsewhere(closure), false),
                 _ => null
             };
         }
@@ -169,8 +176,10 @@ internal sealed partial class Server
         // Where a type was declared in another text cannot be shown beside this one.
         static ClosureValue Elsewhere(ClosureValue closure) => closure with
         {
-            Types = closure.Types is not { } types ? null
+            Types = closure.Types is not { } types
+                ? null
                 : types with { Each = [.. types.Each.Select(d => d is null ? null : d with { At = default })] },
+            Rules = closure.Rules is not { } rules ? null : [.. rules.Select(r => r with { At = default })],
             Returns = closure.Returns is { } returns ? returns with { At = default } : null
         };
 
@@ -195,8 +204,11 @@ internal sealed partial class Server
             };
             if (parameters is null) return null;
             var list = parameters as List ?? BindingList.Build([.. parameters], form.Position);
-            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown), ResultIn(word, form))
-                    is { } read && (read.Types ?? (object?)read.Returns) is not null
+            // (def name (fn ...)) declares its rules inside the fn.
+            var function = DefinitionHeads.IsDefine(word) && form is { Count: 3 } && form[2] is List lambdaForm ? lambdaForm : form;
+            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown),
+                    function.FirstOrDefault(DeclaredRules.IsDeclaration), ResultIn(word, form)) is { } read
+                    && (read.Types is not null || read.Rules is not null || read.Returns is not null)
                 ? (read, list)
                 : null;
         }
