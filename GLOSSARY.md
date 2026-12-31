@@ -15,6 +15,8 @@ The terms of Lispish's type system. How each feature is used is in the Types cha
   not. _Avoid_: literal type.
 - **Enum**: a set of values with a name, made by `defenum` or by .NET.
 - **Shape**: the keys of a dictionary and the type of each, written as a dictionary. _Avoid_: schema, interface.
+- **Distinct type**: a type made by `(deftype Name :distinct T)`, whose values hold a `T` and pass as nothing else.
+  _Avoid_: newtype, brand.
 - **Type variable**: a name, such as `A` in `first-or<A>`, for a type that each call settles.
 - **Computed type**: a type worked out from another, such as `(Omit Order :id)`.
 - **Signature**: a function's parameters, their types and its result.

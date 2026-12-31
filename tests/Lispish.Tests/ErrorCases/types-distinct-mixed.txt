@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-distinct-mixed.lsp:4:8
+  │
+3 │ (defn climb [(height :type Meters)] (:value height))
+  │                            ------ height is declared here
+4 │ (climb (Feet 5.0))
+  │        ^^^^^^^^^^ this is a Feet
+
+climb expects height to be:
+
+    Meters
+
+But it was given:
+
+    #<Feet :value 5.0>
+
+Give height a value that fits, or change its declared type.

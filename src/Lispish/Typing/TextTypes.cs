@@ -34,8 +34,9 @@ internal static class TextTypes
         var known = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
         TypeExpr Named(Symbol symbol) =>
             known.GetValueOrDefault(symbol.Name) ?? new NamedType(TypeSyntax.Canonical(symbol.Name));
-        foreach (var form in Declaring(text, "deftype", "defrecord"))
-            if (((Symbol)form.First).Name == "defrecord")
+        foreach (var written in Declaring(text, "deftype", "defrecord"))
+            if (DistinctTypes.TryAsRecord(written) is not { } form) continue;
+            else if (((Symbol)form.First).Name == "defrecord")
             {
                 if (form.Count > 2 && form[1] is Symbol record)
                     known[record.Name] = new RecordStaticType(record.Name,
@@ -132,7 +133,7 @@ internal static class TextTypes
     {
         try
         {
-            var (full, _, type) = Evaluator.ReadDeftype(form);
+            var (full, _, type, _) = Evaluator.ReadDeftype(form);
             var (name, variables) = GenericName.Split(full.Name);
             var read = TypeSyntax.Read(type, symbol => variables.Contains(symbol.Name)
                 ? new TypeVariable(symbol.Name)

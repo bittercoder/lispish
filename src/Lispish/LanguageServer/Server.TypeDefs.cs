@@ -134,6 +134,10 @@ internal sealed partial class Server
 
         void Visit(List form)
         {
+            // What is written wrongly is said by the form's own check.
+            if (DistinctTypes.TryAsRecord(form) is not { } read) return;
+            form = read;
+
             foreach (var (alias, full) in TypeAliases.In(form))
                 types.TryAdd(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
             if (form is { Count: >= 2, First: Symbol head } && form[1] is Symbol written_)

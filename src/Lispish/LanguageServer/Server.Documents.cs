@@ -119,7 +119,7 @@ internal sealed partial class Server
     private static string DeclaredAs(string text, Definition d)
     {
         var written = text[d.Start..d.End];
-        if (d.Form.Contains("macro")) return written;
+        if (d.Form.Contains("macro") || d.Head == "deftype") return written;
         var form = Syntax.OfPiece(written).Top.FirstOrDefault();
         if (form is not { Children.Count: > 1 }) return d.Signature(text);
         return TextDefinition.Of(written, form) is { } found

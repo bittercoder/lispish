@@ -58,6 +58,7 @@ internal sealed partial class Server
     // The signature of a defn, define, defmacro or similar form that is written as a list in the text.
     private static CallSignature? SignatureOfForm(string text, Node form, string name)
     {
+        if (DistinctTypes.Signature(text, form, name) is { } distinct) return distinct;
         if ((TextDefinition.Case(text, form, name) ?? TextDefinition.Of(text, form)) is not { } definition) return null;
         // (define (name parameter...) ...) says its own name.
         return SignatureHelper.SignatureOf(

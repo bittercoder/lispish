@@ -278,6 +278,9 @@ public sealed partial class Completer(Evaluator evaluator)
                 foreach (var field in fields.Children)
                     if (NameOfField(field) is { } name) yield return (word.Name, name);
 
+            if (DistinctTypes.Is(text, node))
+                yield return (word.Name, "value");
+
             if (word.Head == "defunion")
                 foreach (var each in parts.Skip(2).Where(p => p.IsContainer && p.Children.Count > 0))
                     foreach (var field in each.Children.Skip(1))
@@ -408,7 +411,8 @@ public sealed partial class Completer(Evaluator evaluator)
         foreach (var form in syntax.Top)
         foreach (var (name, kind) in Defining.In(text, form, seen))
             if (name.Start != typing)
-                found[text[name.Start..name.End]] = (FirstLineOf(text, form), KindName(kind), form);
+                found[text[name.Start..name.End]] = (FirstLineOf(text, form),
+                    KindName(DistinctTypes.Is(text, form) ? DefinitionKind.Record : kind), form);
         return found;
     }
 
