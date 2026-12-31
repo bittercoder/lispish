@@ -135,9 +135,10 @@ internal static class TypeSyntax
         var example = $"Write the columns and their types, as in ({head.Name} {{:units Int64}}), or the name of a record.";
         if (rest is not [var written]) throw Wrong(list, example);
         if (written is List { IsEmpty: false, First: Symbol { Name: "open" } } wrapped)
-            return wrapped is { Count: 2 } && wrapped[1] is MapValue more
-                ? new NamedType(head.Name, new ShapeType([.. Shape(more, naming, columns: true).Entries]) { Open = true })
-                : throw Wrong(list, example);
+        {
+            if (wrapped is not { Count: 2 } || wrapped[1] is not MapValue more) throw Wrong(list, example);
+            return new NamedType(head.Name, new ShapeType([.. Shape(more, naming, columns: true).Entries]) { Open = true });
+        }
         var columns = written is MapValue map ? Shape(map, naming, columns: true) : Read(written, naming);
         // What only the program knows is taken as it stands.
         var known = columns is ShapeType or RecordStaticType or DeclaredType or TypeVariable
