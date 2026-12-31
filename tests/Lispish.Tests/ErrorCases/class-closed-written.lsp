@@ -1,0 +1,1 @@
+(defclass A (:closed true))

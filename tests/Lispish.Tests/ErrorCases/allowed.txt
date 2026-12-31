@@ -1,9 +1,6 @@
 # Rules of the writing-errors skill that a case is known to break, as "case: rule: reason".
 apply-type: label: audit D: nothing is written under the caret
 catch-no-type: clr-name: the hint is code that names the .NET type to catch, which is how Lispish does this
-class-bad: label: audit D: nothing is written under the caret
-class-bad: next-step: audit D/F: says what is wrong, not what to do now
-class-bad: title: audit D: the whole message is the title, not a short kind
 dict-literal-dup: next-step: audit D/F: says what is wrong, not what to do now
 div-zero: next-step: audit D/F: says what is wrong, not what to do now
 exception-bad: clr-name: audit C: constructor signatures are listed with .NET type names
@@ -11,9 +8,6 @@ exception-bad: label: audit D: nothing is written under the caret
 foreign-slurp: clr-name: the hint is code that calls .NET, which is how Lispish does this
 exit-top-level: clr-name: the hint is code that calls .NET, which is how Lispish ends a program
 forward-ref: next-step: audit D/F: says what is wrong, not what to do now
-interface-missing: label: audit D: nothing is written under the caret
-interface-missing: next-step: audit D/F: says what is wrong, not what to do now
-interface-missing: title: audit D: the whole message is the title, not a short kind
 json-bad: clr-name: the hint is code that calls .NET, which is how Lispish does this
 let-clojure-shape: label: audit D: nothing is written under the caret
 let-clojure-shape: next-step: audit D/F: says what is wrong, not what to do now

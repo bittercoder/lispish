@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ old-attributes-parameter.lsp:1:38
+  │
+1 │ (defclass Foo (method M [this (x int (:attributes (System.ParamArrayAttribute)))] int x))
+  │                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ .NET attributes are written in (:meta ...)
+
+Write it as:
+
+    (defclass Foo (method M [this (x int (:meta (System.ParamArrayAttribute)))] int x))

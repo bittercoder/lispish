@@ -1,5 +1,7 @@
-error: defclass: unknown member (x y)
+error: Unknown member
   ┌─ class-bad.lsp:1:17
   │
 1 │ (defclass point (x y) (method (dist) 1))
-  │                 ^^^^^
+  │                 ^^^^^ defclass has no x member here
+
+A member here starts with :meta, :extends, :implements, :closed, property, event, field, method, static or constructor.
