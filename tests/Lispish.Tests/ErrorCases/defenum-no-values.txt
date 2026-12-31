@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ defenum-no-values.lsp:1:1
+  │
+1 │ (defenum Colour)
+  │ ^^^^^^^^^^^^^^^^ defenum needs its values too
+
+defenum is written:
+
+    (defenum Name "doc" value...)
+
+For example: (defenum Colour :red (:green "go"))

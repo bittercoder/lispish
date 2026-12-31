@@ -177,7 +177,13 @@ public sealed partial class Evaluator
             if (args.Count == 1)
                 SharingCheck = args[0] is KeywordValue setting && Choices.SharingModes.Has(setting)
                     ? Enum.Parse<SharingCheck>(setting.Name, ignoreCase: true)
-                    : throw new EvalException($"sharing-check: expected {Choices.SharingModes.Spelled()}, got {args[0].ToSyntax()}", default);
+                    : throw EvalException.About($"sharing-check: expected {Choices.SharingModes.Spelled()}, got {args[0].ToSyntax()}",
+                        new CallFault(Spot.Arg(0), "Unknown sharing mode", "sharing-check has no such mode")
+                        {
+                            Hint = (args[0] is KeywordValue near
+                                    ? Suggest.DidYouMeanKeyword(near.Name, [.. Choices.SharingModes.Written().Select(m => m[1..])])
+                                    : null) ?? $"Use {Choices.SharingModes.Spelled()}."
+                        });
             return new KeywordValue(SharingCheck.ToString().ToLowerInvariant());
         },
             signature: [(Parameter)"[mode]" with { Type = Choices.SharingModes }], doc: "Gives how spawn, spawn-link and spawn-monitor treat a mutable argument or variable that they would share: :off, :warn or :strict. With a mode, sets it. It is :warn to begin with.");

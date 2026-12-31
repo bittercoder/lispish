@@ -1,0 +1,7 @@
+error: No set of values
+  ┌─ values-of-no-set.lsp:1:12
+  │
+1 │ (values-of String)
+  │            ^^^^^^ this type does not list its values
+
+Give an enum, or a set such as (one-of :light :dark).

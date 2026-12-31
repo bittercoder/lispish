@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ values-of-no-type.lsp:1:1
+  │
+1 │ (values-of)
+  │ ^^^^^^^^^^^ values-of needs a type
+
+values-of is written:
+
+    (values-of type)
+
+For example: (values-of System.DayOfWeek)

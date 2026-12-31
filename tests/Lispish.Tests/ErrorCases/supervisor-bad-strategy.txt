@@ -5,10 +5,10 @@ error: Unknown strategy
 1 │ (def sup (spawn supervisor :one-4-one (list)))
   │                            ^^^^^^^^^^ supervisor has no such strategy
 
-supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not :one-4-one
+supervisor: the strategy is one of
 
-This argument has this value:
+    :one-for-one   restarts the child that ended
+    :one-for-all   ends the others too and restarts all
+    :rest-for-one  restarts it and those started after it
 
-    :one-4-one
-
-Use :one-for-one, :one-for-all or :rest-for-one.
+Use one of those.

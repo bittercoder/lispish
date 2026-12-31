@@ -68,6 +68,9 @@ public sealed record Parameter
     /// <summary>What it is for, or null.</summary>
     public string? Doc { get; init; }
 
+    // What was read to make it, where Written leaves some of that out.
+    private string? Source { get; init; }
+
     // How many arguments it can take, where it is not the rest: "[n [:drop | :slide]]" and "[:width columns]" take two.
     internal int Arguments => Written.StartsWith('[') ? Written.Split(' ').Length - 2 * Written.Split(" | ").Length + 2 : 1;
 
@@ -116,9 +119,10 @@ public sealed record Parameter
             var fallback = pair is { Count: >= 2 } ? pair.Rest.First.ToSyntax() : null;
             var read = TypeSyntax.Read(type);
             // A set of values is too long for a signature, which keeps the name; the values are offered beside it.
+            var source = written;
             if (IsSet(read))
                 written = (rest ? "& " : "") + (fallback is null ? name.ToSyntax() : $"({name.ToSyntax()} {fallback})");
-            return new(written, name.ToSyntax(), rest ? ParameterKind.Rest : kind) { Default = fallback, Type = read };
+            return new(written, name.ToSyntax(), rest ? ParameterKind.Rest : kind) { Default = fallback, Type = read, Source = source };
         }
         catch (Exception e) when (e is ParseException or EvalException)
         {
@@ -135,7 +139,7 @@ public sealed record Parameter
                 ? new(written, written[..^3], ParameterKind.Rest)
                 : Of(written, ParameterKind.Positional);
 
-    internal Parameter As(ParameterKind kind) => Kind == ParameterKind.Positional ? Of(Written, kind) : this;
+    internal Parameter As(ParameterKind kind) => Kind == ParameterKind.Positional ? Of(Source ?? Written, kind) : this;
 }
 
 /// <summary>

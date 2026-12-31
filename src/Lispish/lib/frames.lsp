@@ -66,10 +66,10 @@
         (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
         (infer true "false keeps every column that :types does not name as text")
         (max-record 1000000 "the most characters a record may be")
-        (short-rows nil "what to do with a row with fewer values than the header, which is an error without this"
-          :type (suggest (:fill "reads them as nil") (:skip "leaves the row out")))
-        (long-rows nil "what to do with a row with more values than the header, which is an error without this"
-          :type (suggest (:truncate "drops them") (:skip "leaves the row out")))]
+        (short-rows nil "what to do with a row with fewer values than the header"
+          :type (suggest (:error "raises an error, as without this") (:fill "reads them as nil") (:skip "leaves the row out")))
+        (long-rows nil "what to do with a row with more values than the header"
+          :type (suggest (:error "raises an error, as without this") (:truncate "drops them") (:skip "leaves the row out")))]
   (%frame-parse-csv text options))
 
 (defn to-csv
@@ -127,10 +127,10 @@
         (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
         (infer nil "false keeps every column that :types does not name as text")
         (max-record nil "the most characters a record may be")
-        (short-rows nil "what to do with a row with fewer values than the header, which is an error without this"
-          :type (suggest (:fill "reads them as nil") (:skip "leaves the row out")))
-        (long-rows nil "what to do with a row with more values than the header, which is an error without this"
-          :type (suggest (:truncate "drops them") (:skip "leaves the row out")))
+        (short-rows nil "what to do with a row with fewer values than the header"
+          :type (suggest (:error "raises an error, as without this") (:fill "reads them as nil") (:skip "leaves the row out")))
+        (long-rows nil "what to do with a row with more values than the header"
+          :type (suggest (:error "raises an error, as without this") (:truncate "drops them") (:skip "leaves the row out")))
         (table nil "which table of a Markdown or HTML file, counting from 0")]
   (%frame-read path options))
 
@@ -312,10 +312,10 @@
         (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
         (infer nil "false keeps every column that :types does not name as text")
         (max-record nil "the most characters a record may be")
-        (short-rows nil "what to do with a row with fewer values than the header, which is an error without this"
-          :type (suggest (:fill "reads them as nil") (:skip "leaves the row out")))
-        (long-rows nil "what to do with a row with more values than the header, which is an error without this"
-          :type (suggest (:truncate "drops them") (:skip "leaves the row out")))
+        (short-rows nil "what to do with a row with fewer values than the header"
+          :type (suggest (:error "raises an error, as without this") (:fill "reads them as nil") (:skip "leaves the row out")))
+        (long-rows nil "what to do with a row with more values than the header"
+          :type (suggest (:error "raises an error, as without this") (:truncate "drops them") (:skip "leaves the row out")))
         (table nil "which table of a Markdown or HTML file, counting from 0")]
   (%frame-scan path options))
 

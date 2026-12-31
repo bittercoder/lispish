@@ -20,20 +20,26 @@ public sealed partial class Evaluator
             {
                 KeywordValue alone => (alone, null),
                 List { Count: 2 } pair when pair.First is KeywordValue of && pair[1] is StringValue text => (of, text.Value),
-                _ => throw new EvalException(
-                    $"defenum: a value is a keyword, or (keyword \"description\"), got {written.ToSyntax()}", written.Position)
+                _ => throw BadValue($"defenum: a value is a keyword, or (keyword \"description\"), got {written.ToSyntax()}",
+                    written.Position, "this is not a value", "Write each value as a keyword, such as :red, or (:red \"stop\").")
             };
             var member = DotNet.MemberNameOf(keyword.Name);
             if (member.Length == 0 || char.IsDigit(member[0]) || !member.All(c => c == '_' || char.IsLetterOrDigit(c)))
-                throw new EvalException($"defenum: {keyword.ToSyntax()} does not make a valid C# name", keyword.Position);
+                throw BadValue($"defenum: {keyword.ToSyntax()} does not make a valid C# name", keyword.Position,
+                    "this cannot name a member", "Start the keyword with a letter, and use letters, digits and - only.");
             if (!members.TryAdd(member, keyword.ToSyntax()))
-                throw new EvalException(
-                    $"defenum: {keyword.ToSyntax()} is the same member of {name.Name} as {members[member]}", keyword.Position);
+                throw BadValue($"defenum: {keyword.ToSyntax()} is the same member of {name.Name} as {members[member]}",
+                    keyword.Position, $"this is {member} too", "Leave one of them out, or give them different words.");
             values.Add(new TypeValue(keyword, said));
         }
 
         return (name, first == 3 ? ((StringValue)form[2]).Value : null, [.. values]);
     }
+
+    private static EvalException BadValue(string message, SourcePosition at, string label, string hint) => new(message, at)
+    {
+        Explain = _ => new Diagnostic("Bad enum value") { Primary = new Label(default, label), Hint = hint }
+    };
 
     internal Symbol EvalDefenum(List form, Environment env)
     {

@@ -1,0 +1,7 @@
+error: Bad enum value
+  ┌─ defenum-bad-name.lsp:1:16
+  │
+1 │ (defenum Grade :1st :2nd)
+  │                ^^^^ this cannot name a member
+
+Start the keyword with a letter, and use letters, digits and - only.
