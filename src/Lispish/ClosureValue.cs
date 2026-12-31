@@ -23,7 +23,11 @@ public sealed record ClosureValue(
     // The type that :returns declares, which for an async function is that of what await gives.
     internal DeclaredParameter? Returns { get; init; }
 
+    // The type variables that its name declares.
+    internal IReadOnlyList<string> TypeVariables { get; init; } = [];
+
     // The rules declared between its arguments; null if there are none, which is all that a call looks at.
+
     internal IReadOnlyList<ArgumentRule>? Rules { get; init; }
 
     /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>

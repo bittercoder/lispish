@@ -1,0 +1,12 @@
+error: Wrong type
+  ┌─ main.lsp:4:8
+  │
+3 │ (defn totals [(orders :type (List Order))]
+  │                             ------------ orders is declared (List Order)
+4 │   (map :totl orders))
+  │        ^^^^^ orders is an Order
+
+Order has no key :totl
+
+Did you mean :total?
+Checked 1 file: 1 error.

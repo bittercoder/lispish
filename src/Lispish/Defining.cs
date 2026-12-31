@@ -28,7 +28,10 @@ internal static class Defining
         var makesFunction = second is List
             || form.Count > 2 && form.ElementAt(2) is List { IsEmpty: false, First: Symbol lambda } && IsLambda(lambda.Name);
         if (ByHead(Evaluator.Unprefixed(head.Name), makesFunction) is { } kind)
-            return [(second is List { Count: > 0 } list ? list.First : second, kind)];
+        {
+            var target = second is List { Count: > 0 } list ? list.First : second;
+            return [(target is Symbol generic ? GenericName.Bare(generic) : target, kind)];
+        }
         if (forms.Find(head.Name)?.Described is not { } shape) return [];
         var found = new List<(SExprBase, DefinitionKind)>();
         Gather(form.Rest, PartMatcher.ForForm(shape.PartsFor(second is List)), found);
@@ -63,7 +66,7 @@ internal static class Defining
         if (ByHead(Evaluator.Unprefixed(Word(head)), makesFunction) is { } kind)
         {
             var named = second.Kind == NodeKind.List ? second.Children.FirstOrDefault() : second;
-            return named is { Kind: NodeKind.Atom } ? [(named, kind)] : [];
+            return named is { Kind: NodeKind.Atom } ? [(GenericName.Bare(text, named), kind)] : [];
         }
 
         if (forms.Find(Word(head))?.Described is not { } shape) return [];

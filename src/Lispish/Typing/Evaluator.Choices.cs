@@ -8,7 +8,7 @@ public sealed partial class Evaluator
 
     private static IReadOnlyList<TypeValue>? ChoicesOf(TypeExpr type) => type switch
     {
-        _ when WithoutNil(type) is ValuesType { Open: false } values => values.Values,
+        _ when TypeSubstitution.WithoutNil(type) is ValuesType { Open: false } values => values.Values,
         _ => EnumOf(type) is { } found ? DotNet.EnumValues(found) : null
     };
 
