@@ -59,6 +59,9 @@ public sealed class RecordType : LispType
     /// <summary>The class of a union's cases, by the union's name.</summary>
     internal Func<string, Type?> UnionClass { get; init; } = static _ => null;
 
+    /// <summary>The class of another declaration, for the attribute of this one's class to refer to.</summary>
+    internal Func<TypeDef, Type?> ClassOf { get; init; } = static _ => null;
+
     /// <summary>Whether <c>:members</c> writes its own ToString, which str then shows.</summary>
     internal bool OwnText { get; set; }
 

@@ -126,3 +126,20 @@ For the extension methods of another namespace, import it first:
 (.Length (.Deserialize<System.Int32[]> (.RootElement json)))
 ;=> 2
 ```
+
+## Lispish types on .NET types
+
+A .NET class can't say everything that a Lispish type does. For a record field of type `(Integer :min 1)`, .NET sees a
+`long`. The class that Lispish makes for a record or a union carries the rest in a `LispishType` attribute, from the
+`Lispish.Abstractions` package. Another program that embeds Lispish can read the declaration from the class.
+
+C# code can apply the attribute too. The first argument is the version, which is 1. The second is the declaration,
+written as data. `typeof` arguments after it are the .NET types that the data refers to.
+
+```csharp
+[LispishType(1, """(record "shop" "Price" ("amount" (Integer :min 0)))""")]
+public sealed record Price(long Amount);
+```
+
+Lispish reads the attribute and never runs it. A test written with `where` isn't run for a type read this way. If the
+version is one that Lispish doesn't know, or the data is broken, Lispish warns once and uses the .NET type.

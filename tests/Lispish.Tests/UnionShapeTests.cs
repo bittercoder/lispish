@@ -38,7 +38,7 @@ public class UnionShapeTests : IDisposable
     [InlineData(Struct + "(union-value (new Num \"a\"))", "\"a\"")]
     [InlineData(Struct + "(match (new Num 5) (long n) (+ n 1) (string s) 0)", "6")]
     [InlineData(Struct + "(match (new Num \"a\") (long n) (+ n 1) (string s) (count s))", "1")]
-    [InlineData(Struct + "(count (.GetCustomAttributes (typeof Num) false))", "1")]
+    [InlineData(Struct + "(count (.GetCustomAttributes (typeof Num) false))", "2")]
     public void AStructUnionHoldsAndMatchesLikeAClassOne(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 

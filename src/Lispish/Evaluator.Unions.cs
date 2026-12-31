@@ -81,6 +81,8 @@ public sealed partial class Evaluator
             symbols.Add(caseName);
         }
 
+        var declaration = TypeDef.Choice(env.ModuleName ?? "", name.Name,
+            () => [.. symbols.Select(s => TypeDefs.Read(s, [], symbol => MeaningIn(symbol, env)))]);
         Define(form, "defunion", () =>
         {
             var reader = new TypeReader(this, env, "defunion");
@@ -91,12 +93,12 @@ public sealed partial class Evaluator
                     reader.Names[name.Name] = builder;
                     return reader.ReadClass(members[0].Rest);
                 },
-                builder => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
+                builder => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)),
+                TypeSchema.Declare(declaration, DeclarationClass));
             scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", type.Assembly);
             env.DefineAlias(name.Name, Made(key));
-            env.DefineDeclaration(name.Name, TypeDef.Choice(env.ModuleName ?? "", name.Name,
-                () => [.. symbols.Select(s => TypeDefs.Read(s, [], symbol => MeaningIn(symbol, env)))]));
+            env.DefineDeclaration(name.Name, declaration);
         });
         return name;
     }
