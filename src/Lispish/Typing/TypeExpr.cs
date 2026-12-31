@@ -21,8 +21,20 @@ public abstract class TypeExpr : IEquatable<TypeExpr>
     /// <inheritdoc/>
     public sealed override int GetHashCode() => ToString().GetHashCode(StringComparison.Ordinal);
 
-    /// <summary>The type as a program writes it.</summary>
-    public abstract override string ToString();
+    // The name that deftype gave it, which is how it is shown in place of what it stands for.
+    private string? _alias;
+
+    /// <summary>The type as a program writes it: by the name that <c>deftype</c> gave it, if it has one.</summary>
+    public sealed override string ToString() => _alias ?? Spelled();
+
+    private protected abstract string Spelled();
+
+    internal TypeExpr Named(string alias)
+    {
+        var named = (TypeExpr)MemberwiseClone();
+        named._alias = alias;
+        return named;
+    }
 
     private protected static string Applied(string head, IEnumerable<object> rest) => $"({string.Join(' ', rest.Prepend(head))})";
 }
@@ -37,7 +49,7 @@ public sealed class NamedType(string name, params TypeExpr[] arguments) : TypeEx
     public IReadOnlyList<TypeExpr> Arguments { get; } = arguments;
 
     /// <inheritdoc/>
-    public override string ToString() => Arguments.Count == 0 ? Name : Applied(Name, Arguments);
+    private protected override string Spelled() => Arguments.Count == 0 ? Name : Applied(Name, Arguments);
 }
 
 /// <summary>A record or union that the program declares, which is matched by what it was declared as.</summary>
@@ -48,7 +60,7 @@ internal sealed class DeclaredType(string name, RecordType? record, SExprBase? t
     /// <summary>The function that tells a union's values apart.</summary>
     public SExprBase? Test { get; } = test;
 
-    public override string ToString() => name;
+    private protected override string Spelled() => name;
 }
 
 /// <summary>A type variable that a signature declares, such as the <c>A</c> of <c>name&lt;A&gt;</c>.</summary>
@@ -58,7 +70,7 @@ public sealed class TypeVariable(string name) : TypeExpr
     public string Name { get; } = name;
 
     /// <inheritdoc/>
-    public override string ToString() => Name;
+    private protected override string Spelled() => Name;
 }
 
 /// <summary>A fixed number of types, by position.</summary>
@@ -68,7 +80,7 @@ public sealed class TupleType(params TypeExpr[] items) : TypeExpr
     public IReadOnlyList<TypeExpr> Items { get; } = items;
 
     /// <inheritdoc/>
-    public override string ToString() => Applied("Tuple", Items);
+    private protected override string Spelled() => Applied("Tuple", Items);
 }
 
 /// <summary>One key of a shape.</summary>
@@ -84,7 +96,7 @@ public sealed class ShapeType(params ShapeEntry[] entries) : TypeExpr
     public IReadOnlyList<ShapeEntry> Entries { get; } = entries;
 
     /// <inheritdoc/>
-    public override string ToString() =>
+    private protected override string Spelled() =>
         $"{{{string.Join(' ', Entries.Select(e => e.Optional ? $":{e.Key} (Optional {e.Type})" : $":{e.Key} {e.Type}"))}}}";
 }
 
@@ -95,7 +107,7 @@ public sealed class UnionType(params TypeExpr[] choices) : TypeExpr
     public IReadOnlyList<TypeExpr> Choices { get; } = choices;
 
     /// <inheritdoc/>
-    public override string ToString() => Applied("or", Choices);
+    private protected override string Spelled() => Applied("or", Choices);
 }
 
 /// <summary>All of several types at once, such as two interfaces.</summary>
@@ -105,7 +117,7 @@ public sealed class IntersectionType(params TypeExpr[] all) : TypeExpr
     public IReadOnlyList<TypeExpr> All { get; } = all;
 
     /// <inheritdoc/>
-    public override string ToString() => Applied("and", All);
+    private protected override string Spelled() => Applied("and", All);
 }
 
 /// <summary>One value of a set, and what is said of it.</summary>
@@ -123,7 +135,7 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
     public IReadOnlyList<TypeValue> Values { get; } = values;
 
     /// <inheritdoc/>
-    public override string ToString() => Applied(Open ? "suggest" : "one-of",
+    private protected override string Spelled() => Applied(Open ? "suggest" : "one-of",
         Values.Select(v => v.Description is null ? v.Value.ToSyntax() : $"({v.Value.ToSyntax()} {new StringValue(v.Description).ToSyntax()})"));
 }
 
@@ -142,7 +154,7 @@ public sealed class BoundedType(TypeExpr type, params Bound[] bounds) : TypeExpr
     public IReadOnlyList<Bound> Bounds { get; } = bounds;
 
     /// <inheritdoc/>
-    public override string ToString()
+    private protected override string Spelled()
     {
         var rest = string.Join(' ', Bounds.Select(b => $":{b.Name} {b.Value.ToSyntax()}"));
         var type = Type.ToString();
@@ -163,7 +175,7 @@ public sealed class WhereType(TypeExpr type, SExprBase test, string description)
     public string Description { get; } = description;
 
     /// <inheritdoc/>
-    public override string ToString() => Applied("where", [Type, Test.ToSyntax(), new StringValue(Description).ToSyntax()]);
+    private protected override string Spelled() => Applied("where", [Type, Test.ToSyntax(), new StringValue(Description).ToSyntax()]);
 }
 
 /// <summary>A function and its result, as <c>(fn [A] B)</c>.</summary>
@@ -182,7 +194,7 @@ public sealed class FunctionType(IReadOnlyList<TypeExpr> parameters, TypeExpr re
     public TypeExpr Result { get; } = result;
 
     /// <inheritdoc/>
-    public override string ToString()
+    private protected override string Spelled()
     {
         var parameters = Parameters.Select(p => p.ToString());
         if (Rest is not null) parameters = parameters.Append($"& {Rest}");

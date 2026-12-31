@@ -35,6 +35,8 @@ public sealed partial class Evaluator
         foreach (var name in env.TypeNames().Except(_core.TypeNames())) found[name] = (null, "record");
         foreach (var name in _unionTypes.Keys)
             if (env.TryLookup(name + "?", out _)) found[name] = (null, "union");
+        foreach (var name in _aliasedTypes.Keys)
+            if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "type");
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 
@@ -82,6 +84,7 @@ public sealed partial class Evaluator
     {
         NilValue => value,
         ByteValue => new Symbol("Byte"),
+        TypeAliasValue => new Symbol("Type"),
         IntValue or BigIntValue => new Symbol("Integer"),
         FloatValue => new Symbol("Single"),
         CharacterValue => new Symbol("Char"),
@@ -123,6 +126,8 @@ public sealed partial class Evaluator
         SExprBase? Lookup(string bound) =>
             first.TryLookup(bound, out var value) || then?.TryLookup(bound, out value) == true ? value : null;
 
+        if (Lookup(name) is TypeAliasValue alias) return alias.Type;
+
         if (Lookup(name + "?") is { } test)
         {
             if (test is BuiltinFunction { Tests: { } record }) return new DeclaredType(name, record, null);
@@ -156,9 +161,10 @@ public sealed partial class Evaluator
     // Without running, what a name means is what the caller says of it, or else it is kept as written.
     private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running,
         Func<Symbol, TypeExpr>? named = null) =>
-        new(name, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : named),
-            TypeSyntax.Undescribed(type).ToSyntax(),
-            type.Position.IsKnown ? type.Position : whole.Position);
+        Declare(name, type, TypeSyntax.Read(type, running ? symbol => TypeNamedBy(symbol, env) : named), whole);
+
+    private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole) =>
+        new(name, type, TypeSyntax.Written(written, type), written.Position.IsKnown ? written.Position : whole.Position);
 
     // The declared types of a macro's parameters, in step with them.
     internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
@@ -228,7 +234,10 @@ public sealed partial class Evaluator
             var index = i < positional ? i : closure.IsVariadic ? positional : -1;
             if (index < 0 || types.Each[index] is not { } declared) continue;
             if (!TryAdmit(args[i], declared.Type, types.Scope, at, out var converted))
-                throw WrongType(CalledName(closure, call), declared, args[i], WrittenAt(call, args.Length, i), at);
+                throw WrongArgument(CalledName(closure, call), declared, args[i], types.Scope,
+                    ExpressionAt(call, args.Length, i), at);
+            if (UnknownKey(CalledName(closure, call), declared, ExpressionAt(call, args.Length, i), at) is { } unknown)
+                throw unknown;
 
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
@@ -238,9 +247,17 @@ public sealed partial class Evaluator
         return bound;
     }
 
-    // Where the argument was written, if the call has the arguments as they were written, as one through apply need not.
+    // The argument as it was written, if the call has the arguments as they were written, as one through apply need not.
+    private static SExprBase? ExpressionAt(List? call, int count, int index) =>
+        call is not null && call.Rest.Count() == count ? call.Rest.Skip(index).First() : null;
+
     private static SourcePosition WrittenAt(List? call, int count, int index) =>
-        call is not null && call.Rest.Count() == count ? call.Rest.Skip(index).First().Position : default;
+        ExpressionAt(call, count, index)?.Position ?? default;
+
+    private EvalException WrongArgument(string name, DeclaredParameter declared, SExprBase given, Environment scope,
+        SExprBase? written, SourcePosition at) =>
+        WrongInside(name, declared.Name, declared, given, scope, written, at)
+        ?? WrongType(name, declared, given, written?.Position ?? default, at);
 
     private EvalException WrongType(
         string name, DeclaredParameter declared, SExprBase given, SourcePosition written, SourcePosition at)
@@ -317,7 +334,9 @@ public sealed partial class Evaluator
 
     // What a function or macro gave, as it is to be passed on; a result that its :returns refuses is an error.
     private SExprBase CheckResult(string name, DeclaredParameter returns, SExprBase value, Environment scope, SourcePosition at) =>
-        TryAdmit(value, returns.Type, scope, at, out var bound) ? bound : throw WrongResult(name, returns, value, at);
+        TryAdmit(value, returns.Type, scope, at, out var bound)
+            ? bound
+            : throw (WrongInside(name, TheResult, returns, value, scope, null, at) ?? WrongResult(name, returns, value, at));
 
     private SExprBase CheckResult(ClosureValue closure, SExprBase value, SourcePosition at) =>
         CheckResult(closure.Name ?? "the function", closure.Returns!, value, closure.Environment, at);
@@ -377,8 +396,10 @@ public sealed partial class Evaluator
     internal SExprBase CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
     {
         var declared = ReadDeclared(name.Name, type, name, env, running: true);
-        if (TryAdmit(value, declared.Type, env, written.Position, out var bound)) return bound;
-        throw WrongDefinition(name, declared, value, written);
+        if (TryAdmit(value, declared.Type, env, written.Position, out var bound))
+            return UnknownKey("def", declared, written, written.Position) is { } unknown ? throw unknown : bound;
+        throw WrongInside("def", declared.Name, declared, value, env, written, written.Position)
+              ?? WrongDefinition(name, declared, value, written);
     }
 
     private static EvalException WrongDefinition(Symbol name, DeclaredParameter declared, SExprBase value, SExprBase written)

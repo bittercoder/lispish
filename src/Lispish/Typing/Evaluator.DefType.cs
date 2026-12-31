@@ -1,0 +1,45 @@
+namespace Lispish;
+
+public sealed partial class Evaluator
+{
+    private const string DeftypeUsage = "deftype expects (deftype Name \"doc\" type)";
+
+    // The names that deftype has made, for completion.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _aliasedTypes = new();
+
+    internal static (Symbol Name, string? Doc, SExprBase Type) ReadDeftype(List form)
+    {
+        var items = form.ToArray();
+        var doc = items.Length == 4 ? items[2] as StringValue : null;
+        if (items.Length != (doc is null ? 3 : 4) || items[1] is not Symbol name)
+            throw new EvalException(DeftypeUsage, form.Position)
+            {
+                Explain = _ => new Diagnostic("Bad type declaration")
+                {
+                    Primary = new Label(default, "this is not a name and then a type"),
+                    Hint = "Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535))."
+                }
+            };
+        if (name.Name.Contains('<'))
+            throw new EvalException($"deftype: {name.Name} cannot have type variables yet", name.Position)
+            {
+                Explain = _ => new Diagnostic("Type variables on a type")
+                {
+                    Primary = new Label(default, "a type has no variables yet"),
+                    Hint = "Write one deftype for each type that it is used with."
+                }
+            };
+        RequireIdentifier(name.Name, name, "deftype");
+        return (name, doc?.Value, items[^1]);
+    }
+
+    internal Symbol EvalDeftype(List form, Environment env)
+    {
+        var (name, doc, written) = ReadDeftype(form);
+        RequireBindable(name, env);
+        var type = TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env)).Named(name.Name);
+        env.Define(name.Name, new TypeAliasValue(name.Name, type, doc));
+        _aliasedTypes[name.Name] = true;
+        return name;
+    }
+}

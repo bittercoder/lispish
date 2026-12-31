@@ -24,10 +24,16 @@ internal static class TypeHelp
         ["List"] = new("(List type [:min-length n] [:max-length n])", "A list of items of one type.", "(List String)"),
         ["Vector"] = new("(Vector type [:min-length n] [:max-length n])", "A vector of items of one type.", "(Vector Integer)"),
         ["Set"] = new("(Set type [:min-length n] [:max-length n])", "A set of items of one type.", "(Set Keyword)"),
-        ["LazySeq"] = new("(LazySeq type [:min-length n] [:max-length n])", "A lazy sequence of items of one type.", "(LazySeq Integer)"),
+        ["LazySeq"] = new("(LazySeq type)", "A lazy sequence of items of one type.", "(LazySeq Integer)"),
         ["Array"] = new("(Array type [:min-length n] [:max-length n])", "A .NET array of items of one type.", "(Array Byte)"),
         ["Seq"] = new("(Seq type [:min-length n] [:max-length n])", "Anything that can be walked, with items of one type.", "(Seq String)"),
         ["Map"] = new("(Map key value [:min-length n] [:max-length n])", "A map with keys and values of the types given.", "(Map Keyword String)"),
+        ["Tuple"] = new("(Tuple type...)", "A list or vector of a fixed length, with a type for each place, as a .NET method with out parameters gives.",
+            "(defn f [(pair :type (Tuple Boolean Int32))] pair)"),
+        ["fn"] = new("(fn [type...] result)", "A function. & before the last type is for any number of further arguments.",
+            "(defn f [(test :type (fn [Integer] Boolean))] (test 1))"),
+        ["Optional"] = new("(Optional type)", "For a key of a shape that may be left out.",
+            "(defn f [(to :type {:city String :zip (Optional String)})] to)"),
     };
 
     private static readonly Dictionary<string, string> Types = new()

@@ -407,12 +407,12 @@ public sealed partial class Evaluator
         call?.Rest.LastOrDefault(item => item is KeywordValue k && k.Name == keyword)?.Position ?? default;
 
     // Where the value of a keyword was written, if it was written in the call.
-    private static SourcePosition WrittenValue(List? call, string keyword)
+    private static SExprBase? WrittenValue(List? call, string keyword)
     {
         for (var rest = call?.Rest; rest is { IsEmpty: false }; rest = rest.Rest)
             if (rest.First is KeywordValue k && k.Name == keyword && !rest.Rest.IsEmpty)
-                return rest.Rest.First.Position;
-        return default;
+                return rest.Rest.First;
+        return null;
     }
 
     // As the call wrote it, which may be through an alias, such as f/join for join.
@@ -493,9 +493,13 @@ public sealed partial class Evaluator
             var parameter = closure.Parameters[i];
             if (!given.TryGetValue(parameter, out var value)) value = DefaultOf(closure, i, scope);
             else if (closure.Types is { } types && types.Each[i] is { } declared)
+            {
+                var written = WrittenValue(call, parameter);
                 value = TryAdmit(value, declared.Type, types.Scope, at, out var bound)
                     ? bound
-                    : throw WrongType(name, declared, value, WrittenValue(call, parameter), at);
+                    : throw WrongArgument(name, declared, value, types.Scope, written, at);
+                if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;
+            }
             scope.Bind(parameter, value);
         }
     }

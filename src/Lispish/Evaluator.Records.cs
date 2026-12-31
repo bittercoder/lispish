@@ -241,12 +241,18 @@ public sealed partial class Evaluator
             if (type.Types[i] is not { } declared) continue;
             if (!Fits(values[i], declared.Type, type.Scope!, default))
             {
-                var (shown, kind, expected) = Said(declared, values[i]);
-                throw EvalException.Blaming($"{type.Name}: {declared.Name} must be {expected}, but was given {shown}, {kind}",
+                var inside = Mismatch.Find(values[i], declared.Type, written: false) is { Trouble: Trouble.Wrong, Path.Count: > 0 } found
+                    ? found : null;
+                var said = inside is null ? declared : declared with { Type = inside.Type, Written = inside.Type.ToString() };
+                var given = inside?.Value ?? values[i];
+                var where = inside is null ? declared.Name
+                    : string.Join(" of ", inside.Path.Reverse().Select(s => s.ToString()).Append(declared.Name));
+                var (shown, kind, expected) = Said(said, given);
+                throw EvalException.Blaming($"{type.Name}: {where} must be {expected}, but was given {shown}, {kind}",
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
                         Fault = ("Wrong type", $"this is {kind}"),
-                        Hint = Advice(declared, values[i])
+                        Hint = Advice(said, given)
                     });
             }
 

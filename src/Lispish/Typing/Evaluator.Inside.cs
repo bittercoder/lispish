@@ -1,0 +1,104 @@
+namespace Lispish;
+
+// The errors that name the item or key that does not fit, within a value given where a type is declared.
+public sealed partial class Evaluator
+{
+    // Subject is what the value is called, such as a parameter's name or "the result".
+    private static EvalException Inside(string name, string subject, DeclaredParameter declared, Mismatch wrong,
+        SourcePosition at)
+    {
+        var where = string.Join(" of ", wrong.Path.Reverse().Select(s => s.ToString()).Append(subject));
+        var (title, message, label, hint) = wrong.Trouble switch
+        {
+            Trouble.MissingKey => ("Missing key", $"{name}: {where} is missing the key {wrong.Key!.ToSyntax()}",
+                $"this has no {wrong.Key!.ToSyntax()} key",
+                $"Add {wrong.Key!.ToSyntax()} with a value of type {TypeOfKey(wrong)}."),
+            Trouble.UnknownKey => ("Unknown key", $"{name}: {where} has no key {wrong.Key!.ToSyntax()}",
+                $"there is no {wrong.Key!.ToSyntax()} key", ""),
+            Trouble.Count => ("Wrong number of items",
+                $"{name}: {where} must have {Counted(((TupleType)wrong.Type).Items.Count)}, but has {TypeRules.Items(wrong.Value)!.Count()}",
+                $"this has {Counted(TypeRules.Items(wrong.Value)!.Count())}",
+                $"Give one item for each type of {wrong.Type}."),
+            _ => ("Wrong type", "", "", "")
+        };
+
+        if (wrong.Trouble == Trouble.Wrong)
+        {
+            var leaf = declared with { Name = where, Type = wrong.Type, Written = wrong.Type.ToString() };
+            var (shown, kind, expected) = Said(leaf, wrong.Value);
+            return new EvalException($"{name}: {where} must be {expected}, but is {shown}, {kind}", at)
+            {
+                Explain = _ => new Diagnostic("Wrong type")
+                {
+                    Primary = new Label(default, $"this is {kind}"),
+                    Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                    ExpectedIntro = $"{name} expects {where} to be:",
+                    Expected = expected,
+                    ActualIntro = "But it was given:",
+                    Actual = shown,
+                    Hint = wrong.Value is NilValue
+                        ? $"To let it be nil, declare it as (or {expected} nil)."
+                        : "Give a value that fits, or change the declared type."
+                }
+            };
+        }
+
+        return new EvalException(message, at)
+        {
+            Explain = _ =>
+            {
+                var fixes = new System.Collections.Generic.List<Fix>();
+                if (wrong.Trouble == Trouble.UnknownKey)
+                {
+                    var keys = ShapeOf(wrong.Type).Entries.Select(e => ":" + e.Key).ToList();
+                    var near = Suggest.Similar(wrong.Key!.ToSyntax(), keys).ToList();
+                    hint = Suggest.DidYouMean(near) ?? $"Its keys are {Suggest.Join(keys)}.";
+                    if (at.IsKnown) fixes = [.. FixEdits.Renames(at, wrong.Key!.ToSyntax(), near)];
+                }
+
+                return new Diagnostic(title)
+                {
+                    Primary = new Label(default, label),
+                    Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                    Hint = hint,
+                    Fixes = fixes
+                };
+            }
+        };
+    }
+
+    private static string Counted(int items) => items == 1 ? "1 item" : $"{items} items";
+
+    // The shape that a mismatch is of, which may be within (or T nil), a bound or a test.
+    private static ShapeType ShapeOf(TypeExpr type) => type switch
+    {
+        ShapeType shape => shape,
+        UnionType union => ShapeOf(union.Choices[0]),
+        BoundedType bounded => ShapeOf(bounded.Type),
+        WhereType where => ShapeOf(where.Type),
+        _ => throw new InvalidOperationException($"{type} is not a shape")
+    };
+
+    private static TypeExpr TypeOfKey(Mismatch wrong) =>
+        ShapeOf(wrong.Type).Entries.First(e => e.Key == ((KeywordValue)wrong.Key!).Name).Type;
+
+    // The error of what is inside a value that was refused, or null if the value as a whole is what is wrong.
+    private EvalException? WrongInside(string name, string subject, DeclaredParameter declared, SExprBase value,
+        Environment scope, SExprBase? written, SourcePosition at)
+    {
+        var found = Mismatch.Find(value, declared.Type, written: false,
+            (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy);
+        if (found is null || found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return null;
+        var position = written is null ? default : found.PositionIn(written);
+        return Inside(name, subject, declared, found, position.IsKnown ? position : at);
+    }
+
+    // A key that a map written at the call has and its shape does not, which is most likely a spelling mistake.
+    private static EvalException? UnknownKey(string name, DeclaredParameter declared, SExprBase? written, SourcePosition at)
+    {
+        if (written is not (MapValue or VectorValue) || !Mismatch.HasShape(declared.Type)) return null;
+        if (Mismatch.FindUnknownKey(written, declared.Type) is not { } found) return null;
+        var position = found.PositionIn(written);
+        return Inside(name, declared.Name, declared, found, position.IsKnown ? position : at);
+    }
+}
