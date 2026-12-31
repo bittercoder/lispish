@@ -43,9 +43,20 @@ means, which the error shows. `(suggest :csv :tsv)` lists values without refusin
 hyphens are, so `:OneForAll` works too. A value is printed and completed as `defenum` writes it. A keyword becomes the enum's value where a `Restart` is asked for, and `=`,
 `case` and `match` compare the two, as above.
 
-A keyword that names no member is an error there too. Elsewhere the value is the enum's, not the keyword: it doesn't
-look up a `:red` key, and `(equals c :red)` is false. Only a parameter or `def` declared as the enum itself converts, so
-the items of a `(List Restart)` stay keywords.
+A keyword that names no member is an error there too. A parameter, `def` or record field declared as the enum itself
+converts, and the items of a `(List Restart)` stay keywords.
+
+The value that results is the enum's, so `(equals r :one-for-all)` is false. It still looks up the key that `defenum`
+writes, in a map or a set:
+
+```lisp
+(defenum Size :small :large)
+(defrecord drink [(size :type Size)])
+
+(def prices {:small 3 :large 4})
+(get prices (:size (drink :LARGE)))
+;=> 4
+```
 
 ## .NET enums
 
