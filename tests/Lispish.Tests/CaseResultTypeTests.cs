@@ -79,7 +79,7 @@ public class CaseResultTypeTests
     {
         var found = Assert.Single(Check($"(strict)\n{Expr}(defn ev<T> [(e :type (Expr T))] :returns T (match e {clauses}))"));
 
-        Assert.Contains(wanted, found.Message);
+        Assert.Equal(wanted, found.Whole?.Expected);
     }
 
     [Fact]
