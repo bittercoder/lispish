@@ -82,8 +82,10 @@ internal static class CodeActions
     // this text that says what it returns.
     private static void AddReturns(string text, Syntax syntax, Func<int, int, bool> touches, Action<int, string> add)
     {
+        bool IsDefn(Node n) => n.Head is { } head && DefinitionHeads.IsDefn(text[head.Start..head.End]);
+        if (!syntax.Top.Any(n => IsDefn(n) && touches(n.Start, n.End))) return;
         var lists = new SourceLists(text);
-        var functions = syntax.Top.Where(n => n.Head is { } head && DefinitionHeads.IsDefn(text[head.Start..head.End]))
+        var functions = syntax.Top.Where(IsDefn)
             .Select(n => (Node: n, Form: lists.At(n.Start)))
             .Where(f => f.Form is not null && f.Form.Count == f.Node.Children.Count)
             .Select(f => (f.Node, Form: f.Form!, At: DefnLayout.ParametersAt(f.Form!)))
@@ -98,22 +100,23 @@ internal static class CodeActions
                 declared[name.Name] = text[type.Start..type.End];
             }
 
-        var index = new TextIndex(text);
+        HashSet<int>? locals = null;
+        TextIndex? index = null;
         // A parameter or local that has the name of a function is not that function.
-        var locals = SymbolResolver.TryCreate(text)?.Uses.Where(u => u.IsLocal).Select(u => u.Range.Start).ToHashSet() ?? [];
+        bool IsLocal(Symbol called)
+        {
+            locals ??= SymbolResolver.TryCreate(text)?.Uses.Where(u => u.IsLocal).Select(u => u.Range.Start).ToHashSet() ?? [];
+            index ??= new TextIndex(text);
+            return locals.Contains(index.Offset(called.Position));
+        }
+
         foreach (var (node, form, at) in functions)
         {
             if (!touches(node.Start, node.End) || form.Count <= at + 1 || DefnLayout.AfterReturns(form, at + 1) > at + 1) continue;
             var result = form.Last() switch
             {
-                StringValue => "String",
-                ByteValue or IntValue or BigIntValue => "Integer",
-                DoubleValue => "Double",
-                DecimalValue => "Decimal",
-                CharacterValue => "Char",
-                BooleanValue => "Boolean",
-                KeywordValue => "Keyword",
-                List { IsEmpty: false, First: Symbol called } when !locals.Contains(index.Offset(called.Position)) => declared.GetValueOrDefault(called.Name),
+                var literal when Inference.LiteralName(literal) is { } name => name,
+                List { IsEmpty: false, First: Symbol called } when !IsLocal(called) => declared.GetValueOrDefault(called.Name),
                 _ => null
             };
             if (result is not null) add(node.Children[at].End, result);

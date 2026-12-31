@@ -21,7 +21,6 @@ internal sealed partial class Server
             .Where(c => c.Form is { Count: > 1, First: Symbol { Name: "set!" } } && c.Form[1] is Symbol)
             .Select(c => ((Symbol)c.Form[1]).Name));
 
-        var records = RecordsOf(file, lists);
         var libraries = new Dictionary<string, CallSignature?>(StringComparer.Ordinal);
         HashSet<string>? members = null;
 
@@ -296,19 +295,17 @@ internal sealed partial class Server
         // The field names that with is given, where the record that is copied is certain.
         void CopiedFields(List call)
         {
-            if (call.Count < 3) return;
-            var of = call[1] is List { IsEmpty: false, First: Symbol made } && records.ContainsKey(made.Name)
-                    && made.Position.IsKnown && byStart.TryGetValue(index.Offset(made.Position), out var use) && !use.IsLocal
-                    && file.Definitions.All(d => d.Name != made.Name || d.Form is "defrecord" or "defunion")
-                ? made.Name
-                : call[1] is Symbol given && DeclaredAs(given)?.Type is NamedType { Name: ['r', 'e', 'c', 'o', 'r', 'd', ' ', .. var named] }
-                    ? named
-                    : null;
-            if (of is null || !records.TryGetValue(of, out var fields)) return;
+            // A function of the file that has a record's name is what is called, not the record.
+            if (call.Count < 3
+                || call[1] is List { IsEmpty: false, First: Symbol made }
+                    && file.Definitions.Any(d => d.Name == made.Name && d.Form is not ("defrecord" or "defunion"))
+                || KnownAs(call[1])?.Type is not RecordStaticType record)
+                return;
+            var fields = record.Fields.Select(f => f.Name).ToList();
             for (var i = 2; i < call.Count; i += 2)
             {
                 if (call[i] is not KeywordValue { Position.IsKnown: true } key || fields.Contains(key.Name)) continue;
-                var diagnostic = Evaluator.UnknownFieldDiagnostic(of, fields, key);
+                var diagnostic = Evaluator.UnknownFieldDiagnostic(record.Name, fields, key);
                 Emit(diagnostic, key.Position, diagnostic.Primary!.Text!, "unknown-field");
             }
         }
@@ -445,48 +442,10 @@ internal sealed partial class Server
         {
             if (value is not KeywordValue keyword) return value;
             var values = type is UnionType union ? union.Choices : [type];
-            var member = DotNet.MemberNameOf(keyword.Name);
             return values.Where(enums.Contains).Cast<ValuesType>().SelectMany(t => t.Values).FirstOrDefault(v =>
-                string.Equals(DotNet.MemberNameOf(((KeywordValue)v.Value).Name), member, StringComparison.OrdinalIgnoreCase))
+                DotNet.SameMember(((KeywordValue)v.Value).Name, keyword.Name))
                 ?.Value ?? value;
         }
-    }
-
-    // The fields of each record that a file and what it requires declare, a union's cases among them.
-    private Dictionary<string, IReadOnlyList<string>> RecordsOf(FileInfo file, SourceLists source)
-    {
-        var records = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        foreach (var require in file.Requires)
-            if (_workspace.Resolve(file, require) is { IsBuiltIn: false } module)
-                Declared(new SourceLists(module.Text));
-        Declared(source);
-        return records;
-
-        void Declared(SourceLists lists)
-        {
-            try
-            {
-                foreach (var form in lists.Forms.OfType<List>()) Visit(form);
-            }
-            catch (ParseException)
-            {
-            }
-        }
-
-        void Visit(List form)
-        {
-            if (form is { Count: >= 3, First: Symbol { Name: "defrecord" } } && form[1] is Symbol name
-                && form.Skip(2).OfType<VectorValue>().FirstOrDefault() is { } fields)
-                Record(name, BindingList.Items(fields)!);
-            else if (form is { Count: >= 3, First: Symbol { Name: "defunion" } })
-                foreach (var each in form.Skip(2).OfType<List>().Where(c => c is { IsEmpty: false, First: Symbol }))
-                    Record((Symbol)each.First, each.Rest);
-            foreach (var inner in form.OfType<List>()) Visit(inner);
-        }
-
-        void Record(Symbol name, IEnumerable<SExprBase> fields) =>
-            records[name.Name] = [.. fields.Select(f => MetaClause.Strip(f).Bare)
-                .Select(f => f is List { IsEmpty: false } typed ? typed.First : f).OfType<Symbol>().Select(s => s.Name)];
     }
 
     // The forms that bind or test a value.
@@ -599,6 +558,12 @@ internal sealed partial class Server
             return fields;
         }
 
+        static RecordStaticType CaseRecord(string name, List written) => new(name,
+            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => [.. written.Rest
+                .Select(f => MetaClause.Strip(f).Bare)
+                .Select(f => f is List { IsEmpty: false } typed ? typed.First : f)
+                .OfType<Symbol>().Select(f => new RecordStaticType.Field(f.Name, TypeExpr.Any, default))]));
+
         void Visit(List form, bool own)
         {
             foreach (var (alias, full) in TypeAliases.In(form))
@@ -653,6 +618,11 @@ internal sealed partial class Server
                             new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => FieldsOf(declaredFields, types, own))));
                         break;
                     case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":
+                        // Each case of a union of records is a record. One that is named as its union is comes first.
+                        if (head.Name == "defunion")
+                            foreach (var each in form.Skip(2).OfType<List>())
+                                if (each is { IsEmpty: false, First: Symbol caseName } && !MetaClause.Is(each))
+                                    types.TryAdd(caseName.Name, CaseRecord(caseName.Name, each));
                         types.TryAdd(name, variables.Count > 0 && head.Name == "defunion"
                             ? new GenericType(name, variables, new NamedType(name))
                             : TypeExpr.Any);

@@ -59,7 +59,7 @@ internal static class DeclaredRules
             if (choices(parameter) is not var (takes, isEnum)) return;
             // As a call is compared with a rule: only a member of an enum is found however it is written.
             bool Is(KeywordValue written, KeywordValue taken) => isEnum
-                ? string.Equals(DotNet.MemberNameOf(taken.Name), DotNet.MemberNameOf(written.Name), StringComparison.OrdinalIgnoreCase)
+                ? DotNet.SameMember(taken.Name, written.Name)
                 : taken.Equals(written);
             foreach (var value in values)
                 if (value is KeywordValue keyword && !takes.Any(t => t.Value is KeywordValue taken && Is(keyword, taken)))

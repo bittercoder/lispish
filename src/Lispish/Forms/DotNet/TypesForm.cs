@@ -11,7 +11,7 @@ internal sealed class TypesForm() : BuiltInForm("types")
     protected override Evaluator.SpecialForm Describe() => new("(types [namespace-or-module] [:recursive] [option...])", "Lists the types that can be named here: built in, declared and imported; :record, :union and other kinds keep those. With a module, lists the types that it exports. With a .NET namespace, lists its public types, leaving out those nested in other types, and :recursive adds those of the namespaces inside it.")
     {
         CheckNames = static form => Evaluator.CheckOptionNames(
-            HasNamespace(form) ? form.Rest.Rest : form.Rest, "types", form is { Count: > 1 } && form[1] is Symbol space && DotNet.Namespaces().Contains(space.Name) ? ["recursive"] : Kinds),
+            HasNamespace(form) ? form.Rest.Rest : form.Rest, "types", form is { Count: > 1 } && form[1] is Symbol space && DotNet.Children(space.Name).Count > 0 ? ["recursive"] : Kinds),
         Parts = [P.NameOrValue("namespace"), P.Value("[option...]")],
         Arity = new(0, int.MaxValue)
     };
