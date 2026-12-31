@@ -620,6 +620,11 @@ internal sealed partial class Server
                 continue;
             }
 
+            // A macro is not given a (:meta ...) that would be one argument too many.
+            if (callee.Kind == "defmacro" && written.Rest.ToArray() is var arguments && arguments.Any(MetaClause.Is)
+                && callee.Signatures.Any(s => s.Accepts(arguments.Count(a => !MetaClause.Is(a)))))
+                continue;
+
             var given = written.Count - 1;
             var subject = SubjectOf(callee.Kind, callee.Name, use.Name);
             // A name defined more than once may have been given any of its definitions by the time a call runs.

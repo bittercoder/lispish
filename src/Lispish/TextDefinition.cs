@@ -47,6 +47,14 @@ internal static class TextDefinition
         }
     }
 
+    // What makes a case of a union, as (Card (digits :type String)) in a defunion writes it.
+    public static Found? Case(string text, Node form, string name) =>
+        form.Children is [{ Kind: NodeKind.Atom } head, _, ..] && Word(text, head) == "defunion"
+        && form.Children.Skip(2).FirstOrDefault(c => c.Children is [{ Kind: NodeKind.Atom } named, ..] && Word(text, named) == name)
+            is { } written
+            ? new Found(written.Children[0], written, 1)
+            : null;
+
     // The T of the ":returns T" that follows the parameters of a definition or a fn, or null. A doc may come first.
     public static Node? Returns(string text, Node parameters)
     {
@@ -69,6 +77,9 @@ internal static class TextDefinition
     public static string Signature(List form, string head, string name)
     {
         var macro = head == "defmacro";
+        if (head == "defunion"
+            && form.Rest.OfType<List>().FirstOrDefault(c => c is { IsEmpty: false, First: Symbol first } && first.Name == name[(name.LastIndexOf('/') + 1)..]) is { } made)
+            return $"({string.Join(' ', made.Rest.Where(f => !MetaClause.IsClause(f)).Select(f => f.ToSyntax()).Prepend(name))})";
         var (parameters, types) = Split(Parameters(form, head));
         // A list among a macro's parameters takes an argument apart, and among a function's is a name with its default.
         var written = (macro ? parameters : OptionNotes.Without(parameters))
