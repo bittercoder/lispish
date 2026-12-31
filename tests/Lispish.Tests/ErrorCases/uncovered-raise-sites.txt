@@ -231,7 +231,6 @@ src/Lispish/Evaluator.Pairs.cs | throw new EvalException($"{name}: expected a pa
 src/Lispish/Evaluator.Processes.cs | throw new EvalException("receive: after is too long to wait, as a timer counts up to 49 days", default)
 src/Lispish/Evaluator.Processes.cs | throw new EvalException("receive: not in a process", default)
 src/Lispish/Evaluator.Processes.cs | throw new EvalException("wait-exit expects a pid", default)
-src/Lispish/Evaluator.Processes.cs | throw new EvalException($"sharing-check: expected :off, :warn or :strict, got {args[0].ToSyntax()}", default)
 src/Lispish/Evaluator.Processes.cs | throw new EvalException($"{pid.ToSyntax()} is not a process that can be linked or monitored", default)
 src/Lispish/Evaluator.Processes.cs | throw new EvalException(problems[0], default)
 src/Lispish/Evaluator.Processes.cs | throw new InvalidOperationException("ProcessThreads cannot be changed once a process has started")
@@ -468,7 +467,6 @@ src/Lispish/lib/core/flow-run.lsp | (throw (new System.InvalidOperationException
 src/Lispish/lib/core/flow-run.lsp | (throw (nth 1 r))
 src/Lispish/lib/core/flow-run.lsp | (throw e)
 src/Lispish/lib/core/flow-run.lsp | (throw e) #3
-src/Lispish/lib/core/flow-svg.lsp | (raise-error (str "the theme of a flow picture is :light or :dark, not " (pr-str theme)))
 src/Lispish/lib/core/flow.lsp | (raise-error (str "a docstring is a string, but the :doc of " (if (get info :id) (str "node " (get info :id)) "a node") " is " (pr-str doc)))
 src/Lispish/lib/core/flow.lsp | (raise-error (str "a docstring is a string, but the :doc of flow " name " is " (pr-str doc)))
 src/Lispish/lib/core/flow.lsp | (raise-error (str "flow/" (%flow-kw-name (get entry :op)) " needs " n " argument(s): " (join " " names)))

@@ -82,7 +82,7 @@ public sealed partial class Evaluator
             {
                 type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running);
                 if (section is Section.Optional or Section.Key && fallback is null or NilValue) type = Nullable(type);
-                if (running && fallback is not null && IsWrittenValue(fallback) && !Fits(fallback, type.Type, env, fallback.Position))
+                if (running && fallback is not null && TypeSyntax.IsLiteral(fallback) && !Fits(fallback, type.Type, env, fallback.Position))
                     throw WrongDefault(name ?? "the function", type, fallback, fallback.Position);
             }
 
@@ -93,7 +93,7 @@ public sealed partial class Evaluator
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
-            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, shownParameters),
+            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
             Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env)
         };
     }
@@ -244,7 +244,13 @@ public sealed partial class Evaluator
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
             throw WrongArity(closure, args.Length, at, call);
 
-        if (closure.Types is { } types) CheckArguments(closure, types, args, call, at);
+        if (closure.Types is { } types)
+        {
+            var bound = CheckArguments(closure, types, args, call, at);
+            // The caller's array is kept by the scope only where nothing was converted.
+            (args, givesArguments) = (bound, givesArguments || !ReferenceEquals(bound, args));
+        }
+
         closure.Deprecated.Value?.Invoke(at);
         var scope = new Environment(closure.Environment)
         {
@@ -268,9 +274,10 @@ public sealed partial class Evaluator
     {
         if (closure.Defaults[index] is not { } expression) return NilValue.Instance;
         var value = Eval(expression, scope);
-        if (closure.Types?.Each[index] is { } declared && !Fits(value, declared.Type, closure.Types.Scope, expression.Position))
-            throw WrongDefault(closure.Name ?? "the function", declared, value, expression.Position);
-        return value;
+        if (closure.Types?.Each[index] is not { } declared) return value;
+        return TryAdmit(value, declared.Type, closure.Types.Scope, expression.Position, out var bound)
+            ? bound
+            : throw WrongDefault(closure.Name ?? "the function", declared, value, expression.Position);
     }
 
     private static EvalException UnknownKeyword(
@@ -393,8 +400,10 @@ public sealed partial class Evaluator
         {
             var parameter = closure.Parameters[i];
             if (!given.TryGetValue(parameter, out var value)) value = DefaultOf(closure, i, scope);
-            else if (closure.Types is { } types && types.Each[i] is { } declared && !Fits(value, declared.Type, types.Scope, at))
-                throw WrongType(name, declared, value, WrittenValue(call, parameter), at);
+            else if (closure.Types is { } types && types.Each[i] is { } declared)
+                value = TryAdmit(value, declared.Type, types.Scope, at, out var bound)
+                    ? bound
+                    : throw WrongType(name, declared, value, WrittenValue(call, parameter), at);
             scope.Bind(parameter, value);
         }
     }

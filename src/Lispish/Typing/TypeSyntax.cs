@@ -5,7 +5,7 @@ internal static class TypeSyntax
 {
     private static readonly string[] BoundNames = ["min", "max", "min-length", "max-length", "matches"];
 
-    private static readonly string[] Operators = ["or", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map"];
+    private static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map"];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
 
@@ -51,6 +51,8 @@ internal static class TypeSyntax
                     return rest is [var of, var test, StringValue description]
                         ? new WhereType(Read(of, named), test, description.Value)
                         : throw Wrong(list, "where takes a type, a test and a description, as in (where Integer even? \"an even number\").");
+                if (head.Name is "one-of" or "suggest")
+                    return Values(head.Name, list, rest);
                 if (head.Name is "Integer" or "Number" or "String")
                     return Bounded(named(head), list, rest, named);
                 if (head.Name is "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Map")
@@ -62,6 +64,33 @@ internal static class TypeSyntax
                 throw Bad($"expected a type, got {written.ToSyntax()}", written.Position, "this is not a type",
                     "Write the name of a type, such as String or Integer.");
         }
+    }
+
+    /// <summary>A value written out in full, which can be judged without running anything.</summary>
+    public static bool IsLiteral(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue
+        or CharacterValue or IntValue or BigIntValue or ByteValue or RatioValue or FloatValue or DoubleValue or DecimalValue;
+
+    /// <summary>The type as it is written, without what is said of each value of its sets.</summary>
+    public static SExprBase Undescribed(SExprBase written)
+    {
+        if (written is not List { IsEmpty: false, First: Symbol head } list) return written;
+        var set = head.Name is "one-of" or "suggest";
+        var rest = list.Rest.Select(item =>
+            set && item is List { Count: 2 } pair && pair[1] is StringValue ? pair[0] : Undescribed(item));
+        return new List([head, .. rest]);
+    }
+
+    private static ValuesType Values(string word, List list, SExprBase[] rest)
+    {
+        var values = rest.Select(item => item switch
+        {
+            List { Count: 2 } pair when pair[1] is StringValue said && IsLiteral(pair[0]) => new TypeValue(pair[0], said.Value),
+            _ when IsLiteral(item) => new TypeValue(item),
+            _ => throw Wrong(list, "A value is a keyword, string, number, character, boolean or nil, or (value \"description\").")
+        }).ToArray();
+        return values.Length > 0
+            ? new ValuesType(word == "suggest", values)
+            : throw Wrong(list, $"{word} takes the values, as in ({word} :light :dark).");
     }
 
     // The names C# gives to types that Lispish spells in PascalCase.

@@ -6,7 +6,7 @@
 (defn %match-test [pattern v bound k fail]
   (cond (symbol? pattern) (k (if (equals (str pattern) "_") bound (cons (list pattern v) bound)))
         (equals pattern nil) `(if (nil? (union-value ~v)) ~(k bound) ~fail)
-        (%match-constant? pattern) `(if (equals ~v ~pattern) ~(k bound) ~fail)
+        (%match-constant? pattern) `(if (%matches ~v ~pattern "match") ~(k bound) ~fail)
         (%match-core? pattern) (%match-test-core pattern v bound k fail)
         (%match-record? pattern)
         (let [info (%match-info pattern)

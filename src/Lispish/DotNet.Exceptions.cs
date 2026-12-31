@@ -36,10 +36,7 @@ internal static partial class DotNet
         var wrapping = BaseConstructor(baseType, [..passedOn, typeof(Exception)])
             ?? throw Lacks(baseType, "a message and an inner exception");
 
-        // A module of its own, so that a name can be defined again.
-        var module = AssemblyBuilder
-            .DefineDynamicAssembly(new AssemblyName(DefinedAssemblyName), collectible ? AssemblyBuilderAccess.RunAndCollect : AssemblyBuilderAccess.Run)
-            .DefineDynamicModule(DefinedAssemblyName);
+        var module = DefinedModule(collectible);
         var builder = module.DefineType(name, TypeAttributes.Public | TypeAttributes.Class, baseType);
         var backing = fields.Select(field => DefineReadOnlyProperty(builder, field.Name, field.Type)).ToArray();
 
@@ -51,6 +48,17 @@ internal static partial class DotNet
 
         var type = builder.CreateType();
         DefinedExceptions.AddOrUpdate(type, [..inherited, ..fields.Select(f => f.Type)]);
+        return Register(name, type);
+    }
+
+    // A module of its own, so that a name can be defined again.
+    private static ModuleBuilder DefinedModule(bool collectible) => AssemblyBuilder
+        .DefineDynamicAssembly(new AssemblyName(DefinedAssemblyName), collectible ? AssemblyBuilderAccess.RunAndCollect : AssemblyBuilderAccess.Run)
+        .DefineDynamicModule(DefinedAssemblyName);
+
+    // The key that a type a program defined is found by.
+    private static string Register(string name, Type type)
+    {
         var key = $"{name}#{Interlocked.Increment(ref _definitions)}";
         Types[key] = type;
         return key;

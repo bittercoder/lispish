@@ -1,0 +1,7 @@
+error: Bad enum value
+  ┌─ defenum-same-member.lsp:1:27
+  │
+1 │ (defenum Colour :dark-red :darkRed)
+  │                           ^^^^^^^^ this is DarkRed too
+
+Leave one of them out, or give them different words.

@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace Lispish;
@@ -23,18 +22,6 @@ internal sealed record CarriedType(System.Type Carrier, bool AllowsNil, TypeExpr
 // held to what a .NET call would take.
 internal static class TypeRules
 {
-    private static readonly Dictionary<string, System.Type> Carriers = new(StringComparer.Ordinal)
-    {
-        ["Integer"] = typeof(long), ["Byte"] = typeof(byte), ["Int16"] = typeof(short), ["Int32"] = typeof(int),
-        ["Int64"] = typeof(long), ["BigInteger"] = typeof(BigInteger), ["Ratio"] = typeof(RatioValue),
-        ["Single"] = typeof(float), ["Double"] = typeof(double), ["Decimal"] = typeof(decimal), ["Number"] = typeof(object),
-        ["String"] = typeof(string), ["Char"] = typeof(char), ["Boolean"] = typeof(bool), ["Guid"] = typeof(Guid),
-        ["DateTime"] = typeof(DateTime), ["Object"] = typeof(object), ["Any"] = typeof(object), ["nil"] = typeof(object),
-        ["Nothing"] = typeof(void), ["Keyword"] = typeof(KeywordValue), ["Symbol"] = typeof(Symbol),
-        ["List"] = typeof(List), ["Vector"] = typeof(VectorValue), ["Set"] = typeof(SetValue), ["Map"] = typeof(MapValue),
-        ["LazySeq"] = typeof(LazySeq), ["Array"] = typeof(System.Array), ["Seq"] = typeof(System.Collections.IEnumerable)
-    };
-
     // How many bits of whole number each holds, so that a narrower one is known to fit a wider.
     private static readonly Dictionary<string, int> Whole = new(StringComparer.Ordinal)
     {
@@ -193,7 +180,7 @@ internal static class TypeRules
     }
 
     private static System.Type? Find(string name) =>
-        Carriers.GetValueOrDefault(name) ?? (DotNet.TryFindType(name, out var type) ? type : null);
+        BuiltInType.All.GetValueOrDefault(name)?.Carrier ?? (DotNet.TryFindType(name, out var type) ? type : null);
 
     private static bool AcceptsNamed(SExprBase value, NamedType type, Func<SExprBase, SExprBase, bool>? passes) => type.Name switch
     {

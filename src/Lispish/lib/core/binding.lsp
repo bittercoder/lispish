@@ -27,7 +27,7 @@
         matches (fn [constant]
                   (if (and (symbol? constant) (.Contains (pr-str constant) ":"))
                       `(equals ~value ~constant)
-                      `(equals ~value '~constant)))
+                      `(%matches ~value '~constant "case")))
         test (fn [constant]
                (if (list? constant)
                    `(or ~@(map matches constant))

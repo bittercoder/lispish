@@ -472,6 +472,17 @@ public sealed partial class Evaluator
               (fetch [s key])
               (keep [s key value]))
             """,
+        ["defenum"] = """
+            (defenum Colour :red :amber :green)
+            (defenum Strategy
+              "What to do when a child ends."
+              (:one-for-one "restarts the child that ended")
+              (:one-for-all "restarts them all"))
+            """,
+        ["values-of"] = """
+            (count (values-of System.DayOfWeek))  ;=> 7
+            (values-of (one-of :light :dark))    ;=> ([:light nil] [:dark nil])
+            """,
         ["defrecord"] = """
             (defrecord book [title author])
             (:title (book "Emma" "Austen"))   ;=> "Emma"

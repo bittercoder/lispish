@@ -1,0 +1,69 @@
+# Sets of values and enums
+
+A parameter that takes only a few values can list them. A wrong one fails as the function is called, and the error shows
+the list and the nearest value.
+
+```lisp
+(defn paint [(colour :type (one-of :red :green))]
+  (str "painting it " colour))
+
+(paint :green)
+;=> "painting it :green"
+(paint :gren)
+;error> colour must be one of :red or :green, but was given :gren
+```
+
+A value can be a keyword, string, number, character, boolean or `nil`. Write `(value "description")` to say what it
+means, which the error shows. `(suggest :csv :tsv)` lists values without refusing others.
+
+## Named enums
+
+`defenum` names a set. It makes a .NET enum, so C# code sees an ordinary enum type.
+
+```lisp
+(defenum Restart
+  "What to do when a child ends."
+  (:one-for-one "restarts the child that ended")
+  (:one-for-all "restarts them all"))
+
+(defn restart [(how :type Restart)] how)
+
+(restart :one-for-all)
+;=> :one-for-all
+(type-of (restart :one-for-all))
+;=> Restart
+
+(case (restart :one-for-all)
+  :one-for-one "one"
+  :one-for-all "all")
+;=> "all"
+```
+
+`:one-for-all` is the member `OneForAll`. A keyword becomes the enum's value where a `Restart` is asked for, and `=`,
+`case` and `match` compare the two, as above.
+
+A keyword that names no member is an error there too. Elsewhere the value is the enum's, not the keyword: it doesn't
+look up a `:red` key, and `(equals c :red)` is false. Only a parameter or `def` declared as the enum itself converts, so
+the items of a `(List Restart)` stay keywords.
+
+## .NET enums
+
+An enum from .NET works the same way, and prints as its keyword. One marked `[Flags]` also takes a set of keywords.
+
+```lisp
+(defn day [(d :type System.DayOfWeek)] d)
+
+(day :monday)
+;=> :monday
+(= System.AttributeTargets:Class #{:class})
+;=> true
+```
+
+## Listing the values
+
+`values-of` gives each value with its description, or `nil`.
+
+```lisp
+(values-of (one-of :light (:dark "for night")))
+;=> ([:light nil] [:dark "for night"])
+```

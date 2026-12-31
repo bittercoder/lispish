@@ -1,0 +1,80 @@
+namespace Lispish;
+
+// What is said of a value that is none of those a type lists, which is a closed set or an enum.
+public sealed partial class Evaluator
+{
+    // An enum from .NET can have hundreds of members, which would bury what is said.
+    private const int MaxListed = 20;
+
+    private static IReadOnlyList<TypeValue>? ChoicesOf(TypeExpr type) => type switch
+    {
+        _ when WithoutNil(type) is ValuesType { Open: false } values => values.Values,
+        _ => EnumOf(type) is { } found ? DotNet.EnumValues(found) : null
+    };
+
+    private static EvalException WrongChoice(string function, DeclaredParameter declared, IReadOnlyList<TypeValue> choices,
+        SExprBase given, SourcePosition written, SourcePosition at) =>
+        WrongChoice(function, declared.Name, choices, given, written.IsKnown ? written : at, declared.At, written.IsKnown);
+
+    /// <summary>A value that a parameter does not take, which is one of those listed.</summary>
+    internal static EvalException WrongChoice(string function, string parameter, IReadOnlyList<TypeValue> choices,
+        SExprBase given, SourcePosition at, SourcePosition declaredAt = default, bool atArgument = false)
+    {
+        var values = choices.Select(c => c.Value.ToSyntax()).ToList();
+        var shown = Blame.ShownWithin(given, 60);
+        return new EvalException($"{function}: {parameter} must be one of {Suggest.Join(values, "or")}, but was given {shown}", at)
+        {
+            Explain = _ =>
+            {
+                var near = given is KeywordValue ? Suggest.Similar(shown, values).ToList() : [];
+                return new Diagnostic($"Unknown {parameter}")
+                {
+                    Primary = new Label(default, atArgument ? $"{function} has no such {parameter}" : $"{function} is given {shown}"),
+                    Secondary = declaredAt.IsKnown ? [new Label(declaredAt, $"{parameter} is declared here")] : [],
+                    ExpectedIntro = $"{function}: the {parameter} is one of",
+                    Expected = Listed(choices),
+                    Hint = Suggest.DidYouMean(near) ?? "Use one of those.",
+                    Fixes = atArgument ? FixEdits.Renames(at, shown, near) : []
+                };
+            }
+        };
+    }
+
+    // Each value on a line of its own, with what is said of it in a column beside.
+    private static string Listed(IReadOnlyList<TypeValue> all)
+    {
+        var choices = all.Take(MaxListed).ToList();
+        var values = choices.Select(c => c.Value.ToSyntax()).ToList();
+        var width = values.Max(v => v.Length);
+        var lines = choices.Select((c, i) => c.Description is null ? values[i] : $"{values[i].PadRight(width)}  {c.Description}");
+        return string.Join('\n', all.Count > MaxListed ? lines.Append($"and {all.Count - MaxListed} more") : lines);
+    }
+
+    // Whether an enum's value is the one that keywords name, which is what =, case and match ask. A keyword that names
+    // no member can only be a mistake.
+    private static bool IsWrittenAs(Enum value, SExprBase written, string form)
+    {
+        var type = value.GetType();
+        if (DotNet.TryConvert(written, type, out var converted)) return value.Equals(converted.Value);
+
+        var values = DotNet.EnumValues(type).Select(v => v.Value.ToSyntax()).ToList();
+        var unknown = written is SetValue set
+            ? set.Items.FirstOrDefault(i => !values.Contains(i.ToSyntax())) ?? written
+            : written;
+        var message = $"{form}: {DotNet.NameOf(type)} is one of {Suggest.Join(values, "or")}, not {unknown.ToSyntax()}";
+        throw new EvalException(message, default)
+        {
+            Explain = _ => new Diagnostic($"Unknown {DotNet.NameOf(type)}")
+            {
+                Primary = new Label(default, $"{unknown.ToSyntax()} is not a {DotNet.NameOf(type)}"),
+                Hint = Suggest.DidYouMean(Suggest.Similar(unknown.ToSyntax(), values).ToList()) ?? "Use one of its values."
+            }
+        };
+    }
+
+    // True if a value is the constant that a case or a match clause names.
+    private static bool Matches(SExprBase value, SExprBase constant, string form) => value is DotNetObject { Value: Enum held }
+        && constant is KeywordValue or SetValue
+            ? IsWrittenAs(held, constant, form)
+            : Sequences.AreEqual(value, constant);
+}

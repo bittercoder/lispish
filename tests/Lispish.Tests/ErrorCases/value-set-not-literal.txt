@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ value-set-not-literal.lsp:1:26
+  │
+1 │ (defn draw [(theme :type (one-of light dark))] theme)
+  │                          ^^^^^^^^^^^^^^^^^^^ this is not a type
+
+A value is a keyword, string, number, character, boolean or nil, or (value "description").

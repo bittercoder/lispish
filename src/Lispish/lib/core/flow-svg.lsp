@@ -19,10 +19,7 @@
    "idle" ["#30363d" "#8b949e"] "running" ["#12304f" "#58a6ff"] "blocked" ["#4d3a0a" "#d29922"]
    "failed" ["#4c1a1a" "#f85149"] "done" ["#123d1f" "#3fb950"]})
 
-(defn %sv-palette [theme]
-  (cond (or (nil? theme) (equals theme :light)) %sv-light
-        (equals theme :dark) %sv-dark
-        :else (raise-error (str "the theme of a flow picture is :light or :dark, not " (pr-str theme)))))
+(defn %sv-palette [theme] (if (equals theme :dark) %sv-dark %sv-light))
 
 ; ---- text
 
@@ -352,7 +349,7 @@
 (defn flow/->svg
   "The SVG picture of a flow graph, or of a snapshot of one, as text: a standalone document with a viewBox, laid out left to right in layers, a node in the shape of its kind, an edge as a curve with an arrowhead and its port and buffer, and for a snapshot each node in the colours of its state and each bounded edge with a bar of how full it is. The same data gives the same text. A snapshot has a key under it that says what the colours are."
   [x
-   &key (theme :light ":light or :dark")
+   &key (theme :light "the colours" :type (one-of :light :dark nil))
    (key true "false leaves out the key to the colours of a snapshot")]
   (let [view (%fr-view x)
         pal (%sv-palette theme)
