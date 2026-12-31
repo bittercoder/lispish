@@ -171,10 +171,16 @@ internal sealed partial class Inference
                 Holds.Nil => new(TypeExpr.Nil, found?.Why, found?.At ?? default),
                 Holds.Some => found is null ? null : found with { Type = NotNil(found.Type) },
                 _ when fact.Type!.Equals(TypeExpr.Any) => found,
-                _ => new(fact.Type, found?.Why, found?.At ?? default) { Matched = fact.Matched }
+                _ => new(Keeping(fact.Type, found?.Type), found?.Why, found?.At ?? default) { Matched = fact.Matched }
             };
         return found;
     }
+
+    // What is found to be a case of a sum is applied as the sum was.
+    private static TypeExpr Keeping(TypeExpr narrowed, TypeExpr? general) =>
+        narrowed.Declared is { Arguments.Count: 0 } use && ArgumentsOf(general, use.Definition) is { Count: > 0 } arguments
+            ? SumTypes.Applied(narrowed, use with { Arguments = arguments })
+            : narrowed;
 
     public bool Narrows(Symbol name) => _facts.ContainsKey(name);
 
@@ -301,9 +307,13 @@ internal sealed partial class Inference
                 for (var i = 0; i < parts.Length && i < type.Fields.Count; i++)
                 {
                     var field = type.Fields[i];
-                    BindPattern(parts[i], () => field.Type.Equals(TypeExpr.Any)
-                        ? null
-                        : new(field.Type, $"{type.Name}'s {field.Name} is declared {field.Type}", field.At), bind);
+                    BindPattern(parts[i], () =>
+                    {
+                        var held = DeclaredIn(type, field, given() is { } subject ? ArgumentsOf(subject.Type, type) : []);
+                        return held.Equals(TypeExpr.Any)
+                            ? null
+                            : new(held, $"{type.Name}'s {field.Name} is declared {held}", field.At);
+                    }, bind);
                 }
 
                 break;
