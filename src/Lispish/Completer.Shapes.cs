@@ -106,6 +106,7 @@ public sealed partial class Completer
         static IEnumerable<string> Keys(TypeExpr type, int depth) => depth > MaxTypeDepth ? [] : type switch
         {
             ShapeType shape => shape.Entries.SelectMany(e => Keys(e.Type, depth + 1).Prepend(e.Key)),
+            GenericType generic => Keys(generic.Body, depth + 1),
             NamedType named => named.Arguments.SelectMany(a => Keys(a, depth + 1)),
             UnionType union => union.Choices.SelectMany(c => Keys(c, depth + 1)),
             _ => []

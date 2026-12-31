@@ -233,9 +233,8 @@ public sealed partial class Evaluator
         Judged(function, declared.Name, declared, given, call.Position, read,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
         : given is Symbol or List && declaredAs(given) is { } from
-          && (from.Type.Because is null
-              ? Unify.Never(from.Type, declared.Type)
-              : Unify.Never(Head(from.Type), Head(declared.Type)))
+          && (Unify.Never(from.Type, declared.Type)
+              || from.Type.Because is not null && Unify.Never(Head(from.Type), Head(declared.Type)))
             ? from.Why is null ? WrongName(function, declared, given, from) : WrongInferred(function, declared, given, from)
             : null;
 

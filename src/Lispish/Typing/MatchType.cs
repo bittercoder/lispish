@@ -94,6 +94,10 @@ internal sealed class MatchType : TypeExpr
             case ShapeType shape:
                 return ComputedTypes.ShapeOf(given) is { } has && shape.Entries.All(e =>
                     has.Entries.FirstOrDefault(h => h.Key == e.Key) is { } entry && Fits(e.Type, entry.Type, filled));
+            case FunctionType function:
+                return given is FunctionType made && made.Parameters.Count == function.Parameters.Count
+                    && function.Parameters.Zip(made.Parameters).All(p => Fits(p.First, p.Second, filled))
+                    && Fits(function.Result, made.Result, filled);
             case UnionType union:
                 return union.Choices.Any(choice => Fits(choice, given, filled));
             default:

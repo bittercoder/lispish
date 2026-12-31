@@ -227,3 +227,48 @@ public class MatchTypeTests
         Assert.Equal("(f (x :type Int32))", new SignatureHelper(evaluator).At(text, text.Length)!.Label);
     }
 }
+
+public class ComputedTypeEdgeTests
+{
+    private static List<string> Checked(string source) =>
+    [
+        .. LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Select(f => f.Message)
+    ];
+
+    private static string Fails(string code)
+    {
+        using var evaluator = new Evaluator();
+        return Assert.Throws<EvalException>(() => evaluator.EvalAll(code)).Detail;
+    }
+
+    [Theory]
+    [InlineData("(deftype R (match-arg s :a Int32))", "match-arg is the type of a function's result")]
+    [InlineData("(deftype U<S> (Omit S :id))", "Omit cannot take the keys of S, which is a type variable")]
+    public void A_type_that_cannot_be_named_is_refused(string code, string message) => Assert.StartsWith(message, Fails(code));
+
+    [Theory]
+    [InlineData("(deftype X (match-type String [E] (List E) E))")]
+    [InlineData("(defn f [(s :type (one-of :a :b))] :returns (match-arg s :a Int32) 1)")]
+    public void Check_says_a_mistake_in_a_match(string source) => Assert.Single(Checked(source));
+
+    [Fact]
+    public void A_record_computed_from_itself_is_still_checked() =>
+        Checked("(defrecord node [id (parent :type (Get node :id))])\n(node 1 2)");
+
+    [Theory]
+    [InlineData("(match-type (fn [Int32] String) [R] (fn [Int32] R) R _ Keyword)", "String")]
+    [InlineData("(Pick {:id Int32} :id :id)", "{:id Int32}")]
+    public void Patterns_and_keys_are_read(string written, string worked)
+    {
+        using var evaluator = new Evaluator();
+        Assert.Contains($":type \"{worked}\"", evaluator.EvalAll($"(defn f [(x :type {written})] x) (signature f)").ToSyntax());
+    }
+
+    [Fact]
+    public void Keys_of_a_generic_shape_complete()
+    {
+        const string text = "(deftype Page<T> {:items (List T) :total Int32})\n(defn f [(p :type Page)] (:to";
+        using var evaluator = new Evaluator();
+        Assert.Contains(":total", new Completer(evaluator).Complete(text, text.Length).Items);
+    }
+}

@@ -21,6 +21,7 @@ public sealed partial class Evaluator
                 }
             };
         RequireIdentifier(GenericName.Bare(name.Name), name, "deftype");
+        MatchArg.RequireResult(items[^1], isResult: false);
         return (name, doc?.Value, items[^1]);
     }
 

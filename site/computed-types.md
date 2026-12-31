@@ -76,3 +76,24 @@ is any of them: `(or (List Int32) (Map Keyword Int32))`. An error says which cas
 ```
 
 A `one-of` parameter needs a case for each of its values.
+
+## Choosing by type
+
+`match-type` gives the result of the first pattern that a type fits. The names in square brackets stand for what a
+pattern fills, and the last case is `_`, so there is always an answer. It is usually named with
+[`deftype` and a type variable](type-variables.md).
+
+```lisp
+(deftype Element<T> (match-type T [E] (List E) E _ T))
+
+(defn only [(value :type (Element (List Int32)))]
+  value)
+
+(only 3)
+;=> 3
+(only "three")
+;error> value must be Int32, but is "three", a String
+```
+
+Hints show the answer, here `Int32`. Over `(or A B)`, each type is matched by itself and the results are joined. While
+`T` is not known, as the program runs, a value is not checked. A `match-type` can't refer to itself.

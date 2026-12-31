@@ -17,7 +17,7 @@ internal static class ComputedTypes
     /// <summary>Whether a computed type is written anywhere in the type.</summary>
     public static bool IsIn(SExprBase written) => written switch
     {
-        List { IsEmpty: false, First: Symbol head } when Operators.Contains(head.Name) => true,
+        List { IsEmpty: false, First: Symbol head } when Operators.Contains(head.Name) || head.Name == MatchType.Word => true,
         List list => list.Any(IsIn),
         VectorValue vector => vector.Items.Any(IsIn),
         MapValue map => map.Items.Values.Any(IsIn),
@@ -35,7 +35,7 @@ internal static class ComputedTypes
 
     private static bool Waits(TypeExpr? type) => type switch
     {
-        Uncomputed => true,
+        Uncomputed or RecordStaticType => true,
         NamedType named => IsApplied(named) || named.Arguments.Any(Waits),
         UnionType union => union.Choices.Any(Waits),
         _ => false
@@ -110,11 +110,24 @@ internal static class ComputedTypes
     public static ShapeType? ShapeOf(TypeExpr type) => type switch
     {
         ShapeType shape => shape,
-        RecordStaticType record => new ShapeType([.. record.Fields.Select(f => new ShapeEntry(f.Name, f.Type))]),
+        RecordStaticType record => FieldsOf(record),
         DeclaredType { Record: { } record } => new ShapeType([.. record.Fields.Select((field, i) =>
             new ShapeEntry(field, i < record.Types.Length && record.Types[i] is { } declared ? declared.Type : TypeExpr.Any))]),
         _ => null
     };
+
+    // A record whose fields are computed from itself has none yet while they are being read.
+    private static ShapeType? FieldsOf(RecordStaticType record)
+    {
+        try
+        {
+            return new ShapeType([.. record.Fields.Select(f => new ShapeEntry(f.Name, f.Type))]);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     private static bool MayBeShape(TypeExpr type) => type switch
     {
@@ -139,7 +152,7 @@ internal static class ComputedTypes
     [
         .. written.Select(item => item is not KeywordValue key
             ? throw TypeSyntax.Wrong(list, $"Write each key as a keyword, as in ({name} Order :id).")
-            : shape.Entries.FirstOrDefault(e => e.Key == key.Name) ?? throw NoKey(name, shape, key, list))
+            : shape.Entries.FirstOrDefault(e => e.Key == key.Name) ?? throw NoKey(name, shape, key, list)).Distinct()
     ];
 
     private static ShapeType Without(ShapeType shape, ShapeEntry[] left) =>
@@ -170,6 +183,9 @@ internal static class ComputedTypes
     private static EvalException NoShape(string name, SExprBase written, TypeExpr type, List list)
     {
         var shown = written.ToSyntax();
+        if (type is TypeVariable)
+            return Said($"{name} cannot take the keys of {shown}, which is a type variable", list.Position,
+                "its keys are not known", $"Write the shape in place of {shown}.");
         return Said($"{name} takes the keys of a shape, and {shown} has none",
             written.Position.IsKnown ? written.Position : list.Position,
             type.ToString() == shown ? "this has no keys" : $"this is {type}, which has no keys",
