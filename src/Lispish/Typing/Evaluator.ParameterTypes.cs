@@ -11,6 +11,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
 
     // Why the type is what it is, where it was worked out and not declared.
     public string? Why { get; init; }
+
+    // The type as a signature writes it. An error says "a list" of a (List A), which cannot be written.
+    public string InSignature => Type is not MatchType && Unify.HasVariables(Type) ? Type.ToString() : Written;
 }
 
 // The declared types of a function's parameters, in step with them, and the scope their tests are run in.
