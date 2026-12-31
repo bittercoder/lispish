@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ type-argument-deep.lsp:8:8
+  │
+3 │ (defn total [(t :type (Tree Int32))]
+  │                       ------------ t is declared here
+  ⋮
+8 │ (total (node (node (leaf) "two" (leaf)) 1 (leaf)))
+  │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field v of field left of t is a String
+
+total expects field v of field left of t to be:
+
+    Int32
+
+But it was given:
+
+    "two"
+
+Give a value that fits, or change the declared type.
