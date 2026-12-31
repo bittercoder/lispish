@@ -87,7 +87,8 @@ internal sealed partial class Server
                 var isCall = IsHead(text, use.Range.Start);
                 string type;
                 var modifiers = use.IsDeclaration ? Declaration : 0;
-                if (use.IsLocal) type = use.IsParameter ? "parameter" : isCall && !use.IsDeclaration ? "function" : "variable";
+                if (!use.IsLocal && styles[use.Range.Start] == Style.Type) type = "type";
+                else if (use.IsLocal) type = use.IsParameter ? "parameter" : isCall && !use.IsDeclaration ? "function" : "variable";
                 else (type, modifiers) = KindOfGlobal(text, definitions, file, use.Name, isCall, modifiers);
                 tokens.Add(new Token(use.Range.Start, use.Range.End, type, modifiers));
                 covered.Add(use.Range.Start);
@@ -125,6 +126,7 @@ internal sealed partial class Server
                 Style.Number => "number",
                 Style.Keyword => "property",
                 Style.Constant => "keyword",
+                Style.Type => "type",
                 // Nothing is known of the names in a form that does not parse, so a head is guessed to be a function.
                 Style.Head when half.IsBrokenAt(i) => "function",
                 _ => null

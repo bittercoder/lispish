@@ -60,6 +60,40 @@ internal static class TypePlace
         return false;
     }
 
+    // The atoms that name types, in the types that parameters are written with.
+    public static IEnumerable<Node> Names(string text, IEnumerable<Node> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            var marker = node.Kind == NodeKind.List && IsParameter(text, node)
+                ? node.Children.FindIndex(c => Word(text, c) == ":type")
+                : -1;
+            var found = marker < 0
+                ? Names(text, node.Children)
+                : Names(text, node.Children.Take(marker)).Concat(node.Children.Skip(marker + 1).SelectMany(c => Named(text, c)));
+            foreach (var name in found) yield return name;
+        }
+    }
+
+    // The names of types in one type: all but the operators, the values of a set and the code of a test.
+    private static IEnumerable<Node> Named(string text, Node type)
+    {
+        if (type.Kind == NodeKind.Atom)
+        {
+            var word = Word(text, type);
+            return word is "nil" || word.Length == 0 || word[0] is ':' or '"' or '#' || char.IsAsciiDigit(word[0]) ? [] : [type];
+        }
+
+        if (type is not { Head: { } head }) return [];
+        var arguments = type.Children.Skip(1);
+        return Word(text, head) switch
+        {
+            "one-of" or "suggest" => [],
+            "where" => arguments.Take(1).SelectMany(c => Named(text, c)),
+            _ => arguments.SelectMany(c => Named(text, c))
+        };
+    }
+
     private static Found InType(string text, Node list, int start)
     {
         if (list.Children.Count == 0 || list.Children[0].Start >= start) return new(Part.Operator, List: list);

@@ -187,6 +187,23 @@ internal sealed partial class Server
         var origin = starts is not null && starts.Name != name && AliasNamed(uri, text, starts.Name) is not null
             ? null
             : OriginAt(uri, start);
+        // A word of a type, or a value from a set, is described by where it is written.
+        var help = new Completer(Evaluator)
+            {
+                Imported = ImportedAliases(uri), Forms = FormsFor(uri), Elsewhere = (of, at) => ImportedFunction(uri, of, at)
+            }
+            .TypedHelp(name, text, end);
+        if (help is not null)
+            return new JsonObject
+            {
+                ["contents"] = new JsonObject
+                {
+                    ["kind"] = "markdown",
+                    ["value"] = (help.Signature is { } written ? $"```lispish\n{written}\n```\n" : "") + $"{help.Kind}\n\n{help.Doc}"
+                },
+                ["range"] = index.Range(start, end)
+            };
+
         var markdown = Evaluator.IsRemovedName(name)
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
@@ -266,7 +283,10 @@ internal sealed partial class Server
         var cursor = CursorOffset(index, parameters);
         var items = new JsonArray();
         var uri = UriOf(parameters);
-        var completions = new Completer(Evaluator) { Imported = ImportedAliases(uri), Forms = FormsFor(uri) }.Complete(text, cursor);
+        var completions = new Completer(Evaluator)
+        {
+            Imported = ImportedAliases(uri), Forms = FormsFor(uri), Elsewhere = (name, at) => ImportedFunction(uri, name, at)
+        }.Complete(text, cursor);
         if (completions.Items.Count == 0 && ClassStatics(uri, text, index, cursor) is { } statics)
             completions = statics;
         var start = completions.Items.Count > 0 ? completions.Start : index.NameStart(cursor);
