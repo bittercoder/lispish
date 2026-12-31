@@ -55,14 +55,10 @@ internal static class TypeSubstitution
     }
 
     // A generic union or a case of one, with what it is applied to replaced, in the declaration and in how it is written.
-    private static TypeExpr Reapplied(TypeExpr type, TypeDefUse use, TypeExpr[] arguments)
-    {
-        if (arguments.Zip(use.Arguments).All(p => ReferenceEquals(p.First, p.Second))) return type;
-        var changed = type is DeclaredType declared
-            ? declared.WithArguments(arguments)
-            : type.Named($"({use.CaseName ?? use.Definition.Name} {string.Join<TypeExpr>(' ', arguments)})");
-        return changed.Declaring(use with { Arguments = arguments });
-    }
+    private static TypeExpr Reapplied(TypeExpr type, TypeDefUse use, TypeExpr[] arguments) =>
+        arguments.Zip(use.Arguments).All(p => ReferenceEquals(p.First, p.Second))
+            ? type
+            : SumTypes.Applied(type, use with { Arguments = arguments });
 
     // T for (or T nil), and any other type as it is.
     public static TypeExpr WithoutNil(TypeExpr type) =>

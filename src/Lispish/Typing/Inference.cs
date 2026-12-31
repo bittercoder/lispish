@@ -73,7 +73,9 @@ internal sealed partial class Inference(ITypeSource source)
     public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
 
     public void BindValue(int declaration, Symbol name, SExprBase value) => Bind(declaration, () =>
-        TypeOf(value) is not { } found ? null : found with { Why = found.Why ?? $"{name.Name} is {Said(value)}" });
+        TypeOf(value) is not { } found
+            ? null
+            : found with { Type = SumTypes.Widened(found.Type), Why = found.Why ?? $"{name.Name} is {Said(value)}" });
 
     // The names that were worked out, with where each is declared.
     public IEnumerable<(int Declaration, TypeExpr Type)> Bound()
@@ -178,7 +180,7 @@ internal sealed partial class Inference(ITypeSource source)
         switch (callee)
         {
             case Callable.Constructor made:
-                return new(made.Record);
+                return new(Made(made.Record, arguments));
             case Callable.Program { Closure: var closure }:
                 if (closure.IsAsync) return null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
@@ -201,6 +203,58 @@ internal sealed partial class Inference(ITypeSource source)
             default:
                 return null;
         }
+    }
+
+    // The case of a generic sum is of what its arguments are. A variable that no field of the case mentions stands for
+    // no value at all, so that (none) is an Option of anything.
+    private TypeExpr Made(RecordStaticType record, SExprBase[] arguments)
+    {
+        if (record.Declared is not { Definition: { Parameters.Count: > 0 } sum } use
+            || sum.Case(use.CaseName ?? sum.Name) is not { } made || made.Fields.Count != arguments.Length)
+            return record;
+
+        var bindings = new Bindings();
+        var unknown = new HashSet<string>(StringComparer.Ordinal);
+        var mentioned = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            var names = Variables(made.Fields[i].Type);
+            mentioned.UnionWith(names);
+            if (TypeOf(arguments[i]) is { } given && !given.Type.Equals(TypeExpr.Any))
+                bindings.Match(made.Fields[i].Type, given.Type, given);
+            else unknown.UnionWith(names);
+        }
+
+        TypeExpr[] applied =
+        [
+            .. sum.Parameters.Select(p => unknown.Contains(p) ? TypeExpr.Any
+                : bindings[p]?.Type ?? (mentioned.Contains(p) ? TypeExpr.Any : Never))
+        ];
+        return applied.All(a => a.Equals(TypeExpr.Any)) ? record : SumTypes.Applied(record, use with { Arguments = applied });
+
+        static IReadOnlyList<string> Variables(TypeExpr type)
+        {
+            var found = new System.Collections.Generic.List<string>();
+            TypeSubstitution.Of(type, v =>
+            {
+                found.Add(v.Name);
+                return null;
+            });
+            return found;
+        }
+    }
+
+    // What a sum is applied to where a value is of it, perhaps or nil.
+    private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr? type, TypeDef sum) =>
+        type is not null && TypeSubstitution.WithoutNil(type).Declared is { } use && SumTypes.SameDefinition(sum, use.Definition)
+            ? use.Arguments
+            : [];
+
+    // The declared type of a field of a case, with what the sum is applied to filled in; Any where that is not known.
+    private static TypeExpr FieldType(TypeExpr declared, TypeDef sum, IReadOnlyList<TypeExpr> arguments)
+    {
+        var filled = SumTypes.Filled(declared, sum, arguments);
+        return Unify.HasVariables(filled) ? TypeExpr.Any : filled;
     }
 
     // What a signature cannot say.
@@ -293,6 +347,13 @@ internal sealed partial class Inference(ITypeSource source)
         // What a type says of the variables, given what is there.
         public void Match(TypeExpr wanted, TypeExpr given, Inferred origin)
         {
+            if (wanted.Declared is { Arguments.Count: > 0 } asked && given.Declared is { } applied
+                && SumTypes.SameDefinition(asked.Definition, applied.Definition))
+            {
+                foreach (var (one, other) in asked.Arguments.Zip(applied.Arguments)) Match(one, other, origin);
+                return;
+            }
+
             switch (wanted)
             {
                 case TypeVariable variable:
@@ -489,9 +550,12 @@ internal sealed partial class Inference(ITypeSource source)
                 : null;
         if (type is not RecordStaticType record) return null;
         if (record.Fields.FirstOrDefault(f => f.Name == key.Name) is { } field)
-            return field.Type.Equals(TypeExpr.Any)
+        {
+            var held = DeclaredIn(record, field, ArgumentsOf(type, record));
+            return held.Equals(TypeExpr.Any)
                 ? null
-                : new(field.Type, $"{record.Name}'s {key.Name} is declared {field.Type}", field.At);
+                : new(held, $"{record.Name}'s {key.Name} is declared {held}", field.At);
+        }
 
         var near = Suggest.Similar(key.Name, record.Fields.Select(f => f.Name)).Select(n => ":" + n).ToList();
         source.Report($"{record.Name} has no key :{key.Name}", at, $"{Said(written)} is {Article(record.Name)}", target,
@@ -500,6 +564,16 @@ internal sealed partial class Inference(ITypeSource source)
                 : $"{record.Name} has {Suggest.Join([.. record.Fields.Select(f => ":" + f.Name)])}."));
         return null;
     }
+
+    private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, RecordStaticType record) =>
+        record.Declared is { } use ? ArgumentsOf(type, use.Definition) : [];
+
+    // A case of a sum is read with its fields untyped, so their types come from the declaration.
+    private static TypeExpr DeclaredIn(RecordStaticType record, RecordStaticType.Field field, IReadOnlyList<TypeExpr> arguments) =>
+        record.Declared is { Definition: { Kind: TypeDefKind.Sum } sum } use
+        && sum.Case(use.CaseName ?? sum.Name)?.Fields.FirstOrDefault(f => f.Name == field.Name) is { } declared
+            ? FieldType(declared.Type, sum, arguments)
+            : field.Type;
 
     private static SourcePosition PositionOf(SExprBase written, List call) =>
         written.Position.IsKnown ? written.Position : call.Position;

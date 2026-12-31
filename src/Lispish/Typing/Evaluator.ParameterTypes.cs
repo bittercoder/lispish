@@ -204,6 +204,7 @@ public sealed partial class Evaluator
         {
             Symbol s when variables.Contains(s.Name) => new Symbol("Any") { Position = s.Position },
             List { IsEmpty: false } list => BindingList.Build([.. list.Select(Erased)], list.Position),
+            VectorValue vector => new VectorValue([.. vector.Items.Select(Erased)]) { Position = vector.Position },
             _ => type
         };
         SExprBase Field(SExprBase field) => field is List annotated && TypeSyntax.IsAnnotated(annotated)

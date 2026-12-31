@@ -16,6 +16,7 @@ internal static class Unify
     public static bool HasVariables(TypeExpr type) => type switch
     {
         TypeVariable or MatchType => true,
+        { Declared.Arguments.Count: > 0 } when type.Declared!.Arguments.Any(HasVariables) => true,
         NamedType n => n.Arguments.Any(HasVariables),
         UnionType u => u.Choices.Any(HasVariables),
         IntersectionType i => i.All.Any(HasVariables),
@@ -38,6 +39,7 @@ internal static class Unify
             return new NamedType(WholeNames.Contains(x.Name) && WholeNames.Contains(y.Name) ? "Integer" : "Number");
         if (a is NamedType { Arguments: [var one] } list && b is NamedType { Arguments: [var other] } more && list.Name == more.Name)
             return new NamedType(list.Name, Join(one, other));
+        if (SumTypes.Join(a, b) is { } joined) return joined;
         var both = TypeSubstitution.Union(a, b);
         return both is UnionType { Choices.Count: > 3 } ? TypeExpr.Any : both;
     }
@@ -48,6 +50,7 @@ internal static class Unify
         if (given.Equals(TypeExpr.Any) || wanted.Equals(TypeExpr.Any) || given is TypeVariable or GenericType
             or NamedType { Name: "Nothing" })
             return false;
+        if (SumTypes.Never(given, wanted) is { } instances) return instances;
         switch (given, wanted)
         {
             case (UnionType union, _):
