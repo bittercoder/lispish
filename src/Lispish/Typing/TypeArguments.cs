@@ -57,107 +57,194 @@ internal static class TypeArguments
     // As the fields of a generic union are when a value of it is made, which leaves nothing to walk down for.
     private static bool AllowAnything(IReadOnlyList<TypeExpr> arguments) => arguments.All(a => a.Equals(TypeExpr.Any));
 
+    // One thing to check: a value against a type, or, where there is no type, what a record holds. Own is for the bounds or
+    // the test of a type whose value has already been checked against what they are put on.
+    private readonly record struct Goal(
+        SExprBase Value, TypeExpr? Type, IReadOnlyList<TypeExpr> Arguments, Trail? Trail, bool Own = false);
+
+    // Goals of which all must hold, or, for a choice, any one.
+    private sealed class Frame(Goal of, System.Collections.Generic.List<Goal> goals, bool any = false)
+    {
+        public Goal Of => of;
+        public System.Collections.Generic.List<Goal> Goals => goals;
+        public bool Any => any;
+        public int Next { get; set; }
+        public bool Failed { get; set; }
+        public bool Passed { get; set; }
+    }
+
     // Whether all that the value holds fits. Without somewhere to put what does not, it stops at the first.
     private static bool Walk(RecordValue root, IReadOnlyList<TypeExpr> arguments,
         Func<SExprBase, SExprBase, bool>? passes, System.Collections.Generic.List<Mismatch>? found)
     {
-        var pending = new Stack<(SExprBase Value, TypeExpr? Type, IReadOnlyList<TypeExpr> Arguments, Trail? Trail)>();
-        var seen = new Dictionary<RecordValue, IReadOnlyList<TypeExpr>>(ReferenceEqualityComparer.Instance);
+        var frames = new Stack<Frame>();
+        // The records looked into: what each was found to be, and whether what was wrong in it has been reported.
+        var seen = new Dictionary<RecordValue, (IReadOnlyList<TypeExpr> Arguments, bool Fits, bool Reported)>(
+            ReferenceEqualityComparer.Instance);
         // False once something is met whose answer can change, after which nothing is marked.
         var lasting = true;
-        var fits = true;
-        pending.Push((root, null, arguments, null));
-        while (pending.TryPop(out var next))
+        // How many choices are being tried, inside which nothing is reported, as another choice may do.
+        var trying = 0;
+        var result = Start(new(root, null, arguments, null));
+        while (frames.TryPeek(out var frame))
         {
-            var (value, type, applied, trail) = next;
-            if (type is not null)
+            if (result is { } last)
             {
-                if (type is UnionType union)
-                {
-                    if (value is NilValue && union.Choices.Contains(TypeExpr.Nil)) continue;
-                    type = OnlyChoice(value, union);
-                }
-
-                if (SumOf(type) is { } use && IsOf(value, use))
-                {
-                    if (AllowAnything(use.Arguments)) continue;
-                    applied = use.Arguments;
-                }
-                else
-                {
-                    if (PushItems(value, type, applied, trail)) continue;
-                    if (!TypeRules.Accepts(value, type, passes))
-                    {
-                        if (found is null) return false;
-                        fits = false;
-                        found.Add(Refused(value, type, trail));
-                    }
-
-                    lasting = lasting && Remembered.Keeps(type, passes);
-                    continue;
-                }
+                if (!last) frame.Failed = true;
+                else frame.Passed = true;
+                result = null;
             }
 
-            var node = (RecordValue)value;
-            if (node.CheckedFor is { } marked && Covers(marked, applied)) continue;
-            if (seen.TryGetValue(node, out var already) && Covers(already, applied)) continue;
-            seen[node] = applied;
-            _nodesChecked++;
-            var plan = Plan(node.Type, applied);
-            // Pushed last to first, so that the first field that is wrong is the one reported.
-            for (var i = plan.Length - 1; i >= 0; i--)
+            var settled = frame.Any ? frame.Passed : frame.Failed && (found is null || trying > 0);
+            if (!settled && frame.Next < frame.Goals.Count)
             {
-                var (index, field) = plan[i];
-                pending.Push((node.Values[index], field, applied,
-                    Step(trail, new(index) { Field = node.Type.Fields[index] })));
+                result = Start(frame.Goals[frame.Next++]);
+                continue;
             }
+
+            frames.Pop();
+            var fits = frame.Any ? frame.Passed : !frame.Failed;
+            if (frame.Any)
+            {
+                trying--;
+                if (!fits) Report(frame.Of);
+            }
+
+            if (frame.Of is { Type: null, Value: RecordValue done })
+                seen[done] = (frame.Of.Arguments, fits, trying == 0);
+            result = fits;
         }
 
-        if (fits && lasting)
-            foreach (var (node, applied) in seen)
-                node.CheckedFor = applied;
-        return fits;
+        if (result == true && lasting)
+            foreach (var (node, known) in seen)
+                if (known.Fits)
+                    node.CheckedFor = known.Arguments;
+        return result == true;
+
+        // The answer for a goal that needs no looking into; otherwise null, with a frame for what it needs.
+        bool? Start(Goal goal)
+        {
+            var (value, type, applied, trail, own) = goal;
+            if (own)
+            {
+                lasting = lasting && Remembered.Keeps(type!, passes);
+                return TypeRules.AcceptsOwn(value, type!, passes) || Report(goal);
+            }
+
+            if (type is null) return Into(goal);
+            if (type is UnionType union)
+            {
+                if (value is NilValue && union.Choices.Contains(TypeExpr.Nil)) return true;
+                type = OnlyChoice(value, union);
+                goal = goal with { Type = type };
+            }
+
+            if (SumOf(type) is { } use && IsOf(value, use))
+                return AllowAnything(use.Arguments) ? true : Start(new(value, null, use.Arguments, trail));
+
+            if (HoldsSum(type))
+                switch (value, type)
+                {
+                    case (_, UnionType choices):
+                        trying++;
+                        return Push(new(goal, [.. choices.Choices.Select(c => goal with { Type = c })], any: true));
+                    case (_, IntersectionType all):
+                        return Push(new(goal, [.. all.All.Select(t => goal with { Type = t })]));
+                    case (_, BoundedType bounded):
+                        return Push(new(goal, [goal with { Type = bounded.Type }, goal with { Own = true }]));
+                    case (_, WhereType where):
+                        return Push(new(goal, [goal with { Type = where.Type }, goal with { Own = true }]));
+                    case (MapValue map, ShapeType shape)
+                        when shape.Entries.All(e => e.Optional || map.Items.ContainsKey(new KeywordValue(e.Key))):
+                        var entries = new System.Collections.Generic.List<Goal>();
+                        foreach (var entry in shape.Entries)
+                        {
+                            var key = new KeywordValue(entry.Key);
+                            if (map.Items.TryGetValue(key, out var has))
+                                entries.Add(new(has, entry.Type, applied, Step(trail, new(0, key))));
+                        }
+
+                        return Push(new(goal, entries));
+                    case (RecordValue { Type.Sum: not null }, DeclaredType { Arguments.Count: > 0 } declared)
+                        when declared.Record is { } record
+                            ? ((RecordValue)value).Type == record
+                            : passes?.Invoke(declared.Test!, value) ?? true:
+                        lasting = lasting && declared.Protocol is null;
+                        return AllowAnything(declared.Arguments) || Start(new(value, null, declared.Arguments, trail)) is not false;
+                    default:
+                        if (ItemsOf(goal) is { } items) return Push(new(goal, items));
+                        break;
+                }
+
+            lasting = lasting && Remembered.Keeps(type, passes);
+            return TypeRules.Accepts(value, type, passes) || Report(goal);
+        }
+
+        bool? Into(Goal goal)
+        {
+            var node = (RecordValue)goal.Value;
+            var applied = goal.Arguments;
+            if (node.CheckedFor is { } marked && Covers(marked, applied)) return true;
+            // A record that was wrong while a choice was tried is looked into again, to report what is wrong in it.
+            if (seen.TryGetValue(node, out var already) && Covers(already.Arguments, applied)
+                && (already.Fits || already.Reported || found is null || trying > 0))
+                return already.Fits;
+            _nodesChecked++;
+            var plan = Plan(node.Type, applied);
+            var fields = new System.Collections.Generic.List<Goal>(plan.Length);
+            foreach (var (index, field) in plan)
+                fields.Add(new(node.Values[index], field, applied,
+                    Step(goal.Trail, new(index) { Field = node.Type.Fields[index] })));
+            return Push(new(goal, fields));
+        }
+
+        bool? Push(Frame frame)
+        {
+            frames.Push(frame);
+            return null;
+        }
+
+        bool Report(Goal goal)
+        {
+            if (trying == 0) found?.Add(Refused(goal.Value, goal.Type!, goal.Trail));
+            return false;
+        }
 
         Trail? Step(Trail? before, PathStep step) => found is null ? null : new(before, step);
 
         // Items are walked here too, so that a value that holds others of its type in a collection needs no stack either.
-        bool PushItems(SExprBase value, TypeExpr type, IReadOnlyList<TypeExpr> applied, Trail? trail)
+        System.Collections.Generic.List<Goal>? ItemsOf(Goal goal)
         {
-            if (!HoldsSum(type)) return false;
-            var held = new System.Collections.Generic.List<(SExprBase, TypeExpr, PathStep)>();
+            var (value, type, applied, trail, _) = goal;
+            var held = new System.Collections.Generic.List<Goal>();
+            void Add(SExprBase each, TypeExpr of, PathStep step) => held.Add(new(each, of, applied, Step(trail, step)));
             switch (value, type)
             {
                 case (List list, NamedType { Name: "List" or "Seq", Arguments: [var of] }):
-                    held.AddRange(list.Select((each, i) => (each, of, new PathStep(i))));
+                    foreach (var (each, i) in list.Select((each, i) => (each, i))) Add(each, of, new(i));
                     break;
                 case (VectorValue vector, NamedType { Name: "Vector" or "Seq", Arguments: [var of] }):
-                    held.AddRange(vector.Items.Select((each, i) => (each, of, new PathStep(i))));
+                    for (var i = 0; i < vector.Items.Length; i++) Add(vector.Items[i], of, new(i));
                     break;
                 case (SetValue set, NamedType { Name: "Set", Arguments: [var of] }):
-                    held.AddRange(set.Items.Select(each => (each, of, new PathStep(-1))));
+                    foreach (var each in set.Items) Add(each, of, new(-1));
                     break;
                 case (MapValue map, NamedType { Name: "Map", Arguments: [var key, var of] }):
                     foreach (var entry in map.Items)
                     {
-                        held.Add((entry.Key, key, new(0, entry.Key, IsKey: true)));
-                        held.Add((entry.Value, of, new(0, entry.Key)));
+                        Add(entry.Key, key, new(0, entry.Key, IsKey: true));
+                        Add(entry.Value, of, new(0, entry.Key));
                     }
 
                     break;
                 case (VectorValue vector, TupleType tuple) when vector.Items.Length == tuple.Items.Count:
-                    held.AddRange(vector.Items.Select((each, i) => (each, tuple.Items[i], new PathStep(i))));
+                    for (var i = 0; i < vector.Items.Length; i++) Add(vector.Items[i], tuple.Items[i], new(i));
                     break;
                 default:
-                    return false;
+                    return null;
             }
 
-            for (var i = held.Count - 1; i >= 0; i--)
-            {
-                var (each, of, step) = held[i];
-                pending.Push((each, of, applied, Step(trail, step)));
-            }
-
-            return true;
+            return held;
         }
     }
 
@@ -187,6 +274,11 @@ internal static class TypeArguments
         NamedType named => named.Arguments.Any(HoldsSum),
         UnionType union => union.Choices.Any(HoldsSum),
         TupleType tuple => tuple.Items.Any(HoldsSum),
+        IntersectionType all => all.All.Any(HoldsSum),
+        ShapeType shape => shape.Entries.Any(e => HoldsSum(e.Type)),
+        BoundedType bounded => HoldsSum(bounded.Type),
+        WhereType where => HoldsSum(where.Type),
+        DeclaredType declared => declared.Arguments.Count > 0,
         _ => false
     };
 

@@ -88,6 +88,14 @@ internal static class TypeRules
         _ => true
     };
 
+    // The bounds or the test of a type, for a value already found to be of what they are put on.
+    internal static bool AcceptsOwn(SExprBase value, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes) => type switch
+    {
+        BoundedType bounded => bounded.Bounds.All(b => Within(value, b, passes)),
+        WhereType where => passes?.Invoke(where.Test, value) ?? true,
+        _ => true
+    };
+
     // The .NET type that a constraint such as System.IComparable<A> names, generic where it takes arguments.
     public static bool TryFindConstraint(string constraint, out System.Type found)
     {
