@@ -11,14 +11,10 @@ internal sealed partial class PartGuides
             "Strings, expressions and directives such as (:fmt \"N2\" x) or (:each [x coll] part...).",
             new CallShape("(:fmt format value)", "The value shown with a .NET format string such as N2."),
             new CallShape("(:pr value)", "The value as it would be written in code."),
-            new CallShape("(:left width part...)", "The parts padded on the right to the width.",
-                new PartGuide("part...", "Strings, expressions or directives, joined together.")),
-            new CallShape("(:right width part...)", "The parts padded on the left to the width.",
-                new PartGuide("part...", "Strings, expressions or directives, joined together.")),
-            new CallShape("(:center width part...)", "The parts centred in the width.",
-                new PartGuide("part...", "Strings, expressions or directives, joined together.")),
-            new CallShape("(:when test part...)", "The parts only where the test is true.",
-                new PartGuide("part...", "Strings, expressions or directives, joined together.")),
+            Directive("(:left width part...)", "The parts padded on the right to the width."),
+            Directive("(:right width part...)", "The parts padded on the left to the width."),
+            Directive("(:center width part...)", "The parts centred in the width."),
+            Directive("(:when test part...)", "The parts only where the test is true."),
             new CallShape("(:if test then else)", "One part where the test is true, and else the other."),
             new CallShape("(:each [name coll] part...)", "The parts for each item of a collection.",
                 new PartGuide("[name coll]", "A name for each item and the collection, then maybe :sep.",
@@ -43,4 +39,8 @@ internal sealed partial class PartGuides
         ("with", new("& changes",
             "Fields to change and their new values, in pairs, as in :pages 500.")),
     ];
+
+    // A directive of fstr that ends in parts of its own.
+    private static CallShape Directive(string written, string hint) =>
+        new(written, hint, new PartGuide("part...", "Strings, expressions or directives, joined together."));
 }

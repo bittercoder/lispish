@@ -7,7 +7,7 @@ internal sealed partial class PartGuides
     [
         ("flow", new("clause...",
             "Clauses such as (pipeline source step...), (id (flow/map f) :in ref), (defaults ...) or (on-error ...).",
-            new CallShape("(id descriptor :in ref...)", "A node; a docstring may go between the id and the descriptor.",
+            new CallShape("(id [doc] descriptor :in ref...)", "A node; [doc] is a string that says what it does.",
                 new PartGuide("id", "The name by which other nodes read this one."),
                 new PartGuide("descriptor", "What the node does, from a flow/ function, as (flow/map f)."),
                 new PartGuide("ref...", "The nodes it reads, each an id, [id :port] or (id :buffer n).",
@@ -47,10 +47,10 @@ internal sealed partial class PartGuides
             "Facts about the module, such as (:meta (since \"1.0\")), or leave it out.",
             new CallShape("(:meta entry...)", null,
                 new PartGuide("entry...", "Each a list of a key that goes on a module, such as (since \"1.0\").")),
-            new CallShape("(export name...)", "The names that a file which requires this one can use."))),
+            Export())),
         ("module", new("(export name...)",
             "The names the module gives, as in (export area perimeter).",
-            new CallShape("(export name...)", "The names that a file which requires this one can use."))),
+            Export())),
         ("require", new("[:refer (name...)]",
             "The names to use without the alias, as in :refer (area perimeter).",
             new CallShape("(name...)", "Names that the module exports."))),
@@ -61,9 +61,9 @@ internal sealed partial class PartGuides
                     new CallShape("(name other)", "A referred name and what to call it here."))))),
         ("supervisor", new("children",
             "A vector of child specs, as in [(child :db start-db) (transient (child :job run))].")),
-        ("permanent", new("spec", "A child spec, made as in (child :id function argument...).")),
-        ("temporary", new("spec", "A child spec, made as in (child :id function argument...).")),
-        ("transient", new("spec", "A child spec, made as in (child :id function argument...).")),
+        ("permanent", ChildSpec()),
+        ("temporary", ChildSpec()),
+        ("transient", ChildSpec()),
         ("chan", new("[n [:drop | :slide]]",
             "A buffer size, then :drop or :slide for what a full buffer does, as in (chan 10 :drop).")),
         ("from-writer", new("& options",
@@ -71,4 +71,9 @@ internal sealed partial class PartGuides
         ("onto-chan!", new("& options",
             "Write :keep-open to leave the channel open once every item is on it.")),
     ];
+
+    // The clause of module that may also stand where its (:meta ...) is left out.
+    private static CallShape Export() => new("(export name...)", "The names that a file which requires this one can use.");
+
+    private static PartGuide ChildSpec() => new("spec", "A child spec, made as in (child :id function argument...).");
 }

@@ -87,8 +87,9 @@ public partial class ParameterGuidanceTests
         for (var active = helper.At(lead, lead.Length)?.Active; active < part;)
         {
             // An option is reached by writing its keyword.
-            var options = helper.At(lead, lead.Length)?.Parameters.Select(p => helper.At(lead, lead.Length)!.Label[p.Start..p.End])
-                .Where(w => w.StartsWith("[:", StringComparison.Ordinal)).Select(w => w[1..].Split(' ', ']')[0] + " ") ?? [];
+            var line = helper.At(lead, lead.Length);
+            var options = line?.Parameters.Select(p => line.Label[p.Start..p.End])
+                .Where(w => w.StartsWith("[:", StringComparison.Ordinal)).Select(w => w[1..].Split(' ', ']')[0] + " ").ToList() ?? [];
             var next = new[] { "x ", "[x] ", "\"x\" ", "(x) ", ":x " }.Concat(options).Concat(options.Select(o => o + "x "))
                 .Select(item => (Lead: lead + item, helper.At(lead + item, lead.Length + item.Length)?.Active))
                 .Where(n => n.Active > active && n.Active <= part)

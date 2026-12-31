@@ -73,9 +73,11 @@ public class PartGuideTests
     [Theory]
     [InlineData("(names |", "(names [:kind...] [option...])", "Kinds to list")]
     [InlineData("(names :function |", "(names [:kind...] [option...])", "More kinds")]
+    [InlineData("(types :record |", "(types [namespace-or-module] [:recursive] [option...])", "Kinds such as")]
+    [InlineData("(namespaces :match |", "(namespaces [namespace] [:recursive] [option...])", "Any of :match")]
     [InlineData("(require \"a.lsp\" :rename (|", "((name other)...)", "A referred name")]
     [InlineData("(module m (|", "(export name...)", "The names that a file")]
-    [InlineData("(flow work (|", "(id descriptor :in ref...)", "The name by which")]
+    [InlineData("(flow work (|", "(id [doc] descriptor :in ref...)", "The name by which")]
     [InlineData("(flow work (on-error a :then |", "(on-error id [:retry n] [:backoff b] [:then action])", "One of :fail-flow")]
     [InlineData("(defserver s (call |", "(call pattern state body...)", "A match pattern")]
     [InlineData("(fstr (:each |", "(:each [name coll] part...)", "A name for each item")]
@@ -104,5 +106,17 @@ public class PartGuideTests
         var line = new SignatureHelper(evaluator).At(source.Remove(cursor, 1), cursor);
         Assert.Null(line?.Hint);
         Assert.DoesNotContain("descriptor", line?.Label ?? "");
+    }
+
+    [Fact]
+    public void AFunctionOfTheProgramsModuleHasNoGuideOfTheLibraryByAnAlias()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var file = Path.Combine(folder, "geo.lsp").Replace('\\', '/');
+        File.WriteAllText(file, "(module geo (export with)) (defn with [r & changes] r)");
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll($"(require \"{file}\" :as g)");
+        Assert.Null(new SignatureHelper(evaluator).At("(g/with r ", 10)!.Hint);
+        Directory.Delete(folder, recursive: true);
     }
 }

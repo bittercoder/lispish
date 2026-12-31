@@ -340,6 +340,11 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
+            // A keyword that no word names, such as :record, is one of the options, whatever has not been written before it.
+            if (item.Kind == NodeKind.Atom && text[item.Start] == ':' && parameters is [.., "[option...]"]
+                && at < parameters.Count - 1 && !IsOption(parameters[at]))
+                at = parameters.Count - 1;
+
             // defn also takes its doc string after the parameters, where the signature has no place for it.
             if (IsDocAfterParameters(i))
             {
