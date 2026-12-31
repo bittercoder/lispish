@@ -12,7 +12,7 @@ public sealed partial class Evaluator
             return Blocked("<!!", "nothing has been put on this channel",
                 token => channel.TakeAsync(token).AsTask());
         },
-            signature: "ch", doc: "Takes the next value of the channel, blocking the thread until there is one, and gives nil once it is closed and drained. It works in any function, without await. In a go block, an async function or a process prefer <!, which waits without holding a thread.");
+            signature: ["ch"], doc: "Takes the next value of the channel, blocking the thread until there is one, and gives nil once it is closed and drained. It works in any function, without await. In a go block, an async function or a process prefer <!, which waits without holding a thread.");
         DefineBuiltin(">!!", args =>
         {
             if (args.Count != 2) throw EvalException.Misused(">!! takes a channel and a value");
@@ -21,7 +21,7 @@ public sealed partial class Evaluator
             return Blocked(">!!", "this channel has no room for the value",
                 token => channel.PutAsync(value, token).AsTask());
         },
-            signature: "ch value", doc: "Puts the value on the channel, blocking the thread while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. It works in any function, without await. In a go block, an async function or a process prefer >!, which waits without holding a thread.");
+            signature: ["ch", "value"], doc: "Puts the value on the channel, blocking the thread while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. It works in any function, without await. In a go block, an async function or a process prefer >!, which waits without holding a thread.");
     }
 
     // Blocks until the task completes. A host that must not be blocked has it cancelled by withdraw instead.

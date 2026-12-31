@@ -67,10 +67,6 @@ public sealed partial class Evaluator
             ? diagnostic with { Primary = primary with { At = call } }
             : diagnostic;
 
-    // "(name a b)", or "(name a & more)".
-    private static string Written(string head, IEnumerable<string> parameters) =>
-        $"({string.Join(' ', parameters.Prepend(head))})";
-
     // What a function or a macro of a built-in module is called in a program, which has its own name for the module:
     // f/where. A definition there has no place to point at.
     private static string? NameIn(List? call, SourcePosition definedAt) =>
@@ -86,7 +82,7 @@ public sealed partial class Evaluator
         var parameters = closure.Written().ToArray();
         var written = name is null
             ? $"(fn [{string.Join(' ', parameters)}] ...)"
-            : Written(name, parameters);
+            : CallSignature.Of(name, parameters).ToString();
         var takes = more ? $"at least {required}" : optional > 0 ? $"{required} to {required + optional}" : $"{required}";
         return WrongArity(
             $"The {subject} takes {takes} argument(s) but was given {given}",
@@ -98,7 +94,7 @@ public sealed partial class Evaluator
 
     private static EvalException WrongArity(RecordType type, int given, SourcePosition definedAt) =>
         WrongArity($"{type.Name} takes {type.Fields.Length} argument(s) but was given {given}", default,
-            new Takes($"The record {type.Name}", Written(type.Name, type.Fields), type.Fields.Length, false,
+            new Takes($"The record {type.Name}", CallSignature.Of(type.Name, type.Fields).ToString(), type.Fields.Length, false,
                 definedAt, type.Name),
             given);
 
@@ -108,7 +104,7 @@ public sealed partial class Evaluator
         if (generic.Parameters is not { } parameters) return new EvalException(message, at);
         return WrongArity(message, at,
             new Takes($"The function {generic.Name}",
-                Written(generic.Name, parameters.Select(p => p.ToSyntax())), generic.Arity, false,
+                CallSignature.Of(generic.Name, parameters.Select(p => p.ToSyntax())).ToString(), generic.Arity, false,
                 generic.DefinedAt, generic.Name),
             given);
     }
@@ -121,7 +117,7 @@ public sealed partial class Evaluator
             $"The macro {name} takes {(variadic ? "at least " : "")}{required} argument(s) but was given {given}",
             at,
             new Takes($"The macro {name}",
-                Written(name, macro.Parameters.Select(p => p.ToSyntax())), required, variadic,
+                CallSignature.Of(name, macro.Parameters.Select(p => p.ToSyntax())).ToString(), required, variadic,
                 macro.DefinedAt, name),
             given);
     }

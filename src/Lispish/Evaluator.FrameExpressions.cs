@@ -47,7 +47,7 @@ public sealed partial class Evaluator
     private void DefineFrameExpressions()
     {
         DefineBuiltin("%frame-expression", args => Compiled(args[0]),
-            signature: "x", doc: "The code that makes a column expression, for the macros of lispish.frames.");
+            signature: ["x"], doc: "The code that makes a column expression, for the macros of lispish.frames.");
         DefineBuiltin("%frame-named-expressions", args =>
         {
             var pairs = ItemsOf(args[0]);
@@ -60,7 +60,7 @@ public sealed partial class Evaluator
                     pairs[^1].Position, "Name without an expression", "no expression follows this name",
                     $"Put an expression after it, such as {pairs[^1].ToSyntax()} (* :units 2).");
             return new List([.. pairs.Select((item, i) => i % 2 == 0 ? item : Compiled(item))]);
-        }, signature: "pairs", doc: "The names and expressions of f/with, each expression made into code.");
+        }, signature: ["pairs"], doc: "The names and expressions of f/with, each expression made into code.");
         DefineBuiltin("%frame-sort-keys", args =>
         {
             var keys = ItemsOf(args[0]);
@@ -68,7 +68,7 @@ public sealed partial class Evaluator
                 throw Wrong("f/sort-by takes a frame, then what to sort by", default, "Missing sort key",
                     "nothing to sort by", "Name a column, such as :units, or (desc :units) for largest first.");
             return new List([.. keys.Select(SortKey)]);
-        }, signature: "keys", doc: "The keys of f/sort-by, each made into code.");
+        }, signature: ["keys"], doc: "The keys of f/sort-by, each made into code.");
     }
 
     private static ImmutableArray<FrameExpression> Expressions(IReadOnlyList<SExprBase> args, int from) =>

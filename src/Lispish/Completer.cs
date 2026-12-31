@@ -285,7 +285,7 @@ public sealed partial class Completer(Evaluator evaluator)
             if (typed.Success && FormHelp.TypeOf(typed.Groups[1].Value, declared) is { } afterKeyword) return afterKeyword;
         }
 
-        var ways = FormHelp.Alternatives(signature).Select(a => FormHelp.Parse(a).Parameters).ToList();
+        var ways = CallSignature.ReadAll(signature).Select(s => s.Words.ToList()).ToList();
         var firstIsList = form.Children.Count > 1 && index > 1 && form.Children[1].Kind == NodeKind.List;
         var chosen = ways.FirstOrDefault(w => w.Count > 0 && w[0].StartsWith('(') == firstIsList) ?? ways.FirstOrDefault();
         if (chosen is null) return null;
@@ -381,7 +381,7 @@ public sealed partial class Completer(Evaluator evaluator)
                 Retired = DeprecationsIn(text).GetValueOrDefault(name)?.Retirement()
             };
         if (text is not null && RequiredLibraries.In(text).GetValueOrDefault(name) is { } export)
-            return new(export.SignatureAs(name), export.Kind, export.Doc, null);
+            return new(export.SignatureAs(name)?.ToString(), export.Kind, export.Doc, null);
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name))
         {
@@ -434,7 +434,7 @@ public sealed partial class Completer(Evaluator evaluator)
         doc is not null && FirstLine(doc) is { Length: > 0 } line ? $"{brief} - {line}" : brief;
 
     private static string DetailOf(string name, RequiredLibraries.Export export) =>
-        export.SignatureAs(name) is { } signature ? WithDoc(signature, export.Doc) : export.Kind.Replace('-', ' ');
+        export.SignatureAs(name) is { } signature ? WithDoc(signature.ToString(), export.Doc) : export.Kind.Replace('-', ' ');
 
     private static string FirstLine(string doc) => doc.TrimStart().Split('\n')[0].Trim();
 

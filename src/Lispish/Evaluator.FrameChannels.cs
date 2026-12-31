@@ -6,15 +6,15 @@ public sealed partial class Evaluator
     private void DefineFrameChannels()
     {
         DefineBuiltin("%frame-batch-arguments", args => BatchArguments(args[0], args[1]),
-            signature: "size arguments", doc: "The source, timeout and buffer that f/batch was given.");
+            signature: ["size", "arguments"], doc: "The source, timeout and buffer that f/batch was given.");
         DefineBuiltin("%frame-slices", args => Slices((FrameValue)args[1], (int)((IntValue)args[0]).Value),
-            signature: "size frame", doc: "A frame cut into frames of a number of rows.");
+            signature: ["size", "frame"], doc: "A frame cut into frames of a number of rows.");
         DefineBuiltin("%frame-of-batch", args => FrameOfBatch(args[0]),
-            signature: "rows", doc: "A frame of the rows that f/batch took from a channel.");
+            signature: ["rows"], doc: "A frame of the rows that f/batch took from a channel.");
         DefineBuiltin("%frame-need-channel", args => args[0] is ChanValue ? args[0] : throw NotAChannel(args[0]),
-            signature: "x", doc: "The channel given to f/from-chan.");
+            signature: ["x"], doc: "The channel given to f/from-chan.");
         DefineBuiltin("%frame-gather", args => Gathered(args[0]),
-            signature: "values", doc: "A frame of the rows and frames that came from a channel.");
+            signature: ["values"], doc: "A frame of the rows and frames that came from a channel.");
         DefineBuiltin("%frame-taken", args =>
         {
             if (args[1] is FrameValue) return args[1];
@@ -31,7 +31,7 @@ public sealed partial class Evaluator
 
             return args[1];
         },
-            signature: "channel value", doc: "A value that f/from-chan took, which is a row or a frame.");
+            signature: ["channel", "value"], doc: "A value that f/from-chan took, which is a row or a frame.");
     }
 
     private const int MostRowsInABatch = int.MaxValue;

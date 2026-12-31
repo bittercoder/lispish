@@ -55,7 +55,7 @@ public sealed partial class Evaluator
             : NilValue.Instance,
         _ => throw EvalException.Misused("record-fields expects (record-fields \"name\")")
     },
-            signature: "\"name\"", doc: "The names of the fields of the record that defrecord last made with that name, as strings, or nil.");
+            signature: ["\"name\""], doc: "The names of the fields of the record that defrecord last made with that name, as strings, or nil.");
 
     // (record-of x) is the record that a name stands for where the macro being expanded was called, as a list of a number
     // for its type, its name and its fields, or nil. The name is found by its test, name?, which is what the code that match
@@ -66,7 +66,7 @@ public sealed partial class Evaluator
         [Symbol name] => DescribeRecord(FindRecord(name)),
         _ => throw EvalException.Misused("record-of expects a name or a record's test")
     },
-            signature: "name", doc: "A list of a number that tells a record type apart, its name and its fields, for the record that name? tests for where the macro being expanded was called, or nil. It also takes the test itself.");
+            signature: ["name"], doc: "A list of a number that tells a record type apart, its name and its fields, for the record that name? tests for where the macro being expanded was called, or nil. It also takes the test itself.");
 
     private RecordType? FindRecord(Symbol name)
     {
@@ -87,7 +87,7 @@ public sealed partial class Evaluator
     private void DefineCallingModule() => DefineBuiltin("calling-module", args => args.Count == 0
         ? new StringValue(_expandingIn?.ModuleName ?? "")
         : throw EvalException.Misused("calling-module takes no arguments"),
-            signature: "", doc: "The name of the module where the macro being expanded was called, or \"\" outside a module.");
+            signature: [], doc: "The name of the module where the macro being expanded was called, or \"\" outside a module.");
 
     // (forget-record "name") stops record-fields from answering for the name, as when a union of records is defined
     // again as a union of types, and a case's name is to be read as a type.
@@ -96,14 +96,14 @@ public sealed partial class Evaluator
         [StringValue name] => Boolean(_recordTypes.TryRemove(name.Value, out _)),
         _ => throw EvalException.Misused("forget-record expects (forget-record \"name\")")
     },
-            signature: "\"name\"", doc: "Stops record-fields from answering for the name, and says whether it did.");
+            signature: ["\"name\""], doc: "Stops record-fields from answering for the name, and says whether it did.");
 
     private static void DefineRecordFunctions(RecordType type, Environment env, SourcePosition definedAt)
     {
         env.Define(type.Name, new BuiltinFunction(type.Name, (args, at) => args.Count == type.Fields.Length
             ? new RecordValue(type, [..args]) { Position = at }
             : throw WrongArity(type, args.Count, definedAt))
-            { Signature = string.Join(' ', type.Fields), Doc = $"Makes a {type.Name} record from its fields." });
+            { Signature = CallSignature.Of(type.Name, type.Fields), Doc = $"Makes a {type.Name} record from its fields." });
         DefineRecordPredicateAndAccessors(type, env);
     }
 
@@ -111,7 +111,7 @@ public sealed partial class Evaluator
     {
         void Define(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body, string doc,
             RecordType? tests = null) =>
-            env.Define(name, new BuiltinFunction(name, body) { Signature = "x", Doc = doc, Tests = tests });
+            env.Define(name, new BuiltinFunction(name, body) { Signature = new CallSignature(name, ["x"]), Doc = doc, Tests = tests });
 
         var predicate = type.Name + "?";
         Define(predicate, (args, _) => args.Count == 1

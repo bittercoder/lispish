@@ -161,7 +161,7 @@ public sealed partial class Evaluator
     private BuiltinFunction DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body, string doc)
     {
         var function = new BuiltinFunction(name, (args, at) => body(FileArgument(name, args, at), at))
-            { Signature = "\"path\"", Doc = doc };
+            { Signature = new CallSignature(name, ["\"path\""]), Doc = doc };
         _core.Define(name, function);
         return function;
     }
@@ -255,7 +255,7 @@ public sealed partial class Evaluator
             Packages.Add(id.Value, version.Value, FolderOf(at));
             ReferencePackages([id.Value]);
             return NilValue.Instance;
-        }) { Signature = "\"id\" \"version\"", Doc = "Loads a NuGet package, as <PackageReference> does in a .csproj." });
+        }) { Signature = new CallSignature("package", ["\"id\"", "\"version\""]), Doc = "Loads a NuGet package, as <PackageReference> does in a .csproj." });
 
     // load puts what a file defines among the program's own names, which a library may not.
     private static void RefuseLoadInPackage(string path, string name, SourcePosition at)

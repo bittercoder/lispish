@@ -15,7 +15,7 @@ public sealed partial class Evaluator
             return Invoke(function, spread, at);
         })
         {
-            Signature = "f & args",
+            Signature = new CallSignature("apply", ["f", "& args"]),
             Doc = "Calls f with the arguments given, and the items of the last argument, which is a list."
         };
         _core.Define("apply", _apply);
@@ -23,26 +23,26 @@ public sealed partial class Evaluator
         DefineBuiltin("cons", args => args.Count == 2
             ? Cons(args[0], AsSequence(args[1], "cons", 1))
             : throw EvalException.Misused("cons takes exactly two arguments"),
-            signature: "x coll", doc: "Gives a sequence of x followed by the items of coll. A lazy coll is not forced.");
+            signature: ["x", "coll"], doc: "Gives a sequence of x followed by the items of coll. A lazy coll is not forced.");
 
         // A value as it would be written, which Lispish has no other way to find out.
         DefineArgumentChecks();
         DefineBuiltin("%collection-text", args =>
             args[0] is DotNetObject dotnet && dotnet.CollectionText() is { } text ? new StringValue(text) : NilValue.Instance);
         DefineBuiltin("pr-str", args => new StringValue(string.Join(' ', args.Select(value => value.ToSyntax()))),
-            signature: "& values", doc: "Gives the values as a string, each written as it would be read, with a space between.");
+            signature: ["& values"], doc: "Gives the values as a string, each written as it would be read, with a space between.");
 
-        DefineBuiltin("list", args => new List(args.ToArray()), signature: "& items", doc: "Makes a list of the arguments.");
+        DefineBuiltin("list", args => new List(args.ToArray()), signature: ["& items"], doc: "Makes a list of the arguments.");
         DefineBuiltin("list?", args => args.Count == 1
             ? Boolean(args[0] is List)
             : throw EvalException.Misused("list? takes exactly one argument"),
-            signature: "x", doc: "True if x is a list. A lazy sequence is not one.");
+            signature: ["x"], doc: "True if x is a list. A lazy sequence is not one.");
         DefineSequenceProtocol();
 
         DefineBuiltin("%seqable?", args => Boolean(IsSeqable(args[0])));
         DefineBuiltin("%string?", args => Boolean(args[0] is StringValue));
-        DefineSequenceFunction("take", WholeNumber, Take, "n coll", "Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.");
-        DefineSequenceFunction("drop", WholeNumber, Drop, "n coll", "Gives a lazy sequence of coll without its first n items.");
+        DefineSequenceFunction("take", WholeNumber, Take, ["n", "coll"], "Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.");
+        DefineSequenceFunction("drop", WholeNumber, Drop, ["n", "coll"], "Gives a lazy sequence of coll without its first n items.");
         DefineMap();
         DefinePairs();
         DefineVectors();
@@ -53,7 +53,7 @@ public sealed partial class Evaluator
         DefineAgents();
         DefineTransactions();
         DefineTypeNames();
-        DefineSequenceFunction("filter", Function, Filter, "pred coll", "Gives a lazy sequence of the items of coll for which pred is true.");
+        DefineSequenceFunction("filter", Function, Filter, ["pred", "coll"], "Gives a lazy sequence of the items of coll for which pred is true.");
 
         // The traditional names are the very same functions.
         Alias("car", "first");
@@ -118,13 +118,13 @@ public sealed partial class Evaluator
     // when the result is later read.
     private void DefineSequenceFunction<T>(
         string name, Func<SExprBase, string, T> read, Func<T, ISequence, SourcePosition, LazySeq> body,
-        string signature, string doc) =>
+        Parameter[] signature, string doc) =>
         _core.Define(name, new BuiltinFunction(name, (args, at) =>
         {
             if (args.Count != 2) throw EvalException.Misused($"{name} takes exactly two arguments");
             var leading = read(args[0], name); // checked first, so errors are reported in argument order
             return body(leading, AsSequence(args[1], name, 1), at);
-        }) { Signature = signature, Doc = doc });
+        }) { Signature = new CallSignature(name, signature), Doc = doc });
 
     private LazySeq Take(long count, ISequence source, SourcePosition at) => Defer(
         () => count > 0 && source.TryUncons(out var first, out var rest)
@@ -156,7 +156,7 @@ public sealed partial class Evaluator
             return MapAll(function, sources, at);
         })
         {
-            Signature = "f coll & colls",
+            Signature = new CallSignature("map", ["f", "coll", "& colls"]),
             Doc = "Gives a lazy sequence of f called with each item of coll. With more colls, f is given one item from each, until the shortest runs out."
         });
 

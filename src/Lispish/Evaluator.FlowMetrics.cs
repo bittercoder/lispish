@@ -50,7 +50,7 @@ public sealed partial class Evaluator
             FlowMeter()?.Open(new FlowEntry(id.Value, tags, status, [.. entries]));
             return NilValue.Instance;
         },
-            signature: "id name status nodes", doc: "For flow-run: reports a running flow to the Lispish.Flows meter, with nodes a vector of maps with :id, :kind, :op, :total (workers) and :ns (the state of the node).");
+            signature: ["id", "name", "status", "nodes"], doc: "For flow-run: reports a running flow to the Lispish.Flows meter, with nodes a vector of maps with :id, :kind, :op, :total (workers) and :ns (the state of the node).");
 
         DefineBuiltin("flow/%metrics-edges!", args =>
         {
@@ -62,7 +62,7 @@ public sealed partial class Evaluator
             _flowMetrics?.Bind(id.Value, list);
             return NilValue.Instance;
         },
-            signature: "id edges", doc: "For flow-run: gives the Lispish.Flows meter the channel of each edge of a flow, as maps with :from, :to, :idx and :chan.");
+            signature: ["id", "edges"], doc: "For flow-run: gives the Lispish.Flows meter the channel of each edge of a flow, as maps with :from, :to, :idx and :chan.");
 
         DefineBuiltin("flow/%metrics-close!", args =>
         {
@@ -70,10 +70,10 @@ public sealed partial class Evaluator
             _flowMetrics?.Close(id.Value);
             return NilValue.Instance;
         },
-            signature: "id", doc: "For flow-run: stops reporting a flow to the Lispish.Flows meter. It does nothing if the flow is not reported.");
+            signature: ["id"], doc: "For flow-run: stops reporting a flow to the Lispish.Flows meter. It does nothing if the flow is not reported.");
 
         DefineBuiltin("flow/%time", args => Numbers.Int(Timing(args, "flow/%time").Start()),
-            signature: "timing", doc: "For flow-run: the start of a timed call of a node, or 0 if nothing listens to the durations.");
+            signature: ["timing"], doc: "For flow-run: the start of a timed call of a node, or 0 if nothing listens to the durations.");
 
         DefineBuiltin("flow/%time!", args =>
         {
@@ -81,7 +81,7 @@ public sealed partial class Evaluator
             Timing(args, "flow/%time!").Stop(started.Value);
             return NilValue.Instance;
         },
-            signature: "timing start", doc: "For flow-run: records the time since start, from flow/%time, as the duration of a call of a node.");
+            signature: ["timing", "start"], doc: "For flow-run: records the time since start, from flow/%time, as the duration of a call of a node.");
     }
 
     private static NodeEntry Timing(IReadOnlyList<SExprBase> args, string name) =>

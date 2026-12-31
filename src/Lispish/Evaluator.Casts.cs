@@ -31,5 +31,5 @@ public sealed partial class Evaluator
                     _ => false
                 });
             },
-            signature: "name", doc: "True if the symbol or string names a type, such as int, System.Guid or a class defined here. Inside a macro, it is read where the macro is called.");
+            signature: ["name"], doc: "True if the symbol or string names a type, such as int, System.Guid or a class defined here. Inside a macro, it is read where the macro is called.");
 }

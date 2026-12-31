@@ -169,13 +169,14 @@ public sealed partial class Evaluator : LispishHost
             FormFaults.Require(!evaluator._core.TryLookup(name, out _),
                 Prefix("{0} is defined already, so give the function another name"), name);
 
-            var shape = ShapeOf(signature);
-            var written = Written(name, signature);
+            var declared = CallSignature.Declared(name, signature);
+            var shape = ShapeOf(declared);
+            var written = declared.ToString();
             var function = HostFunction(name, args => args.Count < shape.Min || args.Count > shape.Max
                 // Whatever called it says which call that was, and what it takes.
                 ? throw EvalException.Misused($"{name} expects {written}")
                 : body(args));
-            evaluator._core.Define(name, function with { Signature = signature, Doc = doc });
+            evaluator._core.Define(name, function with { Signature = declared, Doc = doc });
         }
 
         public override void AsyncFunction(

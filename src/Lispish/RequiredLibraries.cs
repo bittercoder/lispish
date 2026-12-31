@@ -8,10 +8,9 @@ namespace Lispish;
 // has it, so that there is help with a name before anything has run.
 internal static class RequiredLibraries
 {
-    public sealed record Export(string Kind, IReadOnlyList<string>? Parameters, string? Doc)
+    public sealed record Export(string Kind, CallSignature? Signature, string? Doc)
     {
-        public string? SignatureAs(string name) =>
-            Parameters is null ? null : $"({string.Join(" ", Parameters.Prepend(name))})";
+        public CallSignature? SignatureAs(string name) => Signature is null ? null : Signature with { Name = name, Doc = Doc };
     }
 
     private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, Export>> Modules = new();
@@ -68,11 +67,11 @@ internal static class RequiredLibraries
                 Definitions.Interface => "protocol",
                 _ => "value"
             };
-            var parameters = kind is "function" or "macro"
-                ? FormHelp.Parse(TextDefinition.Signature(form, definition.Form, definition.Name)).Parameters
+            var signature = kind is "function" or "macro"
+                ? CallSignature.ReadAll(TextDefinition.Signature(form, definition.Form, definition.Name))[0]
                 : null;
             // A later method of a generic does not replace what the generic says.
-            found.TryAdd(definition.Name, new(kind, parameters, TextDefinition.Doc(form)));
+            found.TryAdd(definition.Name, new(kind, signature, TextDefinition.Doc(form)));
         }
 
         return found;

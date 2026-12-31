@@ -164,7 +164,7 @@ public sealed partial class Evaluator
             MacroValue macro => Listed(macro.Parameters.Select(p => p.ToSyntax())),
             GenericFunction { Parameters: { } written } => Listed(
                 written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
-            BuiltinFunction { Signature: { } signature } => Listed(signature.Split(' ')),
+            BuiltinFunction { Signature: { } signature } => Listed([.. signature.Words.SelectMany(w => w.StartsWith("& ", StringComparison.Ordinal) ? new[] { "&", w[2..] } : [w])]),
             BuiltinFunction when env.TryLookupType(head.Name, out var record) => Listed(record.Fields),
             _ => null
         };

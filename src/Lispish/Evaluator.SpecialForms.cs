@@ -10,6 +10,9 @@ public sealed partial class Evaluator
     /// </summary>
     public sealed record SpecialForm(string Signature, string Doc, params string[] Types)
     {
+        // The signature that is written out, as data: one for each way of writing the form.
+        internal IReadOnlyList<CallSignature> Signatures => CallSignature.ReadAll(Signature);
+
         /// <summary>
         /// The parts the form has, which say how few and how many it takes and what a missing one is called; null where
         /// that is not described.

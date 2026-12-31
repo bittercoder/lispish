@@ -16,8 +16,8 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// </summary>
     public Func<SExprBase, SExprBase, SExprBase>? Binary { get; init; }
 
-    /// <summary>The parameters as written in a call, such as <c>f coll &amp; colls</c>; null if not given.</summary>
-    public string? Signature { get; init; }
+    /// <summary>How it is called; null if not given.</summary>
+    public CallSignature? Signature { get; init; }
 
     /// <summary>What the function does, whose first line says it in brief; null if not written.</summary>
     public string? Doc { get; init; }

@@ -9,7 +9,7 @@ public sealed partial class Evaluator
     private void DefineFlowDebug()
     {
         DefineBuiltin("flow/%debugging?", _ => Debugger is { FlowActive: true } ? BooleanValue.True : BooleanValue.False,
-            signature: "", doc: "For flow-run: whether a debugger wants to be told of each item entering a node, which is the one check a node makes of an item when nothing is being debugged.");
+            signature: [], doc: "For flow-run: whether a debugger wants to be told of each item entering a node, which is the one check a node makes of an item when nothing is being debugged.");
 
         DefineBuiltin("flow/%debug-enter", args =>
         {
@@ -18,7 +18,7 @@ public sealed partial class Evaluator
             Debugger?.FlowNodeEntered(Word(args[0]), Word(args[1]), NullableText(args[2]), args[3], () => Call(stats));
             return NilValue.Instance;
         },
-            signature: "flow node loc item stats", doc: "For flow-run: tells the debugger that an item has entered a node, before its function runs, which stops there if a breakpoint says so. stats is a function that gives the node's counters, called only if it stops.");
+            signature: ["flow", "node", "loc", "item", "stats"], doc: "For flow-run: tells the debugger that an item has entered a node, before its function runs, which stops there if a breakpoint says so. stats is a function that gives the node's counters, called only if it stops.");
 
         DefineBuiltin("flow/%debug-error", args =>
         {
@@ -27,7 +27,7 @@ public sealed partial class Evaluator
                 args[4] is DotNetObject { Value: Exception e } ? e.Message : args[4].ToSyntax());
             return NilValue.Instance;
         },
-            signature: "flow node loc item error attempt", doc: "For flow-run: tells the debugger that a node's function failed on an item, which stops there if an error breakpoint says so.");
+            signature: ["flow", "node", "loc", "item", "error", "attempt"], doc: "For flow-run: tells the debugger that a node's function failed on an item, which stops there if an error breakpoint says so.");
 
         DefineBuiltin("flow/%debug-stepping!", _ =>
         {
@@ -35,7 +35,7 @@ public sealed partial class Evaluator
             debugger.EnableFlowStepping();
             return BooleanValue.True;
         },
-            signature: "", doc: "For flow-run: makes the debugger want to be told of the items of flows that are stepped. False if there is no debugger.");
+            signature: [], doc: "For flow-run: makes the debugger want to be told of the items of flows that are stepped. False if there is no debugger.");
 
         DefineBuiltin("flow/%debug-stepped", args =>
         {
@@ -46,6 +46,6 @@ public sealed partial class Evaluator
                 item.Length <= 120 ? item : item[..120] + "…", [.. path.Items.Select(Word)]));
             return NilValue.Instance;
         },
-            signature: "id from node item path", doc: "For flow-run: tells the debugger that the item being stepped through a flow has reached a node (nil if its path has ended).");
+            signature: ["id", "from", "node", "item", "path"], doc: "For flow-run: tells the debugger that the item being stepped through a flow has reached a node (nil if its path has ended).");
     }
 }

@@ -58,7 +58,7 @@ public sealed partial class Evaluator
     private void DefineAtoms()
     {
         DefineBuiltin("immutable?", args => Boolean(One("immutable?", args) is var value && IsImmutable(value)),
-            signature: "x", doc: "True if x can be shared between processes, because nothing in it can be changed.");
+            signature: ["x"], doc: "True if x can be shared between processes, because nothing in it can be changed.");
         DefineBuiltin("atom", (args, at) =>
         {
             if (args.Count == 0) throw EvalException.Misused("atom takes a value, then options");
@@ -66,11 +66,11 @@ public sealed partial class Evaluator
             SetValidatorOption("atom", args, cell.Watching, cell.Value, at);
             return cell;
         },
-            signature: "value &key validator meta", doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable. A validator is asked before each change; with none, any value is accepted.");
+            signature: ["value", "&key", "validator", "meta"], doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable. A validator is asked before each change; with none, any value is accepted.");
         DefineBuiltin("atom?", args => Boolean(One("atom?", args) is AtomCell),
-            signature: "x", doc: "True if x is an atom.");
+            signature: ["x"], doc: "True if x is an atom.");
         DefineBuiltin("deref", args => Deref(One("deref", args)),
-            signature: "atom-agent-or-tref", doc: "The value an atom, an agent or a tref holds. In dosync, a tref gives what the transaction sees.");
+            signature: ["atom-agent-or-tref"], doc: "The value an atom, an agent or a tref holds. In dosync, a tref gives what the transaction sees.");
         DefineBuiltin("reset!", (args, at) =>
         {
             if (args.Count != 2) throw EvalException.Misused("reset! takes an atom or a tref, and a value");
@@ -88,7 +88,7 @@ public sealed partial class Evaluator
             Notify(cell, cell.Watching, old, args[1], at);
             return args[1];
         },
-            signature: "atom-or-tref value", doc: "Puts the value in the atom or tref, and gives it. A tref can only be changed in dosync, and an atom only outside it.");
+            signature: ["atom-or-tref", "value"], doc: "Puts the value in the atom or tref, and gives it. A tref can only be changed in dosync, and an atom only outside it.");
         DefineBuiltin("compare-and-set!", (args, at) =>
         {
             if (args.Count != 3) throw EvalException.Misused("compare-and-set! takes an atom or a tref, the value it should hold, and a new one");
@@ -108,7 +108,7 @@ public sealed partial class Evaluator
             Notify(cell, cell.Watching, current, args[2], at);
             return Boolean(true);
         },
-            signature: "atom-or-tref expected value", doc: "Puts the value in the atom or tref if it holds the expected one, and says whether it did.");
+            signature: ["atom-or-tref", "expected", "value"], doc: "Puts the value in the atom or tref if it holds the expected one, and says whether it did.");
 
         // (swap! atom f arg...) puts (f value arg...) in the atom, and gives that. If another process changed the atom while f
         // ran, f is run again on what it holds now, so f should have no effect of its own.
@@ -141,7 +141,7 @@ public sealed partial class Evaluator
                 Notify(cell, cell.Watching, old, value, at);
                 return value;
             }
-        }) { Signature = "atom-or-tref f & args", Doc = "Puts (f value args...) in the atom or tref, and gives that. If another process changed an atom while f ran, f is run again on what it holds now, so f should have no effect of its own. A tref can only be changed in dosync." });
+        }) { Signature = new CallSignature("swap!", ["atom-or-tref", "f", "& args"]), Doc = "Puts (f value args...) in the atom or tref, and gives that. If another process changed an atom while f ran, f is run again on what it holds now, so f should have no effect of its own. A tref can only be changed in dosync." });
 
         DefineBuiltin("commute!", (args, at) =>
         {
@@ -165,7 +165,7 @@ public sealed partial class Evaluator
             });
             return NilValue.Instance;
         },
-            signature: "tref f & args", doc: "Changes the tref to (f value args...) when the transaction commits, using the value it holds then, so that transactions that commute the same tref don't make each other run again. Gives nil. The order they commit in should not matter, as with adding or conj to a set.");
+            signature: ["tref", "f", "& args"], doc: "Changes the tref to (f value args...) when the transaction commits, using the value it holds then, so that transactions that commute the same tref don't make each other run again. Gives nil. The order they commit in should not matter, as with adding or conj to a set.");
 
         DefineBuiltin("add-watch", args =>
         {
@@ -175,23 +175,23 @@ public sealed partial class Evaluator
             watching.Add(args[1], args[2]);
             return args[0];
         },
-            signature: "ref key f", doc: "Calls (f key ref old new) after each change of the atom, agent or tref. A watch added with a key that has one replaces it.");
+            signature: ["ref", "key", "f"], doc: "Calls (f key ref old new) after each change of the atom, agent or tref. A watch added with a key that has one replaces it.");
         DefineBuiltin("remove-watch", args =>
         {
             if (args.Count != 2) throw EvalException.Misused("remove-watch takes an atom, an agent or a tref, and a key");
             WatchingOf("remove-watch", args[0]).Remove(args[1]);
             return args[0];
         },
-            signature: "ref key", doc: "Takes away the watch that was added with the key.");
+            signature: ["ref", "key"], doc: "Takes away the watch that was added with the key.");
         DefineBuiltin("set-validator!", (args, at) =>
         {
             if (args.Count != 2) throw EvalException.Misused("set-validator! takes an atom, an agent or a tref, and a function or nil");
             SetValidator("set-validator!", WatchingOf("set-validator!", args[0]), Deref(args[0]), args[1], at);
             return NilValue.Instance;
         },
-            signature: "ref f", doc: "Asks f before each change from now on, and refuses the change unless it gives true. nil takes it away.");
+            signature: ["ref", "f"], doc: "Asks f before each change from now on, and refuses the change unless it gives true. nil takes it away.");
         DefineBuiltin("get-validator", args => WatchingOf("get-validator", One("get-validator", args)).Validator ?? NilValue.Instance,
-            signature: "ref", doc: "The validator of an atom, agent or tref, or nil.");
+            signature: ["ref"], doc: "The validator of an atom, agent or tref, or nil.");
     }
 
     private static void RequireCallable(string name, SExprBase function, string kind)

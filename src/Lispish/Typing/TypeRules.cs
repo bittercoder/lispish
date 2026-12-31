@@ -1,0 +1,242 @@
+using System.Numerics;
+using System.Text.RegularExpressions;
+
+namespace Lispish;
+
+/// <summary>Whether a value of one type can go where another is asked for.</summary>
+internal enum Fit
+{
+    /// <summary>None can, so it is an error before running.</summary>
+    Never,
+
+    /// <summary>Some can, so it is checked when the value arrives.</summary>
+    Checked,
+
+    /// <summary>Every one can.</summary>
+    Always
+}
+
+/// <summary>A type as .NET sees it, and the facts that only Lispish knows.</summary>
+internal sealed record CarriedType(System.Type Carrier, bool AllowsNil, TypeExpr Facts);
+
+// The one rule of what converts to what, asked by checks before running and at run time alike. A value of a .NET type is
+// held to what a .NET call would take.
+internal static class TypeRules
+{
+    private static readonly Dictionary<string, System.Type> Carriers = new(StringComparer.Ordinal)
+    {
+        ["Integer"] = typeof(long), ["Byte"] = typeof(byte), ["Int16"] = typeof(short), ["Int32"] = typeof(int),
+        ["Int64"] = typeof(long), ["BigInteger"] = typeof(BigInteger), ["Ratio"] = typeof(RatioValue),
+        ["Single"] = typeof(float), ["Double"] = typeof(double), ["Decimal"] = typeof(decimal), ["Number"] = typeof(object),
+        ["String"] = typeof(string), ["Char"] = typeof(char), ["Boolean"] = typeof(bool), ["Guid"] = typeof(Guid),
+        ["DateTime"] = typeof(DateTime), ["Object"] = typeof(object), ["Any"] = typeof(object), ["nil"] = typeof(object),
+        ["Nothing"] = typeof(void), ["Keyword"] = typeof(KeywordValue), ["Symbol"] = typeof(Symbol),
+        ["List"] = typeof(List), ["Vector"] = typeof(VectorValue), ["Set"] = typeof(SetValue), ["Map"] = typeof(MapValue),
+        ["LazySeq"] = typeof(LazySeq), ["Array"] = typeof(System.Array), ["Seq"] = typeof(System.Collections.IEnumerable)
+    };
+
+    // How many bits of whole number each holds, so that a narrower one is known to fit a wider.
+    private static readonly Dictionary<string, int> Whole = new(StringComparer.Ordinal)
+    {
+        ["Byte"] = 8, ["Int16"] = 16, ["Int32"] = 32, ["Int64"] = 64, ["Integer"] = int.MaxValue, ["BigInteger"] = int.MaxValue
+    };
+
+    private static readonly HashSet<string> Fractional = ["Single", "Double", "Decimal", "Ratio"];
+
+    private static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "LazySeq", "Array", "Seq"];
+
+    public static CarriedType Carry(TypeExpr type)
+    {
+        var allowsNil = Accepts(NilValue.Instance, type);
+        var carrier = type switch
+        {
+            NamedType named => Find(named.Name) ?? typeof(object),
+            BoundedType bounded => Carry(bounded.Type).Carrier,
+            WhereType where => Carry(where.Type).Carrier,
+            ValuesType values => values.Values.Select(v => CarrierOf(v.Value)).Distinct().ToList() is [var one] ? one : typeof(object),
+            ShapeType => typeof(MapValue),
+            FunctionType => typeof(Delegate),
+            UnionType union => union.Choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one] ? Carry(one).Carrier : typeof(object),
+            _ => typeof(object)
+        };
+        if (type is UnionType && carrier == typeof(void)) carrier = typeof(object);
+        else if (type is UnionType && allowsNil && carrier.IsValueType && Nullable.GetUnderlyingType(carrier) is null)
+            carrier = typeof(Nullable<>).MakeGenericType(carrier);
+        return new CarriedType(carrier, allowsNil, type);
+    }
+
+    /// <summary>Whether the value is of the type. A test written with where is for whoever can run it.</summary>
+    public static bool Accepts(SExprBase value, TypeExpr type) => type switch
+    {
+        NamedType named => AcceptsNamed(value, named),
+        UnionType union => union.Choices.Any(c => Accepts(value, c)),
+        IntersectionType all => all.All.All(c => Accepts(value, c)),
+        ValuesType values => values.Open || values.Values.Any(v => v.Value.Equals(value)),
+        BoundedType bounded => Accepts(value, bounded.Type) && bounded.Bounds.All(b => Within(value, b)),
+        WhereType where => Accepts(value, where.Type),
+        ShapeType shape => value is MapValue map && shape.Entries.All(e =>
+            map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type) : e.Optional),
+        TupleType tuple => Items(value) is { } items && items.Count() == tuple.Items.Count
+            && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second)),
+        FunctionType => Evaluator.IsCallable(value),
+        _ => true
+    };
+
+    public static Fit Between(TypeExpr from, TypeExpr to)
+    {
+        if (from.Equals(to) || to.Equals(TypeExpr.Any)) return Fit.Always;
+        switch (from, to)
+        {
+            case (UnionType union, _):
+                return Either(union.Choices.Select(c => Between(c, to)));
+            // What the values are is known, so each is asked as it would be when it arrives.
+            case (ValuesType { Open: false } values, _):
+                var each = Either(values.Values.Select(v => Accepts(v.Value, to) ? Fit.Always : Fit.Never));
+                return HasTest(to) ? AtBest(each) : each;
+            case (_, UnionType union):
+                return union.Choices.Max(c => Between(from, c));
+            case (_, IntersectionType all):
+                return all.All.Min(c => Between(from, c));
+            case (IntersectionType all, _):
+                return all.All.Max(c => Between(c, to));
+            case (NamedType { Name: "Any" }, _):
+                return Fit.Checked;
+            case (BoundedType bounded, _):
+                return Between(bounded.Type, to);
+            case (WhereType where, _):
+                return Between(where.Type, to);
+            case (_, BoundedType bounded):
+                return AtBest(Between(from, bounded.Type));
+            case (_, WhereType where):
+                return AtBest(Between(from, where.Type));
+            case (_, ValuesType values):
+                if (values.Open) return Fit.Always;
+                var carrier = Carry(from).Carrier;
+                return values.Values.Any(v => carrier.IsAssignableFrom(CarrierOf(v.Value))) ? Fit.Checked : Fit.Never;
+            case (NamedType named, ShapeType):
+                return named.Name is "Map" or "Object" ? Fit.Checked : Fit.Never;
+            case (ShapeType held, ShapeType asked):
+                return asked.Entries.Min(e => held.Entries.FirstOrDefault(h => h.Key == e.Key) is { } has
+                    ? has.Optional && !e.Optional ? AtBest(Between(has.Type, e.Type)) : Between(has.Type, e.Type)
+                    : e.Optional ? Fit.Always : Fit.Checked);
+            case (ShapeType, NamedType named):
+                return named.Name is "Map" or "Object" && named.Arguments.Count == 0 ? Fit.Always
+                    : named.Name is "Map" ? Fit.Checked : Fit.Never;
+            case (NamedType held, NamedType asked):
+                return BetweenNamed(held, asked);
+            default:
+                return Fit.Checked;
+        }
+    }
+
+    private static System.Type CarrierOf(SExprBase value) => DotNet.Natural(value)?.GetType() ?? value.GetType();
+
+    // A test is not run here, so what has one is never certain to fit.
+    private static bool HasTest(TypeExpr type) => type switch
+    {
+        WhereType => true,
+        BoundedType bounded => HasTest(bounded.Type),
+        UnionType union => union.Choices.Any(HasTest),
+        IntersectionType all => all.All.Any(HasTest),
+        _ => false
+    };
+
+    private static Fit AtBest(Fit fit) => fit == Fit.Never ? Fit.Never : Fit.Checked;
+
+    private static Fit Either(IEnumerable<Fit> fits)
+    {
+        var all = fits.Distinct().ToList();
+        return all is [var one] ? one : Fit.Checked;
+    }
+
+    private static Fit BetweenNamed(NamedType from, NamedType to)
+    {
+        if (from.Name == "nil" || from.Name == "Nothing") return Fit.Never;
+        if (to.Name == "Object") return Fit.Always;
+        if (Whole.TryGetValue(from.Name, out var bits))
+        {
+            if (Whole.TryGetValue(to.Name, out var room)) return bits <= room ? Fit.Always : Fit.Checked;
+            if (to.Name is "Number" or "Single" or "Double" or "Decimal" or "Ratio") return Fit.Always;
+        }
+
+        // These are not .NET types, so what .NET would take for their carriers says nothing.
+        var mayBe = from.Name == "Object" || Find(from.Name) is null ? Fit.Checked : Fit.Never;
+        if (to.Name == "nil") return Fit.Never;
+        if (to.Name == "Number") return Fractional.Contains(from.Name) ? Fit.Always : mayBe;
+        if (to.Name == "Seq" && !Sequences.Contains(from.Name)) return mayBe;
+        if (Fractional.Contains(from.Name) && Whole.ContainsKey(to.Name)) return Fit.Never;
+
+        if (from.Name == to.Name || to.Name == "Seq" && Sequences.Contains(from.Name))
+        {
+            if (to.Arguments.Count == 0) return Fit.Always;
+            return from.Arguments.Count != to.Arguments.Count ? Fit.Checked
+                : from.Arguments.Zip(to.Arguments).Min(p => Between(p.First, p.Second));
+        }
+
+        return Unrelated(from, to);
+    }
+
+    // As .NET has it. Nothing is certain of a name that is not a .NET type, such as a record's.
+    private static Fit Unrelated(NamedType from, NamedType to)
+    {
+        if (Find(from.Name) is not { } held || Find(to.Name) is not { } asked) return Fit.Checked;
+        if (asked.IsAssignableFrom(held)) return Fit.Always;
+        return held.IsAssignableFrom(asked) || asked.IsInterface && !held.IsSealed || held.IsInterface && !asked.IsSealed
+            ? Fit.Checked
+            : Fit.Never;
+    }
+
+    private static System.Type? Find(string name) =>
+        Carriers.GetValueOrDefault(name) ?? (DotNet.TryFindType(name, out var type) ? type : null);
+
+    private static bool AcceptsNamed(SExprBase value, NamedType type) => type.Name switch
+    {
+        "Any" => true,
+        "nil" => value is NilValue,
+        "Nothing" => false,
+        _ when value is NilValue => false,
+        "Object" => true,
+        "Integer" or "BigInteger" => value is IntValue or BigIntValue or ByteValue,
+        "Ratio" => value is RatioValue or IntValue or BigIntValue or ByteValue,
+        "Number" => value is IntValue or BigIntValue or ByteValue or RatioValue or FloatValue or DoubleValue or DecimalValue,
+        "Keyword" => value is KeywordValue,
+        "Symbol" => value is Symbol,
+        "List" => value is List list && AllOf(list, type),
+        "Vector" => value is VectorValue && AllOf(Items(value)!, type),
+        "Set" => value is SetValue set && AllOf(set.Items, type),
+        // A lazy sequence is not run to see what is in it.
+        "LazySeq" => value is LazySeq,
+        "Seq" => value is LazySeq || Items(value) is { } items && AllOf(items, type),
+        "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
+            || map.Items.All(e => Accepts(e.Key, key) && Accepts(e.Value, held))),
+        _ when Find(type.Name) is { } found => DotNet.TryConvert(value, found, out _),
+        _ => value is RecordValue record && record.Type.Name == type.Name
+    };
+
+    private static bool AllOf(IEnumerable<SExprBase> items, NamedType type) =>
+        type.Arguments is not [var item] || items.All(i => Accepts(i, item));
+
+    private static IEnumerable<SExprBase>? Items(SExprBase value) => value switch
+    {
+        List list => list,
+        VectorValue vector => vector.Items,
+        SetValue set => set.Items,
+        _ => null
+    };
+
+    private static bool Within(SExprBase value, Bound bound)
+    {
+        var length = value is StringValue text ? text.Value.Length : Items(value)?.Count();
+        return bound.Name switch
+        {
+            "min" => Compare(value, bound.Value) >= 0,
+            "max" => Compare(value, bound.Value) <= 0,
+            "min-length" => length >= Evaluator.ToDouble(bound.Value),
+            "max-length" => length <= Evaluator.ToDouble(bound.Value),
+            "matches" => value is StringValue s && bound.Value is StringValue pattern && Regex.IsMatch(s.Value, pattern.Value),
+            _ => true
+        };
+    }
+
+    private static int Compare(SExprBase value, SExprBase bound) => Evaluator.ToDouble(value).CompareTo(Evaluator.ToDouble(bound));
+}

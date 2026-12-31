@@ -67,17 +67,17 @@ public sealed partial class Evaluator
             if (options.TryGetValue("error-mode", out var mode)) agent.ContinuesAfterError = Continues("agent", mode.Value);
             return agent;
         },
-            signature: "value &key validator error-handler error-mode meta", doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @. With no validator any value is accepted. An action that fails stops the agent, unless it has an :error-handler or :error-mode :continue.");
+            signature: ["value", "&key", "validator", "error-handler", "error-mode", "meta"], doc: "Makes an agent, a value that is changed by actions sent to it, which run one at a time. Read it with deref or @. With no validator any value is accepted. An action that fails stops the agent, unless it has an :error-handler or :error-mode :continue.");
         DefineBuiltin("agent?", args => Boolean(One("agent?", args) is AgentCell),
-            signature: "x", doc: "True if x is an agent.");
+            signature: ["x"], doc: "True if x is an agent.");
         DefineBuiltin("send-off", (args, at) => args.Count >= 2
                 ? SendToAgent(AgentOf("send-off", args[0]), args, "send-off", at)
                 : throw EvalException.Misused("send-off takes an agent, a function, and any arguments to it"),
-            signature: "agent f & args", doc: "The same as send with an agent: puts (f value args...) in the agent, after the actions sent before.");
+            signature: ["agent", "f", "& args"], doc: "The same as send with an agent: puts (f value args...) in the agent, after the actions sent before.");
         DefineBuiltin("agent-error", args => AgentOf("agent-error", One("agent-error", args)).Error is { } error
                 ? new DotNetObject(error)
                 : NilValue.Instance,
-            signature: "agent", doc: "The exception that stopped the agent, or nil if it is running.");
+            signature: ["agent"], doc: "The exception that stopped the agent, or nil if it is running.");
         DefineBuiltin("restart-agent", (args, at) =>
         {
             if (args.Count != 2) throw EvalException.Misused("restart-agent takes an agent and the value to go on from");
@@ -99,24 +99,24 @@ public sealed partial class Evaluator
             if (start) Start(agent);
             return args[1];
         },
-            signature: "agent value", doc: "Lets a failed agent go on, from the value given. The actions that were waiting are then run.");
+            signature: ["agent", "value"], doc: "Lets a failed agent go on, from the value given. The actions that were waiting are then run.");
         DefineBuiltin("set-error-handler!", args =>
         {
             if (args.Count != 2) throw EvalException.Misused("set-error-handler! takes an agent and a function");
             AgentOf("set-error-handler!", args[0]).ErrorHandler = Function(args[1], "set-error-handler!", 1);
             return NilValue.Instance;
         },
-            signature: "agent f", doc: "Calls (f agent exception) when an action of the agent fails.");
+            signature: ["agent", "f"], doc: "Calls (f agent exception) when an action of the agent fails.");
         DefineBuiltin("set-error-mode!", args =>
         {
             if (args.Count != 2) throw EvalException.Misused("set-error-mode! takes an agent and :fail or :continue");
             AgentOf("set-error-mode!", args[0]).ContinuesAfterError = Continues("set-error-mode!", args[1]);
             return NilValue.Instance;
         },
-            signature: "agent mode", doc: "With :fail, an agent stops at an action that fails. With :continue, it goes on to the next.");
+            signature: ["agent", "mode"], doc: "With :fail, an agent stops at an action that fails. With :continue, it goes on to the next.");
         DefineBuiltin("error-mode", args =>
                 new KeywordValue(AgentOf("error-mode", One("error-mode", args)).ContinuesAfterError ? "continue" : "fail"),
-            signature: "agent", doc: "The agent's error mode, :fail or :continue.");
+            signature: ["agent"], doc: "The agent's error mode, :fail or :continue.");
         DefineBuiltin("await-for", (args, at) =>
         {
             if (args.Count < 2) throw EvalException.Misused("await-for takes a number of milliseconds, then agents");
@@ -136,7 +136,7 @@ public sealed partial class Evaluator
                 }
             }, "await");
         },
-            signature: "milliseconds agent & agents", doc: "Waits, at most that long, for the actions sent to the agents so far, and says whether they all ran.");
+            signature: ["milliseconds", "agent", "& agents"], doc: "Waits, at most that long, for the actions sent to the agents so far, and says whether they all ran.");
         DefineBuiltin("%agents-done", (args, at) => new DotNetObject(AgentsDone("await", args, at)));
     }
 

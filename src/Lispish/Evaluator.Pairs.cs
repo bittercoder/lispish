@@ -38,18 +38,18 @@ public sealed partial class Evaluator
         DefineBuiltin("pair", args => args.Count == 2
             ? new PairValue(args[0], args[1])
             : throw EvalException.Misused("pair takes exactly two arguments"),
-            signature: "first second", doc: "Makes a pair, which unlike a list can be changed in place.");
+            signature: ["first", "second"], doc: "Makes a pair, which unlike a list can be changed in place.");
         DefineBuiltin("pair?", args => args.Count == 1
             ? Boolean(args[0] is PairValue)
             : throw EvalException.Misused("pair? takes exactly one argument"),
-            signature: "x", doc: "True if x is a pair.");
-        DefineBuiltin("pair-first", args => ThePair(args, 1, "pair-first").First, signature: "p",
+            signature: ["x"], doc: "True if x is a pair.");
+        DefineBuiltin("pair-first", args => ThePair(args, 1, "pair-first").First, signature: ["p"],
             doc: "The first of a pair.");
-        DefineBuiltin("pair-second", args => ThePair(args, 1, "pair-second").Second, signature: "p",
+        DefineBuiltin("pair-second", args => ThePair(args, 1, "pair-second").Second, signature: ["p"],
             doc: "The second of a pair.");
-        DefineBuiltin("set-pair-first!", args => ThePair(args, 2, "set-pair-first!").First = args[1], signature: "p value",
+        DefineBuiltin("set-pair-first!", args => ThePair(args, 2, "set-pair-first!").First = args[1], signature: ["p", "value"],
             doc: "Replaces the first of a pair, and gives the new value.");
-        DefineBuiltin("set-pair-second!", args => ThePair(args, 2, "set-pair-second!").Second = args[1], signature: "p value",
+        DefineBuiltin("set-pair-second!", args => ThePair(args, 2, "set-pair-second!").Second = args[1], signature: ["p", "value"],
             doc: "Replaces the second of a pair, and gives the new value.");
     }
 

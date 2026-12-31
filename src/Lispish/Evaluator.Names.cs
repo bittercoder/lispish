@@ -25,7 +25,7 @@ public sealed partial class Evaluator
                 ? new StringValue(DocOf(name) is { } doc ? $"{brief}\n{doc}" : brief)
                 : throw new EvalException($"doc-string: {name} is not defined", default);
         },
-            signature: "name", doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
+            signature: ["name"], doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
         _core.DefineType(_nameType);
         DefineRecordPredicateAndAccessors(_nameType, _core);
@@ -95,24 +95,48 @@ public sealed partial class Evaluator
 
     internal SpecialForm? FormOf(Symbol head) => _forms.Find(head);
 
-    /// <summary>What a name at the top level is, and for a function its parameters; null if it is not bound.</summary>
+    /// <summary>What a name at the top level is, and how it is written if it is called; null if it is not bound.</summary>
     internal (string Kind, string? Signature)? Describe(string name)
     {
         if (FormOf(name) is not null) return ("special-form", null);
         // Looked up as written, so that lisp/name is the language's own whatever the program has defined.
         if (!(_replScope ?? _global).TryLookup(name, out var value)) return null;
         name = Unprefixed(name);
-        var parameters = value is ClosureValue closure
-            ? string.Join(" ", closure.Written())
-            : value is BuiltinFunction builtin
-                ? builtin.Signature ?? (builtin.Async is { } async ? string.Join(" ", async.Written()) : null)
-                : value is GenericFunction { Parameters: { } written }
-                    ? string.Join(" ", written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax()))
-                    : null;
-        if (value is MacroValue { Shape: { } shape }) return ("macro", MacroShape.Named(shape, name).Signature);
-        if (value is MacroValue plain) return ("macro", MacroSignature(name, plain));
-        return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
+        if (value is MacroValue macro) return ("macro", MacroText(name, macro));
+        return (NameKindOf(value), SignatureOfValue(name, value)?.ToString());
     }
+
+    /// <summary>
+    /// How a form, macro or function at the top level is called, a signature for each way; none if it cannot be called or
+    /// is not bound.
+    /// </summary>
+    internal IReadOnlyList<CallSignature> SignaturesOf(string name)
+    {
+        var doc = DocOf(name);
+        if (FormOf(name) is { } form) return [.. form.Signatures.Select(s => s with { Doc = doc })];
+        if (!(_replScope ?? _global).TryLookup(name, out var value)) return [];
+        name = Unprefixed(name);
+        IEnumerable<CallSignature> ways = value is MacroValue macro
+            ? CallSignature.ReadAll(MacroText(name, macro))
+            : SignatureOfValue(name, value) is { } function ? [function] : [];
+        var definedAt = value is ClosureValue closure ? closure.DefinedAt
+            : value is GenericFunction generic ? generic.DefinedAt : default;
+        return [.. ways.Select(s => s with { Doc = doc, DefinedAt = definedAt })];
+    }
+
+    // How a function is called, or null for a value that does not say.
+    private static CallSignature? SignatureOfValue(string name, SExprBase value) => value switch
+    {
+        ClosureValue closure => CallSignature.Of(name, closure.Written()),
+        BuiltinFunction { Signature: { } declared } => declared with { Name = name },
+        BuiltinFunction { Async: { } async } => CallSignature.Of(name, async.Written()),
+        GenericFunction { Parameters: { } written } =>
+            CallSignature.Of(name, written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
+        _ => null
+    };
+
+    private string MacroText(string name, MacroValue macro) =>
+        macro.Shape is { } shape ? MacroShape.Named(shape, name).Signature : MacroSignature(name, macro);
 
     // How a macro that declares no shape is written: as the language says for its own, and else by its parameters.
     private string MacroSignature(string name, MacroValue macro) =>

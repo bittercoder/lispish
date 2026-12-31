@@ -552,11 +552,11 @@ internal sealed partial class Server
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } callee
                 || lists.At(call.Start) is not { } written)
                 continue;
-            if (callee.Signatures.Any(s => Accepts(s, written.Count - 1)))
+            if (callee.Signatures.Any(s => s.Accepts(written.Count - 1)))
             {
                 // With more than one definition, which keywords are taken depends on which of them runs.
                 if (callee is { Signatures: [var only], Kind: not (null or "defrecord") })
-                    WrongKeywords(text, use.Name, only, written,
+                    WrongKeywords(text, use.Name, [.. only.Words], written,
                         callee.Definition is { } at && lists.At(at) is { } defined ? DefinedAt(defined) : default, add);
                 continue;
             }
@@ -575,10 +575,10 @@ internal sealed partial class Server
             {
                 if (callee.Signatures is not [var parameters] || callee.Kind is null)
                     return Unwritten(subject, count, given, written.Position);
-                var (required, most) = Taken(parameters);
+                var (required, most) = parameters.Arity;
                 var definition = callee.Definition is { } start ? lists.At(start) : null;
                 return Evaluator.ArityDiagnostic(subject, callee.Name,
-                    $"({string.Join(' ', parameters.Select(Written).Prepend(callee.Name))})", required, most,
+                    $"({string.Join(' ', parameters.Words.Select(Written).Prepend(callee.Name))})", required, most,
                     definition is null ? default : DefinedAt(definition), given, written.Position);
             });
         }
@@ -601,7 +601,7 @@ internal sealed partial class Server
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))
         {
             var given = member.Arguments.Count;
-            if (member.Signatures.Any(s => Accepts(s, given))) continue;
+            if (member.Signatures.Any(s => s.Accepts(given))) continue;
             var count = Range(member.Signatures);
             var subject = $"'{member.Name}'";
             Wrong(new TextRange(member.Call.Start, member.Call.End), subject, count, given,
@@ -706,33 +706,12 @@ internal sealed partial class Server
 
     // How few and how many arguments a list of parameters takes: what follows &optional may be left out, and after
     // &key or a rest marker there is no most.
-    private static (int Required, int Most) Taken(List<string> parameters)
-    {
-        int required = 0, optional = 0;
-        var mayBeLeftOut = false;
-        foreach (var parameter in parameters)
-        {
-            if (parameter == "&optional") mayBeLeftOut = true;
-            else if (parameter.StartsWith('&')) return (required, int.MaxValue);
-            else if (mayBeLeftOut) optional++;
-            else required++;
-        }
-
-        return (required, required + optional);
-    }
-
-    private static bool Accepts(List<string> parameters, int given)
-    {
-        var (required, most) = Taken(parameters);
-        return given >= required && given <= most;
-    }
-
     // How many arguments any of the lists of parameters takes: "2", "1 to 2", or "0 or 2" for those that differ.
-    private static string Range(List<List<string>> signatures)
+    private static string Range(List<CallSignature> signatures)
     {
-        var ranges = signatures.Select(parameters =>
+        var ranges = signatures.Select(signature =>
         {
-            var (required, most) = Taken(parameters);
+            var (required, most) = signature.Arity;
             return Evaluator.ArgumentRange(required, most);
         }).Distinct().ToList();
         return ranges is [var one] ? one
@@ -745,7 +724,7 @@ internal sealed partial class Server
     private static Definition? RecordMember(FileInfo file, string name) =>
         file.Definitions.FirstOrDefault(d => d.Form == "defrecord" && !file.Definitions.Any(o => o.Name == name)
             && (name == d.Name + "?" || name.StartsWith(d.Name + "-", StringComparison.Ordinal)
-                && ParametersOfDefinition(file.Text, d) is { } record && record.Parameters.Contains(name[(d.Name.Length + 1)..])));
+                && SignatureOfDefinition(file.Text, d) is { } record && record.Words.Contains(name[(d.Name.Length + 1)..])));
 
     private static bool HasSplice(string text, Node call) =>
         call.Children.Skip(1).Any(c => UnquoteOf(text, c) == Unquote.Splice);
@@ -753,12 +732,12 @@ internal sealed partial class Server
     // What a name calls, where it is known and written out with its parameters, which there is one list of for each
     // definition that the name has. Kind is the form that defined it, or null where no one form says how it is called,
     // and Definition is where the one definition of it in this file starts.
-    private sealed record Callee(List<List<string>> Signatures, string? Kind, string Name, int? Definition = null);
+    private sealed record Callee(List<CallSignature> Signatures, string? Kind, string Name, int? Definition = null);
 
     private Callee? SignaturesOfCallee(FileInfo file, string text, SymbolResolver.Use use, SymbolResolver resolver,
         Dictionary<string, Syntax> syntaxOf, bool builtIns)
     {
-        List<string>? parameters = null;
+        CallSignature? signature = null;
         if (use.IsLocal)
         {
             if (resolver.Resolve(use.Range.Start)?.Declaration is not { } declaration) return null;
@@ -767,14 +746,14 @@ internal sealed partial class Server
             if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] is var word && (!DefinitionHeads.IsDefinition(word) || word == "define-async")
                 || form.Children[1].Start != (inner == form ? declaration.Range.Start : inner!.Start))
                 return null;
-            parameters = ParametersOfForm(text, form, use.Name)?.Parameters;
-            return parameters is null ? null : new Callee([parameters], "define", use.Name, form.Start);
+            signature = SignatureOfForm(text, form, use.Name);
+            return signature is null ? null : new Callee([signature], "define", use.Name, form.Start);
         }
         else if (_crossFile.OriginOf(file, use.Name) is null && RecordMember(file, use.Name) is not null)
-            return new Callee([["(record)"]], null, use.Name);
+            return new Callee([CallSignature.Of(use.Name, ["(record)"])], null, use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is null && file.Definitions.All(d => d.Name != use.Name)
                  && ProtocolFunctions(text, syntaxOf[file.Uri]).TryGetValue(use.Name, out var protocol))
-            return new Callee([protocol], "defprotocol", use.Name);
+            return new Callee([CallSignature.Of(use.Name, protocol)], "defprotocol", use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
@@ -782,11 +761,11 @@ internal sealed partial class Server
                     && d.Form is not ("defgeneric" or "defrecord" or "defmacro")
                     || DefinitionHeads.IsDefine(d.Form) && !DefinitionHeads.IsAsync(d.Form) && d.SymbolKind != 12)) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
-            var found = new List<List<string>>();
+            var found = new List<CallSignature>();
             foreach (var definition in named)
             {
                 var form = other.Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start);
-                if (form is null || ParametersOfForm(origin.File.Text, form, definition.Name)?.Parameters is not { } each) return null;
+                if (form is null || SignatureOfForm(origin.File.Text, form, definition.Name) is not { } each) return null;
                 found.Add(each);
             }
 
@@ -797,10 +776,10 @@ internal sealed partial class Server
                 named is [var one] && origin.File.Uri == file.Uri ? one.Start : null);
         }
 
-        if (parameters is null && builtIns && !use.IsLocal && _crossFile.OriginOf(file, use.Name) is null
-            && Evaluator.Describe(use.Name) is (_, { Length: > 2 } signature))
-            parameters = SignatureHelper.Join(signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
-        return parameters is null ? null : new Callee([parameters], null, use.Name);
+        if (signature is null && builtIns && !use.IsLocal && _crossFile.OriginOf(file, use.Name) is null
+            && Evaluator.FormOf(use.Name) is null)
+            signature = Evaluator.SignaturesOf(use.Name) is [var first, ..] ? first : null;
+        return signature is null ? null : new Callee([signature], null, use.Name);
     }
 
     // A module exports only the names in its export list, so with none (or an empty one) every definition is private.
@@ -842,7 +821,7 @@ internal sealed partial class Server
         var opaque = Unjudged(file, text, syntax, byStart, NamesOf(file, text, syntax, uses, expansion: null), name => IsOpaque(file, name));
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
 
-        var calls = new List<(List<Node> Arguments, List<List<string>> Signatures)>();
+        var calls = new List<(List<Node> Arguments, List<CallSignature> Signatures)>();
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is { } callee)
                 calls.Add(([.. call.Children.Skip(1)], callee.Signatures));
@@ -851,11 +830,12 @@ internal sealed partial class Server
         foreach (var (arguments, signatures) in calls)
         {
             // With several definitions, the one that takes this many arguments; a single one is hinted however many are given.
-            var names = signatures.Count == 1 ? signatures[0] : signatures.FirstOrDefault(s => Accepts(s, arguments.Count));
+            var names = signatures.Count == 1 ? signatures[0] : signatures.FirstOrDefault(s => s.Accepts(arguments.Count));
             if (names is null) continue;
-            for (var i = 0; i < arguments.Count && i < names.Count; i++)
+            var words = names.Words;
+            for (var i = 0; i < arguments.Count && i < words.Count; i++)
             {
-                var name = names[i];
+                var name = words[i];
                 var argument = arguments[i];
                 if (name.StartsWith('&') || name.StartsWith('(') || argument.Start < from || argument.Start > to) continue;
                 if (argument.Kind == NodeKind.Atom && text[argument.Start..argument.End] == name) continue;

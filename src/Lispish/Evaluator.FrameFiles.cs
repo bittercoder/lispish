@@ -16,7 +16,7 @@ public sealed partial class Evaluator
             using var text = new StringReader(TextToParse(function, args[0]));
             return FrameCsv.Parse(text, options.Separator(','), options.Reading(function));
         },
-            signature: "text options", doc: "A frame from separated values.");
+            signature: ["text", "options"], doc: "A frame from separated values.");
         DefineBuiltin("%frame-to-csv", args =>
         {
             const string function = "f/to-csv";
@@ -26,14 +26,14 @@ public sealed partial class Evaluator
             FrameCsv.Write(frame, text, options.Separator(','));
             return new StringValue(text.ToString());
         },
-            signature: "frame options", doc: "A frame as separated values.");
+            signature: ["frame", "options"], doc: "A frame as separated values.");
         DefineBuiltin("%frame-parse-markdown", args =>
         {
             const string function = "f/parse-markdown";
             var options = FrameOptions.Read(function, args[1], 1, "table", "types", "infer");
             return FrameMarkdown.Parse(TextToParse(function, args[0]), options.Table(), options.Reading(function));
         },
-            signature: "text options", doc: "A frame from a Markdown table.");
+            signature: ["text", "options"], doc: "A frame from a Markdown table.");
         DefineBuiltin("%frame-to-markdown", args =>
         {
             var frame = AsFrame("f/to-markdown", args[0]);
@@ -41,7 +41,7 @@ public sealed partial class Evaluator
             FrameMarkdown.Write(frame, text);
             return new StringValue(text.ToString());
         },
-            signature: "frame", doc: "A frame as a Markdown table.");
+            signature: ["frame"], doc: "A frame as a Markdown table.");
         DefineBuiltin("%frame-parse-html", args =>
         {
             const string function = "f/parse-html";
@@ -49,7 +49,7 @@ public sealed partial class Evaluator
             return FrameHtml.Parse(TextToParse(function, args[0]), options.Get("table") ?? Numbers.Int(0),
                 options.Reading(function));
         },
-            signature: "text options", doc: "A frame from a table in HTML.");
+            signature: ["text", "options"], doc: "A frame from a table in HTML.");
         DefineBuiltin("%frame-to-html", args =>
         {
             var frame = AsFrame("f/to-html", args[0]);
@@ -57,7 +57,7 @@ public sealed partial class Evaluator
             FrameHtml.Write(frame, text);
             return new StringValue(text.ToString());
         },
-            signature: "frame", doc: "A frame as an HTML table.");
+            signature: ["frame"], doc: "A frame as an HTML table.");
         DefineBuiltin("%frame-parse-json", args =>
         {
             const string function = "f/parse-json";
@@ -69,7 +69,7 @@ public sealed partial class Evaluator
                 var data => FrameJson.From(new LispData(data, DataFields, DataItems), reading)
             };
         },
-            signature: "source options", doc: "A frame from JSON or data of its shapes.");
+            signature: ["source", "options"], doc: "A frame from JSON or data of its shapes.");
         DefineBuiltin("%frame-to-json", args =>
         {
             const string function = "f/to-json";
@@ -79,16 +79,16 @@ public sealed partial class Evaluator
             WriteJson(function, frame, bytes, shape);
             return new StringValue(Encoding.UTF8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length));
         },
-            signature: "frame options", doc: "A frame as JSON.");
+            signature: ["frame", "options"], doc: "A frame as JSON.");
         DefineBuiltin("%frame-read",
             args => ReadFrame("f/read", PathOf("f/read", args[0], 0), args[1]),
-            signature: "path options", doc: "A frame from a file.");
+            signature: ["path", "options"], doc: "A frame from a file.");
         DefineBuiltin("%frame-write", args =>
         {
             WriteFrame(AsFrame("f/write", args[0]), PathOf("f/write", args[1], 1), args[2]);
             return NilValue.Instance;
         },
-            signature: "frame path options", doc: "Writes a frame to a file.");
+            signature: ["frame", "path", "options"], doc: "Writes a frame to a file.");
     }
 
     private static readonly string[] FrameFormats = ["csv", "tsv", "markdown", "html", "json"];

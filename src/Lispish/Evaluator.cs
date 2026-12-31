@@ -91,32 +91,32 @@ public sealed partial class Evaluator
         _forms = forms ?? CoreForms;
         _global = new Environment(_core) { IsProgramTop = true };
         _boundForms = _core.BoundForms;
-        DefineBuiltin("awaits?", EvalAwaits, signature: "x",
+        DefineBuiltin("awaits?", EvalAwaits, signature: ["x"],
             doc: "Says whether code has an await in it once its macros are expanded. A macro uses it to choose what to expand to.");
-        DefineBuiltin("%loop-awaits?", EvalLoopAwaits, signature: "x");
-        DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add, "& numbers",
+        DefineBuiltin("%loop-awaits?", EvalLoopAwaits, signature: ["x"]);
+        DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add, ["& numbers"],
             "Adds numbers, giving 0 for none. An integer that overflows becomes a big integer, and the broadest kind of number given decides the kind of the result.");
-        DefineBuiltin("*", args => Fold(args, "*", 1, Multiply), Multiply, "& numbers",
+        DefineBuiltin("*", args => Fold(args, "*", 1, Multiply), Multiply, ["& numbers"],
             "Multiplies numbers, giving 1 for none. An integer that overflows becomes a big integer, and the broadest kind of number given decides the kind of the result.");
-        DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate), Subtract, "x & more",
+        DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate), Subtract, ["x", "& more"],
             "Subtracts each of more from x, in order. With one argument, gives its negation.");
-        DefineBuiltin("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)), Divide, "x & more",
+        DefineBuiltin("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)), Divide, ["x", "& more"],
             "Divides x by each of more, in order. Integers give an exact ratio. With one argument, gives its reciprocal.");
 
         // Explicit conversions, e.g. (double 1/3) or (decimal 1/4).
-        DefineBuiltin("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))), signature: "x",
+        DefineBuiltin("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))), signature: ["x"],
             doc: "Converts a number to a double.");
-        DefineBuiltin("float", args => Convert(args, "float", x => new FloatValue(ToFloat(x))), signature: "x",
+        DefineBuiltin("float", args => Convert(args, "float", x => new FloatValue(ToFloat(x))), signature: ["x"],
             doc: "Converts a number to a float.");
-        DefineBuiltin("decimal", args => Convert(args, "decimal", x => new DecimalValue(ToDecimal(x))), signature: "x",
+        DefineBuiltin("decimal", args => Convert(args, "decimal", x => new DecimalValue(ToDecimal(x))), signature: ["x"],
             doc: "Converts a number to a decimal.");
-        DefineBuiltin("int", args => Convert(args, "int", x => Numbers.Integer(Truncate(x))), signature: "x",
+        DefineBuiltin("int", args => Convert(args, "int", x => Numbers.Integer(Truncate(x))), signature: ["x"],
             doc: "Converts a number to an integer, dropping any fraction.");
         DefineBuiltin("byte", args => Convert(args, "byte", x =>
         {
             var n = Truncate(x);
             return n >= 0 && n <= 255 ? new ByteValue((byte)n) : throw new EvalException($"byte: {n} is out of range (0-255)", default);
-        }), signature: "x", doc: "Converts a number to a byte, dropping any fraction. It fails outside 0 to 255.");
+        }), signature: ["x"], doc: "Converts a number to a byte, dropping any fraction. It fails outside 0 to 255.");
 
         DefineComparisons();
         DefineListFunctions();
@@ -147,6 +147,7 @@ public sealed partial class Evaluator
         DefineFormatting();
         DefineArguments([]);
         DefineFiles();
+        DefineSignatures();
         DefinePackages();
         DefineVersion();
         DefineDeprecation();
@@ -158,17 +159,20 @@ public sealed partial class Evaluator
 
     // The signature is the parameters as written in a call, without the name: "f coll & colls". The doc says what it does.
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
-        Func<SExprBase, SExprBase, SExprBase>? binary = null, string? signature = null, string? doc = null) =>
+        Func<SExprBase, SExprBase, SExprBase>? binary = null, Parameter[]? signature = null, string? doc = null) =>
         _core.Define(name, Builtin(name, body, binary, signature, doc));
 
     // One that needs to know where it was called, to place its errors and those of what it calls.
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body,
-        string? signature = null, string? doc = null) =>
-        _core.Define(name, new BuiltinFunction(name, body) { Signature = signature, Doc = doc });
+        Parameter[]? signature = null, string? doc = null) =>
+        _core.Define(name, new BuiltinFunction(name, body) { Signature = Declared(name, signature), Doc = doc });
 
     private static BuiltinFunction Builtin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
-        Func<SExprBase, SExprBase, SExprBase>? binary = null, string? signature = null, string? doc = null) =>
-        new(name, (args, _) => body(args)) { Binary = binary, Signature = signature, Doc = doc };
+        Func<SExprBase, SExprBase, SExprBase>? binary = null, Parameter[]? signature = null, string? doc = null) =>
+        new(name, (args, _) => body(args)) { Binary = binary, Signature = Declared(name, signature), Doc = doc };
+
+    private static CallSignature? Declared(string name, Parameter[]? parameters) =>
+        parameters is null ? null : new CallSignature(name, parameters);
 
     /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
     public SExprBase Eval(SExprBase expr) => EvalIn(expr, _replScope ?? _global);

@@ -17,12 +17,12 @@ public sealed partial class Evaluator
         DefineChain(">", Order, c => c > 0, "True if each argument is greater than the next. Only numbers and characters can be ordered.");
         DefineChain("<=", Order, c => c <= 0, "True if each argument is less than or equal to the next. Only numbers and characters can be ordered.");
         DefineChain(">=", Order, c => c >= 0, "True if each argument is greater than or equal to the next. Only numbers and characters can be ordered.");
-        DefineBuiltin("/=", AllDifferent, signature: "x & more", doc: "True if no two arguments are equal, not just neighbouring ones.");
+        DefineBuiltin("/=", AllDifferent, signature: ["x", "& more"], doc: "True if no two arguments are equal, not just neighbouring ones.");
         // Node equality already means "same type and value" (ignoring source position); all sequences are one type.
         DefineBuiltin("equals", args => args.Count == 2
             ? Boolean(Sequences.AreEqual(args[0], args[1]))
             : throw EvalException.Misused("equals takes exactly two arguments"),
-            signature: "a b", doc: "Like .NET's object.Equals: true only for the same type and value, and never an error. Sequences are one type.");
+            signature: ["a", "b"], doc: "Like .NET's object.Equals: true only for the same type and value, and never an error. Sequences are one type.");
     }
 
     private delegate int? Comparison(SExprBase a, SExprBase b, string name);
@@ -52,7 +52,7 @@ public sealed partial class Evaluator
         }
 
         return Boolean(result);
-    }, (a, b) => Boolean(test(compare(a, b, name))), "x & more", doc);
+    }, (a, b) => Boolean(test(compare(a, b, name))), ["x", "& more"], doc);
 
     // (/= a b c) is true when no two arguments are equal, not just neighbouring ones.
     private static SExprBase AllDifferent(IReadOnlyList<SExprBase> args)

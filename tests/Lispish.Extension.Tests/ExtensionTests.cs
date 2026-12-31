@@ -94,7 +94,7 @@ public class ExtensionTests
 
         Assert.Contains("(greet name [greeting])", DiagnosticRenderer.Render(error));
         var greet = Assert.IsType<BuiltinFunction>(evaluator.EvalAll("greet"));
-        Assert.Equal(("name [greeting]", "Greets someone by name."), (greet.Signature, greet.Doc));
+        Assert.Equal(("(greet name [greeting])", "Greets someone by name."), (greet.Signature!.ToString(), greet.Doc));
     }
 
     [Fact]

@@ -13,17 +13,17 @@ public sealed partial class Evaluator
     private void DefineDuck()
     {
         DefineBuiltin("%duck-sql", args => DuckSql(args[0], ItemsOf(args[1])),
-            signature: "query arguments", doc: "Runs a SQL query with DuckDB.");
+            signature: ["query", "arguments"], doc: "Runs a SQL query with DuckDB.");
         DefineBuiltin("%duck-read-parquet", args => ReadParquet(PathOfData("duck/read-parquet", args[0], 0)),
-            signature: "path", doc: "A frame from a Parquet file.");
+            signature: ["path"], doc: "A frame from a Parquet file.");
         DefineBuiltin("%duck-write-parquet",
             args => WriteParquet(DataToWrite("duck/write-parquet", args[0]), PathOfData("duck/write-parquet", args[1], 1)),
-            signature: "data path", doc: "Writes a Parquet file.");
+            signature: ["data", "path"], doc: "Writes a Parquet file.");
         DefineBuiltin("%duck-read-arrow", args => ReadArrow(PathOfData("duck/read-arrow", args[0], 0)),
-            signature: "path", doc: "A frame from an Arrow file.");
+            signature: ["path"], doc: "A frame from an Arrow file.");
         DefineBuiltin("%duck-write-arrow",
             args => WriteArrow(DataToWrite("duck/write-arrow", args[0]), PathOfData("duck/write-arrow", args[1], 1)),
-            signature: "data path", doc: "Writes an Arrow file.");
+            signature: ["data", "path"], doc: "Writes an Arrow file.");
         DefineScan("%duck-scan-parquet", "duck/scan-parquet", ScanParquet);
         DefineScan("%duck-scan-arrow", "duck/scan-arrow", ScanArrow);
     }
@@ -34,7 +34,7 @@ public sealed partial class Evaluator
             var site = t_site;
             t_site = default;
             return scan(PathOfData(function, args[0], 0), site);
-        }) { Signature = "path", Doc = "A lazy plan that reads a file.", KnowsSite = true });
+        }) { Signature = new CallSignature(builtin, ["path"]), Doc = "A lazy plan that reads a file.", KnowsSite = true });
 
     private static string PathOfData(string function, SExprBase value, int argument) => value is StringValue { Value.Length: > 0 } text
         ? text.Value

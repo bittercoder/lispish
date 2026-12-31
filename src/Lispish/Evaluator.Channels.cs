@@ -64,7 +64,7 @@ public sealed partial class Evaluator
             var channel = ChanToChange(takeShown, args, 0);
             return new DotNetObject(Bound(TokenArgument(takeShown, args, 1), token => channel.TakeAsync(token).AsTask()));
         },
-            signature: "ch [token]", doc: "Gives a task for the next value of the channel (cancelled, if it is still waiting when the CancellationToken is cancelled or the process that started it ends), which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
+            signature: ["ch", "[token]"], doc: "Gives a task for the next value of the channel (cancelled, if it is still waiting when the CancellationToken is cancelled or the process that started it ends), which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
         DefineBuiltin(put, args =>
         {
             if (args.Count is < 2 or > 3) throw EvalException.Misused($"{putShown} takes a channel, a value and optionally a CancellationToken");
@@ -72,7 +72,7 @@ public sealed partial class Evaluator
             var value = Value(putShown, args, 1);
             return new DotNetObject(Bound(TokenArgument(putShown, args, 2), token => channel.PutAsync(value, token).AsTask()));
         },
-            signature: "ch value [token]", doc: "Gives a task for putting the value on the channel (cancelled, withdrawing the put, if the CancellationToken is cancelled or the process that started it ends while it waits), which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
+            signature: ["ch", "value", "[token]"], doc: "Gives a task for putting the value on the channel (cancelled, withdrawing the put, if the CancellationToken is cancelled or the process that started it ends while it waits), which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
     }
 
     private void DefineChannels()
@@ -80,14 +80,14 @@ public sealed partial class Evaluator
         DefineChannelSelect();
         DefineBlockingTakeAndPut();
         DefineBuiltin("chan", MakeChannel,
-            signature: "[n [:drop | :slide]]",
+            signature: ["[n [:drop | :slide]]"],
             doc: "Makes a channel. With no size it has no buffer, and a put waits for a take; (chan n) has a buffer of n; (chan n :drop) drops a new value when the buffer is full, and (chan n :slide) drops the oldest.");
         DefineBuiltin("promise-chan", args => args.Count == 0
             ? new ChanValue(Chan.Promise())
             : throw EvalException.Misused("promise-chan takes no arguments"),
-            signature: "", doc: "Makes a channel that is given one value, which every take gives, before and after it arrives. Later puts are accepted and forgotten.");
+            signature: [], doc: "Makes a channel that is given one value, which every take gives, before and after it arrives. Later puts are accepted and forgotten.");
         DefineBuiltin("chan?", args => Boolean(One("chan?", args) is ChanValue),
-            signature: "x", doc: "True if x is a channel.");
+            signature: ["x"], doc: "True if x is a channel.");
 
         DefineTakeAndPut("chan-take", "chan-take", "chan-put", "chan-put");
         // What <! and >! expand to, so that an error names what was written.
@@ -98,7 +98,7 @@ public sealed partial class Evaluator
             var channel = ChanToChange("offer!", args, 0);
             return Boolean(channel.TryPut(Value("offer!", args, 1)));
         },
-            signature: "ch value", doc: "Puts the value on the channel if that needs no waiting, and says whether it did.");
+            signature: ["ch", "value"], doc: "Puts the value on the channel if that needs no waiting, and says whether it did.");
         DefineBuiltin("poll!", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("poll! takes a channel");
@@ -107,21 +107,21 @@ public sealed partial class Evaluator
             if (status == ChanTakeStatus.Faulted) throw new EvalException($"poll!: the channel was closed with an error: {channel.Error!.Message}", default, channel.Error);
             return status == ChanTakeStatus.Taken ? DotNet.ToLispish(value) : NilValue.Instance;
         },
-            signature: "ch", doc: "Takes a value from the channel if there is one without waiting, and gives it, or nil.");
+            signature: ["ch"], doc: "Takes a value from the channel if there is one without waiting, and gives it, or nil.");
         DefineBuiltin("close!", args =>
         {
             if (args.Count is < 1 or > 2) throw EvalException.Misused("close! takes a channel and optionally an error");
             var channel = ChanToChange("close!", args, 0);
             return Boolean(channel.Close(args.Count == 2 ? ErrorOf(args[1]) : null));
         },
-            signature: "ch [error]", doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained. With no error, the takers get nil once it is drained.");
+            signature: ["ch", "[error]"], doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained. With no error, the takers get nil once it is drained.");
         DefineBuiltin("chan-drop!", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("chan-drop! takes a channel");
             ChanToChange("chan-drop!", args, 0).CountDropped();
             return NilValue.Instance;
         },
-            signature: "ch", doc: "Counts an item that was meant for the channel and thrown away, such as one that could not be put because it was closed. It shows in the :dropped and :in totals of chan-info.");
+            signature: ["ch"], doc: "Counts an item that was meant for the channel and thrown away, such as one that could not be put because it was closed. It shows in the :dropped and :in totals of chan-info.");
         DefineBuiltin("timeout", args =>
         {
             if (args is not [IntValue { Value: var ms }] || ms < 0)
@@ -135,7 +135,7 @@ public sealed partial class Evaluator
                 CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             return new ChanValue(channel);
         },
-            signature: "ms", doc: "Makes a channel that closes after ms milliseconds, so a take from it waits that long and gives nil.");
+            signature: ["ms"], doc: "Makes a channel that closes after ms milliseconds, so a take from it waits that long and gives nil.");
         DefineBuiltin("chan-info", args =>
         {
             if (args.Count != 1) throw EvalException.Misused("chan-info takes a channel");
@@ -143,7 +143,7 @@ public sealed partial class Evaluator
             var snapshot = channel.Snapshot();
             return Info(snapshot);
         },
-            signature: "ch", doc: "Gives a map of the state of the channel: :kind, :capacity, :count (buffered), :pending-puts, :pending-takes, :closed?, :error, and the totals :in, :out and :dropped.");
+            signature: ["ch"], doc: "Gives a map of the state of the channel: :kind, :capacity, :count (buffered), :pending-puts, :pending-takes, :closed?, :error, and the totals :in, :out and :dropped.");
     }
 
     private static MapValue Info(ChanSnapshot s) => new(ImmutableDictionary<SExprBase, SExprBase>.Empty

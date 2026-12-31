@@ -1,0 +1,181 @@
+namespace Lispish;
+
+/// <summary>
+/// A type as it is written: what carries it in .NET, and what Lispish knows beyond that, such as a set of values, a bound
+/// or whether <c>nil</c> is allowed. Two that are written alike are equal.
+/// </summary>
+public abstract class TypeExpr : IEquatable<TypeExpr>
+{
+    /// <summary>Anything, <c>nil</c> included.</summary>
+    public static readonly TypeExpr Any = new NamedType("Any");
+
+    /// <summary>The type of <c>nil</c>.</summary>
+    public static readonly TypeExpr Nil = new NamedType("nil");
+
+    /// <inheritdoc/>
+    public bool Equals(TypeExpr? other) => other is not null && ToString() == other.ToString();
+
+    /// <inheritdoc/>
+    public sealed override bool Equals(object? obj) => Equals(obj as TypeExpr);
+
+    /// <inheritdoc/>
+    public sealed override int GetHashCode() => ToString().GetHashCode(StringComparison.Ordinal);
+
+    /// <summary>The type as a program writes it.</summary>
+    public abstract override string ToString();
+
+    private protected static string Applied(string head, IEnumerable<object> rest) => $"({string.Join(' ', rest.Prepend(head))})";
+}
+
+/// <summary>A type by its name, with the type arguments applied to it, as in <c>(List Order)</c>.</summary>
+public sealed class NamedType(string name, params TypeExpr[] arguments) : TypeExpr
+{
+    /// <summary>The name, such as <c>Integer</c>, <c>List</c> or <c>System.Uri</c>.</summary>
+    public string Name { get; } = name;
+
+    /// <summary>The types it is applied to; none for a plain name.</summary>
+    public IReadOnlyList<TypeExpr> Arguments { get; } = arguments;
+
+    /// <inheritdoc/>
+    public override string ToString() => Arguments.Count == 0 ? Name : Applied(Name, Arguments);
+}
+
+/// <summary>A type variable that a signature declares, such as the <c>A</c> of <c>name&lt;A&gt;</c>.</summary>
+public sealed class TypeVariable(string name) : TypeExpr
+{
+    /// <summary>The variable's name.</summary>
+    public string Name { get; } = name;
+
+    /// <inheritdoc/>
+    public override string ToString() => Name;
+}
+
+/// <summary>A fixed number of types, by position.</summary>
+public sealed class TupleType(params TypeExpr[] items) : TypeExpr
+{
+    /// <summary>The type of each item.</summary>
+    public IReadOnlyList<TypeExpr> Items { get; } = items;
+
+    /// <inheritdoc/>
+    public override string ToString() => Applied("Tuple", Items);
+}
+
+/// <summary>One key of a shape.</summary>
+/// <param name="Key">The key, without its colon.</param>
+/// <param name="Type">The type of what it holds.</param>
+/// <param name="Optional">Whether the key may be missing.</param>
+public sealed record ShapeEntry(string Key, TypeExpr Type, bool Optional = false);
+
+/// <summary>Any dictionary that has these keys with values of these types, in the order written.</summary>
+public sealed class ShapeType(params ShapeEntry[] entries) : TypeExpr
+{
+    /// <summary>The keys, in the order written.</summary>
+    public IReadOnlyList<ShapeEntry> Entries { get; } = entries;
+
+    /// <inheritdoc/>
+    public override string ToString() =>
+        $"{{{string.Join(' ', Entries.Select(e => e.Optional ? $":{e.Key} (Optional {e.Type})" : $":{e.Key} {e.Type}"))}}}";
+}
+
+/// <summary>One of several types, in the order written. <c>(or T nil)</c> is a <c>T</c> that may be <c>nil</c>.</summary>
+public sealed class UnionType(params TypeExpr[] choices) : TypeExpr
+{
+    /// <summary>The types, in the order written.</summary>
+    public IReadOnlyList<TypeExpr> Choices { get; } = choices;
+
+    /// <inheritdoc/>
+    public override string ToString() => Applied("or", Choices);
+}
+
+/// <summary>All of several types at once, such as two interfaces.</summary>
+public sealed class IntersectionType(params TypeExpr[] all) : TypeExpr
+{
+    /// <summary>The types, in the order written.</summary>
+    public IReadOnlyList<TypeExpr> All { get; } = all;
+
+    /// <inheritdoc/>
+    public override string ToString() => Applied("and", All);
+}
+
+/// <summary>One value of a set, and what is said of it.</summary>
+/// <param name="Value">A keyword, string, number, character, boolean or <c>nil</c>.</param>
+/// <param name="Description">What it means, or null.</param>
+public sealed record TypeValue(SExprBase Value, string? Description = null);
+
+/// <summary>A set of values: <c>one-of</c>, or <c>suggest</c> where other values are taken too.</summary>
+public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
+{
+    /// <summary>Whether the values are offered and not enforced.</summary>
+    public bool Open { get; } = open;
+
+    /// <summary>The values, in the order written.</summary>
+    public IReadOnlyList<TypeValue> Values { get; } = values;
+
+    /// <inheritdoc/>
+    public override string ToString() => Applied(Open ? "suggest" : "one-of",
+        Values.Select(v => v.Description is null ? v.Value.ToSyntax() : $"({v.Value.ToSyntax()} {new StringValue(v.Description).ToSyntax()})"));
+}
+
+/// <summary>A constraint on a value of a type.</summary>
+/// <param name="Name">The constraint, without its colon, such as <c>min</c>.</param>
+/// <param name="Value">What it is held to.</param>
+public sealed record Bound(string Name, SExprBase Value);
+
+/// <summary>A type with bounds, such as <c>(Integer :min 0)</c>.</summary>
+public sealed class BoundedType(TypeExpr type, params Bound[] bounds) : TypeExpr
+{
+    /// <summary>The type that is bounded.</summary>
+    public TypeExpr Type { get; } = type;
+
+    /// <summary>The bounds, in the order written.</summary>
+    public IReadOnlyList<Bound> Bounds { get; } = bounds;
+
+    /// <inheritdoc/>
+    public override string ToString()
+    {
+        var rest = string.Join(' ', Bounds.Select(b => $":{b.Name} {b.Value.ToSyntax()}"));
+        var type = Type.ToString();
+        return type.EndsWith(')') ? $"{type[..^1]} {rest})" : $"({type} {rest})";
+    }
+}
+
+/// <summary>A type with a test that only running can answer.</summary>
+public sealed class WhereType(TypeExpr type, SExprBase test, string description) : TypeExpr
+{
+    /// <summary>The type the value has before the test.</summary>
+    public TypeExpr Type { get; } = type;
+
+    /// <summary>The test, as written.</summary>
+    public SExprBase Test { get; } = test;
+
+    /// <summary>What an error says when the test fails.</summary>
+    public string Description { get; } = description;
+
+    /// <inheritdoc/>
+    public override string ToString() => Applied("where", [Type, Test.ToSyntax(), new StringValue(Description).ToSyntax()]);
+}
+
+/// <summary>A function and its result, as <c>(fn [A] B)</c>.</summary>
+public sealed class FunctionType(IReadOnlyList<TypeExpr> parameters, TypeExpr result, TypeExpr? rest = null, ShapeType? keys = null) : TypeExpr
+{
+    /// <summary>The types of the positional parameters.</summary>
+    public IReadOnlyList<TypeExpr> Parameters { get; } = parameters;
+
+    /// <summary>The type of each further argument, or null if there are none.</summary>
+    public TypeExpr? Rest { get; } = rest;
+
+    /// <summary>The named arguments, or null if there are none.</summary>
+    public ShapeType? Keys { get; } = keys;
+
+    /// <summary>What it returns.</summary>
+    public TypeExpr Result { get; } = result;
+
+    /// <inheritdoc/>
+    public override string ToString()
+    {
+        var parameters = Parameters.Select(p => p.ToString());
+        if (Rest is not null) parameters = parameters.Append($"& {Rest}");
+        if (Keys is not null) parameters = parameters.Append($"&key {Keys}");
+        return $"(fn [{string.Join(' ', parameters)}] {Result})";
+    }
+}

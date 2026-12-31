@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ signature-not-a-name.lsp:1:12
+  │
+1 │ (signature 5)
+  │            ^ this is an Integer
+
+The signature macro expects this argument to be:
+
+    a name, such as map
+
+But this argument has this value:
+
+    5

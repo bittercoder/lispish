@@ -9,15 +9,15 @@ public sealed partial class Evaluator
     private void DefineFrameCombining()
     {
         DefineFrameVerb("%frame-describe", "f/describe", args => Described(AsFrame("f/describe", args[0])),
-            signature: "frame", doc: "A frame that describes the columns of a frame.");
+            signature: ["frame"], doc: "A frame that describes the columns of a frame.");
         DefineFrameVerb("%frame-append", "f/append", args => Appended(ItemsOf(args[0])),
-            signature: "frames", doc: "The rows of frames, one after another.");
+            signature: ["frames"], doc: "The rows of frames, one after another.");
         DefineFrameVerb("%frame-join", "f/join", args => Joined(args[0], args[1], args[2]),
-            signature: "left right options", doc: "Two frames matched on key columns.");
+            signature: ["left", "right", "options"], doc: "Two frames matched on key columns.");
         DefineFrameVerb("%frame-pivot-longer", "f/pivot-longer", args => PivotedLonger(args[0], args[1], args[2]),
-            signature: "frame columns options", doc: "A frame with columns turned into rows.");
+            signature: ["frame", "columns", "options"], doc: "A frame with columns turned into rows.");
         DefineFrameVerb("%frame-pivot-wider", "f/pivot-wider", args => PivotedWider(args[0], args[1]),
-            signature: "frame options", doc: "A frame with rows turned into columns.");
+            signature: ["frame", "options"], doc: "A frame with rows turned into columns.");
     }
 
     // The options that follow a function's other arguments, each with the place of its value among the arguments.

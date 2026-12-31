@@ -21,45 +21,45 @@ public sealed partial class Evaluator
 
         DefineBuiltin("%frame?",
             args => Boolean(args[0] is FrameValue),
-            signature: "x", doc: "True if x is a data frame.");
+            signature: ["x"], doc: "True if x is a data frame.");
         DefineBuiltin("%frame-bundle",
             args => FrameBundle(args[0], args[1]),
-            signature: "frame options", doc: "What a frame is displayed as.");
+            signature: ["frame", "options"], doc: "What a frame is displayed as.");
         DefineBuiltin("%frame-columns",
             args => FrameFromColumns(args[0]),
-            signature: "names-and-values", doc: "A frame from column names and their values, in pairs.");
+            signature: ["names-and-values"], doc: "A frame from column names and their values, in pairs.");
         DefineBuiltin("%frame-rows",
             args => FrameFromRows(args[0], args[1]),
-            signature: "names rows", doc: "A frame from column names and rows of values.");
+            signature: ["names", "rows"], doc: "A frame from column names and rows of values.");
         DefineBuiltin("%frame-from",
             args => FrameFrom(args[0]),
-            signature: "items", doc: "A frame from records, maps or .NET objects.");
+            signature: ["items"], doc: "A frame from records, maps or .NET objects.");
         DefineBuiltin("%frame-height",
             args => Numbers.Int(AsFrame("count", args[0]).Height),
-            signature: "frame", doc: "The number of rows of a frame.");
+            signature: ["frame"], doc: "The number of rows of a frame.");
         DefineBuiltin("%frame-shape", args =>
         {
             var frame = AsFrame("f/shape", args[0]);
             return VectorValue.Of([Numbers.Int(frame.Height), Numbers.Int(frame.Width)]);
         },
-            signature: "frame", doc: "The numbers of rows and columns of a frame.");
+            signature: ["frame"], doc: "The numbers of rows and columns of a frame.");
         DefineBuiltin("%frame-column-names",
             args =>
             VectorValue.Of(AsFrame("f/column-names", args[0]).Columns.Select(c => new KeywordValue(c.Name))),
-            signature: "frame", doc: "The names of a frame's columns, as keywords.");
+            signature: ["frame"], doc: "The names of a frame's columns, as keywords.");
         DefineBuiltin("%frame-column", args =>
         {
             var column = Column("f/column", AsFrame("f/column", args[0]), args[1], 1);
             return VectorValue.Of(Enumerable.Range(0, column.Length).Select(i => column[i]));
         },
-            signature: "frame name", doc: "The values of a column of a frame, as a vector.");
+            signature: ["frame", "name"], doc: "The values of a column of a frame, as a vector.");
         DefineBuiltin("%frame-row", args =>
         {
             var frame = AsFrame("f/row", args[0]);
             var row = RowNumber("f/row", args[1], 1);
             return row >= 0 && row < frame.Height ? frame.Row((int)row) : NilValue.Instance;
         },
-            signature: "frame row", doc: "A row of a frame as a map, or nil.");
+            signature: ["frame", "row"], doc: "A row of a frame as a map, or nil.");
         DefineBuiltin("%frame-cell", args =>
         {
             var frame = AsFrame("f/cell", args[0]);
@@ -76,7 +76,7 @@ public sealed partial class Evaluator
             var column = Column("f/cell", frame, args[2], 2);
             return row >= 0 && row < column.Length ? column[(int)row] : NilValue.Instance;
         },
-            signature: "frame row name", doc: "A cell of a frame, or nil.");
+            signature: ["frame", "row", "name"], doc: "A cell of a frame, or nil.");
         DefineBuiltin("%frame-schema", args =>
         {
             var columns = AsFrame("f/schema", args[0]).Columns;
@@ -85,7 +85,7 @@ public sealed partial class Evaluator
                 FrameColumn.Of("type", [.. columns.Select(c => new KeywordValue(c.Type.Name()))])
             ], columns.Length);
         },
-            signature: "frame", doc: "A frame of the names and types of a frame's columns.");
+            signature: ["frame"], doc: "A frame of the names and types of a frame's columns.");
     }
 
     // The bundle of a frame as show-frame draws it, from the options it was given.

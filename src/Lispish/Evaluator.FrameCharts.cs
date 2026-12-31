@@ -15,16 +15,16 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("%frame-bar",
             args => Chart(FrameChart.Kind.Bar, args[0], args[1]),
-            signature: "frame options", doc: "The bundle of a bar chart.");
+            signature: ["frame", "options"], doc: "The bundle of a bar chart.");
         DefineBuiltin("%frame-line",
             args => Chart(FrameChart.Kind.Line, args[0], args[1]),
-            signature: "frame options", doc: "The bundle of a line chart.");
+            signature: ["frame", "options"], doc: "The bundle of a line chart.");
         DefineBuiltin("%frame-scatter",
             args => Chart(FrameChart.Kind.Scatter, args[0], args[1]),
-            signature: "frame options", doc: "The bundle of a scatter chart.");
+            signature: ["frame", "options"], doc: "The bundle of a scatter chart.");
         DefineBuiltin("%frame-histogram",
             args => Histogram(args[0], args[1], args[2]),
-            signature: "frame column options", doc: "The bundle of a histogram.");
+            signature: ["frame", "column", "options"], doc: "The bundle of a histogram.");
     }
 
     private FrameValue ChartData(string function, SExprBase value) =>
