@@ -182,3 +182,48 @@ public class ComputedTypeCheckTests
         Assert.Contains(said, new Completer(evaluator).TypedHelp(text[start..end], text, end)!.Doc);
     }
 }
+
+public class MatchTypeTests
+{
+    private const string Element = "(deftype Element<T> (match-type T [E] (List E) E (Vector E) E _ T))\n";
+
+    private static string Run(string code)
+    {
+        using var evaluator = new Evaluator();
+        return evaluator.EvalAll(code).ToSyntax();
+    }
+
+    private static string Fails(string code) => Assert.Throws<EvalException>(() => Run(code)).Detail;
+
+    [Theory]
+    [InlineData("(Element (List Int32))", "Int32")]
+    [InlineData("(Element (Vector String))", "String")]
+    [InlineData("(Element String)", "String")]
+    [InlineData("(Element (or (List Int32) String))", "(or Int32 String)")]
+    [InlineData("(match-type {:id Int64} [E] {:id E} E _ String)", "Int64")]
+    public void The_first_pattern_that_fits_wins(string written, string worked) =>
+        Assert.Contains($":type \"{worked}\"", Run($"{Element}(defn f [(x :type {written})] x) (signature f)"));
+
+    [Fact]
+    public void A_variable_waits_until_it_is_filled() =>
+        Assert.Equal("1", Run(Element + "(defn f<T> [(x :type T)] :returns (Element T) (first x)) (f (list 1))"));
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Element (List Int32)))] x) (f \"a\")",
+        "f: x must be Int32, but was given \"a\", a String. (Element (List Int32)) is Int32, as (List Int32) fits (List E)")]
+    [InlineData("(defn f [] :returns (Element String) 1) (f)",
+        "f: the result must be String, but is 1, an Integer. (Element String) is String, as String fits no pattern before _")]
+    [InlineData("(deftype X (match-type String [E] (List E) E))", "match-type ends with _, so that there is always an answer")]
+    [InlineData("(deftype X (match-type String [E] (List E) E Int32 E))", "match-type ends with _, so that there is always an answer")]
+    [InlineData("(deftype X (match-type String [E] _ E _ Int32))", "match-type: _ comes last, as it fits every type")]
+    [InlineData("(deftype Loop<T> (match-type T [E] (List E) (Loop E) _ T))", "unknown type operator Loop")]
+    public void A_mistake_is_said(string code, string message) => Assert.StartsWith(message, Fails(Element + code));
+
+    [Fact]
+    public void The_signature_line_shows_the_answer()
+    {
+        const string text = Element + "(defn f [(x :type (Element (List Int32)))] x)\n(f ";
+        using var evaluator = new Evaluator();
+        Assert.Equal("(f (x :type Int32))", new SignatureHelper(evaluator).At(text, text.Length)!.Label);
+    }
+}

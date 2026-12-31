@@ -27,37 +27,44 @@ internal static class TextTypes
             if (((Symbol)form.First).Name == "defrecord")
             {
                 if (form.Count > 2 && form[1] is Symbol record)
-                    known[record.Name] = new NamedType(record.Name) { Fields = Fields(form, Named) };
+                    known[record.Name] = new RecordStaticType(record.Name,
+                        new Lazy<IReadOnlyList<RecordStaticType.Field>>(Fields(form, Named)));
             }
             else if (Read(form, Named) is var (name, type))
             {
                 aliases.Add((name, type));
-                known[name] = type.Named(name);
+                known[name] = type is GenericType ? type : type.Named(name);
             }
 
         return (aliases, known);
     }
 
-    /// <summary>The fields of a record as a defrecord writes them; a type that cannot be read is Any.</summary>
-    public static ShapeType Fields(List form, Func<Symbol, TypeExpr> named)
+    // The fields of a record as a defrecord writes them; a type that cannot be read is Any.
+    private static List<RecordStaticType.Field> Fields(List form, Func<Symbol, TypeExpr> named)
     {
         while (MetaClause.Take(form, 2) is (var left, { })) form = left;
         var at = form.Count > 2 && form[2] is KeywordValue { Name: "struct" } ? 3 : 2;
         var fields = form.Count > at ? BindingList.Items(form[at]) : null;
-        return new ShapeType([.. (fields ?? []).Select(written => Field(MetaClause.Strip(written).Bare, named)).OfType<ShapeEntry>()]);
-    }
+        var read = new List<RecordStaticType.Field>();
+        foreach (var written in fields ?? [])
+        {
+            var bare = MetaClause.Strip(written).Bare;
+            var (field, type) = TypeSyntax.IsAnnotated(bare) ? TypeSyntax.Split((List)bare) : (bare, null);
+            if (field is not Symbol name) continue;
+            var meant = TypeExpr.Any;
+            try
+            {
+                if (type is not null) meant = TypeSyntax.Read(type, named);
+            }
+            catch (EvalException)
+            {
+                // The form's own check says what is wrong with it.
+            }
 
-    private static ShapeEntry? Field(SExprBase written, Func<Symbol, TypeExpr> named)
-    {
-        try
-        {
-            var (field, type) = written is List list && TypeSyntax.IsAnnotated(list) ? TypeSyntax.Split(list) : (written, null);
-            return field is Symbol name ? new ShapeEntry(name.Name, type is null ? TypeExpr.Any : TypeSyntax.Read(type, named)) : null;
+            read.Add(new(name.Name, meant, default));
         }
-        catch (EvalException)
-        {
-            return written is List { First: Symbol name } ? new ShapeEntry(name.Name, TypeExpr.Any) : null;
-        }
+
+        return read;
     }
 
     public static IEnumerable<(string Name, Constraint Constraint)> Constraints(string text)
@@ -97,8 +104,12 @@ internal static class TextTypes
     {
         try
         {
-            var (name, _, type) = Evaluator.ReadDeftype(form);
-            return (name.Name, TypeSyntax.Read(type, named));
+            var (full, _, type) = Evaluator.ReadDeftype(form);
+            var (name, variables) = GenericName.Split(full.Name);
+            var read = TypeSyntax.Read(type, symbol => variables.Contains(symbol.Name)
+                ? new TypeVariable(symbol.Name)
+                : named(symbol));
+            return (name, variables.Count == 0 ? read : new GenericType(name, variables, read));
         }
         catch (EvalException)
         {

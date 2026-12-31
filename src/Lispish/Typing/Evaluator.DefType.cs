@@ -20,16 +20,7 @@ public sealed partial class Evaluator
                     Hint = "Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535))."
                 }
             };
-        if (name.Name.Contains('<'))
-            throw new EvalException($"deftype: {name.Name} cannot have type variables yet", name.Position)
-            {
-                Explain = _ => new Diagnostic("Type variables on a type")
-                {
-                    Primary = new Label(default, "a type has no variables yet"),
-                    Hint = "Write one deftype for each type that it is used with."
-                }
-            };
-        RequireIdentifier(name.Name, name, "deftype");
+        RequireIdentifier(GenericName.Bare(name.Name), name, "deftype");
         return (name, doc?.Value, items[^1]);
     }
 
@@ -47,9 +38,13 @@ public sealed partial class Evaluator
 
     internal Symbol EvalDeftype(List form, Environment env)
     {
-        var (name, doc, written) = ReadDeftype(form);
+        var (full, doc, written) = ReadDeftype(form);
+        var (name, variables) = (GenericName.Bare(full), GenericName.Split(full.Name).Variables);
         RequireBindable(name, env);
-        var type = ReadType(written, env).Named(name.Name);
+        var read = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)
+            ? new TypeVariable(symbol.Name)
+            : TypeNamedBy(symbol, env), keyword => ConstraintNamedBy(keyword, env));
+        var type = variables.Count == 0 ? read.Named(name.Name) : new GenericType(name.Name, variables, read);
         env.Define(name.Name, new TypeAliasValue(name.Name, type, doc));
         _aliasedTypes[name.Name] = true;
         return name;

@@ -182,6 +182,7 @@ internal static class TypePlace
         {
             "one-of" or "suggest" => [],
             "where" => arguments.Take(1).SelectMany(c => Named(text, c)),
+            MatchType.Word => arguments.Where((c, i) => i != 1 && Word(text, c) != "_").SelectMany(c => Named(text, c)),
             MatchArg.Word => arguments.Skip(1).Where((_, i) => i % 2 == 1).SelectMany(c => Named(text, c)),
             _ => arguments.SelectMany(c => Named(text, c))
         };
@@ -201,6 +202,7 @@ internal static class TypePlace
             "Pick" or "Omit" or "Get" => before == 0 ? Part.Type : Part.Key,
             "Merge" or "Partial" or "KeysOf" => Part.Type,
             MatchArg.Word => before == 0 || before % 2 == 1 ? Part.Key : Part.Type,
+            MatchType.Word => before == 1 ? Part.Other : Part.Type,
             _ when last.StartsWith(':') && last != ":type" => Part.Other,
             "Integer" or "Number" or "String" => Part.Bounds,
             "or" or "Tuple" or "Optional" => Part.Type,

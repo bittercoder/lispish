@@ -97,3 +97,7 @@
   "A function's result, which the value of an argument picks. Where only running can tell the value, it is any of them."
   [ parameter value type value type...]
   "(defn f [(as :type (one-of :n :s))] :returns (match-arg as :n Int32 :s String) (if (= as :n) 1 \"1\"))")
+(deftype-operator match-type
+  "The result of the first pattern that the type fits. [E] names what the patterns fill, and _ comes last."
+  [type [variable...] pattern result _ result]
+  "(match-type (List Int32) [E] (List E) E _ String)")

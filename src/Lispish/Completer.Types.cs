@@ -181,11 +181,12 @@ public sealed partial class Completer
     // What a computed type, or a name that was given to one, works out to where the cursor is.
     private NameHelp? ComputedHelp(string name, string text, TypePlace.Found place)
     {
-        if (ComputedTypes.Operators.Contains(name) && place.List is { } list
+        if (place.List is { Children: [var head, ..] } list && text[head.Start..head.End] == name
             && ReadInText(text, list) is { Rule: not null } worked)
         {
-            var op = TypeHelp.Operators[name];
-            return new(op.Signature, "type", $"{op.Doc}\n\nHere it is `{worked}`.", op.Example);
+            var op = TypeHelp.Operators.GetValueOrDefault(name);
+            var here = $"Here it is `{worked}`.";
+            return new(op?.Signature ?? worked.Rule, "type", op is null ? here : $"{op.Doc}\n\n{here}", op?.Example);
         }
 
         return place.Part == TypePlace.Part.Type

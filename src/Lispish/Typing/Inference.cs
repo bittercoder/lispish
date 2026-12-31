@@ -1,0 +1,456 @@
+namespace Lispish;
+
+// A type that was worked out, and why it is what it is, for an error to say.
+internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePosition At = default);
+
+// What a name calls, as far as the types of a call are worked out from it.
+internal abstract record Callable
+{
+    // A function of the program's that declares types.
+    internal sealed record Program(ClosureValue Closure) : Callable;
+
+    internal sealed record Library(CallSignature Signature) : Callable;
+
+    internal sealed record Constructor(RecordStaticType Record) : Callable;
+}
+
+// What inference asks of whatever reads the program: what names are declared as, bound to and call.
+internal interface ITypeSource
+{
+    Inferred? Declared(Symbol name);
+
+    // Where the one local or definition that a name means is declared, or null.
+    int? BindingOf(Symbol name);
+
+    Callable? CalleeOf(Symbol head);
+
+    void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
+}
+
+// The types of code that declares none, worked out on demand: from literals, what is declared, what functions return and
+// what goes through the type variables of their signatures. Unknown is null, and nothing is said of it.
+internal sealed class Inference(ITypeSource source)
+{
+    private readonly Dictionary<int, Func<Inferred?>> _bindings = [];
+
+    private readonly Dictionary<int, Inferred?> _bound = [];
+
+    private readonly Dictionary<List, Inferred?> _calls = new(ReferenceEqualityComparer.Instance);
+
+    // What is being worked out, so that a definition in terms of itself ends.
+    private readonly HashSet<int> _working = [];
+
+    private int _depth;
+
+    public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
+
+    public void BindValue(int declaration, Symbol name, SExprBase value) => Bind(declaration, () =>
+        TypeOf(value) is not { } found ? null : found with { Why = found.Why ?? $"{name.Name} is {Said(value)}" });
+
+    // The names that were worked out, with where each is declared.
+    public IEnumerable<(int Declaration, TypeExpr Type)> Bound()
+    {
+        foreach (var declaration in _bindings.Keys)
+            if (OfBinding(declaration) is { } found)
+                yield return (declaration, found.Type);
+    }
+
+    public Inferred? TypeOf(SExprBase code)
+    {
+        if (_depth > 40) return null;
+        _depth++;
+        try
+        {
+            return code switch
+            {
+                StringValue => new(new NamedType("String")),
+                IntValue or BigIntValue or ByteValue => new(new NamedType("Integer")),
+                DecimalValue => new(new NamedType("Decimal")),
+                DoubleValue => new(new NamedType("Double")),
+                BooleanValue => new(new NamedType("Boolean")),
+                KeywordValue => new(new NamedType("Keyword")),
+                CharacterValue => new(new NamedType("Char")),
+                NilValue => new(TypeExpr.Nil),
+                Symbol symbol => source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null),
+                VectorValue vector => Items("Vector", vector.Items),
+                SetValue set => Items("Set", set.Items),
+                MapValue map => Map(map),
+                List { IsEmpty: false } call => Call(call),
+                _ => null
+            };
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
+    private Inferred? OfBinding(int declaration)
+    {
+        if (_bound.TryGetValue(declaration, out var found)) return found;
+        if (!_bindings.TryGetValue(declaration, out var work) || !_working.Add(declaration)) return null;
+        found = work();
+        _working.Remove(declaration);
+        return _bound[declaration] = found;
+    }
+
+    private Inferred? Items(string container, IEnumerable<SExprBase> items)
+    {
+        TypeExpr? joined = null;
+        Inferred? first = null;
+        foreach (var item in items)
+        {
+            if (TypeOf(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
+            first ??= found;
+            joined = joined is null ? found.Type : Unify.Join(joined, found.Type);
+        }
+
+        return new(new NamedType(container, joined ?? TypeExpr.Any), first?.Why, first?.At ?? default);
+    }
+
+    private Inferred Map(MapValue map)
+    {
+        var keys = Items("Map", map.Items.Keys)!.Type as NamedType;
+        var values = Items("Map", map.Items.Values)!.Type as NamedType;
+        return new(new NamedType("Map", keys!.Arguments[0], values!.Arguments[0]));
+    }
+
+    private Inferred? Call(List call)
+    {
+        if (_calls.TryGetValue(call, out var known)) return known;
+        _calls[call] = null;
+        return _calls[call] = Worked(call);
+    }
+
+    private Inferred? Worked(List call)
+    {
+        var arguments = call.Rest.ToArray();
+        if (call.First is KeywordValue key)
+            return arguments is [var target] && TypeOf(target) is { } record ? Field(key, record, target, call.Position) : null;
+        if (call.First is not Symbol head || source.CalleeOf(head) is not { } callee) return null;
+        switch (callee)
+        {
+            case Callable.Constructor made:
+                return new(made.Record);
+            case Callable.Program { Closure: var closure }:
+                if (closure.IsAsync) return null;
+                if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
+                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call);
+                if (closure.Returns is { Type.Match: { } match } all && match.ArgumentOf(closure, call) is { } given
+                    && match.For(all.Type, given) is { Because: not null } chosen)
+                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Because}", all.At);
+                return closure.Returns is { } returns
+                    ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At)
+                    : null;
+            case Callable.Library { Signature: var signature }:
+                if (!signature.Accepts(arguments.Length)) return null;
+                if (Special(head.Name, arguments) is { } special) return special;
+                if (signature.Parameters.Any(p => p.Type is { } t && (Unify.HasVariables(t) || HasFunction(t))))
+                    return Generically(head.Name, ParametersOf(signature, arguments.Length), signature.Result, arguments, call);
+                if (head.Name is "+" or "-" or "*" or "inc" or "dec" && SameNumber(arguments) is { } number) return number;
+                return signature.Result is { } result && !result.Equals(TypeExpr.Any)
+                    ? new(result, $"{head.Name} returns {Unify.Show(result)}")
+                    : null;
+            default:
+                return null;
+        }
+    }
+
+    // What a signature cannot say.
+    private Inferred? Special(string name, SExprBase[] arguments)
+    {
+        switch (name)
+        {
+            case "sort" or "sort-by" when arguments.Length > 0:
+                return TypeOf(arguments[^1]) is { } sorted && ItemsOf(sorted.Type, "Seq") is { } item
+                    ? sorted with { Type = new NamedType("Seq", item) }
+                    : null;
+            case "conj" when arguments.Length > 1:
+                if (TypeOf(arguments[0]) is not { Type: NamedType { Arguments: [var held] } container } into) return null;
+                foreach (var added in arguments.Skip(1))
+                    held = Unify.Join(held, TypeOf(added)?.Type ?? TypeExpr.Any);
+                return into with { Type = new NamedType(container.Name, held) };
+            case "get" when arguments.Length >= 2:
+                if (TypeOf(arguments[0]) is not { } target) return null;
+                if (target.Type is NamedType { Name: "Map", Arguments: [_, var value] })
+                    return arguments.Length == 2 && !value.Equals(TypeExpr.Any)
+                        ? target with { Type = TypeSubstitution.Union(value, TypeExpr.Nil) }
+                        : null;
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private static bool HasFunction(TypeExpr type) =>
+        type is FunctionType || type is UnionType union && union.Choices.Any(HasFunction);
+
+    // Numbers of one kind stay that kind.
+    private Inferred? SameNumber(SExprBase[] arguments)
+    {
+        Inferred? one = null;
+        foreach (var argument in arguments)
+        {
+            if (TypeOf(argument) is not { Type: NamedType { Name: "Integer" or "Decimal" or "Double" } named } found) return null;
+            if (one is not null && !one.Type.Equals(named)) return null;
+            one ??= found;
+        }
+
+        return one;
+    }
+
+    private sealed record Wanted(string Name, TypeExpr? Type, bool IsRest = false);
+
+    // The parameter that each argument is for, as far as they are given by their place.
+    private static List<Wanted> ParametersOf(ClosureValue closure) =>
+    [
+        .. closure.Parameters.Take(closure.Parameters.Length - closure.KeyCount)
+            .Select((name, i) => new Wanted(name, closure.Types?.Each[i]?.Type,
+                closure.IsVariadic && i == closure.Required + closure.OptionalCount))
+    ];
+
+    private static List<Wanted> ParametersOf(CallSignature signature, int given)
+    {
+        var parameters = signature.Parameters.Where(p => p.Kind != ParameterKind.Key)
+            .Select(p => new Wanted(p.Name, p.Type, p.Kind == ParameterKind.Rest)).ToList();
+        // With no start, the second argument of reduce is the items, of which the first is the start.
+        if (signature.Name == "reduce" && given == 2 && parameters is [var f, var x, ..])
+            return [f, x with { Name = "coll", Type = new UnionType(new NamedType("Seq", new TypeVariable("A")), TypeExpr.Nil) }];
+        return parameters;
+    }
+
+    private sealed class Bindings
+    {
+        private readonly Dictionary<string, Inferred> _found = new(StringComparer.Ordinal);
+
+        public Inferred? this[string variable] => _found.GetValueOrDefault(variable);
+
+        public TypeExpr Apply(TypeExpr type) =>
+            TypeSubstitution.Of(type, v => _found.GetValueOrDefault(v.Name)?.Type ?? TypeExpr.Any);
+
+        public void Forget(TypeExpr type) => TypeSubstitution.Of(type, v =>
+        {
+            _found.Remove(v.Name);
+            return null;
+        });
+
+        // What a type says of the variables, given what is there.
+        public void Match(TypeExpr wanted, TypeExpr given, Inferred origin)
+        {
+            switch (wanted)
+            {
+                case TypeVariable variable:
+                    if (given.Equals(TypeExpr.Any)) return;
+                    _found[variable.Name] = _found.TryGetValue(variable.Name, out var held)
+                        ? held with { Type = Unify.Join(held.Type, given) }
+                        : origin with { Type = given };
+                    break;
+                case UnionType union:
+                    foreach (var choice in union.Choices.Where(c => !c.Equals(TypeExpr.Nil)))
+                        Match(choice, TypeSubstitution.WithoutNil(given), origin);
+                    break;
+                case NamedType { Arguments: [var item] } container:
+                    if (ItemsOf(given, container.Name) is { } items) Match(item, items, origin);
+                    break;
+                case NamedType { Name: "Map", Arguments: [var key, var value] }:
+                    if (given is NamedType { Name: "Map", Arguments: [var k, var v] })
+                    {
+                        Match(key, k, origin);
+                        Match(value, v, origin);
+                    }
+
+                    break;
+                case TupleType tuple when given is TupleType other && other.Items.Count == tuple.Items.Count:
+                    for (var i = 0; i < tuple.Items.Count; i++) Match(tuple.Items[i], other.Items[i], origin);
+                    break;
+            }
+        }
+    }
+
+    // What walking a value gives, or null where it cannot be told.
+    private static TypeExpr? ItemsOf(TypeExpr type, string container) => type switch
+    {
+        NamedType { Name: "String" } when container == "Seq" => new NamedType("Char"),
+        NamedType { Arguments: [var item], Name: var name } when container == "Seq" || name == container => item,
+        UnionType union when TypeSubstitution.WithoutNil(union) is var one && one != union => ItemsOf(one, container),
+        _ => null
+    };
+
+    private Inferred? Generically(string name, List<Wanted> parameters, TypeExpr? result, SExprBase[] arguments, List call)
+    {
+        var bindings = new Bindings();
+        var wanted = arguments.Select((_, i) => i < parameters.Count && !parameters[i].IsRest
+            ? parameters[i]
+            : parameters.LastOrDefault(p => p.IsRest)).ToArray();
+
+        // What is not a function is read first, as it says what a function is given.
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            if (wanted[i]?.Type is not { } type || FunctionOf(type) is not null || TypeOf(arguments[i]) is not { } given) continue;
+            bindings.Match(type, given.Type, given);
+        }
+
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            if (wanted[i]?.Type is not { } type || FunctionOf(type) is not { } function) continue;
+            var (given, origin) = GivenTo(name, function, bindings, arguments, i);
+            if (ResultOf(name, arguments[i], given, origin, call) is not { } gave)
+            {
+                // What it gives may be anything, so what else is bound to the variable says too little.
+                bindings.Forget(function.Result);
+                continue;
+            }
+
+            var asked = bindings.Apply(function.Result);
+            if (!Unify.HasVariables(function.Result) && Unify.Never(gave.Type, function.Result))
+                source.Report(
+                    $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
+                    PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
+                    asked.ToString() == "Boolean"
+                        ? "To ask whether there is a value, use some?."
+                        : $"Give {name} a function that gives {Unify.Show(asked)}.");
+            else bindings.Match(function.Result, gave.Type, gave);
+        }
+
+        if (result is null) return null;
+        if (result is TypeVariable variable && bindings[variable.Name] is null) return null;
+        var type_ = bindings.Apply(result);
+        if (type_.Equals(TypeExpr.Any)) return null;
+        var from = OriginIn(result, bindings);
+        return new(type_, from?.Why ?? $"{name} gives {Unify.Show(type_)}", from?.At ?? default);
+    }
+
+    private static Inferred? OriginIn(TypeExpr type, Bindings bindings) => type switch
+    {
+        TypeVariable v => bindings[v.Name],
+        NamedType n => n.Arguments.Select(a => OriginIn(a, bindings)).FirstOrDefault(o => o is not null),
+        UnionType u => u.Choices.Select(c => OriginIn(c, bindings)).FirstOrDefault(o => o is not null),
+        _ => null
+    };
+
+    private static FunctionType? FunctionOf(TypeExpr type) => type switch
+    {
+        FunctionType function => function,
+        UnionType union => union.Choices.OfType<FunctionType>().FirstOrDefault(),
+        _ => null
+    };
+
+    // What the function that a call takes is given. Over several collections, it is given an item of each.
+    private (List<TypeExpr> Types, Inferred? Origin) GivenTo(string name, FunctionType function, Bindings bindings,
+        SExprBase[] arguments, int at)
+    {
+        var types = function.Parameters.Select(bindings.Apply).ToList();
+        if (name is "map" or "mapcat" && arguments.Length > at + 2)
+            types = [.. arguments.Skip(at + 1).Select(a => TypeOf(a) is { } found ? ItemsOf(found.Type, "Seq") ?? TypeExpr.Any : TypeExpr.Any)];
+        var origin = function.Parameters.Select(p => p is TypeVariable v ? bindings[v.Name] : null).LastOrDefault(o => o is not null);
+        return (types, origin);
+    }
+
+    // The type that a parameter of a written function takes, where it is given to a call that says.
+    public Inferred? ParameterOf(List call, int argument, int parameter)
+    {
+        var arguments = call.Rest.ToArray();
+        if (call.First is not Symbol head || source.CalleeOf(head) is not { } callee) return null;
+        var parameters = callee switch
+        {
+            Callable.Program { Closure: var closure } => ParametersOf(closure),
+            Callable.Library { Signature: var signature } => ParametersOf(signature, arguments.Length),
+            _ => null
+        };
+        // What reduce has so far may be what the function gave last, which is not known yet.
+        if (head.Name == "reduce" && parameter == 0) return null;
+        if (parameters is null || argument >= parameters.Count || parameters[argument].Type is not { } type
+            || FunctionOf(type) is not { } function)
+            return null;
+
+        var bindings = new Bindings();
+        for (var i = 0; i < arguments.Length && i < parameters.Count; i++)
+            if (parameters[i].Type is { } other && FunctionOf(other) is null && TypeOf(arguments[i]) is { } given)
+                bindings.Match(other, given.Type, given);
+        var (types, origin) = GivenTo(head.Name, function, bindings, arguments, argument);
+        if (parameter >= types.Count || types[parameter].Equals(TypeExpr.Any)) return null;
+        var items = arguments.Length > argument + 1 ? $", an item of {Said(arguments[^1])}" : "";
+        return new(types[parameter], $"this is {Article(Unify.Show(types[parameter]))}{items}", origin?.At ?? default);
+    }
+
+    private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call)
+    {
+        switch (written)
+        {
+            case KeywordValue key when given is [var target] && !target.Equals(TypeExpr.Any):
+                return Field(key, new(target, origin?.Why, origin?.At ?? default), call.Rest.Last(), PositionOf(written, call));
+            case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
+                return TypeOf(lambda.Last());
+            case Symbol symbol when source.CalleeOf(symbol) is { } callee:
+                return ResultOfNamed(caller, symbol, callee, given, origin, call);
+            default:
+                return null;
+        }
+    }
+
+    private Inferred? ResultOfNamed(string caller, Symbol name, Callable callee, List<TypeExpr> given, Inferred? origin, List call)
+    {
+        var parameters = callee switch
+        {
+            Callable.Program { Closure: var closure } => ParametersOf(closure),
+            Callable.Library { Signature: var signature } => ParametersOf(signature, given.Count),
+            _ => null
+        };
+        var result = callee switch
+        {
+            Callable.Program { Closure: var closure } => closure.Returns?.Type,
+            Callable.Library { Signature: var signature } => signature.Result,
+            Callable.Constructor made => made.Record,
+            _ => null
+        };
+        var bindings = new Bindings();
+        for (var i = 0; parameters is not null && i < given.Count; i++)
+        {
+            var parameter = i < parameters.Count && !parameters[i].IsRest ? parameters[i] : parameters.LastOrDefault(p => p.IsRest);
+            if (parameter?.Type is not { } type) continue;
+            var from = new Inferred(given[i], origin?.Why, origin?.At ?? default);
+            if (callee is Callable.Program && !Unify.HasVariables(type) && Unify.Never(given[i], type))
+                source.Report(
+                    $"{caller}: {name.Name} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given[i]))}",
+                    PositionOf(name, call), $"this is called with each item", from,
+                    $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given[i]))}.");
+            bindings.Match(type, given[i], from);
+        }
+
+        if (result is null) return null;
+        var gives = bindings.Apply(result);
+        return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
+    }
+
+    private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
+    {
+        var type = TypeSubstitution.WithoutNil(target.Type);
+        if (type is ShapeType shape)
+            return shape.Entries.FirstOrDefault(e => e.Key == key.Name) is { } entry
+                ? new(entry.Type, target.Why, target.At)
+                : null;
+        if (type is not RecordStaticType record) return null;
+        if (record.Fields.FirstOrDefault(f => f.Name == key.Name) is { } field)
+            return field.Type.Equals(TypeExpr.Any)
+                ? null
+                : new(field.Type, $"{record.Name}'s {key.Name} is declared {field.Type}", field.At);
+
+        var near = Suggest.Similar(key.Name, record.Fields.Select(f => f.Name)).Select(n => ":" + n).ToList();
+        source.Report($"{record.Name} has no key :{key.Name}", at, $"{Said(written)} is {Article(record.Name)}", target,
+            Suggest.DidYouMean(near) ?? (record.Fields.Count == 0
+                ? $"{record.Name} has no keys."
+                : $"{record.Name} has {Suggest.Join([.. record.Fields.Select(f => ":" + f.Name)])}."));
+        return null;
+    }
+
+    private static SourcePosition PositionOf(SExprBase written, List call) =>
+        written.Position.IsKnown ? written.Position : call.Position;
+
+    private static string Said(SExprBase code) => Blame.ShownWithin(code, 60);
+
+    // "an Order", but "a sequence" and "(or ...)" as they are.
+    internal static string Article(string type) =>
+        type.StartsWith('(') || type.StartsWith("a ", StringComparison.Ordinal) || type == "nil"
+            ? type
+            : ("AEIOU".Contains(char.ToUpperInvariant(type[0])) ? "an " : "a ") + type;
+}

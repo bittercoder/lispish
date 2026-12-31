@@ -9,8 +9,10 @@ internal sealed partial class Server
 
     private void WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
-        List<Finding> findings, HashSet<(TextRange, string, string)> seen)
+        List<Finding> findings, HashSet<(TextRange, string, string)> seen, Dictionary<int, TypeExpr> worked)
     {
+        // The names whose types say more than the value written beside them.
+        var obvious = new HashSet<int>();
         var index = new TextIndex(text);
         var enums = new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance);
         var programs = new Dictionary<string, Dictionary<string, TypeExpr>>();
@@ -23,6 +25,8 @@ internal sealed partial class Server
         HashSet<string>? members = null;
 
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
+        var typeSource = new TypeSource();
+        var inference = new Inference(typeSource);
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
         {
@@ -60,7 +64,10 @@ internal sealed partial class Server
                 try
                 {
                     // Read only for the names that no type has, which are reported as they are found.
-                    TypeSyntax.Read(Evaluator.ReadDeftype(form).Type, Named(file, lists, unknown: true));
+                    var (declared_, _, aliased_) = Evaluator.ReadDeftype(form);
+                    var variables = GenericName.Split(declared_.Name).Variables;
+                    var others = Named(file, lists, unknown: true);
+                    TypeSyntax.Read(aliased_, symbol => variables.Contains(symbol.Name) ? new TypeVariable(symbol.Name) : others(symbol));
                 }
                 catch (EvalException)
                 {
@@ -98,9 +105,9 @@ internal sealed partial class Server
                     return null;
                 if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
                 // An async function gives a task, not what it declares.
-                if (found is var (function, _)) return function.IsAsync ? null : ResultOf(function, made);
-                if (!libraries.TryGetValue(use.Name, out var known)) libraries[use.Name] = known = Library(use.Name);
-                return known?.Result is { } result ? new DeclaredParameter("the result", result, result.ToString(), default) : null;
+                return found is var (function, _) && !function.IsAsync && function.TypeVariables.Count == 0
+                    ? ResultOf(function, made)
+                    : null;
             }
 
             if (given is not Symbol symbol) return null;
@@ -125,6 +132,91 @@ internal sealed partial class Server
             {
                 Report(error);
             }
+        }
+
+        // What is declared, or else what can be worked out.
+        DeclaredParameter? KnownAs(SExprBase given) => DeclaredAs(given)
+            ?? (inference.TypeOf(given) is { } found
+                ? new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this" }
+                : null);
+
+        typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
+            ? new Inferred(declared.Type, $"{symbol.Name} is declared {declared.Written}", declared.At)
+            : null;
+        typeSource.BindingOf = DeclarationOf;
+        typeSource.CalleeOf = head =>
+        {
+            if (!head.Position.IsKnown || !byStart.TryGetValue(index.Offset(head.Position), out var use)
+                || use.IsLocal || reassigned.Contains(use.Name))
+                return null;
+            if (Records().GetValueOrDefault(use.Name) is RecordStaticType record)
+                return new Callable.Constructor(record);
+            if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
+            if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
+            if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
+            return library is null ? null : new Callable.Library(library);
+        };
+        typeSource.Report = (message, at, label, origin, hint) => Emit(new Diagnostic("Wrong type")
+        {
+            Primary = new Label(at, label),
+            Secondary = origin.At.IsKnown && origin.Why is not null ? [new Label(origin.At, origin.Why)] : [],
+            Text = message,
+            Hint = hint
+        }, at, message, "wrong-type");
+
+        int? DeclarationOf(Symbol symbol) =>
+            symbol.Position.IsKnown && !reassigned.Contains(symbol.Name)
+            && resolver.Resolve(index.Offset(symbol.Position)) is { } resolution
+            && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
+                ? resolution.Declaration!.Range.Start
+                : null;
+
+        Dictionary<string, TypeExpr> Records()
+        {
+            if (!programs.TryGetValue(file.Uri, out var types))
+                programs[file.Uri] = types = TypesOf(file, lists, enums);
+            return types;
+        }
+
+        // The calls that are judged, with the list that each was read as.
+        var judged = new System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)>();
+        foreach (var (written, headIsLocal, isStep, _) in resolver.Calls)
+        {
+            if (!written.Position.IsKnown) continue;
+            var start = index.Offset(written.Position);
+            var span = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
+            if (!opaque.Holds(span) && lists.At(start) is { IsEmpty: false } read) judged.Add((read, headIsLocal, isStep, span));
+        }
+
+        // What each name is bound to, for its type to be worked out from where it is asked.
+        foreach (var (form, headIsLocal, _, _) in judged)
+        {
+            if (form.First is not Symbol head) continue;
+            if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
+                for (var i = 0; i + 1 < bindings.Count; i += 2)
+                    BindValue(bindings[i], bindings[i + 1]);
+            else if (head.Name == "def" && form.Count == 3)
+                BindValue(form[1], form[2]);
+            else if (!headIsLocal)
+                for (var argument = 0; argument < form.Count - 1; argument++)
+                {
+                    if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+                        || BindingList.Items(lambda[1]) is not { } parameters)
+                        continue;
+                    for (var parameter = 0; parameter < parameters.Count; parameter++)
+                        if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
+                        {
+                            var (call, which, place) = (form, argument, parameter);
+                            inference.Bind(at, () => inference.ParameterOf(call, which, place));
+                        }
+                }
+        }
+
+        void BindValue(SExprBase name, SExprBase value)
+        {
+            if (name is not Symbol symbol || DeclarationOf(symbol) is not { } at) return;
+            inference.BindValue(at, symbol, value);
+            if (TypeSyntax.IsLiteral(value)) obvious.Add(at);
         }
 
         var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
@@ -173,7 +265,7 @@ internal sealed partial class Server
             if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
-                foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : KnownAs))
                     Report(wrong);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written) is { } broken)
@@ -183,10 +275,17 @@ internal sealed partial class Server
             {
                 if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
                 if (library is null) continue;
-                foreach (var wrong in Evaluator.UnfitArguments(library, written, Read, DeclaredAs))
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, Read, KnownAs))
                     Report(wrong);
             }
         }
+
+        // What is wrong between the types that go through a call is found as its own type is worked out.
+        foreach (var (form, headIsLocal, isStep, span) in judged)
+            if (!headIsLocal && !isStep && !skipped.Holds(span)) inference.TypeOf(form);
+
+        foreach (var (declaration, type) in inference.Bound())
+            if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;
 
         // The signature of the library's function that a name calls, where the file has no other by it.
         CallSignature? Library(string name) =>
@@ -276,12 +375,13 @@ internal sealed partial class Server
                 _ => (null, null)
             };
             if (parameters is null) return null;
+            var (bare, typeVariables) = name is null ? (name, []) : GenericName.Split(name);
             var list = parameters as List ?? BindingList.Build([.. parameters], form.Position);
             // (def name (fn ...)) declares its rules inside the fn.
             var function = DefinitionHeads.IsDefine(word) && form is { Count: 3 } && form[2] is List lambdaForm ? lambdaForm : form;
-            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown),
-                    function.FirstOrDefault(DeclaredRules.IsDeclaration), ResultIn(word, form)) is { } read
-                    && (read.Types is not null || read.Rules is not null || read.Returns is not null)
+            return Evaluator.ReadWithoutRunning(bare ?? "the function", list, Named(from, source, unknown),
+                    function.FirstOrDefault(DeclaredRules.IsDeclaration), ResultIn(word, form), typeVariables) is { } read
+                    && (read.Types is not null || read.Rules is not null || read.Returns is not null || typeVariables.Count > 0)
                 ? (read with
                 {
                     IsAsync = DefinitionHeads.IsAsync(word)
@@ -353,6 +453,27 @@ internal sealed partial class Server
         return DefnLayout.AfterReturns(form, body) > body ? form[body + 1] : null;
     }
 
+    // What inference is told by the check that asks it, which is set up once the file has been read.
+    private sealed class TypeSource : ITypeSource
+    {
+        public Func<Symbol, Inferred?> Declared { get; set; } = static _ => null;
+
+        public Func<Symbol, int?> BindingOf { get; set; } = static _ => null;
+
+        public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
+
+        public Action<string, SourcePosition, string, Inferred, string> Report { get; set; } = static (_, _, _, _, _) => { };
+
+        Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
+
+        int? ITypeSource.BindingOf(Symbol name) => BindingOf(name);
+
+        Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
+
+        void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            Report(message, at, label, origin, hint);
+    }
+
     // The types that a file and what it requires declare, as read from their text.
     private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums,
         HashSet<string>? members = null)
@@ -378,14 +499,47 @@ internal sealed partial class Server
                 return;
             }
 
-            foreach (var form in forms.OfType<List>()) Visit(form);
+            foreach (var form in forms.OfType<List>()) Visit(form, ReferenceEquals(lists, source));
         }
 
-        void Visit(List form)
+        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record, Dictionary<string, TypeExpr> known, bool own)
+        {
+            while (MetaClause.Take(record, 2) is (var left, { })) record = left;
+            var parts = record.ToArray();
+            var at = parts.Length > 2 && parts[2] is KeywordValue { Name: "struct" } ? 3 : 2;
+            var fields = new System.Collections.Generic.List<RecordStaticType.Field>();
+            if (parts.Length <= at || BindingList.Items(parts[at]) is not { } written) return fields;
+            foreach (var item in written)
+            {
+                var bare = MetaClause.Strip(item).Bare;
+                var (field, type) = TypeSyntax.IsAnnotated(bare) ? TypeSyntax.Split((List)bare) : (bare, null);
+                if (field is not Symbol named) continue;
+                var meant = TypeExpr.Any;
+                if (type is not null)
+                    try
+                    {
+                        meant = TypeSyntax.Read(type, symbol => known.GetValueOrDefault(symbol.Name)
+                            ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any);
+                    }
+                    catch (EvalException)
+                    {
+                        // The form's own check says what is wrong with it.
+                    }
+
+                // A place in another file cannot be shown beside this one.
+                fields.Add(new(named.Name, meant, own ? type?.Position ?? default : default));
+            }
+
+            return fields;
+        }
+
+        void Visit(List form, bool own)
         {
             foreach (var (alias, full) in TypeAliases.In(form))
                 types.TryAdd(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);
-            if (form is { Count: >= 2, First: Symbol head } && form[1] is Symbol { Name: var name })
+            if (form is { Count: >= 2, First: Symbol head } && form[1] is Symbol written_)
+            {
+                var (name, variables) = GenericName.Split(written_.Name);
                 switch (head.Name)
                 {
                     case "defenum":
@@ -405,8 +559,16 @@ internal sealed partial class Server
                         try
                         {
                             var written = Evaluator.ReadDeftype(form).Type;
-                            var meant = TypeSyntax.Read(written, symbol => types.GetValueOrDefault(symbol.Name)
-                                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any);
+                            var meant = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)
+                                ? new TypeVariable(symbol.Name)
+                                : types.GetValueOrDefault(symbol.Name)
+                                  ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any);
+                            if (variables.Count > 0)
+                            {
+                                types.TryAdd(name, new GenericType(name, variables, meant));
+                                break;
+                            }
+
                             var aliased = meant.Named(name);
                             // A name for an enum takes its members as the enum does.
                             if (enums.Contains(meant)) enums.Add(aliased);
@@ -420,22 +582,23 @@ internal sealed partial class Server
                         break;
                     // A record's name is no .NET type's, so that no literal is one.
                     case "defrecord":
-                        types.TryAdd(name, new NamedType("record " + name)
-                        {
-                            Fields = TextTypes.Fields(form, symbol => types.GetValueOrDefault(symbol.Name)
-                                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any)
-                        });
+                        var (record, declaredFields) = (name, form);
+                        types.TryAdd(name, new RecordStaticType(record,
+                            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => FieldsOf(declaredFields, types, own))));
                         break;
                     case "defunion" or "defclass" or "definterface" or "defexception" or "defprotocol":
-                        types.TryAdd(name, TypeExpr.Any);
+                        types.TryAdd(name, variables.Count > 0 && head.Name == "defunion"
+                            ? new GenericType(name, variables, new NamedType(name))
+                            : TypeExpr.Any);
                         break;
                 }
+            }
 
             if (form is { Count: >= 3, First: Symbol { Name: "defprotocol" or "definterface" } })
                 foreach (var member in form.Skip(2).OfType<List>().Where(m => !m.IsEmpty))
                     if (member.First is Symbol function) members?.Add(function.Name);
 
-            foreach (var inner in form.OfType<List>()) Visit(inner);
+            foreach (var inner in form.OfType<List>()) Visit(inner, own);
         }
     }
 }

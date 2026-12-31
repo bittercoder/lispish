@@ -29,6 +29,7 @@ typed-parameters.md
 value-sets.md
 shapes.md
 computed-types.md
+type-variables.md
 constraints.md
 argument-rules.md
 destructuring.md

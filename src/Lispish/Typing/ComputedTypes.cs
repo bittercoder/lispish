@@ -36,10 +36,13 @@ internal static class ComputedTypes
     private static bool Waits(TypeExpr? type) => type switch
     {
         Uncomputed => true,
-        NamedType named => named.Arguments.Any(Waits),
+        NamedType named => IsApplied(named) || named.Arguments.Any(Waits),
         UnionType union => union.Choices.Any(Waits),
         _ => false
     };
+
+    // A name of the program's applied to types, which may turn out to be a match-type.
+    private static bool IsApplied(NamedType named) => named.Arguments.Count > 0 && !BuiltInType.All.ContainsKey(named.Name);
 
     private static TypeExpr Resolve(TypeExpr type, Func<Symbol, TypeExpr> named)
     {
@@ -53,6 +56,15 @@ internal static class ComputedTypes
                 catch (EvalException)
                 {
                     // Said where the type is checked.
+                    return type;
+                }
+            case NamedType applied when IsApplied(applied):
+                try
+                {
+                    return TypeSyntax.Read(Parser.ParseAll(applied.ToString())[0], named);
+                }
+                catch (Exception e) when (e is EvalException or ParseException)
+                {
                     return type;
                 }
             case NamedType applied when Waits(applied):
@@ -98,7 +110,7 @@ internal static class ComputedTypes
     public static ShapeType? ShapeOf(TypeExpr type) => type switch
     {
         ShapeType shape => shape,
-        NamedType { Fields: { } fields } => fields,
+        RecordStaticType record => new ShapeType([.. record.Fields.Select(f => new ShapeEntry(f.Name, f.Type))]),
         DeclaredType { Record: { } record } => new ShapeType([.. record.Fields.Select((field, i) =>
             new ShapeEntry(field, i < record.Types.Length && record.Types[i] is { } declared ? declared.Type : TypeExpr.Any))]),
         _ => null

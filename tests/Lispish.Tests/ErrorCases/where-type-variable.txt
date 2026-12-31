@@ -1,0 +1,7 @@
+error: Unknown type variable
+  ┌─ where-type-variable.lsp:2:24
+  │
+2 │   (declare (where-type B System.IComparable<B>))
+  │                        ^ no variable has this name
+
+Declare it after the function's name, as in (defn name<B> ...).
