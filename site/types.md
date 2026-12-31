@@ -70,7 +70,11 @@ Then use the name in a function's signature, which is its parameters and result:
 ;error> d must be drink
 ```
 
-A type can also be narrowed. `(Integer :min 1)` is a whole number that is 1 or more:
+`(deftype Meters :distinct Double)` makes a [distinct type](shapes.md#distinct-types), which no other number passes
+for. A [protocol](protocols.md#protocols-as-types)'s name is a type too, and `(and A B)` asks for
+[both of two types](shapes.md#both-of-two-types).
+
+A type can also be bounded. `(Integer :min 1)` is a whole number that is 1 or more:
 
 ```lisp
 (defn order [(cups :type (Integer :min 1))]
@@ -80,9 +84,27 @@ A type can also be narrowed. `(Integer :min 1)` is a whole number that is 1 or m
 ;error> cups must be (Integer :min 1)
 ```
 
+## One of several
+
+Some values are one of a few things. A [union](unions.md) names each case and the data it holds, and a `match` has to
+cover them all. A [choice](choices.md) such as `(or Int64 String)` takes either type as it is.
+
+```lisp
+(defunion Payment (paid amount) (refused reason))
+
+(defn describe [p]
+  (match p
+    (paid amount) (str "paid " amount)))
+
+(describe (paid 5))
+;error> match: not exhaustive, missing refused
+```
+
+A test such as `(paid? p)` or `(string? x)` [narrows](choices.md#narrowing) the name in the branches that follow it.
+
 ## Types and .NET
 
-Lispish runs on .NET, and its values are .NET objects. A string is a `System.String`, and a whole number that's small
+Lispish has its own types, and .NET runs them: its values are .NET objects. A string is a `System.String`, and a whole number that's small
 enough is a `System.Int64`. A record is a .NET class and `defenum` makes a .NET enum. You can use
 [.NET types](dotnet-types.md) in a signature too.
 
@@ -101,5 +123,8 @@ check doesn't convert the value:
 
 `nil` is .NET's `null`. A parameter of type `String` refuses it, so say `(or String nil)` where `nil` is allowed. This
 is like `string?` in C#, except that Lispish also checks it as the program runs.
+
+Where a .NET class can't say all that a type does, the class carries it as
+[metadata](dotnet-types.md#lispish-types-on-net-types).
 
 Next, the [types tutorial](types-tutorial.md) takes a program from no types to strict mode.
