@@ -1,0 +1,7 @@
+error: Bad constraint
+  ┌─ defconstraint-check-not-function.lsp:1:40
+  │
+1 │ (defconstraint c :on Integer [] :check 1)
+  │                                        ^ this is an Integer
+
+Write a function of the value and the parameters, as in :check (fn [value] ...).

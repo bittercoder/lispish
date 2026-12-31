@@ -282,7 +282,8 @@ internal sealed partial class Server
 
     private Completer CompleterFor(string uri) => new(Evaluator)
     {
-        Imported = ImportedAliases(uri), Forms = FormsFor(uri), Elsewhere = (name, at) => ImportedFunction(uri, name, at)
+        Imported = ImportedAliases(uri), Forms = FormsFor(uri), Elsewhere = (name, at) => ImportedFunction(uri, name, at),
+        RequiredConstraints = () => RequiredConstraints(uri)
     };
 
     private JsonNode? Completion(JsonNode? parameters)

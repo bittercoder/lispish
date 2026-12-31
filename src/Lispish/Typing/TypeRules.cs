@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace Lispish;
 
 /// <summary>Whether a value of one type can go where another is asked for.</summary>
@@ -65,7 +63,7 @@ internal static class TypeRules
         UnionType union => union.Choices.Any(c => Accepts(value, c, passes)),
         IntersectionType all => all.All.All(c => Accepts(value, c, passes)),
         ValuesType values => values.Open || values.Values.Any(v => v.Value.Equals(value)),
-        BoundedType bounded => Accepts(value, bounded.Type, passes) && bounded.Bounds.All(b => Within(value, b)),
+        BoundedType bounded => Accepts(value, bounded.Type, passes) && bounded.Bounds.All(b => Within(value, b, passes)),
         WhereType where => Accepts(value, where.Type, passes) && (passes?.Invoke(where.Test, value) ?? true),
         ShapeType shape => value is MapValue map && shape.Entries.All(e =>
             map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type, passes) : e.Optional),
@@ -263,26 +261,16 @@ internal static class TypeRules
         _ => null
     };
 
-    private static bool Within(SExprBase value, Bound bound)
+    // A sequence that is made as it is walked has no length until it has been.
+    internal static int? LengthOf(SExprBase value) => IsWalkedOnce(value) ? null : value switch
     {
-        var length = value switch
-        {
-            StringValue text => text.Value.Length,
-            MapValue map => map.Count,
-            DotNetObject { Value: System.Collections.ICollection held } => held.Count,
-            _ => Items(value)?.Count()
-        };
-        return bound.Name switch
-        {
-            "min" => Compare(value, bound.Value) >= 0,
-            "max" => Compare(value, bound.Value) <= 0,
-            // The length of a sequence that is made as it is walked is not known without walking it.
-            "min-length" => IsWalkedOnce(value) || length >= Evaluator.ToDouble(bound.Value),
-            "max-length" => IsWalkedOnce(value) || length <= Evaluator.ToDouble(bound.Value),
-            "matches" => value is StringValue s && bound.Value is StringValue pattern && Regex.IsMatch(s.Value, pattern.Value),
-            _ => true
-        };
-    }
+        StringValue text => text.Value.Length,
+        MapValue map => map.Count,
+        DotNetObject { Value: System.Collections.ICollection held } => held.Count,
+        _ => Items(value)?.Count() ?? 0
+    };
 
-    private static int Compare(SExprBase value, SExprBase bound) => Evaluator.ToDouble(value).CompareTo(Evaluator.ToDouble(bound));
+    private static bool Within(SExprBase value, Bound bound, Func<SExprBase, SExprBase, bool>? passes) =>
+        bound.Constraint?.Native is { } native ? native(value, bound.Values)
+        : bound.Test is null || passes is null || passes(bound.Test, value);
 }

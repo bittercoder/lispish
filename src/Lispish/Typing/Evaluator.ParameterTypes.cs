@@ -147,9 +147,12 @@ public sealed partial class Evaluator
 
     // The values of the set or enum that is written, or null for a type with neither.
     internal IReadOnlyList<TypeValue>? ValuesOf(SExprBase written, Environment env) =>
-        TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env)) is var type && type is ValuesType set
+        ReadType(written, env) is var type && type is ValuesType set
             ? set.Values
             : ChoicesOf(type);
+
+    private TypeExpr ReadType(SExprBase written, Environment env) =>
+        TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env), name => ConstraintNamedBy(name, env));
 
     // What a name means as a type where it is written. The program's own declarations and imports come first, then the
     // built-in types, then .NET's.
@@ -219,7 +222,8 @@ public sealed partial class Evaluator
             meaning = symbol => variables.GetValueOrDefault(symbol.Name) ?? others(symbol);
         }
 
-        return Declare(name, type, TypeSyntax.Read(type, meaning), whole);
+        return Declare(name, type,
+            TypeSyntax.Read(type, meaning, running ? keyword => ConstraintNamedBy(keyword, env) : null), whole);
     }
 
     private static DeclaredParameter Declare(string name, SExprBase written, TypeExpr type, SExprBase whole) =>
@@ -324,8 +328,8 @@ public sealed partial class Evaluator
         if (ChoicesOf(declared.Type) is { } choices)
             return WrongChoice(name, declared, choices, given, written, at);
 
-        var (shown, kind, expected) = Said(declared, given);
-        return new EvalException($"{name}: {declared.Name} must be {expected}, but was given {shown}, {kind}",
+        var (shown, kind, expected, must) = Said(declared, given);
+        return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}",
             written.IsKnown ? written : at)
         {
             Explain = _ => new Diagnostic("Wrong type")
@@ -342,7 +346,7 @@ public sealed partial class Evaluator
     }
 
     // What was given, what it is, and what was asked for, with names in full where the short ones read alike.
-    private static (string Shown, string Kind, string Expected) Said(DeclaredParameter declared, SExprBase given)
+    private static (string Shown, string Kind, string Expected, string Must) Said(DeclaredParameter declared, SExprBase given)
     {
         var shown = Blame.ShownWithin(given, 60);
         var kind = Blame.Describe(given);
@@ -360,7 +364,21 @@ public sealed partial class Evaluator
                 expected = (BuiltInType.All.ContainsKey(named.Name) ? "lispish/" : "") + named.Name;
         }
 
-        return (shown, kind, expected);
+        return Complaint(declared.Type, given) is { } complaint
+            ? (shown, kind, $"{expected}, which {complaint}", complaint)
+            : (shown, kind, expected, $"must be {expected}");
+    }
+
+    // What the :error of a program's own constraint says, where that is what refuses the value.
+    private static string? Complaint(TypeExpr type, SExprBase given)
+    {
+        if (TypeSubstitution.WithoutNil(type) is not BoundedType bounded || !TypeRules.Accepts(given, bounded.Type)) return null;
+        // The first that refuses, as a later check may rely on an earlier one.
+        var broken = bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
+            && (held.Native ?? held.Run) is { } holds ? holds(given, b.Values) : true));
+        if (broken?.Constraint?.Says is not { } says) return null;
+        var said = says(given, broken.Values);
+        return ReferenceEquals(bounded, type) ? said : said + ", or be nil";
     }
 
     // What a where test says it is, in place of how it is written.
@@ -378,8 +396,8 @@ public sealed partial class Evaluator
 
     private EvalException WrongDefault(string name, DeclaredParameter declared, SExprBase value, SourcePosition written)
     {
-        var (shown, kind, expected) = Said(declared, value);
-        return new EvalException($"{name}: the default of {declared.Name} must be {expected}, but is {shown}, {kind}", written)
+        var (shown, kind, expected, must) = Said(declared, value);
+        return new EvalException($"{name}: the default of {declared.Name} {must}, but is {shown}, {kind}", written)
         {
             Explain = _ => new Diagnostic("Wrong default")
             {
@@ -429,8 +447,8 @@ public sealed partial class Evaluator
 
     private static EvalException WrongResult(string name, DeclaredParameter returns, SExprBase given, SourcePosition at)
     {
-        var (shown, kind, expected) = Said(returns, given);
-        return new EvalException($"{name}: the result must be {expected}, but is {shown}, {kind}", at)
+        var (shown, kind, expected, must) = Said(returns, given);
+        return new EvalException($"{name}: the result {must}, but is {shown}, {kind}", at)
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
@@ -466,8 +484,8 @@ public sealed partial class Evaluator
 
     private static EvalException WrongDefinition(Symbol name, DeclaredParameter declared, SExprBase value, SExprBase written)
     {
-        var (shown, kind, expected) = Said(declared, value);
-        return new EvalException($"def: {name.Name} must be {expected}, but was given {shown}, {kind}",
+        var (shown, kind, expected, must) = Said(declared, value);
+        return new EvalException($"def: {name.Name} {must}, but was given {shown}, {kind}",
             written.Position.IsKnown ? written.Position : name.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")

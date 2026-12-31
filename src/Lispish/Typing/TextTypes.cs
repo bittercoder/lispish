@@ -1,17 +1,43 @@
 namespace Lispish;
 
-// The types that a text declares with deftype, which may not have run.
+// The types and constraints that a text declares, which may not have run.
 internal static class TextTypes
 {
     public static IEnumerable<(string Name, TypeExpr Type)> Aliases(string text)
     {
-        foreach (var node in Syntax.Of(text).Top)
-        {
-            if (node.Head is not { } head || text[head.Start..head.End] != "deftype"
-                || HalfWritten.Forms(text, node.Start, node.End) is not [List form])
-                continue;
+        foreach (var form in Declarations(text, "deftype"))
             if (Read(form) is { } alias) yield return alias;
+    }
+
+    public static IEnumerable<(string Name, Constraint Constraint)> Constraints(string text)
+    {
+        var aliases = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
+        foreach (var (name, type) in Aliases(text)) aliases[name] = type;
+        foreach (var form in Declarations(text, "defconstraint"))
+            if (Constraint(form, aliases) is { } found) yield return (found.Name, found);
+    }
+
+    /// <summary>A constraint as its <c>defconstraint</c> writes it, without what runs it; null if it is half written.</summary>
+    public static Constraint? Constraint(List form, IReadOnlyDictionary<string, TypeExpr>? aliases = null)
+    {
+        TypeExpr Named(Symbol symbol) => aliases?.GetValueOrDefault(symbol.Name)
+            ?? new NamedType(TypeSyntax.Canonical(symbol.Name));
+        try
+        {
+            return Evaluator.Declared(Evaluator.ReadDefconstraint(form), type => TypeSyntax.Read(type, Named));
         }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
+    private static IEnumerable<List> Declarations(string text, string word)
+    {
+        foreach (var node in Syntax.Of(text).Top)
+            if (node.Head is { } head && text[head.Start..head.End] == word
+                && HalfWritten.Forms(text, node.Start, node.End) is [List form])
+                yield return form;
     }
 
     public static TypeExpr? Alias(string text, string name) => Aliases(text).FirstOrDefault(a => a.Name == name).Type;

@@ -39,7 +39,7 @@ public sealed partial class Evaluator
         RequireBindable(name, env);
         var read = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)
             ? new TypeVariable(symbol.Name)
-            : TypeNamedBy(symbol, env));
+            : TypeNamedBy(symbol, env), keyword => ConstraintNamedBy(keyword, env));
         var type = variables.Count == 0 ? read.Named(name.Name) : new GenericType(name.Name, variables, read);
         env.Define(name.Name, new TypeAliasValue(name.Name, type, doc));
         _aliasedTypes[name.Name] = true;

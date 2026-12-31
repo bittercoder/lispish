@@ -47,6 +47,23 @@ public sealed class SignatureHelper(Evaluator evaluator)
     /// </summary>
     internal Func<string, int, CallSignature?>? Elsewhere { get; init; }
 
+    /// <summary>The constraints that other files bring, where a host can see them.</summary>
+    internal Func<IEnumerable<(string Name, Constraint Constraint)>>? RequiredConstraints { get; init; }
+
+    // The constraint whose value is being written in a type, as the pattern of (String :matches |).
+    private SignatureLine? ConstraintLine(string text, Node list, int cursor)
+    {
+        var start = SourceReaders.Of(text).NameStart(cursor);
+        var before = list.Children.Skip(1).Where(c => c.Start < start && c.End <= start).ToList();
+        var at = before.FindLastIndex(c => text[c.Start] == ':');
+        if (at < 0
+            || text[(before[at].Start + 1)..before[at].End] is var name && Completer.ConstraintsSeen(text).GetValueOrDefault(name) is not { } found)
+            return null;
+        var active = before.Count - at - 1;
+        if (active >= found.Parameters.Count) return null;
+        return Line(":" + name, [.. found.Written], active) with { Name = ":" + name, Start = list.Start };
+    }
+
     private static IReadOnlySet<string>? ExcludedAt(CallSignature way, string text, Node list, int cursor)
     {
         if (way.Rules.Count == 0) return null;
@@ -64,7 +81,10 @@ public sealed class SignatureHelper(Evaluator evaluator)
         return RuleCheck.Written(way, items, i => (i as KeywordValue)?.Name, out _);
     }
 
-    private Completer Completer => new(evaluator) { Imported = Imported, Forms = Forms };
+    private Completer Completer => new(evaluator)
+    {
+        Imported = Imported, Forms = Forms, RequiredConstraints = RequiredConstraints
+    };
 
     /// <summary>The signature of the innermost call around the cursor, or null outside a call.</summary>
     public SignatureLine? At(string text, int cursor) =>
@@ -134,7 +154,11 @@ public sealed class SignatureHelper(Evaluator evaluator)
             // In a type, the words are type operators, whatever else has their names.
             if (TypePlace.IsInType(text, list))
             {
-                if (TypeHelp.Operators.TryGetValue(name, out var type))
+                if (!onName && ConstraintLine(text, list, cursor) is { } constraint)
+                {
+                    yield return ([constraint], 0);
+                }
+                else if (TypeHelp.Operators.TryGetValue(name, out var type))
                 {
                     var way = CallSignature.ReadAll(type.Signature)[0];
                     var parameters = way.Words.ToList();

@@ -128,7 +128,8 @@ one.
 
 `Integer` and `Number` take `:min` and `:max`. `String`, `List`, `Vector`, `Set`, `Map`, `Array` and `Seq` take `:min-length` and
 `:max-length`, and `String` also takes `:matches`. Each bound is written out as a value. For anything else, such as a limit that is worked out, `where` takes a type, a test and
-a description. The description is what the error says was expected.
+a description. The description is what the error says was expected. A limit that you write often can have a name of its
+own, with [defconstraint](constraints.md).
 
 ```lisp
 (defn half [(n :type (where Integer (fn [x] (= 0 (mod x 2))) "an even number"))]

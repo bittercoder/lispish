@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-bound-no-keyword.lsp:1:26
+  │
+1 │ (defn wait [(times :type (Integer :min 0 5))] times)
+  │                          ^^^^^^^^^^^^^^^^^^ this is not a type
+
+A bound is one of :min, :max, :min-length, :max-length and :matches and then its value, as in (Integer :min 0), or a constraint that defconstraint declares.
