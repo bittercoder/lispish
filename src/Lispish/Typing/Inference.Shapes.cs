@@ -8,7 +8,10 @@ internal sealed partial class Inference
     // Let is set for what is under :let, where a name holds the value that it is written beside.
     private sealed record Slot(SExprBase Code, FormPart Part, PartType? Type, int Instance, bool Let = false);
 
-    private sealed record ShapedCall(ShapeTyping Typing, string Name, List<Slot> Slots, List<(SExprBase Name, Slot Value)> Pairs);
+    private sealed record ShapedCall(ShapeTyping Typing, string Name, List<Slot> Slots, List<(SExprBase Name, Slot Value)> Pairs)
+    {
+        public Dictionary<SExprBase, TypeExpr?> Types { get; } = new(ReferenceEqualityComparer.Instance);
+    }
 
     private readonly Dictionary<List, ShapedCall?> _shaped = new(ReferenceEqualityComparer.Instance);
 
@@ -92,7 +95,8 @@ internal sealed partial class Inference
         foreach (var slot in shaped.Slots)
             if (slot.Type is { Kind: PartTypeKind.Expr } expression && Read(shaped, expression.Type) is { } read)
             {
-                var type = Apply(shaped, read, Match(shaped, slot.Instance, withBody: false));
+                // Matching the parts takes their types, which a type with no variable has no need of.
+                var type = Unify.HasVariables(read) ? Apply(shaped, read, Match(shaped, slot.Instance, withBody: false)) : read;
                 if (!type.Equals(TypeExpr.Any)) yield return (slot.Code, slot.Part.Name, type);
             }
     }
@@ -122,7 +126,12 @@ internal sealed partial class Inference
             && !result.Equals(TypeExpr.Any) ? result : null);
     }
 
-    private TypeExpr? Read(ShapedCall shaped, SExprBase type) => source.ReadType(type, shaped.Typing.Variables);
+    private TypeExpr? Read(ShapedCall shaped, SExprBase type)
+    {
+        if (!shaped.Types.TryGetValue(type, out var read))
+            shaped.Types[type] = read = source.ReadType(type, shaped.Typing.Variables);
+        return read;
+    }
 
     private Inferred? Solved(ShapedCall shaped, SExprBase written, int instance, bool withBody = false)
     {
@@ -158,24 +167,15 @@ internal sealed partial class Inference
         return bindings;
     }
 
-    private static TypeExpr Apply(ShapedCall shaped, TypeExpr type, Bindings bindings) => type switch
-    {
-        UnionType union => TypeSubstitution.Union([.. union.Choices.Select(c => Apply(shaped, c, bindings))]),
-        _ => TypeSubstitution.Of(type, v => bindings[v.Name]?.Type ?? (Left(shaped, v.Name) ? TypeExpr.Nil : TypeExpr.Any))
-    };
+    private static TypeExpr Apply(ShapedCall shaped, TypeExpr type, Bindings bindings) =>
+        TypeSubstitution.Of(type, v => bindings[v.Name]?.Type ?? (Left(shaped, v.Name) ? TypeExpr.Nil : TypeExpr.Any));
 
     // Whether the shape has parts that would say what a variable is, and the call has written none of them.
     private static bool Left(ShapedCall shaped, string variable)
     {
-        return shaped.Typing.Parts.Values.Concat(shaped.Typing.Names.Values).Any(Mentions) && !shaped.Slots.Any(s => s.Type is { } type && Mentions(type));
+        return shaped.Typing.Parts.Values.Concat(shaped.Typing.Names.Values).Any(Mentions)
+               && !shaped.Slots.Any(s => s.Type is { } type && Mentions(type));
 
-        bool Mentions(PartType type) => Within(type.Type);
-        bool Within(SExprBase code) => code switch
-        {
-            Symbol symbol => symbol.Name == variable,
-            List list => list.Any(Within),
-            VectorValue vector => vector.Items.Any(Within),
-            _ => false
-        };
+        bool Mentions(PartType type) => ShapeTyping.Mentions(type.Type, name => name == variable);
     }
 }

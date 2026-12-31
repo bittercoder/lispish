@@ -8,11 +8,12 @@ internal sealed partial class Server
 {
     private void DishonestShapes(FileInfo file, string text, SourceLists lists, Report add)
     {
+        Syntax? syntax = null;
         foreach (var definition in file.Definitions.Where(d => d is { Form: "defmacro", Broken: false }))
         {
             if (MacroShapes.In(text).GetValueOrDefault(definition.Name) is not { Typing: not null } shape
                 || lists.At(definition.Start) is not { } form
-                || Syntax.Of(text).Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start) is not { } node
+                || (syntax ??= Syntax.Of(text)).Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start) is not { } node
                 || node.Children.Count < 2)
                 continue;
             var name = new TextRange(node.Children[1].Start, node.Children[1].End);
@@ -78,13 +79,7 @@ internal sealed partial class Server
         return $"(defn lispish-shape-check [{string.Join(' ', parameters)}] {returns}{body})";
     }
 
-    private static bool HasVariable(SExprBase type, ShapeTyping typing) => type switch
-    {
-        Symbol symbol => typing.Variables.Contains(symbol.Name),
-        List list => list.Any(part => HasVariable(part, typing)),
-        VectorValue vector => vector.Items.Any(part => HasVariable(part, typing)),
-        _ => false
-    };
+    private static bool HasVariable(SExprBase type, ShapeTyping typing) => ShapeTyping.Mentions(type, typing.Variables.Contains);
 
     // What the types refuse in a text made from a document.
     private List<Finding> TypeFindings(FileInfo file, string text)

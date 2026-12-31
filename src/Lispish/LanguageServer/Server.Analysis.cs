@@ -211,9 +211,10 @@ internal sealed partial class Server
         var unjudged = Unjudged(file, expansion.Text, syntax, byStart, names, name => IsOpaque(file, name));
         UndefinedNames(file, expansion.Text, syntax, resolver, uses, unjudged, Mapped, names);
         DotNetNames(file, uses, resolver, unjudged, Mapped);
-        WrongArity(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, Mapped);
+        var lists = new SourceLists(expansion.Text);
+        WrongArity(file, expansion.Text, lists, syntax, byStart, resolver, unjudged, Mapped);
         var typed = new List<Finding>();
-        WrongTypes(file, expansion.Text, new SourceLists(expansion.Text), syntax, byStart, resolver, unjudged, names, typed, [], []);
+        WrongTypes(file, expansion.Text, lists, syntax, byStart, resolver, unjudged, names, typed, [], []);
         foreach (var finding in typed)
             Mapped(finding.Range, finding.Message, finding.Severity, finding.Code!,
                 advice: finding.Hint is { } hint ? new Advice(hint, (_, _) => []) : null,
@@ -409,8 +410,7 @@ internal sealed partial class Server
 
     // A macro that says how it is written, and that cannot be seen through by expanding it, is read by what it says.
     private bool IsReadByShape(FileInfo file, string name) =>
-        _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
-        && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is { } shape
+        ProgramShape(file, name) is { } shape
         // With types, what is written is judged by them, and nothing need be expanded.
         && (shape.Typing is { TypesParts: true } || FindTemplate(file, name, []) is null);
 

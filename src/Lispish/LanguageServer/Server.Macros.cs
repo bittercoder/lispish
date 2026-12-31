@@ -101,9 +101,13 @@ internal sealed partial class Server
     }
 
     // Whether a macro's shape says the types of its parts, so that its calls are judged as they are written.
-    private bool IsTyped(FileInfo file, string name) =>
+    private bool IsTyped(FileInfo file, string name) => ProgramShape(file, name) is { Typing.TypesParts: true };
+
+    // The shape that a macro of the program's declares, or null.
+    private Evaluator.SpecialForm? ProgramShape(FileInfo file, string name) =>
         _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
-        && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is { Typing.TypesParts: true };
+            ? MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name)
+            : null;
 
     // Every list whose first item is an atom, by where that atom starts.
     private static void CollectCalls(List<Node> nodes, Dictionary<int, Node> found, bool topOnly = false)
