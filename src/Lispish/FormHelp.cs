@@ -18,7 +18,7 @@ internal static class FormHelp
     private static readonly Member Constructor = new("constructor", "(constructor [this parameter...] [(:base argument...)] body...)",
         "Declares a constructor. (:base argument...), written before the body, gives the arguments to the base class's constructor.");
     private static readonly Member Method = new("method", "(method Name [this parameter...] ReturnType body...)",
-        "Declares an instance method. A parameter is a name, or (name Type).", "ReturnType");
+        "Declares an instance method. The first parameter names the object, and each of the others is (name Type), or a name where :extends or :implements gives the type.", "ReturnType");
     private static readonly Member Static = new("static", "(static Name [parameter...] ReturnType body...)",
         "Declares a static method, which is called as Class:Name.", "ReturnType");
     private static readonly Member Event = new("event", "(event Name Type [(add [this handler] body...)] [(remove [this handler] body...)])",

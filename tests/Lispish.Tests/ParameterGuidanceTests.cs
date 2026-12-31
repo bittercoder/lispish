@@ -75,7 +75,7 @@ public partial class ParameterGuidanceTests
         var weak = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var (lead, name, words) in calls)
             for (var i = 0; i < words.Count; i++)
-                if (IsStructured(words[i]) && !Guided(helper, lead, words, i))
+                if (IsStructured(words[i]) && !Guided(helper, lead, name, words, i))
                     weak.Add($"{name} {words[i]}");
         return weak;
     }
@@ -102,11 +102,14 @@ public partial class ParameterGuidanceTests
         return lead;
     }
 
-    private static bool Guided(SignatureHelper helper, string start, IReadOnlyList<string> words, int part)
+    private static bool Guided(SignatureHelper helper, string start, string name, IReadOnlyList<string> words, int part)
     {
         var lead = UpTo(helper, start, part);
         var line = helper.At(lead, lead.Length);
-        var inside = new[] { "[", "(", "[[", "[(", "{" }.Any(open =>
+        // A shape that starts with a word of its own, such as (finally body...), is shown once the word is written.
+        var headed = helper.Guides.Of(name).Where(g => g.Word == words[part]).SelectMany(g => g.Shapes)
+            .Where(shape => shape.Head is not null).Select(shape => $"{shape.Open}{shape.Head} ");
+        var inside = new[] { "[", "(", "[[", "[(", "{" }.Concat(headed).Any(open =>
             helper.At(lead + open, lead.Length + open.Length) is { } inner && inner.Label != line?.Label);
         // A part written as a list of its own needs the line for it: a sentence about it is not enough.
         return inside || line?.Hint is not null && line.Active == part && !words[part].Contains('(');
@@ -260,7 +263,10 @@ public partial class ParameterGuidanceTests
             foreach (var part in shape.Parts)
             {
                 Assert.Contains(part.Word, shape.Words);
-                Check(helper, part, UpTo(helper, open, shape.Words.ToList().IndexOf(part.Word)));
+                // An option is got to by writing its keyword.
+                Check(helper, part, part.Word.StartsWith("[:", StringComparison.Ordinal)
+                    ? $"{open}x y {part.Word[1..].Split(' ')[0]} "
+                    : UpTo(helper, open, shape.Words.ToList().IndexOf(part.Word)));
             }
         }
     }

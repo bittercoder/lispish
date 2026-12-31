@@ -11,6 +11,7 @@ internal static class ValueHelp
     // The options that forms and macros take from a set, which their signatures do not type.
     private static readonly Dictionary<(string Form, string Option), ValuesType> Options = new()
     {
+        [("declare-dotnet", "effect")] = Choices.Effects,
         [("dosync", "isolation")] = Choices.IsolationLevels,
         [("dosync-async", "isolation")] = Choices.IsolationLevels,
         [("raise-error", "confidence")] = Choices.Confidences,
