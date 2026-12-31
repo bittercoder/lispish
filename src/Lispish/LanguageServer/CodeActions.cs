@@ -64,6 +64,8 @@ internal static class CodeActions
             }
         }
 
+        AddReturns(text, syntax, Touches, (at, type) => Add($"Add :returns {type}", "refactor.rewrite", (at, at, " :returns " + type)));
+
         var format = Formatting.RangeEdits(text, start, end, forms);
         if (format.Count > 0)
         {
@@ -73,5 +75,44 @@ internal static class CodeActions
         }
 
         return actions;
+    }
+
+    // For a function that does not say what it returns, where its last form is a literal or a call of a function of
+    // this text that says what it returns.
+    private static void AddReturns(string text, Syntax syntax, Func<int, int, bool> touches, Action<int, string> add)
+    {
+        var lists = new SourceLists(text);
+        var functions = syntax.Top.Where(n => n.Head is { } head && DefinitionHeads.IsDefn(text[head.Start..head.End]))
+            .Select(n => (Node: n, Form: lists.At(n.Start)))
+            .Where(f => f.Form is not null && f.Form.Count == f.Node.Children.Count)
+            .Select(f => (f.Node, Form: f.Form!, At: DefnLayout.ParametersAt(f.Form!)))
+            .Where(f => f.Form.Count > f.At)
+            .ToList();
+        var declared = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (node, form, at) in functions)
+            if (DefnLayout.AfterReturns(form, at + 1) > at + 1 && form[1] is Symbol name
+                && !DefinitionHeads.IsAsync(text[node.Head!.Start..node.Head.End]))
+            {
+                var type = node.Children[at + 2];
+                declared[name.Name] = text[type.Start..type.End];
+            }
+
+        foreach (var (node, form, at) in functions)
+        {
+            if (!touches(node.Start, node.End) || form.Count <= at + 1 || DefnLayout.AfterReturns(form, at + 1) > at + 1) continue;
+            var result = form.Last() switch
+            {
+                StringValue => "String",
+                ByteValue or IntValue or BigIntValue => "Integer",
+                DoubleValue => "Double",
+                DecimalValue => "Decimal",
+                CharacterValue => "Char",
+                BooleanValue => "Boolean",
+                KeywordValue => "Keyword",
+                List { IsEmpty: false, First: Symbol called } => declared.GetValueOrDefault(called.Name),
+                _ => null
+            };
+            if (result is not null) add(node.Children[at].End, result);
+        }
     }
 }
