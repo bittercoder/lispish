@@ -69,6 +69,14 @@
   "For a key of a shape that may be left out."
   [ type]
   "(defn f [(to :type {:city String :zip (Optional String)})] to)")
+(deftype-operator Frame
+  "A data frame with these columns and no others. (Frame (open {...})) may have more, and (Frame Sale) has the fields of a record."
+  [ columns]
+  "(Frame {:fruit String :units (or Int64 nil)})")
+(deftype-operator Plan
+  "A lazy plan that gives a frame of these columns. The columns are checked before a program runs."
+  [ columns]
+  "(Plan {:units Int64})")
 (deftype-operator Pick
   "The keys listed, of a shape or a record."
   [ shape :key :key...]

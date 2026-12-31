@@ -204,6 +204,20 @@ internal sealed partial class Server
                 ? null
                 : new(gives.Type, $"{use.Name} gives {Unify.Show(gives.Type)}");
         };
+        typeSource.FrameVerb = head =>
+            head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && use.IsLocal
+            || file.Definitions.Any(d => d.Name == head.Name)
+                ? null
+                // What a session has required, the text of a line need not.
+                : FrameVerbNames.Named(head.Name, file.Requires,
+                    name => Session is null ? null : Evaluator.LibraryNameIn(Session, name));
+        typeSource.UnknownColumn = (message, at, label, hint, name, near, origin) => Emit(new Diagnostic("Unknown column")
+        {
+            Primary = new Label(at, label),
+            Text = message,
+            Hint = hint,
+            Fixes = FixEdits.Renames(at, name, near)
+        }, at, message, "unknown-column");
         var shapes = FormsInText.Of(text, FormsFor(file), syntax);
         typeSource.ShapeOf = head =>
             head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && !use.IsLocal
@@ -414,6 +428,11 @@ internal sealed partial class Server
                         Read, KnownAs) is { } wrong)
                     Report(wrong);
         }
+
+        // A verb of frames reads keywords as columns, so nothing else checks what is written in it.
+        foreach (var (form, headIsLocal, isStep, _) in judged)
+            if (!headIsLocal && !isStep && form.First is Symbol verb && typeSource.FrameVerb(verb) is not null)
+                inference.TypeOf(form);
 
         // What is wrong between the types that go through a call is found as its own type is worked out.
         foreach (var (form, headIsLocal, isStep, span) in judged)
@@ -652,6 +671,14 @@ internal sealed partial class Server
 
         public Func<Symbol, Evaluator.SpecialForm?> ShapeOf { get; set; } = static _ => null;
 
+        public Func<Symbol, string?> FrameVerb { get; set; } = static _ => null;
+
+        public Action<string, SourcePosition, string, string, string, IReadOnlyList<string>, Inferred> UnknownColumn
+        {
+            get;
+            set;
+        } = static (_, _, _, _, _, _, _) => { };
+
         public Action<string, SourcePosition, string, Inferred, string> Report { get; set; } = static (_, _, _, _, _) => { };
 
         Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
@@ -667,6 +694,11 @@ internal sealed partial class Server
         TypeExpr? ITypeSource.ReadType(SExprBase type, IReadOnlyList<string> variables) => ReadType(type, variables);
 
         Evaluator.SpecialForm? ITypeSource.ShapeOf(Symbol head) => ShapeOf(head);
+
+        string? ITypeSource.FrameVerb(Symbol head) => FrameVerb(head);
+
+        void ITypeSource.UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
+            IReadOnlyList<string> near, Inferred origin) => UnknownColumn(message, at, label, hint, name, near, origin);
 
         void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Report(message, at, label, origin, hint);

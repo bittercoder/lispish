@@ -748,7 +748,7 @@ internal sealed partial class Server
         };
 
     private static IEnumerable<RequireInfo> FrameRequires(FileInfo file) =>
-        file.Requires.Where(r => r.ByName && r.Target == "lispish/frames.lsp");
+        FrameVerbNames.Of(file.Requires);
 
     // The calls of the verbs of data frames, in whose expressions words such as count are the verbs' own.
     private static IEnumerable<TextRange> FrameVerbs(FileInfo file, string text, List<Node> nodes)

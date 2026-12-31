@@ -76,7 +76,7 @@ public class LibraryTypeTests
     }
 
     [Theory]
-    [InlineData("(infer (f/lazy nil))", "LazyFrame")]
+    [InlineData("(infer (f/lazy nil))", "Plan")]
     [InlineData("(infer (f/shape nil))", "(Vector Integer)")]
     public void A_module_function_says_what_it_returns(string source, string type)
     {

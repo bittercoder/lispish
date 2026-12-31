@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ main.lsp:3:24
+  │
+3 │ (f/with sales :more (+ :fruit 1))
+  │                        ^^^^^^ :fruit is a String, but a number is needed
+
++: :fruit is a String, but a number is needed
+
+Give a number, or convert it first.
+Checked 1 file: 1 error.

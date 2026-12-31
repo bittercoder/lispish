@@ -11,6 +11,8 @@ internal static class Unify
     private static readonly HashSet<string> NumberNames =
         [.. WholeNames, "Number", "Single", "Double", "Decimal", "Ratio"];
 
+    public static bool IsNumber(string name) => NumberNames.Contains(name);
+
     public static bool HasVariables(TypeExpr type) => type switch
     {
         TypeVariable or MatchType => true,
@@ -100,6 +102,8 @@ internal static class Unify
             return IsPlain(given.Name);
         }
 
+        if (given.Name == wanted.Name && FrameSchema.Of(given) is { } held && FrameSchema.Of(wanted) is { } asked)
+            return FrameSchema.Never(held, asked);
         if (given.Name == wanted.Name) return NeverItems(given, wanted);
         // What a sequence function gives is no single value.
         if (given.Name == "Seq") return IsPlain(wanted.Name) && !SequenceNames.Contains(wanted.Name) && wanted.Name != "nil";
