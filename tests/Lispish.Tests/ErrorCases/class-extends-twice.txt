@@ -1,0 +1,7 @@
+error: Second base class
+  ┌─ class-extends-twice.lsp:1:41
+  │
+1 │ (defclass A (:extends System.Exception) (:extends System.Exception))
+  │                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this class is already extending one
+
+Keep one :extends. Interfaces are named in :implements clauses.

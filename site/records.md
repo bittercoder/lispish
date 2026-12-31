@@ -116,6 +116,22 @@ has that type in .NET, and one without is `object`.
 The class is what C# calls a sealed record. It has value equality, `==`, `Deconstruct` and works with C#'s `with`.
 [`defclass`](classes.md) can use the record's name as a type.
 
+`System.Text.Json` writes a record the same way alone, in a list or in a map. To read one back, pass the record's class.
+
+```lisp
+(defenum color :red :green)
+(defrecord car [(paint :type color) (name :type String)])
+
+(def json (System.Text.Json.JsonSerializer:Serialize (list (car :green "Bo"))))
+json
+;=> "[{\"Paint\":1,\"Name\":\"Bo\"}]"
+(def type (.MakeArrayType (.GetType (cast object (car :red "")))))
+(first (System.Text.Json.JsonSerializer:Deserialize json type))
+;=> #<car :paint :green :name "Bo">
+```
+
+Give each field a type that JSON can be read as. A field with no type is read back as a `JsonElement`.
+
 Write `:struct` after the name for a record struct.
 
 ```lisp

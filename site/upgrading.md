@@ -30,6 +30,9 @@ See https://lispish.bittercoder.net/upgrading.html#from-05
 Next: lispish check, then lispish test.
 ```
 
+An upgrade that reaches 0.6 or {{next}} from an earlier version prints a note on what that version changed. One from
+0.5 to {{next}} prints both.
+
 Version 0.1 had no `lispish test`. If no file in `tests/` has a `deftest`, upgrade says so. Put each check in a
 [test](testing.md) before you run `lispish test`.
 
@@ -43,7 +46,7 @@ It lists under "Change these too" a version that it can't change, such as one wr
 
 ## From 0.7
 
-A condition has to be `true` or `false` in Lispish {{next}}. `nil` and other values are an error.
+A condition has to be `true` or `false` in Lispish 0.8.0. `nil` and other values are an error.
 
 ```lisp
 (if nil 1 2)
@@ -66,6 +69,14 @@ for the last test.
 
 - Write the fields in a vector, as `[title pages]`.
 - Read a field with `(:title b)` or `(.Title b)`. The `book-title` readers are gone.
+
+Run `lispish check`, then your tests. `check` doesn't find everything. It can miss:
+
+- A condition whose value isn't known until the program runs, such as a value read from a map.
+- A reader such as `book-title`.
+- A `,` used to unquote. It's now whitespace, so no error is reported.
+- A list passed to a method or parameter that takes a `List<T>`.
+- Code that compares the printed text of a .NET enum value.
 
 Other changes that can stop a program:
 

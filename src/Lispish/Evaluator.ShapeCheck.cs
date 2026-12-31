@@ -28,6 +28,16 @@ public sealed partial class Evaluator
             // Those that are macros of the core library, which have no descriptor to say it.
             switch (own ? null : Unprefixed(head.Name))
             {
+                case "defunion":
+                    foreach (var part in form.Rest)
+                        if (part is List { IsEmpty: false, First: KeywordValue { Name: "members" } } members)
+                            CheckMembers("defunion", members.Rest);
+                    break;
+                // Its clauses are checked by the functions that expanding it starts with, which run nothing of the program's.
+                case "defserver" or "defendpoints" when Unprefixed(head.Name) is { } macro:
+                    CheckNamesBound(macro, form);
+                    CheckClauses(macro, form, env);
+                    break;
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.
                 case "receive" when form.Count == 1:
                     throw Misshapen("receive: needs a pattern to wait for, or an after", form,
@@ -40,6 +50,15 @@ public sealed partial class Evaluator
                 case { } word: CheckNamesBound(word, form); break;
             }
         });
+    }
+
+    private void CheckClauses(string macro, List form, Environment env)
+    {
+        var check = macro == "defserver" ? "%server-check-clause" : "%check-endpoint-words";
+        // The web forms may not be loaded, and then the macro is nothing of ours.
+        if (!env.TryLookup(check, out var function)) return;
+        if (form.Count < 2) return;
+        foreach (var clause in form.Rest.Rest) Invoke(function, [clause], form.Position, form);
     }
 
     // Whether the macro is the library's own of an old name, not something of a program's that shares it.
