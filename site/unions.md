@@ -75,7 +75,7 @@ reason there is none.
 ## Members
 
 `(:members ...)` after the cases gives every case the methods, properties and interfaces written in it, as
-[`defclass`](classes.md) writes them. A method's `this` is the case, so it can match on the union.
+[`defclass`](classes.md) writes them. A method's `this` is the case. You can match on it.
 
 ```lisp
 (defunion shape
@@ -93,8 +93,9 @@ reason there is none.
 ;=> 9
 ```
 
-Each case has its own copy, so there are no statics: write a function beside the union. A union of records can't be
-`:struct`, as its cases share a base class in .NET and a struct can't have one.
+Each case has its own copy of the members. Statics aren't allowed, so write a function outside the union instead.
+
+A union of records can't be `:struct`. Its cases share a base class in .NET, and a struct can't have one.
 
 ## Matching
 
