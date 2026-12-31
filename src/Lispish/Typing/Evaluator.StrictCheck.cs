@@ -32,7 +32,7 @@ public sealed partial class Evaluator
                 .Select(b => b.Value as ClosureValue ?? (b.Value as BuiltinFunction)?.Async)
                 .Where(c => c is not null && ReferenceEquals(c.Environment, scope) && c.Body.Length > 0)
                 .Select(c => c!.Body[0].Position).Prepend(at)
-                .Select(p => SourceStore.TextFrom(p)?.Source).OfType<SourceText>().Distinct();
+                .Select(p => SourceStore.TextFrom(p)?.Source).OfType<SourceText>().DistinctBy(s => (object?)s.Name ?? s);
             var server = Server.ForCheck(() => this, session: scope).AsStrict();
             foreach (var source in sources)
                 // A file is checked where it is, so that what it requires is found beside it.

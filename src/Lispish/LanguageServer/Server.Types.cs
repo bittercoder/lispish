@@ -29,7 +29,7 @@ internal sealed partial class Server
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
         var typeSource = new TypeSource();
         // A question is of the types alone, whatever mode its file is in.
-        var strict = question is null && IsStrict(file, lists);
+        var strict = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, lists);
         var inference = new Inference(typeSource) { Reassigned = reassigned, Strict = strict };
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
@@ -362,8 +362,8 @@ internal sealed partial class Server
 
         if (strict)
             StrictRules(new StrictFile(file, text, index, lists, resolver, inference, typeSource, KnownAs, DeclarationOf,
-                [.. judged.Where(j => !j.HeadIsLocal && !skipped.Holds(j.Span)).Select(j => (j.Form, j.IsStep, j.Span))],
-                Records), findings, seen);
+                [.. judged.Where(j => !j.HeadIsLocal && !skipped.Holds(j.Span)).Select(j => (j.Form, j.IsStep))]),
+                findings, seen);
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;

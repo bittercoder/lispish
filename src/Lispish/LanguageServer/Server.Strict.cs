@@ -39,7 +39,8 @@ internal sealed partial class Server
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
         {
-            // The project file says for itself what is wrong with it.
+            // The project file says for itself what is wrong with it, and is not read again until it changes.
+            _strictProjects[project] = (File.GetLastWriteTimeUtc(project), false);
             return false;
         }
     }
@@ -48,11 +49,11 @@ internal sealed partial class Server
     private sealed record StrictFile(
         FileInfo File, string Text, TextIndex Index, SourceLists Lists, SymbolResolver Resolver, Inference Inference,
         ITypeSource Types, Func<SExprBase, DeclaredParameter?> KnownAs, Func<Symbol, int?> DeclarationOf,
-        IReadOnlyList<(List Form, bool IsStep, TextRange Span)> Forms, Func<Dictionary<string, TypeExpr>> Declared);
+        IReadOnlyList<(List Form, bool IsStep)> Forms);
 
     private void StrictRules(StrictFile strict, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
-        var (file, text, index, lists, resolver, inference, types, knownAs, declarationOf, forms, _) = strict;
+        var (file, text, index, lists, resolver, inference, types, knownAs, declarationOf, forms) = strict;
 
         void Add(Diagnostic diagnostic, SourcePosition at, int severity)
         {
@@ -77,7 +78,7 @@ internal sealed partial class Server
 
         // The parameters that are written as a name alone, by where each is declared.
         var bare = new Dictionary<int, Symbol>();
-        foreach (var (form, _, _) in forms)
+        foreach (var (form, _) in forms)
         {
             if (form.First is not Symbol head) continue;
             var word = Evaluator.Unprefixed(head.Name);
@@ -95,12 +96,12 @@ internal sealed partial class Server
             }
         }
 
-        foreach (var (form, isStep, _) in forms)
+        Dictionary<string, List<(string Name, string Pattern)>>? unions = null;
+        foreach (var (form, isStep) in forms)
         {
-            if (form.First is not Symbol head || !form.Position.IsKnown) continue;
-            var word = Evaluator.Unprefixed(head.Name);
             // A step is written without what it is threaded, so it is read with the form that threads it.
-            if (isStep) continue;
+            if (isStep || form.First is not Symbol head || !form.Position.IsKnown) continue;
+            var word = Evaluator.Unprefixed(head.Name);
             // A declaration of metadata is written like a function and is none.
             if (word == "defmeta") continue;
             if (DefinitionHeads.IsDefn(word) || DefinitionHeads.IsDefine(word)) Result(word, form);
@@ -231,25 +232,25 @@ internal sealed partial class Server
             }
 
             var said = composed ? "what is threaded in" : Blame.ShownWithin(argument, 60);
-            var at_ = composed ? function.Position : argument.Position;
+            var shownAt = composed ? function.Position : argument.Position;
             var written = composed ? "" : Written(argument);
             var fixes = new System.Collections.Generic.List<Fix>();
-            if (declaration is { } at && !composed && bare.TryGetValue(at, out var named) && Reads(wanted))
-                fixes.Add(new Fix($"Declare {named.Name} as {wanted}",
-                    [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely));
-            else if (!composed && Reads(wanted))
-                fixes.Add(new Fix($"Check it with (expect {wanted} ...)",
-                    [new Edit(argument.Position, written.Length, $"(expect {wanted} {written})")],
-                    Confidence.Likely));
+            // What is composed by threading has no text to edit.
+            if (!composed && Reads(wanted))
+                fixes.Add(declaration is { } at && bare.TryGetValue(at, out var named)
+                    ? new Fix($"Declare {named.Name} as {wanted}",
+                        [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely)
+                    : new Fix($"Check it with (expect {wanted} ...)",
+                        [new Edit(argument.Position, written.Length, $"(expect {wanted} {written})")], Confidence.Likely));
             Add(new Diagnostic("Unknown value")
             {
-                Primary = new Label(at_, $"the type of {said} is unknown until it runs"),
+                Primary = new Label(shownAt, $"the type of {said} is unknown until it runs"),
                 Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs",
                 Hint = declaration is { } own && bare.ContainsKey(own)
                     ? $"Declare what {said} takes, or check it with expect or matches? before the call."
                     : "Check it with expect, or ask with matches? before the call.",
                 Fixes = fixes
-            }, at_, Error);
+            }, shownAt, Error);
         }
 
         // What makes a function or a value as written, and .NET, whose types are not read here.
@@ -268,9 +269,9 @@ internal sealed partial class Server
             foreach (var pattern in Alternatives(clause.Pattern))
             {
                 if (pattern is KeywordValue { Name: "else" } or Symbol) return;
-                if (pattern is List { IsEmpty: false, First: Symbol name } record)
+                if (pattern is List { IsEmpty: false, First: Symbol } record)
                 {
-                    var word = name.Name[(name.Name.LastIndexOf('/') + 1)..];
+                    var word = CaseName(pattern)!;
                     if (record.Rest.All(part => part is Symbol)) covered.Add(new Symbol(word));
                     // Patterns of true and false, or of cases within cases, may cover one between them, which is not
                     // worked out here. Other constants never do.
@@ -280,26 +281,26 @@ internal sealed partial class Server
             }
 
             var missing = new System.Collections.Generic.List<(string Name, string Pattern)>();
-            var unions = Unions();
-            var head = clauses.SelectMany(c => Alternatives(c.Pattern)).OfType<List>()
-                .Select(p => p is { IsEmpty: false, First: Symbol s } ? s.Name[(s.Name.LastIndexOf('/') + 1)..] : null)
-                .FirstOrDefault(n => n is not null && unions.ContainsKey(n));
+            var named = clauses.SelectMany(c => Alternatives(c.Pattern)).Select(CaseName).OfType<string>().ToList();
+            // Read only for a match that names a case, and once for the file.
+            if (named.Count > 0) unions ??= Unions();
+            var head = named.FirstOrDefault(n => unions!.ContainsKey(n));
             if (head is not null)
             {
-                missing.AddRange(unions[head]
+                missing.AddRange(unions![head]
                     .Where(c => !covered.Contains(new Symbol(c.Name)) && !unclear.Contains(c.Name)));
             }
             else
             {
                 if (knownAs(form[1]) is not { Type: var subject }) return;
                 var nil = subject is UnionType union && union.Choices.Contains(TypeExpr.Nil);
-                if (TypeSubstitution.WithoutNil(subject) is not ValuesType { Open: false } values) return;
+                if (Evaluator.ChoicesOf(subject) is not { } values) return;
                 // Keywords name members however their letters are cased.
                 bool Covers(SExprBase value) => value is KeywordValue member
                     ? covered.OfType<KeywordValue>().Any(k => string.Equals(
                         DotNet.MemberNameOf(k.Name), DotNet.MemberNameOf(member.Name), StringComparison.OrdinalIgnoreCase))
                     : covered.Contains(value);
-                missing.AddRange(values.Values.Select(v => v.Value).Where(v => !Covers(v))
+                missing.AddRange(values.Select(v => v.Value).Where(v => !Covers(v))
                     .Select(v => (v.ToSyntax(), v.ToSyntax())));
                 if (nil && !covered.Contains(NilValue.Instance)) missing.Add(("nil", "nil"));
             }
@@ -312,15 +313,20 @@ internal sealed partial class Server
                     [new Edit(PositionAt(end - 1), 0, string.Concat(missing.Select(m => $" {m.Pattern} nil")))],
                     Confidence.Suggestion)]
                 : Array.Empty<Fix>();
-            var word_ = (Symbol)form.First;
+            var keyword = (Symbol)form.First;
             Add(new Diagnostic("Match does not cover every case")
             {
-                Primary = new Label(word_.Position, $"nothing here fits {names}"),
+                Primary = new Label(keyword.Position, $"nothing here fits {names}"),
                 Text = $"match: not exhaustive, missing {names}",
                 Hint = $"Add a clause for {string.Join(" and ", missing.Select(m => m.Pattern))}, or :else with a result for the rest.",
                 Fixes = fixes
-            }, word_.Position, Error);
+            }, keyword.Position, Error);
         }
+
+        // The case that a pattern takes apart, by its own name, however it is qualified.
+        static string? CaseName(SExprBase pattern) => pattern is List { IsEmpty: false, First: Symbol name }
+            ? name.Name[(name.Name.LastIndexOf('/') + 1)..]
+            : null;
 
         static IEnumerable<SExprBase> Alternatives(SExprBase pattern) =>
             pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } any ? any.Rest.SelectMany(Alternatives) : [pattern];
