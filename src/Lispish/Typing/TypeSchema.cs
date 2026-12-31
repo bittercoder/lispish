@@ -185,7 +185,7 @@ internal static class TypeSchema
         if (attribute.Version != LispishTypeAttribute.CurrentVersion) return Keep(type, Unknown(type.Name, attribute.Version));
         try
         {
-            if (ReadDeclaration(Parsed(attribute.Schema), attribute.Types) is not { } definition)
+            if (ReadDeclaration(Parsed(attribute.Schema ?? ""), attribute.Types ?? []) is not { } definition)
                 return Keep(type, new(null, $"the LispishType attribute of {type.Name} declares no kind of type that is known"));
             // Kept before its types are read, as they may lead back to it.
             var read = Keep(type, new(definition));
@@ -212,7 +212,7 @@ internal static class TypeSchema
                 return (plain, null);
             if (attribute.Version != LispishTypeAttribute.CurrentVersion)
                 return (plain, Unknown(Named(member), attribute.Version).Problem);
-            return (ReadType(Parsed(attribute.Schema), new(attribute.Types, null, [])), null);
+            return (ReadType(Parsed(attribute.Schema ?? ""), new(attribute.Types ?? [], null, [])), null);
         }
         catch (Exception e) when (Broken(e))
         {
@@ -228,7 +228,7 @@ internal static class TypeSchema
     };
 
     private static bool Broken(Exception e) => e is EvalException or ParseException or InvalidCastException
-        or IndexOutOfRangeException or ArgumentException or InvalidOperationException or TypeLoadException or IOException
+        or IndexOutOfRangeException or FormatException or OverflowException or ArgumentException or InvalidOperationException or TypeLoadException or IOException
         or CustomAttributeFormatException or BadImageFormatException;
 
     private static SchemaRead<TypeDef> Unknown(string name, int version) => new(null,
@@ -316,9 +316,7 @@ internal static class TypeSchema
         }
 
         return TypeSyntax.Read(Take(written), symbol => symbol.Name.StartsWith('%')
-            ? int.TryParse(symbol.Name.AsSpan(1), out var at) && at < taken.Count
-                ? taken[at]
-                : throw new ArgumentException($"{symbol.Name} is not a type")
+            ? taken[int.Parse(symbol.Name.AsSpan(1))]
             : context.Self is { } self && self.Parameters.Contains(symbol.Name) ? new TypeVariable(symbol.Name)
             : BuiltInType.All.ContainsKey(symbol.Name) || symbol.Name == "nil" ? new NamedType(symbol.Name)
             : new TypeVariable(symbol.Name));
