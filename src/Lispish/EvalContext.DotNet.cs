@@ -30,6 +30,9 @@ internal static partial class CoreEvalContext
         /// <summary>Lets a name be written for a type, in this scope.</summary>
         internal void DefineAlias(string alias, string type) => context.WrittenIn.DefineAlias(alias, type);
 
+        /// <summary>The type that a name has been given in this scope, or null.</summary>
+        internal string? OwnAlias(string alias) => context.WrittenIn.TryGetOwnAlias(alias, out var type) ? type : null;
+
         /// <summary>Lets the extension methods of a namespace be called, in this scope.</summary>
         internal void ImportNamespace(string space) => context.WrittenIn.Import(space);
 

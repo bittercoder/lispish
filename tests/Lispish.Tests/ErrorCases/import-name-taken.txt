@@ -1,0 +1,7 @@
+error: Two types with one name
+  ┌─ import-name-taken.lsp:2:9
+  │
+2 │ (import System.Threading.Timer)
+  │         ^^^^^^^^^^^^^^^^^^^^^^ this is Timer too
+
+Give one of them another name, as in (import System.Threading.Timer :as ThreadingTimer).

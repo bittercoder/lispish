@@ -33,6 +33,18 @@ internal sealed partial class Server
 
         void Report(EvalException error) => Emit(error.Diagnostic, error.Position, error.Detail, "wrong-type");
 
+        void Spelled(Symbol written, string spelled)
+        {
+            var start = index.Offset(written.Position);
+            var range = new TextRange(start, start + written.Name.Length);
+            var message = $"write {spelled} for {written.Name}, which is C#'s name for it";
+            if (SeverityOf("type-spelling", Warning) is not (> 0 and var severity) || !seen.Add((range, message, "type-spelling"))) return;
+            findings.Add(new Finding(range, severity, "type-spelling", message)
+            {
+                Fixes = [new DocumentFix($"Write {spelled}", Confidence.Certain, [(range.Start, range.End, spelled)])]
+            });
+        }
+
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
         {
@@ -54,6 +66,20 @@ internal sealed partial class Server
                     declaredAt[index.Offset(name.Position)] = defined;
                 continue;
             }
+
+            // Read only for how its fields' types are written; the form's own check says what is wrong with it.
+            if (form is { Count: >= 3, First: Symbol { Name: "defrecord" } })
+                foreach (var field in form.Skip(2).OfType<VectorValue>().SelectMany(v => BindingList.Items(v)!)
+                             .OfType<List>().Where(TypeSyntax.IsAnnotated))
+                {
+                    try
+                    {
+                        TypeSyntax.Read(TypeSyntax.Split(field).Type, Named(file, lists));
+                    }
+                    catch (EvalException)
+                    {
+                    }
+                }
 
             if (form is { Count: >= 3, First: Symbol { Name: "deftype" } })
             {
@@ -273,6 +299,9 @@ internal sealed partial class Server
         {
             return written =>
             {
+                if (from.Uri == file.Uri && written.Position.IsKnown
+                    && TypeSyntax.Canonical(written.Name) is var spelled && spelled != written.Name)
+                    Spelled(written, spelled);
                 if (!programs.TryGetValue(from.Uri, out var types))
                     programs[from.Uri] = types = TypesOf(from, source, enums);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
