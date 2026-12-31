@@ -20,7 +20,9 @@ public sealed partial class Evaluator
     private void DefineInstanceOf() => DefineBuiltin("instance?", args => args switch
     {
         [DotNetObject { Value: Type type }, var value] =>
-            Boolean(DotNet.Natural(value) is { } natural && type.IsInstanceOfType(natural)),
+            Boolean(value is RecordValue { HasObject: true } record && !record.Type.MightBe(type)
+                ? type.IsInstanceOfType(record)
+                : DotNet.Natural(value) is { } natural && type.IsInstanceOfType(natural)),
         [var type, _] => throw NotA(0, "instance?", "a type, from (typeof Type)", type,
             "Write the type with typeof, as in (instance? (typeof System.String) x)."),
         _ => throw EvalException.Misused("instance? expects (instance? type x), where type is from (typeof Type)")

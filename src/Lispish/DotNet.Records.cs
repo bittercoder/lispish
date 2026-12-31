@@ -14,6 +14,9 @@ internal static partial class DotNet
     private static readonly ConditionalWeakTable<Type, RecordType> RecordClasses = new();
     private static readonly ConditionalWeakTable<object, RecordValue> RecordObjects = new();
 
+    /// <summary>The start of the names of the assemblies that types are made in.</summary>
+    internal const string ClassAssemblyPrefix = ClassNamespace + ".";
+
     /// <summary>The name .NET has for a field or enum member, as <c>:read-write</c> is <c>ReadWrite</c>.</summary>
     public static string MemberName(string name)
     {
@@ -194,7 +197,8 @@ internal static partial class DotNet
 
         void Annotate(Action<CustomAttributeBuilder> set, int i)
         {
-            if (types[i].IsValueType) return;
+            // The browser's runtime cannot read an attribute whose type is in the assembly it is on.
+            if (types[i].IsValueType || OperatingSystem.IsBrowser()) return;
             var allowsNil = record.Types[i] is not { } declared || TypeRules.Accepts(NilValue.Instance, declared.Type, static (_, _) => false);
             set(new CustomAttributeBuilder(nullable, [(byte)(allowsNil ? 2 : 1)]));
         }

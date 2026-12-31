@@ -55,6 +55,15 @@ public sealed class RecordType : LispType
 
     internal void Made(Type type) => _class = type;
 
+    /// <summary>
+    /// Whether the record's object could be of a type. Asked before making one, which a type it cannot be needs no class for.
+    /// </summary>
+    internal bool MightBe(Type type) =>
+        Members is not null || type.IsAssignableFrom(typeof(object)) || type == typeof(ValueType)
+        || type.IsGenericParameter || System.Nullable.GetUnderlyingType(type) is not null
+        || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEquatable<>)
+        || type.Assembly.GetName().Name?.StartsWith(DotNet.ClassAssemblyPrefix, StringComparison.Ordinal) == true;
+
     /// <summary>The union the record is a case of, or null.</summary>
     internal RecordUnion? Union { get; set; }
 
