@@ -56,7 +56,7 @@ internal static partial class DotNet
             catch (JsonException)
             {
                 // An item inside a collection is of another type.
-                throw WrongJson(null);
+                return Refuse(null);
             }
 
             // A property of type object is given .NET's own value, where there is one.
@@ -66,14 +66,14 @@ internal static partial class DotNet
                 T natural => natural,
                 null => default!,
                 long n when typeof(T) == typeof(BigInteger) || typeof(T) == typeof(BigInteger?) => (T)(object)new BigInteger(n),
-                _ => throw WrongJson(value)
+                _ => Refuse(value)
             };
         }
 
-        private EvalException WrongJson(SExprBase? value)
+        private T Refuse(SExprBase? value)
         {
             var (name, type) = (owner.Fields[field], owner.Types[field]?.Type ?? TypeExpr.Any);
-            return RecordFaults.Of(
+            throw RecordFaults.Of(
                 $"{owner.Name}: {name} is {type}, and the JSON " + (value is null ? "holds something else" : $"gives {value.ToSyntax()}"), default,
                 value is null ? $"an item in the JSON for {name} is of another type" : $"the JSON for {name} is {Blame.Describe(value)}",
                 $"Give {MemberName(name)} JSON that reads as {type}, or change the type of {name}.");
