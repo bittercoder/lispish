@@ -99,13 +99,13 @@ internal sealed partial class Server
 
         Constraint? Rule(string name) => constraints?.GetValueOrDefault(name);
 
-        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record) =>
-            TextTypes.Fields(record, symbol => Known(symbol.Name)
-                ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any, placed: isRoot);
+        TypeExpr Field(Symbol symbol) => Known(symbol.Name)
+            ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any;
 
-        static RecordStaticType CaseRecord(TypeDef sum, string name) => new(name,
-            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() =>
-                [.. sum.Case(name)!.Fields.Select(f => new RecordStaticType.Field(f.Name, TypeExpr.Any, default))]));
+        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record) => TextTypes.Fields(record, Field, placed: isRoot);
+
+        RecordStaticType CaseRecord(string name, List written) => new(name,
+            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => TextTypes.FieldsIn(written.Rest, Field, placed: isRoot)));
 
         void Union(List form, string name, IReadOnlyList<string> variables)
         {
@@ -126,7 +126,7 @@ internal sealed partial class Server
             foreach (var each in cases)
             {
                 var of = ((Symbol)each.First).Name;
-                types.TryAdd(of, CaseRecord(sum, of).Declaring(new(sum, [], of == name ? null : of)));
+                types.TryAdd(of, CaseRecord(of, each).Declaring(new(sum, [], of == name ? null : of)));
             }
 
             types.TryAdd(name, variables.Count > 0 ? sum.Reference() : TypeExpr.Any.Declaring(new(sum, [])));

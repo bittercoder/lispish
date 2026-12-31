@@ -56,8 +56,15 @@ internal static class TextTypes
     /// </summary>
     public static List<RecordStaticType.Field> Fields(List form, Func<Symbol, TypeExpr> named, bool placed = false)
     {
+        return FieldsIn(Evaluator.WrittenFields(form), named, placed);
+    }
+
+    /// <summary>As <see cref="Fields"/>, of the fields as they are written, such as those of a union's case.</summary>
+    public static List<RecordStaticType.Field> FieldsIn(
+        IEnumerable<SExprBase> fields, Func<Symbol, TypeExpr> named, bool placed)
+    {
         var read = new List<RecordStaticType.Field>();
-        foreach (var written in Evaluator.WrittenFields(form))
+        foreach (var written in fields)
         {
             var bare = MetaClause.Strip(written).Bare;
             var (field, type) = TypeSyntax.IsAnnotated(bare) ? TypeSyntax.Split((List)bare) : (bare, null);

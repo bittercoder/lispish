@@ -49,7 +49,8 @@ A string after the name is the record's docstring, which `doc` prints.
 ## Typed fields
 
 Write `(field :type T)` to give a field a type, with the types that [parameters](typed-parameters.md) take. The
-constructor checks it. A record can name itself, as in `(next :type (or node nil))`.
+constructor checks it, and a keyword for a [`defenum`](value-sets.md#named-enums) field becomes the enum's value. A record
+can name itself, as in `(next :type (or node nil))`.
 
 ```lisp
 (defrecord book [title (pages :type Integer)])
