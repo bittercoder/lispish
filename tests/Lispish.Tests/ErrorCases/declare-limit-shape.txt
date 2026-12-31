@@ -1,0 +1,7 @@
+error: Wrong rule
+  ┌─ declare-limit-shape.lsp:2:12
+  │
+2 │   (declare (limit a :x :when b 1))
+  │            ^^^^^^^^^^^^^^^^^^^^^^ this does not have that shape
+
+Write it as (limit name [value...] :when parameter value).

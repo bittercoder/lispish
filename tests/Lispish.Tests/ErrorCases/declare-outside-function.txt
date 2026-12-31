@@ -1,0 +1,7 @@
+error: Declaration out of place
+  ┌─ declare-outside-function.lsp:1:1
+  │
+1 │ (declare (together a b))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^ this is not the start of a function's body
+
+Write declare after the parameters and doc string of a defn or fn.

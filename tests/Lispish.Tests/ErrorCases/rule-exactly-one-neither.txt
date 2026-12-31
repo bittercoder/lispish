@@ -1,0 +1,12 @@
+error: Argument rule
+  ┌─ rule-exactly-one-neither.lsp:4:1
+  │
+2 │   (declare (exactly-one path url))
+  │            ---------------------- the rule is declared here
+  ⋮
+4 │ (read-it)
+  │ ^^^^^^^^^ :path and :url are missing
+
+read-it: give exactly one of :path and :url, but neither was given
+
+Add :path or :url.

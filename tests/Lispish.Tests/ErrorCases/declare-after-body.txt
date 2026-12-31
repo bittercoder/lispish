@@ -1,0 +1,7 @@
+error: Declaration out of place
+  ┌─ declare-after-body.lsp:3:3
+  │
+3 │   (declare (together a b)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^ this is after other code
+
+Put one declare first in the body, after the doc string, with every rule in it.

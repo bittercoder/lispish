@@ -82,9 +82,15 @@ internal sealed partial class Server
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
             if (!callees.TryGetValue(use.Name, out var callee)) callees[use.Name] = callee = Callee(use.Name);
             if (callee is var (closure, macro))
+            {
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : DeclaredAs))
                     Report(wrong);
+                if (closure.Rules is { } rules)
+                    foreach (var broken in Evaluator.BrokenRules(
+                        CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written))
+                        Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
+            }
             else if (!skipped.Holds(new TextRange(call.Start, call.End)))
             {
                 if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
@@ -132,7 +138,7 @@ internal sealed partial class Server
             if (definitions.Count > 0 || !names.Complete && Session is null) return null;
             return Evaluator.ValueWithoutRunning(name, Session) switch
             {
-                ClosureValue { Types: not null } closure => (Elsewhere(closure), false),
+                ClosureValue closure when closure.Types is not null || closure.Rules is not null => (Elsewhere(closure), false),
                 _ => null
             };
         }
@@ -152,7 +158,10 @@ internal sealed partial class Server
         // Where a type was declared in another text cannot be shown beside this one.
         static ClosureValue Elsewhere(ClosureValue closure) => closure with
         {
-            Types = closure.Types! with { Each = [.. closure.Types.Each.Select(d => d is null ? null : d with { At = default })] }
+            Types = closure.Types is not { } types
+                ? null
+                : types with { Each = [.. types.Each.Select(d => d is null ? null : d with { At = default })] },
+            Rules = closure.Rules is not { } rules ? null : [.. rules.Select(r => r with { At = default })]
         };
 
         // The function that a form makes, where it declares types, with its parameters as written.
@@ -176,7 +185,8 @@ internal sealed partial class Server
             };
             if (parameters is null) return null;
             var list = parameters as List ?? BindingList.Build([.. parameters], form.Position);
-            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown)) is { Types: not null } read
+            return Evaluator.ReadWithoutRunning(name ?? "the function", list, Named(from, source, unknown),
+                form.FirstOrDefault(DeclaredRules.IsDeclaration)) is { } read
                 ? (read, list)
                 : null;
         }

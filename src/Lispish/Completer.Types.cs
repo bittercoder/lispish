@@ -13,6 +13,7 @@ public sealed partial class Completer
     {
         var typed = text[start..cursor];
         if (typed.Length > 0 && typed.IndexOfAny(['/', '.']) >= 0) return null;
+        if (InDeclaration(text, start, cursor) is { } rule) return rule;
         if (TypePlace.At(text, Read(text), start, cursor) is { } place) return InType(text, start, cursor, place);
         if (typed.Length > 0 && typed[0] != ':') return null;
 
@@ -21,6 +22,42 @@ public sealed partial class Completer
         var offered = ValueCompletions(start, typed, argument.Values);
         // Where other types are allowed too, what matches no value is completed as anything else is.
         return offered.Items.Count == 0 && !argument.Closed ? null : offered;
+    }
+
+    // Within (declare rule...): the rules, the names of the function's parameters, and the values that :when can ask for.
+    private Completions? InDeclaration(string text, int start, int cursor)
+    {
+        var chain = CompletionScope.Around(Read(text), cursor);
+        var at = chain.FindLastIndex(n => n.Kind == NodeKind.List && RuleHelp.IsDeclaration(text, n));
+        if (at < 1 || chain.Count <= at + 1) return null;
+        var (definition, rule) = (chain[at - 1], chain[at + 1]);
+        if (rule.Kind != NodeKind.List) return null;
+        var typed = text[start..cursor];
+        var before = rule.Children.Where(c => c.Start < start && c.End <= start).Select(c => text[c.Start..c.End]).ToList();
+        if (before.Count == 0)
+            return Matching(start, typed, DeclaredRules.Words.Keys, name => DeclaredRules.Words[name].Doc, _ => "special-form")
+                with { Exclusive = true };
+
+        var parameters = TextDefinition.Of(text, definition) is { } found
+            ? SignatureHelper.SignatureOf("", text, found)
+            : TextDefinition.FunctionParameters(text, definition) is { } written
+                ? SignatureHelper.SignatureOf("", text, new(written, written, 0))
+                : null;
+        if (parameters is null) return null;
+
+        var when = before.IndexOf(":when");
+        if (when >= 0 && before.Count == when + 2 || chain.Count > at + 2 && when >= 0 && before.Count >= when + 2)
+        {
+            var deciding = parameters.Parameters.FirstOrDefault(p => p.Name == before[when + 1]);
+            return deciding?.Type is { } type && ValueHelp.ValuesWritten(evaluator, text, type.ToString()) is { } values
+                ? ValueCompletions(start, typed, values)
+                : null;
+        }
+
+        if (typed.StartsWith(':'))
+            return Matching(start, typed, [":when"], _ => null, _ => "keyword") with { Exclusive = true };
+        var names = parameters.Parameters.Select(p => p.Name).Where(n => !before.Contains(n));
+        return Matching(start, typed, names, _ => null, _ => "local") with { Exclusive = true };
     }
 
     private Completions? InType(string text, int start, int cursor, TypePlace.Found place)

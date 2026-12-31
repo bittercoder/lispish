@@ -1,0 +1,10 @@
+error: Unknown parameter
+  ┌─ declare-unknown-parameter.lsp:2:30
+  │
+2 │   (declare (at-most-one path ulr))
+  │                              ^^^ no parameter has this name
+
+Did you mean url?
+
+    (defn f [&key path url]
+      (declare (at-most-one path url))
