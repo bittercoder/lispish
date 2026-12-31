@@ -1,0 +1,7 @@
+error: match: nil is not a case of shape
+  ┌─ match-nil-and-case.lsp:2:1
+  │
+2 │ ╭ (match (dot)
+3 │ │   (circle r) 1
+4 │ │   nil 2)
+  │ ╰────────^ the macro match refused this

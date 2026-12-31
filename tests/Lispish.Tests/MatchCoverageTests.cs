@@ -76,6 +76,14 @@ public sealed class MatchCoverageTests
         Assert.Equal($"match: earlier clauses fit all that {clause} does", found.Whole!.Text);
     }
 
+    [Fact]
+    public void Types_of_the_programs_own_are_not_taken_to_cover_each_other() => Assert.Empty(Found("""
+        (defclass Vehicle (:closed))
+        (defclass Car (:extends Vehicle))
+        (defclass Bike (:extends Vehicle))
+        (defn wheels [v] (match v (Car c) 4 (Bike b) 2))
+        """));
+
     [Theory]
     [InlineData("(defn f [(u :type (or String nil))] :returns Integer (match u nil 1))", "String")]
     [InlineData("(defn f [(x :type (or String Int32))] :returns Integer (match x (System.String s) 1))", "Int32")]

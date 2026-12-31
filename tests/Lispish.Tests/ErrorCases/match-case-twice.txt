@@ -1,0 +1,8 @@
+error: match: circle is matched twice
+  ┌─ match-case-twice.lsp:2:1
+  │
+2 │ ╭ (match (dot)
+3 │ │   (circle a) 1
+4 │ │   (circle b) 2
+5 │ │   (dot) 3)
+  │ ╰──────────^ the macro match refused this

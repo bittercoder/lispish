@@ -113,6 +113,9 @@ internal sealed partial class Server
         {
             var type = types.GetValueOrDefault(head.Name) ?? Evaluator.TypeWithoutRunning(head, Session);
             if (type is null) return null;
+            // A class or an interface of the program's is read as Any, which would fit what every other pattern does.
+            if (type.Equals(TypeExpr.Any) && type.Declared is null)
+                return new PatternHead.Named(new NamedType(head.Name));
             var use = TypeDefs.Of(type);
             var name = head.Name[(head.Name.LastIndexOf('/') + 1)..];
             return use is { Definition.Kind: not TypeDefKind.Choice }
