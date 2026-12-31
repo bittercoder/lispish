@@ -133,7 +133,9 @@
   (%union-check-name name)
   (%union-check-cases name cases '())
   (let [x (gensym "x")]
-    `(do (%union-declare ~(str name))
+    `(do ~@(if (equals (str (first (first cases))) (str name))
+             '()
+             (list `(%union-declare ~(calling-module) ~(str name))))
        ~@(map (fn [c] `(defrecord ~(first c) [~@(rest c)])) cases)
        ~@(if (equals (str (first (first cases))) (str name))
              '()

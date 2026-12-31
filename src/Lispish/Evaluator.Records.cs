@@ -60,7 +60,7 @@ public sealed partial class Evaluator
             Scope = env, Space = env.ModuleName, IsStruct = isStruct,
             Members = members is null ? null : DescribeMembers(name.Name, members, env),
             Emit = record => DotNet.MakeRecords(context, record.Union?.Cases ?? [record], record.Union),
-            UnionClass = union => _unions.GetValueOrDefault(union) is { } found ? ClassOf(found) : null
+            UnionClass = union => FindUnion(union, env) is { } found ? ClassOf(found) : null
         };
         type.Check = values => CheckFields(type, values);
         type.Types = [.. written.Select((w, i) => w is null ? null : FieldType(type, fields[i], w, form, env))];
@@ -86,20 +86,29 @@ public sealed partial class Evaluator
     private DeclaredParameter FieldType(RecordType record, string field, SExprBase written, List form, Environment env) =>
         new(field, TypeSyntax.Read(written, symbol => symbol.Name == record.Name
             ? new DeclaredType(symbol.Name, record, null)
-            : _pendingUnions.ContainsKey(symbol.Name)
-                ? new DeclaredType(symbol.Name, null, CaseTest(symbol.Name))
+            : _pendingUnions.ContainsKey((env.ModuleName ?? "", symbol.Name))
+                ? new DeclaredType(symbol.Name, null, CaseTest(env.ModuleName ?? "", symbol.Name))
                 : TypeNamedBy(symbol, env)), written.ToSyntax(),
             written.Position.IsKnown ? written.Position : form.Position);
 
-    private readonly ConcurrentDictionary<string, bool> _pendingUnions = new();
+    private readonly ConcurrentDictionary<(string Space, string Name), bool> _pendingUnions = new();
 
-    // The unions of records, by name, whose classes are made together.
-    private readonly ConcurrentDictionary<string, RecordUnion> _unions = new();
+    // The unions of records, by module and name, whose classes are made together.
+    private readonly ConcurrentDictionary<(string Space, string Name), RecordUnion> _unions = new();
+
+    // The union that a name stands for where it is written: that of the module, or else the only one of the name.
+    private RecordUnion? FindUnion(string name, Environment env)
+    {
+        name = name[(name.LastIndexOf('/') + 1)..];
+        if (_unions.TryGetValue((env.ModuleName ?? "", name), out var own)) return own;
+        var found = _unions.Where(u => u.Key.Name == name).Take(2).ToList();
+        return found is [var only] ? only.Value : null;
+    }
 
     // The class of the record or union of records that a name stands for, or null.
     private Type? RecordClass(string name, Environment env) =>
         env.TryLookupType(name, out var record) ? record.ClrType()
-        : _unions.TryGetValue(name, out var union) && env.TryLookup(name + "?", out _) ? ClassOf(union)
+        : FindUnion(name, env) is { } union && env.TryLookup(name + "?", out _) ? ClassOf(union)
         : null;
 
     private static Type ClassOf(RecordUnion union)
@@ -108,8 +117,8 @@ public sealed partial class Evaluator
         return union.Base!;
     }
 
-    private static BuiltinFunction CaseTest(string union) => new(union + "?", (args, _) =>
-        Boolean(args[0] is RecordValue record && record.Type.Union?.Name == union));
+    private static BuiltinFunction CaseTest(string space, string union) => new(union + "?", (args, _) =>
+        Boolean(args[0] is RecordValue { Type.Union: { } of } && of.Name == union && (of.Space ?? "") == space));
 
     // The record types by name, whichever scope defined them, for (record-fields "name"), which match reads at expansion.
     private readonly ConcurrentDictionary<string, RecordType> _recordTypes = new();

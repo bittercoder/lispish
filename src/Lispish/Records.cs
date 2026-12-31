@@ -39,6 +39,9 @@ public sealed class RecordType : LispType
     /// <summary>The class of a union's cases, by the union's name.</summary>
     internal Func<string, Type?> UnionClass { get; init; } = static _ => null;
 
+    /// <summary>Whether <c>:members</c> writes its own ToString, which str then shows.</summary>
+    internal bool OwnText { get; set; }
+
     private Type? _class;
     private readonly Lock _making = new();
 
@@ -46,7 +49,8 @@ public sealed class RecordType : LispType
     internal Type ClrType()
     {
         if (_class is { } made) return made;
-        lock (_making)
+        // The cases of a union are made together, so one lock covers them all.
+        lock (Union?.Making ?? _making)
         {
             if (_class is null) Emit(this);
             return _class!;
@@ -90,6 +94,9 @@ internal sealed class RecordUnion(string name, string? space, ImmutableArray<Rec
 
     /// <summary>The class the cases extend, once they have been made.</summary>
     public Type? Base { get; set; }
+
+    /// <summary>Held while the classes are made.</summary>
+    public Lock Making { get; } = new();
 }
 
 /// <summary>Finds out about record types that are sequences, which takes calls to Lispish methods.</summary>

@@ -294,6 +294,17 @@
 
 (defn %pattern-get [value key fallback]
   (cond (equals value nil) fallback
-        ; Without a default, a name that is no field of the record is an error.
-        (%record? value) (if (equals fallback nil) (key value) (key value fallback))
+        (%record? value) (do (%pattern-field-key key) (key value fallback))
         :else (get value key fallback)))
+
+; As %pattern-get, where no default is written, so that a name that is no field of a record is an error.
+(defn %pattern-need [value key]
+  (cond (equals value nil) nil
+        (%record? value) (do (%pattern-field-key key) (key value))
+        :else (get value key nil)))
+
+(defn %pattern-field-key [key]
+  (unless (keyword? key)
+    (raise-error (str "a record's fields are read by keyword, not " (pr-str key))
+                 :title "Value that does not fit the pattern" :label "this pattern takes a record apart"
+                 :hint "Name the fields with :keys, as in {:keys [title]}.")))

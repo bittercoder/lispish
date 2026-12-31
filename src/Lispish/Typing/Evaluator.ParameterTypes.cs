@@ -43,10 +43,14 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("%union-declare", args =>
         {
-            _pendingUnions[((StringValue)args[0]).Value] = true;
+            var declared = (((StringValue)args[0]).Value, ((StringValue)args[1]).Value);
+            _pendingUnions[declared] = true;
+            _unions.TryRemove(declared, out _);
             return NilValue.Instance;
         });
         DefineBuiltin("%record?", args => Boolean(args[0] is RecordValue));
+        // A record that str writes as Lispish does, rather than by its own ToString.
+        DefineBuiltin("%plain-record?", args => Boolean(args[0] is RecordValue { Type.OwnText: false }));
         DefineBuiltin("%field", args =>
         {
             var record = (RecordValue)args[0];
@@ -55,13 +59,13 @@ public sealed partial class Evaluator
         DefineBuiltin("%union-type", args =>
         {
             var name = ((StringValue)args[0]).Value;
-            _pendingUnions.TryRemove(name, out _);
             var cases = args.Skip(1).Select(test => ((BuiltinFunction)test).Tests!).ToImmutableArray();
+            if (cases.Length > 0) _pendingUnions.TryRemove((cases[0].Space ?? "", name), out _);
             if (cases.Length > 0)
             {
                 var union = new RecordUnion(name, cases[0].Space, cases);
                 foreach (var each in cases) each.Union = union;
-                _unions[name] = union;
+                _unions[(cases[0].Space ?? "", name)] = union;
             }
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;

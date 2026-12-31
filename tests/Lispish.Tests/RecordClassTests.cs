@@ -45,6 +45,12 @@ public class RecordClassTests
     public void ATypeCanNameItself(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
+    [InlineData("(defunion expr (num n) (add (l :type num))) (.ToString (add (num 1)))", "\"add { L = num { N = 1 } }\"")]
+    [InlineData("(defunion box (box value)) (defrecord holder [(b :type box)]) (:b (holder (box 1)))", "#<box :value 1>")]
+    [InlineData("(defrecord p [x] (:members (method ToString [this] String \"mine\"))) [(.ToString (p 1)) (str (p 1))]", "[\"mine\" \"mine\"]")]
+    [InlineData("(defn-async f [] (book \"a\" 99999999999999999999)) (:pages (await (f)))", "99999999999999999999N")]
+    [InlineData("(let [{:keys [title] :or {title nil}} (book \"a\" 1)] title)", "\"a\"")]
+    [InlineData("(let [{:keys [author] :or {author nil}} (book \"a\" 1)] author)", "nil")]
     [InlineData("(.Title (book \"Dune\" 412))", "\"Dune\"")]
     [InlineData("(let [b (book \"Dune\" 412)] (.Pages b))", "412")]
     [InlineData("(.ToString (book \"Dune\" 412))", "\"book { Title = Dune, Pages = 412 }\"")]
@@ -66,6 +72,12 @@ public class RecordClassTests
         (.Area (square 3))
         """, "9")]
     public void ARecordIsADotNetClass(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(defrecord p [x] (:members (method GetHashCode [this] Int32 1)))", "defrecord: p already has a GetHashCode")]
+    [InlineData("(defrecord p [x] (:members (property X Int32 (get [this] 1))))", "defrecord: p already has a X")]
+    [InlineData("(let [{:strs [title]} (book \"a\" 1)] title)", "a record's fields are read by keyword, not \"title\"")]
+    public void WhatARecordCannotDoIsRefused(string source, string message) => Assert.Equal(message, Fails(source));
 
     [Fact]
     public void FieldsThatShareADotNetNameAreRefused() => Assert.Equal(

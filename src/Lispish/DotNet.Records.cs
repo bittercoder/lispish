@@ -107,9 +107,10 @@ internal static partial class DotNet
             var record = records[i];
             if (@base is not null) builders[i].SetParent(@base);
             if (record.IsStruct) builders[i].SetParent(typeof(ValueType));
+            var members = record.Members?.Invoke(builders[i]);
             DefineRecord(builders[i], record, baseConstructor, nullable,
-                declared => CarrierOfField(declared, record, builders[i], union, @base));
-            if (record.Members is { } describe) DefineRecordMembers(record, builders[i], describe);
+                declared => CarrierOfField(declared, record, builders[i], union, @base, records, builders), members);
+            if (members is var (spec, functions)) DefineRecordMembers(record, builders[i], spec, functions);
         }
 
         var made = assembly.Load();
@@ -122,10 +123,8 @@ internal static partial class DotNet
         }
     }
 
-    private static void DefineRecordMembers(
-        RecordType record, TypeBuilder builder, Func<TypeBuilder, (TypeSpec, IMethodBodies)> describe)
+    private static void DefineRecordMembers(RecordType record, TypeBuilder builder, TypeSpec spec, IMethodBodies functions)
     {
-        var (spec, functions) = describe(builder);
         if (spec.Base is not null)
             throw RecordFaults.Of("defrecord: a record has no base class", default, "this record extends a class",
                 "Leave (:extends ...) out. Implement an interface, or use defunion for alternatives.");
@@ -138,6 +137,13 @@ internal static partial class DotNet
             throw RecordFaults.Of(
                 $"defrecord: {first.Name} holds a value, so write it as a field of the record", first.At,
                 "this stores a value", $"Add {first.Name} to the record's fields, or give it a body that works it out.");
+        // What the class is given for its fields and its equality cannot be written again. ToString can.
+        var given = record.Fields.Select(MemberName).Concat(["Equals", "GetHashCode", "Deconstruct"]).ToHashSet();
+        var again = spec.Methods.Select(m => (m.Name, m.At)).Concat(spec.Properties.Select(p => (p.Name, p.At)))
+            .FirstOrDefault(m => given.Contains(m.Name));
+        if (again.Name is not null)
+            throw RecordFaults.Of($"defrecord: {record.Name} already has a {again.Name}", again.At,
+                "the record has this already", "Give the member another name.");
         foreach (var attribute in spec.Attributes) builder.SetCustomAttribute(attribute);
         foreach (var implemented in spec.Interfaces.SelectMany(WithInherited).Distinct())
             builder.AddInterfaceImplementation(implemented);
@@ -146,8 +152,8 @@ internal static partial class DotNet
         foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
     }
 
-    private static Type CarrierOfField(
-        TypeExpr? type, RecordType record, TypeBuilder builder, RecordUnion? union, TypeBuilder? @base)
+    private static Type CarrierOfField(TypeExpr? type, RecordType record, TypeBuilder builder, RecordUnion? union,
+        TypeBuilder? @base, IReadOnlyList<RecordType> together, TypeBuilder[] builders)
     {
         switch (type)
         {
@@ -155,11 +161,15 @@ internal static partial class DotNet
                 return typeof(object);
             case DeclaredType { Record: { } other }:
                 // A struct cannot hold itself.
-                return other == record ? record.IsStruct ? typeof(object) : builder : other.ClrType();
+                if (other == record) return record.IsStruct ? typeof(object) : builder;
+                // Another case of the union is being made now too.
+                for (var i = 0; i < together.Count; i++)
+                    if (together[i] == other) return builders[i];
+                return other.ClrType();
             case DeclaredType declared:
                 return union?.Name == declared.ToString() ? @base! : record.UnionClass(declared.ToString()) ?? typeof(object);
             case UnionType { Choices: var choices } when choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one]:
-                var carrier = CarrierOfField(one, record, builder, union, @base);
+                var carrier = CarrierOfField(one, record, builder, union, @base, together, builders);
                 return carrier.IsValueType && !ContainsBuilder(carrier) && Nullable.GetUnderlyingType(carrier) is null
                     ? typeof(Nullable<>).MakeGenericType(carrier)
                     : carrier;
@@ -186,7 +196,8 @@ internal static partial class DotNet
     private const MethodAttributes PublicMethod = MethodAttributes.Public | MethodAttributes.HideBySig;
 
     private static void DefineRecord(TypeBuilder builder, RecordType record, ConstructorInfo? baseConstructor,
-        ConstructorInfo nullable, Func<TypeExpr?, Type> carrier)
+        ConstructorInfo nullable, Func<TypeExpr?, Type> carrier,
+        (TypeSpec Spec, IMethodBodies)? members)
     {
         var isStruct = record.IsStruct;
         var names = record.Fields.Select(MemberName).ToArray();
@@ -246,7 +257,8 @@ internal static partial class DotNet
         var equals = DefineEquality(builder, isStruct, fields, types);
         DefineHashCode(builder, fields, types);
         DefineOperators(builder, isStruct, equals);
-        DefineToString(builder, record.Name, names, fields, types);
+        record.OwnText = members?.Spec.Methods.Any(m => m.Name == "ToString" && m.Parameters.Count == 0) == true;
+        if (!record.OwnText) DefineToString(builder, record.Name, names, fields, types);
         DefineDeconstruct(builder, names, fields, types);
         if (isStruct) return;
 
