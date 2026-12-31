@@ -1,0 +1,7 @@
+error: Union not defined
+  ┌─ union-members-failed.lsp:6:1
+  │
+6 │ (A 1)
+  │ ^^^^^ the members failed when A was defined
+
+Put right what the defunion reported, and run it again.

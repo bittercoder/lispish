@@ -285,6 +285,16 @@ public sealed partial class Evaluator
     // The arguments as the fields of a new record, once each has been checked against its declared type.
     private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null)
     {
+        if (type.MembersFailed)
+            throw new EvalException(
+                $"{type.Name}: cannot be made, as the members of its union failed", default)
+            {
+                Explain = _ => new Diagnostic("Union not defined")
+                {
+                    Primary = new Label(default, $"the members failed when {type.Name} was defined"),
+                    Hint = "Put right what the defunion reported, and run it again."
+                }
+            };
         var values = args.ToArray();
         for (var i = 0; i < type.Types.Length; i++)
         {

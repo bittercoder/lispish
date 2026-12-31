@@ -100,7 +100,16 @@ public sealed partial class Evaluator
         {
             Define(new List([]), "defunion", () =>
             {
-                foreach (var test in args) ((BuiltinFunction)test).Tests!.ClrType();
+                try
+                {
+                    foreach (var test in args) ((BuiltinFunction)test).Tests!.ClrType();
+                }
+                catch
+                {
+                    // The cases are already defined, so none of them may be made without the members.
+                    foreach (var test in args) ((BuiltinFunction)test).Tests!.MembersFailed = true;
+                    throw;
+                }
             });
             return NilValue.Instance;
         });
