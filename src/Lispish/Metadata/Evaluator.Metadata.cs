@@ -7,7 +7,7 @@ namespace Lispish;
 // Declares metadata keys, reads (:meta ...) where a definition is made, and keeps what was said of each definition.
 public sealed partial class Evaluator
 {
-    internal const string DefmetaUsage = "(defmeta name \"doc\"? [parameter...] :on #{:function ...} :repeats true?)";
+    internal const string DefmetaUsage = "(defmeta name [doc] [parameter...] :on #{:function ...} [:repeats true])";
 
     internal static readonly string[] MetaTargets =
         ["function", "macro", "value", "record", "union", "case", "enum", "enum-value", "class", "field", "parameter", "module"];
