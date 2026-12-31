@@ -387,9 +387,6 @@ internal static partial class DotNet
         // A collection and the like have no .NET members of their own here, but what .NET is given has a type.
         if (receiver is null && name == "GetType" && rest.Length == 0 && args[0] is not NilValue)
             return ToLispish(args[0].GetType());
-        // A collection and the like have no .NET members of their own here, but what .NET is given has a type.
-        if (receiver is null && name == "GetType" && rest.Length == 0 && args[0] is not NilValue)
-            return ToLispish(args[0].GetType());
         if (receiver is null) throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default);
         if (value is not null) throw new EvalException($"{NameOf(type!)}.{name} is not a method", default);
         throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");

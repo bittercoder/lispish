@@ -621,13 +621,7 @@ internal sealed partial class Server
             }
 
             var given = written.Count - 1;
-            var subject = callee.Kind switch
-            {
-                "defmacro" => $"The macro {callee.Name}",
-                "defrecord" => $"The record {callee.Name}",
-                null => $"'{use.Name}'",
-                _ => $"The function {callee.Name}"
-            };
+            var subject = SubjectOf(callee.Kind, callee.Name, use.Name);
             // A name defined more than once may have been given any of its definitions by the time a call runs.
             var count = Range(callee.Signatures);
             Wrong(new TextRange(call.Start, call.End), subject, count, given, () =>
@@ -667,25 +661,29 @@ internal sealed partial class Server
         }
 
         // A step of a thread is a call with one more argument than is written in it.
+        var index = new TextIndex(text);
         foreach (var (form, headIsLocal, _, _) in resolver.Calls)
         {
             if (headIsLocal || form is not { Count: > 2, First: Symbol { Name: "->" or "->>", Position.IsKnown: true } thread }
                 || file.Definitions.Any(d => d.Name == thread.Name))
                 continue;
-            var at = new TextIndex(text).Offset(form.Position);
+            var at = index.Offset(form.Position);
             var whole = new TextRange(at, Parser.EndOfExpression(text, at) ?? at + 1);
-            if (opaque.Holds(whole) || thrown.Holds(whole)) continue;
+            if (opaque.Holds(whole) || skipped.Holds(whole) || thrown.Holds(whole)) continue;
             foreach (var (head, call, _) in Steps(form, thread.Name == "->>"))
             {
                 if (head is not Symbol { Position.IsKnown: true } function) continue;
-                var start = new TextIndex(text).Offset(function.Position);
-                if (!byStart.TryGetValue(start, out var use) || use.IsLocal) continue;
+                var start = index.Offset(function.Position);
+                // What is spliced in may be any number of arguments.
+                if (!byStart.TryGetValue(start, out var use) || use.IsLocal
+                    || call.Any(a => a is List { IsEmpty: false, First: Symbol { Name: "unquote-splicing" } }))
+                    continue;
                 var given = call.Count - 1;
                 string subject, count;
                 if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is { } callee)
                 {
                     if (callee.Signatures.Any(s => s.Accepts(given))) continue;
-                    (subject, count) = ($"The function {callee.Name}", Range(callee.Signatures));
+                    (subject, count) = (SubjectOf(callee.Kind, callee.Name, use.Name), Range(callee.Signatures));
                 }
                 else
                 {
@@ -714,6 +712,15 @@ internal sealed partial class Server
                     : null);
         }
     }
+
+    // How a warning names what is called.
+    private static string SubjectOf(string? kind, string? name, string written) => kind switch
+    {
+        "defmacro" => $"The macro {name}",
+        "defrecord" => $"The record {name}",
+        null => $"'{written}'",
+        _ => $"The function {name}"
+    };
 
     // A keyword, written as one, that the function does not take, or that it is given twice.
     private static void WrongKeywords(

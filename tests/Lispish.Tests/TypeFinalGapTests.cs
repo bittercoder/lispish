@@ -40,6 +40,10 @@ public sealed class TypeFinalGapTests
     public void Check_counts_the_arguments_of_a_threaded_step(string call) =>
         Assert.Single(Found("(defn two [a b] a)\n(defn g [] " + call + ")"));
 
+    [Fact]
+    public void A_spliced_step_is_not_counted() => Assert.Empty(Found(
+        "(defn three [a b c] a)\n(defmacro m [& more] `(-> 1 (three ~@more)))\n(m 2 3)"));
+
     [Theory]
     [InlineData("(defunion S (A x) (B y) (:members (method N [this] Int32 (match this (A x) 1))))")]
     [InlineData("(defunion S (A x) (B y))\n(defrecord R [(u :type S)] (:members (method M [this] Int32 (match (:u this) (A x) 1))))")]
@@ -86,6 +90,7 @@ public sealed class TypeFinalGapTests
     [Theory]
     [InlineData("(defn f [(mode :type Mode) &key path] (declare (only path :when mode :read-write)) 1)\n(f :ReadWrite |")]
     [InlineData("(defn f [(mode :type Mode) &key path] (declare (only path :when mode :ReadWrite)) 1)\n(f :read-write |")]
+    [InlineData("(defn f [(mode :type (or Mode nil)) &key path] (declare (only path :when mode :read-write)) 1)\n(f :ReadWrite |")]
     public void A_rule_hint_finds_an_enum_however_it_is_spelled(string source)
     {
         using var evaluator = new Evaluator();

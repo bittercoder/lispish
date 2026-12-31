@@ -430,9 +430,7 @@ internal sealed partial class Server
             if (thrown.Holds(span)) return;
             if (!callees.TryGetValue(name, out var callee)) callees[name] = callee = Callee(name);
             if (name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
-            if (callee is null && Records().GetValueOrDefault(name) is RecordStaticType record
-                && file.Definitions.All(d => d.Name != name || d.Form is "defrecord" or "defunion")
-                && written.Count - 1 == record.Fields.Count)
+            if (callee is null && RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
                     if (Evaluator.Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
@@ -520,6 +518,21 @@ internal sealed partial class Server
                 var diagnostic = Evaluator.UnknownFieldDiagnostic(record.Name, fields, key);
                 Emit(diagnostic, key.Position, diagnostic.Primary!.Text!, "unknown-field");
             }
+        }
+
+        // The record that a name calls, as the file that the name comes from declares it once.
+        RecordStaticType? RecordCalled(string name)
+        {
+            var origin = _crossFile.OriginOf(file, name);
+            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
+            if (defining.IsBuiltIn
+                || defining.Definitions.Where(d => d.Name == own && d.SymbolKind != 6).Take(2).ToList()
+                    is not [{ Form: "defrecord" or "defunion" }])
+                return null;
+            if (defining.Uri == file.Uri) return Records().GetValueOrDefault(own) as RecordStaticType;
+            if (!programs.TryGetValue(defining.Uri, out var types))
+                programs[defining.Uri] = types = TypesOf(defining, new SourceLists(defining.Text), constraints: constraints);
+            return types.GetValueOrDefault(own) as RecordStaticType;
         }
 
         CallSignature? LibraryOnce(string name) =>
