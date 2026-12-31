@@ -68,6 +68,7 @@ union-types.md
 closed-classes.md
 generics.md
 protocols.md
+metadata.md
 [Errors and resources]
 errors.md
 error-messages.md

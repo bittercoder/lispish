@@ -14,6 +14,12 @@ public sealed partial class Evaluator
         /// <summary>Names that only mean something inside the type, such as its own and its type parameters.</summary>
         public Dictionary<string, Type> Names { get; } = new();
 
+        /// <summary>What the Lispish keys of <c>(:meta ...)</c> say of the type and its members.</summary>
+        public MetaSet Meta { get; } = new();
+
+        private IReadOnlyList<CustomAttributeBuilder> Attributes(SExprBase clause, string target, MetaSet set) =>
+            evaluator.ReadAttributes(clause, env, target, set);
+
         /// <summary>The <c>lambda</c> expressions that run the members, in the order members refer to them.</summary>
         public System.Collections.Generic.List<SExprBase> Functions { get; } = [];
 
@@ -92,8 +98,8 @@ public sealed partial class Evaluator
                 {
                     case List { IsEmpty: true } empty when what == "defclass":
                         throw SuperclassList(empty);
-                    case List { IsEmpty: false, First: KeywordValue { Name: "attributes" } } option:
-                        _spec.Attributes.AddRange(evaluator.ReadAttributes(option, env));
+                    case List { IsEmpty: false, First: KeywordValue { Name: "meta" } } option:
+                        _spec.Attributes.AddRange(Attributes(option, "class", Meta));
                         break;
                     case List { Count: >= 2, First: KeywordValue { Name: "extends" } } clause:
                         if (_spec.Base is not null) throw Fail("a class extends one class", clause);
@@ -144,8 +150,8 @@ public sealed partial class Evaluator
             {
                 switch (member)
                 {
-                    case List { IsEmpty: false, First: KeywordValue { Name: "attributes" } } option:
-                        _spec.Attributes.AddRange(evaluator.ReadAttributes(option, env));
+                    case List { IsEmpty: false, First: KeywordValue { Name: "meta" } } option:
+                        _spec.Attributes.AddRange(Attributes(option, "class", Meta));
                         break;
                     case List { Count: >= 2, First: KeywordValue { Name: "extends" } } extends:
                         foreach (var written in extends.Rest) _spec.Interfaces.Add(InterfaceNamed(written));
@@ -274,7 +280,7 @@ public sealed partial class Evaluator
                 ? (written.Name[..written.Name.IndexOf('<')], arguments.ToArray())
                 : (written.Name, []);
 
-        // (Name (this (parameter Type)...) ReturnType [(:attributes ...)] body...) in an interface.
+        // (Name (this (parameter Type)...) ReturnType [(:meta ...)] body...) in an interface.
         private void ReadSignature(Symbol head, List parameters, Symbol returns, List rest)
         {
             var (name, typeParameters) = SplitTypeParameters(head);
@@ -297,8 +303,10 @@ public sealed partial class Evaluator
         private MemberSpec ReadMethod(string name, Symbol at, List parameters, Symbol? returns, List rest,
             bool instance, bool typed, bool optionalBody = false)
         {
-            var (self, read) = ReadParameters(at, parameters, instance, typed);
-            var (attributes, body) = ReadBodyAttributes(rest, optionalBody);
+            var said = new MetaSet();
+            var (self, read) = ReadParameters(at, parameters, instance, typed, said);
+            var (attributes, body) = ReadBodyAttributes(rest, optionalBody, said);
+            Meta.Member(name).Add(said);
             if (body.IsEmpty && !optionalBody) throw Fail($"{at.Name} has no body", at);
 
             var returned = returns is null ? null : TypeNamed(returns);
@@ -315,16 +323,15 @@ public sealed partial class Evaluator
                     throw Fail($"{DotNet.NameOf(type)} is a ref struct or pointer, which a member cannot take or return", at);
         }
 
-        // (:attributes ...) before a body, unless it is all there is and so is the body.
-        private (IReadOnlyList<CustomAttributeBuilder>, List) ReadBodyAttributes(List rest, bool optionalBody) =>
-            !rest.IsEmpty && rest.First is List { IsEmpty: false, First: KeywordValue { Name: "attributes" } } option
-                && (optionalBody || !rest.Rest.IsEmpty)
-                ? (evaluator.ReadAttributes(option, env), rest.Rest)
+        // (:meta ...) before a body, unless it is all there is and so is the body.
+        private (IReadOnlyList<CustomAttributeBuilder>, List) ReadBodyAttributes(List rest, bool optionalBody, MetaSet set) =>
+            !rest.IsEmpty && MetaClause.Is(rest.First) && (optionalBody || !rest.Rest.IsEmpty)
+                ? (Attributes(rest.First, "function", set), rest.Rest)
                 : ([], rest);
 
         // The parameter for the object itself, if it is wanted, and the others.
         private (Symbol? Self, System.Collections.Generic.List<ParameterSpec>) ReadParameters(
-            Symbol member, List parameters, bool instance, bool typed)
+            Symbol member, List parameters, bool instance, bool typed, MetaSet? set = null)
         {
             Symbol? self = null;
             var rest = parameters.ToArray().AsEnumerable();
@@ -336,15 +343,15 @@ public sealed partial class Evaluator
                 rest = rest.Skip(1);
             }
 
-            var read = rest.Select(p => ReadParameter(p, typed)).ToList();
+            var read = rest.Select(p => ReadParameter(p, typed, set ?? new MetaSet())).ToList();
             var names = read.Select(p => p.Name).ToList();
             if (self is not null) names.Add(self.Name);
             if (names.Distinct().Count() != names.Count) throw Fail($"{member.Name} has a parameter twice", member);
             return (self, read);
         }
 
-        // Name, (Name Type) or (Name Type (:attributes ...)); where the type is known already it can be left out.
-        private ParameterSpec ReadParameter(SExprBase written, bool typed)
+        // Name, (Name Type) or (Name Type (:meta ...)); where the type is known already it can be left out.
+        private ParameterSpec ReadParameter(SExprBase written, bool typed, MetaSet set)
         {
             var usage = $"a parameter is (name Type), got {written.ToSyntax()}";
             if (written is Symbol { Package: null } bare && !typed && bare.Name != "&")
@@ -354,10 +361,10 @@ public sealed partial class Evaluator
             RequireIdentifier(name.Name, name, what);
 
             if (pair.Count == 2 && !typed && pair[1] is List option)
-                return new ParameterSpec(name.Name, null, evaluator.ReadAttributes(option, env));
+                return new ParameterSpec(name.Name, null, Attributes(option, "parameter", set.Member(name.Name)));
             if (pair[1] is not Symbol type) throw Fail(usage, written);
             return new ParameterSpec(name.Name, TypeNamed(type),
-                pair.Count == 3 ? evaluator.ReadAttributes(pair[2], env) : []);
+                pair.Count == 3 ? Attributes(pair[2], "parameter", set.Member(name.Name)) : []);
         }
 
         private int Function(Symbol? self, IEnumerable<ParameterSpec> parameters, List body, SourcePosition at)
@@ -375,18 +382,21 @@ public sealed partial class Evaluator
         {
             if (what == "reify") throw Fail("an object cannot declare a field; use defclass", form);
 
+            (form, var clause) = MetaClause.Take(form, 3);
             var usage = $"a field is (field Name Type) or (field Name Type :static), got {form.ToSyntax()}";
             if (form.Count is < 3 or > 4 || form[1] is not Symbol { Package: null } name || form[2] is not Symbol written
                 || form.Count == 4 && form[3] is not KeywordValue { Name: "static" })
                 throw Fail(usage, form);
 
             Claim(name.Name, name);
+            // A field takes no .NET attributes, so each entry has to be a Lispish key.
+            evaluator.ReadMeta(clause, Meta.Member(name.Name), "field", env);
             _spec.Fields.Add(new FieldSpec(name.Name, TypeNamed(written), form.Count == 4, form.Position));
         }
 
         // ---- properties and events
 
-        // (property Name [Type] [(:attributes ...)] accessor...)
+        // (property Name [Type] [(:meta ...)] accessor...)
         private void ReadProperty(List form, Type? clause, bool inInterface)
         {
             var (name, type, attributes, accessors) = ReadHeading(form, clause);
@@ -452,7 +462,7 @@ public sealed partial class Evaluator
             });
         }
 
-        // (event Name [Type] [(:attributes ...)] accessor...)
+        // (event Name [Type] [(:meta ...)] accessor...)
         private void ReadEvent(List form, Type? clause, bool inInterface)
         {
             var (name, type, attributes, accessors) = ReadHeading(form, clause);
@@ -503,7 +513,7 @@ public sealed partial class Evaluator
             IReadOnlyList<CustomAttributeBuilder> attributes = [];
             if (!rest.IsEmpty && rest.First is List { IsEmpty: false, First: KeywordValue } option)
             {
-                attributes = evaluator.ReadAttributes(option, env);
+                attributes = Attributes(option, "field", Meta.Member(name.Name));
                 rest = rest.Rest;
             }
 
@@ -512,12 +522,14 @@ public sealed partial class Evaluator
 
         // ---- constructors
 
-        // (constructor (this (name Type)...) [(:attributes ...)] [(:base argument...)] body...)
+        // (constructor (this (name Type)...) [(:meta ...)] [(:base argument...)] body...)
         private void ReadConstructor(List form, List parameters)
         {
             var at = (Symbol)form[0];
-            var (self, read) = ReadParameters(at, parameters, instance: true, typed: true);
-            var (attributes, body) = ReadBodyAttributes(form.Rest.Rest, optionalBody: true);
+            var said = new MetaSet();
+            var (self, read) = ReadParameters(at, parameters, instance: true, typed: true, said);
+            var (attributes, body) = ReadBodyAttributes(form.Rest.Rest, optionalBody: true, said);
+            Meta.Member("constructor").Add(said);
             RequireBoxable(at, read.Select(p => p.Type));
 
             var baseFunction = -1;

@@ -43,6 +43,9 @@ internal static class CoreFormParts
     // The docstring that may be written before the parameters of defn. It is passed over where something else is there.
     public static FormPart Docstring => Data("[doc]") with { Optional = false, Special = PartSpecial.Docstring };
 
+    // (:meta entry...), where a definition takes it.
+    public static FormPart Meta => AnyClause(":meta", Data("[entry...]"));
+
     // The parameters of a function, where (name default) may be written after &optional and &key.
     public static FormPart Parameters(string written) => NameList(written) with
     {
@@ -51,7 +54,7 @@ internal static class CoreFormParts
 
     // ---- the members of defclass, definterface, reify and defunion-types
 
-    private static readonly FormPart Attributes = AnyClause(":attributes",
+    private static readonly FormPart Attributes = AnyClause(":meta",
         Group("[attribute...]", Data("type"), Code("[argument...]")));
 
     private static readonly FormPart MemberParameters = Binds("vector of parameters") with
@@ -59,7 +62,7 @@ internal static class CoreFormParts
         Parts = [Group("[parameter...]", Data("name"), Data("[type...]"), Attributes)]
     };
 
-    // (Name (this parameter...) [ReturnType] [(:attributes ...)] body...)
+    // (Name (this parameter...) [ReturnType] [(:meta ...)] body...)
     public static readonly FormPart Method = Group("[member...]",
         Data("name"), MemberParameters, Attributes, Deferred("[body...]"));
 

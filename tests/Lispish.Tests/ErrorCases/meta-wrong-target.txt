@@ -1,0 +1,7 @@
+error: Wrong place for metadata
+  ┌─ meta-wrong-target.lsp:2:19
+  │
+2 │ (def port (:meta (route "/o")) 80)
+  │                   ^^^^^ this cannot go on a value
+
+route goes on :function.

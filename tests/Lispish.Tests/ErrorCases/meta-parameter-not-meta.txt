@@ -1,0 +1,7 @@
+error: Bad metadata
+  ┌─ meta-parameter-not-meta.lsp:1:55
+  │
+1 │ (defclass A (:meta (Obsolete)) (method M [this (x int (NoSuch))] void nil))
+  │                                                       ^^^^^^^^ this is not a (:meta ...) clause
+
+After the type write the entries in (:meta ...), as in (x int (:meta (FromHeader))).

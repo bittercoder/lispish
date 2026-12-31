@@ -9,18 +9,22 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defmacro name [parameter...] [doc] [:returns type] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.")
     {
-        CheckStatically = static (context, form) => Check(Reach(context).Item1, form, context.WrittenIn, running: false),
+        CheckStatically = static (context, form) =>
+            Check(Reach(context).Item1, MetaClause.Take(form, 2).Left, context.WrittenIn, running: false),
         Example = "(defmacro twice [x] `(do ~x ~x))",
         WrittenParts = ["name", "parameter", "parameters", "body"],
         Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List or VectorValue,
-        Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.NameList("vector of parameters"), P.Option(":returns"), P.Deferred("body...")],
+        Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.Meta, P.NameList("vector of parameters"), P.Option(":returns"), P.Deferred("body...")],
         MayWait = true
     };
 
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);
+        (form, var clause) = MetaClause.Take(form, 2);
         var (name, parameters, types) = Check(evaluator, form, env, running: true);
+        var meta = new MetaSet();
+        evaluator.ReadMeta(clause, meta, "macro", env);
         var body = form.Rest.Rest.Rest;
         var doc = Evaluator.TakeDoc(ref body);
         var returns = evaluator.DeclaredResult(ref body, env, running: true);
@@ -29,6 +33,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         env.Define(name.Name,
             new MacroValue(name.Name, parameters, [..body], env)
                 { DefinedAt = form[2].Position, Doc = doc, Declared = shape, ShapeOnlyCounts = onlyCounts, Types = types, Returns = returns });
+        evaluator.Annotate(env, name.Name, meta, form.Position);
         evaluator.MacrosChanged();
         return Step.Value(name);
     }

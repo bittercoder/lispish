@@ -139,7 +139,7 @@ public class AnalysisDiagnosticsTests
     // A form with a body must not hide it: each of these has one name, nope, that nothing defines.
     [Theory]
     [InlineData("(defendpoints E (get \"/a\" [] string (nope 1)))")]
-    [InlineData("(defendpoints E (:prefix \"/p\") (post \"/a/{id}\" [(id int)] (:attributes (Authorize)) (nope id)))")]
+    [InlineData("(defendpoints E (:prefix \"/p\") (post \"/a/{id}\" [(id int)] (:meta (Authorize)) (nope id)))")]
     [InlineData("(service System.Object :scoped (fn [provider] (nope provider)))")]
     [InlineData("(go (nope 1))")]
     [InlineData("(defn f [] (while true (nope)))")]

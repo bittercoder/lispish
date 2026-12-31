@@ -83,7 +83,7 @@ internal sealed partial class Server
         if (Extends(text, form)) return null;
         var stored = ClassMembers(text, form, "property")
             .Where(p => p.Children.Count >= 3 && p.Children.Skip(3).All(c => c.Kind == NodeKind.List
-                && c.Children is [{ Kind: NodeKind.Atom } first, ..] && Word(text, first) == ":attributes"))
+                && c.Children is [{ Kind: NodeKind.Atom } first, ..] && Word(text, first) == ":meta"))
             .Select(p => Word(text, p.Children[1])).ToList();
         return stored.Count == 0 ? [[]] : [[], stored];
     }

@@ -61,7 +61,7 @@ public class DefInterfaceTests
     {
         var type = Made("""
             (definterface INode
-              (:attributes (Obsolete "n"))
+              (:meta (Obsolete "n"))
               (:extends System.IDisposable)
               (Next [this] INode))
             """, "INode");

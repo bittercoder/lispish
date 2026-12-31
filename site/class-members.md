@@ -39,13 +39,13 @@ An event stores its handlers. To decide yourself what subscribing does, give it 
 
 ## Attributes
 
-`(:attributes (Type argument... :Property value...))` puts .NET attributes on a class or interface. Written inside
+`(:meta (Type argument... :Property value...))` puts .NET attributes on a class or interface. Written inside
 one, it puts them on a property, event, method, constructor or parameter. Fields can't have attributes. You can
 leave `Attribute` off the type's name, if its namespace is `System` or imported.
 
 ```lisp
 (defclass Job
-  (:attributes (Obsolete "use Task instead"))
+  (:meta (Obsolete "use Task instead"))
   (property Title string))
 
 (def attribute
@@ -54,8 +54,8 @@ leave `Attribute` off the type's name, if its namespace is `System` or imported.
 ;=> "use Task instead"
 ```
 
-A parameter's attributes follow its type, as in `(name string (:attributes ...))`. Where the type comes from a base
-class or interface, they follow the name: `(name (:attributes ...))`. Frameworks that find things by attribute see
+A parameter's attributes follow its type, as in `(name string (:meta ...))`. Where the type comes from a base
+class or interface, they follow the name: `(name (:meta ...))`. Frameworks that find things by attribute see
 these as they would in C#.
 
 ## Async methods

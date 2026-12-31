@@ -1,0 +1,7 @@
+error: Not a metadata key
+  ┌─ meta-not-a-key.lsp:2:12
+  │
+2 │ (meta-of f 3)
+  │            ^ this is not a key
+
+Name a key that defmeta declared, or doc, since, deprecated or private.
