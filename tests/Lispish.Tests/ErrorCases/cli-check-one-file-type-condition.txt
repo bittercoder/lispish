@@ -1,0 +1,13 @@
+error: Condition is not a Boolean
+  ┌─ main.lsp:6:11
+  │
+6 │       (if (:note order) (println "noted")))))
+  │           ^^^^^^^^^^^^^ this is a String
+
+To ask whether there is a value, write (some? (:note order)).
+
+    (defn show [(orders :type (List Order))]
+      (let [order (first orders)]
+        (when (some? order)
+          (if (some? (:note order)) (println "noted")))))
+Checked 1 file: 1 error.

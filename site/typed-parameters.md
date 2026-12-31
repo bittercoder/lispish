@@ -81,8 +81,8 @@ would give. Neither runs what you give it:
 
 (:message (first (check (wait "ten"))))
 ;=> "this is a String"
-(:knowledge (infer (wait 1)))
-;=> :unknown
+(:knowledge (infer (wait 1)))   ; worked out, as wait declares no :returns
+;=> :known
 ```
 
 ## Types of the core library

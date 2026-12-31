@@ -7,9 +7,11 @@ internal sealed partial class Server
     /// <summary>The scope of a session whose definitions the text may use, as (check ...) at a REPL asks of.</summary>
     private Environment? Session { get; init; }
 
-    private void WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
+    // With a question, nothing is judged: it is put to what was read, and its answer given.
+    private Inferred? WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
-        List<Finding> findings, HashSet<(TextRange, string, string)> seen, Dictionary<int, TypeExpr> worked)
+        List<Finding> findings, HashSet<(TextRange, string, string)> seen, Dictionary<int, TypeExpr> worked,
+        Func<Inference, SourceLists, Inferred?>? question = null)
     {
         // The names whose types say more than the value written beside them.
         var obvious = new HashSet<int>();
@@ -28,7 +30,7 @@ internal sealed partial class Server
 
         var callees = new Dictionary<string, (ClosureValue Closure, bool Macro)?>(StringComparer.Ordinal);
         var typeSource = new TypeSource();
-        var inference = new Inference(typeSource);
+        var inference = new Inference(typeSource) { Reassigned = reassigned };
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
         {
@@ -143,33 +145,7 @@ internal sealed partial class Server
                 || resolver.Resolve(index.Offset(symbol.Position)) is not { } resolution
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                 return null;
-            return MatchedAs(symbol, resolution.Declaration!.Range.Start) ?? declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
-        }
-
-        // Looking for tests walks the forms around every name, so is left where there is none.
-        var narrows = text.Contains("matches?", StringComparison.Ordinal);
-
-        // What a matches? that has held found of this very name, and not of another by it.
-        DeclaredParameter? MatchedAs(Symbol symbol, int declaration)
-        {
-            if (!narrows) return null;
-            var guards = Narrowing.At(text, syntax, index.Offset(symbol.Position), symbol.Name);
-            foreach (var (type, name) in guards)
-            {
-                if (resolver.Resolve(name.Start)?.Declaration?.Range.Start != declaration) continue;
-                try
-                {
-                    if (Narrowing.Read(text, type) is not { } written) return null;
-                    var found = TypeSyntax.Read(written, Named(file, lists));
-                    return new DeclaredParameter(symbol.Name, found, found.ToString(), default) { Matched = true };
-                }
-                catch (EvalException)
-                {
-                    return null;
-                }
-            }
-
-            return null;
+            return declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 
         // What is wrong with a computed type wherever one is written, which reading it in passing does not say.
@@ -190,16 +166,52 @@ internal sealed partial class Server
             }
         }
 
-        // What is declared, or else what can be worked out.
-        DeclaredParameter? KnownAs(SExprBase given) => DeclaredAs(given)
-            ?? (inference.TypeOf(given) is { } found
-                ? new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this" }
-                : null);
+        // What is declared, or else what can be worked out. Where a test narrows a name, what is worked out says more.
+        DeclaredParameter? KnownAs(SExprBase given) => (given is Symbol named && inference.Narrows(named) ? null : DeclaredAs(given))
+            ?? (inference.TypeOf(given) is not { } found ? null
+                : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default) { Matched = true }
+                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this" });
 
         typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
             ? new Inferred(declared.Type, $"{symbol.Name} is declared {declared.Written}", declared.At)
-            : null;
+            : OfSession(symbol);
         typeSource.BindingOf = DeclarationOf;
+        // Asked of every call, so remembered by name.
+        var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && _crossFile.OriginOf(file, name) is null);
+        typeSource.IsLanguage = head =>
+            !(head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && use.IsLocal)
+            && languages(head.Name);
+        var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
+        var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
+        typeSource.ResultOf = head =>
+        {
+            if (!head.Position.IsKnown || !byStart.TryGetValue(index.Offset(head.Position), out var use)
+                || use.IsLocal || reassigned.Contains(use.Name))
+                return null;
+            if (results.TryGetValue(use.Name, out var known)) return known;
+            // A function in terms of itself gives nothing that is known from that call.
+            results[use.Name] = null;
+            var origin = _crossFile.OriginOf(file, use.Name);
+            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
+            var gives = origin is null && !byName[own].Any() ? ResultInSession(own)
+                : defining.Uri != file.Uri ? ResultElsewhere(defining, own)
+                : Body(byName[own], lists) is { } body ? inference.TypeOf(body)
+                : null;
+            return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
+                ? null
+                : new(gives.Type, $"{use.Name} gives {Unify.Show(gives.Type)}");
+        };
+        typeSource.ReadType = written =>
+        {
+            try
+            {
+                return TypeSyntax.Read(written, Named(file, lists));
+            }
+            catch (EvalException)
+            {
+                return null;
+            }
+        };
         typeSource.CalleeOf = head =>
         {
             if (!head.Position.IsKnown || !byStart.TryGetValue(index.Offset(head.Position), out var use)
@@ -210,7 +222,7 @@ internal sealed partial class Server
             if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
             if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
             if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
-            return library is null ? null : new Callable.Library(library);
+            return library is null || !LibraryClaims ? null : new Callable.Library(library);
         };
         typeSource.Report = (message, at, label, origin, hint) => Emit(new Diagnostic("Wrong type")
         {
@@ -234,6 +246,13 @@ internal sealed partial class Server
             return types;
         }
 
+        // What a name of the session holds, where the text binds nothing by it.
+        Inferred? OfSession(Symbol symbol) =>
+            Session is not null && DeclarationOf(symbol) is null && !reassigned.Contains(symbol.Name)
+            && file.Definitions.All(d => d.Name != symbol.Name) && Evaluator.TypeOfName(symbol.Name, Session) is { } type
+                ? new(type)
+                : null;
+
         // The calls that are judged, with the list that each was read as.
         var judged = new System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)>();
         foreach (var (written, headIsLocal, isStep, _) in resolver.Calls)
@@ -248,11 +267,42 @@ internal sealed partial class Server
         foreach (var (form, headIsLocal, _, _) in judged)
         {
             if (form.First is not Symbol head) continue;
+            var language = !headIsLocal && typeSource.IsLanguage(head);
             if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                 for (var i = 0; i + 1 < bindings.Count; i += 2)
                     BindValue(bindings[i], bindings[i + 1]);
-            else if (head.Name == "def" && form.Count == 3)
-                BindValue(form[1], form[2]);
+            else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
+                     && !DefinitionHeads.IsAsync(definer))
+                BindValue(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                    ? TypeSyntax.Split(annotated).Parameter
+                    : form[1], form[2]);
+            else if (language && head.Name is "if-let" or "when-let" && form.Count > 2
+                     && BindingList.Items(form[1]) is [var named_, var value])
+                BindPattern(named_, () => inference.TypeOf(value) is not { } found
+                    ? null
+                    : inference.Some(found) with { Why = $"{named_.ToSyntax()} is {Blame.ShownWithin(value, 60)}" });
+            else if (language && head.Name is "for" or "doseq" && form.Count > 2 && BindingList.Items(form[1]) is { } walked)
+                for (var i = 0; i + 1 < walked.Count; i += 2)
+                {
+                    var (name, source) = (walked[i], walked[i + 1]);
+                    if (name is KeywordValue { Name: "let" } && BindingList.Items(source) is { } within)
+                        for (var j = 0; j + 1 < within.Count; j += 2)
+                            BindValue(within[j], within[j + 1]);
+                    else if (name is not KeywordValue)
+                        BindPattern(name, () => inference.TypeOf(source) is { } found ? Inference.ItemOf(found) : null);
+                }
+            else if (language && head.Name == "match" && form.Count > 3)
+            {
+                var matched = form[1];
+                var notNil = false;
+                foreach (var clause in Inference.MatchClauses(form))
+                {
+                    var some = notNil;
+                    BindPattern(clause.Pattern, () => inference.TypeOf(matched) is not { } found ? null
+                        : some ? inference.Some(found) : found);
+                    notNil |= clause is { Pattern: NilValue, Guard: null };
+                }
+            }
             else if (!headIsLocal)
                 for (var argument = 0; argument < form.Count - 1; argument++)
                 {
@@ -268,12 +318,23 @@ internal sealed partial class Server
                 }
         }
 
+        // Only once every name is bound, and before any type is asked for.
+        foreach (var (form, headIsLocal, _, _) in judged)
+            if (!headIsLocal) inference.Narrow(form);
+
         void BindValue(SExprBase name, SExprBase value)
         {
             if (name is not Symbol symbol || DeclarationOf(symbol) is not { } at) return;
             inference.BindValue(at, symbol, value);
             if (TypeSyntax.IsLiteral(value)) obvious.Add(at);
         }
+
+        void BindPattern(SExprBase pattern, Func<Inferred?> given) => inference.BindPattern(pattern, given, (name, type) =>
+        {
+            if (DeclarationOf(name) is { } at) inference.Bind(at, type);
+        });
+
+        if (question is not null) return question(inference, lists);
 
         var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
 
@@ -300,9 +361,9 @@ internal sealed partial class Server
                 if (IsNothing(test)) Report(Evaluator.NoResult(test));
                 else if (TypeSyntax.IsLiteral(test) && test is not BooleanValue)
                     Report(Evaluator.NotCondition(test, test, form));
-                else if (test is Symbol symbol && DeclaredAs(symbol) is { } declared
-                         && Evaluator.NeverBoolean(declared.Type))
-                    Report(Evaluator.NotConditionType(symbol, form, declared));
+                else if (test is Symbol or List { IsEmpty: false, First: KeywordValue } && KnownAs(test) is { } tested
+                         && Unify.Never(tested.Type, new NamedType("Boolean")))
+                    Report(Evaluator.NotConditionType(test, form, tested));
         }
 
         // What a call gives, as far as its arguments pick it.
@@ -343,6 +404,8 @@ internal sealed partial class Server
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;
+
+        return null;
 
         // The field names that with is given, where the record that is copied is certain.
         void CopiedFields(List call)
@@ -539,6 +602,12 @@ internal sealed partial class Server
 
         public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
 
+        public Func<Symbol, bool> IsLanguage { get; set; } = static _ => false;
+
+        public Func<Symbol, Inferred?> ResultOf { get; set; } = static _ => null;
+
+        public Func<SExprBase, TypeExpr?> ReadType { get; set; } = static _ => null;
+
         public Action<string, SourcePosition, string, Inferred, string> Report { get; set; } = static (_, _, _, _, _) => { };
 
         Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
@@ -546,6 +615,12 @@ internal sealed partial class Server
         int? ITypeSource.BindingOf(Symbol name) => BindingOf(name);
 
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
+
+        bool ITypeSource.IsLanguage(Symbol head) => IsLanguage(head);
+
+        Inferred? ITypeSource.ResultOf(Symbol head) => ResultOf(head);
+
+        TypeExpr? ITypeSource.ReadType(SExprBase type) => ReadType(type);
 
         void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Report(message, at, label, origin, hint);
