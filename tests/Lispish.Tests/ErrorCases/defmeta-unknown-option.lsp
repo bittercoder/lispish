@@ -1,0 +1,1 @@
+(defmeta route [] :for #{:function})

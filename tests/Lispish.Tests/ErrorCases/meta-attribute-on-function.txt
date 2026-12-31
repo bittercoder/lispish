@@ -1,0 +1,7 @@
+error: Wrong place for metadata
+  ┌─ meta-attribute-on-function.lsp:1:19
+  │
+1 │ (defn old (:meta (Obsolete "use new")) [] 1)
+  │                   ^^^^^^^^ an attribute goes on a class, or a member or parameter of one
+
+Declare a Lispish key with defmeta for what is said of this.

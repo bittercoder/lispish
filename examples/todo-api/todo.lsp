@@ -67,7 +67,7 @@
 
   ; A method that returns void is a 204. Attributes go first in the body.
   (delete "/{id}" [(id int) (store TodoStore)] void
-    (:attributes (Tags "todos"))
+    (:meta (Tags "todos"))
     (.RemoveAll (.Items store) (fn [todo] (= (.Id todo) id)))))
 
 (defendpoints MiscEndpoints
@@ -76,7 +76,7 @@
     (System.String:Concat "searching for " q ", at most " limit))
 
   ; Attributes on a parameter: this one is read from a header.
-  (get "/whoami" [(agent string (:attributes (FromHeader :Name "X-Agent")))] string
+  (get "/whoami" [(agent string (:meta (FromHeader :Name "X-Agent")))] string
     (System.String:Concat "hello, " agent))
 
   ; With no return type written it is IResult, which gives the status code and body directly.

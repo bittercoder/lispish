@@ -30,6 +30,7 @@ see: async-dotnet.md await fn-async
 see: generics.md defgeneric defmethod
 see: protocols.md defprotocol extend
 see: records.md defrecord
+see: metadata.md defmeta meta meta-of meta-keys
 see: union-types.md defunion-types typeof union-value instance?
 see: closed-classes.md defclass
 see: dotnet.md import using cast as typeof types namespaces reflect
@@ -76,7 +77,7 @@ see: interpolation.md $
 see: format.md format net-format cj-format printf
 names: display! display-bundle displayed? pr-str format-code parinfer-indent parinfer-paren parinfer-smart parinfer-next-indent
 [Types, unions and matching]
-guide: values.md keywords.md unions.md union-types.md closed-classes.md pattern-matching.md matching-data.md custom-patterns.md records.md generics.md protocols.md
+guide: metadata.md values.md keywords.md unions.md union-types.md closed-classes.md pattern-matching.md matching-data.md custom-patterns.md records.md generics.md protocols.md
 see: pattern-matching.md match
 see: custom-patterns.md defpattern
 area: types unions patterns match-check match
@@ -106,4 +107,4 @@ names: flow/->ascii flow/->mermaid flow/->dot flow/->svg flow/mermaid-id flow/me
 area: deprecation
 see: deprecating.md deprecate
 guide: deprecating.md dotnet.md dotnet-types.md modules.md loading.md embedding.md embedding-errors.md embedding-lifetime.md repl-editing.md
-names: *args* awaits? dotnet-member? dotnet-type? doc-string form-loc gensym load package sharing-check symbol lispish-name? lispish-version
+names: *args* awaits? dotnet-member? dotnet-type? doc-string meta-keys form-loc gensym load package sharing-check symbol lispish-name? lispish-version

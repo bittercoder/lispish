@@ -210,13 +210,13 @@ public class DiagnosticsCoverageTests
     [Theory]
     [InlineData("(defclass Person (event Renamed System.EventHandler) (property Name string) (method Rename [this (name string)] void (set! (.Name this) name) (raise-event this Renamed this System.EventArgs:Empty)))")]
     [InlineData("(defclass person (event renamed System.EventHandler) (method rename [this] void (raise-event this renamed this nil)))")]
-    [InlineData("(defclass Job (:attributes (Obsolete \"use Task instead\")) (property Title string))")]
+    [InlineData("(defclass Job (:meta (Obsolete \"use Task instead\")) (property Title string))")]
     [InlineData("(defclass Greeter (method Greet [this (name string)] System.Threading.Tasks.Task<string> (await (Task:FromResult name))))")]
     [InlineData("(defclass Counter (property Count int get set) (constructor [this (start int)] (set! (.Count this) start)) (static Make [(n int)] Counter (new Counter n)) (method Bump [this] void (set! (.Count this) (+ (.Count this) 1))))")]
     [InlineData("(defclass Cmp (:implements System.Collections.Generic.IComparer<string> (Compare [this a b] (- (.Length a) (.Length b)))))")]
     [InlineData("(defclass Item (:implements System.IDisposable (Dispose [this] nil)) (property Id int (get [this] 1) (set [this value] value)))")]
     [InlineData("(defclass Wrapped (:extends System.Exception (property Extra string)) (constructor [this (m string)] (:base m)))")]
-    [InlineData("(defclass Box (property Value object) (method Show [this (x int) (y (:attributes (Obsolete)))] void (println x y this)))")]
+    [InlineData("(defclass Box (property Value object) (method Show [this (x int) (y (:meta (Obsolete)))] void (println x y this)))")]
     [InlineData("(def total 3)\n(def o (reify (:implements System.Collections.Generic.IComparer<string> (Compare [this a b] (+ total (.Length a))))))")]
     [InlineData("(def o (reify (:extends System.Object (:args)) (method ToString [this] string \"x\")))")]
     [InlineData("(def o (reify (:implements System.IDisposable (dispose [this] nil))))")]
@@ -290,7 +290,7 @@ public class DiagnosticsCoverageTests
     [InlineData("(def f System.Environment.SpecialFolder:Desktop)")]
     [InlineData("(new System.Collections.Generic.List<int>)")]
     [InlineData("(new System.Text.StringBuilder)")]
-    [InlineData("(defclass A (static Run [(x int)] int (:attributes (System.ComponentModel.Description \"m\")) x))")] // Attribute may be left off
+    [InlineData("(defclass A (static Run [(x int)] int (:meta (System.ComponentModel.Description \"m\")) x))")] // Attribute may be left off
     [InlineData("(Math:Abs -1)")] // a short name might be an alias that a host defines
     [InlineData("(Foo.Bar:Baz)")]
     [InlineData("(Microsoft.AspNetCore.Http.Results:Ok)")]

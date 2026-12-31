@@ -1,0 +1,7 @@
+error: Metadata would be dropped
+  ┌─ meta-macro-defines-nothing.lsp:2:10
+  │
+2 │ (nothing (:meta (since "1.0")))
+  │          ^^^^^^^^^^^^^^^^^^^^^ nothing defines nothing to put this on
+
+Remove the clause, or write it on a definition.

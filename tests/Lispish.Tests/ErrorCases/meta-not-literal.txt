@@ -1,0 +1,7 @@
+error: Bad metadata
+  ┌─ meta-not-literal.lsp:2:31
+  │
+2 │ (defn get-order (:meta (route (str "/" 1))) [] 1)
+  │                               ^^^^^^^^^^^ this would have to be run
+
+Write a string, number, keyword, name, or a vector or map of these.

@@ -66,6 +66,7 @@ defexception
 defgeneric
 definterface
 defmacro
+defmeta
 defmethod
 defn
 defn-async
@@ -176,6 +177,8 @@ macroexpand-1
 macroexpand-all
 mailbox->chan
 match
+meta
+meta-of
 module
 mutable-dict
 mutable-set

@@ -331,7 +331,7 @@ public class FormRegistryTests
         // The groups it is made of are put together in one order, which completions and listings show.
         const string order =
             "quote quasiquote unquote unquote-splicing def defn defn-async define declare defmacro macroexpand-1 macroexpand " +
-            "macroexpand-all defrecord defexception defenum defclass definterface reify base raise-event " +
+            "macroexpand-all defrecord defexception defenum defmeta meta meta-of defclass definterface reify base raise-event " +
             "defgeneric defmethod defprotocol extend fn fn-async lambda async-lambda await reflect namespaces types values-of check infer unknowns " +
             "names modules lazy-seq new mutable-dict mutable-set set! add! remove! cast as typeof " +
             "defunion-types try throw raise-error check-on-error using import require module needs if dosync " +

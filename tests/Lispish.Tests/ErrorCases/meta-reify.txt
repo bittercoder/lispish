@@ -1,0 +1,7 @@
+error: Wrong place for metadata
+  ┌─ meta-reify.lsp:1:1
+  │
+1 │ (reify (:meta (since "1")) (:implements System.IDisposable (Dispose [this] nil)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this object has no name to keep it under
+
+Write the class with defclass, or leave the key out.

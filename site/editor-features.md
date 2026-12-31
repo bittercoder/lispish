@@ -23,7 +23,7 @@ depends on which of these features your editor supports.
 - **Values** of a parameter that [takes a set](value-sets.md) are offered at the argument, with their descriptions.
   Parameter help lists them too.
 - **Class bodies** offer `property`, `method`, `static`, `constructor`, `event`, `:extends`, `:implements` and
-  `:attributes` when you type `(`.
+  `:meta` when you type `(`.
 - **Inherited members** are offered inside `:implements` and `:extends`. Parameter help shows what each one takes and
   returns, and lists the members an interface still needs.
 - **Parameter names** are shown before the arguments of calls. They're left out for `& rest` parameters and when the

@@ -74,8 +74,8 @@ public partial class FormPositionTests
         { "`(1 ~«2»)", "await is not supported inside quasiquote yet" },
         { "(unquote «2»)", "await is not supported inside unquote yet" },
         { "(unquote-splicing «2»)", "await is not supported inside unquote-splicing yet" },
-        { "(defclass C (:attributes (System.Obsolete «\"x\"»)))", "await is not supported inside defclass yet" },
-        { "(definterface I (:attributes (System.Obsolete «\"x\"»)))", "await is not supported inside definterface yet" },
+        { "(defclass C (:meta (System.Obsolete «\"x\"»)))", "await is not supported inside defclass yet" },
+        { "(definterface I (:meta (System.Obsolete «\"x\"»)))", "await is not supported inside definterface yet" },
         { "(count (lazy-seq «(list 1)»))", "await can only be used in the body of defn-async" },
         { "((fn [] «1»))", "await can only be used in the body of defn-async" },
         { "((fn [&optional (a «1»)] a))", "await can only be used in the body of defn-async" },
@@ -219,7 +219,8 @@ public partial class FormPositionTests
     // Forms with nothing in them that is evaluated, so there is nothing to try.
     private static readonly string[] NoCode =
     [
-        "quote", "defrecord", "defexception", "defprotocol", "modules", "typeof", "import", "module", "needs", "defenum", "values-of", "check", "infer", "unknowns", "declare"
+        "quote", "defrecord", "defexception", "defprotocol", "modules", "typeof", "import", "module", "needs", "defenum", "values-of", "check", "infer", "unknowns", "declare",
+        "defmeta", "meta", "meta-of"
     ];
 
     [Fact]

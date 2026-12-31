@@ -1,0 +1,7 @@
+error: Bad metadata
+  ┌─ meta-not-entry.lsp:1:24
+  │
+1 │ (defn get-order (:meta route) [] 1)
+  │                        ^^^^^ this is not an entry
+
+Write each entry as a call of its key, as in (:meta (since "1.0")).

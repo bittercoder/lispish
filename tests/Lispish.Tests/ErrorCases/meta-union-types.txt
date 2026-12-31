@@ -1,0 +1,9 @@
+error: Wrong place for metadata
+  ┌─ meta-union-types.lsp:1:1
+  │
+1 │ (defunion number (:meta (since "1")) long string)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a union of .NET types takes no metadata
+
+defunion: only a union of records takes (:meta ...)
+
+Remove the (:meta ...), or write each case with its fields.

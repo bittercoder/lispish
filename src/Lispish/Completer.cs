@@ -89,6 +89,8 @@ public sealed partial class Completer(Evaluator evaluator)
         // A ? before a name gives nil if it is nil, so it is not part of what is being completed.
         if (start < cursor && text[start] == '?') start++;
 
+        if (MetaKeyCompletions(text, start, cursor) is { } keys) return keys;
+
         if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
             && TypedCompletions(text, start, cursor) is { } typedPlace)
             return typedPlace;
@@ -248,7 +250,8 @@ public sealed partial class Completer(Evaluator evaluator)
         foreach (var node in nodes)
         {
             if (!node.IsContainer) continue;
-            var parts = node.Children;
+            // A (:meta ...) is no vector of fields, and no case.
+            var parts = node.Children.Where(c => c.Children is not [var said, ..] || text[said.Start..said.End] != ":meta").ToList();
             var word = parts is [{ Kind: NodeKind.Atom } first, { Kind: NodeKind.Atom } second, ..]
                 ? (Head: text[first.Start..first.End], Name: text[second.Start..second.End])
                 : default;
@@ -259,6 +262,7 @@ public sealed partial class Completer(Evaluator evaluator)
             if (word.Head == "defunion")
                 foreach (var each in parts.Skip(2).Where(p => p.IsContainer && p.Children.Count > 0))
                     foreach (var field in each.Children.Skip(1))
+                        if (field.Children is not [var said, ..] || text[said.Start..said.End] != ":meta")
                         if (NameOfField(field) is { } name) yield return (text[each.Children[0].Start..each.Children[0].End], name);
 
             foreach (var found in FieldsWritten(text, parts)) yield return found;
