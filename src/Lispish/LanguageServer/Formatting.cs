@@ -98,7 +98,7 @@ internal static class Formatting
                 var after = text[offset..form.End];
                 var snippet = text[form.Start..offset] + placeholder
                     + (after.Length > 0 && !char.IsWhiteSpace(after[0]) && !BracketPairs.IsCloser(after[0]) ? " " : "") + after;
-                if (!form.Closed) snippet += Closers(Syntax.Of(snippet));
+                if (!form.Closed) snippet += Closers(Syntax.OfPiece(snippet));
                 try
                 {
                     return Formatter.Format(snippet, null, forms);

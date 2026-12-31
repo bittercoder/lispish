@@ -61,7 +61,7 @@ public sealed partial class Completer
     // What is offered for a member of a clause: at the head of a list, and after the word property or event.
     private Completions? InheritedCompletions(string text, int start, int cursor)
     {
-        var chain = CompletionScope.Around(Read(text), cursor);
+        var chain = CompletionScope.Around(Syntax.Of(text), cursor);
         if (chain.Count < 2 || chain[^1] is not { Kind: NodeKind.List } form) return null;
         var typed = text[start..cursor];
         var atHead = form.Children.Count > 0 ? form.Children[0].Start == start : form.Start == cursor - 1 && start == cursor;
@@ -122,7 +122,7 @@ public sealed partial class Completer
     private List<Inherited>? InterfaceWritten(string text, string name)
     {
         string Word(Node node) => text[node.Start..node.End];
-        var form = Read(text).Top.FirstOrDefault(n => n.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.Atom } named, ..]
+        var form = Syntax.Of(text).Top.FirstOrDefault(n => n.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.Atom } named, ..]
             && Word(head) == "definterface" && Word(named) == name);
         if (form is null) return null;
 

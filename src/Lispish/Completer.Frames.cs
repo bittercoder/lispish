@@ -6,7 +6,7 @@ public sealed partial class Completer
     private Completions? FrameColumns(string text, int start, int cursor)
     {
         if (start >= cursor || text[start] != ':') return null;
-        var around = CompletionScope.Around(Read(text), cursor).Where(n => n.IsContainer).ToList();
+        var around = CompletionScope.Around(Syntax.Of(text), cursor).Where(n => n.IsContainer).ToList();
         var requires = RequiredLibraries.RequiresIn(text);
         string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
 

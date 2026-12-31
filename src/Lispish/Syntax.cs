@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 /// <summary><see cref="Vector"/> is written with [ ], and <see cref="Braces"/> is a map or a set.</summary>
@@ -40,7 +42,14 @@ internal sealed class Syntax
     /// The shape of a text. Where a top-level form is never closed, a form that defines something and starts a line is taken
     /// to be at the top level itself, so that what is after an unfinished definition is not inside it.
     /// </summary>
-    public static Syntax Of(string text)
+    public static Syntax Of(string text) => Shapes.GetValue(text, OfPiece);
+
+    // Every check and every part of editing help asks of the same text, so its shape is kept for as long as the text
+    // is. No one changes a shape once it has been read.
+    private static readonly ConditionalWeakTable<string, Syntax> Shapes = [];
+
+    // For a piece cut from a document, such as one definition: there are too many of them to keep a shape for each.
+    public static Syntax OfPiece(string text)
     {
         var syntax = Read(text, recover: false);
         return syntax.Top is [.., { Closed: false }] ? Read(text, recover: true) : syntax;
