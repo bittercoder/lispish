@@ -30,7 +30,7 @@ the example.
 ;error> to is missing from [name from to]
 ```
 
-A macro without a `declare` works as before.
+A macro without a `declare` works as before. A shape can also say [the types of its parts](typed-macro-shapes.md).
 
 ## Writing the parts
 
@@ -124,7 +124,7 @@ shapes this way.
   the session, and the editor the ones you require.
 - A name that `(:define x)` makes in one file isn't listed for a third file that requires it.
 - A declaration is read from the code, so a macro that another macro writes has no shape in the editor.
-- Editor checks apply to names that the shape declares. A name that the macro binds without declaring it, such as `it`,
-  is reported as not defined.
+- A name that the macro binds without it being written, such as `it`, is reported as not defined unless the shape
+  lists it with [`:introduces`](typed-macro-shapes.md).
 
 A form written in C# describes itself in the same way. See [native forms](native-forms.md).

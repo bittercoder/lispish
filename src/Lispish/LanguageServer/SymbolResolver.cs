@@ -953,11 +953,11 @@ internal sealed class SymbolResolver
         {
             var parts = form.PartsOf(list);
             Reference(items[0], scope);
-            Items(items, 1, PartMatcher.ForForm(parts), new Walked(scope, top, form.ByPartsOnly), scope);
+            Items(items, 1, PartMatcher.ForForm(parts), new Walked(scope, top, form.ByPartsOnly, form.Typing), scope);
         }
 
         // Where the form is written, which a value is evaluated in, and what of the form matters to all its parts.
-        private readonly record struct Walked(Scope Around, bool Top, bool ByPartsOnly);
+        private readonly record struct Walked(Scope Around, bool Top, bool ByPartsOnly, ShapeTyping? Typing);
 
         // The items of a list from one on, matched against parts. It gives the scope with what they bind.
         private Scope Items(SExprBase[] items, int from, PartMatcher matcher, Walked form, Scope scope)
@@ -969,6 +969,12 @@ internal sealed class SymbolResolver
                 var item = items[i];
                 var part = matcher.Next(item);
                 if (part == PartMatcher.Beyond) continue;
+                if (form.Typing is { Introduces.Count: > 0 } typing && typing.IsBody(part))
+                {
+                    scope = new Scope(scope);
+                    foreach (var (introduced, _) in typing.Introduces) scope.Add(new Binding(introduced.Name, default));
+                }
+
                 if (part.BoundAfterNext)
                 {
                     (waiting, canCallItself) = (item, !part.HiddenFromOwnValue);

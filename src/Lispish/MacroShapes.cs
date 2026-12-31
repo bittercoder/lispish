@@ -11,6 +11,9 @@ internal static class MacroShapes
     private static readonly Lazy<Dictionary<string, Evaluator.SpecialForm?>> OfCore =
         new(() => Declared(Core.Definitions));
 
+    /// <summary>The macros of the core library that declare a shape.</summary>
+    public static IEnumerable<string> Library => OfCore.Value.Keys;
+
     /// <summary>The shape that a macro of the core library declares, or null.</summary>
     public static Evaluator.SpecialForm? OfLibrary(string name) => OfCore.Value.GetValueOrDefault(Evaluator.Unprefixed(name));
 

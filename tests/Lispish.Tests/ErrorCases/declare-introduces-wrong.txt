@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-introduces-wrong.lsp:1:35
+  │
+1 │ (defmacro m [x] (declare (shape x (:introduces it))) x)
+  │                                   ^^^^^^^^^^^^^^^^ this does not give both
+
+Write (:introduces it T).

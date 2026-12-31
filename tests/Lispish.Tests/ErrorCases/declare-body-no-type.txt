@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ declare-body-no-type.lsp:1:33
+  │
+1 │ (defmacro m [x] (declare (shape (:body x T U))) x)
+  │                                 ^^^^^^^^^^^^^ this does not give both
+
+Write (:body body R).

@@ -68,6 +68,7 @@ macros.md
 templates.md
 macro-arguments.md
 macro-shapes.md
+typed-macro-shapes.md
 [Records and dispatch]
 records.md
 unions.md
