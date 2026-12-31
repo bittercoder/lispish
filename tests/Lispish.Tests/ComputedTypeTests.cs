@@ -125,3 +125,60 @@ public class ComputedTypeEditorTests
     [InlineData("(to-data |)", "Returns (or (List Int32) (Map Keyword Int32)), from (match-arg shape :records (List Int32) :columns (Map Keyword Int32)).")]
     public void The_hint_shows_the_case(string call, string said) => Assert.Contains(said, Line(ToData + call)!.Result);
 }
+
+public class ComputedTypeCheckTests
+{
+    private const string Order = "(deftype Order {:id Int32 :total Decimal})\n";
+
+    private static List<Diagnostic> Found(string source) =>
+    [
+        .. LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Select(f => f.Whole!)
+    ];
+
+    [Theory]
+    [InlineData("(deftype C (Pick Order :idd))", "Unknown key")]
+    [InlineData("(defn f [(x :type (Get Order :x))] x)", "Unknown key")]
+    [InlineData("(defrecord r [a])\n(defn f [(x :type (Omit r :b))] x)", "Unknown key")]
+    [InlineData("(deftype C (Pick String :x))", "Bad type")]
+    [InlineData("(defn f [(x :type (Omit Order :id))] x)\n(f {:total \"a\"})", "Wrong type")]
+    [InlineData("(defn f [(k :type (KeysOf Order))] k)\n(f :totl)", null)]
+    public void Check_says_a_mistake_once(string source, string? title)
+    {
+        var found = Assert.Single(Found(Order + source));
+        if (title is not null) Assert.Equal(title, found.Title);
+    }
+
+    private const string ToData = """
+        (defn to-data [&key (shape :records :type (one-of :records :columns))]
+          :returns (match-arg shape :records (List Int32) :columns (Map Keyword Int32))
+          (if (= shape :records) (list 1) {:a 1}))
+        (defn total [(xs :type (List Int32))] xs)
+
+        """;
+
+    [Theory]
+    [InlineData("(total (to-data :shape :columns))", "shape is :columns, so this gives (Map Keyword Int32), not (List Int32)")]
+    public void A_call_says_which_case_applied(string call, string label) =>
+        Assert.Equal(label, Assert.Single(Found(ToData + call)).Primary?.Text);
+
+    [Theory]
+    [InlineData("(total (to-data))")]
+    [InlineData("(total (to-data :shape :records))")]
+    [InlineData("(defn g [s] (total (to-data :shape s)))")]
+    public void A_call_that_may_fit_is_left_alone(string call) => Assert.Empty(Found(ToData + call));
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Om|it Order :id))] x)", "Here it is `{:total Decimal}`")]
+    [InlineData("(deftype C (Omit Order :id))\n(defn f [(x :type C|)] x)", "Worked out to `{:total Decimal}`")]
+    public void Hover_says_the_rule_and_what_it_gives(string source, string said)
+    {
+        var text = Order + source;
+        var cursor = text.IndexOf('|');
+        text = text.Remove(cursor, 1);
+        using var evaluator = new Evaluator();
+        var start = SourceReaders.Of(text).NameStart(cursor);
+        var end = cursor;
+        while (end < text.Length && char.IsLetterOrDigit(text[end])) end++;
+        Assert.Contains(said, new Completer(evaluator).TypedHelp(text[start..end], text, end)!.Doc);
+    }
+}

@@ -114,8 +114,8 @@ internal sealed partial class Server
         // What is wrong with a computed type wherever one is written, which reading it in passing does not say.
         foreach (var node in TypePlace.Written(text, syntax.Top))
         {
-            if (opaque.Holds(new TextRange(node.Start, node.End)) || lists.At(node.Start) is not { } code
-                || !ComputedTypes.IsIn(code))
+            if (opaque.Holds(new TextRange(node.Start, node.End))
+                || HalfWritten.Forms(text, node.Start, node.End) is not [var code] || !ComputedTypes.IsIn(code))
                 continue;
             try
             {
