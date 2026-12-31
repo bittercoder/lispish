@@ -32,6 +32,10 @@ internal static class TypeHelp
             "(defn f [(pair :type (Tuple Boolean Int32))] pair)"),
         ["fn"] = new("(fn [type...] result)", "A function. & before the last type is for any number of further arguments.",
             "(defn f [(test :type (fn [Integer] Boolean))] (test 1))"),
+        ["Frame"] = new("(Frame columns)", "A data frame with these columns and no others. (Frame (open {...})) may have more, and (Frame Sale) has the fields of a record.",
+            "(Frame {:fruit String :units (or Int64 nil)})"),
+        ["Plan"] = new("(Plan columns)", "A lazy plan that gives a frame of these columns. The columns are checked before a program runs.",
+            "(Plan {:units Int64})"),
         ["Optional"] = new("(Optional type)", "For a key of a shape that may be left out.",
             "(defn f [(to :type {:city String :zip (Optional String)})] to)"),
     };

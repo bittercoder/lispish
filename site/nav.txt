@@ -158,6 +158,7 @@ frames-creating.md
 frames-files.md
 frames-selecting.md
 frames-expressions.md
+frames-types.md
 frames-grouping.md
 frames-joining.md
 frames-showing.md
