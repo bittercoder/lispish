@@ -142,6 +142,7 @@ internal sealed partial class Server
             name => !RunsItsArguments(file, name) && opaque(name));
         BadForms(file, text, lists, resolver, names, badlyFormed, unjudged, result, Add);
         ShadowedForms(text, resolver, result, Add);
+        TypeNamings(text, lists, syntax, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
         DotNetNames(file, uses, resolver, unjudged, Add);
         DeprecatedNames(file, text, uses, unjudged, Add);

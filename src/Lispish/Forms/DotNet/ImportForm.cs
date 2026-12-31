@@ -36,7 +36,7 @@ internal sealed class ImportForm() : BuiltInForm("import")
 
         var name = context.ExpandAliases(type);
         DotNet.FindType(name, type.Position);
-        context.DefineAlias(alias.Name, name);
+        Give(context, alias.Name, name, type, alone: false);
         return Step.Value(alias);
     }
 
@@ -45,7 +45,7 @@ internal sealed class ImportForm() : BuiltInForm("import")
     {
         if (TypeAliases.OfType(full) is var (name, type))
         {
-            context.DefineAlias(name, type);
+            Give(context, name, type, written, alone: true);
             return new Symbol(name) { Position = written.Position };
         }
 
@@ -80,10 +80,18 @@ internal sealed class ImportForm() : BuiltInForm("import")
             var full = $"{context.ExpandAliases(space)}.{name.Name}";
             var found = TypeAliases.Open(full);
             if (found is null) throw new EvalException($"Unknown .NET type: {full}", name.Position);
-            context.DefineAlias(name.Name, found);
+            Give(context, name.Name, found, name, alone: false);
             imported.Add(name);
         }
 
         return new List(imported.ToArray());
+    }
+
+    // A second type by a name would take it from the first without saying so.
+    private static void Give(EvalContext context, string name, string type, Symbol written, bool alone)
+    {
+        if (context.OwnAlias(name) is { } taken && TypeNaming.Clash(taken, type))
+            throw TypeNaming.Clashing(name, taken, type, written, alone);
+        context.DefineAlias(name, type);
     }
 }

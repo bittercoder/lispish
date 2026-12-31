@@ -52,8 +52,9 @@ internal static class CodeActions
         }
 
         var syntax = Syntax.Of(text);
-        if (syntax.Top.FirstOrDefault() is { Kind: NodeKind.List, Children: [{ } head, _, { IsSequence: true } exports] }
-            && text[head.Start..head.End] == "module" && exports.Children.Count > 0)
+        if (syntax.Top.FirstOrDefault() is { Kind: NodeKind.List, Children: [{ } head, _, .., { IsSequence: true } exports] }
+            && text[head.Start..head.End] == "module" && exports.Children.Count > 0
+            && text[exports.Children[0].Start..exports.Children[0].End] == "export")
         {
             var exported = exports.Children.Skip(1).Select(c => text[c.Start..c.End]).ToHashSet();
             foreach (var definition in Definitions.Find(text, forms).Where(d => d.SymbolKind != 6 && Touches(d.Start, d.End)))
@@ -64,6 +65,8 @@ internal static class CodeActions
             }
         }
 
+        AddReturns(text, syntax, Touches, (at, type) => Add($"Add :returns {type}", "refactor.rewrite", (at, at, " :returns " + type)));
+
         var format = Formatting.RangeEdits(text, start, end, forms);
         if (format.Count > 0)
         {
@@ -73,5 +76,50 @@ internal static class CodeActions
         }
 
         return actions;
+    }
+
+    // For a function that does not say what it returns, where its last form is a literal or a call of a function of
+    // this text that says what it returns.
+    private static void AddReturns(string text, Syntax syntax, Func<int, int, bool> touches, Action<int, string> add)
+    {
+        bool IsDefn(Node n) => n.Head is { } head && DefinitionHeads.IsDefn(text[head.Start..head.End]);
+        if (!syntax.Top.Any(n => IsDefn(n) && touches(n.Start, n.End))) return;
+        var lists = new SourceLists(text);
+        var functions = syntax.Top.Where(IsDefn)
+            .Select(n => (Node: n, Form: lists.At(n.Start)))
+            .Where(f => f.Form is not null && f.Form.Count == f.Node.Children.Count)
+            .Select(f => (f.Node, Form: f.Form!, At: DefnLayout.ParametersAt(f.Form!)))
+            .Where(f => f.Form.Count > f.At)
+            .ToList();
+        var declared = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (node, form, at) in functions)
+            if (DefnLayout.AfterReturns(form, at + 1) > at + 1 && form[1] is Symbol name
+                && !DefinitionHeads.IsAsync(text[node.Head!.Start..node.Head.End]))
+            {
+                var type = node.Children[at + 2];
+                declared[name.Name] = text[type.Start..type.End];
+            }
+
+        HashSet<int>? locals = null;
+        TextIndex? index = null;
+        // A parameter or local that has the name of a function is not that function.
+        bool IsLocal(Symbol called)
+        {
+            locals ??= SymbolResolver.TryCreate(text)?.Uses.Where(u => u.IsLocal).Select(u => u.Range.Start).ToHashSet() ?? [];
+            index ??= new TextIndex(text);
+            return locals.Contains(index.Offset(called.Position));
+        }
+
+        foreach (var (node, form, at) in functions)
+        {
+            if (!touches(node.Start, node.End) || form.Count <= at + 1 || DefnLayout.AfterReturns(form, at + 1) > at + 1) continue;
+            var result = form.Last() switch
+            {
+                var literal when Inference.LiteralName(literal) is { } name => name,
+                List { IsEmpty: false, First: Symbol called } when !IsLocal(called) => declared.GetValueOrDefault(called.Name),
+                _ => null
+            };
+            if (result is not null) add(node.Children[at].End, result);
+        }
     }
 }
