@@ -35,7 +35,7 @@ internal static class TextTypes
         TypeExpr Named(Symbol symbol) =>
             known.GetValueOrDefault(symbol.Name) ?? new NamedType(TypeSyntax.Canonical(symbol.Name));
         foreach (var written in Declaring(text, "deftype", "defrecord"))
-            if (Record(written) is not { } form) continue;
+            if (DistinctTypes.TryAsRecord(written) is not { } form) continue;
             else if (((Symbol)form.First).Name == "defrecord")
             {
                 if (form.Count > 2 && form[1] is Symbol record)
@@ -49,19 +49,6 @@ internal static class TextTypes
             }
 
         return new(aliases, known);
-    }
-
-    // A distinct type is the record that it makes. Null where it is written wrongly.
-    private static List? Record(List form)
-    {
-        try
-        {
-            return DistinctTypes.Is(form) ? DistinctTypes.AsRecord(form) : form;
-        }
-        catch (EvalException)
-        {
-            return null;
-        }
     }
 
     /// <summary>

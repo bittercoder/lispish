@@ -18,6 +18,20 @@ internal static class DistinctTypes
             ? CallSignature.Of(name, ["value"])
             : null;
 
+    // The record that a distinct type makes, any other form as it is, and null where a distinct one is written wrongly.
+    public static List? TryAsRecord(List form)
+    {
+        if (!Is(form)) return form;
+        try
+        {
+            return AsRecord(form);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
     public static List AsRecord(List form)
     {
         var (name, doc, type, _) = Evaluator.ReadDeftype(form);

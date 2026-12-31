@@ -134,16 +134,9 @@ internal sealed partial class Server
 
         void Visit(List form)
         {
-            if (DistinctTypes.Is(form))
-                try
-                {
-                    form = DistinctTypes.AsRecord(form);
-                }
-                catch (EvalException)
-                {
-                    // The form's own check says what is wrong with it.
-                    return;
-                }
+            // What is written wrongly is said by the form's own check.
+            if (DistinctTypes.TryAsRecord(form) is not { } read) return;
+            form = read;
 
             foreach (var (alias, full) in TypeAliases.In(form))
                 types.TryAdd(alias.Name, Evaluator.TypeWithoutRunning(new Symbol(full)) ?? TypeExpr.Any);

@@ -275,7 +275,7 @@ public sealed partial class Completer(Evaluator evaluator)
                 foreach (var field in fields.Children)
                     if (NameOfField(field) is { } name) yield return (word.Name, name);
 
-            if (word.Head == "deftype" && parts.Any(p => text[p.Start..p.End] == ":distinct"))
+            if (DistinctTypes.Is(text, node))
                 yield return (word.Name, "value");
 
             if (word.Head == "defunion")

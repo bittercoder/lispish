@@ -11,6 +11,9 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
     /// <summary>The head that was written, where <see cref="Form"/> is of what it makes, as deftype makes a record.</summary>
     public string? Head { get; init; }
 
+    /// <summary>The head that was written.</summary>
+    public string WrittenForm => Head ?? Form;
+
     /// <summary>Whether the form does not parse, so that only its names and parameters can be relied on.</summary>
     public bool Broken { get; init; }
 

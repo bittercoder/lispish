@@ -231,7 +231,7 @@ internal sealed partial class Server
         {
             var signature = shaped ?? definition.Signature(text);
             var note = SignatureHelper.DefinedIn(text, Syntax.Of(text), name)?.TypeNote();
-            return (signature, $"```lispish\n{signature}\n```\n{definition.Head ?? definition.Form}" + (note is null ? "" : $"\n\n{note}"));
+            return (signature, $"```lispish\n{signature}\n```\n{definition.WrittenForm}" + (note is null ? "" : $"\n\n{note}"));
         }
 
         if (origin is not null && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
@@ -239,7 +239,7 @@ internal sealed partial class Server
             if (origin.File.IsBuiltIn) return DescribeBuiltIn(origin.File, imported, name);
 
             var signature = shaped ?? imported.Signature(origin.File.Text);
-            return (signature, $"```lispish\n{signature}\n```\n{imported.Head ?? imported.Form} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
+            return (signature, $"```lispish\n{signature}\n```\n{imported.WrittenForm} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
         }
 
         if (Evaluator.Describe(name) is var (kind, builtIn))
