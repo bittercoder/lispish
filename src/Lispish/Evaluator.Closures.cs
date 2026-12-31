@@ -6,6 +6,15 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
+    // The rules that a declaration makes between arguments. It is apart from MakeClosure so that a function with none
+    // makes nothing for them.
+    private IReadOnlyList<ArgumentRule>? ReadRules(List declaration, ImmutableArray<string>.Builder names, int required, int restAt,
+        ImmutableArray<DeclaredParameter?>.Builder? declared, IReadOnlyList<string>? typeVariables, string? name) =>
+        DeclaredRules.Read(declaration,
+            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: i == restAt))], typeVariables ?? [],
+            parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type && ChoicesOf(type) is { } values ? (values, EnumOf(type) is not null) : null,
+            name ?? "the function");
+
     // Without running, the types written are read but their names are not looked up, and defaults are not judged.
     internal ClosureValue MakeClosure(
         string? name, List parameters, List body, Environment env, SourcePosition at, bool running = true,
@@ -100,11 +109,9 @@ public sealed partial class Evaluator
 
         var required = names.Count - optional - keys - (rest ? 1 : 0);
         // Only rules between arguments are left to look at when it is called.
-        var rules = declaration is null || declaration.Count > 1 && declaration.Rest.All(DeclaredRules.IsPure) ? null : DeclaredRules.Read(declaration,
-            [.. names.Select((n, i) => (n.TrimEnd(), MayBeLeftOut: i >= required, IsRest: rest && i == required + optional))], typeVariables ?? [],
-
-            parameter => declared?.FirstOrDefault(d => d?.Name == parameter)?.Type is { } type && ChoicesOf(type) is { } values ? (values, EnumOf(type) is not null) : null,
-            name ?? "the function");
+        var rules = declaration is null || declaration.Count > 1 && declaration.Rest.All(DeclaredRules.IsPure)
+            ? null
+            : ReadRules(declaration, names, required, rest ? required + optional : -1, declared, typeVariables, name);
 
         var returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables);
         if (returns?.Type.Match is { } match)

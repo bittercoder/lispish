@@ -76,6 +76,12 @@ public sealed partial class Evaluator
                 "await: cannot wait here, as this file was loaded by a function; load or require it at the top level",
                 expr.Position);
 
+        return WaitFor(expr, env);
+    }
+
+    // Apart from EvalOrWait, whose every call would otherwise make what the closure here holds.
+    private SExprBase WaitFor(SExprBase expr, Environment env)
+    {
         // What is awaited must not have to come back to this thread, which is about to be blocked.
         var context = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(null);
@@ -93,15 +99,41 @@ public sealed partial class Evaluator
     // only does so where what it is given has one already, which is found without it.
     private static bool AddsWaits(MacroValue macro)
     {
-        return macro.Body.Any(e => Mentions(e, "await", "<!", ">!")) && !macro.Body.Any(e => Mentions(e, "awaits?"));
+        return Any(macro.Body, Waits) && !Any(macro.Body, Asks);
 
-        static bool Mentions(SExprBase code, params string[] names) => code switch
+        static bool Waits(string name) => name is "await" or "<!" or ">!";
+
+        static bool Asks(string name) => name == "awaits?";
+
+        // Looked at for every macro of the library as each evaluator starts, so it makes nothing as it goes.
+        static bool Any(IReadOnlyList<SExprBase> body, Func<string, bool> wanted)
         {
-            Symbol symbol => names.Contains(symbol.Name),
-            List list => list.Any(item => Mentions(item, names)),
-            VectorValue or MapValue or SetValue => ItemsIn(code).Any(item => Mentions(item, names)),
-            _ => false
-        };
+            for (var i = 0; i < body.Count; i++)
+                if (Mentions(body[i], wanted))
+                    return true;
+            return false;
+        }
+
+        static bool Mentions(SExprBase code, Func<string, bool> wanted)
+        {
+            switch (code)
+            {
+                case Symbol symbol:
+                    return wanted(symbol.Name);
+                case List list:
+                    for (var rest = list; !rest.IsEmpty; rest = rest.Rest)
+                        if (Mentions(rest.First, wanted))
+                            return true;
+                    return false;
+                case VectorValue or MapValue or SetValue:
+                    foreach (var item in ItemsIn(code))
+                        if (Mentions(item, wanted))
+                            return true;
+                    return false;
+                default:
+                    return false;
+            }
+        }
     }
 
     // A quick look, so that the macros of code with nothing to wait for are not expanded just to find that out. What

@@ -16,11 +16,15 @@ internal sealed record MetaKey(string Name, ClosureValue Shape, ImmutableArray<s
 /// <summary>The metadata of one definition: what each key was given, and that of its fields or parameters.</summary>
 internal sealed class MetaSet
 {
-    public List<(MetaKey Key, SExprBase Value)> Entries { get; } = [];
+    // Made when first asked for, as every function that is defined gets a set and few have anything in it.
+    private List<(MetaKey Key, SExprBase Value)>? _entries;
+    private Dictionary<string, MetaSet>? _members;
 
-    public Dictionary<string, MetaSet> Members { get; } = new(StringComparer.Ordinal);
+    public List<(MetaKey Key, SExprBase Value)> Entries => _entries ??= [];
 
-    public bool IsEmpty => Entries.Count == 0 && Members.Values.All(m => m.IsEmpty);
+    public Dictionary<string, MetaSet> Members => _members ??= new(StringComparer.Ordinal);
+
+    public bool IsEmpty => _entries is not { Count: > 0 } && (_members is null || _members.Values.All(m => m.IsEmpty));
 
     public MetaSet Member(string name) => Members.TryGetValue(name, out var found) ? found : Members[name] = new();
 
