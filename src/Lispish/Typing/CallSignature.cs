@@ -139,7 +139,13 @@ public sealed record Parameter
                 ? new(written, written[..^3], ParameterKind.Rest)
                 : Of(written, ParameterKind.Positional);
 
-    internal Parameter As(ParameterKind kind) => Kind == ParameterKind.Positional ? Of(Source ?? Written, kind) : this;
+    internal Parameter As(ParameterKind kind)
+    {
+        if (Kind != ParameterKind.Positional) return this;
+        var read = Of(Source ?? Written, kind);
+        // A built-in's parameter is given its type beside how it is written.
+        return read.Type is null && Type is not null ? read with { Type = Type } : read;
+    }
 }
 
 /// <summary>
@@ -177,6 +183,16 @@ public sealed record CallSignature
 
     // The parameters as a signature writes them, markers included.
     internal IReadOnlyList<string> Words { get; }
+
+    // Each word of the parameter list as a parameter, markers included, from which the signature can be made again.
+    internal IEnumerable<Parameter> AsWritten
+    {
+        get
+        {
+            var next = 0;
+            return Words.Select(word => word is KeyMarker or OptionalMarker ? (Parameter)word : Parameters[next++]);
+        }
+    }
 
     /// <summary>The type variables it declares.</summary>
     public IReadOnlyList<string> TypeVariables { get; init; } = [];

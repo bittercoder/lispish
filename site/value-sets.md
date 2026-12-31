@@ -67,3 +67,6 @@ An enum from .NET works the same way, and prints as its keyword. One marked `[Fl
 (values-of (one-of :light (:dark "for night")))
 ;=> ([:light nil] [:dark "for night"])
 ```
+
+In an editor, the values are offered where you write the argument. In the Playground, type `:` or press Ctrl+Space to
+list them.

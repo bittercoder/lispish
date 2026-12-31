@@ -17,7 +17,11 @@ depends on which of these features your editor supports.
   The option you're writing is marked, and typing `:` offers their keywords.
 - **Calls that pass arguments on** show the other function's parameters. After `(spawn supervisor `, you see what
   `supervisor` takes. This works for `spawn`, `spawn-link`, `spawn-monitor` and `child`.
-- **Types** are suggested where you write one, such as a `property`, a return type, `new` or `cast`.
+- **Types** are suggested where you write one, such as a `property`, a return type, `new`, `cast` or after `:type` on a
+  parameter. The words a [type](typed-parameters.md) is built from have their own parameter help, as in
+  `(Integer [:min n] [:max n])`.
+- **Values** of a parameter that [takes a set](value-sets.md) are offered at the argument, with their descriptions.
+  Parameter help lists them too.
 - **Class bodies** offer `property`, `method`, `static`, `constructor`, `event`, `:extends`, `:implements` and
   `:attributes` when you type `(`.
 - **Inherited members** are offered inside `:implements` and `:extends`. Parameter help shows what each one takes and

@@ -5,7 +5,7 @@ internal static class TypeSyntax
 {
     private static readonly string[] BoundNames = ["min", "max", "min-length", "max-length", "matches"];
 
-    private static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map"];
+    internal static readonly string[] Operators = ["or", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map"];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
 

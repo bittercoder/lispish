@@ -7,7 +7,7 @@ public static class Highlighting
 {
     /// <summary>
     /// The parts of the text that are not plain, in order, as the terminal colours them. The classes are head, string,
-    /// comment, unmatched, bracket1, bracket2 and bracket3.
+    /// comment, unmatched, bracket1, bracket2, bracket3 and type.
     /// </summary>
     public static IReadOnlyList<HighlightSpan> Spans(string source)
     {

@@ -3,7 +3,7 @@ using System.Text;
 namespace Lispish;
 
 /// <summary>How a character of source is shown.</summary>
-public enum Style { Plain, Head, Text, Comment, Unmatched, Bracket1, Bracket2, Bracket3, Name, Constant, Number, Keyword }
+public enum Style { Plain, Head, Text, Comment, Unmatched, Bracket1, Bracket2, Bracket3, Name, Constant, Number, Keyword, Type }
 
 /// <summary>
 /// Colours source text for a terminal. It does not use the parser, as it has to cope with text that is still being
@@ -120,6 +120,10 @@ public static class Highlighter
             }
         }
 
+        if (text.Contains(":type", StringComparison.Ordinal))
+            foreach (var name in TypePlace.Names(text, Syntax.Of(text).Top))
+                Array.Fill(styles, Style.Type, name.Start, Math.Min(name.End, text.Length) - name.Start);
+
         return styles;
     }
 
@@ -173,6 +177,7 @@ public static class Highlighter
         Style.Constant => "\u001b[95m",      // bright magenta, so nil and true stand out from printed text
         Style.Number => "\u001b[38;5;179m",  // gold
         Style.Keyword => "\u001b[38;5;80m",  // aqua
+        Style.Type => "\u001b[38;5;115m",    // sea green
         _ => Reset                           // the terminal's own colour
     };
 

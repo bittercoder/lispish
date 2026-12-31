@@ -557,6 +557,8 @@ pre.repl .lispish-head,
 .lispish-code .lispish-head { color: var(--coral); }
 pre.repl .lispish-string,
 .lispish-code .lispish-string { color: var(--teal); }
+pre.repl .lispish-type,
+.lispish-code .lispish-type { color: color-mix(in srgb, var(--teal) 55%, var(--ink)); }
 .lispish-code .lispish-comment { color: var(--muted); }
 .lispish-code .lispish-unmatched { color: var(--coral); text-decoration: underline wavy; }
 pre.repl .lispish-bracket1,

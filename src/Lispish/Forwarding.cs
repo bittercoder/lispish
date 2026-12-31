@@ -17,13 +17,13 @@ internal static class Forwarding
     /// The parameters of a call that passes arguments on, once the function is written and the cursor is past it; null
     /// where the call is not such a one, or nothing is known of the function.
     /// </summary>
-    public static (string Target, List<string> Parameters)? Of(
-        string name, string text, Node call, int cursor, Func<Node, List<string>?> parametersOf)
+    public static (string Target, CallSignature Signature)? Of(
+        string name, string text, Node call, int cursor, Func<Node, CallSignature?> signatureOf)
     {
         if (!Before.TryGetValue(name, out var before) || call.Children.Count <= before.Length + 1) return null;
         var function = call.Children[before.Length + 1];
-        if (function.Kind != NodeKind.Atom || cursor <= function.End || parametersOf(function) is not { } parameters) return null;
+        if (function.Kind != NodeKind.Atom || cursor <= function.End || signatureOf(function) is not { } passedOn) return null;
         var target = text[function.Start..function.End];
-        return (target, [.. before, target, .. parameters]);
+        return (target, new CallSignature(name, [.. before.Select(w => (Parameter)w), target, .. passedOn.AsWritten]));
     }
 }

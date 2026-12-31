@@ -86,6 +86,10 @@ public sealed partial class Completer(Evaluator evaluator)
         // A ? before a name gives nil if it is nil, so it is not part of what is being completed.
         if (start < cursor && text[start] == '?') start++;
 
+        if (!(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment)
+            && TypedCompletions(text, start, cursor) is { } typedPlace)
+            return typedPlace;
+
         if (start < cursor && text[start] == ':' && !text[start..cursor].Skip(1).Contains(':')) return Keywords(text, start, cursor);
 
         // Where a type is written, types are what is offered; a call that gives one is completed as any call is.
@@ -187,11 +191,20 @@ public sealed partial class Completer(Evaluator evaluator)
     {
         var syntax = Read(text);
         var offered = new Dictionary<string, string?>();
+        var given = new HashSet<string>();
         // The options of the call being written come first, each with how it is written.
         if (new SignatureHelper(evaluator).At(text, cursor) is { } call)
+        {
+            var innermost = CompletionScope.Around(syntax, cursor).LastOrDefault(n => n.Kind == NodeKind.List);
+            var written = innermost?.Children.Where(c => c.Kind == NodeKind.Atom && c.Start != start)
+                .Select(c => text[c.Start..c.End]).ToHashSet() ?? [];
             foreach (var (from, to) in call.Parameters)
                 if (call.Label[from..to] is ['[', ':', ..] option && option.IndexOf(' ') is var space and > 0)
-                    offered.TryAdd(option[1..space], option);
+                {
+                    if (innermost?.Start == call.Start && written.Contains(option[1..space])) given.Add(option[1..space]);
+                    else offered.TryAdd(option[1..space], option);
+                }
+        }
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {
             if (form is not { Head: { } head }) continue;
@@ -220,7 +233,7 @@ public sealed partial class Completer(Evaluator evaluator)
         if (readsField || CompletionScope.Around(syntax, cursor) is [.., { Head: { } inner }] && text[inner.Start..inner.End] == "with")
             foreach (var (record, field) in FieldsWritten(text, syntax.Top).Concat(evaluator.RecordFields()))
                 offered.TryAdd(":" + field, "field of " + record);
-        return Matching(start, text[start..cursor], offered.Keys, name => offered[name], _ => "keyword");
+        return Matching(start, text[start..cursor], offered.Keys.Where(k => !given.Contains(k)), name => offered[name], _ => "keyword");
     }
 
     // The fields of the records that the text defines, which need not have been run.
@@ -407,6 +420,7 @@ public sealed partial class Completer(Evaluator evaluator)
     /// </summary>
     public NameHelp? Help(string name, string? text = null, int? cursor = null)
     {
+        if (text is not null && cursor is { } on && TypedHelp(name, text, Math.Clamp(on, 0, text.Length)) is { } typed) return typed;
         if (text is not null && cursor is { } at && LocalHelp(name, text, Math.Clamp(at, 0, text.Length)) is { } local) return local;
         if (text is not null && Written(text, Read(text), -1, Forms).TryGetValue(name, out var defined))
             return new(defined.Detail, defined.Kind, DocOf(text, defined.Form!), null)
