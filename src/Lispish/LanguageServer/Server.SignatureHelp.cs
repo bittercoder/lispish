@@ -40,7 +40,7 @@ internal sealed partial class Server
     {
         if (_workspace.Find(uri) is not { } file || _crossFile.OriginOf(file, name, offset) is not { } origin
             || origin.File.Uri == file.Uri
-            || origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind == Definitions.Function) is not { } imported
+            || origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind is Definitions.Function or Definitions.Struct) is not { } imported
             || SignatureOfDefinition(origin.File.Text, imported) is not { } its)
             return null;
         // A built-in module's function is named as it is written here.
@@ -58,7 +58,7 @@ internal sealed partial class Server
     // The signature of a defn, define, defmacro or similar form that is written as a list in the text.
     private static CallSignature? SignatureOfForm(string text, Node form, string name)
     {
-        if (TextDefinition.Of(text, form) is not { } definition) return null;
+        if ((TextDefinition.Case(text, form, name) ?? TextDefinition.Of(text, form)) is not { } definition) return null;
         // (define (name parameter...) ...) says its own name.
         return SignatureHelper.SignatureOf(
             definition.Skip == 0 ? name : text[definition.Name.Start..definition.Name.End], text, definition);
