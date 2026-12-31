@@ -1,0 +1,9 @@
+error: Wrong place for :struct
+  ┌─ defunion-records-struct.lsp:1:1
+  │
+1 │ (defunion id :struct (user n) (order n))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this union's cases are records, which share a base class
+
+defunion: a union of records does not take :struct
+
+Remove :struct. A union of .NET types can be a struct, as in (defunion Id :struct long string).

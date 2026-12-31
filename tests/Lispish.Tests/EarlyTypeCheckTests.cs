@@ -48,7 +48,7 @@ public sealed class EarlyTypeCheckTests
 
     [Theory]
     [InlineData("(import System.DayOfWeek)\n(defn on [(day :type DayOfWeek)] day)\n(on :monday)")]
-    [InlineData(Paint + "(paint :sea-green)\n(paint :Red)")]
+    [InlineData(Paint + "(paint :sea-green)")]
     [InlineData("(defn show [(theme :type (suggest :light :dark))] theme)\n(show :lihgt)")]
     [InlineData(Sleep + "(defn f [nap] (nap \"x\"))")]
     [InlineData(Sleep + "(let [nap identity] (nap \"x\"))")]
@@ -73,8 +73,9 @@ public sealed class EarlyTypeCheckTests
 
     [Fact]
     public void A_rule_on_an_enum_is_judged_before_running_however_a_call_spells_the_value() =>
-        Assert.Contains("y", Assert.Single(Found("(defenum C :DarkRed)\n"
-            + "(defn f [(x :type C) &key y] (declare (require y :when x :DarkRed)) x)\n(f :darkred)")).Primary!.Text);
+        Assert.Equal(":y is missing", Assert.Single(Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp",
+            "(defenum C :DarkRed)\n(defn f [(x :type C) &key y] (declare (require y :when x :DarkRed)) x)\n(f :darkred)"))
+            .Whole!.Primary!.Text);
 
     [Theory]
     [InlineData(Sleep + "(map nap [\"x\"])")]

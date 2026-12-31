@@ -64,20 +64,17 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
         _ => false
     };
 
-    /// <summary>
-    /// The first thing in <paramref name="value"/> that the type refuses, or null. <paramref name="read"/> gives a
-    /// literal as the type takes it.
-    /// </summary>
-    public static Mismatch? Find(SExprBase value, TypeExpr type, bool written, Func<SExprBase, SExprBase, bool>? passes = null,
-        Func<SExprBase, TypeExpr, SExprBase>? read = null) => All(value, type, written, passes, read).FirstOrDefault();
+    /// <summary>The first thing in <paramref name="value"/> that the type refuses, or null.</summary>
+    public static Mismatch? Find(SExprBase value, TypeExpr type, bool written, Func<SExprBase, SExprBase, bool>? passes = null) =>
+        All(value, type, written, passes).FirstOrDefault();
 
     /// <summary>As <see cref="Find"/>, but everything that the type refuses.</summary>
     public static IEnumerable<Mismatch> All(SExprBase value, TypeExpr type, bool written,
-        Func<SExprBase, SExprBase, bool>? passes = null, Func<SExprBase, TypeExpr, SExprBase>? read = null)
+        Func<SExprBase, SExprBase, bool>? passes = null)
     {
         if (written && value is Symbol or List) yield break;
         var inner = false;
-        foreach (var found in Inner(value, type, written, passes, read))
+        foreach (var found in Inner(value, type, written, passes))
         {
             inner = true;
             yield return found;
@@ -85,8 +82,7 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
 
         // What holds code is not yet the value that it will be.
         if (inner || written && !IsData(value)) yield break;
-        var given = read?.Invoke(value, type) ?? value;
-        if (!TypeRules.Accepts(given, type, passes)) yield return new(Trouble.Wrong, [], value, type);
+        if (!TypeRules.Accepts(value, type, passes)) yield return new(Trouble.Wrong, [], value, type);
     }
 
     /// <summary>The first key of a written map that its shape does not have, or null.</summary>
@@ -129,9 +125,9 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
     };
 
     private static IEnumerable<Mismatch> Inner(SExprBase value, TypeExpr type, bool written,
-        Func<SExprBase, SExprBase, bool>? passes, Func<SExprBase, TypeExpr, SExprBase>? read)
+        Func<SExprBase, SExprBase, bool>? passes)
     {
-        IEnumerable<Mismatch> Of(SExprBase held, TypeExpr of) => All(held, of, written, passes, read);
+        IEnumerable<Mismatch> Of(SExprBase held, TypeExpr of) => All(held, of, written, passes);
 
         IEnumerable<Mismatch> Items(IEnumerable<SExprBase> items, Func<int, TypeExpr> of) =>
             items.SelectMany((held, i) => Of(held, of(i)).Select(m => m.Within(new(i))));

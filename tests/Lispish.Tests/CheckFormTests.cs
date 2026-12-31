@@ -26,6 +26,29 @@ public sealed class CheckFormTests
     }
 
     [Theory]
+    [InlineData("(check (when true (paint :gren)))")]
+    [InlineData("(check (-> :gren paint))")]
+    [InlineData("(check (match 1 1 (paint :gren)))")]
+    public void Check_looks_inside_the_macros_of_the_language(string form) =>
+        Assert.Equal("\"Unknown value\"", Eval($"(:title (first {form}))"));
+
+    [Theory]
+    [InlineData("(= c k)")]
+    [InlineData("(!= k c)")]
+    [InlineData("(/= :green k c)")]
+    public void A_wrong_keyword_in_a_comparison_is_shown_where_it_is_compared(string comparison)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(Session);
+        evaluator.EvalAll("(defn hue [(h :type Colour)] h)\n(def c (hue :red))");
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll($"(def k :blue)\n{comparison}"));
+
+        Assert.Contains("Colour is one of", error.Detail);
+        Assert.Equal(2, error.Position.Line);
+    }
+
+    [Theory]
     [InlineData("(check (paint :red :coat 2))", "Unknown keyword")]
     [InlineData("(check (paint))", "Wrong number of arguments")]
     [InlineData("(check (paint total))", "")]

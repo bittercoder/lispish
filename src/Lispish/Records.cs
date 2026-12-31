@@ -45,6 +45,12 @@ public sealed class RecordType : LispType
     /// <summary>Whether <c>:members</c> writes its own ToString, which str then shows.</summary>
     internal bool OwnText { get; set; }
 
+    // Whether the members are those that a union gives all its cases, whose class is made after the cases are.
+    internal bool SharedMembers { get; set; }
+
+    // The form that its members are written in, for errors to name.
+    internal string MembersForm => SharedMembers ? "defunion" : "defrecord";
+
     private Type? _class;
     private readonly Lock _making = new();
 

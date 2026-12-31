@@ -16,7 +16,7 @@ public sealed partial class Evaluator
         ["defpattern"] = "(defpattern name [parameter...] body...)",
         ["defserver"] = "(defserver name clause...)",
         ["defstage"] = "(defstage name [:key value...])",
-        ["defunion"] = "(defunion name [:struct] (case field...)...)",
+        ["defunion"] = "(defunion name [:struct] (case field...)... [(:members member...)])",
         ["after-commit"] = "(after-commit body...)", ["delay-async"] = "(delay-async ms)",
         ["dosync-async"] = "(dosync-async [:isolation level] body...)",
         ["commute!"] = "(commute! tref f arg...)",
@@ -310,6 +310,8 @@ public sealed partial class Evaluator
             (:radius (circle 2))   ;=> 2
             (defunion light (red) (green))
             (light? (red))   ;=> true
+            (defunion door (ajar) (:members (method Knock [this] Object "come in")))
+            (.Knock (ajar))   ;=> "come in"
             """,
         ["delay-async"] = """
             (delay-async 10)   ; waits 10 ms

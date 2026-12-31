@@ -68,7 +68,7 @@ internal sealed partial class Server
                 && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
                 && TypeSyntax.Split(annotated) is (Symbol name, var type))
             {
-                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), AsWritten, constraint) is { } wrong)
+                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), constraint) is { } wrong)
                     Report(wrong);
                 if (resolver.Resolve(index.Offset(name.Position)) is not null
                     && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
@@ -112,9 +112,9 @@ internal sealed partial class Server
             if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
             // A macro's body is what makes the code, not what a call of it gives.
             if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
-                && Evaluator.UnfitResult(closure, form.Last(), AsWritten) is { } result)
+                && Evaluator.UnfitResult(closure, form.Last()) is { } result)
                 Report(result);
-            foreach (var wrong in Evaluator.UnfitDefaults(closure, AsWritten)) Report(wrong);
+            foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
             if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
@@ -195,6 +195,8 @@ internal sealed partial class Server
             results[use.Name] = null;
             var origin = _crossFile.OriginOf(file, use.Name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
+            // What a module that ships with Lispish gives is in its types, not in how it is written.
+            if (origin?.File.IsBuiltIn == true) return null;
             var gives = origin is null && !byName[own].Any() ? ResultInSession(own)
                 : defining.Uri != file.Uri ? ResultElsewhere(defining, own)
                 : Body(byName[own], lists) is { } body ? inference.TypeOf(body)
@@ -244,7 +246,7 @@ internal sealed partial class Server
             if (!callees.TryGetValue(use.Name, out var found)) callees[use.Name] = found = Callee(use.Name);
             if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
             if (Made(use.Name) is { } made) return new Callable.Library(made);
-            if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
+            var library = LibraryOnce(use.Name);
             return library is null || !LibraryClaims ? null : new Callable.Library(library);
         };
         typeSource.Report = (message, at, label, origin, hint) => Emit(new Diagnostic("Wrong type")
@@ -350,7 +352,10 @@ internal sealed partial class Server
 
         if (question is not null) return question(inference, lists);
 
-        var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
+        var thrown = ExpectedToThrow(file, text, syntax);
+        // A verb that is a macro takes code, but one that is a function takes values like any other.
+        var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains)
+            .Concat(FrameVerbs(file, text, syntax.Top, name => LibraryOnce(name) is not null)));
 
         foreach (var (written, _, _, _) in resolver.Calls)
         {
@@ -392,25 +397,47 @@ internal sealed partial class Server
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
-            if (!callees.TryGetValue(use.Name, out var callee)) callees[use.Name] = callee = Callee(use.Name);
-            if (use.Name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
+            JudgeCall(use.Name, written, new TextRange(call.Start, call.End));
+        }
+
+        foreach (var (form, headIsLocal, isStep, span) in judged)
+            if (!headIsLocal && !isStep && !skipped.Holds(span) && form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread }
+                && typeSource.IsLanguage(thread))
+                JudgeSteps(form, last: thread.Name == "->>");
+
+        void JudgeSteps(List form, bool last)
+        {
+            foreach (var (head, call, _) in Steps(form, last))
+            {
+                if (head is not Symbol { Position.IsKnown: true } function) continue;
+                var start = index.Offset(function.Position);
+                if (byStart.TryGetValue(start, out var use) && !use.IsLocal && !reassigned.Contains(use.Name))
+                    JudgeCall(use.Name, call, new TextRange(start, start + function.Name.Length));
+            }
+        }
+
+        void JudgeCall(string name, List written, TextRange span)
+        {
+            if (thrown.Holds(span)) return;
+            if (!callees.TryGetValue(name, out var callee)) callees[name] = callee = Callee(name);
+            if (name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
             if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
-                foreach (var wrong in Evaluator.UnfitArguments(closure, written, AsWritten, macro ? _ => null : KnownAs))
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs))
                     Report(wrong);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
-                        CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written) is { } broken)
+                        CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
-            else if (!skipped.Holds(new TextRange(call.Start, call.End)))
+            else if (!skipped.Holds(span))
             {
-                var library = Made(use.Name);
-                if (library is null && !libraries.TryGetValue(use.Name, out library))
-                    libraries[use.Name] = library = Library(use.Name);
-                if (library is null) continue;
-                foreach (var wrong in Evaluator.UnfitArguments(library, written, AsWritten, KnownAs))
+                var library = Made(name) ?? LibraryOnce(name);
+                if (library is null) return;
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs))
                     Report(wrong);
+                if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
+                    Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
         }
 
@@ -418,13 +445,11 @@ internal sealed partial class Server
         // told as conditions, above.
         foreach (var (form, headIsLocal, _, span) in judged)
         {
-            if (headIsLocal || skipped.Holds(span) || form.First is not Symbol head
-                )
-                continue;
+            if (headIsLocal || skipped.Holds(span) || thrown.Holds(span) || form.First is not Symbol head) continue;
             var tests = typeSource.IsLanguage(head) && ReadsAValue.Contains(head.Name);
             foreach (var (code, part, type) in inference.Expected(form))
                 if (!(tests && type is NamedType { Name: "Boolean" }) && Evaluator.Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form,
-                        AsWritten, KnownAs) is { } wrong)
+                        KnownAs) is { } wrong)
                     Report(wrong);
         }
 
@@ -435,7 +460,7 @@ internal sealed partial class Server
 
         // What is wrong between the types that go through a call is found as its own type is worked out.
         foreach (var (form, headIsLocal, isStep, span) in judged)
-            if (!headIsLocal && !isStep && !skipped.Holds(span)) inference.TypeOf(form);
+            if (!headIsLocal && !isStep && !skipped.Holds(span) && !thrown.Holds(span)) inference.TypeOf(form);
 
         // One that is inside something does not turn the mode on, so it is said wherever it is.
         foreach (var (form, headIsLocal, _, span) in judged)
@@ -474,13 +499,27 @@ internal sealed partial class Server
             }
         }
 
+        CallSignature? LibraryOnce(string name) =>
+            libraries.TryGetValue(name, out var known) ? known : libraries[name] = Library(name);
+
         // The signature of the library's function that a name calls, where the file has no other by it.
         CallSignature? Library(string name) =>
-            _crossFile.OriginOf(file, name) is null && file.Definitions.All(d => d.Name != name)
-            && (Session is null || Evaluator.ValueWithoutRunning(name, Session) == Evaluator.ValueWithoutRunning(name))
-            && Evaluator.LibrarySignature(name) is { } signature && !Members().Contains(name)
+            _crossFile.OriginOf(file, name) is { } origin ? Shipped(origin, name)
+            : file.Definitions.All(d => d.Name != name)
+              && (Session is null || Evaluator.ValueWithoutRunning(name, Session) == Evaluator.ValueWithoutRunning(name))
+              && Evaluator.LibrarySignature(name) is { } signature && !Members().Contains(name)
                 ? signature
                 : null;
+
+        // The same of a function of a module that ships with Lispish, such as f/column.
+        CallSignature? Shipped(Origin origin, string name)
+        {
+            if (!origin.File.IsBuiltIn) return null;
+            var definition = origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind == Definitions.Function);
+            if (definition is null || SignatureOfDefinition(origin.File.Text, definition) is not { } written) return null;
+            var typed = RequiredLibraries.Typed(origin.File.ModuleName!, definition, written) with { Name = name };
+            return typed.Parameters.Any(p => p.Type is not null) || typed.Result is not null ? typed : null;
+        }
 
         // The signature of the function that a macro makes by a name, where its shape says what that is.
         CallSignature? Made(string name)
@@ -506,6 +545,8 @@ internal sealed partial class Server
         (ClosureValue Closure, bool Macro)? Callee(string name)
         {
             var origin = _crossFile.OriginOf(file, name);
+            // What ships with Lispish has its types in the tables, which its source only adds to for options.
+            if (origin?.File.IsBuiltIn == true) return null;
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
             var definitions = defining.Definitions.Where(d => d.Name == own && d.SymbolKind != 6).Take(2).ToList();
             if (definitions is [var definition])
@@ -588,9 +629,6 @@ internal sealed partial class Server
                 : null;
         }
 
-        // Before running, a value is judged as it is written.
-        static SExprBase AsWritten(SExprBase value, TypeExpr type) => value;
-
         // What names mean as types in a file. Those of no type are reported where asked, if every name can be told.
         Func<Symbol, TypeExpr> Named(FileInfo from, SourceLists source, bool unknown = false)
         {
@@ -613,6 +651,21 @@ internal sealed partial class Server
 
                 return TypeExpr.Any;
             };
+        }
+    }
+
+    // The calls that a threading form's steps make, each with what the steps before it give, or null for the first.
+    private static IEnumerable<(SExprBase Head, List Call, SExprBase? Threaded)> Steps(List form, bool last)
+    {
+        var parts = form.ToArray();
+        var value = parts[1];
+        foreach (var step in parts.Skip(2))
+        {
+            var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
+            SExprBase[] made = last ? [.. items, value] : [items[0], value, .. items[1..]];
+            var call = BindingList.Build(made, step.Position);
+            yield return (items[0], call, value == parts[1] ? null : value);
+            value = call;
         }
     }
 
@@ -770,8 +823,7 @@ internal sealed partial class Server
                                 break;
                             }
 
-                            var aliased = meant.Named(name);
-                            types.TryAdd(name, aliased);
+                            types.TryAdd(name, meant.Named(name));
                         }
                         catch (EvalException)
                         {

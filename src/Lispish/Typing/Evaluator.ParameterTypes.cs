@@ -93,6 +93,14 @@ public sealed partial class Evaluator
             _unionTypes[((StringValue)args[0]).Value] = true;
             return NilValue.Instance;
         });
+        DefineBuiltin("%union-members", args =>
+        {
+            Define(new List([]), "defunion", () =>
+            {
+                foreach (var test in args) ((BuiltinFunction)test).Tests!.ClrType();
+            });
+            return NilValue.Instance;
+        });
         DefineBuiltin("%union-generics", args => UnionGenerics(args[0], args[1], args[2] is StringValue module ? module.Value : ""));
         DefineBuiltin("%matches", args => Boolean(Matches(args[0], args[1], ((StringValue)args[2]).Value)));
         DefineBuiltin("type-of", args => args is [var value]

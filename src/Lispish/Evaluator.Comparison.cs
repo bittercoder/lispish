@@ -62,6 +62,10 @@ public sealed partial class Evaluator
         {
             throw e.Reblame(i - 1 + blame.Argument, i - 1 + blame.Other?.Argument);
         }
+        catch (EvalException e) when (e.Fault is CallFault fault)
+        {
+            throw e.Refault(fault, i - 1 + fault.At.Argument);
+        }
 
         return Boolean(result);
     }, (a, b) => Boolean(test(compare(a, b, name))), ["x", "& more"], doc);
@@ -82,6 +86,10 @@ public sealed partial class Evaluator
                 {
                     throw e.Reblame(blame.Argument == 0 ? i : j, blame.Other?.Argument == 0 ? i : j);
                 }
+                catch (EvalException e) when (e.Fault is CallFault fault)
+                {
+                    throw e.Refault(fault, fault.At.Argument == 0 ? i : j);
+                }
             }
         return Boolean(result);
     }
@@ -92,8 +100,8 @@ public sealed partial class Evaluator
         if (IsNumber(a) && IsNumber(b)) return CompareNumbers(a, b, name);
         // Lists, lazy sequences and record sequences are one kind of value.
         if (Sequences.IsSequence(a) && Sequences.IsSequence(b)) return Sequences.AreEqual(a, b) ? 0 : 1;
-        if (a is DotNetObject { Value: Enum x } && b is KeywordValue or SetValue) return IsWrittenAs(x, b, name) ? 0 : 1;
-        if (b is DotNetObject { Value: Enum y } && a is KeywordValue or SetValue) return IsWrittenAs(y, a, name) ? 0 : 1;
+        if (a is DotNetObject { Value: Enum x } && b is KeywordValue or SetValue) return IsWrittenAs(x, b, name, Spot.Arg(1)) ? 0 : 1;
+        if (b is DotNetObject { Value: Enum y } && a is KeywordValue or SetValue) return IsWrittenAs(y, a, name, Spot.Arg(0)) ? 0 : 1;
         // As with null in C#, nil may be compared with anything.
         if (a is not NilValue && b is not NilValue && KindOf(a) != KindOf(b)) throw CannotCompare(a, b, name);
         return a.Equals(b) ? 0 : 1;

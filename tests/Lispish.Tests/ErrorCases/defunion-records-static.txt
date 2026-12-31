@@ -1,0 +1,10 @@
+error: No place for a static
+  ┌─ defunion-records-static.lsp:1:1
+  │
+1 │ ╭ (defunion shape (circle r) (square s)
+2 │ │   (:members (static Unit [] Object (circle 1))))
+  │ ╰────────────────────────────────────────────────^ these members go to each case's record
+
+defunion: a union of records takes no statics
+
+Write a function beside the union instead, as in (defn unit-shape [] (circle 1)).

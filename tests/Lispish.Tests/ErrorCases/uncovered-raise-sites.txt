@@ -60,7 +60,6 @@ src/Lispish/DotNet.ClassMaker.cs | throw new EvalException( $"{NameOf(definition
 src/Lispish/DotNet.ClassMaker.cs | throw new EvalException( $"{what}: {Describe(chosen)} takes or returns a type that is not supported", member.At)
 src/Lispish/DotNet.ClassMaker.cs | throw new EvalException( $"{what}: {NameOf(clause)} has no member {property?.Name ?? member.Name} that takes these", member.At)
 src/Lispish/DotNet.ClassMaker.cs | throw new EvalException( $"{what}: {member.Name} could be any of several overloads; write the parameter types", member.At)
-src/Lispish/DotNet.ClassMaker.cs | throw new EvalException( $"{what}: {name} does not implement {string.Join(", ", missing.Distinct())}", default)
 src/Lispish/DotNet.ClassMaker.cs | throw new EvalException( chosen.Count == 0 ? $"{what}: {NameOf(baseType)} has no constructor that takes these" : $"{what}: several constructors of {NameOf(baseT
 src/Lispish/DotNet.ClassMaker.cs | throw new EvalException($"{what}: a parameter is (name Type), got {p.Name}", member.At)
 src/Lispish/DotNet.ClassMaker.cs | throw new EvalException($"{what}: duplicate member: {member.Name}", member.At)
