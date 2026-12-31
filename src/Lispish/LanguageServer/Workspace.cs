@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 namespace Lispish.LanguageServer;
 
 /// <summary>One name a require brings in with :refer, as it is written in the module and as the requirer calls it.</summary>
@@ -434,8 +435,7 @@ internal sealed class Workspace
         var folder = from.Uri[..(from.Uri.LastIndexOf('/') + 1)];
         while (folder.Length > 0)
         {
-            if (Uri.TryCreate(new Uri(folder), EscapePath(require.Target), out var candidate)
-                && _files.TryGetValue(candidate.AbsoluteUri, out var found))
+            if (Candidate(folder, require.Target) is { } candidate && _files.TryGetValue(candidate, out var found))
                 return found;
             if (!require.ByName) break;
             var parent = folder.TrimEnd('/');
@@ -452,12 +452,25 @@ internal sealed class Workspace
             : Files.FirstOrDefault(f => f.ModuleName == module);
     }
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FileInfo?> BuiltIns = new();
+    private static readonly ConcurrentDictionary<string, FileInfo?> BuiltIns = new();
 
     internal static FileInfo? BuiltIn(string name) => BuiltIns.GetOrAdd(name, static name =>
         Libraries.PathOf(name) is { } path
             ? Index(EmbeddedSources.IdOf(path), Libraries.Read(path), open: false) is { } info ? info with { IsBuiltIn = true } : null
             : null);
+
+    // The URI that a require path leads to from a folder, which depends on nothing but the two strings. Every call of a
+    // name from elsewhere asks for one.
+    private readonly ConcurrentDictionary<(string Folder, string Target), string?> _candidates = [];
+
+    private string? Candidate(string folder, string target)
+    {
+        if (_candidates.TryGetValue((folder, target), out var found)) return found;
+        // A path that is still being typed leaves one for each keystroke.
+        if (_candidates.Count >= 1000) _candidates.Clear();
+        return _candidates.GetOrAdd((folder, target), static asked =>
+            Uri.TryCreate(new Uri(asked.Folder), EscapePath(asked.Target), out var uri) ? uri.AbsoluteUri : null);
+    }
 
     /// <summary>A path as part of a URI: escaped, but for the characters that have a meaning in one.</summary>
     private static string EscapePath(string path) =>

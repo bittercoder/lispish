@@ -42,19 +42,22 @@ public sealed partial class Evaluator
         // Parameters and other names that a scope is made with are bound without a note of each.
         scope.NoteBinding(FormRegistry.IdOf(name));
 
-        if (name.Home is not null)
+        if (name.Home is not null) throw WrittenInTemplate(name);
+    }
+
+    // Apart from RequireBindable, so that binding a name makes nothing for the error it does not raise.
+    private static EvalException WrittenInTemplate(Symbol name)
+    {
+        var mean = $"{UnquotePrefix.One(name.Position)}'{name.Name}";
+        return new EvalException(
+            $"Cannot bind {name.Name}, which is written in a template: use {name.Name}# for a fresh name, or {mean} to mean it",
+            name.Position)
         {
-            var mean = $"{UnquotePrefix.One(name.Position)}'{name.Name}";
-            throw new EvalException(
-                $"Cannot bind {name.Name}, which is written in a template: use {name.Name}# for a fresh name, or {mean} to mean it",
-                name.Position)
+            Explain = _ => new Diagnostic("Name written in a template")
             {
-                Explain = _ => new Diagnostic("Name written in a template")
-                {
-                    Primary = new Label(default, $"this binds {name.Name}, a name the template wrote"),
-                    Hint = $"Write {name.Name}# for a fresh name, or {mean} to bind {name.Name} itself."
-                }
-            };
-        }
+                Primary = new Label(default, $"this binds {name.Name}, a name the template wrote"),
+                Hint = $"Write {name.Name}# for a fresh name, or {mean} to bind {name.Name} itself."
+            }
+        };
     }
 }
