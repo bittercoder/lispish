@@ -446,7 +446,7 @@ internal sealed partial class Server
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
-            if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
+            if (known.Contains(name) || Session?.TryLookup(name, out _) == true || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Holds(use.Range)) continue;
             // A pattern may be named by a type, or by a defpattern of any file, so what starts one is not judged.
@@ -590,13 +590,22 @@ internal sealed partial class Server
         {
             if (use.IsLocal || skipped.Holds(new TextRange(call.Start, call.End))
                 || file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
-                || Evaluator.CoreArity(use.Name) is not var (required, most)
-                || lists.At(call.Start) is not { } written
-                || written.Count - 1 is var given && given >= required && given <= most)
+                || Evaluator.CoreArity(use.Name, Session) is not var (required, most)
+                || lists.At(call.Start) is not { } written)
                 continue;
+            var given = written.Count - 1;
+            if (given >= required && given <= most)
+            {
+                if (Session is not null && Evaluator.ValueWithoutRunning(use.Name, Session) is ClosureValue { KeyCount: > 0 } keyed)
+                    WrongKeywords(text, use.Name,
+                        [.. keyed.Parameters.Take(keyed.FirstKeyIndex), "&key", .. keyed.Parameters.Skip(keyed.FirstKeyIndex)],
+                        written, default, add);
+                continue;
+            }
+
             var (subject, count) = ($"The function {use.Name}", Evaluator.ArgumentRange(required, most));
             Wrong(new TextRange(call.Start, call.End), subject, count, given,
-                () => Evaluator.CoreArityDiagnostic(written, use.Name) ?? Unwritten(subject, count, given, written.Position));
+                () => Evaluator.CoreArityDiagnostic(written, use.Name, Session) ?? Unwritten(subject, count, given, written.Position));
         }
 
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))

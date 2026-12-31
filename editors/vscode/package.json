@@ -160,6 +160,18 @@
               "default": "warning",
               "description": "A keyword that the function does not take, or the same one twice."
             },
+            "wrong-type": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "A value that the type of a parameter refuses."
+            },
             "unknown-type": {
               "type": "string",
               "enum": [
@@ -170,7 +182,7 @@
                 "off"
               ],
               "default": "warning",
-              "description": "A .NET type that does not exist."
+              "description": "A type that does not exist."
             },
             "unknown-member": {
               "type": "string",

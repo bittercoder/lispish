@@ -5,7 +5,7 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     /// <summary>The scope of a session whose definitions the text may use, as (check ...) at a REPL asks of.</summary>
-    public Environment? Session { get; init; }
+    private Environment? Session { get; init; }
 
     private void WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
