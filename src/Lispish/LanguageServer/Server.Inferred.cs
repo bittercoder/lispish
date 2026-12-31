@@ -36,14 +36,24 @@ internal sealed partial class Server
         Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign = null) =>
         AskAt(text, offset, foreign, (inference, code) => inference.TypeOf(code));
 
-    // The type of each item of the (do ...) written at an offset, from one reading of the text; none if it cannot be read.
+    // The type of each item of the (do ...) written at an offset, from one reading of the text; none if it cannot be
+    // read. The foreign part is asked only of an item that Lispish has no type for, as it loses types such as Integer.
     public IReadOnlyList<TypeExpr?> TypesAt(string text, int offset,
-        Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign = null)
+        Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?> foreign)
     {
         IReadOnlyList<TypeExpr?> types = [];
         AskAt(text, offset, foreign, (inference, code) =>
         {
-            if (code is List list) types = [.. list.Rest.Select(item => inference.TypeOf(item)?.Type)];
+            if (code is not List list) return null;
+            var asked = inference.Foreign;
+            types = [.. list.Rest.Select(item =>
+            {
+                inference.Foreign = null;
+                var own = inference.TypeOf(item)?.Type;
+                if (own is { IsUnknown: false }) return own;
+                inference.Foreign = asked;
+                return inference.TypeOf(item)?.Type ?? own;
+            })];
             return null;
         });
         return types;

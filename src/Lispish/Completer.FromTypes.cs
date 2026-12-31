@@ -33,17 +33,8 @@ public sealed partial class Completer
     {
         var without = text[..form.Start] + (form.Closed ? text[form.End..] : "");
         var (closed, offset) = Closed(without, form.Start, form.Start, $"(do {string.Join(' ', expressions)})");
-        var found = Read(null);
-        // .NET's account of a value is asked only where Lispish has none, as it loses types such as Integer.
-        if (found.Any(t => t is null || t.ToString() == "Any" && t.Declared is null))
-            found = [.. found.Zip(Read(Foreign), (own, other) => own is null || own.ToString() == "Any" && own.Declared is null ? other : own)];
-        return found;
-
-        IReadOnlyList<TypeExpr?> Read(Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign)
-        {
-            var types = Server.ForCheck(() => evaluator).TypesAt(closed, offset, foreign);
-            return types.Count == expressions.Count ? types : [.. expressions.Select(_ => (TypeExpr?)null)];
-        }
+        var found = Server.ForCheck(() => evaluator).TypesAt(closed, offset, Foreign);
+        return found.Count == expressions.Count ? found : [.. expressions.Select(_ => (TypeExpr?)null)];
     }
 
     private Completions? TargetMembers(string text, int start, int cursor, Node list)
@@ -73,9 +64,10 @@ public sealed partial class Completer
         if (near.Count == 0) return null;
 
         var others = Keywords(text, start, cursor);
-        var all = near.Keys.Concat(others.Items).ToList();
-        return Matching(start, typed, all,
-            name => near.GetValueOrDefault(name) ?? (others.Items.ToList().IndexOf(name) is var i and >= 0 ? others.Detail(i) : null),
+        var details = others.Items.Select((item, i) => (item, detail: others.Detail(i)))
+            .ToDictionary(p => p.item, p => p.detail);
+        return Matching(start, typed, near.Keys.Concat(others.Items),
+            name => near.GetValueOrDefault(name) ?? details.GetValueOrDefault(name),
             _ => "keyword", name => near.ContainsKey(name) ? 0 : 1);
     }
 
@@ -87,7 +79,7 @@ public sealed partial class Completer
         var keys = new Dictionary<string, string>();
         if (held is RecordStaticType record)
         {
-            foreach (var field in record.Fields) keys.TryAdd(":" + field.Name, "field of " + record.Name);
+            foreach (var entry in ComputedTypes.ShapeOf(record)?.Entries ?? []) keys.TryAdd(":" + entry.Key, "field of " + record.Name);
             return keys;
         }
 
@@ -99,7 +91,8 @@ public sealed partial class Completer
             return keys;
         }
 
-        switch (Expanded(text, held))
+        var expanded = Expanded(text, held);
+        switch (expanded)
         {
             case ShapeType shape:
                 foreach (var entry in shape.Entries) keys.TryAdd(":" + entry.Key, entry.Type.ToString());
@@ -112,8 +105,8 @@ public sealed partial class Completer
                 }
 
                 return keys;
-            case RecordStaticType or { Declared: not null } when !ReferenceEquals(Expanded(text, held), held):
-                return KeysOf(text, Expanded(text, held)!, depth + 1);
+            case RecordStaticType or { Declared: not null } when !ReferenceEquals(expanded, held):
+                return KeysOf(text, expanded, depth + 1);
             default:
                 return null;
         }
@@ -142,18 +135,21 @@ public sealed partial class Completer
         var others = word is "match" or "case"
             ? arguments.Take(1)
             : arguments.Where((c, i) => i != at && c.Start != start);
-        foreach (var other in others)
+        var compared = others.Select(other => Word(text, other)).ToList();
+        if (compared.Count == 0) return null;
+        foreach (var type in TypesWritten(text, form, compared).OfType<TypeExpr>())
         {
-            if (TypeWritten(text, form, Word(text, other)) is not { } type) continue;
             if (word == "match" && CasesOf(type) is { } cases)
                 return Patterns(text, start, cursor, cases, arguments, opened);
             if (!opened && ValueHelp.Values(evaluator, text, Mismatch.Held(type)) is { } values
                 && (typed.Length == 0 || typed[0] == ':'))
             {
-                var used = word is "match" or "case"
-                    ? arguments.Where((c, i) => c.Start != start && (word == "case" ? i % 2 == 1 : IsPattern(text, arguments, i)))
-                        .Select(c => Word(text, c)).ToHashSet()
-                    : [];
+                var used = word switch
+                {
+                    "match" => Patterned(text, start, arguments).Select(c => Word(text, c)).ToHashSet(),
+                    "case" => arguments.Where((c, i) => c.Start != start && i % 2 == 1).Select(c => Word(text, c)).ToHashSet(),
+                    _ => []
+                };
                 var offered = ValueCompletions(start, typed, [.. values.Where(v => !used.Contains(v.Value.ToSyntax()))]);
                 return offered.Items.Count > 0 ? offered : null;
             }
@@ -175,13 +171,17 @@ public sealed partial class Completer
         return false;
     }
 
+    // The patterns that are written, apart from the one being typed.
+    private static IEnumerable<Node> Patterned(string text, int start, List<Node> arguments) =>
+        arguments.Where((c, i) => c.Start != start && c.Start != start - 1 && IsPattern(text, arguments, i));
+
     private static IReadOnlyList<TypeCase>? CasesOf(TypeExpr type) =>
         Mismatch.Held(type).Declared is { Definition: { Kind: TypeDefKind.Sum } sum, CaseName: null } ? sum.Cases : null;
 
     private static Completions? Patterns(string text, int start, int cursor, IReadOnlyList<TypeCase> cases,
         List<Node> arguments, bool opened)
     {
-        var matched = arguments.Where((c, i) => c.Start != start - 1 && c.Start != start && IsPattern(text, arguments, i))
+        var matched = Patterned(text, start, arguments)
             .Select(c => c.Kind == NodeKind.List && c.Children.Count > 0 ? Word(text, c.Children[0]) : Word(text, c))
             .ToHashSet();
         // Inside brackets that hold nothing else yet, the fields are written too.
@@ -206,12 +206,12 @@ public sealed partial class Completer
         if (CompletionScope.Around(Syntax.Of(text), cursor) is not [.., { Kind: NodeKind.List } list]
             || list.Start == start - 1
             || Signatures.ParameterTypeAt(text, cursor) is not { } wanted
-            || wanted is TypeVariable || wanted.Declared is null && wanted.ToString() is "Any" or "Object")
+            || wanted is TypeVariable || wanted.IsUnknown || wanted.ToString() == "Object")
             return [];
 
         var names = NearestLocals(text, cursor, start).Select(l => l.Name)
             .Concat(Written(text, Syntax.Of(text), start, Forms).Where(w => w.Value.Kind == "value").Select(w => w.Key))
-            .Distinct().ToList();
+            .Distinct().Where(n => n.StartsWith(text[start..cursor], StringComparison.OrdinalIgnoreCase)).ToList();
         if (names.Count == 0) return [];
         var types = TypesWritten(text, list, names);
         return [.. names.Where((_, i) => types[i] is { } held && Fits(held, wanted))];
@@ -220,7 +220,7 @@ public sealed partial class Completer
     private static bool Fits(TypeExpr held, TypeExpr wanted)
     {
         if (wanted.Declared is { } sum) return held.Declared?.Definition.Name == sum.Definition.Name;
-        if (held.ToString() == "Any" && held.Declared is null) return false;
+        if (held.IsUnknown) return false;
         return held.ToString() == wanted.ToString()
                || held.Declared?.Definition.Name == wanted.ToString()
                || TypeRules.Between(held, wanted) == Fit.Always;

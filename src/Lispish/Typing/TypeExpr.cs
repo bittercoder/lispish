@@ -39,6 +39,9 @@ public abstract class TypeExpr : IEquatable<TypeExpr>
         return named;
     }
 
+    // Whether nothing is said of the value. A union that deftype or defunion declares may be written as Any.
+    internal bool IsUnknown => Declared is null && Equals(Any);
+
     // The declaration that this is of, which changes nothing of how it is written or compared.
     internal TypeDefUse? Declared { get; private set; }
 

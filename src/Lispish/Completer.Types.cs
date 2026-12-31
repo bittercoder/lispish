@@ -45,7 +45,7 @@ public sealed partial class Completer
         var offered = ValueCompletions(start, typed, argument.Values);
         // A name that holds one of the values is offered before them.
         if (offered.Items.Count > 0 && FittingNames(text, start, cursor) is { Count: > 0 } names)
-            offered = WithNames(offered, [.. names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase))]);
+            offered = WithNames(offered, names);
         // Where other types are allowed too, what matches no value is completed as anything else is.
         return offered.Items.Count == 0 && !argument.Closed ? null : offered;
     }
@@ -143,15 +143,13 @@ public sealed partial class Completer
                 return Matching(start, typed, [":type"], _ => "The type of the parameter", _ => "keyword") with { Exclusive = true };
             case TypePlace.Part.Type:
                 var named = Types(text, start, start);
-                var places = named.Items.Select((item, i) => (item, i)).ToDictionary(p => p.item, p => p.i);
                 string[] operators = ["or", "and", "one-of", "where", "Tuple", "fn"];
                 // In the order that Types gives them, with what only a declared type can say after the types.
-                var all = named.Items.Concat(BuiltInType.All.Keys.Where(n => !places.ContainsKey(n))).Concat(operators).ToList();
-                var order = all.Select((item, i) => (item, i)).DistinctBy(p => p.item).ToDictionary(p => p.item, p => p.i);
-                var namespaces = named.Items.Where((_, i) => named.Kind(i) == "namespace").ToHashSet();
-                return Matching(start, typed, all, TypeHelp.DocOf,
-                    name => places.TryGetValue(name, out var i) ? named.Kind(i) : "built-in-type",
-                    name => namespaces.Contains(name) ? all.Count : order[name]) with { Exclusive = true };
+                var all = named.Items.Concat(BuiltInType.All.Keys).Concat(operators).Distinct().ToList();
+                var order = all.Select((item, i) => (item, i)).ToDictionary(p => p.item, p => p.i);
+                string Kind(string name) => order[name] < named.Items.Count ? named.Kind(order[name])! : "built-in-type";
+                return Matching(start, typed, all, TypeHelp.DocOf, Kind,
+                    name => Kind(name) == "namespace" ? all.Count : order[name]) with { Exclusive = true };
             case TypePlace.Part.Operator:
                 return Matching(start, typed, TypeHelp.Operators.Keys, name => TypeHelp.Operators[name].Doc, _ => "type") with { Exclusive = true };
             case TypePlace.Part.Bounds:

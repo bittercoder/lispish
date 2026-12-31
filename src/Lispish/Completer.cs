@@ -116,9 +116,9 @@ public sealed partial class Completer(Evaluator evaluator)
                 return Matching(start, "", offered.Keys, name => offered[name].Signature, name => offered[name].Kind) with { Exclusive = true };
         }
 
-        var fitting = inCode && (start < cursor || cursor > 0 && char.IsWhiteSpace(text[cursor - 1]))
-            ? FittingNames(text, start, cursor)
-            : [];
+        var fittable = inCode && (start < cursor || cursor > 0 && char.IsWhiteSpace(text[cursor - 1]))
+                              && (start == cursor || text[start] is not '#' && !char.IsAsciiDigit(text[start]));
+        var fitting = fittable ? FittingNames(text, start, cursor) : [];
         // Before anything is typed, the names that fit the parameter are all that is offered.
         if (start == cursor && !all && fitting.Count > 0)
             return Matching(start, "", fitting, _ => null, _ => "local") with { Exclusive = true };
@@ -393,17 +393,17 @@ public sealed partial class Completer(Evaluator evaluator)
                 _ => w.Value.Kind is "class" or "record-type" or "protocol"
             }).ToDictionary(w => w.Key, w => w.Value);
         var known = evaluator.TypeNamesInScope().ToDictionary(t => t.Name, t => t.Kind);
+        var own = evaluator.ProgramTypesInScope().Select(t => t.Name).ToHashSet();
         if (kind == FormHelp.TypeKind.Any)
-            foreach (var (name, _, _) in evaluator.ProgramTypesInScope()) known.TryAdd(name, "type");
+            foreach (var name in own) known.TryAdd(name, "type");
         var builtIn = kind == FormHelp.TypeKind.Interface ? [] : BuiltInType.All.Keys.Where(n => n != "nil").ToHashSet();
         var roots = DotNet.Children("").ToHashSet();
         IEnumerable<string> names = [.. written.Keys, .. known.Keys, .. builtIn, .. roots];
-        var own = evaluator.ProgramTypesInScope().Select(t => t.Name).ToHashSet();
         return Matching(start, text[start..cursor], names,
             name => written.TryGetValue(name, out var line) ? line.Detail : TypeHelp.DocOf(name),
             name => written.TryGetValue(name, out var line) ? line.Kind : known.TryGetValue(name, out var kind) ? kind
                 : builtIn.Contains(name) ? "built-in-type" : "namespace",
-            name => written.ContainsKey(name) || own.Contains(name) || evaluator.TakenInSession(name) && known.ContainsKey(name) ? 0
+            name => written.ContainsKey(name) || own.Contains(name) || known.ContainsKey(name) && evaluator.TakenInSession(name) ? 0
                 : FirstTypes.Contains(name) ? 1
                 : CommonTypes.Contains(name) ? 2
                 : builtIn.Contains(name) ? 3
