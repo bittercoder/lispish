@@ -256,6 +256,18 @@
               "default": "warning",
               "description": "A definition that hides a built-in form, such as a function named and."
             },
+            "unknown-field": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "A field name given to with that the record does not have."
+            },
             "shadowed-type": {
               "type": "string",
               "enum": [
