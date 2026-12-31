@@ -520,7 +520,7 @@ public sealed partial class Evaluator
                 }
             },
             List { IsEmpty: false, First: Symbol { Name: "fn" or "lambda" } } written => ("fn", Eval(written, scope)),
-            var other => throw NotA(0, "effect-of", "a function, or its name", other)
+            var other => ("this", other)
         };
         if (value is not (ClosureValue or BuiltinFunction or GenericFunction))
             throw new EvalException($"effect-of: {name} is not a function", args[0].Position)

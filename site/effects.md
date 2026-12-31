@@ -28,6 +28,7 @@ calls a function that is only known when it runs. A pure function can still thro
 `effect-of` doesn't run the function. Its `:because` names the calls:
 
 ```lisp
+(defn shout [x] (println x))
 (defn report [x] (shout x))
 (:because (effect-of report))
 ;=> ((report calls shout) (shout calls println))

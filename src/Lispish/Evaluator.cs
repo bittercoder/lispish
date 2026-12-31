@@ -107,16 +107,11 @@ public sealed partial class Evaluator
     // The limit is taken away as it is passed, so that what cleans up after the code is not stopped as well.
     private void Exceeded()
     {
-        if (t_limits is { } limits)
-        {
-            // What an editor runs is looked at after each step, for the time and memory that it has taken.
-            if (limits.AllowsAnother()) return;
-            throw new StepLimitExceeded();
-        }
-
-        // Another thread of the program's is held only to its own limit.
-        if (_editorRuns > 0 && _steps <= _programLimit) return;
-        _stepLimit = long.MaxValue;
+        // What an editor runs is looked at after each step, for the time and memory that it has taken. Another thread of
+        // the program's is held only to its own limit meanwhile.
+        if (t_limits is { } limits ? limits.AllowsAnother() : _editorRuns > 0 && _steps <= _programLimit) return;
+        // An editor's limit is put back where it was lowered, once what it ran has ended.
+        if (t_limits is null) _stepLimit = long.MaxValue;
         throw new StepLimitExceeded();
     }
 

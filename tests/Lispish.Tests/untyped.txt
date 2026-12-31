@@ -95,6 +95,7 @@ dotimes
 dotnet-member?
 dotnet-type?
 doto
+effect-of
 extend
 flow
 flow/->ascii
