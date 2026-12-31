@@ -83,6 +83,11 @@ internal static partial class CoreEvalContext
         internal IEnumerable<(string Name, string? Space, string Kind)>? TypesExported(string module) =>
             context.Evaluator.TypesExported(module);
 
+        internal Type ImplementedType(SExprBase written) => context.Evaluator.ImplementedType(written, context.WrittenIn);
+
+        internal bool TypePasses(string name, string kind, Type? implementing, string? field) =>
+            context.Evaluator.TypePasses(name, kind, context.WrittenIn, implementing, field);
+
         internal SExprBase TypeWritten(SExprBase written) => context.Evaluator.TypeWritten(written, context.WrittenIn);
 
         internal IReadOnlyList<TypeValue>? ValuesOf(SExprBase type) => context.Evaluator.ValuesOf(type, context.WrittenIn);

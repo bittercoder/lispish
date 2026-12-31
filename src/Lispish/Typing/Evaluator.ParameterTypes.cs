@@ -49,7 +49,7 @@ public sealed partial class Evaluator
         foreach (var name in _unionTypes.Keys)
             if (IsUnionName(name, env)) found[name] = (null, "union");
         foreach (var name in _aliasedTypes.Keys)
-            if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "type");
+            if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "alias");
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 

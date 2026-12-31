@@ -189,10 +189,10 @@ public sealed partial class Completer(Evaluator evaluator)
     // The options of the queries, whose signatures write them as [option...].
     private static IEnumerable<string> QueryKeywords(string text, Node form, string word) => (word switch
     {
-        "names" => [.. Evaluator.Kinds, .. Paging, "meta"],
+        "names" => [.. Evaluator.Kinds, .. Paging, "meta", "accepting", "returning"],
         "types" when form.Children is [_, var space, ..] && DotNet.Children(text[space.Start..space.End]).Count > 0 =>
-            ["recursive", .. Paging],
-        "types" => [.. TypesForm.Kinds, "recursive", .. Paging],
+            [.. TypesForm.Kinds, "recursive", "implementing", "with", .. Paging],
+        "types" => [.. TypesForm.Kinds, "implementing", "with", "recursive", .. Paging],
         "namespaces" => ["recursive", .. Paging],
         "reflect" => ["static", "instance", "all", .. Paging],
         "meta-keys" => Evaluator.MetaTargets,

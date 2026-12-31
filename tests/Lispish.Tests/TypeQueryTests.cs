@@ -75,4 +75,43 @@ public class TypeQueryTests
     [Fact]
     public void An_imported_type_can_name_a_method() =>
         Assert.Equal("\"Math:Abs\"", Run("(import System.Math)\n(:name (first (signature Math:Abs)))"));
+
+    private const string Shop = """
+        (defrecord Order [(id :type Integer) total])
+        (defrecord Note [text])
+        (deftype Line {:total Decimal})
+        (defunion Shape (circle radius) (square side))
+        (defn total-of [(o :type Order)] (:total o))
+        (defn maybe [(o :type (or Order nil))] o)
+        (defn anything [(o :type Any)] o)
+        (defn latest [] :returns Order (Order 1 2))
+        (defn show-all [(os :type (List Order))] os)
+        """;
+
+    [Theory]
+    [InlineData("(types :with :total)", "Line Order")]
+    [InlineData("(types :with :radius)", "Shape circle")]
+    [InlineData("(types :alias)", "Line")]
+    public void Types_are_filtered(string query, string expected) =>
+        Assert.Equal(expected, Run($"{Shop}\n(join \" \" (map (fn [t] (str (:name t))) {query}))").Trim('"'));
+
+    [Theory]
+    [InlineData("(types System :class :implementing System.IDisposable :match \"ConsoleKey\")", "0")]
+    [InlineData("(types System.IO :class :implementing System.IDisposable :match \"StreamReader\")", "1")]
+    [InlineData("(types System :enum :match \"DayOfWeek\")", "1")]
+    [InlineData("(types System :struct :with :ticks :match \"DateTime\")", "2")]
+    public void Dotnet_types_are_filtered(string query, string count) =>
+        Assert.Equal(count, Run($"(count {query})"));
+
+    [Theory]
+    [InlineData("(names :function :accepting Order)", "total-of maybe")]
+    [InlineData("(names :function :returning Order)", "Order latest")]
+    [InlineData("(names :accepting (List Order))", "show-all")]
+    public void Names_are_found_by_type(string query, string expected)
+    {
+        var found = Run($"{Shop}\n(join \" \" (map (fn [n] (str (:name n))) {query}))").Trim('"').Split(' ');
+
+        foreach (var name in expected.Split(' ')) Assert.Contains(name, found);
+        Assert.DoesNotContain("anything", found);
+    }
 }

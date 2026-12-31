@@ -65,7 +65,13 @@ public sealed partial class Evaluator
     // (names [:kind...] [option...]) lists what can be named where it is called.
     internal List EvalNames(List list, Environment env)
     {
-        var (asked, written) = SplitMetaOption(list.Rest);
+        var (unfiltered, written) = SplitOption(list.Rest, "meta", "names");
+        var (untaken, accepting) = SplitOption(unfiltered, "accepting", "names");
+        var (asked, returning) = SplitOption(untaken, "returning", "names");
+        var filters = new[] { (Written: accepting, Accepting: true), (Written: returning, Accepting: false) }
+            .Where(f => f.Written is not null)
+            .Select(f => (Type: ReadType(TypeWritten(f.Written!, env), env), f.Accepting))
+            .ToList();
         var carried = written is null ? null : KeyWritten(written, env);
 
         var options = ReadOptions(asked, env, "names", Kinds);
@@ -82,21 +88,17 @@ public sealed partial class Evaluator
             .Where(n => carried is null || NamedMeta(n.Name, env)?.Has(carried) == true)
             .Where(n => !IsRemovedName(n.Name))
             .Where(n => options.Flags.Count == 0 || options.Flags.Contains(n.Kind))
+            // A record's name is its constructor's too, which is what takes and gives types.
+            .Where(n => filters.Count == 0 || n.Kind is not "record-type")
+            .Select(n => (n.Name, n.Kind,
+                Far: filters.Select(f => DistanceOf(n.Name, env, f.Type, f.Accepting)).ToList()))
+            .Where(n => n.Far.All(d => d is not null))
             // A record type and its constructor share a name, and the type is listed first.
-            .OrderBy(n => n.Name, StringComparer.Ordinal)
+            .OrderBy(n => n.Far.Sum(d => d ?? 0))
+            .ThenBy(n => n.Name, StringComparer.Ordinal)
             .ThenBy(n => n.Kind is "record-type" ? 0 : 1)
             .Select(n => new RecordValue(_nameType, [new Symbol(n.Name), new KeywordValue(n.Kind)]));
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
-    }
-
-    // The options of names without :meta, and the key written after it.
-    internal static (List Options, SExprBase? Key) SplitMetaOption(List options)
-    {
-        var items = options.ToArray();
-        var at = Array.FindIndex(items, i => i is KeywordValue { Name: "meta" });
-        return at >= 0 && at + 1 < items.Length
-            ? (new List([.. items[..at], .. items[(at + 2)..]]) { Position = options.Position }, items[at + 1])
-            : (options, null);
     }
 
     // A name that has had another take its place is not listed or suggested, unless a program has given it a meaning
