@@ -72,7 +72,7 @@ public sealed partial class Evaluator
         {
             if (SpecialFormOf(head.Name) is not null || !env.TryLookup(head.Name, out var value)) return null;
             if (evaluator.ResultOfCall(head, env) is not { } signature) return null;
-            return value is ClosureValue closure && !evaluator.IsLibrarys(Unprefixed(head.Name), value)
+            return value is ClosureValue closure && evaluator.LibraryNameOf(Unprefixed(head.Name), value) is null
                 ? new Callable.Program(closure)
                 : new Callable.Library(signature);
         }
