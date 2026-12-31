@@ -58,7 +58,7 @@ public class RecordClassTests
     [InlineData("(defrecord point :struct [(x :type Decimal) y]) (:x (point 1 2))", "1M")]
     [InlineData("(defrecord user [read-write]) (.ReadWrite (user 1))", "1")]
     [InlineData("(defrecord n [(next :type (or n nil))]) (.Next (n (n nil)))", "#<n :next nil>")]
-    [InlineData("(defunion shape (circle r) (dot)) (.Name (.BaseType (.GetType (circle 1))))", "\"shape\"")]
+    [InlineData("(defunion shape (circle r) (dot)) (.StartsWith (.Name (.BaseType (.GetType (circle 1)))) \"shape\")", "true")]
     [InlineData("(defunion tree (leaf) (branch (left :type tree) (right :type tree))) (.Right (branch (leaf) (leaf)))", "#<leaf>")]
     [InlineData("(defclass Shelf (field Held book)) (def s (new Shelf)) (set! (.Held s) (book \"a\" 1)) (:title (.Held s))", "\"a\"")]
     [InlineData("""

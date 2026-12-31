@@ -33,7 +33,7 @@ Each example here adds one [media type](media-types.md) to the plain text.
 
 (defn table-of [s]
   (let [rows (map (fn [i p] (vector (inc i) p)) (range 0 (count (:points s))) (:points s))]
-    (get (displayed-bundle (show-frame (f/rows ["round" "points"] rows))) "application/x-lispish-table")))
+    (get (:bundle (show-frame (f/rows ["round" "points"] rows))) "application/x-lispish-table")))
 
 (extend scores Displayable
   (display-bundle [s]
