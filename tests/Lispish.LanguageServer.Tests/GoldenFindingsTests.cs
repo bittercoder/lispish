@@ -43,22 +43,19 @@ public sealed class GoldenFindingsTests
             var names = files.Select(f => Path.GetRelativePath(Root, f).Replace('\\', '/'))
                 .Order(StringComparer.Ordinal).ToList();
             var found = FindingsOf(copy, names);
-            if (Recording)
-            {
-                File.WriteAllText(path, Text(names, found));
-                return;
-            }
-
             var expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
             var actual = Text(names, found);
             if (actual != expected)
             {
-                // The editor gives a test in a type 100 ms, which a loaded machine can miss, so look once more.
-                foreach (var name in Differing(expected, actual)) found[name] = Findings(copy, name);
+                // The editor gives a test in a type 100 ms, which a loaded machine can miss, so look once more, both to
+                // compare and to record.
+                var again = FindingsOf(copy, [.. Differing(expected, actual).Where(found.ContainsKey)]);
+                foreach (var (name, lines) in again) found[name] = lines;
                 actual = Text(names, found);
             }
 
-            if (actual != expected) Assert.Fail(Difference(golden, expected, actual));
+            if (Recording) File.WriteAllText(path, actual);
+            else if (actual != expected) Assert.Fail(Difference(golden, expected, actual));
         }
         finally
         {
@@ -107,20 +104,17 @@ public sealed class GoldenFindingsTests
     private static List<string> Findings(string copy, string name)
     {
         var path = Path.Combine(copy, name);
-        var plain = Findings(copy, path, strict: false);
-        var strict = Findings(copy, path, strict: true);
+        var plain = Examined(copy, path, strict: false);
+        var strict = Examined(copy, path, strict: true);
         var unmatched = strict.ToList();
         var lines = plain.Select(f => (f.Start, Line: (unmatched.Remove(f) ? "both " : "check ") + f.Text)).ToList();
         lines.AddRange(unmatched.Select(f => (f.Start, Line: "strict " + f.Text)));
         return [.. lines.OrderBy(l => l.Start).ThenBy(l => l.Line, StringComparer.Ordinal).Select(l => l.Line)];
     }
 
-    // One for each worker, as check has one for a whole project.
-    [ThreadStatic] private static Evaluator? t_evaluator;
-
-    private static List<(int Start, string Text)> Findings(string copy, string path, bool strict)
+    private static List<(int Start, string Text)> Examined(string copy, string path, bool strict)
     {
-        var server = Server.ForCheck(() => t_evaluator ??= new Evaluator());
+        var server = Server.ForCheck(() => new Evaluator());
         if (strict) server.AsStrict();
         server.Reach(path);
         var (text, findings) = server.Check(path);
@@ -203,20 +197,19 @@ public sealed class GoldenFindingsTests
             .Select(s => s.Split('\n', 2))
             .ToDictionary(s => s[0], s => s[^1]);
 
+    // The files whose findings are not those recorded.
     private static List<string> Differing(string expected, string actual)
     {
         var (before, after) = (Sections(expected), Sections(actual));
         return [.. after.Keys.Union(before.Keys)
-            .Where(n => before.GetValueOrDefault(n) != after.GetValueOrDefault(n) && File.Exists(Path.Combine(Root, n)))
+            .Where(n => before.GetValueOrDefault(n) != after.GetValueOrDefault(n))
             .Order(StringComparer.Ordinal)];
     }
 
     private static string Difference(string golden, string expected, string actual)
     {
         var (before, after) = (Sections(expected), Sections(actual));
-        var changed = after.Keys.Union(before.Keys)
-            .Where(n => before.GetValueOrDefault(n) != after.GetValueOrDefault(n))
-            .Order(StringComparer.Ordinal).ToList();
+        var changed = Differing(expected, actual);
         var shown = changed.Take(10).Select(n =>
             $"== {n}\nrecorded:\n{before.GetValueOrDefault(n)}found:\n{after.GetValueOrDefault(n)}");
         return $"Findings differ from Goldens/{golden}.txt in {changed.Count} file(s). If the change is meant, run " +
