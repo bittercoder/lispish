@@ -1,0 +1,7 @@
+error: Wrong record
+  ┌─ record-names-alike.lsp:1:26
+  │
+1 │ (defrecord p [read-write readWrite])
+  │                          ^^^^^^^^^ this is ReadWrite too
+
+Rename one of them, so that .NET can tell them apart.

@@ -1,15 +1,24 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
+using System.Reflection.Emit;
 
 namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    internal static (Symbol Name, ImmutableArray<string> Fields) ReadDefrecord(List form, Environment env)
+    internal static RecordShape ReadDefrecord(List form, Environment env)
     {
-        if (form.Count != 3 || BindingList.Of(form[2], "defrecord") is not { } fieldList)
+        var parts = form.ToArray();
+        var isStruct = parts.Length > 2 && parts[2] is KeywordValue { Name: "struct" };
+        var at = isStruct ? 3 : 2;
+        var members = parts.Length == at + 2 && parts[at + 1] is List { IsEmpty: false, First: KeywordValue { Name: "members" } } written_
+            ? written_
+            : null;
+        var length = at + (members is null ? 1 : 2);
+        if (parts.Length != length || BindingList.Of(parts[at], "defrecord") is not { } fieldList)
             throw BadForm("defrecord expects (defrecord name [field...])", form, env,
-                form.Count == 3 ? form[2] : null, form.Count == 3 ? "this is not a vector of fields" : null);
+                parts.Length == length ? parts[at] : null, parts.Length == length ? "this is not a vector of fields" : null);
         if (form[1] is not Symbol { Package: null } name)
             throw Misshapen($"defrecord: expected a symbol to name the record, got {form[1].ToSyntax()}", form,
                 form[1], "this is not a name");
@@ -19,30 +28,99 @@ public sealed partial class Evaluator
         RequireBindable(name, env);
 
         var fields = ImmutableArray.CreateBuilder<string>(fieldList.Count);
-        foreach (var field in fieldList)
+        var types = ImmutableArray.CreateBuilder<SExprBase?>(fieldList.Count);
+        foreach (var written in fieldList)
         {
+            var (field, type) = TypeSyntax.IsAnnotated(written) ? TypeSyntax.Split((List)written) : (written, null);
             if (field is not Symbol { Package: null } symbol)
                 throw new EvalException(
                     $"defrecord: field names must be symbols, got {field.ToSyntax()}", field.Position);
             if (fields.Contains(symbol.Name))
                 throw new EvalException($"defrecord: duplicate field: {symbol.Name}", symbol.Position);
+            if (fields.FirstOrDefault(f => DotNet.MemberName(f) == DotNet.MemberName(symbol.Name)) is { } alike)
+                throw RecordFaults.Of(
+                    $"defrecord: the fields {alike} and {symbol.Name} are both {DotNet.MemberName(symbol.Name)} in .NET",
+                    symbol.Position, $"this is {DotNet.MemberName(symbol.Name)} too",
+                    "Rename one of them, so that .NET can tell them apart.");
+            // Without running, what a name means is not known, so only how the type is written is checked.
+            if (type is not null) TypeSyntax.Read(type);
             fields.Add(symbol.Name);
+            types.Add(type);
         }
 
-        return (name, fields.MoveToImmutable());
+        return new(name, fields.MoveToImmutable(), types.MoveToImmutable(), isStruct, members);
     }
 
-    // (defrecord name (field...)) binds a constructor (name), a predicate (name?) and an accessor for each field
-    // (name-field) in the current scope.
+    // (defrecord name [field...]) binds a constructor (name) and a predicate (name?) in the current scope.
     internal Symbol EvalDefrecord(List form, Environment env)
     {
-        var (name, fields) = ReadDefrecord(form, env);
-        var type = new RecordType(name.Name, fields, this);
+        var (name, fields, written, isStruct, members) = ReadDefrecord(form, env);
+        var context = LoadContext(null);
+        var type = new RecordType(name.Name, fields, this)
+        {
+            Scope = env, Space = env.ModuleName, IsStruct = isStruct,
+            Members = members is null ? null : DescribeMembers(name.Name, members, env),
+            Emit = record => DotNet.MakeRecords(context, record.Union?.Cases ?? [record], record.Union),
+            UnionClass = union => FindUnion(union, env) is { } found ? ClassOf(found) : null
+        };
+        type.Check = values => CheckFields(type, values);
+        type.Types = [.. written.Select((w, i) => w is null ? null : FieldType(type, fields[i], w, form, env))];
+        type.Numbers = [.. type.Types.Select(d => d is null ? null : FractionalCarrier(d.Type))];
+        // Members are read and their functions made where they are written, so the class is made there too.
+        if (members is not null) Define(form, "defrecord", () => type.ClrType());
         env.DefineType(type);
         _recordTypes[name.Name] = type;
         DefineRecordFunctions(type, env, form.Position);
         return name;
     }
+
+    private Func<TypeBuilder, (TypeSpec, IMethodBodies)> DescribeMembers(string name, List members, Environment env) =>
+        builder =>
+        {
+            var reader = new TypeReader(this, env, "defrecord");
+            reader.Names[name] = builder;
+            var spec = reader.ReadClass(members.Rest);
+            var scope = new ClassScope { Type = builder };
+            return (spec, new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
+        };
+
+    // A record's field can be of the record itself, or of the union it is a case of, which have no names yet.
+    private DeclaredParameter FieldType(RecordType record, string field, SExprBase written, List form, Environment env) =>
+        new(field, TypeSyntax.Read(written, symbol => symbol.Name == record.Name
+            ? new DeclaredType(symbol.Name, record, null)
+            : _pendingUnions.ContainsKey((env.ModuleName ?? "", symbol.Name))
+                ? new DeclaredType(symbol.Name, null, CaseTest(env.ModuleName ?? "", symbol.Name))
+                : TypeNamedBy(symbol, env)), written.ToSyntax(),
+            written.Position.IsKnown ? written.Position : form.Position);
+
+    private readonly ConcurrentDictionary<(string Space, string Name), bool> _pendingUnions = new();
+
+    // The unions of records, by module and name, whose classes are made together.
+    private readonly ConcurrentDictionary<(string Space, string Name), RecordUnion> _unions = new();
+
+    // The union that a name stands for where it is written: that of the module, or else the only one of the name.
+    private RecordUnion? FindUnion(string name, Environment env)
+    {
+        name = name[(name.LastIndexOf('/') + 1)..];
+        if (_unions.TryGetValue((env.ModuleName ?? "", name), out var own)) return own;
+        var found = _unions.Where(u => u.Key.Name == name).Take(2).ToList();
+        return found is [var only] ? only.Value : null;
+    }
+
+    // The class of the record or union of records that a name stands for, or null.
+    private Type? RecordClass(string name, Environment env) =>
+        env.TryLookupType(name, out var record) ? record.ClrType()
+        : FindUnion(name, env) is { } union && env.TryLookup(name + "?", out _) ? ClassOf(union)
+        : null;
+
+    private static Type ClassOf(RecordUnion union)
+    {
+        union.Cases[0].ClrType();
+        return union.Base!;
+    }
+
+    private static BuiltinFunction CaseTest(string space, string union) => new(union + "?", (args, _) =>
+        Boolean(args[0] is RecordValue { Type.Union: { } of } && of.Name == union && (of.Space ?? "") == space));
 
     // The record types by name, whichever scope defined them, for (record-fields "name"), which match reads at expansion.
     private readonly ConcurrentDictionary<string, RecordType> _recordTypes = new();
@@ -56,6 +134,10 @@ public sealed partial class Evaluator
         _ => throw EvalException.Misused("record-fields expects (record-fields \"name\")")
     },
             signature: ["\"name\""], doc: "The names of the fields of the record that defrecord last made with that name, as strings, or nil.");
+
+    /// <summary>The fields of each record that has been defined, for completion.</summary>
+    internal IEnumerable<(string Record, string Field)> RecordFields() =>
+        _recordTypes.Values.SelectMany(type => type.Fields.Select(field => (type.Name, field)));
 
     // (record-of x) is the record that a name stands for where the macro being expanded was called, as a list of a number
     // for its type, its name and its fields, or nil. The name is found by its test, name?, which is what the code that match
@@ -98,39 +180,85 @@ public sealed partial class Evaluator
     },
             signature: ["\"name\""], doc: "Stops record-fields from answering for the name, and says whether it did.");
 
-    private static void DefineRecordFunctions(RecordType type, Environment env, SourcePosition definedAt)
+    private void DefineRecordFunctions(RecordType type, Environment env, SourcePosition definedAt)
     {
         env.Define(type.Name, new BuiltinFunction(type.Name, (args, at) => args.Count == type.Fields.Length
-            ? new RecordValue(type, [..args]) { Position = at }
+            ? new RecordValue(type, CheckFields(type, args)) { Position = at }
             : throw WrongArity(type, args.Count, definedAt))
             { Signature = CallSignature.Of(type.Name, type.Fields), Doc = $"Makes a {type.Name} record from its fields." });
-        DefineRecordPredicateAndAccessors(type, env);
+        DefineRecordPredicate(type, env);
     }
 
-    private static void DefineRecordPredicateAndAccessors(RecordType type, Environment env)
+    private static void DefineRecordPredicate(RecordType type, Environment env)
     {
-        void Define(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body, string doc,
-            RecordType? tests = null) =>
-            env.Define(name, new BuiltinFunction(name, body) { Signature = new CallSignature(name, ["x"]), Doc = doc, Tests = tests });
-
         var predicate = type.Name + "?";
-        Define(predicate, (args, _) => args.Count == 1
+        env.Define(predicate, new BuiltinFunction(predicate, (args, _) => args.Count == 1
             ? Boolean(args[0] is RecordValue record && record.Type == type)
-            : throw EvalException.Misused($"{predicate} takes exactly one argument"),
-            $"True if x is a {type.Name}.", type);
+            : throw EvalException.Misused($"{predicate} takes exactly one argument"))
+            { Signature = new CallSignature(predicate, ["x"]), Doc = $"True if x is a {type.Name}.", Tests = type });
+    }
 
-        for (var i = 0; i < type.Fields.Length; i++)
+    // (with record :field value...) is a copy of the record with those fields changed, as C#'s with is.
+    private void DefineWith() => DefineBuiltin("with", With,
+        signature: ["record", "& changes"],
+        doc: "A copy of the record with the named fields changed, as in (with book :pages 500).");
+
+    private SExprBase With(IReadOnlyList<SExprBase> args, SourcePosition at)
+    {
+        if (args.Count % 2 == 0) throw EvalException.Misused("with expects (with record :field value ...)");
+        if (args[0] is not RecordValue { Type.Scope: not null } record)
+            throw NotA(0, "with", "a record", args[0], "Give with the record to copy first, as in (with book :pages 500).");
+
+        var type = record.Type;
+        var values = record.Values.ToArray();
+        var from = Enumerable.Repeat(0, values.Length).ToArray();
+        for (var i = 1; i < args.Count; i += 2)
         {
-            var index = i;
-            var accessor = $"{type.Name}-{type.Fields[i]}";
-            Define(accessor, (args, _) =>
-            {
-                if (args.Count != 1) throw EvalException.Misused($"{accessor} takes exactly one argument");
-                return args[0] is RecordValue record && record.Type == type
-                    ? record.Values[index]
-                    : throw EvalException.Blaming($"{accessor}: expected a {type.Name}, got {args[0].ToSyntax()}",
-                        new Blame(0, accessor, type.Name, args[0]));
-            }, $"The {type.Fields[index]} of a {type.Name}.");
+            if (args[i] is not KeywordValue key)
+                throw NotA(i, "with", "a field name", args[i], "Name each field to change, as in (with book :pages 500).");
+            var field = type.Fields.IndexOf(key.Name);
+            if (field < 0) throw UnknownField("with", key, type, i);
+            (values[field], from[field]) = (args[i + 1], i + 1);
         }
+
+        return new RecordValue(type, CheckFields(type, values, i => from[i])) { Position = at };
+    }
+
+    // The .NET type of a field whose numbers are not whole, or null.
+    private static Type? FractionalCarrier(TypeExpr type)
+    {
+        var carrier = TypeRules.Carry(type).Carrier;
+        var number = System.Nullable.GetUnderlyingType(carrier) ?? carrier;
+        return number == typeof(float) || number == typeof(double) || number == typeof(decimal) ? number : null;
+    }
+
+    // The arguments as the fields of a new record, once each has been checked against its declared type.
+    private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null)
+    {
+        var values = args.ToArray();
+        for (var i = 0; i < type.Types.Length; i++)
+        {
+            if (type.Types[i] is not { } declared) continue;
+            if (!Fits(values[i], declared.Type, type.Scope!, default))
+            {
+                var (shown, kind, expected) = Said(declared, values[i]);
+                throw EvalException.Blaming($"{type.Name}: {declared.Name} must be {expected}, but was given {shown}, {kind}",
+                    new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
+                    {
+                        Fault = ("Wrong type", $"this is {kind}"),
+                        Hint = Advice(declared, values[i])
+                    });
+            }
+
+            // A number is held as the kind the field declares, which is what C# is given.
+            if (type.Numbers[i] is { } number && DotNet.TryConvert(values[i], number, out var converted))
+                values[i] = DotNet.ToLispish(converted.Value);
+        }
+
+        return ImmutableCollectionsMarshal.AsImmutableArray(values);
     }
 }
+
+/// <summary>A <c>defrecord</c> as it is written.</summary>
+internal sealed record RecordShape(
+    Symbol Name, ImmutableArray<string> Fields, ImmutableArray<SExprBase?> Types, bool IsStruct, List? Members);

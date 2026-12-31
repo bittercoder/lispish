@@ -24,6 +24,7 @@ internal static class Defining
         if (Evaluator.Is(head, "import"))
             return [.. TypeAliases.In(form).Select(a => ((SExprBase)a.Name, DefinitionKind.TypeAlias))];
         var second = form.ElementAt(1);
+        if (TypeSyntax.IsTypedDef(head.Name, second)) second = ((List)second).First;
         var makesFunction = second is List
             || form.Count > 2 && form.ElementAt(2) is List { IsEmpty: false, First: Symbol lambda } && IsLambda(lambda.Name);
         if (ByHead(Evaluator.Unprefixed(head.Name), makesFunction) is { } kind)
@@ -53,6 +54,7 @@ internal static class Defining
     {
         if (form is not { Head: { } head, Children: [_, var second, ..] }) return [];
         string Word(Node node) => text[node.Start..node.End];
+        second = TextDefinition.DefName(text, Word(head), second);
         if (Evaluator.Unprefixed(Word(head)) == "import")
             return [.. TypeAliases.In(text, form).Select(a => (a.Name, DefinitionKind.TypeAlias))];
         var makesFunction = second.Kind == NodeKind.List

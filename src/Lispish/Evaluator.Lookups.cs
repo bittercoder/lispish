@@ -25,7 +25,7 @@ public sealed partial class Evaluator
         var fallback = args.Length == 2 ? args[1] : NilValue.Instance;
         return lookup switch
         {
-            KeywordValue keyword => Entry(keyword, args[0], fallback, call, at),
+            KeywordValue keyword => Entry(keyword, args[0], fallback, args.Length == 2, call, at),
             MapValue map => map.Items.TryGetValue(args[0], out var found) ? found : fallback,
             SetValue set => set.Items.Contains(args[0]) ? args[0] : NilValue.Instance,
             _ => ItemAt((VectorValue)lookup, args[0], call, at)
@@ -55,9 +55,12 @@ public sealed partial class Evaluator
 
     // What (get collection key default) gives, except that nil has no entries.
     private SExprBase Entry(
-        KeywordValue key, SExprBase collection, SExprBase fallback, List? call, SourcePosition at) =>
+        KeywordValue key, SExprBase collection, SExprBase fallback, bool hasDefault, List? call, SourcePosition at) =>
         collection switch
         {
+            RecordValue record => record.Type.Fields.IndexOf(key.Name) is >= 0 and var field ? record.Values[field]
+                : hasDefault ? fallback
+                : throw PlaceIn(UnknownField(key.ToSyntax(), key, record.Type, 0), call, at),
             MapValue map => map.Items.TryGetValue(key, out var found) ? found : fallback,
             NilValue => fallback,
             DotNetObject => DotNetEntry(key, collection, fallback, call, at),
@@ -87,6 +90,21 @@ public sealed partial class Evaluator
     {
         _core.TryLookup(name, out var value);
         return value;
+    }
+
+    private static EvalException UnknownField(string caller, KeywordValue key, RecordType type, int argument)
+    {
+        var name = key.ToSyntax();
+        var fields = type.Fields.Select(f => ":" + f).ToList();
+        var hint = Suggest.DidYouMean(Suggest.Similar(name, fields))
+            ?? (fields.Count == 0 ? $"A {type.Name} has no fields." : $"Its fields are {Suggest.Join(fields)}.");
+        return EvalException.Blaming($"{caller}: {type.Name} has no field {name}",
+            new Blame(argument, caller, type.Name, key)
+            {
+                Fault = ("Unknown field", $"a {type.Name} has no {name}"),
+                Hint = hint,
+                LabelsCall = argument == 0
+            });
     }
 
     private static EvalException NotAMap(KeywordValue key, SExprBase collection)

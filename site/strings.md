@@ -86,7 +86,7 @@ Use it in messages where `"42"` must not look like `42`. `pr-str` shows a .NET o
 
 ```lisp
 (defrecord money [amount])
-(defmethod to-str [(m money)] (str "$" (money-amount m)))
+(defmethod to-str [(m money)] (str "$" (:amount m)))
 
 (str "Due: " (money 12))
 ;=> "Due: $12"

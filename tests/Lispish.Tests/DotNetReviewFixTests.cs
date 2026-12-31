@@ -58,9 +58,9 @@ public class DotNetReviewFixTests
     [InlineData("(map " + Count + " (list (list 1 2 3)))", "(2)")]
     [InlineData("(lazy-seq (list (" + Count + " (list 1 2 3))))", "(2)")]
     [InlineData("(filter " + Count + " (list (list 1 2 3)))", "((1 2 3))")]
-    [InlineData("(defrecord box [n]) (defmethod empty? [(b box)] (= (box-n b) 0)) "
+    [InlineData("(defrecord box [n]) (defmethod empty? [(b box)] (= (:n b) 0)) "
         + "(defmethod first [(b box)] (" + Count + " (list 1 2 3))) "
-        + "(defmethod rest [(b box)] (box (- (box-n b) 1))) (box 1)", "(2)")]
+        + "(defmethod rest [(b box)] (box (- (:n b) 1))) (box 1)", "(2)")]
     public void MakesDelegatesWhileASequenceIsRead(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 

@@ -1,0 +1,7 @@
+error: Wrong record
+  ┌─ record-not-held.lsp:2:1
+  │
+2 │ (.X (p 100000000000000000000))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this needs the record as a .NET object
+
+Give x the type BigInteger if it can be this large.

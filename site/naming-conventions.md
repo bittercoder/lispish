@@ -44,8 +44,7 @@ or completes them.
 ;=> 2
 ```
 
-The built-in `group-join`, `group-leave` and `group-send` work this way. So do the field readers of a record:
-`pair-first` is the type, then the field.
+The built-in `group-join`, `group-leave` and `group-send` work this way.
 
 Put the verb first, as in `add-item`, for a single operation whose arguments make plain what it acts on. Don't mix the
 two shapes in one family.

@@ -59,16 +59,16 @@ public class DotNetReflectTests
     }
 
     [Theory]
-    [InlineData("(dotnet-member-name m)", "Parse")]
-    [InlineData("(dotnet-member-kind m)", ":method")]
-    [InlineData("(dotnet-member-static m)", "true")]
-    [InlineData("(dotnet-member-params m)", "((value System.Int32))")]
-    [InlineData("(dotnet-member-returns m)", "System.Void")]
+    [InlineData("(:name m)", "Parse")]
+    [InlineData("(:kind m)", ":method")]
+    [InlineData("(:static m)", "true")]
+    [InlineData("(:params m)", "((value System.Int32))")]
+    [InlineData("(:returns m)", "System.Void")]
     [InlineData("(dotnet-member? m)", "true")]
     public void MembersAreRecords(string source, string expected) => Assert.Equal(
         expected,
         Eval($"""
-            (def m (first (filter (fn [m] (= (dotnet-member-name m) 'Parse)) (reflect {Sample}))))
+            (def m (first (filter (fn [m] (= (:name m) 'Parse)) (reflect {Sample}))))
             {source}
             """).ToSyntax());
 

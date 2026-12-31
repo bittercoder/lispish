@@ -12,7 +12,7 @@ public class SignatureRecordTests
     {
         using var evaluator = new Evaluator();
         var names = ((StringValue)evaluator.Eval(Parser.ParseAll(
-            "(join \" \" (map (fn [n] (str (lispish-name-name n))) (names :function :macro :generic :special-form)))")
+            "(join \" \" (map (fn [n] (str (:name n))) (names :function :macro :generic :special-form)))")
             .First())).Value.Split(' ');
 
         var missing = names.Distinct().Where(name => evaluator.SignaturesOf(name).Count == 0).Order().ToList();

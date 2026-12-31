@@ -73,14 +73,14 @@ area: strings output display format-clojure format-dotnet format-cl fstr
 guide: strings.md characters.md interpolation.md format.md fstr.md formatter.md parinfer.md displayables.md displayable-protocol.md media-types.md show-forms.md images.md displayables-browser.md displayables-terminal.md displayables-tutorial.md
 see: interpolation.md $
 see: format.md format net-format cj-format printf
-names: display! display-bundle displayed-bundle displayed-update-id displayed? pr-str format-code parinfer-indent parinfer-paren parinfer-smart parinfer-next-indent
+names: display! display-bundle displayed? pr-str format-code parinfer-indent parinfer-paren parinfer-smart parinfer-next-indent
 [Types, unions and matching]
 guide: values.md keywords.md unions.md union-types.md closed-classes.md pattern-matching.md matching-data.md custom-patterns.md records.md generics.md protocols.md
 see: pattern-matching.md match
 see: custom-patterns.md defpattern
 area: types unions patterns match-check match
 kind: built-in-type record-type type-alias
-names: type-name? instance? satisfies? record-fields record-of calling-module forget-record union-missing union-value
+names: type-name? instance? satisfies? with record-fields record-of calling-module forget-record union-missing union-value
 [Processes and actors]
 area: processes servers supervisors
 guide: actors.md processes.md process-failure.md servers.md supervisors.md process-sharing.md process-tools.md
@@ -105,4 +105,4 @@ names: flow/->ascii flow/->mermaid flow/->dot flow/->svg flow/mermaid-id flow/me
 area: deprecation
 see: deprecating.md deprecate
 guide: deprecating.md dotnet.md dotnet-types.md modules.md loading.md embedding.md embedding-errors.md embedding-lifetime.md repl-editing.md
-names: *args* awaits? dotnet-member-kind dotnet-member-name dotnet-member-params dotnet-member-returns dotnet-member-static dotnet-member? dotnet-type-kind dotnet-type-name dotnet-type-namespace dotnet-type? doc-string form-loc gensym load package sharing-check symbol lispish-name-kind lispish-name-name lispish-name? lispish-version
+names: *args* awaits? dotnet-member? dotnet-type? doc-string form-loc gensym load package sharing-check symbol lispish-name? lispish-version

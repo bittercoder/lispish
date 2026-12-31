@@ -1,0 +1,7 @@
+error: Wrong record
+  ┌─ record-members-again.lsp:2:21
+  │
+2 │   (:members (method GetHashCode [this] Int32 1)))
+  │                     ^^^^^^^^^^^ the record has this already
+
+Give the member another name.

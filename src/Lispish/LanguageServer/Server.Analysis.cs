@@ -693,9 +693,10 @@ internal sealed partial class Server
         definition.ToArray() switch
         {
             // define-async says nowhere when it is run.
-            [Symbol { Name: var head }, List signature, ..] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
+            [Symbol { Name: var head }, List signature, ..] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head)
+                && !TypeSyntax.IsTypedDef(head, signature) =>
                 signature.Position,
-            [Symbol { Name: var head }, Symbol, List { Count: >= 2 } lambda] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
+            [Symbol { Name: var head }, _, List { Count: >= 2 } lambda] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
                 lambda[1].Position,
             [Symbol { Name: var head }, _, _, ..] when DefinitionHeads.IsDefn(head) && definition.Count > DefnLayout.ParametersAt(definition) =>
                 definition[DefnLayout.ParametersAt(definition)].Position,
@@ -733,11 +734,10 @@ internal sealed partial class Server
         static string Numbered(string range) => range == "no" ? "0" : range;
     }
 
-    // The record that a predicate (name?) or an accessor (name-field) belongs to, in the same file, each taking one argument.
+    // The record that a predicate (name?) belongs to, in the same file.
     private static Definition? RecordMember(FileInfo file, string name) =>
         file.Definitions.FirstOrDefault(d => d.Form == "defrecord" && !file.Definitions.Any(o => o.Name == name)
-            && (name == d.Name + "?" || name.StartsWith(d.Name + "-", StringComparison.Ordinal)
-                && SignatureOfDefinition(file.Text, d) is { } record && record.Words.Contains(name[(d.Name.Length + 1)..])));
+            && name == d.Name + "?");
 
     private static bool HasSplice(string text, Node call) =>
         call.Children.Skip(1).Any(c => UnquoteOf(text, c) == Unquote.Splice);
@@ -806,9 +806,9 @@ internal sealed partial class Server
                      && !d.Name.StartsWith('_') && d.Name != "main" && !file.ExportList.Contains(d.Name)))
         {
             if (file.Definitions.Count(d => d.Name == definition.Name) != 1 || Used(definition.Name)) continue;
-            // A record is also used through its predicate and accessors.
+            // A record is also used through its predicate.
             if (definition.Form == "defrecord" && resolver.Uses.Any(u => !u.IsLocal && !u.IsDeclaration
-                    && (u.Name == definition.Name + "?" || u.Name.StartsWith(definition.Name + "-", StringComparison.Ordinal))))
+                    && u.Name == definition.Name + "?"))
                 continue;
             add(new TextRange(definition.NameStart, definition.NameEnd), $"'{definition.Name}' is defined but never used",
                 Hint, "unused", unnecessary: true);

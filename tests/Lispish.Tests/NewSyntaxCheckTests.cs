@@ -22,7 +22,7 @@ public sealed class NewSyntaxCheckTests : IDisposable
     [InlineData("(if-let [x 1] x 0) (when-let [y 1] y)")]
     [InlineData("((fn [a b] (+ a b)) 1 2)")]
     [InlineData("(defmacro m [[name value] & body] `(let [~name ~value] ~@body)) (m [z 1] z)")]
-    [InlineData("(defrecord p [x y]) (defexception Bad [(Code int)]) (p-x (p 1 2)) (new Bad \"m\" 1)")]
+    [InlineData("(defrecord p [x y]) (defexception Bad [(Code int)]) (:x (p 1 2)) (new Bad \"m\" 1)")]
     [InlineData("(defgeneric area [shape]) (defmethod area [(shape int)] shape) (area 1)")]
     [InlineData("(defprotocol Show (show [x])) (extend int Show (show [value] value)) (show 1)")]
     [InlineData("(defclass C (field F int) (constructor [this (n int)] (set! (.F this) n)) (method M [this (a int)] int a) (static S [(b int)] int b)) (C:S 1) (new C 1)")]

@@ -7,9 +7,9 @@
 
 (extend badge Displayable
   (display-bundle [b]
-    {"text/plain" (badge-name b)
-     "text/html" (str "<b style='color:" (badge-colour b) "'>"
-                      (badge-name b) "</b>")}))
+    {"text/plain" (:name b)
+     "text/html" (str "<b style='color:" (:colour b) "'>"
+                      (:name b) "</b>")}))
 
 (badge "Coral" "#e8604c")
 (badge "Teal" "#0f8b8d")

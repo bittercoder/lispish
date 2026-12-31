@@ -104,7 +104,7 @@ public sealed partial class Evaluator
         _ => throw CannotCompare(a, b, name)
     };
 
-    private static bool IsNumber(SExprBase x) =>
+    internal static bool IsNumber(SExprBase x) =>
         x is ByteValue or IntValue or BigIntValue or DecimalValue or RatioValue or FloatValue or DoubleValue;
 
     // Negative, zero or positive as usual; null when either value is NaN.

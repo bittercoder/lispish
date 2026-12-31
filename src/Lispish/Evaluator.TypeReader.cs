@@ -548,6 +548,7 @@ public sealed partial class Evaluator
                 // The names that parameters are typed with, unless the program imports another type by one of them.
                 ?? (expanded == symbol.Name ? NamedByLispish(symbol.Name) : null)
                 ?? Resolve(expanded)
+                ?? evaluator.RecordClass(symbol.Name, env)
                 ?? throw Fail($"unknown type {symbol.Name}", symbol);
         }
 

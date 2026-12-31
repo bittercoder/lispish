@@ -1,0 +1,7 @@
+error: Unknown field
+  ┌─ with-unknown-field.lsp:2:25
+  │
+2 │ (with (book "Dune" 412) :titel "Emma")
+  │                         ^^^^^^ a book has no :titel
+
+Did you mean :title?

@@ -33,7 +33,7 @@ The terminal REPL shows a frame as ruled text, and so does `display!` in a scrip
 (require lispish.frames :as f)
 (def stock (f/columns :fruit ["apple" "pear"] :count [3 nil]))
 
-(println (get (displayed-bundle (show-frame stock)) "text/plain"))
+(println (get (:bundle (show-frame stock)) "text/plain"))
 ;out> ┌────────┬───────┐
 ;out> │ fruit  │ count │
 ;out> │ string │   int │

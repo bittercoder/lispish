@@ -401,7 +401,7 @@ public class CompleterTests
 
     [Fact]
     public void SuggestsRecordTypesOnceEvenWhenAFunctionSharesTheName() => Assert.Equal(
-        ["point", "point-x", "point?"], Complete("(poi", "(defrecord point [x])").Items);
+        ["point", "point?"], Complete("(poi", "(defrecord point [x])").Items);
 
     [Theory]
     [InlineData("(defn-a", "defn-async")]
@@ -622,4 +622,20 @@ public class CompleterTests
         Assert.Equal(["aa-mine", "aa-old"], items[(firstHelper - 2)..firstHelper]);
         Assert.DoesNotContain("define", items);
     }
+
+    [Theory]
+    [InlineData("(defrecord book [title (pages :type Integer)])\n(:|")] // records written and not yet run, code open
+    [InlineData("(defrecord book [title (pages :type Integer)])\n(:| b)")]
+    [InlineData("(defunion item (book title pages) (film))\n(:|")]
+    [InlineData("(defrecord book [title pages])\n(with b :|")]
+    public void TheFieldsOfRecordsAreCompletedAfterAColon(string source)
+    {
+        var items = Complete(source).Items;
+        Assert.Contains(":title", items);
+        Assert.Contains(":pages", items);
+    }
+
+    [Fact]
+    public void TheFieldsOfRecordsThatHaveBeenDefinedAreCompleted() =>
+        Assert.Contains(":title", Complete("(:ti", "(defrecord book [title])").Items);
 }
