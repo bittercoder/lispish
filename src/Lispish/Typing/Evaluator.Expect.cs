@@ -58,7 +58,7 @@ public sealed partial class Evaluator
 
     private SExprBase Explained(Mismatch wrong)
     {
-        var at = new VectorValue([.. wrong.Path.Select(step => step.Key ?? new IntValue(step.Index))]);
+        var at = new VectorValue([.. wrong.Path.Select(step => step.Key ?? (step.Field is { } field ? new KeywordValue(field) : new IntValue(step.Index)))]);
         var entries = new System.Collections.Generic.List<(string, SExprBase)> { ("at", at) };
         if (wrong.Trouble == Trouble.MissingKey)
         {
