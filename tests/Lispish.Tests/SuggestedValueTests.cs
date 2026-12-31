@@ -39,7 +39,10 @@ public class SuggestedValueTests
             string With(string value) => call.Replace("«dir»", folder.Replace("\\", "/")).Replace("«»", value);
 
             Assert.True(Assert.IsType<ValuesType>(parameter.Type).Open);
-            foreach (var value in offered) evaluator.EvalAll(With(value));
+            // :error asks for the refusal of the data that the other values deal with.
+            foreach (var value in offered.Where(v => v != ":error")) evaluator.EvalAll(With(value));
+            if (offered.Contains(":error"))
+                Assert.DoesNotContain("was given", Record.Exception(() => evaluator.EvalAll(With(":error")))?.Message ?? "");
 
             var refused = Assert.Throws<EvalException>(() => evaluator.EvalAll(With(":no-such-value"))).Detail;
             // Where a text is taken too, the check does not name the keywords alone.
