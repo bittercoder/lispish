@@ -18,7 +18,6 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var constraints = JudgingConstraints(file, text, lists);
         Func<string, Constraint?> constraint = name => constraints.GetValueOrDefault(name);
-        var enums = new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance);
         var programs = new Dictionary<string, Dictionary<string, TypeExpr>>();
         var declaredAt = new Dictionary<int, DeclaredParameter>();
         var reassigned = new HashSet<string>(resolver.Calls
@@ -66,7 +65,7 @@ internal sealed partial class Server
                 && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
                 && TypeSyntax.Split(annotated) is (Symbol name, var type))
             {
-                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), Read, constraint) is { } wrong)
+                if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), constraint) is { } wrong)
                     Report(wrong);
                 if (resolver.Resolve(index.Offset(name.Position)) is not null
                     && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
@@ -110,9 +109,9 @@ internal sealed partial class Server
             if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
             // A macro's body is what makes the code, not what a call of it gives.
             if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
-                && Evaluator.UnfitResult(closure, form.Last(), Read) is { } result)
+                && Evaluator.UnfitResult(closure, form.Last()) is { } result)
                 Report(result);
-            foreach (var wrong in Evaluator.UnfitDefaults(closure, Read)) Report(wrong);
+            foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
             if (closure.Types is null) continue;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
@@ -244,7 +243,7 @@ internal sealed partial class Server
         Dictionary<string, TypeExpr> Records()
         {
             if (!programs.TryGetValue(file.Uri, out var types))
-                programs[file.Uri] = types = TypesOf(file, lists, enums);
+                programs[file.Uri] = types = TypesOf(file, lists);
             return types;
         }
 
@@ -338,6 +337,7 @@ internal sealed partial class Server
 
         if (question is not null) return question(inference, lists);
 
+        var thrown = ExpectedToThrow(file, text, syntax);
         // A verb that is a macro takes code, but one that is a function takes values like any other.
         var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains)
             .Concat(FrameVerbs(file, text, syntax.Top, name => Library(name) is not null)));
@@ -382,29 +382,57 @@ internal sealed partial class Server
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (use.IsLocal || reassigned.Contains(use.Name) || lists.At(call.Start) is not { } written) continue;
-            if (!callees.TryGetValue(use.Name, out var callee)) callees[use.Name] = callee = Callee(use.Name);
-            if (use.Name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
+            JudgeCall(use.Name, written, new TextRange(call.Start, call.End));
+        }
+
+        foreach (var (form, headIsLocal, _, span) in judged)
+            if (!headIsLocal && !skipped.Holds(span) && form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread }
+                && typeSource.IsLanguage(thread))
+                JudgeSteps(form, last: thread.Name == "->>");
+
+        // The calls that a threading macro makes, which are written without the value that each is given.
+        void JudgeSteps(List form, bool last)
+        {
+            var value = form[1];
+            foreach (var step in form.Skip(2))
+            {
+                var parts = step is List list ? list.ToArray() : [step];
+                if (parts is not [Symbol { Position.IsKnown: true } function, ..]) return;
+                var call = BindingList.Build(
+                    last ? [.. parts, value] : [function, value, .. parts.Skip(1)], step.Position);
+                var start = index.Offset(function.Position);
+                if (byStart.TryGetValue(start, out var use) && !use.IsLocal && !reassigned.Contains(use.Name))
+                    JudgeCall(use.Name, call, new TextRange(start, start + function.Name.Length));
+                value = call;
+            }
+        }
+
+        void JudgeCall(string name, List written, TextRange span)
+        {
+            if (thrown.Holds(span)) return;
+            if (!callees.TryGetValue(name, out var callee)) callees[name] = callee = Callee(name);
+            if (name == "with" && callee is null && file.Definitions.All(d => d.Name != "with")) CopiedFields(written);
             if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
-                foreach (var wrong in Evaluator.UnfitArguments(closure, written, Read, macro ? _ => null : KnownAs))
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs))
                     Report(wrong);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
-                        CallSignature.Of(closure.Name ?? use.Name, closure.Written()) with { Rules = rules }, written) is { } broken)
+                        CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
-            else if (!skipped.Holds(new TextRange(call.Start, call.End)))
+            else if (!skipped.Holds(span))
             {
-                if (!libraries.TryGetValue(use.Name, out var library)) libraries[use.Name] = library = Library(use.Name);
-                if (library is null) continue;
-                foreach (var wrong in Evaluator.UnfitArguments(library, written, Read, KnownAs))
+                if (!libraries.TryGetValue(name, out var library)) libraries[name] = library = Library(name);
+                if (library is null) return;
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs))
                     Report(wrong);
             }
         }
 
         // What is wrong between the types that go through a call is found as its own type is worked out.
         foreach (var (form, headIsLocal, isStep, span) in judged)
-            if (!headIsLocal && !isStep && !skipped.Holds(span)) inference.TypeOf(form);
+            if (!headIsLocal && !isStep && !skipped.Holds(span) && !thrown.Holds(span)) inference.TypeOf(form);
 
         foreach (var (declaration, type) in inference.Bound())
             if (!obvious.Contains(declaration) && !type.Equals(TypeExpr.Any)) worked[declaration] = type;
@@ -453,7 +481,7 @@ internal sealed partial class Server
         {
             if (members is not null) return members;
             members = new HashSet<string>(StringComparer.Ordinal);
-            TypesOf(file, lists, new HashSet<TypeExpr>(ReferenceEqualityComparer.Instance), members, constraints);
+            TypesOf(file, lists, members, constraints);
             return members;
         }
 
@@ -552,7 +580,7 @@ internal sealed partial class Server
                     && TypeSyntax.Canonical(written.Name) is var spelled && spelled != written.Name)
                     Spelled(written, spelled);
                 if (!programs.TryGetValue(from.Uri, out var types))
-                    programs[from.Uri] = types = TypesOf(from, source, enums, constraints: constraints);
+                    programs[from.Uri] = types = TypesOf(from, source, constraints: constraints);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, Session) is { } known) return known;
                 var name = written.Name;
@@ -565,16 +593,6 @@ internal sealed partial class Server
 
                 return TypeExpr.Any;
             };
-        }
-
-        // A keyword written for an enum of the program names a member, however its letters are cased.
-        SExprBase Read(SExprBase value, TypeExpr type)
-        {
-            if (value is not KeywordValue keyword) return value;
-            var values = type is UnionType union ? union.Choices : [type];
-            return values.Where(enums.Contains).Cast<ValuesType>().SelectMany(t => t.Values).FirstOrDefault(v =>
-                DotNet.SameMember(((KeywordValue)v.Value).Name, keyword.Name))
-                ?.Value ?? value;
         }
     }
 
@@ -642,7 +660,7 @@ internal sealed partial class Server
     }
 
     // The types that a file and what it requires declare, as read from their text.
-    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source, HashSet<TypeExpr> enums,
+    private Dictionary<string, TypeExpr> TypesOf(FileInfo file, SourceLists source,
         HashSet<string>? members = null, IReadOnlyDictionary<string, Constraint>? constraints = null)
     {
         var types = new Dictionary<string, TypeExpr>(StringComparer.Ordinal);
@@ -692,7 +710,6 @@ internal sealed partial class Server
                         try
                         {
                             var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values);
-                            enums.Add(set);
                             types.TryAdd(name, set);
                         }
                         catch (EvalException)
@@ -716,10 +733,7 @@ internal sealed partial class Server
                                 break;
                             }
 
-                            var aliased = meant.Named(name);
-                            // A name for an enum takes its members as the enum does.
-                            if (enums.Contains(meant)) enums.Add(aliased);
-                            types.TryAdd(name, aliased);
+                            types.TryAdd(name, meant.Named(name));
                         }
                         catch (EvalException)
                         {

@@ -82,6 +82,10 @@ internal static class EvaluationErrors
         }
 
         /// <summary>The same error, about another of the arguments.</summary>
+        /// <summary>The same error about another argument of the call.</summary>
+        internal EvalException Refault(CallFault fault, int argument) =>
+            new(error.Detail, default, error.InnerException) { Fault = fault with { At = Spot.Arg(argument) } };
+
         internal EvalException Reblame(int argument, int? other = null) =>
             new(error.Detail, default, error.InnerException)
             {

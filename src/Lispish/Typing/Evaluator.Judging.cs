@@ -53,27 +53,27 @@ public sealed partial class Evaluator
     }
 
     /// <summary>The error of a function whose last form is a literal that its :returns refuses, or null.</summary>
-    internal EvalException? UnfitResult(ClosureValue closure, SExprBase last, Func<SExprBase, TypeExpr, SExprBase> read) =>
+    internal EvalException? UnfitResult(ClosureValue closure, SExprBase last) =>
         closure.Returns is { } returns
-            ? Judged(closure.Name ?? "the function", TheResult, returns, last, last.Position, read,
+            ? Judged(closure.Name ?? "the function", TheResult, returns, last, last.Position,
                 () => WrongResult(closure.Name ?? "the function", returns, last, last.Position))
             : null;
 
     /// <summary>The errors of the literal defaults of a definition that do not fit their types.</summary>
-    internal IEnumerable<EvalException> UnfitDefaults(ClosureValue closure, Func<SExprBase, TypeExpr, SExprBase> read)
+    internal IEnumerable<EvalException> UnfitDefaults(ClosureValue closure)
     {
         if (closure.Types is not { } types) yield break;
         for (var i = 0; i < types.Each.Length; i++)
-            if (types.Each[i] is { } declared && closure.Defaults[i] is { } fallback && IsRefused(fallback, declared, read))
+            if (types.Each[i] is { } declared && closure.Defaults[i] is { } fallback && IsRefused(fallback, declared))
                 yield return WrongDefault(closure.Name ?? "the function", declared, fallback, fallback.Position);
     }
 
     /// <summary>
     /// The errors of the arguments of a call that its declared types refuse: literals, and names that
-    /// <paramref name="declaredAs"/> knows the type of. <paramref name="read"/> gives a literal as the type takes it.
+    /// <paramref name="declaredAs"/> knows the type of.
     /// </summary>
     internal IEnumerable<EvalException> UnfitArguments(ClosureValue closure, List call,
-        Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs)
+        Func<SExprBase, DeclaredParameter?> declaredAs)
     {
         if (closure.Types is not { } types) yield break;
         var arguments = call.Rest.ToArray();
@@ -92,7 +92,7 @@ public sealed partial class Evaluator
             else break;
 
             if (index < 0 || types.Each[index] is not { } declared) continue;
-            if (Unfit(name, declared, arguments[i], call, read, declaredAs) is { } wrong) yield return wrong;
+            if (Unfit(name, declared, arguments[i], call, declaredAs) is { } wrong) yield return wrong;
         }
     }
 
@@ -116,13 +116,13 @@ public sealed partial class Evaluator
 
     /// <summary>The error of (def (name :type T) literal) where the literal is not of the type, or null.</summary>
     internal EvalException? UnfitDefinition(Symbol name, SExprBase type, SExprBase value,
-        Func<Symbol, TypeExpr> named, Func<SExprBase, TypeExpr, SExprBase> read,
+        Func<Symbol, TypeExpr> named,
         Func<string, Constraint?>? constraints = null)
     {
         try
         {
             var declared = ReadDeclared(name.Name, type, name, _global, running: false, named, constraints: constraints);
-            return Judged("def", declared.Name, declared, value, value.Position, read,
+            return Judged("def", declared.Name, declared, value, value.Position,
                 () => WrongDefinition(name, declared, value, value));
         }
         catch (EvalException)
@@ -133,14 +133,14 @@ public sealed partial class Evaluator
 
     // What is said of a literal, or of a map or vector that is written out, that the type refuses.
     private static EvalException? Judged(string name, string subject, DeclaredParameter declared, SExprBase code,
-        SourcePosition at, Func<SExprBase, TypeExpr, SExprBase> read, Func<EvalException> whole)
+        SourcePosition at, Func<EvalException> whole)
     {
         if (!TypeSyntax.IsLiteral(code) && code is not (MapValue or VectorValue or SetValue)) return null;
         Mismatch? found;
         using var reading = EditorLimits.Reading();
         try
         {
-            found = Mismatch.Find(code, declared.Type, written: true, passes: null, read);
+            found = Mismatch.Find(code, declared.Type, written: true, passes: null);
         }
         catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
@@ -155,13 +155,13 @@ public sealed partial class Evaluator
     }
 
     // A test that was written is not run, so it is taken to pass.
-    private static bool IsRefused(SExprBase value, DeclaredParameter declared, Func<SExprBase, TypeExpr, SExprBase> read)
+    private static bool IsRefused(SExprBase value, DeclaredParameter declared)
     {
         if (!TypeSyntax.IsLiteral(value)) return false;
         using var reading = EditorLimits.Reading();
         try
         {
-            return !TypeRules.Accepts(read(value, declared.Type), declared.Type);
+            return !TypeRules.Accepts(value, declared.Type);
         }
         catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
@@ -193,9 +193,9 @@ public sealed partial class Evaluator
             ? signature
             : null;
 
-    /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, TypeExpr, SExprBase}, Func{SExprBase, DeclaredParameter})"/>, of a library function.</summary>
+    /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, DeclaredParameter})"/>, of a library function.</summary>
     internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
-        Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs)
+        Func<SExprBase, DeclaredParameter?> declaredAs)
     {
         var arguments = call.Rest.ToArray();
         // A call with the wrong number of arguments is reported as that, and which was meant for which is not known.
@@ -219,7 +219,7 @@ public sealed partial class Evaluator
             if (parameter?.Type is not { } written) continue;
             var type = WithoutVariables(written);
             var declared = new DeclaredParameter(parameter.Name, type, type.ToString(), default);
-            if (Unfit(signature.Name, declared, arguments[i], call, read, declaredAs) is { } wrong) yield return wrong;
+            if (Unfit(signature.Name, declared, arguments[i], call, declaredAs) is { } wrong) yield return wrong;
         }
     }
 
@@ -235,8 +235,8 @@ public sealed partial class Evaluator
     };
 
     internal EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
-        Func<SExprBase, TypeExpr, SExprBase> read, Func<SExprBase, DeclaredParameter?> declaredAs) =>
-        Judged(function, declared.Name, declared, given, call.Position, read,
+        Func<SExprBase, DeclaredParameter?> declaredAs) =>
+        Judged(function, declared.Name, declared, given, call.Position,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
         : given is Symbol or List && declaredAs(given) is { } from
           && (Unify.Never(from.Type, declared.Type)

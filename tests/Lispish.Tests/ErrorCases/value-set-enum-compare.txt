@@ -4,6 +4,8 @@ error: Unknown Colour
 3 │ (= light :rde)
   │          ^^^^ :rde is not a Colour
 
+=: Colour is one of :red or :green, not :rde
+
 Did you mean :red?
 
     (= light :red)

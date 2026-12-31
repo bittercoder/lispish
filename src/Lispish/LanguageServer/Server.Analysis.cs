@@ -346,13 +346,15 @@ internal sealed partial class Server
                 if (node is { Head: { } head })
                 {
                     var word = Word(text, head);
-                    if (opaque(word))
+                    var local = byStart.TryGetValue(head.Start, out var use) && use.IsLocal;
+                    // A local by the name of a question is called as any function is.
+                    if (opaque(word) && !(local && IsQuestion(file, word)))
                     {
                         found.Add(new TextRange(node.Start, node.End));
                         continue;
                     }
 
-                    if (!(byStart.TryGetValue(head.Start, out var use) && use.IsLocal) && MayBeUnread(word, names))
+                    if (!local && MayBeUnread(word, names))
                     {
                         found.Add(new TextRange(head.End, node.End), wholeForm: false);
                         continue;
@@ -391,12 +393,16 @@ internal sealed partial class Server
         && MacroShapes.In(origin.File.Text).GetValueOrDefault(origin.Name) is not null
         && FindTemplate(file, name, []) is null;
 
+    private bool IsQuestion(FileInfo file, string name) =>
+        name is "check" or "infer" or "unknowns" && _crossFile.OriginOf(file, name) is null;
+
     private bool IsOpaque(FileInfo file, string name)
     {
         if (OpaqueHeads.Contains(name)) return true;
         // What is asked about is not run, so a mistake in it is not one of the program's.
-        if (Session?.TryLookup(name, out var held) == true && held is MacroValue) return true;
-        if (name is "check" or "infer" or "unknowns" && file.Definitions.All(d => d.Name != name)) return true;
+        // The language's own macros are read as they are in a file.
+        if (Session?.TryLookup(name, out var held) == true && held is MacroValue && !Evaluator.IsLibrarys(name, held)) return true;
+        if (IsQuestion(file, name)) return true;
         if (IsReadByShape(file, name)) return false;
         if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.
@@ -557,6 +563,11 @@ internal sealed partial class Server
         return Visit(syntax.Top, null);
     }
 
+    // The (throws? ...) of a test, whose calls are meant to be wrong. Their names are still looked at, as a misspelled
+    // one would pass the test.
+    private Spans ExpectedToThrow(FileInfo file, string text, Syntax syntax) => new(Forms(text, syntax.Top,
+        word => _crossFile.OriginOf(file, word) is { Name: "throws?", File.ModuleName: "lispish.testing" }));
+
     private void WrongArity(FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, Report add)
     {
@@ -565,10 +576,12 @@ internal sealed partial class Server
             add(range, $"{subject} takes {Evaluator.CountOfArguments(count)} but is given {given}", Warning,
                 "wrong-arity", whole: whole);
 
+        var thrown = ExpectedToThrow(file, text, syntax);
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             // Counted as it is read, as a set or a vector is more than one node of the syntax tree.
-            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } callee
+            if (thrown.Holds(new TextRange(call.Start, call.End))
+                || SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } callee
                 || lists.At(call.Start) is not { } written)
                 continue;
             if (callee.Signatures.Any(s => s.Accepts(written.Count - 1)))
@@ -606,7 +619,7 @@ internal sealed partial class Server
         var skipped = new Spans(Forms(text, syntax.Top, NotCalls.Contains).Concat(FrameVerbs(file, text, syntax.Top)));
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
-            if (use.IsLocal || skipped.Holds(new TextRange(call.Start, call.End))
+            if (use.IsLocal || skipped.Holds(new TextRange(call.Start, call.End)) || thrown.Holds(new TextRange(call.Start, call.End))
                 || file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
                 || Evaluator.CoreArity(use.Name, Session) is not var (required, most)
                 || lists.At(call.Start) is not { } written)
