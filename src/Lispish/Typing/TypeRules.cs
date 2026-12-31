@@ -75,8 +75,8 @@ internal static class TypeRules
         UnionType union => union.Choices.Any(c => Accepts(value, c, passes)),
         IntersectionType all => all.All.All(c => Accepts(value, c, passes)),
         ValuesType values => values.Open || values.Has(value),
-        BoundedType bounded => Accepts(value, bounded.Type, passes) && bounded.Bounds.All(b => Within(value, b, passes)),
-        WhereType where => Accepts(value, where.Type, passes) && (passes?.Invoke(where.Test, value) ?? true),
+        BoundedType bounded => Accepts(value, bounded.Type, passes) && AcceptsOwn(value, bounded, passes),
+        WhereType where => Accepts(value, where.Type, passes) && AcceptsOwn(value, where, passes),
         ShapeType shape => value is MapValue map && shape.Entries.All(e =>
             map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type, passes) : e.Optional),
         TupleType tuple => Items(value) is { } items && items.Count() == tuple.Items.Count
@@ -85,6 +85,14 @@ internal static class TypeRules
         RecordStaticType known => value is RecordValue made && made.Type.Name == known.Name,
         TypeVariable variable => variable.Constraints.Count == 0
             || value is not NilValue && variable.Constraints.All(c => Meets(CarrierOf(value), c)),
+        _ => true
+    };
+
+    // The bounds or the test of a type, for a value already found to be of what they are put on.
+    internal static bool AcceptsOwn(SExprBase value, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes) => type switch
+    {
+        BoundedType bounded => bounded.Bounds.All(b => Within(value, b, passes)),
+        WhereType where => passes?.Invoke(where.Test, value) ?? true,
         _ => true
     };
 
@@ -271,7 +279,7 @@ internal static class TypeRules
         value is LazySeq || value is DotNetObject { Value: System.Collections.IEnumerable held } && !IsCollection(held);
 
     // A HashSet is a collection only by its generic interfaces.
-    private static bool IsCollection(object value) => value is System.Collections.ICollection
+    internal static bool IsCollection(object value) => value is System.Collections.ICollection
         || value.GetType().GetInterfaces().Any(i => i.IsGenericType
             && (i.GetGenericTypeDefinition() == typeof(ICollection<>) || i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>)));
 

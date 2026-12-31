@@ -287,6 +287,30 @@ internal sealed partial class Server
             var library = LibraryOnce(use.Name);
             return library is null || !LibraryClaims ? null : new Callable.Library(library);
         };
+        typeSource.DotNetCall = call =>
+        {
+            if (call.First is not Symbol head || reassigned.Contains(head.Name)) return null;
+            var instance = head.Package is null && DotNet.IsMemberName(head.Name);
+            var made = head is { Package: null, Name: "new" } && typeSource.IsLanguage(head);
+            if (head.Package is null && !instance && !made) return null;
+            var taken = made || instance ? 1 : 0;
+            if (call.Count <= taken) return null;
+            var written = head.Package is { } package ? new Symbol(package) { Position = head.Position }
+                : made ? call[1] as Symbol
+                // The receiver's type is what is declared of it, or the class that it is made of on the spot.
+                : call[1] is List { Count: > 1, First: Symbol { Name: "new" } } constructed ? constructed[1] as Symbol
+                : inference.TypeOf(call[1])?.Type is NamedType { Arguments.Count: 0 } of ? new Symbol(of.Name)
+                : null;
+            if (written is null
+                || Named(file, lists, quiet: true)(written) is not NamedType { Name: var typeName }
+                || BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out var type))
+                return null;
+            var name = made ? $"new {DotNet.NameOf(type)}" : head.ToSyntax();
+            var member = made ? "new" : instance ? head.Name[1..] : head.Name;
+            return DotNet.DeclaredSignature(type, member, instance, call.Count - 1 - taken, name) is { } signature
+                ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
+                : null;
+        };
         void Judged(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Emit(new Diagnostic(title)
             {
@@ -685,6 +709,12 @@ internal sealed partial class Server
             if (!headIsLocal && !isStep && form.First is Symbol verb && typeSource.FrameVerb(verb) is not null)
                 inference.TypeOf(form);
 
+        foreach (var (form, headIsLocal, isStep, span) in judged)
+            if (!headIsLocal && !isStep && !skipped.Holds(span) && !thrown.Holds(span)
+                && typeSource.DotNetCall(form) is var (member, taken))
+                foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, typeSource.IsLanguage))
+                    Report(wrong);
+
         // What is wrong between the types that go through a call is found as its own type is worked out.
         foreach (var (form, headIsLocal, isStep, span) in judged)
             if (!headIsLocal && !isStep && !skipped.Holds(span) && !thrown.Holds(span)
@@ -968,6 +998,7 @@ internal sealed partial class Server
         public Func<Symbol, int?> BindingOf { get; set; } = static _ => null;
 
         public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
+        public Func<List, (CallSignature, List)?> DotNetCall { get; set; } = static _ => null;
 
         public Func<Symbol, bool> IsLanguage { get; set; } = static _ => false;
 
@@ -996,6 +1027,7 @@ internal sealed partial class Server
         int? ITypeSource.BindingOf(Symbol name) => BindingOf(name);
 
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
+        (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);
 
         bool ITypeSource.IsLanguage(Symbol head) => IsLanguage(head);
 

@@ -11,7 +11,7 @@ internal static partial class DotNet
         result = null!;
         var methods = OperatorGroup(method, operands);
         if (methods.Length == 0 || !TryResolve(methods, operands, null, method, out var chosen)) return false;
-        result = Call(chosen, null, method);
+        result = Call(chosen, null, method, operands);
         return true;
     }
 
