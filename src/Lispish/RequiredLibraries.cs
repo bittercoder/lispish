@@ -12,8 +12,6 @@ internal static class RequiredLibraries
     {
         internal Constraint? Constraint { get; init; }
 
-        // The file of the library that it is from, such as lispish/frames.lsp.
-        internal string? From { get; init; }
 
         public CallSignature? SignatureAs(string name) => Signature is null ? null : Signature with { Name = name, Doc = Doc };
     }
@@ -26,7 +24,8 @@ internal static class RequiredLibraries
     /// <summary>The names that the text's requires bring, as the text writes them: f/bar through an alias, or else bar.</summary>
     public static IReadOnlyDictionary<string, Export> In(string text) => Texts.GetValue(text, Find);
 
-    private static Dictionary<string, Export> Find(string text)
+    /// <summary>The requires that the text writes, those of a half-written text included.</summary>
+    internal static List<RequireInfo> RequiresIn(string text)
     {
         var requires = new List<RequireInfo>();
         foreach (var node in Syntax.Of(text).Top)
@@ -37,12 +36,18 @@ internal static class RequiredLibraries
                     Workspace.CollectRequires(list, requires);
         }
 
+        return requires;
+    }
+
+    private static Dictionary<string, Export> Find(string text)
+    {
+        var requires = RequiresIn(text);
         var found = new Dictionary<string, Export>(StringComparer.Ordinal);
         foreach (var require in requires.Where(r => r.ByName))
         {
             var exports = Modules.GetOrAdd(ModuleNames.OfFile(require.Target), ExportsOf);
             foreach (var (name, export) in Named(require, exports))
-                found[name] = export with { From = require.Target };
+                found[name] = export;
         }
 
         return found;

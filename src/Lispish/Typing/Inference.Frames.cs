@@ -147,13 +147,16 @@ internal sealed partial class Inference
             }
             case "fill-missing":
             {
-                var filled = Named(by, [.. rest.Where((_, i) => i % 2 == 0)], columns, from, out _);
-                var values = new Dictionary<string, SExprBase>(StringComparer.Ordinal);
-                for (var i = 0; i + 1 < rest.Length; i += 2)
+                var values = new Dictionary<string, SExprBase?>(StringComparer.Ordinal);
+                for (var i = 0; i < rest.Length; i += 2)
                     if (Name(rest[i]) is { } column)
-                        values[column] = rest[i + 1];
+                    {
+                        Column(by, column, rest[i], columns, from);
+                        values[column] = rest.ElementAtOrDefault(i + 1);
+                    }
+
                 return (kind, columns is null ? null
-                    : With(columns, e => filled.Contains(e.Key) && values.TryGetValue(e.Key, out var value)
+                    : With(columns, e => values.GetValueOrDefault(e.Key) is { } value
                         ? e with { Type = Filled(e.Type, value) }
                         : e), null);
             }
@@ -167,7 +170,8 @@ internal sealed partial class Inference
 
                 return (kind, columns, null);
             case "join":
-                return (rest.Length > 0 && FrameOf(rest[0])?.Kind == "Plan" ? "Plan" : kind, Joined(by, columns, rest, from), null);
+                var joined = rest.Length == 0 ? null : FrameOf(rest[0]);
+                return (joined?.Kind == "Plan" ? "Plan" : kind, Joined(by, columns, joined?.Columns, rest, from), null);
             case "pivot-longer":
                 return (kind, Longer(by, columns, rest, from), null);
             default:
@@ -208,6 +212,8 @@ internal sealed partial class Inference
         StringValue text => text.Value,
         _ => null
     };
+
+    private static TypeExpr OrNil(TypeExpr type) => TypeSubstitution.Union(type, TypeExpr.Nil);
 
     private static ShapeType Opened(ShapeType columns) => new([.. columns.Entries]) { Open = true };
 
@@ -285,7 +291,6 @@ internal sealed partial class Inference
         var args = call.Rest.ToArray();
         TypeExpr? Of(SExprBase item) => ExpressionType(verb, item, columns, from);
 
-        if (call.First is KeywordValue) return null;
         if (call.First is not Symbol head) return null;
         if (head.Name.StartsWith('.'))
         {
@@ -356,9 +361,9 @@ internal sealed partial class Inference
 
         if (Arithmetic.Contains(head.Name)) return Numeric(verb, head.Name, args, columns, from, call);
 
-        if (source.CalleeOf(head) is null) return null;
+        if (source.CalleeOf(head) is not { } callee) return null;
         foreach (var arg in args) Of(arg);
-        return source.CalleeOf(head) is Callable.Library { Signature.Result: { } result } && !result.Equals(TypeExpr.Any)
+        return callee is Callable.Library { Signature.Result: { } result } && !result.Equals(TypeExpr.Any)
                && !Unify.HasVariables(result)
             ? result
             : null;
@@ -367,7 +372,7 @@ internal sealed partial class Inference
     // What a value is for comparing: numbers compare with numbers, and otherwise like with like.
     private static string? Group(TypeExpr? type) => type is null ? null : NotNil(type) switch
     {
-        NamedType { Name: "Integer" or "Int32" or "Int64" or "Double" or "Decimal" or "Number" or "Byte" or "Ratio" } => "number",
+        NamedType { Name: var name } when Unify.IsNumber(name) => "number",
         NamedType { Name: "String" } => "string",
         NamedType { Name: "Boolean" } => "boolean",
         NamedType { Name: "DateTime" } => "date",
@@ -413,7 +418,7 @@ internal sealed partial class Inference
             : names.All(n => n is "Integer" or "Int32" or "Int64" or "Byte") ? op == "/" ? "Double" : "Int64"
             : "Number";
         var missing = types.Any(t => t != NotNil(t));
-        return missing ? new UnionType(new NamedType(result), TypeExpr.Nil) : new NamedType(result);
+        return missing ? OrNil(new NamedType(result)) : new NamedType(result);
     }
 
     private TypeExpr? SummaryType(string verb, SExprBase code, ShapeType? columns, Inferred from)
@@ -421,14 +426,13 @@ internal sealed partial class Inference
         if (code is not List { IsEmpty: false, First: Symbol head } call)
             return ExpressionType(verb, code, columns, from);
         var args = call.Rest.ToArray();
-        var summary = head.Name is "count" or "sum" or "mean" or "median" or "min" or "max" or "n-distinct" or "first" or "last";
-        if (!summary || args.Length > 1) return ExpressionType(verb, code, columns, from);
+        if (!Evaluator.IsSummary(head.Name) || args.Length > 1) return ExpressionType(verb, code, columns, from);
         var type = args is [var of] ? ExpressionType(verb, of, columns, from) : null;
         if (head.Name is "count" or "n-distinct") return new NamedType("Int64");
         if (type is null) return null;
         var name = (NotNil(type) as NamedType)?.Name;
         var nullable = type != NotNil(type);
-        TypeExpr Maybe(string result) => nullable ? new UnionType(new NamedType(result), TypeExpr.Nil) : new NamedType(result);
+        TypeExpr Maybe(string result) => nullable ? OrNil(new NamedType(result)) : new NamedType(result);
         return head.Name switch
         {
             "sum" => Group(type) == "number" ? NotNil(type) : null,
@@ -482,7 +486,7 @@ internal sealed partial class Inference
         {
             RecordStaticType record => FrameSchema.Columns(record),
             // A map of a shape may have more keys than the shape says.
-            ShapeType shape => Opened(With(shape, e => e.Optional ? new(e.Key, TypeSubstitution.Union(e.Type, TypeExpr.Nil)) : e)),
+            ShapeType shape => Opened(With(shape, e => e.Optional ? new(e.Key, OrNil(e.Type)) : e)),
             _ => null
         };
     }
@@ -493,7 +497,7 @@ internal sealed partial class Inference
         if (items is null)
             return code is not null && TypeOf(code) is { } found && ItemsOf(found.Type, "Seq") is { } item ? Cell(item) : TypeExpr.Any;
         var missing = false;
-        TypeExpr? joined = null;
+        FrameType? joined = null;
         foreach (var value in items)
         {
             if (value is NilValue)
@@ -502,21 +506,27 @@ internal sealed partial class Inference
                 continue;
             }
 
-            if (TypeOf(value) is not { } found) return TypeExpr.Any;
-            var cell = Cell(found.Type);
-            joined = joined is null || joined.Equals(cell) ? cell
-                : joined is NamedType { Name: "Int64" } && cell is NamedType { Name: "Double" or "Decimal" } ? cell
-                : cell is NamedType { Name: "Int64" } && joined is NamedType { Name: "Double" or "Decimal" } ? joined
-                : TypeExpr.Any;
+            if (TypeOf(value) is not { } found || Kind(found.Type) is not { } kind) return TypeExpr.Any;
+            joined = FrameTypes.Unify(joined, kind);
         }
 
-        return joined is null ? TypeExpr.Any
-            : missing && !joined.Equals(TypeExpr.Any) ? new UnionType(joined, TypeExpr.Nil)
-            : joined;
+        if (joined is not { } all) return TypeExpr.Any;
+        return missing ? OrNil(FrameSchema.Cells(all)) : FrameSchema.Cells(all);
     }
 
-    private static TypeExpr Cell(TypeExpr type) =>
-        type is NamedType { Name: "Integer" or "Int32" or "Byte" } ? new NamedType("Int64") : type;
+    private static TypeExpr Cell(TypeExpr type) => Kind(type) is { } kind ? FrameSchema.Cells(kind) : type;
+
+    // What a column of values of a type is of, where that can be told.
+    private static FrameType? Kind(TypeExpr type) => type is not NamedType { Name: var name } ? null : name switch
+    {
+        "Integer" or "Int32" or "Int64" or "Byte" => FrameType.Int,
+        "Double" => FrameType.Double,
+        "Decimal" => FrameType.Decimal,
+        "String" => FrameType.String,
+        "Boolean" => FrameType.Bool,
+        "DateTime" => FrameType.Date,
+        _ => null
+    };
 
     // The columns that :types gives of what a file or a text holds, which may have others.
     private static ShapeType? Given(SExprBase[] args)
@@ -527,10 +537,8 @@ internal sealed partial class Inference
             var columns = new List<ShapeEntry>();
             foreach (var (key, value) in types.Items.OrderBy(e => (e.Key.Position.Line, e.Key.Position.Column)))
                 if (Name(key) is { } name && value is KeywordValue kind
-                    && Enum.TryParse<FrameType>(kind.Name, ignoreCase: true, out var type))
-                    columns.Add(new(name, type == FrameType.Any
-                        ? TypeExpr.Any
-                        : new UnionType(FrameSchema.Cells(type), TypeExpr.Nil)));
+                    && FrameTypes.TryParse(kind.Name, out var type))
+                    columns.Add(new(name, OrNil(FrameSchema.Cells(type))));
             return new ShapeType([.. columns]) { Open = true };
         }
 
@@ -540,12 +548,11 @@ internal sealed partial class Inference
     private static ShapeType? Appended(ShapeType first, ShapeType? second)
     {
         if (second is null) return null;
-        TypeExpr Missing(TypeExpr type) => type.Equals(TypeExpr.Any) ? type : TypeSubstitution.Union(type, TypeExpr.Nil);
         var columns = first.Entries.Select(e => second.Entries.FirstOrDefault(o => o.Key == e.Key) is { } other
             ? e with { Type = Unify.Join(e.Type, other.Type) }
-            : e with { Type = Missing(e.Type) }).ToList();
+            : e with { Type = OrNil(e.Type) }).ToList();
         columns.AddRange(second.Entries.Where(o => first.Entries.All(e => e.Key != o.Key))
-            .Select(o => o with { Type = Missing(o.Type) }));
+            .Select(o => o with { Type = OrNil(o.Type) }));
         return new ShapeType([.. columns]) { Open = first.Open || second.Open };
     }
 
@@ -558,10 +565,9 @@ internal sealed partial class Inference
         return null;
     }
 
-    private ShapeType? Joined(string verb, ShapeType? left, SExprBase[] rest, Inferred from)
+    private ShapeType? Joined(string verb, ShapeType? left, ShapeType? right, SExprBase[] rest, Inferred from)
     {
         if (rest.Length == 0) return null;
-        var right = FrameOf(rest[0])?.Columns;
         var on = Option(rest, "on");
         var pairs = on switch
         {
@@ -587,8 +593,7 @@ internal sealed partial class Inference
                 .Select(p => (Left: p.Left!, Right: p.Right!)).ToList();
         if (suffix is null || pairs is not null && keys.Count != pairs.Count) return null;
 
-        TypeExpr Outer(TypeExpr type, bool nullable) =>
-            nullable && !type.Equals(TypeExpr.Any) ? TypeSubstitution.Union(type, TypeExpr.Nil) : type;
+        TypeExpr Outer(TypeExpr type, bool nullable) => nullable ? OrNil(type) : type;
         var columns = left.Entries.Select(e => keys.Any(k => k.Left == e.Key)
             ? e
             : e with { Type = Outer(e.Type, how is "right" or "full") }).ToList();
@@ -619,30 +624,33 @@ internal sealed partial class Inference
     {
         var turned = new HashSet<string>(StringComparer.Ordinal);
         foreach (var option in (string[])["names-from", "values-from"])
-            if (Option(rest, option) is { } written && Name(written) is { } name)
-            {
-                Column(verb, name, written, columns, from);
+            if (ColumnOption(verb, option, rest, columns, from) is { } name)
                 turned.Add(name);
-            }
 
         return columns is null ? null
             : new ShapeType([.. columns.Entries.Where(e => !turned.Contains(e.Key))]) { Open = true };
     }
 
+    // The column that an option names, which is reported where there is none by the name.
+    private string? ColumnOption(string verb, string option, SExprBase[] args, ShapeType? columns, Inferred from)
+    {
+        if (Option(args, option) is not { } written || Name(written) is not { } name) return null;
+        Column(verb, name, written, columns, from);
+        return name;
+    }
+
     private void Charted(string verb, SExprBase[] args)
     {
         if (args.Length == 0 || FrameOf(args[0]) is not { } frame) return;
-        var named = (string[])["x", "y", "series"];
-        foreach (var option in named)
-            if (Option(args, option) is { } written && Name(written) is { } name)
-                Column("f/" + verb, name, written, frame.Columns, frame.Found);
+        foreach (var option in (string[])["x", "y", "series"])
+            ColumnOption("f/" + verb, option, args, frame.Columns, frame.Found);
         if (verb == "histogram" && args.Length > 1 && Name(args[1]) is { } column)
             Column("f/" + verb, column, args[1], frame.Columns, frame.Found);
     }
 
     private static Inferred? Held(string verb, ShapeType columns, SExprBase[] rest, Inferred from)
     {
-        if (verb == "row") return new(TypeSubstitution.Union(columns, TypeExpr.Nil), At: from.At);
+        if (verb == "row") return new(OrNil(columns), At: from.At);
         var written = verb == "column" ? rest.FirstOrDefault() : rest.ElementAtOrDefault(1);
         if (written is null || Name(written) is not { } name
             || columns.Entries.FirstOrDefault(e => e.Key == name) is not { } entry || entry.Type.Equals(TypeExpr.Any))

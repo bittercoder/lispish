@@ -11,6 +11,8 @@ internal static class Unify
     private static readonly HashSet<string> NumberNames =
         [.. WholeNames, "Number", "Single", "Double", "Decimal", "Ratio"];
 
+    public static bool IsNumber(string name) => NumberNames.Contains(name);
+
     public static bool HasVariables(TypeExpr type) => type switch
     {
         TypeVariable => true,

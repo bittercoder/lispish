@@ -16,6 +16,10 @@ internal static class FrameTypes
 {
     public static bool IsNumeric(this FrameType type) => type is FrameType.Int or FrameType.Double or FrameType.Decimal;
 
+    /// <summary>The type that a program names in :types, which cannot name any.</summary>
+    public static bool TryParse(string name, out FrameType type) =>
+        Enum.TryParse(name, ignoreCase: true, out type) && type != FrameType.Any && name == type.Name();
+
     /// <summary>The type as a program and a message write it, such as int.</summary>
     public static string Name(this FrameType type) => type.ToString().ToLowerInvariant();
 

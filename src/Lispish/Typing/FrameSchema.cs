@@ -35,7 +35,7 @@ internal static class FrameSchema
     public static ShapeType Of(FrameValue frame) => new([.. frame.Columns.Select(c =>
     {
         var cells = Cells(c.Type);
-        var missing = c.Present() < c.Length && !cells.Equals(TypeExpr.Any);
+        var missing = !cells.Equals(TypeExpr.Any) && c.Present() < c.Length;
         return new ShapeEntry(c.Name, missing ? new UnionType(cells, TypeExpr.Nil) : cells);
     })]);
 

@@ -74,7 +74,7 @@ internal static class TypeSyntax
                         "Write (or T nil) for a value that may be nil.");
                 if (head.Name is "one-of" or "suggest")
                     return Values(head.Name, list, rest);
-                if (head.Name is "Frame" or "Plan" or "GroupedFrame")
+                if (head.Name is "Frame" or "Plan")
                     return Framed(head, list, rest, naming);
                 if (head.Name is "Integer" or "Number" or "String")
                     return Bounded(named(head), list, rest, naming);
@@ -125,15 +125,11 @@ internal static class TypeSyntax
     {
         var example = $"Write the columns and their types, as in ({head.Name} {{:units Int64}}), or the name of a record.";
         if (rest is not [var written]) throw Wrong(list, example);
-        var open = written is List { Count: 2, First: Symbol { Name: "open" } };
-        var columns = written switch
-        {
-            MapValue map => Shape(map, naming, columns: true),
-            List { Count: 2, First: Symbol { Name: "open" } } wrapped when wrapped[1] is MapValue map => Shape(map, naming, columns: true),
-            _ when open => throw Wrong(list, example),
-            _ => Read(written, naming)
-        };
-        if (columns is ShapeType shape && open) columns = new ShapeType([.. shape.Entries]) { Open = true };
+        if (written is List { IsEmpty: false, First: Symbol { Name: "open" } } wrapped)
+            return wrapped is { Count: 2 } && wrapped[1] is MapValue more
+                ? new NamedType(head.Name, new ShapeType([.. Shape(more, naming, columns: true).Entries]) { Open = true })
+                : throw Wrong(list, example);
+        var columns = written is MapValue map ? Shape(map, naming, columns: true) : Read(written, naming);
         // What only the program knows is taken as it stands.
         var known = columns is ShapeType or RecordStaticType or DeclaredType or TypeVariable
                     || columns is NamedType { Arguments.Count: 0 } named && !BuiltInType.All.ContainsKey(named.Name)

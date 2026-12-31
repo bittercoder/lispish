@@ -182,27 +182,13 @@ internal sealed partial class Server
                 ? null
                 : new(gives.Type, $"{use.Name} gives {Unify.Show(gives.Type)}");
         };
-        var frames = FrameRequires(file).ToList();
         typeSource.FrameVerb = head =>
-        {
-            if (head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && use.IsLocal) return null;
-            var name = head.Name;
-            if (name.StartsWith("lispish.frames/", StringComparison.Ordinal)) return name["lispish.frames/".Length..];
-            foreach (var require in frames)
-            {
-                if (require.Alias is { } alias && name.StartsWith(alias + "/", StringComparison.Ordinal))
-                    return name[(alias.Length + 1)..];
-                if (require.Refer.FirstOrDefault(r => r.Local == name) is { Local: not null } referred
-                    && file.Definitions.All(d => d.Name != name))
-                    return referred.Name;
-            }
-
-            // What a session has required, the text of a line need not.
-            return Session is not null && Evaluator.LibraryNameIn(Session, name) is { } full
-                   && full.StartsWith("lispish.frames/", StringComparison.Ordinal)
-                ? full["lispish.frames/".Length..]
-                : null;
-        };
+            head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && use.IsLocal
+            || file.Definitions.Any(d => d.Name == head.Name)
+                ? null
+                // What a session has required, the text of a line need not.
+                : FrameVerbNames.Named(head.Name, file.Requires,
+                    name => Session is null ? null : Evaluator.LibraryNameIn(Session, name));
         typeSource.UnknownColumn = (message, at, label, hint, name, near, origin) => Emit(new Diagnostic("Unknown column")
         {
             Primary = new Label(at, label),
