@@ -286,6 +286,43 @@ test('what the editor asks is answered by a worker of its own, apart from the on
     assert.deepEqual(helper.sent.map(m => m.method), ['IsIncomplete', 'Highlight', 'Format', 'Complete']);
 });
 
+test('what depends on what the REPL has defined is asked of the worker that ran it, once it is idle', async () => {
+    const lispish = runtime();
+    const run = lispish.replRun('(defn f [a] a)', () => { });
+    const runner = worker();
+    runner.say({ type: 'ready' });
+    lispish.complete('(f', 2); // the runner is busy
+    const helper = worker();
+    assert.deepEqual(helper.sent.map(m => m.method), ['Complete']);
+    runner.say({ type: 'done', id: runner.sent[0].id });
+    await run.done;
+    lispish.complete('(f', 2);
+    lispish.signatures('(f ', 3);
+    const described = lispish.documentation('f', '(f', 2);
+    lispish.highlight('(f)');
+    assert.deepEqual(runner.sent.map(m => m.method), ['ReplRunAsync', 'Complete', 'Signatures', 'Documentation']);
+    assert.deepEqual(helper.sent.map(m => m.method), ['Complete', 'Highlight']);
+
+    runner.say({ type: 'error', id: runner.sent.at(-1).id, message: 'no' });
+    await assert.rejects(described, /no/);
+    assert.equal(runner.terminated, false); // what was defined is kept
+});
+
+test('a worker that has replaced the one that ran the REPL is not asked about it', async () => {
+    const lispish = runtime();
+    const first = lispish.replRun('(def a 1)', () => { });
+    worker().say({ type: 'ready' });
+    worker().say({ type: 'done', id: worker().sent[0].id });
+    await first.done;
+    const second = lispish.replRun('(spin)', () => { });
+    const stopped = assert.rejects(second.done, Stopped);
+    second.stop();
+    await stopped;
+    const runner = worker();
+    lispish.complete('(a', 2);
+    assert.notEqual(worker(), runner);
+});
+
 test('stopping a run leaves the worker that answers the editor alone', async () => {
     const lispish = runtime();
     const run = lispish.run('(loop)', () => { });

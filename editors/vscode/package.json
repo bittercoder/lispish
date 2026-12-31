@@ -94,6 +94,15 @@
           "default": true,
           "description": "Show the parameter name before each argument of a call to a known function."
         },
+        "lispish.types.trustedPackages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "application",
+          "description": "The ids of type packages whose :effect :pure declarations are believed, so that the editor may run those .NET methods as you type. Only your user settings are read: a workspace cannot set this."
+        },
         "lispish.diagnostics.severity": {
           "type": "object",
           "additionalProperties": false,
@@ -232,6 +241,18 @@
               "default": "warning",
               "description": "A .NET static member that does not exist."
             },
+            "declarations-differ": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "Two packages declare different effects for a .NET member."
+            },
             "unused": {
               "type": "string",
               "enum": [
@@ -267,6 +288,18 @@
               ],
               "default": "warning",
               "description": "A call to an async function whose task is neither awaited nor kept."
+            },
+            "strict": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "What strict mode asks of a file or project that is in it."
             },
             "shadowed-form": {
               "type": "string",

@@ -1,0 +1,10 @@
+error: Result of unknown type
+  ┌─ main.lsp:2:7
+  │
+2 │ (defn id [x] x)
+  │       ^^ what id returns is unknown
+
+id: strict mode needs to know what it returns
+
+Write :returns and a type after its parameters.
+Checked 1 file: 1 error.

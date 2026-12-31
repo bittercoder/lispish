@@ -1,0 +1,7 @@
+error: Bad .NET declaration
+  ┌─ declare-dotnet-type.lsp:1:17
+  │
+1 │ (declare-dotnet "System.Math" :effect :pure)
+  │                 ^^^^^^^^^^^^^ a .NET type's name goes here
+
+Write the type and then what it does, as in (declare-dotnet System.Math :effect :pure).

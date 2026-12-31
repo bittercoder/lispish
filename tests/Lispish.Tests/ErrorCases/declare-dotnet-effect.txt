@@ -1,0 +1,7 @@
+error: Bad .NET declaration
+  ┌─ declare-dotnet-effect.lsp:1:37
+  │
+1 │ (declare-dotnet System.Math :effect :harmless)
+  │                                     ^^^^^^^^^ this is not an effect
+
+Write :pure, :reads or :effects, or (of f) where f is one of the member's [parameters].
