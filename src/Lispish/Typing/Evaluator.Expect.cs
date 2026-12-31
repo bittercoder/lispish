@@ -80,7 +80,9 @@ public sealed partial class Evaluator
             if (wrong.Trouble is Trouble.ColumnType or Trouble.MissingCell) entries.Add(("column", wrong.Key!));
             entries.Add(("expected", AsData(wrong.Type)));
             entries.Add(("got", wrong.Trouble == Trouble.MissingCell ? NilValue.Instance : wrong.Value));
-            entries.Add(("type", TypeOf(wrong.Value)));
+            // What is got of a column of another type is what the column is of, not a value of it.
+            if (wrong.Trouble != Trouble.ColumnType)
+                entries.Add(("type", TypeOf(wrong.Trouble == Trouble.MissingCell ? NilValue.Instance : wrong.Value)));
             if (ChoicesOf(wrong.Type) is { } choices
                 && Suggest.Similar(wrong.Value.ToSyntax(), choices.Select(c => c.Value.ToSyntax())).FirstOrDefault() is { } meant)
                 entries.Add(("meant", Parser.ParseAll(meant)[0]));

@@ -48,6 +48,13 @@ public class FrameColumnTests
     [InlineData("(defn g [(df :type (Frame (open {:units Int64})))] (f/select df :units :other))")]
     [InlineData("(def a (f/collect (f/select (f/lazy sales) :fruit))) (f/select a :fruit)")]
     [InlineData("(f/bar sales :x :fruit :y :units)")]
+    [InlineData("(def a (f/with sales :name (or :fruit \"none\"))) (f/where a (= :name \"apple\"))")]
+    [InlineData("(f/where sales (= :fruit (max :fruit)))")]
+    [InlineData("(defn g [(rows :type (Seq {:name String}))] (f/select (f/from rows) :age))")]
+    [InlineData("(defn g [(p :type Plan)] p) (g (-> (f/lazy sales) (f/group-by :fruit) (f/agg :n (count))))")]
+    [InlineData("(defn g [(p :type Plan)] p) (g (f/join sales (f/lazy stock) :on :fruit))")]
+    [InlineData("(def a (f/fill-missing sales :units \"n/a\")) (f/where a (= :units \"n/a\"))")]
+    [InlineData("(def c :units) (defn g [(df :type (Frame {:fruit String :price Decimal}))] df) (g (f/drop sales c))")]
     public void WhatFitsHasNoProblem(string code) => Assert.Empty(Problems(code));
 
     [Theory]
@@ -71,6 +78,7 @@ public class FrameColumnTests
     [InlineData("(defn g [(df :type (Frame {:units Int64}))] (f/select df :other))", "there is no column :other;")]
     [InlineData("(f/bar sales :x :fruit :y :unit)", "there is no column :unit;")]
     [InlineData("(takes-string (f/cell sales 0 :price))", "Give s a value")]
+    [InlineData("(f/where sales (> :units (mean :untis)))", "there is no column :untis;")]
     public void WhatDoesNotFitIsReported(string code, string message)
     {
         var found = Problems(code);

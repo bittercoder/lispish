@@ -34,7 +34,8 @@ internal sealed partial class Inference
                 result = Made("Plan", columns);
                 return true;
             case "collect":
-                result = Made(frame.Kind == "Plan" ? "Frame" : frame.Kind, columns, frame.Keys);
+                result = frame.Kind != "Plan" ? Made(frame.Kind, columns, frame.Keys)
+                    : Made(frame.Keys is null ? "Frame" : "GroupedFrame", columns, frame.Keys);
                 return true;
             case "where" or "with" or "sort-by" or "group-by" or "agg" or "select" or "drop" or "rename" or "head" or "tail"
                 or "distinct" or "drop-missing" or "fill-missing" or "append" or "join" or "pivot-longer" or "pivot-wider":
@@ -82,7 +83,8 @@ internal sealed partial class Inference
                     else if (key is List { Count: 2, First: KeywordValue name } computed)
                         grouping.Add(new(name.Name, ExpressionType(by, computed[1], columns, from) ?? TypeExpr.Any));
                     else certain = false;
-                return ("GroupedFrame", columns, new ShapeType([.. grouping]) { Open = !certain });
+                // Every verb on a plan gives a plan, a grouped one too.
+                return (kind == "Plan" ? "Plan" : "GroupedFrame", columns, new ShapeType([.. grouping]) { Open = !certain });
             case "agg":
                 var made = keys?.Entries.ToList() ?? [];
                 var open = keys?.Open ?? false;
@@ -93,7 +95,7 @@ internal sealed partial class Inference
                     else open = true;
                 }
 
-                return ("Frame", columns is null && keys is null ? null : new ShapeType([.. made]) { Open = open }, null);
+                return (kind == "Plan" ? "Plan" : "Frame", columns is null && keys is null ? null : new ShapeType([.. made]) { Open = open }, null);
             case "select":
             {
                 var picked = new List<ShapeEntry>();
@@ -107,8 +109,9 @@ internal sealed partial class Inference
             case "drop":
             {
                 var dropped = Named(by, rest, columns, from, out var computed);
-                return (kind, columns is null ? null
-                    : new ShapeType([.. columns.Entries.Where(e => !dropped.Contains(e.Key))]) { Open = columns.Open || computed }, null);
+                if (columns is null) return (kind, null, null);
+                var left = new ShapeType([.. columns.Entries.Where(e => !dropped.Contains(e.Key))]) { Open = columns.Open };
+                return (kind, computed ? Uncertain(left) : left, null);
             }
             case "rename":
             {
@@ -123,12 +126,13 @@ internal sealed partial class Inference
                         computed |= names[old] is null;
                     }
 
-                return (kind, columns is null ? null
-                    : new ShapeType([.. columns.Entries
+                if (columns is null) return (kind, null, null);
+                var renamed = new ShapeType([.. columns.Entries
                         .Where(e => !names.TryGetValue(e.Key, out var to) || to is not null)
                         .Select(e => names.TryGetValue(e.Key, out var to) ? e with { Key = to! }
                             // The column that a computed name renames may be any of them.
-                            : e)]) { Open = columns.Open || computed }, null);
+                            : e)]) { Open = columns.Open };
+                return (kind, computed ? Uncertain(renamed) : renamed, null);
             }
             case "head" or "tail":
                 return (kind, columns, keys);
@@ -144,19 +148,43 @@ internal sealed partial class Inference
             case "fill-missing":
             {
                 var filled = Named(by, [.. rest.Where((_, i) => i % 2 == 0)], columns, from, out _);
+                var values = new Dictionary<string, SExprBase>(StringComparer.Ordinal);
+                for (var i = 0; i + 1 < rest.Length; i += 2)
+                    if (Name(rest[i]) is { } column)
+                        values[column] = rest[i + 1];
                 return (kind, columns is null ? null
-                    : With(columns, e => filled.Contains(e.Key) ? e with { Type = NotNil(e.Type) } : e), null);
+                    : With(columns, e => filled.Contains(e.Key) && values.TryGetValue(e.Key, out var value)
+                        ? e with { Type = Filled(e.Type, value) }
+                        : e), null);
             }
             case "append":
-                foreach (var other in rest) columns = columns is null ? null : Appended(columns, FrameOf(other)?.Columns);
+                foreach (var other in rest)
+                {
+                    var added = FrameOf(other);
+                    if (added?.Kind == "Plan") kind = "Plan";
+                    columns = columns is null ? null : Appended(columns, added?.Columns);
+                }
+
                 return (kind, columns, null);
             case "join":
-                return (kind, Joined(by, columns, rest, from), null);
+                return (rest.Length > 0 && FrameOf(rest[0])?.Kind == "Plan" ? "Plan" : kind, Joined(by, columns, rest, from), null);
             case "pivot-longer":
                 return (kind, Longer(by, columns, rest, from), null);
             default:
                 return (kind, Wider(by, columns, rest, from), null);
         }
+    }
+
+    // A column that is filled with a value of another type is made again from what it then holds.
+    private TypeExpr Filled(TypeExpr type, SExprBase value)
+    {
+        if (value is NilValue) return type;
+        var cells = NotNil(type);
+        if (TypeOf(value) is not { } found) return TypeExpr.Any;
+        var fill = Cell(found.Type);
+        return fill.Equals(cells) || fill is NamedType { Name: "Int64" } && cells is NamedType { Name: "Double" or "Decimal" }
+            ? cells
+            : TypeExpr.Any;
     }
 
     private FrameIn? FrameOf(SExprBase code) =>
@@ -182,6 +210,10 @@ internal sealed partial class Inference
     };
 
     private static ShapeType Opened(ShapeType columns) => new([.. columns.Entries]) { Open = true };
+
+    // Where a computed name may have taken any of the columns, none is certain to be there.
+    private static ShapeType Uncertain(ShapeType columns) =>
+        new([.. columns.Entries.Select(e => e with { Optional = true })]) { Open = true };
 
     private static ShapeType With(ShapeType columns, Func<ShapeEntry, ShapeEntry> change) =>
         new([.. columns.Entries.Select(change)]) { Open = columns.Open };
@@ -271,6 +303,9 @@ internal sealed partial class Inference
                 return Of(inner);
         }
 
+        if (head.Name is "sum" or "mean" or "median" or "n-distinct" && args.Length == 1 && source.CalleeOf(head) is null)
+            return SummaryType(verb, call, columns, from);
+
         if (!source.IsLanguage(head))
         {
             // What a macro does with what is written in it cannot be told.
@@ -297,9 +332,16 @@ internal sealed partial class Inference
                 }
 
                 return unknown ? null : joined;
-            case "and" or "or" or "not":
+            case "not":
                 foreach (var arg in args) Of(arg);
                 return new NamedType("Boolean");
+            // What and or or gives is the value that decides it, and not only true or false.
+            case "and" or "or":
+                var decided = args.Select(Of).ToList();
+                return decided.Count > 0 && decided.All(t => t?.ToString() == "Boolean") ? new NamedType("Boolean") : null;
+            // Of one column these are summaries of it, whatever it holds.
+            case "min" or "max" when args is [var only]:
+                return Of(only);
             case "str":
                 foreach (var arg in args) Of(arg);
                 return new NamedType("String");
@@ -439,7 +481,8 @@ internal sealed partial class Inference
         return NotNil(item) switch
         {
             RecordStaticType record => FrameSchema.Columns(record),
-            ShapeType shape => With(shape, e => e.Optional ? new(e.Key, TypeSubstitution.Union(e.Type, TypeExpr.Nil)) : e),
+            // A map of a shape may have more keys than the shape says.
+            ShapeType shape => Opened(With(shape, e => e.Optional ? new(e.Key, TypeSubstitution.Union(e.Type, TypeExpr.Nil)) : e)),
             _ => null
         };
     }

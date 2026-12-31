@@ -46,6 +46,11 @@ public class FrameTypeTests
     public void An_error_names_the_column_that_does_not_fit(string code, string message) =>
         Assert.Equal(message, Fails(Sales + code));
 
+    [Fact]
+    public void The_row_and_the_item_are_both_named() => Assert.Equal(
+        "expect: column :n of item 2 of the value must have no missing values, but row 1 has none",
+        Fails("(require lispish.frames :as f) (expect (List (Frame {:n Int64})) (list (f/columns :n [1]) (f/columns :n [nil])))"));
+
     private const string Stock = "(def stock (f/columns :fruit [\"a\" \"c\"] :units [5 6] :shelf [\"x\" \"y\"])) ";
 
     // What is worked out before running has to be what a run makes.

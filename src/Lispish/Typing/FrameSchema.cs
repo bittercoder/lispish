@@ -44,7 +44,7 @@ internal static class FrameSchema
         asked.Entries.Any(wanted => held.Entries.FirstOrDefault(h => h.Key == wanted.Key) is { } has
             ? Unify.Never(has.Type, wanted.Type)
             : !held.Open && !wanted.Optional)
-        || !asked.Open && held.Entries.Any(has => asked.Entries.All(e => e.Key != has.Key));
+        || !asked.Open && held.Entries.Any(has => !has.Optional && asked.Entries.All(e => e.Key != has.Key));
 
     // The first thing about a frame that its columns refuse, or null.
     public static Mismatch? Find(FrameValue frame, ShapeType columns, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes)

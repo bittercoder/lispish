@@ -73,6 +73,10 @@ public sealed partial class Evaluator
         SourcePosition at)
     {
         var column = wrong.Key!.ToSyntax();
+        // The last step of what is wrong with a cell is its row, and those before it say which frame it is.
+        var cell = wrong.Trouble is Trouble.ColumnType or Trouble.MissingCell;
+        if (wrong.Path.Count > (cell ? 1 : 0))
+            subject = Where(wrong with { Path = [.. wrong.Path.SkipLast(cell ? 1 : 0)] }, subject);
         var names = wrong.Value is FrameValue frame ? frame.Columns.Select(c => c.Name).ToList() : [];
         var (title, message, label, hint) = wrong.Trouble switch
         {
@@ -88,7 +92,7 @@ public sealed partial class Evaluator
                 $"column {column} is of {((KeywordValue)wrong.Value).Name}",
                 "Make the column that type with f/with, or change the declared type."),
             _ => ("Missing values",
-                $"{name}: column {column} of {subject} must have no missing values, but row {wrong.Path[0].Index + 1} has none",
+                $"{name}: column {column} of {subject} must have no missing values, but row {wrong.Path[^1].Index + 1} has none",
                 $"column {column} has a missing value",
                 $"Fill them with f/fill-missing or leave the rows out with f/drop-missing, or declare it as (or {wrong.Type} nil).")
         };

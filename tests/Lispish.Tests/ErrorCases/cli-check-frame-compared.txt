@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ main.lsp:3:26
+  │
+3 │ (f/where sales (> :fruit 0))
+  │                          ^ :fruit is a String, compared with an Integer
+
+>: :fruit is a String, compared with an Integer
+
+Compare it with a String.
+Checked 1 file: 1 error.
