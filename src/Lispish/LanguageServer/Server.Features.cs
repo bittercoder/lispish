@@ -242,6 +242,16 @@ internal sealed partial class Server
             return (signature, $"```lispish\n{signature}\n```\n{imported.WrittenForm} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
         }
 
+        // A protocol's functions are no definitions of the file's own, so they are looked for in its text.
+        var declaring = origin?.File.Text ?? text;
+        if (ProtocolText.Find(declaring, Syntax.Of(declaring), origin?.Name ?? name) is { } declared)
+        {
+            var signature = declared.Signature.ToString();
+            var note = declared.Signature.TypeNote();
+            return (signature, $"```lispish\n{signature}\n```\nfunction of the protocol {declared.Protocol}"
+                + (declared.Signature.Doc is null ? "" : $"\n\n{declared.Signature.Doc}") + (note is null ? "" : $"\n\n{note}"));
+        }
+
         if (Evaluator.Describe(name) is var (kind, builtIn))
         {
             var signature = builtIn ?? Evaluator.FormOf(name)?.Signature ?? name;

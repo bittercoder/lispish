@@ -25,14 +25,15 @@ depends on which of these features your editor supports.
 - **Class bodies** offer `property`, `method`, `static`, `constructor`, `event`, `:extends`, `:implements` and
   `:meta` when you type `(`.
 - **Inherited members** are offered inside `:implements` and `:extends`. Parameter help shows what each one takes and
-  returns, and lists the members an interface still needs.
+  returns, and lists the members an interface still needs. A method you declare in `definterface` shows its parts.
 - **Parameter names** are shown before the arguments of calls. They're left out for `& rest` parameters and when the
   argument has the same name.
 - **Coloring** tells functions, macros, variables, parameters and types apart, if your color theme does.
 
 ## Reading code
 
-- **Hover** shows the first line of your definition. For a built-in it shows the signature and documentation.
+- **Hover** shows the first line of your definition. For a built-in it shows the signature and documentation,
+  and for a [protocol](protocols.md)'s function its parameters and which protocol it's in.
 - **Go to definition**, **find references** and highlighting respect scope, so a local and a global with the same name
   are told apart. Quoted text isn't searched, and .NET members aren't followed.
 - **Outline** lists a file's definitions. **Symbol search** covers the workspace and finds names that contain your

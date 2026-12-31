@@ -39,8 +39,11 @@ internal sealed partial class Server
     private CallSignature? ImportedFunction(string uri, string name, int offset)
     {
         if (_workspace.Find(uri) is not { } file || _crossFile.OriginOf(file, name, offset) is not { } origin
-            || origin.File.Uri == file.Uri
-            || origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind is Definitions.Function or Definitions.Struct) is not { } imported
+            || origin.File.Uri == file.Uri)
+            return null;
+        if (ProtocolText.Find(origin.File.Text, Syntax.Of(origin.File.Text), origin.Name) is { } declared)
+            return declared.Signature;
+        if (origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind is Definitions.Function or Definitions.Struct) is not { } imported
             || SignatureOfDefinition(origin.File.Text, imported) is not { } its)
             return null;
         // A built-in module's function is named as it is written here.

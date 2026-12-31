@@ -27,28 +27,39 @@ public sealed partial class Completer
     }
 
     /// <summary>
-    /// How an inherited member is written, if the list is one in an :implements or :extends clause, and the cursor is past
-    /// its name; null otherwise.
+    /// How a member of an :implements or :extends clause is written, if the list is one and the cursor is past its name;
+    /// null otherwise. Where the member is not one that can be told of, only its parts are.
     /// </summary>
     internal SignatureLine? InheritedSignature(string text, Node list, int cursor)
     {
-        if (list is not { Head: { } head, Parent: { } clause }) return null;
-        var name = text[head.Start..head.End];
-        var written = list.Children.Count > 1 ? list.Children[1] : null;
+        if (list is not { Head: { } head, Parent: { } clause } || !IsMemberClause(text, clause)) return null;
+        var word = head.TextIn(text);
+        var named = word == "method" ? list.Children.ElementAtOrDefault(1) : head;
+        if (named is not { Kind: NodeKind.Atom }) return null;
+        var name = named.TextIn(text);
+        var written = list.Children.ElementAtOrDefault(list.Children.IndexOf(named) + 1);
         var given = written is { IsSequence: true } ? written.Children.Count - 1 : -1;
         var overloads = InheritedBy(text, clause).Where(m => m.Kind == MemberKind.Method && m.Name == name)
             .OrderBy(m => m.Parameters.Count == given ? 0 : 1).ThenBy(m => m.Parameters.Count).ToList();
-        if (overloads.Count == 0) return null;
 
-        var member = overloads[0];
-        var vector = $"[{string.Join(' ', member.Parameters.Select(p => p.Name).Prepend("this"))}]";
-        var label = $"({name} {vector} body...)";
-        var from = name.Length + 2;
-        var active = cursor <= head.End ? -1 : written is null || cursor <= written.End ? 0 : 1;
-        var hint = overloads.Count > 1 ? $"{member.Types} · {overloads.Count} overloads" : member.Types;
+        var member = overloads.FirstOrDefault();
+        var vector = member is null
+            ? "[this parameter...]"
+            : $"[{string.Join(' ', member.Parameters.Select(p => p.Name).Prepend("this"))}]";
+        var prefix = word == "method" ? "method " : "";
+        var label = $"({prefix}{name} {vector} body...)";
+        var from = prefix.Length + name.Length + 2;
+        var active = cursor <= named.End ? -1 : written is null || cursor <= written.End ? 0 : 1;
+        var hint = overloads.Count > 1 ? $"{member!.Types} · {overloads.Count} overloads" : member?.Types;
         return new SignatureLine(label, [(from, from + vector.Length), (from + vector.Length + 1, label.Length - 1)], active,
-            hint.Length > 0 ? hint : null) { Start = list.Start };
+            hint is { Length: > 0 } ? hint : null) { Start = list.Start };
     }
+
+    // Whether it is an :implements or :extends clause of a class, of reify, or of the members of a record or union.
+    private static bool IsMemberClause(string text, Node clause) =>
+        clause is { Head: { } head, Parent.Head: { } outer }
+        && head.TextIn(text) is ":implements" or ":extends"
+        && outer.TextIn(text) is "defclass" or "reify" or ":members";
 
     /// <summary>The members of the interface of an :implements clause that are not written yet, in words; else null.</summary>
     internal string? StillToImplement(string text, Node clause)
@@ -107,13 +118,11 @@ public sealed partial class Completer
 
     private List<Inherited> InheritedBy(string text, Node clause)
     {
-        if (clause is not { Head: { } head, Parent.Head: { } outer, Children: [_, { Kind: NodeKind.Atom } type, ..] }
-            || text[outer.Start..outer.End] is not ("defclass" or "reify"))
-            return [];
-        var word = text[head.Start..head.End];
-        if (word is not (":implements" or ":extends")) return [];
-        var name = text[type.Start..type.End];
-        if (InterfaceWritten(text, name) is { } written) return written;
+        if (!IsMemberClause(text, clause) || clause.Children.ElementAtOrDefault(1) is not { } type) return [];
+        var word = clause.Head!.TextIn(text);
+        // A generic interface may be written (Box Integer) or Box<Integer>.
+        var name = (type is { Kind: NodeKind.List, Head: { } generic } ? generic : type).TextIn(text);
+        if (InterfaceWritten(text, WithoutArguments(name)) is { } written) return written;
         if (!DotNet.TryFindType(ExpandAlias(name, text), out var found)) return [];
         return word == ":implements" ? found.IsInterface ? Abstract(found) : [] : Overridable(found);
     }
@@ -122,8 +131,8 @@ public sealed partial class Completer
     private List<Inherited>? InterfaceWritten(string text, string name)
     {
         string Word(Node node) => text[node.Start..node.End];
-        var form = Syntax.Of(text).Top.FirstOrDefault(n => n.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.Atom } named, ..]
-            && Word(head) == "definterface" && Word(named) == name);
+        var form = Syntax.Of(text).Top.FirstOrDefault(n => n.Children is [{ Kind: NodeKind.Atom } head, var named, ..]
+            && Word(head) == "definterface" && WithoutArguments(Word(named is { Head: { } generic } ? generic : named)) == name);
         if (form is null) return null;
 
         var found = new List<Inherited>();
@@ -150,6 +159,9 @@ public sealed partial class Completer
 
         return found;
     }
+
+    // Box of Box<Integer>.
+    private static string WithoutArguments(string name) => name.IndexOf('<') is var at and > 0 ? name[..at] : name;
 
     private static List<Inherited> Abstract(Type type) =>
     [

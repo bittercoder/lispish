@@ -467,6 +467,11 @@ public sealed partial class Completer(Evaluator evaluator)
             var required = export.SignatureAs(name);
             return new(required?.ToString(), export.Kind, export.Doc, null) { Types = required?.TypeNote() };
         }
+        if (text is not null && ProtocolText.Find(text, Syntax.Of(text), name) is { } declared)
+            return new(declared.Signature.ToString(), "generic", declared.Signature.Doc, null)
+            {
+                Types = declared.Signature.TypeNote()
+            };
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name))
         {

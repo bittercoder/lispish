@@ -191,13 +191,14 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
-            if (locals.Contains(name)) continue;
-
-            if (FormHelp.MemberForm(text, list) is null && completer.InheritedSignature(text, list, cursor) is { } inherited)
+            // A method that is being declared or written is named by its type, whatever else has the name.
+            if (MemberLine(text, list, cursor) is { } member)
             {
-                yield return ([inherited], 0);
+                yield return ([member], 0);
                 continue;
             }
+
+            if (locals.Contains(name)) continue;
 
             // A function of the program's own, in this file or another.
             var own = DefinedIn(text, syntax, name) ?? Elsewhere?.Invoke(name, head.Start);
@@ -473,7 +474,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             else if ((TextDefinition.Case(text, form, name) ?? TextDefinition.Of(text, form)) is { } definition
                 && text[definition.Name.Start..definition.Name.End] == name)
                 return SignatureOf(name, text, definition);
-        return null;
+        return ProtocolText.Find(text, syntax, name)?.Signature;
     }
 
     internal static CallSignature SignatureOf(string name, string text, TextDefinition.Found definition)
