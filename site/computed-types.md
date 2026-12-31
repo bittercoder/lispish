@@ -92,7 +92,7 @@ pattern fills, and the last case is `_`, so there is always an answer. It is usu
 (only 3)
 ;=> 3
 (only "three")
-;error> value must be Int32, but is "three", a String
+;error> value must be Int32, but was given "three", a String
 ```
 
 Hints show the answer, here `Int32`. Over `(or A B)`, each type is matched by itself and the results are joined. While
