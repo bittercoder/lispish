@@ -77,11 +77,7 @@ public sealed partial class Evaluator
             else break;
 
             if (index < 0 || types.Each[index] is not { } declared) continue;
-            var given = arguments[i];
-            if (IsRefused(given, declared, read))
-                yield return WrongType(name, declared, given, given.Position, call.Position);
-            else if (given is Symbol symbol && declaredAs(symbol) is { } from && NeverFits(from.Type, declared.Type))
-                yield return WrongName(name, declared, symbol, from);
+            if (Unfit(name, declared, arguments[i], call, read, declaredAs) is { } wrong) yield return wrong;
         }
     }
 
@@ -123,10 +119,54 @@ public sealed partial class Evaluator
     {
         NamedType { Arguments.Count: 0 } named => named.Name is "nil" or "Boolean" or "String" or "Char" or "Keyword"
                 or "Symbol" or "Integer" or "Number" or "List" or "Vector" or "Set" or "Map" or "Function"
+                or "Atom" or "Agent" or "TRef" or "Chan" or "Pid" or "Ref"
             || numbers && named.Name is "Byte" or "Int16" or "Int32" or "Int64" or "BigInteger" or "Double" or "Decimal",
         UnionType union => union.Choices.All(c => IsUnconverted(c, numbers)),
         _ => false
     };
+
+    /// <summary>The signature of a function of the core library that has types to judge by, or null.</summary>
+    internal CallSignature? LibrarySignature(string name) =>
+        ValueWithoutRunning(name) is BuiltinFunction or ClosureValue or GenericFunction
+        && SignaturesOf(name) is [var signature] && signature.Parameters.Any(p => p.Type is not null)
+            ? signature
+            : null;
+
+    /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, TypeExpr, SExprBase}, Func{Symbol, DeclaredParameter})"/>, of a library function.</summary>
+    internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
+        Func<SExprBase, TypeExpr, SExprBase> read, Func<Symbol, DeclaredParameter?> declaredAs)
+    {
+        var arguments = call.Rest.ToArray();
+        // A call with the wrong number of arguments is reported as that, and which was meant for which is not known.
+        if (!signature.Accepts(arguments.Length)) yield break;
+        var parameters = signature.Parameters;
+        var rest = parameters.FirstOrDefault(p => p.Kind == ParameterKind.Rest);
+        // One written as taking two arguments, as "[n [:drop | :slide]]" is, leaves the places after it uncertain.
+        var placed = parameters.TakeWhile(p => p.Kind is ParameterKind.Positional or ParameterKind.Optional && p.Arguments == 1).ToList();
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            Parameter? parameter;
+            if (i < placed.Count) parameter = placed[i];
+            else if (rest is not null) parameter = rest;
+            else if (i + 1 < arguments.Length && arguments[i] is KeywordValue keyword)
+            {
+                parameter = parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key && p.Name == keyword.Name);
+                i++;
+            }
+            else break;
+
+            if (parameter?.Type is not { } type) continue;
+            var declared = new DeclaredParameter(parameter.Name, type, type.ToString(), default);
+            if (Unfit(signature.Name, declared, arguments[i], call, read, declaredAs) is { } wrong) yield return wrong;
+        }
+    }
+
+    private EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
+        Func<SExprBase, TypeExpr, SExprBase> read, Func<Symbol, DeclaredParameter?> declaredAs) =>
+        IsRefused(given, declared, read) ? WrongType(function, declared, given, given.Position, call.Position)
+        : given is Symbol symbol && declaredAs(symbol) is { } from && NeverFits(from.Type, declared.Type)
+            ? WrongName(function, declared, symbol, from)
+            : null;
 
     private static EvalException WrongName(string function, DeclaredParameter declared, Symbol given, DeclaredParameter from)
     {

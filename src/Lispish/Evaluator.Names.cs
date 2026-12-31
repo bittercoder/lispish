@@ -22,13 +22,29 @@ public sealed partial class Evaluator
                     : $"({string.Join(" ", macro.Parameters.Select(p => p.ToSyntax()).Prepend(name))})"
                 : Brief(name);
             return written is { } brief
-                ? new StringValue(DocOf(name) is { } doc ? $"{brief}\n{doc}" : brief)
+                ? new StringValue(string.Join('\n', new[] { brief, TypesLine(name), DocOf(name) }.OfType<string>()))
                 : throw new EvalException($"doc-string: {name} is not defined", default);
         },
             signature: ["name"], doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
         _core.DefineType(_nameType);
         DefineRecordPredicate(_nameType, _core);
+    }
+
+    // The types of a library function, which its signature line leaves out; null if none of them says anything.
+    private string? TypesLine(string name)
+    {
+        if (!TryGlobalValue(name, out var value) || !IsLibrarys(Unprefixed(name), value)
+            || SignaturesOf(name) is not [var signature])
+            return null;
+        var parameters = signature.Parameters.Where(p => p.Type is { } type && !type.Equals(TypeExpr.Any))
+            .Select(p => $"{p.Name.Split(' ')[0]} {p.Type}").ToList();
+        var said = new[]
+        {
+            parameters.Count > 0 ? $"Types: {string.Join(", ", parameters)}." : null,
+            signature.Result is { } result && !result.Equals(TypeExpr.Any) ? $"Returns {result}." : null
+        };
+        return said.OfType<string>().ToList() is { Count: > 0 } found ? string.Join(' ', found) : null;
     }
 
     // (names [:kind...] [option...]) lists what can be named where it is called.
@@ -118,11 +134,17 @@ public sealed partial class Evaluator
         name = Unprefixed(name);
         IEnumerable<CallSignature> ways = value is MacroValue macro
             ? CallSignature.ReadAll(MacroText(name, macro))
-            : SignatureOfValue(name, value) is { } function ? [function] : [];
+            : SignatureOfValue(name, value) is { } function
+                ? [IsLibrarys(name, value) ? LibraryTypes.Apply(name, function) : function]
+                : [];
         var definedAt = value is ClosureValue closure ? closure.DefinedAt
             : value is GenericFunction generic ? generic.DefinedAt : default;
         return [.. ways.Select(s => s with { Doc = doc, DefinedAt = definedAt })];
     }
+
+    // Whether a value is what the language itself has by a name.
+    private bool IsLibrarys(string name, SExprBase value) =>
+        _core.TryLookup(name, out var library) && ReferenceEquals(library, value);
 
     // How a function is called, or null for a value that does not say.
     private static CallSignature? SignatureOfValue(string name, SExprBase value) => value switch

@@ -115,7 +115,7 @@ the return value.
 ;out> The area of a circle of radius r.
 ;out> It uses pi from System.Math.
 (doc-string 'inc)
-;=> "(inc x)\nx plus 1."
+;=> "(inc x)\nTypes: x Number. Returns Number.\nx plus 1."
 ```
 
 `(doc name)` prints how a function or form is written, then its docstring. It works on built-in names too.
