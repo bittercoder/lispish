@@ -42,7 +42,9 @@ means, which the error shows. `(suggest :csv :tsv)` lists values without refusin
 `:one-for-all` is the member `OneForAll`. A keyword becomes the enum's value where a `Restart` is asked for, and `=`,
 `case` and `match` compare the two, as above.
 
-A keyword that names no member is an error there too.
+A keyword that names no member is an error there too. Elsewhere the value is the enum's, not the keyword: it doesn't
+look up a `:red` key, and `(equals c :red)` is false. Only a parameter or `def` declared as the enum itself converts, so
+the items of a `(List Restart)` stay keywords.
 
 ## .NET enums
 
