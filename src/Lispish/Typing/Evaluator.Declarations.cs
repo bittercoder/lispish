@@ -8,6 +8,8 @@ public sealed partial class Evaluator
     // The texts whose declare-dotnet-assembly leaves them out.
     private readonly HashSet<SourceText> _declaredForOthers = new(ReferenceEqualityComparer.Instance);
 
+    internal void UsePackages(PackageScope packages) => _packages = packages;
+
     internal void EvalDeclareDotnet(List form, Environment env)
     {
         var declaration = DotNetDeclaration.Read(form);

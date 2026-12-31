@@ -6,7 +6,7 @@ namespace Lispish;
 /// <param name="Effect">"pure", "reads" or "effects"; null where the line says nothing of it.</param>
 /// <param name="Of">The parameter whose function's effect the member has besides.</param>
 internal sealed record MemberLine(
-    Type Type, string? Member, IReadOnlyList<(string Name, Type? Type)>? Parameters, string? Effect, string? Of);
+    Type Type, string? Member, IReadOnlyList<(string Name, string? Type)>? Parameters, string? Effect, string? Of);
 
 /// <summary>What is declared of a member, over the overloads that a call may pick.</summary>
 /// <param name="Effect">The most cautious of "pure", "reads" and "effects".</param>
@@ -82,10 +82,16 @@ internal sealed class DeclarationSet
                && (count <= parameters.Length || parameters is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute)));
     }
 
-    internal static bool Matches(IReadOnlyList<(string Name, Type? Type)> written, ParameterInfo[] parameters) =>
+    internal static bool Matches(IReadOnlyList<(string Name, string? Type)> written, ParameterInfo[] parameters) =>
         written.Count == parameters.Length
         && written.Zip(parameters).All(p => p.First.Name == p.Second.Name
-            && (p.First.Type is null || DotNetDeclarations.Definition(p.Second.ParameterType) == DotNetDeclarations.Definition(p.First.Type)));
+            && (p.First.Type is null || IsOfType(p.Second.ParameterType, p.First.Type)));
+
+    // A type that is written is the parameter's by its full name, or else by its own name, as Int32 and T are.
+    private static bool IsOfType(Type parameter, string written) =>
+        DotNetDeclarations.Named(written) is { } named
+            ? DotNetDeclarations.Definition(parameter) == DotNetDeclarations.Definition(named)
+            : parameter.Name == written;
 }
 
 /// <summary>

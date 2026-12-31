@@ -75,7 +75,7 @@ internal sealed record DotNetDeclaration(Symbol Type, DotNetDeclaration.Clause W
             yield return new MemberLine(type, member.Member!.Name,
                 member.Parameters is null
                     ? null
-                    : [.. member.Parameters.Select(p => (p.Name.Name, p.Type is Symbol written ? named(written.ToSyntax()) : null))],
+                    : [.. member.Parameters.Select(p => (p.Name.Name, (p.Type as Symbol)?.ToSyntax()))],
                 member.Effect, member.Of);
     }
 

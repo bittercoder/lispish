@@ -433,6 +433,12 @@ internal sealed class SymbolResolver
                     return;
                 case SetValue set: WalkAll(set.Items, scope); return;
                 case MapValue map: WalkAll(map.Items.SelectMany(p => new[] { p.Key, p.Value }), scope); return;
+                // A declaration names .NET's types and members, none of which is a name of the program's.
+                case List { IsEmpty: false, First: Symbol { Package: null, Name: "declare-dotnet" } head } declaration
+                    when scope.Find(head.Name) is null:
+                    if (_data == 0 && declaration.Position.IsKnown) Record(declaration, scope);
+                    Reference(head, scope);
+                    return;
                 case List { IsEmpty: false } list:
                     var canWait = _canWait;
                     var data = _asData.Contains(list);

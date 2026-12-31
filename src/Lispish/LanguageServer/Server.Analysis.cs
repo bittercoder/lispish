@@ -41,7 +41,7 @@ internal sealed partial class Server
     private static readonly HashSet<string> NotCalls =
     [
         "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
-        "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
+        "extend", "reify", "defserver", "declare-dotnet", "flow", "pipeline", "import", "module", "require", "quote",
         "quasiquote", .. DefinitionHeads.Functions
     ];
 
@@ -151,7 +151,8 @@ internal sealed partial class Server
         _worked[uri] = (text, worked);
         WrongMetadata(file, text, lists, names, result, seen);
         WrongConstraints(uri, text, lists, names, result, seen);
-        WrongEffects(text, lists, result, seen);
+        WrongEffects(file, text, lists, result, seen);
+        WrongDeclarations(file, text, lists, resolver, Add);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
