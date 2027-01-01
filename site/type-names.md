@@ -16,6 +16,8 @@ A type is written after `:type` or `:returns`. This page lists the ones that Lis
 | `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Array`, `Seq` | A collection. `(List Int32)` checks [the items](shapes.md) too |
 | `{:street String}`, `(Tuple A B)`, `(fn [A] B)` | A [shape](shapes.md), a fixed list, or a function |
 | `Pid`, `Ref`, `Atom`, `TRef`, `Agent`, `Chan` | A process's id, a reference, an atom, a tref, an agent or a channel |
+| `(Atom T)`, `(TRef T)` | An atom or a tref that [holds a `T`](#atoms-trefs-and-tasks) |
+| `Task`, `(Task T)` | A .NET task, and one whose result is a `T` |
 | `Frame`, `GroupedFrame`, `Plan` | A [data frame](data-frames.md), its groups, or a lazy plan. See [column types](frames-types.md) |
 | `Any`, `Object` | Anything, or anything but `nil` |
 | `(one-of :a :b)`, `(suggest :a :b)` | [One of the values](value-sets.md), or any value with those offered |
@@ -37,6 +39,31 @@ so give one of them another with `:as`.
 
 C#'s `int`, `long`, `string` and `bool` work as types, and the editor offers to write `Int32`, `Int64`, `String` or
 `Boolean` in their place.
+
+## Atoms, trefs and tasks
+
+`(Atom T)` and `(TRef T)` say what an atom or a [tref](transactions.md) holds, so `check` knows what `deref` returns.
+
+```lisp
+(def (total :type (Atom Integer)) (atom 0))
+
+(defn next-total [] :returns Integer
+  (+ @total 1))
+
+(next-total)
+;=> 1
+```
+
+When the program runs, the value held at that moment is checked. A later `reset!` or `swap!` isn't checked at run time.
+`check` reports one that writes another type.
+
+`(Task T)` is a task with a result of type `T`, which is the type `await` gives you. The result isn't checked at run
+time, because the task may not have finished.
+
+```lisp
+(defn-async twice [(work :type (Task Integer))] :returns Integer
+  (* 2 (await work)))
+```
 
 ## Bounds and tests
 

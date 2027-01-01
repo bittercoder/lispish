@@ -155,6 +155,11 @@ internal sealed partial class Inference
             case "check-on-error" when parts.Length == 5:
                 result = TypeOf(parts[4]);
                 return true;
+            // What decides it is given back, so it is a Boolean only where every part is.
+            case "and" or "or" when parts.Length > 1:
+                var decided = parts.Skip(1).Select(TypeOf).ToList();
+                result = decided.All(d => d is not null && (d.Type.Equals(Never) || d.Type.Equals(new NamedType("Boolean")))) ? new(new NamedType("Boolean")) : null;
+                return true;
             case "quote" when parts.Length == 2:
                 result = Quoted(parts[1]);
                 return true;
@@ -201,6 +206,12 @@ internal sealed partial class Inference
             case "loop" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
+            case "deref" when parts is [_, var target] && TypeOf(target) is { } cellOf && HeldBy(cellOf.Type) is { } item:
+                result = cellOf with { Type = item, Why = $"{Said(target)} holds {Unify.Show(item)}" };
+                return true;
+            case "await" when parts is [_, var task] && TypeOf(task) is { } held && HeldBy(held.Type, TypeNames.Task) is { } given:
+                result = held with { Type = given, Why = $"{Said(task)} gives {Unify.Show(given)}" };
+                return true;
             case "await" when parts is [_, List { IsEmpty: false, First: Symbol called }] && Awaited(called) is { } awaited:
                 result = awaited;
                 return true;
@@ -214,6 +225,10 @@ internal sealed partial class Inference
             case "swap!" when parts.Length > 2:
                 result = Swap(call);
                 return result is not null;
+            // Gives nil, which the signature says; what it writes is checked as a swap!'s is.
+            case "commute!" when parts.Length > 2:
+                Swap(call);
+                return false;
             case "apply" when parts.Length > 2:
                 result = Applied(parts[1], parts[2..]);
                 return true;

@@ -52,14 +52,14 @@ Both images are on GitHub's container registry, for x64 and Arm.
 Both start in `/app`, and their arguments go to the tool. To run a file in the current folder:
 
 ```sh
-docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.6 hello.lsp
+docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.8 hello.lsp
 ```
 
 A release `1.2.3` is tagged `1.2.3`, `1.2` and `1`. The shorter tags move to newer releases. A prerelease only has its
 own tag, and there's no `latest` tag.
 
 The images run on .NET 11. New in 0.6.6, each tag also has a .NET 10 version that ends in `-net10.0`, such as
-`lispish:0.6-net10.0`. Use the same ending on both images of a Dockerfile. The .NET 10 images can't define a
+`lispish:0.8-net10.0`. Use the same ending on both images of a Dockerfile. The .NET 10 images can't define a
 [union of .NET types](union-types.md) or a [closed class](closed-classes.md).
 
 ## A web program in a container
@@ -67,12 +67,12 @@ The images run on .NET 11. New in 0.6.6, each tag also has a .NET 10 version tha
 [`lispish new web`](projects.md#starting-a-project) writes these files for you. To do it by hand, make your program a [project](projects.md), restore it in the `lispish` image and copy it into `lispish-web`:
 
 ```dockerfile
-FROM ghcr.io/bittercoder/lispish:0.6 AS build
+FROM ghcr.io/bittercoder/lispish:0.8 AS build
 COPY project.lsp lispish.lock.jso[n] ./
 RUN lispish restore --locked
 COPY . .
 
-FROM ghcr.io/bittercoder/lispish-web:0.6
+FROM ghcr.io/bittercoder/lispish-web:0.8
 COPY --from=build /app .
 ```
 
