@@ -93,7 +93,7 @@ The functions of the core library have types too, and `doc` shows them:
 ```lisp
 (doc take)
 ;out> (take n coll)
-;out> Types: n Number, coll (or (Seq A) nil). Returns (Seq A).
+;out> Types: n Number, coll (or (Seq A) nil). Returns (LazySeq A).
 ;out> Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.
 ```
 

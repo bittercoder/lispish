@@ -9,7 +9,7 @@ public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, I
     // The type that this item and all after it were found to fit.
     internal object? Checked;
 
-    internal override string KindName => KindNames.List;
+    internal override string KindName => "Seq";
 
     public bool TryUncons(out SExprBase first, out ISequence rest)
     {
@@ -33,7 +33,7 @@ public sealed record LazySeq : SExprBase, ISequence
     // The type that each item is checked against as it is made.
     internal object? Checked;
 
-    internal override string KindName => KindNames.List;
+    internal override string KindName => "LazySeq";
 
     private Func<ISequence>? _produce; // null once it has run
     private volatile ISequence? _value; // what it produced, which may itself still be lazy

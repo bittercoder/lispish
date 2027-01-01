@@ -1,0 +1,11 @@
+error: Wrong type
+  ┌─ cli-check-lazy-result-for-list.lsp:1:68
+  │
+1 │ (defn positive [(ys :type (List Integer))] :returns (List Integer) (filter pos? ys))
+  │                           -------------- ys is declared (List Integer)
+  │                                                                    ^^^^^^^^^^^^^^^^ this is a lazy sequence, not (List Integer)
+
+positive: the result must be (List Integer), but was given (filter pos? ys), which is a lazy sequence
+
+Declare the result as (Seq Integer), which takes any sequence.
+Checked 1 file: 1 error.
