@@ -153,6 +153,14 @@ internal static class TypeSyntax
         }
 
         TypeExpr[] Arguments() => [.. rest.Select(r => Read(r, naming))];
+        // The only case of a generic union, named as the union is, is held by its record, as check reads it. Applied to
+        // types, the name is the union's.
+        if (rest.Length > 0 && meant is DeclaredType
+            {
+                IsRecord: true,
+                Declared: { CaseName: null, Arguments.Count: 0, Definition: { Kind: TypeDefKind.Sum, Parameters.Count: > 0 } sum }
+            })
+            meant = sum.Reference();
         if (meant is GenericType open)
             return rest.Length == open.Variables.Count
                 ? open.Apply(Arguments())
@@ -161,7 +169,7 @@ internal static class TypeSyntax
                     $"Write ({head.Name} {string.Join(' ', open.Variables)}), with a type in place of each.");
         // One that only the program knows, as where it is read without what it requires, is taken as it stands.
         var known = meant.Equals(TypeExpr.Any) || meant is NamedType plain && plain.Name == head.Name;
-        return known && rest.Length > 0 && !BuiltInType.All.ContainsKey(Canonical(head.Name)) && head.Name.Split('/')[^1] is [>= 'A' and <= 'Z', ..]
+        return known && rest.Length > 0 && !BuiltInType.All.ContainsKey(Canonical(head.Name)) && (head.Name.Split('/')[^1] is [>= 'A' and <= 'Z', ..] || Evaluator.IsNotedGeneric(head.Name))
             ? new NamedType(head.Name, Arguments())
             : null;
     }

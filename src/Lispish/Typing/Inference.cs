@@ -73,6 +73,9 @@ internal interface ITypeSource
     // positions.
     (string Parameter, List Test)? TestOf(Symbol head);
 
+    // The library's Flow, whatever the program calls by that name.
+    TypeExpr? GraphType { get; }
+
     // Whether a type given where another is taken is to be reported.
     Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup);
 

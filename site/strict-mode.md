@@ -89,7 +89,11 @@ pattern names a [union](unions.md) case, its variables get the types of that cas
 It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the file only uses it through its name. This
 doesn't work for an agent created with options such as `:error-handler`.
 
-When you `await` a call to a `defn-async` function, you get the type in its `:returns`.
+When you `await` a call to a `defn-async` function, you get the type in its `:returns`. The same is true if you give
+the task a name and `await` it later.
+
+The [flow](flows.md) that `flow` or `pipeline` defines has the type `Flow`. You can write that type on a parameter or
+after `:returns`. The parameters of a [`defendpoints`](web-services.md) route have the types that you write for them.
 
 You can't pass a [union](unions.md) where one specific case is needed, such as a `shape` to a parameter of type
 `circle`. Use `match` to get the case first.

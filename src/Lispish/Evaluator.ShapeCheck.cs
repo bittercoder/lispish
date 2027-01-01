@@ -21,6 +21,20 @@ public sealed partial class Evaluator
 
         return Raised(() =>
         {
+            var outer = _notedUnions;
+            _notedUnions = unions ?? outer;
+            try
+            {
+                Check();
+            }
+            finally
+            {
+                _notedUnions = outer;
+            }
+        });
+
+        void Check()
+        {
             var context = new EvalContext(this, env);
             special?.Check?.Invoke(context, form);
             special?.CheckStatically?.Invoke(context, form);
@@ -51,7 +65,7 @@ public sealed partial class Evaluator
                     break;
                 case { } word: CheckNamesBound(word, form); break;
             }
-        });
+        }
     }
 
     // What the unions above this one in a text define, which running it would know of by their records.
@@ -63,7 +77,12 @@ public sealed partial class Evaluator
         public bool AtTop { get; set; }
 
         public Dictionary<string, string> Cases { get; } = new(StringComparer.Ordinal);
+
+        public HashSet<string> Generic { get; } = new(StringComparer.Ordinal);
     }
+
+    // Whether a union above the form being checked is declared with type variables, whatever case its name starts with.
+    internal static bool IsNotedGeneric(string name) => _notedUnions?.Generic.Contains(name) == true;
 
     // Set while a check expands a macro, which may be on the evaluator that a session runs on, so must leave no mark.
     [ThreadStatic] private static bool _checking;
@@ -73,6 +92,7 @@ public sealed partial class Evaluator
     private void CheckUnion(List form, Environment env, NotedUnions? unions)
     {
         if (!env.TryLookup("defunion", out var value) || value is not MacroValue macro) return;
+        var outer = _notedUnions;
         (_notedUnions, _checking) = (unions, true);
         try
         {
@@ -96,10 +116,13 @@ public sealed partial class Evaluator
             foreach (var old in unions.Cases.Where(c => c.Value == union).Select(c => c.Key).ToList())
                 unions.Cases.Remove(old);
             foreach (var name in cases) unions.Cases[name] = union;
+            unions.Generic.Remove(union);
+            if (form.Count > 1 && form[1] is Symbol written && GenericName.Split(written.Name).Variables.Count > 0)
+                unions.Generic.Add(union);
         }
         finally
         {
-            (_notedUnions, _checking) = (null, false);
+            (_notedUnions, _checking) = (outer, false);
         }
     }
 

@@ -91,7 +91,7 @@ public class TypeQueryTests
     [Theory]
     [InlineData("(types :with :total)", "Line Order")]
     [InlineData("(types :with :radius)", "Shape circle")]
-    [InlineData("(types :alias)", "Line")]
+    [InlineData("(types :alias)", "Flow Line")]
     public void Types_are_filtered(string query, string expected) =>
         Assert.Equal(expected, Run($"{Shop}\n(join \" \" (map (fn [t] (str (:name t))) {query}))").Trim('"'));
 

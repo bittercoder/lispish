@@ -55,6 +55,7 @@ internal sealed partial class Server
 
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
         (string, List)? ITypeSource.TestOf(Symbol head) => TestOf(head);
+        public TypeExpr? GraphType { get; set; }
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);
 
         bool ITypeSource.IsLanguage(Symbol head) => IsLanguage(head);
