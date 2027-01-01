@@ -155,6 +155,9 @@ internal sealed partial class Inference
             case "check-on-error" when parts.Length == 5:
                 result = TypeOf(parts[4]);
                 return true;
+            case "quote" when parts.Length == 2:
+                result = Quoted(parts[1]);
+                return true;
             case "do":
                 result = Last(parts[1..]);
                 return true;
@@ -182,6 +185,10 @@ internal sealed partial class Inference
                     result = result is null || TypeOf(other) is not { } next
                         ? null
                         : new(Unify.Join(NotNil(result.Type), next.Type));
+                return true;
+            // What the libraries say of a value without checking it.
+            case "%assume" when parts.Length == 3:
+                result = source.ReadType(parts[1], []) is { } assumed ? new(assumed, $"it is taken to be {assumed}") : null;
                 return true;
             case "expect" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } expected && (TakesExpectedAny || !expected.Equals(TypeExpr.Any))

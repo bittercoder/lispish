@@ -98,17 +98,16 @@ internal sealed partial class Server
             };
             _typeSource.CalleeOf = head =>
             {
-                if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
-                    || use.IsLocal || _reassigned.Contains(use.Name))
-                    return null;
-                if (Records().GetValueOrDefault(use.Name) is DeclaredType { IsRecord: true } record)
+                if (GlobalName(head) is not { } name) return null;
+                if (Records().GetValueOrDefault(name) is DeclaredType { IsRecord: true } record)
                     return new Callable.Constructor(record);
-                var found = CalleeOnce(use.Name);
+                var found = CalleeOnce(name);
                 if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
-                if (Made(use.Name) is { } made) return new Callable.Library(made);
-                var library = LibraryOnce(use.Name);
+                if (Made(name) is { } made) return new Callable.Library(made);
+                var library = LibraryOnce(name);
                 return library is null || !server.LibraryClaims ? null : new Callable.Library(library);
             };
+            _typeSource.TestOf = head => GlobalName(head) is { } name ? TestOnce(name) : null;
             _typeSource.DotNetCall = call =>
             {
                 if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return null;
@@ -146,6 +145,13 @@ internal sealed partial class Server
 
         // The namespaces that the file imports, or null where one may bring extension methods that are not loaded here.
         public string[]? Imports { get; private set; }
+
+        // The name that a head has, where it is not a local's and nothing is set! to it.
+        private string? GlobalName(Symbol head) =>
+            head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use)
+            && !use.IsLocal && !_reassigned.Contains(use.Name)
+                ? use.Name
+                : null;
 
         private void SetUpMembers()
         {
@@ -245,9 +251,9 @@ internal sealed partial class Server
                     Hint = hint
                 }, at, message, code);
 
-            _typeSource.Refuses = judgements.Reports;
-            _typeSource.Report = (message, at, label, origin, hint) =>
-                JudgedWith("Wrong type", "wrong-type", message, at, label, origin, hint);
+            _typeSource.Raises = (site, given, wanted, fromLookup) => judgements.Raised(site, given, wanted, fromLookup);
+            _typeSource.Report = (message, at, label, origin, hint, raised) =>
+                JudgedWith(Evaluator.TitleOf(raised), CodeOf(raised), message, at, label, origin, hint);
             _typeSource.MayLackKey = (message, at, label, origin, hint) =>
             {
                 if (Policy.Asks(Question.SomeCasesLackKey)) JudgedWith("Unknown field", "strict", message, at, label, origin, hint);

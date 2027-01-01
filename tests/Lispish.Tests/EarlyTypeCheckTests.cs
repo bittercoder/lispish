@@ -44,7 +44,7 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(defn f<T> [(x :type T)] (expect T x))\n(f 1)")]
     [InlineData("(cast Nope 1)")]
     [InlineData("(as Nope 1)")]
-    [InlineData("(cast String 1)")]
+    [InlineData("(cast Integer 1)")]
     [InlineData("(cast List<Nope> 1)")]
     [InlineData("(defclass Box (method Get [this (v Object)] Object (cast Nope v)))\n(.Get (new Box) 1)")]
     public void Check_says_what_running_says(string source)
@@ -109,7 +109,6 @@ public sealed class EarlyTypeCheckTests
     [InlineData(Sleep + "(let [nap identity] (nap \"x\"))")]
     [InlineData(Sleep + "(defn nap [s] s)\n(nap \"x\")")]
     [InlineData(Sleep + "(defn f [(n :type Number)] (nap n))")]
-    [InlineData(Sleep + "(defn f [&optional (n :type String)] (nap n))\n(nap")]
     [InlineData("(mystery-nap \"x\")")]
     [InlineData("(defn g [(l :type List)] l)\n(defn f [& (xs :type Integer)] (g xs))")]
     [InlineData("(defmacro name-of [(s :type Symbol)] (str s))\n(def (title :type String) \"a\")\n(name-of title)")]
@@ -136,6 +135,7 @@ public sealed class EarlyTypeCheckTests
     [InlineData(Sleep + "(map nap [\"x\"])")]
     [InlineData(Sleep + "(nap (identity \"1\"))")]
     [InlineData(Sleep + "(def x \"a\")\n(nap x)")]
+    [InlineData(Sleep + "(defn f [&optional (n :type String)] (nap n))\n(nap")]
     public void What_can_be_worked_out_is_judged(string source) => Assert.Single(Found(source));
 
     [Theory]

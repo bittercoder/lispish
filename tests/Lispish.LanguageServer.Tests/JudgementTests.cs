@@ -7,7 +7,7 @@ public class JudgementTests
     private static IReadOnlyList<Judgement> Judged(string text, bool strict) =>
         new Checker(() => new Evaluator(), strict: strict).Judgements(text);
 
-    // Neither mode reports a value that may be nil, and both record it.
+    // Both modes record a value that may be nil, whether or not it is reported.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
