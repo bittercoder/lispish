@@ -33,10 +33,12 @@ public sealed partial class Evaluator
         static List Strings(IEnumerable<string> items) => new([.. items.Distinct().Select(i => new StringValue(i))]);
     });
 
-    // (%pattern-refusal pattern written) refuses a pattern that should be a type's and is not, and gives nil otherwise.
+    // (%pattern-refusal pattern) is whether a pattern that should be a type's is not. With the pattern as it was written
+    // too, it refuses one that is not.
     private void DefinePatternRefusal() => DefineBuiltin("%pattern-refusal", args =>
     {
-        if (PatternRefusal.Of((List)args[1]) is not var (label, message, hint)) return NilValue.Instance;
+        if (PatternRefusal.Of((List)args[^1]) is not var (label, message, hint)) return Boolean(false);
+        if (args.Count == 1) return Boolean(true);
         throw new EvalException(message, args[0].Position)
         {
             Explain = _ => new Diagnostic("Unknown pattern") { Primary = new Label(default, label), Hint = hint }

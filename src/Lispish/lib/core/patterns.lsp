@@ -199,7 +199,7 @@
         (%match-record? pattern)
         (do (%match-case pattern)
           (%match-distinct (apply concat (map %match-names (rest pattern)))))
-        :else (do (%pattern-refusal pattern (%match-written pattern))
+        :else (do (when (%pattern-refusal pattern) (%pattern-refusal pattern (%match-written pattern)))
                 (%match-distinct (apply concat (map %match-names (%match-type-parts pattern)))))))
 
 ;  The names that a pattern bound by the compiler, rather than rewritten from another pattern, binds.
