@@ -1,0 +1,17 @@
+error: Value not allowed
+  ┌─ types-deftype-definition-shown.lsp:3:7
+  │
+2 │ (defn size [(n :type Small)] n)
+  │                      ----- n is declared here
+3 │ (size 20)
+  │       ^^ this is an Integer
+
+size expects n to be:
+
+    Small, which is (Integer :min 1 :max 10)
+
+But it was given:
+
+    20
+
+Give n a value that fits, or change its declared type.

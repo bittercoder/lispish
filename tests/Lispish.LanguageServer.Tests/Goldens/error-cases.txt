@@ -551,6 +551,8 @@ both 1:25-1:33 warning bad-form: metadata cannot go on this | A target is one of
 both 1:32-1:45 warning bad-form: this has no :type | Write it as (name :type String).
 == tests/Lispish.Tests/ErrorCases/defprotocol-same-name.lsp
 both 1:20-1:24 warning bad-form: this is the protocol's name too | Name the function for what it does, as in (defprotocol Shown (show [x])).
+== tests/Lispish.Tests/ErrorCases/defrecord-type-variables.lsp
+both 1:12-1:19 warning bad-form: a record takes no type variables | Write (defunion cell<A> (cell (value :type A))), with your own fields in place of value.
 == tests/Lispish.Tests/ErrorCases/deftype-hyphen-name.lsp
 strict 1:7-1:8 hint strict: g returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 2:12-2:19 warning bad-form: deftype cannot take this name | Call it NodeId.
@@ -694,8 +696,6 @@ both 3:4-3:5 error flow-duplicate-id: flow f: node id "a" is used by an earlier 
 both 3:4-3:5 error flow-input-arity: flow f: a sink takes exactly 1 input, got 3
 both 3:34-3:41 error flow-unbound-input: flow f: input ":buffer" is not a node
 both 3:42-3:43 error flow-unbound-input: flow f: input "5" is not a node; did you mean "a"?
-== tests/Lispish.Tests/ErrorCases/flow-empty.lsp
-both 1:19-1:20 warning undefined-symbol: 'f' is not defined
 == tests/Lispish.Tests/ErrorCases/flow-graph-add-node.lsp
 both 1:16-1:17 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-add-policy.lsp
@@ -735,7 +735,6 @@ both 2:4-2:5 error flow-unread-output: flow f: output is not read; connect it or
 both 3:3-3:16 error flow-bad-clause: flow f: a node is written (id descriptor [:in ref...])
 both 4:32-4:33 error flow-unbound-input: flow f: input "b" is not a node; did you mean "a"?
 == tests/Lispish.Tests/ErrorCases/flow-node-symbol.lsp
-both 1:14-1:15 warning undefined-symbol: 'f' is not defined
 both 2:21-2:23 error wrong-type: this is a Keyword | Pass a value of type Symbol in its place.
 == tests/Lispish.Tests/ErrorCases/flow-nothing-connected.lsp
 both 1:10-1:11 error flow-unread-output: flow f: output is not read; connect it or end it with a sink
@@ -2059,6 +2058,9 @@ both 1:42-1:45 warning bad-form: this pattern cannot be read | Invalid pattern '
 both 1:39-1:47 warning bad-form: this does not suit the type | Write :matches on String, or use where.
 == tests/Lispish.Tests/ErrorCases/types-bound-wrong-type.lsp
 both 1:33-1:37 warning bad-form: this does not suit the type | Bound a length with :min-length or :max-length, or write :max on Integer or Number.
+== tests/Lispish.Tests/ErrorCases/types-deftype-definition-shown.lsp
+strict 2:7-2:11 hint strict: size returns Small, as worked out | Write it, so that it is checked and stays so.
+both 3:7-3:9 error wrong-type: this is an Integer | Give n a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/types-deftype-form.lsp
 both 1:1-1:15 warning bad-form: this is not a name and then a type | Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535)).
 == tests/Lispish.Tests/ErrorCases/types-deftype-not-name.lsp

@@ -21,7 +21,7 @@ public sealed partial class Evaluator
                     Primary = new Label(default, pointsAtIt ? $"this is {kind}" : $"{where} is {kind}"),
                     Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                     ExpectedIntro = $"{name} expects {where} to be:",
-                    Expected = expected,
+                    Expected = WithDefinition(wrong.Type, expected),
                     ActualIntro = "But it was given:",
                     Actual = shown,
                     Hint = declared.BuiltIn
