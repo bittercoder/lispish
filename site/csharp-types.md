@@ -63,7 +63,6 @@ C# checks types when you compile. A Lispish program runs without that step.
 Running a program doesn't check the whole of it first. A wrong call throws when it's reached, and one that's never
 reached doesn't. Run [`lispish check`](tools.md) in your build to find wrong values ahead of time.
 
-
 [`lispish publish`](publishing.md) checks the project first, and stops on an error.
 
 A value of unknown type passes `lispish check`. *Strict mode* reports it, and is the closest thing to what you're used
