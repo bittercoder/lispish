@@ -308,13 +308,18 @@ public sealed partial class Evaluator
 
     private static EvalException Said(Question raised, string function, DeclaredParameter declared, SExprBase given,
         DeclaredParameter from) =>
-        raised == Question.MayBeNil
-            ? MayBeNil(function, declared, given, from)
+        raised is Question.MayBeNil or Question.NilFromLookup
+            ? MayBeNil(raised, function, declared, given, from)
             : WrongKnown(function, declared, given, from);
 
-    internal static string TitleOf(Question raised) => raised == Question.MayBeNil ? "May be nil" : "Wrong type";
+    internal static string TitleOf(Question raised) => raised switch
+    {
+        Question.MayBeNil => "May be nil",
+        Question.NilFromLookup => "Lookup may give nil",
+        _ => "Wrong type"
+    };
 
-    private static EvalException MayBeNil(string function, DeclaredParameter declared, SExprBase given,
+    private static EvalException MayBeNil(Question raised, string function, DeclaredParameter declared, SExprBase given,
         DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? declared.Written;
@@ -336,7 +341,7 @@ public sealed partial class Evaluator
         var source = from.At.IsKnown ? from.Why ?? $"{from.Name} is declared {from.Written}" : null;
         return new EvalException(message, given.Position)
         {
-            Explain = _ => new Diagnostic(TitleOf(Question.MayBeNil))
+            Explain = _ => new Diagnostic(TitleOf(raised))
             {
                 Primary = new Label(default, $"this {nil}, as it is {from.Type}"),
                 Secondary = source is null ? [] : [new Label(from.At, source)],

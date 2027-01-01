@@ -110,7 +110,8 @@ Give a value for `nil` with `??`, test with `some?` or `if-let`, or declare `(or
 ```
 
 These errors have the code `may-be-nil`. You can change how your editor shows them with
-`lispish.diagnostics.severity`. A `nil` that comes from `first`, `second`, `last`, `nth` or `get` isn't reported.
+`lispish.diagnostics.severity`. The `nil` that `first`, `second`, `last`, `nth` and `get` give when there's nothing to give has its own
+code, `nil-lookup`, so you can turn it down by itself.
 
 ## What it doesn't find
 
@@ -119,7 +120,6 @@ passes, and so do the mistakes below. A program with one of them can fail a type
 value.
 
 - A value that may be of another type, such as an `(or String Integer)` passed to a `String` parameter.
-- `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - `set!` giving a `defmethod` parameter or a setter's value another type. It fails when it runs for a `defmethod`.
 - A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
