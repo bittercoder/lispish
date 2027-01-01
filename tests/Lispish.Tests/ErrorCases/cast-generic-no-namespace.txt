@@ -1,0 +1,9 @@
+error: Unknown .NET type
+  ┌─ cast-generic-no-namespace.lsp:1:16
+  │
+1 │ (println (cast List<int> (new System.Collections.Generic.Queue<int>)))
+  │                ^^^^^^^^^ no type is named List<int>
+
+Did you mean System.Collections.Generic.List<int>?
+
+    (println (cast System.Collections.Generic.List<int> (new System.Collections.Generic.Queue<int>)))

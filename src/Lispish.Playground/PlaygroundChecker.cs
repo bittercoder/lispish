@@ -33,12 +33,7 @@ public sealed class PlaygroundChecker
     /// <summary>What is wrong with the program, in the order of where it is.</summary>
     public IReadOnlyList<PlaygroundProblem> Check(string source)
     {
-        var findings = _checker.Value.CheckText(source).ToList();
-        var closed = Closed(source);
-        // What does not parse is judged as far as it has been written.
-        if (closed != source) findings.AddRange(_checker.Value.CheckText(closed).Where(f => f.Range.Start < source.Length));
-
-        return [.. findings
+        return [.. _checker.Value.CheckText(source)
             .Where(f => f.Severity <= 2) // errors and warnings
             .OrderBy(f => f.Range.Start)
             .Select(f =>
@@ -47,14 +42,13 @@ public sealed class PlaygroundChecker
                 return new PlaygroundProblem(
                     start, length, f.Severity == 1 ? "error" : "warning",
                     Said(f),
-                    [.. f.Fixes.Where(fix => fix.Edits.All(e => e.End <= source.Length))
-                        .Select(fix => new PlaygroundFix(fix.Title, Applied(source, fix.Edits)))]);
+                    [.. f.Fixes.Select(fix => new PlaygroundFix(fix.Title, Applied(source, fix.Edits)))]);
             })];
     }
 
     /// <summary>What the name at an offset is, or null if there is nothing to say of what is there.</summary>
     public PlaygroundHover? Hover(string source, int offset) =>
-        offset >= 0 && offset < source.Length && _checker.Value.Hover(Closed(source), offset) is var (range, markdown)
+        offset >= 0 && offset < source.Length && _checker.Value.Hover(Brackets.Closed(source), offset) is var (range, markdown)
             ? new PlaygroundHover(range.Start, range.End - range.Start, markdown)
             : null;
 
@@ -80,10 +74,6 @@ public sealed class PlaygroundChecker
 
     private static string? With(string? intro, string? value) =>
         value is null ? null : $"{intro}\n    {value.Replace("\n", "\n    ")}";
-
-    // On a line of its own, as a comment would take a bracket that was put after it.
-    private static string Closed(string source) =>
-        Brackets.Closers(source + "\n", source.Length + 1) is { Length: > 0 } closers ? source + "\n" + closers : source;
 
     private static string Applied(string source, IReadOnlyList<(int Start, int End, string Text)> edits) =>
         edits.OrderByDescending(e => e.Start)
