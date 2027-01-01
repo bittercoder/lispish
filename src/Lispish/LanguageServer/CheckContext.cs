@@ -33,7 +33,7 @@ internal sealed partial class Server
 
         private readonly Dictionary<string, (ClosureValue Closure, bool Macro)?> _callees = new(StringComparer.Ordinal);
         private readonly TypeSource _typeSource = new();
-        private readonly Dictionary<string, RecordStaticType?> _called = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, DeclaredType?> _called = new(StringComparer.Ordinal);
 
         // Lets Evaluator's static members be named here, as they can in Server.
         private Evaluator Evaluator => server.Evaluator;

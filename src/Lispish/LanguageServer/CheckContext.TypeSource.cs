@@ -98,7 +98,7 @@ internal sealed partial class Server
                 if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
                     || use.IsLocal || _reassigned.Contains(use.Name))
                     return null;
-                if (Records().GetValueOrDefault(use.Name) is RecordStaticType record)
+                if (Records().GetValueOrDefault(use.Name) is DeclaredType { IsRecord: true } record)
                     return new Callable.Constructor(record);
                 var found = CalleeOnce(use.Name);
                 if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);

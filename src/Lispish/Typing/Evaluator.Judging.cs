@@ -297,7 +297,7 @@ public sealed partial class Evaluator
               // What a written collection holds has been judged item by item, so only its kind is left.
               ? judgements.Reports(given, Head(from.Type), Head(declared.Type))
               : given is Symbol or List && (judgements.Reports(given, from.Type, declared.Type)
-                  || from.Type.Because is not null && Relations.Refuses(Head(from.Type), Head(declared.Type))))
+                  || from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(declared.Type))))
             ? WrongKnown(function, declared, given, from)
             : null;
 
@@ -361,9 +361,9 @@ public sealed partial class Evaluator
         };
     }
 
-    private static IEnumerable<RecordStaticType> RecordsIn(TypeExpr type) => type switch
+    private static IEnumerable<DeclaredType> RecordsIn(TypeExpr type) => type switch
     {
-        RecordStaticType record => [record],
+        DeclaredType { IsRecord: true } record => [record],
         NamedType named => named.Arguments.SelectMany(RecordsIn),
         UnionType union => union.Choices.SelectMany(RecordsIn),
         _ => []
@@ -371,7 +371,7 @@ public sealed partial class Evaluator
 
     private static TypeExpr InFull(TypeExpr type) => type switch
     {
-        RecordStaticType { Module.Length: > 0 } record => new NamedType($"{record.Module}/{record.Name}"),
+        DeclaredType { IsRecord: true, Module.Length: > 0 } record => new NamedType($"{record.Module}/{record.Name}"),
         NamedType named => new NamedType(named.Name, [.. named.Arguments.Select(InFull)]),
         UnionType union => TypeSubstitution.Union([.. union.Choices.Select(InFull)]),
         _ => type
@@ -422,7 +422,7 @@ public sealed partial class Evaluator
     private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? declared.Written;
-        var source = from.Type.Because is { } because
+        var source = from.Type.Spelling.Because is { } because
             ? $"which gives {from.Type}, as {because}"
             : $"which {(from.Matched ? "matches? has found to be" : "is declared")} {from.Written}";
         var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, {source}";
@@ -430,7 +430,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Primary = new Label(default, from.Type.Because is { } why
+                Primary = new Label(default, from.Type.Spelling.Because is { } why
                     ? $"{why}, so this gives {from.Type}, not {expected}"
                     : from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],

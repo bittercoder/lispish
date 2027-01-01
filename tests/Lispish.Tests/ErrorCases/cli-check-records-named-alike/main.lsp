@@ -1,0 +1,5 @@
+(require "a.lsp" :as a)
+(require "b.lsp" :as b)
+(defn g [(s :type String)] s)
+(defn f [(c :type Boolean)] (g (if c (a/mk) (b/mk))))
+(f true)

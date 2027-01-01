@@ -203,15 +203,15 @@ public sealed partial class Completer
     private NameHelp? ComputedHelp(string name, string text, TypePlace.Found place)
     {
         if (place.List is { Children: [var head, ..] } list && text[head.Start..head.End] == name
-            && ReadInText(text, list, TextTypes.Named(text, evaluator)) is { Rule: not null } worked)
+            && ReadInText(text, list, TextTypes.Named(text, evaluator)) is { Spelling.Rule: not null } worked)
         {
             var op = TypeHelp.Operators.GetValueOrDefault(name);
             var here = $"Here it is `{worked}`.";
-            return new(op?.Signature ?? worked.Rule, "type", op is null ? here : $"{op.Doc}\n\n{here}", op?.Example);
+            return new(op?.Signature ?? worked.Spelling.Rule, "type", op is null ? here : $"{op.Doc}\n\n{here}", op?.Example);
         }
 
         return place.Part == TypePlace.Part.Type
-               && (TextTypes.Alias(text, name) ?? evaluator.AliasInSession(name)) is { Rule: { } rule } alias
+               && (TextTypes.Alias(text, name) ?? evaluator.AliasInSession(name)) is { Spelling.Rule: { } rule } alias
             ? new(rule, "type", $"Worked out to `{alias.WorkedOut}`.", null)
             : null;
     }

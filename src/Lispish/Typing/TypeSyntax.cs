@@ -148,7 +148,7 @@ internal static class TypeSyntax
         }
         var columns = written is MapValue map ? Shape(map, naming, columns: true) : Read(written, naming);
         // What only the program knows is taken as it stands.
-        var known = columns is ShapeType or RecordStaticType or DeclaredType or TypeVariable
+        var known = columns is ShapeType or DeclaredType or TypeVariable
                     || columns is NamedType { Arguments.Count: 0 } named && !BuiltInType.All.ContainsKey(named.Name)
                     || columns.Equals(TypeExpr.Any);
         return known ? new NamedType(head.Name, columns) : throw Wrong(list, example);
@@ -215,7 +215,7 @@ internal static class TypeSyntax
 
     /// <summary>The type as a signature or an error writes it.</summary>
     public static string Written(SExprBase written, TypeExpr read) =>
-        Holds(written, w => w is MapValue) || ComputedTypes.IsIn(written) || read.Rule is not null ? read.ToString() : Undescribed(written).ToSyntax();
+        Holds(written, w => w is MapValue) || ComputedTypes.IsIn(written) || read.Spelling.Rule is not null ? read.ToString() : Undescribed(written).ToSyntax();
 
     /// <summary>A value written out in full, which can be judged without running anything.</summary>
     public static bool IsLiteral(SExprBase code) => code is NilValue or BooleanValue or StringValue or KeywordValue

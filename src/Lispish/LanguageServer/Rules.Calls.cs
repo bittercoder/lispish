@@ -109,7 +109,7 @@ internal sealed partial class Server
             if (call.Count < 3
                 || call[1] is List { IsEmpty: false, First: Symbol made }
                     && File.Named(made.Name).Any(d => d.Form is not ("defrecord" or "defunion"))
-                || KnownAs(call[1])?.Type is not RecordStaticType record)
+                || KnownAs(call[1])?.Type is not DeclaredType { IsRecord: true } record)
                 return;
             var fields = record.Fields.Select(f => f.Name).ToList();
             for (var i = 2; i < call.Count; i += 2)
