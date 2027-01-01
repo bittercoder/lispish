@@ -144,6 +144,11 @@ internal sealed partial class Inference
             case "do":
                 result = Last(parts[1..]);
                 return true;
+            // Gives what its body ends in, once the transaction commits.
+            case "dosync" when parts.Length > 1:
+                // (dosync :isolation :snapshot body...) has an option before its body.
+                result = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
+                return true;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
@@ -188,6 +193,25 @@ internal sealed partial class Inference
             default:
                 return false;
         }
+    }
+
+    // An agent is given back by a send to it, and the message by one to a process.
+    private Inferred? Sent(TypeExpr to, SExprBase message)
+    {
+        Inferred? joined = null;
+        foreach (var choice in to is UnionType union ? union.Choices : [to])
+        {
+            // A send to nil throws.
+            if (choice.Equals(TypeExpr.Nil)) continue;
+            var found = choice is NamedType { Name: "Agent" } ? new(choice)
+                : choice is NamedType { Name: "Pid" }
+                  || TypeRules.Between(choice, new NamedType("Keyword")) == Fit.Always ? TypeOf(message)
+                : null;
+            if (found is null) return null;
+            joined = joined is null ? found : new(Unify.Join(joined.Type, found.Type));
+        }
+
+        return joined;
     }
 
     private static bool IsClause(SExprBase part, string word) =>

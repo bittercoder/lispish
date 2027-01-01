@@ -293,6 +293,8 @@ internal sealed partial class Inference(ITypeSource source)
     {
         switch (name)
         {
+            case "send" when arguments is [var to, var message, ..]:
+                return TypeOf(to) is { } receiver ? Sent(receiver.Type, message) : null;
             // Its signature has one parameter, but one collection gives a set of its items, and so do several arguments.
             case "set":
                 if (arguments is not [var only]) return Items("Set", arguments);
