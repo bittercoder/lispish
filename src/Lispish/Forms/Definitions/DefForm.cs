@@ -47,10 +47,12 @@ internal sealed class DefForm() : WaitingForm("def")
     {
         var name = Target(form, env, out var type);
         if (value is NilValue && evaluator.CallsForNothing(form[2], env)) throw Evaluator.NoResult(form[2]);
-        if (type is not null) value = evaluator.CheckDefined(name, type, value, form[2], env);
+        var declared = type is null ? null : evaluator.ReadDefined(name, type, env);
+        if (declared is not null) value = evaluator.CheckDefined(declared, name, value, form[2], env);
         var meta = new MetaSet();
         evaluator.ReadMeta(clause, meta, "value", env);
         env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
+        if (declared is not null) env.Declare(name.Name, declared);
         evaluator.Annotate(env, name.Name, meta, form.Position);
         return name;
     }

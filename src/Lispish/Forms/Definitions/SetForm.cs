@@ -31,7 +31,7 @@ internal sealed class SetForm() : KernelForm("set!")
                 case Symbol { Package: null } variable:
                 {
                     Evaluator.RequireAssignable(variable);
-                    var value = context.Eval(list[2]);
+                    var value = evaluator.CheckAssigned(variable, context.Eval(list[2]), list, env);
                     if (!env.Assign(variable.Name, value)) throw evaluator.Unbound(variable, env, variable.Position.IsKnown ? variable.Position : list.Position);
                     return Step.Value(value);
                 }

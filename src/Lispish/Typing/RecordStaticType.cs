@@ -7,6 +7,9 @@ internal sealed class RecordStaticType(string name, Lazy<IReadOnlyList<RecordSta
 
     public string Name => name;
 
+    /// <summary>The module that declares it, or "" outside any.</summary>
+    public string Module => Declared?.Definition.Module ?? "";
+
     public IReadOnlyList<Field> Fields => fields.Value;
 
     private protected override string Spelled() => name;

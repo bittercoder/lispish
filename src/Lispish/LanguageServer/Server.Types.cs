@@ -87,6 +87,8 @@ internal sealed partial class Server
         var writtenResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)>();
         // Those that give a type variable, of which a case of a match may say what it is.
         var variableResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)>();
+        // Those that return a type variable, which only a value of it can be.
+        var genericResults = new System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)>();
 
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
@@ -147,6 +149,9 @@ internal sealed partial class Server
             if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
                 && Evaluator.UnfitResult(closure, form.Last()) is { } result)
                 Report(result);
+            else if (closure.Returns is { Type: TypeVariable }
+                     && !(form.First is Symbol { Name: var maker } && Evaluator.Unprefixed(maker) == "defmacro"))
+                genericResults.Add((closure, form.Last()));
             foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
             var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
                 && DefinitionHeads.IsDefine(Evaluator.Unprefixed(def)) && form[1] is Symbol ? lambda : form;
@@ -593,6 +598,7 @@ internal sealed partial class Server
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs,
                          typeSource.IsLanguage))
                     Report(wrong);
+                if (!macro) JudgeArities(closure, written);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
@@ -606,6 +612,60 @@ internal sealed partial class Server
                 if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
+        }
+
+        // A function given where one that is called with another number of arguments is declared.
+        void JudgeArities(ClosureValue closure, List call)
+        {
+            if (closure.Types is not { } types) return;
+            foreach (var (place, argument) in Evaluator.Placed(closure, call))
+                if (types.Each[place] is { } declared
+                    && Mismatch.Held(declared.Type) is FunctionType { Rest: null, Keys: null } asked
+                    && ParametersOf(argument) is { } parameters
+                    && Evaluator.UnfitArity(Evaluator.CalledName(closure, call), declared, asked, argument, parameters) is { } wrong)
+                    Report(wrong);
+        }
+
+        // The parameters of a function that is written where it is given, or is the program's.
+        IEnumerable<SExprBase>? ParametersOf(SExprBase given)
+        {
+            if (given is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda)
+                return BindingList.Items(lambda[1]);
+            if (given is not Symbol { Position.IsKnown: true } name
+                || !byStart.TryGetValue(index.Offset(name.Position), out var use) || use.IsLocal || reassigned.Contains(use.Name)
+                || file.Definitions.Where(d => d.Name == use.Name && d.SymbolKind != 6).Take(2).ToList() is not [{ Broken: false } definition]
+                || lists.At(definition.Start) is not { Count: > 2, First: Symbol head } form)
+                return null;
+            var word = Evaluator.Unprefixed(head.Name);
+            if (DefinitionHeads.IsDefn(word))
+                return form.Count > DefnLayout.ParametersAt(form)
+                    ? TextDefinition.Parameters(form, word) is List made ? made : null
+                    : null;
+            return DefinitionHeads.IsDefine(word) && form[2] is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } bound
+                ? BindingList.Items(bound[1])
+                : null;
+        }
+
+        foreach (var (form, headIsLocal, _, span) in judged)
+            if (!headIsLocal && !skipped.Holds(span) && !thrown.Holds(span)
+                && form is { Count: 3, First: Symbol { Name: "set!" } setter } && typeSource.IsLanguage(setter)
+                && form[1] is Symbol { Position.IsKnown: true } target
+                && resolver.Resolve(index.Offset(target.Position)) is { Declaration: { } declaration } resolution
+                && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
+                && declaredAt.GetValueOrDefault(declaration.Range.Start) is { } assigned
+                && Evaluator.Unfit("set!", assigned, form[2], form, KnownAs, typeSource.IsLanguage) is { } refused)
+                Report(refused);
+
+        foreach (var (closure, last) in genericResults)
+        {
+            if (!last.Position.IsKnown || thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position))))
+                continue;
+            var given = TypeSyntax.IsLiteral(last) || last is VectorValue or MapValue or SetValue ? null : DeclaredAs(last)?.Type;
+            if (given is not null && (last is not Symbol || Unify.HasVariables(given) && given is not TypeVariable || given.Equals(TypeExpr.Any)
+                                      || given.Equals(closure.Returns!.Type)))
+                continue;
+            if (given is null && !(TypeSyntax.IsLiteral(last) || last is VectorValue or MapValue or SetValue)) continue;
+            Report(Evaluator.NotOfVariable(closure.Name ?? "the function", closure.Returns!, last, given));
         }
 
         foreach (var (closure, form, last) in writtenResults)

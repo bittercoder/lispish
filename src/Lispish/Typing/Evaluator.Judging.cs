@@ -60,6 +60,66 @@ public sealed partial class Evaluator
                 () => WrongResult(closure.Name ?? "the function", returns, last, last.Position))
             : null;
 
+    /// <summary>
+    /// The error of a function given for a parameter that takes another number of arguments than it is called with, or
+    /// null. Named parameters are not judged.
+    /// </summary>
+    internal static EvalException? UnfitArity(string function, DeclaredParameter declared, FunctionType asked,
+        SExprBase given, IEnumerable<SExprBase> parameters)
+    {
+        int required = 0, optional = 0;
+        var isOptional = false;
+        var isVariadic = false;
+        foreach (var parameter in parameters)
+            if (parameter is Symbol { Name: "&key" }) return null;
+            else if (parameter is Symbol { Name: "&optional" }) isOptional = true;
+            else if (parameter is Symbol { Name: "&" }) isVariadic = true;
+            else if (isVariadic) break;
+            else if (isOptional) optional++;
+            else required++;
+
+        var called = asked.Parameters.Count;
+        if (called >= required && (isVariadic || called <= required + optional)) return null;
+        static string Count(int n) => n == 1 ? "1 argument" : $"{n} arguments";
+        var named = given is Symbol symbol ? symbol.Name : "this function";
+        var takes = isVariadic ? $"at least {Count(required)}"
+            : optional > 0 ? $"{required} to {required + optional} arguments"
+            : Count(required);
+        var message = $"{function}: {declared.Name} must be {declared.Written}, but {named} takes {takes}, not {called}";
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic("Wrong number of parameters")
+            {
+                Primary = new Label(default, $"{named} takes {takes}"),
+                Secondary = declared.At.IsKnown
+                    ? [new Label(declared.At, $"{declared.Name} is called with {Count(called)}")]
+                    : [],
+                Text = message,
+                Hint = $"Give a function that takes {Count(called)}, or change the type of {declared.Name}."
+            }
+        };
+    }
+
+    /// <summary>The error of a body that ends in what is not of the type variable that its function returns.</summary>
+    internal static EvalException NotOfVariable(string function, DeclaredParameter returns, SExprBase last, TypeExpr? given)
+    {
+        var kind = given is null ? Blame.Describe(last) : Inference.Article(given.ToString());
+        var message = $"{function}: the result must be {returns.Type}, but {Blame.ShownWithin(last, 60)} is {kind}";
+        return new EvalException(message, last.Position)
+        {
+            Explain = _ => new Diagnostic("Wrong result")
+            {
+                Primary = new Label(default, $"this is {kind}, not {returns.Type}"),
+                Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
+                Text = $"{returns.Type} stands for whatever type the caller uses, so only a value that came in as "
+                       + $"{returns.Type} can be returned.",
+                Hint = given is null
+                    ? $"Return a value of type {returns.Type}, or change :returns."
+                    : $"Return a value of type {returns.Type}, or declare :returns {given}."
+            }
+        };
+    }
+
     /// <summary>The errors of the literal defaults of a definition that do not fit their types.</summary>
     internal IEnumerable<EvalException> UnfitDefaults(ClosureValue closure)
     {
@@ -261,8 +321,22 @@ public sealed partial class Evaluator
               : given is Symbol or List && Unify.Never(from.Type, declared.Type)
               || given is Symbol or List && from.Type.Because is not null
                   && Unify.Never(Head(from.Type), Head(declared.Type)))
-            ? from.Why is null ? WrongName(function, declared, given, from) : WrongInferred(function, declared, given, from)
+            ? WrongKnown(function, declared, given, from)
             : null;
+
+    private static EvalException WrongKnown(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter known)
+    {
+        // Two records of one name are told apart by their modules.
+        if (declared.Type is RecordStaticType { Module.Length: > 0 } wanted && known.Type is RecordStaticType { Module.Length: > 0 } other
+            && wanted.Name == other.Name && wanted.Module != other.Module)
+        {
+            var (full, its) = ($"{wanted.Module}/{wanted.Name}", $"{other.Module}/{other.Name}");
+            declared = declared with { Type = new NamedType(full), Written = full };
+            known = known with { Type = new NamedType(its), Written = its };
+        }
+
+        return known.Why is null ? WrongName(function, declared, given, known) : WrongInferred(function, declared, given, known);
+    }
 
     // An item of a collection that is written out, or made by one of the language's functions, that no value of its
     // type can be. Literals in [..] and {..} are Judged's to find, which leaves sets, calls and what is worked out.
