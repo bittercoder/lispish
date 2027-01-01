@@ -117,7 +117,7 @@
 (nth [coll Any index Any not-found Any])
 (sort [x Any more (or Seq nil)] (or Seq nil))
 (sort-by [key Function x Any more (or Seq nil)] (or Seq nil))
-(cached-seq [coll Any])
+(cached-seq [coll Any] (or (Seq Any) nil))
 
 ; functions
 (apply [f Function args Any])
@@ -152,12 +152,12 @@
 (reset! [atom-or-tref (or Atom TRef) value Any])
 (swap! [atom-or-tref (or Atom TRef) f Function args Any])
 (compare-and-set! [atom-or-tref (or Atom TRef) expected Any value Any] Boolean)
-(commute! [tref TRef f Function args Any])
+(commute! [tref TRef f Function args Any] nil)
 (add-watch [ref (or Atom Agent TRef) key Any f Function])
 (remove-watch [ref (or Atom Agent TRef) key Any])
 (set-validator! [ref (or Atom Agent TRef) f (or Function nil)])
 (get-validator [ref (or Atom Agent TRef)] (or Function nil))
-(send-off [agent Agent f Function args Any])
+(send-off [agent Agent f Function args Any] Agent)
 (agent-error [agent Agent])
 (restart-agent [agent Agent value Any])
 (set-error-handler! [agent Agent f (or Function nil)])

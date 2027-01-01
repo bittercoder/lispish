@@ -23,6 +23,24 @@ public sealed class StrictModeTests
     }
 
     [Theory]
+    [InlineData("(defn f [x] (check-arg x (number? x) \"a number\") (inc x))")]
+    [InlineData("(defn f [x] (check-arg x (matches? Number x) \"a number\") (let [] (inc x)))")]
+    [InlineData("(defn f [x] (check-on-error x (number? x) \"a number\" (+ x 1)))")]
+    [InlineData("(defn f [x] :returns Any (if (list? x) (first x) x))")]
+    [InlineData("(defmacro f [x] (if (and (list? x) (not (empty? x))) (first x) x))")]
+    public void A_checked_argument_has_the_type_that_was_asked_of_it(string source) =>
+        Assert.Empty(Errors(source));
+
+    [Theory]
+    [InlineData("(defn f [x] :returns Number (inc x) (check-arg x (number? x) \"a number\") 1)")]
+    [InlineData("(defn f [x] :returns Number (check-on-error x (number? x) \"a number\" 1) (inc x))")]
+    public void A_check_says_nothing_of_what_comes_before_or_around_it(string source) =>
+        Assert.Single(Errors(source));
+
+    [Fact]
+    public void The_rest_parameter_of_a_macro_is_a_list() => Assert.Empty(Errors("(defmacro f [& xs] (first xs))"));
+
+    [Theory]
     [InlineData("(defn f [x] x)")]
     [InlineData(Colour + "(defn f [(c :type Colour)] :returns Integer (match c :red 1))")]
     [InlineData("(defn f [(n :type Integer)] :returns Integer n)\n(defn g [x] :returns Integer (f x))")]
@@ -73,6 +91,13 @@ public sealed class StrictModeTests
     [InlineData("(defn twice [x] :returns Any x)\n(map twice [1 2])")]
     [InlineData("(println (System.Environment/GetEnvironmentVariable \"A\"))")]
     public void A_known_value_is(string source) => Assert.Empty(Errors(Nap + source));
+
+    [Theory]
+    [InlineData("(defn n [] :returns Integer 1)\n(defn f [n] :returns Integer (nap n))")]
+    [InlineData("(defn f [n] :returns Integer (nap n))\n(defn n [] :returns Integer 1)")]
+    [InlineData("(defn n [] :returns Integer 1)\n(defn f [(m :type Any)] :returns Integer (let [n m] (nap n)))")]
+    public void An_unknown_local_named_like_a_function_of_the_file_is_reported(string source) =>
+        Assert.Equal("Unknown value", Assert.Single(Errors(Nap + source)).Whole!.Title);
 
     [Fact]
     public void An_unknown_value_is_not_given_to_a_library_function()

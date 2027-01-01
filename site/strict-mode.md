@@ -46,6 +46,15 @@ A value of unknown type can't be given to a parameter that has a type, including
 Declare the parameter, as in `(n :type Integer)`. For a value from outside, check it with
 [`expect`](checking-values.md), or ask with `matches?` before the call. .NET calls aren't held to this.
 
+A test in code tells the type too. `matches?`, `number?` and `list?` do it for the code that runs when they're true.
+[`check-arg`](raising-errors.md) does it for the code after it:
+
+```lisp
+(defn double [n] :returns Number
+  (check-arg n (number? n) "a number")
+  (* n 2))
+```
+
 Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `apply`
 and static .NET methods return. It does the same for `deref` of an atom that the file only reads and writes by name.
 
@@ -85,11 +94,12 @@ program with one of them can fail a type check when it runs, or give a wrong val
 - A value that may be `nil`, or another type, such as an `(or String nil)` passed to a `String` parameter.
 - `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
 - A misspelled key of a map shape, such as `(:nam o)`.
-- `set!` giving a name or a parameter a value of another type than it declares.
-- A function of the wrong parameters or result passed where `(fn [Integer] String)` is declared.
+- `set!` giving a `let` or `loop` name, or a method's parameter, a value of another type.
+- An `fn` with the wrong parameter type, written where `(fn [Integer] String)` is declared. A named function is reported.
 - A misspelled or missing .NET member, such as `(.ToUper s)`, or a .NET result of the wrong type.
 - A lazy sequence, such as the result of `map`, passed where a `(List T)` is declared. Declare `(Seq T)` to take it.
-- A function whose result is a type variable, such as `A`, that returns something else.
+- A function declared to return a type variable, such as `A`, that returns a call's result or a `let` name of another
+  type, or does so inside `if`, `do` or `let`. A literal or a parameter of another type written as the last form is reported.
 
 `Int32` is a range that's checked, and arithmetic doesn't stay inside it: `(+ x 1)` is an `Integer`, so it may not fit
 a result declared `Int32`. Dividing two integers can give a ratio. Use `Integer` and `Number` for your own values, and

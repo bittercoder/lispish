@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ zero-pad-width.lsp:1:20
+  │
+1 │ (println (zero-pad "8" "42"))
+  │                    ^^^ this is a String
+
+The zero-pad function expects this argument to be:
+
+    a width, which is an Integer, 0 or more
+
+But this argument has this value:
+
+    "8"

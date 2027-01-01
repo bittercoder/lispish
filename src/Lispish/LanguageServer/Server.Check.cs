@@ -1,6 +1,6 @@
 namespace Lispish.LanguageServer;
 
-// What lispish check asks of the server, which it uses as it is, with no client.
+// What the checker asks of the server, which is used as it is, with no client.
 internal sealed partial class Server
 {
     /// <param name="make">What makes the evaluator that is asked what names there are, which a host may add to.</param>
