@@ -211,7 +211,7 @@ internal static class TypeRules
             : Fit.Never;
     }
 
-    private static System.Type? Find(string name) =>
+    internal static System.Type? Find(string name) =>
         BuiltInType.All.GetValueOrDefault(name)?.Carrier ?? (DotNet.TryFindType(name, out var type) ? type : null);
 
     private static bool AcceptsNamed(SExprBase value, NamedType type, Func<SExprBase, SExprBase, bool>? passes) => type.Name switch

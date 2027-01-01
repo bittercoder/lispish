@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -60,6 +61,12 @@ internal enum ValueClasses : ulong
     Callable = Closure | Keyword | Map | Set | Vector,
     Seqable = List | Vector | Set | Map | LazySeq | Array | Collection | Sequence | Record | Frame,
 
+    // The classes up to DateTime, whose values are one thing with nothing in them.
+    Scalars = (DateTime << 1) - 1,
+
+    // What is neither nil nor a scalar.
+    Composite = Everything & ~Nil & ~Scalars,
+
     // What a .NET type may take that no probe stands for.
     Held = NetObject | Array | Collection | LazySeq | Sequence | Record
 }
@@ -70,6 +77,16 @@ internal static class Probes
     private static readonly ImmutableArray<(ValueClasses Class, SExprBase Value)> All = Made();
 
     private const ValueClasses Probed = ValueClasses.Everything & ~ValueClasses.Held;
+
+    // The whole numbers of each band, which the probes hold as pairs of its ends.
+    private static readonly ImmutableArray<(ValueClasses Class, BigInteger Least, BigInteger Most)> Bands =
+    [
+        .. All.Where(p => p.Value is IntValue or BigIntValue).Chunk(2)
+            .Select(ends => (ends[0].Class, Of(ends[0].Value), Of(ends[1].Value)))
+    ];
+
+    // Held weakly, so that a program's own types are not kept alive.
+    private static readonly ConditionalWeakTable<TypeExpr, Tuple<ValueClasses, ValueClasses>> Asked = [];
 
     private static ImmutableArray<(ValueClasses, SExprBase)> Made()
     {
@@ -137,9 +154,9 @@ internal static class Probes
 
     private static ValueClasses BandOf(BigInteger n)
     {
-        foreach (var band in All.Where(p => p.Value is IntValue or BigIntValue).Chunk(2))
-            if (n >= Of(band[0].Value) && n <= Of(band[1].Value))
-                return band[0].Class;
+        foreach (var (of, least, most) in Bands)
+            if (n >= least && n <= most)
+                return of;
         return n < 0 ? ValueClasses.BeforeInt64 : ValueClasses.PastInt64;
     }
 
@@ -147,6 +164,12 @@ internal static class Probes
 
     // The classes of which some value, and those of which every value, is of a type that the run judges by the value alone.
     public static (ValueClasses Some, ValueClasses Every) Of(TypeExpr type)
+    {
+        var (some, every) = Asked.GetValue(type, Ask);
+        return (some, every);
+    }
+
+    private static Tuple<ValueClasses, ValueClasses> Ask(TypeExpr type)
     {
         var some = ValueClasses.None;
         var refused = ValueClasses.None;
@@ -156,6 +179,6 @@ internal static class Probes
             else refused |= of;
         }
 
-        return (some, some & ~refused & Probed);
+        return Tuple.Create(some, some & ~refused & Probed);
     }
 }

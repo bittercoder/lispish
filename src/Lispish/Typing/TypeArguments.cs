@@ -55,7 +55,7 @@ internal static class TypeArguments
         && (use.Arguments.Count == 0 || CaseFits(record, use.Arguments));
 
     // As the fields of a generic union are when a value of it is made, which leaves nothing to walk down for.
-    private static bool AllowAnything(IReadOnlyList<TypeExpr> arguments) => arguments.All(a => a.Equals(TypeExpr.Any));
+    internal static bool AllowAnything(IReadOnlyList<TypeExpr> arguments) => arguments.All(a => a.Equals(TypeExpr.Any));
 
     // One thing to check: a value against a type, or, where there is no type, what a record holds. Own is for the bounds or
     // the test of a type whose value has already been checked against what they are put on.

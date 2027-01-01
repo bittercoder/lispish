@@ -4,8 +4,6 @@ namespace Lispish;
 // with the conversions that it makes; no test that a program wrote is run.
 internal static class Relations
 {
-    private static readonly HashSet<string> Collections = ["List", "Vector", "Set", "Map", "LazySeq", "Array", "Seq"];
-
     public static Verdict Relate(TypeExpr given, TypeExpr wanted)
     {
         if (Same(given, wanted) || AdmitsAll(wanted)) return Verdict.Yes;
@@ -126,12 +124,10 @@ internal static class Relations
             FunctionType => ValueClasses.Callable,
             TypeVariable variable => variable.Constraints.Count == 0
                 ? ValueClasses.Everything
-                : Probes.Of(type).Some | ValueClasses.Everything & ~ValueClasses.Nil & ~Scalars,
+                : Probes.Of(type).Some | ValueClasses.Composite,
             _ => ValueClasses.Everything
         };
     }
-
-    private const ValueClasses Scalars = (ValueClasses)((1UL << 24) - 1);
 
     private static ValueClasses SomeNamed(NamedType type) => type.Name switch
     {
@@ -174,29 +170,27 @@ internal static class Relations
         some |= ValueClasses.Held;
         if (found.IsEnum) some |= ValueClasses.Keyword | ValueClasses.Set;
         if (typeof(Delegate).IsAssignableFrom(found)) some |= ValueClasses.Callable;
-        if (found.IsInterface) some |= ValueClasses.Everything & ~ValueClasses.Nil & ~Scalars;
+        if (found.IsInterface) some |= ValueClasses.Composite;
         return some;
     }
 
     private static Type? DotNetNamed(string name) =>
-        BuiltInType.All.GetValueOrDefault(name)?.Carrier
-        ?? (DotNet.TryFindType(name, out var closed) ? closed
-            : TypeRules.TryFindConstraint(name, out var open) ? open : null);
+        TypeRules.Find(name) ?? (TypeRules.TryFindConstraint(name, out var open) ? open : null);
 
     // The classes of which every value is of the type; fewer than there are is safe, and more is not.
     private static ValueClasses Every(TypeExpr type) => type switch
     {
         NamedType { Name: "nil" } => ValueClasses.Nil,
         NamedType { Name: "Object" } => ValueClasses.Everything & ~ValueClasses.Nil,
-        NamedType named when Collections.Contains(named.Name) && named.Name != "Array" =>
+        NamedType named when TypeRules.Sequences.Contains(named.Name) && named.Name != "Array" =>
             named.Arguments.All(AdmitsAll) ? SomeNamed(named) & ~(named.Name == "Seq" ? ValueClasses.Record | ValueClasses.Frame : 0)
             : ValueClasses.None,
         NamedType { Arguments.Count: > 0 } => ValueClasses.None,
         NamedType { Name: "Keyword" or "Symbol" or "Function" or "Atom" or "TRef" or "Pid" or "Ref" or "Chan" or "Agent"
             or "Frame" or "GroupedFrame" or "Plan" } named => SomeNamed(named),
         // The probes of a collection or a keyword hold nothing, so they say nothing of the others of its class.
-        NamedType named when DotNetNamed(named.Name) is not null => Probes.Of(named).Every & Scalars,
-        TypeVariable => Probes.Of(type).Every & Scalars,
+        NamedType named when DotNetNamed(named.Name) is not null => Probes.Of(named).Every & ValueClasses.Scalars,
+        TypeVariable => Probes.Of(type).Every & ValueClasses.Scalars,
         _ => ValueClasses.None
     };
 
@@ -301,7 +295,7 @@ internal static class Relations
 
     private static Verdict Named(NamedType given, NamedType wanted, ValueClasses have)
     {
-        var sameHead = given.Name == wanted.Name || wanted.Name == "Seq" && Collections.Contains(given.Name);
+        var sameHead = given.Name == wanted.Name || wanted.Name == "Seq" && TypeRules.Sequences.Contains(given.Name);
         // A lazy sequence arrives whatever it holds, but each item is checked as it is used, so its items are compared too.
         if (sameHead && wanted.Arguments.Count > 0)
         {
@@ -313,7 +307,7 @@ internal static class Relations
                     given, wanted);
         }
 
-        if (sameHead && wanted.Arguments.Count == 0 && given.Name == wanted.Name) return Verdict.Yes;
+        if (wanted.Arguments.Count == 0 && given.Name == wanted.Name) return Verdict.Yes;
 
         var kind = Partly(given, have, Some(wanted));
         if (DotNetNamed(given.Name) is not { } from || DotNetNamed(wanted.Name) is not { } to)
@@ -333,11 +327,7 @@ internal static class Relations
 
     // What is known of a type that only records are of: the name of one, the union it belongs to, or both.
     private sealed record RecordFacts(string? Name, TypeDef? Sum, IReadOnlyList<TypeExpr> Arguments, RecordType? Record = null)
-    {
-        // Whether a missing union means that it is of none.
-        public bool Declared => Record is not null;
-
-        // A name that nothing here has, which may not be a record's at all.
+    {        // A name that nothing here has, which may not be a record's at all.
         public bool Unsure { get; init; }
     }
 
@@ -367,14 +357,14 @@ internal static class Relations
         if (given.Name is { } name && wanted.Name is { } other && name != other
             || given.Record is not null && wanted.Record is not null && given.Record != wanted.Record
             || given.Sum is { } sum && wanted.Sum is { } of && !SumTypes.SameDefinition(sum, of)
-            || wanted.Sum is not null && given.Sum is null && given.Declared
+            || wanted.Sum is not null && given.Sum is null && given.Record is not null
             || given is { Name: null, Sum: { } whole } && wanted.Name is { } one && whole.Case(one) is null)
             return No(held, asked);
 
         if (wanted.Name is not null && given.Name is null || wanted.Sum is not null && given.Sum is null)
             return Maybe(ReasonKind.NotAll, held, asked);
 
-        if (wanted.Arguments.All(a => a.Equals(TypeExpr.Any))) return Verdict.Yes;
+        if (TypeArguments.AllowAnything(wanted.Arguments)) return Verdict.Yes;
         var definition = wanted.Sum ?? given.Sum;
         if (definition is null || given.Arguments.Count != wanted.Arguments.Count
             || wanted.Arguments.Count != definition.Parameters.Count)
