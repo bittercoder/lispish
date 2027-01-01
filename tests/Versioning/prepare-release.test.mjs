@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { nextVersion, parseNote, prepare, readNotes } from "../../scripts/prepare-release.mjs";
+import { nextVersion, parseNote, prepare, readNotes, withVersion } from "../../scripts/prepare-release.mjs";
 
 const root = new URL("../..", import.meta.url).pathname;
 const note = (bump, type, body) => `---\nbump: ${bump}\ntype: ${type}\n---\n${body}\n`;
@@ -16,6 +16,7 @@ function repository(t, notes) {
         "src/Lispish.Abstractions/Lispish.Abstractions.csproj": "<PackageValidationBaselineVersion>0.6.3</PackageValidationBaselineVersion>",
         "site/editor-setup.md": "Such as `lispish-0.6.4.vsix`.\n",
         "site/loops.md": "Loops are new in {{next}}.\n",
+        "site/start.md": '  (:lispish "0.5")\nghcr.io/bittercoder/lispish-web:0.5 and `lispish:0.5-net10.0`, not `"0.5"`\n',
         "CHANGELOG.md": "# Changelog\n\n## 0.6.4 - 2026-12-28\n\n- Old.\n",
         "changes/README.md": "How to write a note.\n",
         ...Object.fromEntries(Object.entries(notes).map(([name, text]) => [`changes/${name}`, text])),
@@ -29,6 +30,16 @@ function repository(t, notes) {
 
 test("every note in changes/ can be released", () => {
     readNotes(root);
+});
+
+test("the pages of the site show the current version", () => {
+    const version = /<LispishVersion>([^<]+)</.exec(fs.readFileSync(path.join(root, "Directory.Build.props"), "utf8"))[1];
+    if (version.includes("-")) return;
+    for (const name of fs.readdirSync(path.join(root, "site"), { recursive: true })) {
+        if (!name.endsWith(".md") || name === "upgrading.md") continue;
+        const text = fs.readFileSync(path.join(root, "site", name), "utf8");
+        assert.equal(withVersion(text, version), text, `site/${name} shows another version`);
+    }
 });
 
 test("the highest bump picks the version", () => {
@@ -54,6 +65,8 @@ test("a release writes the notes into the changelog and sets the version", t => 
     assert.match(read("src/Lispish.Abstractions/Lispish.Abstractions.csproj"), />0\.6\.4</);
     assert.equal(read("site/editor-setup.md"), "Such as `lispish-0.6.5.vsix`.\n");
     assert.equal(read("site/loops.md"), "Loops are new in 0.6.5.\n");
+    assert.equal(read("site/start.md"),
+        '  (:lispish "0.6")\nghcr.io/bittercoder/lispish-web:0.6 and `lispish:0.6-net10.0`, not `"0.5"`\n');
     assert.deepEqual(fs.readdirSync(path.join(folder, "changes")), ["README.md"]);
 });
 

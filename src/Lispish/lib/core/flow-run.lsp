@@ -735,7 +735,7 @@
 
 (defn flow/status
   "The status of a running flow: :running, :paused, :draining, or at the end :completed, :stopped or :failed."
-  [fl] :returns Any
+  [fl] :returns Keyword
   (deref (%assume (or Atom Agent TRef) (get (%frun-flow "flow/status" fl) :status))))
 
 (defn flow/pause
@@ -783,7 +783,7 @@
 
 (defn flow/errors
   "A vector of the errors that failed nodes of the flow, the first first. Each is a FlowFailed, with Node, Item, Attempts and Cause."
-  [fl] :returns Any
+  [fl] :returns Vector
   (%flow-vec (deref (%assume (or Atom Agent TRef) (get (%frun-flow "flow/errors" fl) :errors)))))
 
 (defn flow/error
@@ -795,10 +795,11 @@
   "A task for the outcome of the flow: it throws the FlowFailed if the flow failed, and otherwise gives a map from the id of each sink that finished with a value to that value (nil values are left out)."
   [fl] :returns Any
   (%frun-flow "flow/result" fl)
-  (go (let [status (await (flow/wait fl))]
+  (go (let [status (await (flow/wait fl))
+            fl (%assume {:error Atom :results Atom} fl)]
         (if (equals status :failed)
-            (throw (deref (%assume (or Atom Agent TRef) (get fl :error))))
-            (deref (%assume (or Atom Agent TRef) (get fl :results)))))))
+            (throw (deref (get fl :error)))
+            (deref (get fl :results))))))
 
 ; ---- what flow/inspect reads
 

@@ -1,7 +1,8 @@
 # Types for Clojure developers
 
-Lispish has optional types that you write in a function's signature, and they're checked at each call. The nearest
-thing in Clojure is a spec or a Malli schema on a function, with instrumentation always on.
+You might use spec or Malli to catch a function being called with the wrong data. In Lispish, you can write optional
+types in a function's signature instead, and they're checked at each call. It's like a spec or a Malli schema on a
+function, with instrumentation always on.
 
 ## Signatures
 
@@ -36,15 +37,18 @@ declared parameters and the result at every call, with nothing to turn on.
 A Clojure type hint such as `^String` helps the compiler avoid reflection. A Lispish type is a check on the value.
 
 `lispish check` and your editor also report wrong values without running the program, as clj-kondo can with the
-configuration that Malli generates. Running a program doesn't check the whole of it first. [Strict mode](strict-mode.md) also reports values
-whose type can't be told, and you turn it on with `(language :types :strict)` at the top of a file.
+configuration that Malli generates. Running a program doesn't check the whole of it first.
 
-## What you can say
+[Strict mode](strict-mode.md) also reports values whose type can't be worked out. To turn it on, write
+`(language :types :strict)` at the top of a file.
 
-A predicate becomes a [`where` type](type-names.md#bounds-and-tests) or a named
-[constraint](constraints.md). `(or ...)` and `(and ...)` are [choices](choices.md) and
-[intersections](shapes.md#both-of-two-types). A [union](unions.md) is a type with a fixed set of cases, and a `match`
-has to cover them all.
+## Other kinds of type
+
+Where you'd use a predicate in a spec, use a [`where` type](type-names.md#constraints-and-tests) or define a named
+[constraint](constraints.md). To accept either of two types, use a [choice](choices.md), written `(or A B)`. To require both, such as the keys of two
+map shapes, use [`(and A B)`](shapes.md#both-of-two-types).
+
+A [union](unions.md) is a type with a fixed set of cases. A `match` on a union has to cover them all.
 
 ```lisp
 (defn half [(n :type (where Integer even? "an even number"))]

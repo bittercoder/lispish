@@ -1,13 +1,14 @@
 # Types for C# developers
 
-You can write types on a Lispish function, and much of what you know from C# carries over. The main difference is that
+You're used to the compiler catching a string passed where a number belongs. In Lispish you can get the same kind of
+report by writing types on your functions, and much of what you know from C# carries over. The main difference is that
 types are optional, and a program isn't type-checked as a whole before it runs. [Types and type safety](types.md)
 covers the type system.
 
 ## Signatures
 
-A typed parameter is written `(name :type T)`, and `:returns T` says what the function returns. Names such as
-`Int32` and `Decimal` are .NET's, and `Integer` is a whole number of any size.
+Write a typed parameter as `(name :type T)`, and the return type as `:returns T`. You can use .NET's type names, such as
+`Int32` and `Decimal`. `Integer` is a whole number of any size.
 
 ```compare csharp
 int Add(int a, int b) => a + b;
@@ -28,10 +29,11 @@ Add(2, "3");
 ;error> b must be Int32, but was given "3", a String
 ```
 
-The result is an `Integer` because arithmetic doesn't keep to the range of an `Int32`.
+The first `add` declares its result as `Integer`, not `Int32`, because adding two `Int32` values can give a number
+outside the `Int32` range.
 
-Type variables go after the function's name, like a generic method's. `where-type` does the job of a `where` clause
-for an interface.
+Lispish has type variables, which are like C#'s generic type parameters. Write them after the function's name. To require
+an interface, as a `where` clause does, use `where-type`:
 
 ```compare csharp
 T Larger<T>(T a, T b)
@@ -47,8 +49,8 @@ Larger(3, 9);
 ;=> 9
 ```
 
-A variable doesn't make two arguments the same type: `A` covers whatever both are. See
-[type variables](type-variables.md).
+Unlike C#, using `A` twice doesn't require both arguments to have the same type. If they differ, `A` stands for either
+of them. See [type variables](type-variables.md).
 
 ## When types are checked
 
@@ -65,8 +67,8 @@ reached doesn't. Run [`lispish check`](tools.md) in your build to find wrong val
 
 [`lispish publish`](publishing.md) checks the project first, and stops on an error.
 
-A value of unknown type passes `lispish check`. *Strict mode* reports it, and is the closest thing to what you're used
-to in C#. Turn it on for a file with `(language :types :strict)` at the top:
+`lispish check` says nothing about a value whose type it can't work out. *Strict mode* reports it, and is the closest
+thing to what you're used to in C#. Turn it on for a file with `(language :types :strict)` at the top:
 
 ```lisp
 (language :types :strict)
@@ -78,9 +80,8 @@ to in C#. Turn it on for a file with `(language :types :strict)` at the top:
 ;=> 8
 ```
 
-For a whole [project](projects.md), add `(:language :types :strict)` to `project.lsp`. Strict mode changes what's
-reported, not how the program runs. It still [misses some mistakes](strict-mode.md#what-it-doesnt-find), such as an
-`(or String nil)` value passed to a `String` parameter.
+For a whole [project](projects.md), add `(:language :types :strict)` to `project.lsp`. Strict mode only changes what's reported. Your program runs the same way. It still
+[misses some mistakes](strict-mode.md#what-it-doesnt-find), such as a misspelled key of a dictionary.
 
 ## nil
 
@@ -127,10 +128,10 @@ var longer = book with { Pages = 420 };
 ;=> 420
 ```
 
-A *shape* has no C# equivalent. It types the keys of a dictionary, so you can check plain data without making a class
-for it.
+C# has no equivalent of a *shape*. A shape is a type for a dictionary: it says which keys the dictionary has, and the
+type of each value. With one, you can check plain data without making a class for it.
 
-`deftype` gives it a name. See [shapes](shapes.md).
+Use `deftype` to give a shape a name. See [shapes](shapes.md).
 
 ```lisp
 (deftype Address {:city String :zip (Optional String)})
@@ -146,9 +147,12 @@ for it.
 
 ## Unions
 
-A [union](unions.md) is a fixed set of cases, like a closed set of records. A `match` has to cover every case. In C#,
-a `switch` over an ordinary record hierarchy needs a `_` arm, so a new record goes unnoticed. C# 15's `closed` and
-`union` types close that gap, and Lispish can declare [both](closed-classes.md) [kinds](union-types.md) for .NET.
+In C#, a `switch` over an ordinary record hierarchy needs a `_` arm. If you add a record, nothing tells you which
+`switch` expressions don't handle it. A Lispish [union](unions.md) is a fixed set of cases, and a `match` has to cover
+every one.
+
+C# 15's `closed` and `union` types solve the same problem. Lispish can declare
+[closed classes](closed-classes.md) and [unions of .NET types](union-types.md) for .NET.
 
 ```compare csharp
 abstract record Payment;
@@ -175,9 +179,10 @@ string Describe(Payment p) => p switch
 ;=> "paid 5"
 ```
 
-A missing case is an error with or without strict mode. It's reported by `lispish check`, or when the program first
-reaches the `match`.
+A missing case is an error with or without strict mode. `lispish check` reports it. If you don't run the check, you see
+it when the program first reaches the `match`.
 
-For "one of these types", with no wrapping, write a [choice](choices.md) such as `(or Int64 String)`.
+If you only need to accept one of several types, without named cases, write a [choice](choices.md) such as
+`(or Int64 String)`.
 
 Next, the [types tutorial](types-tutorial.md) takes a program from no types to strict mode.

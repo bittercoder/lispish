@@ -1,8 +1,10 @@
 # Tutorial: working with lists
 
-A till takes many orders. A list holds them in order.
+A till takes many orders, and you want to work on them together. A list holds values one after another.
 
 ## Make a list
+
+`(list 6 4 8)` makes a list of three order costs. `count` returns how many items it has, and `first` returns the first.
 
 ```lisp
 (def costs (list 6 4 8))
@@ -15,8 +17,10 @@ A till takes many orders. A list holds them in order.
 
 ## Work on every item
 
-`map` calls a function with each item. `filter` keeps the items a test is true for. `fn` makes a function without a
-name.
+`fn` makes a function without a name. `(fn [cost] (* 2 cost))` takes a `cost` and returns twice as much.
+
+`map` calls a function with each item and returns the results. `filter` returns the items for which the function returns
+`true`.
 
 ```lisp
 (def costs (list 6 4 8))
@@ -29,8 +33,10 @@ name.
 
 ## Add them up
 
-`reduce` combines the items one at a time, starting from a value. `->>` passes each result on as the last argument of the
-next step, so you read the steps in order.
+`(reduce + 0 costs)` adds the items one at a time, starting from 0.
+
+To total only the orders over 5, filter first and then add. `->>` lets you write the steps in the order they happen. It
+passes `costs` to `filter` as its last argument, and passes that result to `reduce` as its last argument.
 
 ```lisp
 (def costs (list 6 4 8))

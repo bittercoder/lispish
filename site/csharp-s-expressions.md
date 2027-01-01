@@ -1,7 +1,9 @@
 # S-expressions for C# developers
 
-Lispish writes calls, operators and declarations as lists, with the thing to do first. Read `(f a b)` as `f(a, b)`: the
-opening parenthesis moves in front of the function name, and the commas go. [S-expressions](s-expressions.md) has the
+C# has different syntax for calls, operators and declarations. Lispish writes all of them as a list in parentheses,
+with the thing to do first. Such a list, or a single value such as `42`, is called an *s-expression*.
+
+Read `(f a b)` as `f(a, b)`: the opening parenthesis moves in front of the function name, and the commas go. [S-expressions](s-expressions.md) has the
 full rules.
 
 ```compare csharp
@@ -44,4 +46,15 @@ precedence to remember, because the parentheses say what happens first.
 ## Names
 
 A name can use characters that are operators in C#, such as `-`, `?`, `!`, `*` and `>`. This is why spaces matter:
-`(- a b)` subtracts, while `a-b` is one name.
+`(- a b)` subtracts, while `a-b` is one name. `def` gives a value a name.
+
+```lisp
+(def a 10)
+(def b 3)
+(def a-b 100)
+
+(- a b)
+;=> 7
+a-b
+;=> 100
+```
