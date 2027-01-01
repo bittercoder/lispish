@@ -240,6 +240,33 @@ Done outside this list, and larger than any of it for short-lived programs: the 
 Startup). The images and the tools use one package for each platform. `lispish.any` and `lispish-web.any` hold IL, for
 platforms that have none.
 
+## What types cost
+
+`--types [functions]` times a call of a function with a typed parameter beside the same call without one, then check and
+completion in a file of that many typed functions. These are the figures to compare changes to the type code with.
+
+```bash
+$B --types                          # 1,000 functions
+$B --types 250
+```
+
+Measured on `54a61087`, 2027-01-01, Apple M1 Pro, .NET 11.0.1 Arm64, Release, with a load average of about 13. Times are
+medians of 15 runs; allocation is for one call, one check or one completion.
+
+| Call of `(f v)` in a loop | Time | Allocated |
+|---|---:|---:|
+| no type | 388 ns | 312 B |
+| `Integer` | 455 ns | 576 B |
+| `(or String Integer nil)` | 542 ns | 832 B |
+| a record | 438 ns | 504 B |
+| a union | 671 ns | 736 B |
+| `(Vector Integer)`, the same 1,000 items each time | 491 ns | 600 B |
+
+| File of typed functions | 250 | 1,000 |
+|---|---:|---:|
+| check | 67 ms, 25 MB | 448 ms, 93 MB |
+| completion just after an edit | 58 ms, 33 MB | 387 ms, 131 MB |
+
 ## S3 (emitting IL)
 
 Not justified now.
