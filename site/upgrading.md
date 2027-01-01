@@ -44,6 +44,17 @@ metadata and the version of `lispish.abstractions`. Projects then need that vers
 It lists under "Change these too" a version that it can't change, such as one written `$(...)` or one in a
 `Directory.Packages.props` file.
 
+### How long a deprecated name lasts
+
+A name is [deprecated](deprecating.md) before it's removed. A name deprecated in 0.2 works in every 0.2 and 0.3 release,
+and can be removed in 0.4 or later. While the major version is 0, that means one whole minor series after the one that
+deprecated it.
+
+The syntax change in 0.6 is an exception: the old forms were removed without being deprecated first.
+
+So upgrade one minor version at a time. `lispish check` then shows each deprecated name you use, with its replacement,
+while your program still runs.
+
 ## From 0.8
 
 [Strict mode](strict-mode.md) is on by default in {{next}}. `lispish check` and your editor now report what they can't
@@ -153,14 +164,3 @@ It can't find three changes, so look for them yourself:
 
 A [library](libraries.md) package that holds modules and was made for a Lispish before 0.6 doesn't load. Its author has
 to [upgrade it](making-libraries.md), rewrite what `lispish check` shows and pack it again.
-
-## How long a deprecated name lasts
-
-A name is [deprecated](deprecating.md) before it's removed. A name deprecated in 0.2 works in every 0.2 and 0.3 release,
-and can be removed in 0.4 or later. While the major version is 0, that means one whole minor series after the one that
-deprecated it.
-
-The syntax change in 0.6 is an exception: the old forms were removed without being deprecated first.
-
-So upgrade one minor version at a time. `lispish check` then shows each deprecated name you use, with its replacement,
-while your program still runs.

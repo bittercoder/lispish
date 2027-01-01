@@ -1,6 +1,6 @@
 # Strict mode
 
-Without types, a mistake such as passing text where a number is needed shows up only when the program runs.
+When Lispish can't tell what type a value has, a mistake there shows up only when the program runs.
 *Strict mode* makes `lispish check` and your editor report every place where a type is unknown. It's on by default, so
 you don't have to write anything:
 
@@ -15,8 +15,8 @@ Strict mode doesn't change how your program runs. A program with reports still r
 
 ## Turning it off
 
-To turn strict mode off for one file, write `(language :types :loose)` at the top. `check` and your editor then report
-only values that can't fit:
+To turn strict mode off for one file, write `(language :types :loose)` at the top. `check` and your editor then stop
+asking about unknown types. They still report a value that can't fit:
 
 ```lisp
 (language :types :loose)
@@ -37,17 +37,6 @@ Problems inside the packages that you use aren't reported. A call from your code
 check what a package returns with [`expect`](checking-values.md).
 
 While a form is still missing a closing bracket, strict mode says nothing about the file.
-
-## Settings and results
-
-### Function results
-
-In strict mode, every function needs a result type. Either declare it with `:returns`, or let Lispish work it out from
-the body. Your editor shows a worked-out type as a hint, with a fix that writes it into your code.
-
-If Lispish can't work it out, that's an error. This happens with a recursive function, or one that returns an untyped
-parameter. If a function can return anything, write `:returns Any`. Callers then have to check the value before passing it
-to a typed parameter.
 
 ### Listing the reports
 
@@ -95,6 +84,15 @@ When you `await` a call to a `defn-async` function, you get the type in its `:re
 
 You can't pass a [union](unions.md) where one specific case is needed, such as a `shape` to a parameter of type
 `circle`. Use `match` to get the case first.
+
+### Function results
+
+In strict mode, every function needs a result type. Either declare it with `:returns`, or let Lispish work it out from
+the body. Your editor shows a worked-out type as a hint, with a fix that writes it into your code.
+
+If Lispish can't work it out, that's an error. This happens with a recursive function, or one that returns an untyped
+parameter. If a function can return anything, write `:returns Any`. Callers then have to check the value before passing it
+to a typed parameter.
 
 ## Every case
 
