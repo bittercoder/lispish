@@ -165,7 +165,7 @@
         '()))))
 
 ; The name of a node in ASCII: its own label if it was given a different one, otherwise its full id.
-(defn %fr-name [entry] :returns Any
+(defn %fr-name [entry] :returns String
   (let [entry (%assume %Entry entry)]
   (if (= (get entry :label) (get entry :own)) (get entry :id) (get entry :label))))
 

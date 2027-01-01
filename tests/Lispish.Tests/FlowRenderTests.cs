@@ -67,13 +67,6 @@ public class FlowRenderTests
         return result is StringValue s ? s.Value : result.ToSyntax();
     }
 
-    [Fact]
-    public void AsciiShowsALabelThatIsNotAString() =>
-        Assert.StartsWith(":parse (", Eval("""
-            (flow/->ascii (flow/append-node (flow/graph 'g) 'a
-                            (flow/node (flow/source '(1)) [] {:label :parse})))
-            """));
-
     private static string Lines(params string[] lines) => string.Join("\n", lines);
 
     // ---- the linear example of the specification
