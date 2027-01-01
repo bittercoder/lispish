@@ -1,7 +1,11 @@
 # Processes and messages
 
-A *process* is a function that runs on its own, with a mailbox that other processes put messages in, as in Erlang.
-[Actors](actors.md) explains why you'd use one.
+A server keeps a count, a session or a queue of jobs, and many parts of the program want to change it at once. If they
+all change one variable, you need locks. Instead, you can give the data to one function that runs on its own, and have
+everyone else send it messages.
+
+That function is a *process*. The messages wait in its *mailbox*, and it takes them one at a time, as in Erlang.
+[Actors](actors.md) says more about when to use one.
 
 ```lisp
 (def pinger
@@ -14,16 +18,20 @@ A *process* is a function that runs on its own, with a mailbox that other proces
 ;=> :normal
 ```
 
-`(spawn function argument...)` starts a process and returns its *pid*, which identifies it. `(send pid message)` puts a
+Here the process waits for the message `:ping` and prints `pong`. `(spawn function argument...)` starts a process and returns its *pid*, which identifies it. `(send pid message)` puts a
 message in its mailbox. `(wait-exit pid)` returns a task for the reason the process ended: `:normal` if its function
 returned.
 
-`receive` waits with [`await`](async.md), so a process that receives runs a `defn-async` or `fn-async` function.
+`spawn` is given `(fn-async [] ...)`, an async function with no parameters. It has to be async because `receive` waits
+with [`await`](async.md).
 
 ## Receive
 
-`receive` takes [`match`](pattern-matching.md) patterns, each followed by what to do with a message that fits. It
-returns the value of that. A pattern can bind names, take a `:when` guard, or be `:else`.
+`receive` takes pairs of a *pattern* and what to do with a message that fits it. It returns the value of what it did. A
+pattern describes what a message looks like and names its parts, as in [`match`](pattern-matching.md).
+
+In this example, `defunion` declares two kinds of message. `(add 7)` makes a message, and the pattern `(add n)` fits it
+and names the 7 `n`. `:when` adds a test, so `(add n) :when (> n 100)` fits only a large number. `:else` fits anything.
 
 ```lisp
 (defunion message (greet name) (add n))
@@ -58,7 +66,7 @@ for one message while others queue up:
 ;=> :normal
 ```
 
-A guard can't use `await`. You can't use `receive` in a `fn` or a `lazy-seq`, and outside a process it throws
+The test after `:when` can't use `await`. You can't use `receive` in a `fn` or a `lazy-seq`, and outside a process it throws
 `receive: not in a process`.
 
 ## Timeouts
@@ -79,8 +87,9 @@ With `(after 0 ...)`, `receive` takes a message that's already there and never w
 
 ## A process that keeps state
 
-A process keeps state in the arguments of a loop. It calls itself in tail position, which uses no stack however many
-messages it handles.
+A process keeps state in the arguments of a loop. `counter` takes the total so far as `n`, and `(spawn counter 0)`
+starts it at 0. After each message, `counter` calls itself with the new total. The call is the last thing it does, called
+*tail position*, so the stack doesn't grow however many messages it handles.
 
 ```lisp
 (defunion message (add n) (report from) (total n) (stop))
