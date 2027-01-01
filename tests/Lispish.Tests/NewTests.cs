@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using Lispish.Site;
 namespace Lispish.Tests;
 
 /// <summary><c>lispish new</c>: a project that works as it is made.</summary>
@@ -86,18 +86,9 @@ public sealed class NewTests : IDisposable
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(root.FullName, "Lispish.slnx"))) root = root.Parent!;
-        var text = File.ReadAllText(Path.Combine(root.FullName, "site", page)).ReplaceLineEndings("\n");
+        var text = DocTokens.Fill(File.ReadAllText(Path.Combine(root.FullName, "site", page))).ReplaceLineEndings("\n");
 
-        // The version the page shows, which a release sets and tests/Versioning keeps current.
-        LispishVersion.Pretend(Regex.Match(text, @"bittercoder/lispish:(\d+\.\d+)").Groups[1].Value + ".0");
-        try
-        {
-            New(kind, "shop");
-        }
-        finally
-        {
-            LispishVersion.Pretend(null);
-        }
+        New(kind, "shop");
 
         // The site shows the images for .NET 11, whichever .NET runs this.
         var written = File.ReadAllText(At("shop/Dockerfile")).ReplaceLineEndings("\n").Replace("-net10.0", "");

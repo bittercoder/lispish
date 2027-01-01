@@ -230,7 +230,8 @@ public sealed partial class Evaluator
         // A function given where a value is wanted may have been written to be a vector, as #(1 2) is in Common Lisp.
         if (shown.Hint is null && blame.Actual is ClosureValue function && SourceReading.SpellingAt(function.DefinedAt) == "#(")
             shown = shown with { Hint = "#(...) is a function. A vector is written in square brackets, as in [1 2 3]." };
-        return error.Placed(mapped ? written!.Position : at, shown);
+        var within = mapped && blame.Within is { } find ? find(written!) : default;
+        return error.Placed(within.IsKnown ? within : mapped ? written!.Position : at, shown);
     }
 
     private static SExprBase CallBuiltin(

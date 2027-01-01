@@ -77,8 +77,8 @@ public class PrerenderTests
         Body("x", Rich("text/vnd.mermaid", "graph TD; A-->B", "graph TD; A-->B")));
 
     [Fact]
-    public void ARichOutputsPlainText_IsKeptWhereItDiffersFromThePayload() => Assert.Contains(
-        "<pre class=\"lispish-visual\" data-mime=\"text/html\" data-plain=\"(1, 2)\">&lt;b&gt;1&lt;/b&gt;</pre>",
+    public void ARichOutputsPlainText_IsWhatThePageShowsBeforeItIsDrawn() => Assert.Contains(
+        "<pre class=\"lispish-visual\" data-mime=\"text/html\" data-payload=\"&lt;b&gt;1&lt;/b&gt;\">(1, 2)</pre>",
         Body("x", Rich("text/html", "<b>1</b>", "(1, 2)")));
 
     [Fact]

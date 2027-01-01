@@ -165,6 +165,13 @@ public sealed partial class Evaluator
             return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
                 []);
 
+        // (Type.) is how Clojure makes an object.
+        if (name is [.., not '.', '.'] && DotNet.TryFindType(ExpandAliases(name[..^1], env), out _))
+            return (ConstructorDotHint(name),
+                EnclosingForms(at) is [var made, ..] && made.First is Symbol first && first.Name == name
+                    ? FixEdits.Renames(at, name, [$"new {name[..^1]}"])
+                    : []);
+
         if (name.StartsWith('%') && ReaderFunction.ArgumentNumber(name) is not null)
             return ($"{name} is an argument of #(...), and means nothing outside one.", []);
 
@@ -177,6 +184,9 @@ public sealed partial class Evaluator
             env.Bindings().Select(b => b.Name).Concat(env.TypeNames()).Concat(env.AliasNames()));
         return (Suggest.DidYouMean(near), FixEdits.Renames(at, name, near));
     }
+
+    internal static string ConstructorDotHint(string name) =>
+        $"To make an object, write (new {name[..^1]}) with the constructor's arguments after the type.";
 
     // What lispish-web adds, which plain lispish does not have. Only a call of one, as service and serve are words that a
     // program may well use for something of its own.

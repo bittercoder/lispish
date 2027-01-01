@@ -13,7 +13,7 @@ internal static partial class DotNet
         !parameter.ParameterType.IsValueType
         && (bool)Nullability.GetValue(parameter, static p => SaysNotNull(c => c.Create((ParameterInfo)p)));
 
-    private static bool RefusesNil(MemberInfo member) => member switch
+    internal static bool RefusesNil(MemberInfo member) => member switch
     {
         PropertyInfo property => !property.PropertyType.IsValueType
             && (bool)Nullability.GetValue(property, static p => SaysNotNull(c => c.Create((PropertyInfo)p))),
