@@ -183,6 +183,9 @@ internal sealed partial class Inference
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
                 result = held;
                 return true;
+            case "swap!" when parts.Length > 2:
+                result = Swap(call);
+                return result is not null;
             case "apply" when parts.Length > 2:
                 result = Applied(parts[1], parts[2..]);
                 return true;

@@ -209,22 +209,58 @@ internal sealed partial class Inference
         });
 
     // (swap! cell f args...) writes what (f held args...) gives.
-    private Inferred? Swapped(Inferred? held, List write)
+    private Inferred? Swapped(Inferred? held, List write) =>
+        held is null || Written(held, write) is not { } code ? null : Widen(held, code);
+
+    // What swap! gives, which is what it writes, or else what is known of all that the cell holds.
+    private Inferred? Swap(List write)
     {
-        if (held is null) return null;
+        var held = write[1] is Symbol cell ? CellOf(cell) : null;
+        var written = Assuming(() => Written(held, write) is { } code ? TypeOf(code) : null);
+        return written is null || written.Type.Equals(TypeExpr.Any) ? held : written;
+    }
+
+    // The code that a swap! runs, with what the cell holds standing in for its first argument; null where that
+    // cannot be written.
+    private SExprBase? Written(Inferred? held, List write)
+    {
         var given = new Symbol("held");
+        if (held is not null) _given[given] = held;
         var parts = write.ToArray();
-        var applied = parts[2] switch
+        return parts[2] switch
         {
-            Symbol function => BindingList.Build([function, given, .. parts[3..]], write.Position),
+            Symbol or KeywordValue => BindingList.Build([parts[2], given, .. parts[3..]], write.Position),
             List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda => lambda.Last(),
             _ => null
         };
-        if (applied is null) return null;
-        _given[given] = held;
-        var next = Widen(held, applied);
-        _given.Remove(given);
-        return next;
+    }
+
+    // What reduce has so far: its start, and all that the function gives of that.
+    private Inferred? Accumulated(List call, int argument)
+    {
+        if (call.Count != 4 || argument != 0
+            || call[1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+            || BindingList.Items(lambda[1]) is not [Symbol so, ..]
+            || source.BindingOf(so) is not { } at)
+            return null;
+        return Assuming(() =>
+        {
+            if (TypeOf(call[2]) is not { } start) return null;
+            Inferred? held = start with { Type = SumTypes.Widened(start.Type), Why = $"{so.Name} starts as {Said(call[2])}" };
+            var changed = true;
+            for (var round = 0; changed && held is not null && round < Rounds; round++)
+            {
+                Forget();
+                _bound[at] = held;
+                _probedBindings!.Add(at);
+                var next = Widen(held, lambda.Last());
+                changed = !ReferenceEquals(next, held);
+                held = next;
+            }
+
+            _probedBindings!.Add(at);
+            return changed ? null : held;
+        });
     }
 
     private Inferred? CellOf(Symbol cell)
