@@ -47,6 +47,16 @@ public abstract partial class TypeExpr
         ? definition.Module
         : null;
 
+    // As each is written, with the module before those that would otherwise read alike.
+    private protected static IEnumerable<string> Distinguished(IReadOnlyList<TypeExpr> types)
+    {
+        var written = types.Select(t => t.ToString()).ToList();
+        return written.Select((one, i) => types[i].Module is { Length: > 0 } module
+            && written.Where((other, j) => other == one && !types[j].Equals(types[i])).Any()
+                ? $"{module}/{one}"
+                : one);
+    }
+
     // Types of one name in two modules are two types. A module that is not known rules nothing out.
     internal static bool OfTwoModules(string? one, string? other) =>
         one is { Length: > 0 } && other is { Length: > 0 } && one != other;
