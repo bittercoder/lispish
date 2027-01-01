@@ -78,14 +78,14 @@
 ; The smallest or largest of one or more numbers.
 (defn min
   "The smallest of one or more numbers."
-  [x & more] :returns Any
+  [x & more] :returns (or Number Char)
   (check-arg x (%orderable? x) "a number or a character")
   (%check-each more n (%orderable? n) "a number or a character")
   (reduce (fn [a b] (if (< b a) b a)) x more))
 
 (defn max
   "The largest of one or more numbers."
-  [x & more] :returns Any
+  [x & more] :returns (or Number Char)
   (check-arg x (%orderable? x) "a number or a character")
   (%check-each more n (%orderable? n) "a number or a character")
   (reduce (fn [a b] (if (> b a) b a)) x more))
