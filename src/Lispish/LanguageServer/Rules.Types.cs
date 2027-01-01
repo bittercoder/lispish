@@ -11,6 +11,7 @@ internal sealed partial class Server
             // Most texts have neither, which spares reading each type again.
             var computes = ComputedTypes.Operators.Append(MatchType.Word).Any(word => Text.Contains(word, StringComparison.Ordinal));
             var intersects = Text.Contains("(and", StringComparison.Ordinal);
+            FullGenericNames();
             foreach (var node in computes || intersects ? TypePlace.Written(Text, Syntax.Top) : [])
             {
                 if (Opaque.Holds(new TextRange(node.Start, node.End)) || Thrown.Holds(new TextRange(node.Start, node.End))
@@ -36,6 +37,27 @@ internal sealed partial class Server
                 };
                 if (!TypeSource.IsLanguage(head)) continue;
                 foreach (var type in written) Judge(type, computed: false);
+            }
+        }
+
+        // A .NET generic type that is written in full is known by its own name, so its arguments are looked at apart.
+        private void FullGenericNames()
+        {
+            if (!Text.Contains('<')) return;
+            var types = new NamedTypesRule(Context);
+            foreach (var node in TypePlace.Written(Text, Syntax.Top))
+                if (!Opaque.Holds(new TextRange(node.Start, node.End)) && !Thrown.Holds(new TextRange(node.Start, node.End)))
+                    Each(node);
+
+            void Each(Node node)
+            {
+                foreach (var child in node.Children) Each(child);
+                if (node.Kind != NodeKind.Atom) return;
+                var written = Word(Text, node);
+                if (!TypeNames.TrySplitGeneric(written, out var definition, out _) || !definition.Contains('.')) return;
+                var (line, character) = Index.PositionOf(node.Start);
+                types.TypeArgument(written, new SourcePosition(line + 1, character + 1),
+                    new TextRange(node.Start, node.End));
             }
         }
 
@@ -101,8 +123,7 @@ internal sealed partial class Server
             {
                 TryForm.CheckExceptionPattern(pattern, symbol =>
                 {
-                    if (DotNet.TryFindType(symbol.Name, out var type)
-                        || (type = BuiltInType.Converted(symbol.Name)) is not null)
+                    if (DotNet.TryFindWritten(symbol.Name, out var type))
                         // The program's own exception types are not there before it runs, and may be named like .NET's.
                         return Context.Server._workspace.Files.Any(f => f.Named(symbol.Name).Any()) ? null : type;
                     // A name in lower case is most likely a variable, and is reported as one that is not defined.
@@ -145,7 +166,7 @@ internal sealed partial class Server
         }
 
         // Only what is inside angle brackets is judged here: a type that has none is reported by what reads it.
-        private void TypeArgument(string written, SourcePosition position, TextRange at)
+        public void TypeArgument(string written, SourcePosition position, TextRange at)
         {
             if (!TypeNames.TrySplitGeneric(written, out var definition, out var arguments)) return;
             // A generic type of the program's may have the name of one of Lispish's, such as Ref.
@@ -182,7 +203,7 @@ internal sealed partial class Server
 
         // A name with a dot may be of an assembly that is not loaded here.
         private bool NoSuchType(string name, TextRange at) =>
-            name.IndexOfAny(['.', '/']) < 0 && !DotNet.TryFindType(name, out _) && BuiltInType.Converted(name) is null
+            name.IndexOfAny(['.', '/']) < 0 && !DotNet.TryFindWritten(name, out _)
             && (TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
                 ? arguments.Any(a => NoSuchType(a, at)) || Unheard(definition, at)
                 : Unheard(name, at));
@@ -272,8 +293,15 @@ internal sealed partial class Server
                     && list.Take(2).OfType<Symbol>().Any(s => GenericName.Split(s.Name).Variables.Contains(name))
                     || list.Any(Declares));
 
+            // A definition's name says what its variables are, as in (defn pair<A> ...).
+            bool Names(SExprBase code) => code is List { IsEmpty: false } list
+                && (list.First is Symbol { Name: ['d', 'e', 'f', ..] }
+                    && list.Take(2).OfType<Symbol>().Any(s => GenericName.Split(s.Name).Variables.Contains(name))
+                    || list.Any(Names));
+
             return Forms(Text, Syntax.Top, MemberForms.Contains)
-                .Any(m => m.Start <= at.Start && at.End <= m.End && Lists.At(m.Start) is { } form && Declares(form));
+                .Any(m => m.Start <= at.Start && at.End <= m.End && Lists.At(m.Start) is { } form && Declares(form))
+                || Syntax.Top.Any(n => n.Start <= at.Start && at.End <= n.End && Lists.At(n.Start) is { } top && Names(top));
         }
     }
 
@@ -300,7 +328,7 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, isStep, span) in Judged)
                 if (!headIsLocal && !isStep && !Skipped.Holds(span) && !Thrown.Holds(span)
                     && TypeSource.DotNetCall(form) is var (member, taken))
-                    foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, TypeSource.IsLanguage, Context.Judgements))
+                    foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, TypeSource.IsLanguage, Context.Judgements, builtIn: true))
                         Report(wrong);
         }
 

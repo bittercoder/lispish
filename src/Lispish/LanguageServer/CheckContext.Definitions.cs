@@ -72,7 +72,7 @@ internal sealed partial class Server
                     {
                         try
                         {
-                            TypeSyntax.Read(TypeSyntax.Split(field).Type, Named(file, lists));
+                            TypeSyntax.Read(TypeSyntax.Split(field).Type, Named(file, lists, unknown: true));
                         }
                         catch (EvalException)
                         {
