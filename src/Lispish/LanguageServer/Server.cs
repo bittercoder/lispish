@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
 using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer;
@@ -50,9 +52,36 @@ internal sealed partial class Server
     public int Run()
     {
         ReadBuiltLibraries();
-        while (!_exit && _rpc.Read() is { } message) Handle(message);
+        ExceptionDispatchInfo? broken = null;
+        var incoming = new BlockingCollection<JsonNode>();
+        new Thread(() =>
+        {
+            try
+            {
+                while (_rpc.Read() is { } message) incoming.Add(message);
+            }
+            catch (Exception e)
+            {
+                broken = ExceptionDispatchInfo.Capture(e);
+            }
+
+            incoming.CompleteAdding();
+        }) { IsBackground = true, Name = "lispish-lsp-reader" }.Start();
+
+        while (!_exit)
+        {
+            if (incoming.TryTake(out var message, _stale.Count > 0 ? Settle : Timeout.InfiniteTimeSpan)) Handle(message);
+            else if (_stale.Count > 0) PublishStale();
+            else break;
+        }
+
+        broken?.Throw();
         return _shutdown ? 0 : 1;
     }
+
+    // How long nothing must arrive for before diagnostics are worked out, so that a completion that is sent with an edit
+    // is not kept waiting for a check of the whole file.
+    public TimeSpan Settle { get; set; } = TimeSpan.FromMilliseconds(25);
 
     // What is asked for once in each message is asked for again in the next.
     internal void BeginMessage()
