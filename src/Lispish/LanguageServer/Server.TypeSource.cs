@@ -36,7 +36,8 @@ internal sealed partial class Server
             set;
         } = static (_, _, _, _, _, _, _) => { };
 
-        public Action<string, SourcePosition, string, Inferred, string> Report { get; set; } = static (_, _, _, _, _) => { };
+        public Action<string, SourcePosition, string, Inferred, string, Question> Report { get; set; } =
+            static (_, _, _, _, _, _) => { };
 
         public Action<string, SourcePosition, string, Inferred, string> MayLackKey { get; set; } = static (_, _, _, _, _) => { };
 
@@ -50,7 +51,10 @@ internal sealed partial class Server
 
         Inferred? ITypeSource.MemberResult(List call) => MemberResult(call);
 
+        public Func<Symbol, (string, List)?> TestOf { get; set; } = static _ => null;
+
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
+        (string, List)? ITypeSource.TestOf(Symbol head) => TestOf(head);
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);
 
         bool ITypeSource.IsLanguage(Symbol head) => IsLanguage(head);
@@ -68,15 +72,16 @@ internal sealed partial class Server
         void ITypeSource.UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
             IReadOnlyList<string> near, Inferred origin) => UnknownColumn(message, at, label, hint, name, near, origin);
 
-        void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
-            Report(message, at, label, origin, hint);
+        void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint,
+            Question raised) => Report(message, at, label, origin, hint, raised);
 
         void ITypeSource.MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             MayLackKey(message, at, label, origin, hint);
 
-        public Func<SExprBase, TypeExpr, TypeExpr, bool> Refuses { get; set; } =
-            static (_, given, wanted) => Relations.Refuses(given, wanted);
+        public Func<SExprBase, TypeExpr, TypeExpr, bool, Question?> Raises { get; set; } =
+            static (_, given, wanted, _) => Relations.Refuses(given, wanted) ? Question.NeverFits : null;
 
-        bool ITypeSource.Refuses(SExprBase site, TypeExpr given, TypeExpr wanted) => Refuses(site, given, wanted);
+        Question? ITypeSource.Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup) =>
+            Raises(site, given, wanted, fromLookup);
     }
 }
