@@ -326,10 +326,13 @@ public sealed partial class Evaluator
         var subject = result ? "the result" : declared.Name;
         var message = $"{function}: {subject} must be {expected}, but {shown} {nil}";
         var wider = TypeSubstitution.Union(declared.Type, TypeExpr.Nil);
-        var hint = !itself ? $"Give a value for each nil with ?? where {shown} is made, or declare {subject} to take nil."
-            : result ? $"Give a value for nil, as in (?? {shown} fallback), or declare :returns {wider}."
-            : $"Give a value for nil, as in (?? {shown} fallback), test it with some? or if-let, "
-              + $"or declare {subject} as {wider}.";
+        // A built-in's parameter, or an item of what is written out, is not the reader's to declare.
+        var theirs = declared.At.IsKnown;
+        var hint = !itself ? $"Give a value for each nil with ?? where {shown} is made"
+                + (theirs ? $", or declare {subject} to take nil." : ".")
+            : result && theirs ? $"Give a value for nil, as in (?? {shown} fallback), or declare :returns {wider}."
+            : $"Give a value for nil, as in (?? {shown} fallback)"
+              + (theirs ? $", test it with some? or if-let, or declare {subject} as {wider}." : ", or test it with some? or if-let.");
         var source = from.At.IsKnown ? from.Why ?? $"{from.Name} is declared {from.Written}" : null;
         return new EvalException(message, given.Position)
         {

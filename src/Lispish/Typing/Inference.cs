@@ -6,8 +6,10 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     // That a (matches? type name) which has held says so, rather than a declaration.
     public bool Matched { get; init; }
 
-    // That first, get or the like gave it, which is where its nil comes from.
-    public bool Lookup { get; init; }
+    // The type that first, get or the like gave. A copy with another type has nil from elsewhere too, or none.
+    public TypeExpr? LookedUp { get; init; }
+
+    public bool Lookup => ReferenceEquals(LookedUp, Type);
 }
 
 // What a name calls, as far as the types of a call are worked out from it.
@@ -186,7 +188,7 @@ internal sealed partial class Inference(ITypeSource source)
         var worked = Worked(call);
         if (worked is not null && call.First is Symbol { Name: "first" or "second" or "last" or "nth" or "get" } lookup
             && source.IsLanguage(lookup))
-            worked = worked with { Lookup = true };
+            worked = worked with { LookedUp = worked.Type };
         return _calls[call] = worked;
     }
 
@@ -618,7 +620,7 @@ internal sealed partial class Inference(ITypeSource source)
         TypeExpr Read(TypeExpr held) => absent ? TypeSubstitution.Union(held, TypeExpr.Nil) : held;
         if (Intersection.ShapeIn(type) is { } shape)
             return shape.Entries.FirstOrDefault(e => e.Key == key.Name) is { } entry
-                ? new(Read(entry.Type), target.Why, target.At)
+                ? Looked(new(Read(entry.Type), target.Why, target.At), entry.Type)
                 : null;
         var cases = Members(type).Select(CaseOf).ToList();
         if (cases.Count == 0 || cases.Any(c => c is null)) return null;
@@ -656,9 +658,15 @@ internal sealed partial class Inference(ITypeSource source)
         if (held.Any(f => f.Type.Equals(TypeExpr.Any))) return null;
         var joined = held.Select(f => f.Type).Aggregate(Unify.Join);
         if (joined.Equals(TypeExpr.Any)) return null;
-        return cases is [{ } single] && !absent
-            ? new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At)
-            : new(Read(joined), $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(Read(joined))}");
+        if (cases is [{ } single] && !absent) return new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At);
+        var read = Read(joined);
+        return Looked(new(read, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(read)}"), joined);
+
+        // The nil of a key read from what a lookup gave is the lookup's, unless the key may hold nil itself.
+        Inferred Looked(Inferred found, TypeExpr own) =>
+            absent && target.Lookup && !(own is UnionType choices && choices.Choices.Contains(TypeExpr.Nil))
+                ? found with { LookedUp = found.Type }
+                : found;
     }
 
     private sealed record Case(string Name, IReadOnlyList<(string Name, TypeExpr Type, SourcePosition At)> Fields);

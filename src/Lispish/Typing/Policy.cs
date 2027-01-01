@@ -61,7 +61,9 @@ internal sealed class Policy
     public Question? Raised(Verdict verdict, bool fromLookup = false)
     {
         var question = RaisedBy(verdict);
-        if (question == Question.MayBeNil && fromLookup) question = Question.NilFromLookup;
+        if (question == Question.MayBeNil && fromLookup
+            // A lookup does not account for nil among what the value holds.
+            && verdict.Why!.Given is UnionType union && union.Choices.Contains(TypeExpr.Nil)) question = Question.NilFromLookup;
         return question is { } asked && Asks(asked) ? asked : null;
     }
 }

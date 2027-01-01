@@ -28,7 +28,14 @@ public class MayBeNilTests
     [InlineData("(defn f [(x :type (or String nil))] :returns String (if-let [y x] (take-text y) \"\"))")]
     [InlineData("(defn f [(xs :type (List String))] :returns String (take-text (first xs)))")]
     [InlineData("(defn f [(xs :type (List String))] :returns String (let [a (nth 0 xs)] (take-text a)))")]
+    [InlineData("(defrecord Note [(text :type String)])\n(defn f [(xs :type (List Note))] :returns String (take-text (:text (first xs))))")]
     public void What_has_been_tested_and_what_a_lookup_gives_are_not_reported(string text) => Assert.Empty(Found(text));
+
+    [Theory]
+    [InlineData("(defn f [(xs :type (List String)) ] :returns String (loop [x (first xs) done false] (if done (take-text x) (recur nil true))))")]
+    [InlineData("(defn f [(xs :type (List (List (or String nil))))] :returns (List String) (cons \"a\" (first xs)))")]
+    public void A_nil_that_a_lookup_does_not_account_for_is_reported(string text) =>
+        Assert.Contains(Found(text), found => found.Code == "may-be-nil");
 
     [Theory]
     [InlineData("(defunion Expr<T> (lit (value :type T)))\n(defn run<T> [(e :type (Expr T))] :returns Integer 1)\n(defn f [(e :type (Expr Integer))] :returns Integer (run e))")]

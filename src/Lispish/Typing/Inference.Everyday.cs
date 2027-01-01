@@ -67,7 +67,10 @@ internal sealed partial class Inference
         if (held is null || TypeOf(next) is not { } found) return null;
         if (found.Type.Equals(Never)) return held;
         var joined = held.Type.Equals(Never) ? SumTypes.Widened(found.Type) : Unify.Join(held.Type, SumTypes.Widened(found.Type));
-        return joined.Equals(TypeExpr.Any) ? null : joined.Equals(held.Type) ? held : held with { Type = joined };
+        if (joined.Equals(TypeExpr.Any)) return null;
+        var kept = joined.Equals(held.Type) ? held : held with { Type = joined };
+        var nil = found.Type.Equals(TypeExpr.Nil) || found.Type is UnionType union && union.Choices.Contains(TypeExpr.Nil);
+        return kept.Lookup && nil && !found.Lookup ? kept with { LookedUp = null } : kept;
     }
 
     // Binds the names of a loop to what they start as and what every recur gives them. A name that is a pattern is null.
