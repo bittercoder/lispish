@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using Lispish;
 
+using Lispish.Site;
+
 namespace Lispish.Tests;
 
 /// <summary><see cref="Formatter"/> re-indents code and tidies its spacing, keeping comments and line breaks.</summary>
@@ -173,7 +175,7 @@ public class FormatterTests
             yield return File.ReadAllText(file);
 
         foreach (var page in Directory.EnumerateFiles(Path.Combine(Root, "site"), "*.md"))
-        foreach (Match fence in Regex.Matches(File.ReadAllText(page), "^```lisp[^\n]*\n(.*?)^```",
+        foreach (Match fence in Regex.Matches(DocTokens.Fill(File.ReadAllText(page)), "^```lisp[^\n]*\n(.*?)^```",
                      RegexOptions.Multiline | RegexOptions.Singleline))
             yield return fence.Groups[1].Value;
     }

@@ -22,10 +22,26 @@ notice, in the same commit as the change. Nothing is needed for refactors, tests
 
 - Don't edit `LispishVersion`, `PackageValidationBaselineVersion` or `CHANGELOG.md`.
 - Don't push a `v*` tag.
-- Don't name a version that isn't released. In a page of `site/`, write `{{next}}`, as in "New in {{next}}." The site
-  shows it as "the next release" and the release writes the number. It works only in `site/`.
-- A release also sets the version in the pages' `(:lispish "x.y")` lines of code, `lispish:x.y` image tags and
-  `Lispish` metadata, and a test keeps them current. `upgrading.md` is the exception, as it shows older versions.
+- Don't name a version that isn't released. [Version tokens](#version-tokens) says what to write.
+
+## Version tokens
+
+A page of `site/` never writes the current version as a number. The site builder fills in these tokens, so no release
+has to edit them:
+
+| Write | When 0.8.0 is built, it shows | Use it for |
+|---|---|---|
+| `{{series}}` | `0.8` | `(:lispish "{{series}}")`, image tags such as `lispish:{{series}}`, a library's `Lispish` metadata |
+| `{{version}}` | `0.8.0` | file names such as `lispish-{{version}}.vsix`, and what `lispish` prints |
+| `{{next}}` | "the next release" | a version that isn't released, as in "New in {{next}}." |
+
+The version is `LispishVersion` of the commit the site is built from. The released docs are built from the release, and
+`/preview/` from `main`, which has the last release's number. In a prerelease such as `0.9.0-rc.1`, `{{series}}` is the
+whole version, as a new project and the image tags have it.
+
+A release writes its number over `{{next}}` and leaves the other two. An older version stays a number, as in "New in
+0.6.7." A test in `tests/Versioning` fails if a page names the current version where a token goes. GitHub shows the
+READMEs as they are written, so tokens work only in `site/`.
 
 ## Releasing
 

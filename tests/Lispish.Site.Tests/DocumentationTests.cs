@@ -31,7 +31,7 @@ public sealed class DocumentationTests : IDisposable
     [MemberData(nameof(Examples))]
     public async Task TheExample_DoesWhatThePageSays(string path, int line)
     {
-        var page = Page.Parse(path, File.ReadAllText(Path.Combine(Pages, path)));
+        var page = Page.Parse(path, DocTokens.Fill(File.ReadAllText(Path.Combine(Pages, path))));
         var example = page.Examples.Concat(page.Compared).Single(e => e.Line == line);
         Assert.SkipWhen(NeedsUnionTypes(example.Source) && !RuntimeHasUnionTypes, "unions of .NET types need .NET 11");
 

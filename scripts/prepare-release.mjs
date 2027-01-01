@@ -58,16 +58,6 @@ function rewrite(file, pattern, replacement) {
     writeFileSync(file, text.replace(pattern, replacement));
 }
 
-/** A page of the site, with the versions it shows of the current Lispish set to this one. */
-export function withVersion(text, version) {
-    const series = version.split('.').slice(0, 2).join('.');
-    return text
-        .replace(/^( +\(:lispish ")\d+\.\d+(?=")/gm, `$1${series}`)
-        .replace(/(ghcr\.io\/bittercoder\/lispish(?:-web)?:|`lispish:)\d+\.\d+(?!\.?\d)/g, `$1${series}`)
-        .replace(/(Include="Lispish" Value=")\d+\.\d+(?=")/g, `$1${series}`)
-        .replace(/(this is Lispish )\d+\.\d+\.\d+(?=\.$)/gm, `$1${version}`);
-}
-
 /** Prepares the release in the repository at root, and returns its version. */
 export function prepare(root, { version, summary, date }) {
     const props = join(root, 'Directory.Build.props');
@@ -86,15 +76,12 @@ export function prepare(root, { version, summary, date }) {
     // The package of the release before this one is what this one must not break.
     rewrite(join(root, 'src/Lispish.Abstractions/Lispish.Abstractions.csproj'),
         /<PackageValidationBaselineVersion>[^<]+</, `<PackageValidationBaselineVersion>${current}<`);
-    rewrite(join(root, 'site/editor-setup.md'), /lispish-\d+\.\d+\.\d+\.vsix/g, `lispish-${released}.vsix`);
 
     const site = join(root, 'site');
     for (const name of readdirSync(site, { recursive: true }).filter(name => name.endsWith('.md'))) {
         const file = join(site, name);
         const text = readFileSync(file, 'utf8');
-        // The upgrading page shows upgrades from older versions.
-        const versioned = name === 'upgrading.md' ? text : withVersion(text, released);
-        const made = versioned.replaceAll('{{next}}', released);
+        const made = text.replaceAll('{{next}}', released);
         if (made !== text) writeFileSync(file, made);
     }
 
