@@ -530,6 +530,24 @@ internal static partial class DotNet
         Write(member, receiver, indices, value, dotted);
     }
 
+    // The property or field of a name, and the type that set! gives it, which is null where it cannot be written; null if
+    // the type has no such member.
+    internal static (MemberInfo Member, Type? Target)? WritableTarget(Type type, string name) =>
+        InstanceMembersOf(type, name).FirstOrDefault(m => m is FieldInfo or PropertyInfo) switch
+        {
+            null => null,
+            PropertyInfo property when property.GetIndexParameters().Length > 0 => null,
+            var member => (member, TargetOf(member))
+        };
+
+    private static Type? TargetOf(MemberInfo member) => member switch
+    {
+        FieldInfo { IsInitOnly: false, IsLiteral: false } field => field.FieldType,
+        PropertyInfo property when property.GetSetMethod() is { } setter && !IsInitOnly(setter)
+            && property.GetIndexParameters().Length == 0 => property.PropertyType,
+        _ => null
+    };
+
     private static void Write(MemberInfo member, object? receiver, SExprBase[] indices, SExprBase value, string name)
     {
         var (target, set) = member switch

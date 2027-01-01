@@ -98,6 +98,15 @@ internal sealed partial class Server
         file.Named(name).Any() || _crossFile.OriginOf(file, name) is not null;
 
     // The static members of a class that a name means, if it is one defclass without a base class that could add more.
+    // A class of another file by the name that this one has for it; null if there is none, or it extends another.
+    private (FileInfo File, SourceLists Source, Members Members)? ClassIn(FileInfo file, string name)
+    {
+        if (_crossFile.OriginOf(file, name) is not { } origin || origin.File.Uri == file.Uri
+            || ClassForm(file, name, new()) is not var (text, node) || Extends(text, node)) return null;
+        var source = new SourceLists(text);
+        return source.At(node.Start) is { } form ? (origin.File, source, MembersOf(form)) : null;
+    }
+
     private HashSet<string>? ClassOf(FileInfo file, string name)
     {
         var syntaxOf = new Dictionary<string, Syntax>();
