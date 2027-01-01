@@ -570,7 +570,7 @@ public sealed partial class Evaluator
 
     // Apart, as what runs a test is allocated on entry to the method that makes it, whether or not a test is run.
     private bool FitsWithTests(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
-        Asked(value, type, scope, at);
+        Admit.Accepts(value, type, Asks(scope, at));
 
     // Whether the answer takes no test that the program wrote, nor a walk into the value that might come to one.
     private static bool RunsNoTest(SExprBase value, TypeExpr type) => type switch
@@ -788,11 +788,15 @@ public sealed partial class Evaluator
         TypeSubstitution.WithoutNil(type) is NamedType { Name: "List" };
 
     // A value of the right type that a constraint or a test refuses is not one of the wrong type.
-    private static string TitleFor(TypeExpr type, SExprBase given) => TypeSubstitution.WithoutNil(type) switch
+    private static string TitleFor(TypeExpr type, SExprBase given) =>
+        RefusedByRule(type, given) ? "Value not allowed" : "Wrong type";
+
+    private static bool RefusedByRule(TypeExpr type, SExprBase given) => type switch
     {
-        BoundedType bounded when Admit.Accepts(given, bounded.Type) => "Value not allowed",
-        WhereType where when Admit.Accepts(given, where.Type) => "Value not allowed",
-        _ => "Wrong type"
+        BoundedType bounded => Admit.Accepts(given, bounded.Type),
+        WhereType where => Admit.Accepts(given, where.Type),
+        UnionType union => union.Choices.Any(c => RefusedByRule(c, given)),
+        _ => false
     };
 
     // What the :error of a program's own constraint says, where that is what refuses the value.
@@ -804,9 +808,7 @@ public sealed partial class Evaluator
         var reading = EditorLimits.IsReading;
         var broken = bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
             && (held.Native ?? (reading ? held.Proven : held.Run)) is { } holds
-                ? b.Test is { } test && _answered?.TryGetValue((test, given), out var known) == true
-                    ? known
-                    : holds(given, b.Values)
+                ? !(b.Test is { } test && Refused(test, given)) && holds(given, b.Values)
                 : true));
         if (broken?.Constraint is not { } refused) return null;
         var said = reading && !refused.IsBuiltIn
