@@ -10,6 +10,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
     // Whether the type was not declared but is what a matches? found.
     public bool Matched { get; init; }
 
+    // Whether this is a parameter of a built-in, which a program cannot declare another way.
+    public bool BuiltIn { get; init; }
+
     // Whether what is known by this is what a lookup gave.
     public bool Lookup { get; init; }
 
@@ -711,11 +714,13 @@ public sealed partial class Evaluator
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
-                ExpectedIntro = $"{name} expects {declared.Name} to be:",
+                ExpectedIntro = declared.BuiltIn
+                    ? $"The {name} function expects this argument to be:"
+                    : $"{name} expects {declared.Name} to be:",
                 Expected = expected,
                 ActualIntro = "But it was given:",
                 Actual = shown,
-                Hint = Advice(declared, given)
+                Hint = declared.BuiltIn ? $"Pass a value of type {expected} in its place." : Advice(declared, given)
             }
         };
     }

@@ -1,8 +1,8 @@
 error: Wrong type
-  ┌─ types-record-item.lsp:2:8
+  ┌─ types-record-item.lsp:2:18
   │
 2 │ (Order (list "a" 2))
-  │        ^^^^^^^^^^^^ item 2 of lines is an Integer
+  │                  ^ item 2 of lines is an Integer
 
 Order expects item 2 of lines to be:
 

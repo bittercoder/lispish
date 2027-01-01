@@ -7,6 +7,7 @@ internal sealed partial class Server
     {
         public override void Run()
         {
+            JudgeInheritedParameters();
             if (Context.Imports is not { } imports) return;
             foreach (var form in Lists.Forms) JudgeChains(form);
             foreach (var (form, headIsLocal, isStep, span) in Judged)
@@ -18,6 +19,39 @@ internal sealed partial class Server
                         if (step is Symbol member) Judge(member, call, imports);
                     }
                 else Judge(head, form, imports);
+            }
+        }
+
+        // A method of a clause has to take what one of the members it stands for takes.
+        private void JudgeInheritedParameters()
+        {
+            var named = Context.Named(File, Lists, quiet: true);
+            Type? Resolve(SExprBase written) =>
+                written is Symbol symbol && DotNet.TryFindArgument(
+                    named(symbol) is NamedType { Arguments.Count: 0, Name: var full } ? full : symbol.Name, out var type)
+                    ? type
+                    : null;
+
+            foreach (var member in Context.Bodies)
+            {
+                if (member is not { Base: { } from, Property: null, HasSelf: true }) continue;
+                var written = member.Parameters.Skip(1).ToList();
+                if (Context.Server.InheritedParameters(File, Lists, from, member.Name, written.Count, Resolve)
+                    is not { Count: > 0 } inherited)
+                    continue;
+                var types = written.Select(p => p.Type is null ? null : Resolve(p.Type)).ToList();
+                bool Fits(Type[] taken) => types.Select((t, i) => t is null || t == taken[i]).All(fits => fits);
+                if (inherited.Any(Fits)) continue;
+                var at = Enumerable.Range(0, types.Count).First(i => types[i] is not null && types[i] != inherited[0][i]);
+                var position = written[at].Type!.Position;
+                if (!position.IsKnown) continue;
+                var owner = from.ToSyntax();
+                var message = $"{owner}.{member.Name} takes {DotNet.NameOf(inherited[0][at])} here";
+                Emit(new Diagnostic("Wrong parameter type")
+                {
+                    Primary = new Label(position, message),
+                    Hint = $"Write the type that {owner} gives the parameter, or leave it out."
+                }, position, message, "wrong-type");
             }
         }
 

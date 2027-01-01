@@ -252,7 +252,7 @@ public sealed partial class Evaluator
 
         foreach (var (name, written, argument) in Placed(signature, call))
         {
-            var declared = new DeclaredParameter(name, written, written.ToString(), default);
+            var declared = new DeclaredParameter(name, written, written.ToString(), default) { BuiltIn = true };
             if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong) yield return wrong;
         }
     }

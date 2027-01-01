@@ -1,8 +1,8 @@
 error: Wrong type
-  ┌─ record-shape-key-nil.lsp:3:8
+  ┌─ record-shape-key-nil.lsp:3:12
   │
 3 │ (Tally {:n nothing})
-  │        ^^^^^^^^^^^^ key :n of count is nil
+  │            ^^^^^^^ key :n of count is nil
 
 Tally expects key :n of count to be:
 

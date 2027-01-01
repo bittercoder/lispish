@@ -140,8 +140,15 @@ public sealed partial class Evaluator
     // is kept alive by this.
     private static readonly ConditionalWeakTable<SExprBase, WeakReference<SExprBase>> LastRefusals = new();
 
+    // The items of a .NET collection are made again on each walk, so a value with no items of its own is also found by
+    // being equal to the last one that the test refused.
+    private static readonly ConditionalWeakTable<SExprBase, SExprBase> RefusedLast = new();
+
     private static bool Refused(SExprBase test, SExprBase value) =>
-        LastRefusals.TryGetValue(value, out var by) && by.TryGetTarget(out var refusing) && ReferenceEquals(refusing, test);
+        LastRefusals.TryGetValue(value, out var by) && by.TryGetTarget(out var refusing) && ReferenceEquals(refusing, test)
+        || RefusedLast.TryGetValue(test, out var last) && last.Equals(value);
+
+    private static bool ComparesByValue(SExprBase value) => value is not (List or VectorValue or SetValue or MapValue or LazySeq);
 
     // Runs a test that was written in a type, as of where.
     private Func<SExprBase, SExprBase, bool> Passes(Environment scope, SourcePosition at) =>
@@ -152,8 +159,16 @@ public sealed partial class Evaluator
         (test, given) =>
         {
             var passed = Invoke(Eval(test, scope), [given], at).IsTruthy;
-            if (!passed) LastRefusals.AddOrUpdate(given, new(test));
-            else if (Refused(test, given)) LastRefusals.Remove(given);
+            if (!passed)
+            {
+                LastRefusals.AddOrUpdate(given, new(test));
+                if (ComparesByValue(given)) RefusedLast.AddOrUpdate(test, given);
+            }
+            else if (Refused(test, given))
+            {
+                LastRefusals.Remove(given);
+                RefusedLast.Remove(test);
+            }
             return passed;
         };
 
