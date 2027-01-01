@@ -12,9 +12,6 @@ internal sealed class Judgements(Policy policy, Action<Judgement>? record = null
 
     public Policy Policy => policy;
 
-    public bool Reports(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup = false) =>
-        Raised(site, given, wanted, fromLookup) is not null;
-
     // The question to report, or null where there is nothing to say.
     public Question? Raised(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup = false)
     {
