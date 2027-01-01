@@ -1,7 +1,9 @@
 # Choices and narrowing
 
-A **choice** is a type that takes a value of any of several types, written `(or A B)`. The value isn't wrapped, so you
-pass a number or a string as it is. Name a choice with [`deftype`](shapes.md) to use it in several places:
+An ID might be a number in one system and text in another, and your function should accept both. A **choice** is a type
+that accepts values of any of several types. Write it as `(or A B)`. You pass the number or string itself, with nothing
+around it. To use a choice in several places, name it with [`deftype`](shapes.md). In the `match` below, `(long n)` matches an
+`Int64` and `(string s)` matches a `String`:
 
 ```lisp
 (deftype Id (or Int64 String))
@@ -19,11 +21,12 @@ pass a number or a string as it is. Name a choice with [`deftype`](shapes.md) to
 
 ## Choice or union
 
-A [union](unions.md) has named cases that wrap their values. A choice is only the types in it. A choice within a choice
-is one flat list, and a type written twice counts once.
+A [union](unions.md) has named cases, and each case wraps its value. A choice is only a list of types. A choice inside
+another choice becomes one list, and a type listed twice counts once.
 
-So a choice can't tell two `nil`s apart. A union can: `(some (none))` and `(none)` are different values of an
-`Option`.
+This matters when a value can be missing in two ways, such as "not looked up" and "looked up, but not found". A choice
+has only one `nil`, so it can't tell them apart. A union can, because `(some (none))` and `(none)` are different
+values:
 
 ```lisp
 (defunion Option<A> (none) (some (v :type A)))
@@ -35,12 +38,12 @@ So a choice can't tell two `nil`s apart. A union can: `(some (none))` and `(none
 ;=> "found nothing"
 ```
 
-[Unions of .NET types](union-types.md) make a .NET type from a list of types, for sharing with C#.
+To share a choice with C#, use a [union of .NET types](union-types.md).
 
 ## Narrowing
 
-A test says something about the name it tests. The name has the narrower type where the test passed, and what's left
-where it failed.
+When you test a value with something like `string?`, Lispish learns its type. This is called *narrowing*. Here `x` can
+be a `String` or an `Integer`. In the first branch it's known to be a `String`, and in the second an `Integer`:
 
 ```lisp
 (language :types :strict)
@@ -54,13 +57,14 @@ where it failed.
 ;=> 3
 ```
 
-This works with `nil?`, `some?`, `matches?`, `=` with a constant and the test of a case, and with `not`, `and` and `or`
-of these. It applies to `if`, `when` and `cond`. See [types that are worked out](type-variables.md#types-that-are-worked-out).
+Narrowing works in `if`, `when` and `cond`. The tests can be `nil?`, `some?`, `matches?`, `=` with a constant, a type test such as `string?`, or the test for a union case. You can combine them with `not`, `and` and `or`.
+[Types that are worked out](type-variables.md#types-that-are-worked-out) has more.
 
 ## Covering every member
 
-In [strict mode](strict-mode.md#every-case), `lispish check` and your editor ask a `match` on a declared choice to cover
-each member:
+If you add a type to a choice, you want to find every `match` that doesn't handle it yet. In
+[strict mode](strict-mode.md#every-case), `lispish check` and your editor report a `match` on a declared choice that
+leaves out one of its types:
 
 ```lisp no-run
 (language :types :strict)
@@ -72,5 +76,5 @@ each member:
     (long n) (str "number " n)))   ; error: missing String
 ```
 
-A missing member isn't an error without strict mode. A value that fits no clause throws `NoMatchingClause` when the
-program runs. A missing case of a [union](unions.md#matching) is always an error.
+Without strict mode, a missing type isn't reported. If a value then fits no clause, `match` throws `NoMatchingClause`
+when the program runs. A missing case of a [union](unions.md#matching) is always an error.

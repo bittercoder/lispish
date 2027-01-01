@@ -1,11 +1,13 @@
 # Tutorial: from no types to strict mode
 
-In this tutorial you take a short program with no types and add them a step at a time, until
-[strict mode](strict-mode.md) accepts it. The program works out what an order at a tea stall costs.
+A program that works out the price of an order at a tea stall can go wrong in small ways: a number of cups that arrives
+as text, or a misspelled key. In this tutorial you add types to such a program a step at a time, and see which mistakes
+each step catches. At the end you turn on [strict mode](strict-mode.md), which also reports code whose types Lispish
+can't work out.
 
 ## Start without types
 
-An order is a dictionary. The program runs as it is.
+An order is a dictionary, and this first version has no types.
 
 ```lisp
 (defn cost [order]
@@ -15,8 +17,8 @@ An order is a dictionary. The program runs as it is.
 ;=> 5.00M
 ```
 
-Nothing says what an order holds, so a wrong value gets as far as `*`. The error is about the multiplication, inside the
-function, and not about the order.
+Nothing says what an order holds. If `:cups` is a string, the program only notices at `*`. The error is about the
+multiplication inside the function, and doesn't mention the order.
 
 ```lisp
 (defn cost [order]
@@ -45,7 +47,7 @@ The wrong value is now reported at the call, with the name of the parameter.
 
 ## Name your own types
 
-A size is one of two keywords, so list them with [`defenum`](value-sets.md). The order is a dictionary with three keys,
+From here on, an order names a drink and a size, and the price depends on the size. A size is one of two keywords, so list them with [`defenum`](value-sets.md). The order is a dictionary with three keys,
 so describe it with [`deftype`](shapes.md).
 
 ```lisp
@@ -65,8 +67,7 @@ so describe it with [`deftype`](shapes.md).
 ;error> order has no key :sise
 ```
 
-Your editor completes the keys of an `Order` and the values of a `Size` as you write them. It also underlines the
-misspelt key before you run anything.
+Your editor completes the keys of an `Order` and the values of a `Size` as you write them. It also underlines the misspelled key before you run anything.
 
 `lispish check` reports the same mistakes without running the program. Save the definitions in `stall.lsp`, add
 `(cost {:drink "tea" :size :huge :cups 2})` at the end, and run:
@@ -79,8 +80,9 @@ It points at `:huge` and says that `:size` takes `:small` or `:large`.
 
 ## Check what arrives from outside
 
-A value read from a file or a request has no declared type. [`matches?`](checking-values.md) tests it, `explain` lists
-what is wrong with it, and `expect` returns it or throws.
+A value read from a file or a web request could be anything, so check it when it arrives.
+[`matches?`](checking-values.md) returns `true` if the value fits a type. `explain` lists what's wrong with it. `expect`
+returns the value if it fits, and throws if it doesn't.
 
 ```lisp
 (deftype Order {:drink String :cups (Integer :min 1)})
@@ -95,14 +97,15 @@ what is wrong with it, and `expect` returns it or throws.
 ;error> expect: key :cups of the value must be (Integer :min 1), but is "2", a String
 ```
 
-Check such a value once, where it arrives. The functions that take an `Order` can then rely on it.
+Check such a value once, where it arrives. After that, you can pass it to functions that take an `Order`.
 
 ## Turn on strict mode
 
-So far Lispish says nothing about code whose types it can't tell. Add `(language :types :strict)` at the top of the file, and
-`lispish check` and your editor report it. The program runs as it did before.
+So far, when Lispish can't work out a type, it says nothing. Add `(language :types :strict)` at the top of the
+file, and `lispish check` and your editor report it. The program runs the same way as before.
 
-`strict-check` lists the same findings from inside a program. Here `cost` has lost the type of its parameter:
+You can also list these reports from inside a program, with `strict-check`. In this version, the parameter of `cost` has
+no type:
 
 ```lisp
 (language :types :strict)

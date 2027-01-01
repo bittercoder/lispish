@@ -1,7 +1,7 @@
 # Collections and shapes
 
-A type can say what is inside a value: the items of a list, or the keys of a dictionary. A value that doesn't fit is
-reported with the item or key that is wrong.
+Saying that `prices` is a list doesn't stop someone putting a string in it. You can also give a type to what's inside:
+the items of a list, or the keys of a dictionary. The error then names the item or key that's wrong.
 
 ```lisp
 (defn total [(prices :type (List Int32))]
@@ -15,8 +15,9 @@ reported with the item or key that is wrong.
 
 ## Shapes
 
-A shape is written like the dictionary it describes. Any dictionary with those keys and types fits it. `deftype` gives a
-type a name, and errors use that name.
+A *shape* is a type for a dictionary. You write it like a dictionary, with a type in place of each value. Any
+dictionary with those keys, and values of those types, fits the shape. `deftype` gives the shape a name, and errors use
+that name.
 
 ```lisp
 (deftype Address {:street String :city String :zip (Optional String)})
@@ -30,17 +31,20 @@ type a name, and errors use that name.
 ;error> to has no key :stret
 ```
 
-`(Optional T)` means the key may be missing. `(or T nil)` means the key is there and may be `nil`.
+The error `to has no key :stret` means that `Address`, the type of `to`, has no `:stret` key.
 
-A dictionary written at the call is checked for keys that the shape doesn't have. One that comes from elsewhere, such as
-parsed JSON, may carry more keys, as may one given to a record's field. Your editor completes the keys as you write the dictionary, and after `(:`.
+In this example, `zip` can be left out because its type is `(Optional String)`. Use `(Optional T)` when a key may be
+missing. Use `(or T nil)` when the key must be there but its value may be `nil`.
+
+If you write the dictionary directly in the call, a key that the shape doesn't have is an error. Extra keys are
+accepted in a dictionary that comes from elsewhere, such as parsed JSON. They're also accepted in a dictionary that you store in a record's field. Your editor suggests the keys while you write the dictionary, and after `(:`.
 
 Shapes nest, as in `(List {:id Int32 :total Decimal})`. C# sees a shape as a dictionary.
 
 ## Both of two types
 
-`(and A B)` takes a value that is both an `A` and a `B`. Ask for two interfaces or two protocols of one argument, or add
-keys to a shape:
+Sometimes a value has to meet two requirements at once, such as having a name and a price. `(and A B)` accepts a value
+only if it's both an `A` and a `B`. Here it combines two shapes. It also works with two interfaces or two protocols.
 
 ```lisp
 (deftype Named {:name String})
@@ -55,14 +59,13 @@ keys to a shape:
 ;error> item is missing the key :price
 ```
 
-Two shapes make one shape with the keys of both, and a key that both have must fit both of its types. A combination that
-no value can be, such as `(and String Integer)`, is an error where you write it. .NET sees the class of the type if one
-of them is a class, otherwise the first interface.
+Two shapes combine into one shape with the keys of both. If both have the same key, its value has to fit both types. A
+combination that no value can match, such as `(and String Integer)`, is an error. When you combine a class or interfaces, C# code sees the class if there is one, and otherwise the first interface.
 
 ## Distinct types
 
-A name that `deftype` gives is another way to write the same type, so two names for `Double` take each other's values.
-Write `:distinct` to make a type of its own:
+A height in metres and a height in feet are both numbers, and mixing them up is a bug. A plain `deftype` name doesn't
+help, because it's only another name for the same type. Add `:distinct` to make a separate type:
 
 ```lisp
 (deftype Meters :distinct Double)
@@ -77,39 +80,44 @@ Write `:distinct` to make a type of its own:
 ;error> height must be Meters
 ```
 
-`(Meters x)` makes a value and checks `x` against `Double`. `(:value m)` reads it back, and `Meters?` tests for one.
-Arithmetic is not inherited, so add the numbers that two of them hold and make a new value from the sum. `lispish check`
-and your editor report a mix before the program runs.
+`(Meters x)` creates a value, and checks that `x` is a `Double`. `(:value m)` gets the number back. `(Meters? m)` tests
+whether `m` is a `Meters`.
 
-The type after `:distinct` can be bounded, as in `(deftype Port :distinct (Integer :min 1 :max 65535))`. A distinct type
-takes no type variables. .NET sees a record struct with a `Value` property.
+You can't use `+` on two `Meters` values. Add their `:value` numbers, and create a new `Meters` from the sum. Your editor
+and `lispish check` report a mix of `Meters` and `Feet` before the program runs.
+
+The type after `:distinct` can have constraints, as in `(deftype Port :distinct (Integer :min 1 :max 65535))`. A
+distinct type can't have type variables. To C# code, it's a record struct with a `Value` property.
 
 ## Containers
 
-| Written | Takes |
+These types describe collections and functions.
+
+| Written | Accepts |
 | --- | --- |
 | `(List T)`, `(Vector T)`, `(Set T)` | That collection, with items of type `T` |
 | `(Map K V)` | A dictionary with keys of type `K` and values of type `V` |
 | `(Array T)` | A .NET array |
-| `(Seq T)` | Anything that can be walked |
+| `(Seq T)` | Anything you can go through item by item |
 | `(LazySeq T)` | A lazy sequence |
 | `(Tuple A B)` | A list or vector of two items, of types `A` and `B` |
 | `(fn [A] B)` | A function |
 
-Items are checked when the value is passed. Those of a lazy sequence are
-[checked as they're used](checking-values.md#lazy-sequences-and-large-lists), and those of a .NET sequence that is made
-as it's read, such as `File.ReadLines`, aren't checked. A function is checked only for being one, not for what it takes
-or returns.
+Items are checked when the value is passed in. A lazy sequence is different: its items are
+[checked as they're used](checking-values.md#lazy-sequences-and-large-lists). Items of a .NET sequence that reads them on
+demand, such as `File.ReadLines`, aren't checked. For a function, Lispish only checks that it is a function, not its
+parameters or result.
 
-`map`, `filter`, `take`, `range` and the other functions that give a lazy sequence don't give a `List`, and
-`lispish check` reports one passed as a `(List T)`. Declare `(Seq T)` where a function only reads the items, and it
-takes lists, vectors and lazy sequences alike. `rest` of a vector isn't a `List` either.
+`map`, `filter`, `take` and `range` return a lazy sequence, not a `List`. `lispish check` reports it if you pass one as
+a `(List T)`. The result of `rest` on a vector isn't a `List` either. If your function only reads the items, declare
+`(Seq T)`. It accepts lists, vectors and lazy sequences.
 
-Lengths are bounded with `:min-length` and `:max-length`, as in `(List Int32 :min-length 1)`.
+To limit the number of items, add `:min-length` or `:max-length`, as in `(List Int32 :min-length 1)`.
 
 ## Out parameters
 
-A .NET method with `out` parameters gives a list of the result and each value, so its type is a `Tuple`:
+A .NET method with `out` parameters returns a list: its result, followed by each `out` value. Use `Tuple` for the
+type:
 
 ```lisp
 (defn parse [(text :type String)] :returns (Tuple Boolean Int32)
