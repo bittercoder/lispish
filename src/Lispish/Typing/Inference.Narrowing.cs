@@ -91,17 +91,8 @@ internal sealed partial class Inference
     private IEnumerable<Fact> FactsOfBody(Symbol head, bool passed)
     {
         if (source.TestOf(head) is not var (parameter, test)) return [];
-        return Facts(Unplaced(test), passed).Where(f => f.Name.Name == parameter).Select(f => f.Fact).ToList();
+        return Facts(test, passed).Where(f => f.Name.Name == parameter).Select(f => f.Fact).ToList();
     }
-
-    // A body may be of another file, whose positions say nothing of what is looked up here. Without one, a function of
-    // the program that the body calls is not followed, so a predicate that calls itself ends.
-    private static SExprBase Unplaced(SExprBase code) => code switch
-    {
-        Symbol symbol => new Symbol(symbol.Name, symbol.Package, symbol.IsInternal),
-        List list => BindingList.Build([.. list.Select(Unplaced)], default),
-        _ => code
-    };
 
     // Where only some part of a test did as asked, what is said of a name by every part holds in one way or another.
     private IEnumerable<(Symbol Name, Fact Fact)> AnyOf(IReadOnlyList<SExprBase> parts, bool passed)

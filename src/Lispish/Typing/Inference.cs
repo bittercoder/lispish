@@ -63,7 +63,8 @@ internal interface ITypeSource
 
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
 
-    // The parameter and the body of a function of one parameter whose body is a single expression.
+    // The parameter and the body of a function of one parameter whose body is a single expression. The body has no
+    // positions.
     (string Parameter, List Test)? TestOf(Symbol head);
 
     // Whether a type given where another is taken is to be reported.
@@ -160,13 +161,14 @@ internal sealed partial class Inference(ITypeSource source)
         return _bound[declaration] = found;
     }
 
-    private Inferred? Items(string container, IEnumerable<SExprBase> items)
+    // The type of each item is asked of typeOf where they are not code to be run.
+    private Inferred? Items(string container, IEnumerable<SExprBase> items, Func<SExprBase, Inferred?>? typeOf = null)
     {
         TypeExpr? joined = null;
         Inferred? first = null;
         foreach (var item in items)
         {
-            if (TypeOf(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
+            if ((typeOf ?? TypeOf)(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
             first ??= found;
             joined = joined is null ? found.Type : Unify.Join(joined, found.Type);
         }
@@ -178,23 +180,14 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? Quoted(SExprBase data)
     {
         if (LiteralName(data) is { } name) return new(new NamedType(name));
-        var (container, items) = data switch
+        return data switch
         {
-            List list => ("List", (IEnumerable<SExprBase>)list),
-            VectorValue vector => ("Vector", vector.Items),
-            _ => (null, [])
+            List list => Items("List", list, Quoted),
+            VectorValue vector => Items("Vector", vector.Items, Quoted),
+            NilValue => new(TypeExpr.Nil),
+            Symbol => new(new NamedType("Symbol")),
+            _ => null
         };
-        if (container is null)
-            return data switch { NilValue => new(TypeExpr.Nil), Symbol => new(new NamedType("Symbol")), _ => null };
-
-        TypeExpr? joined = null;
-        foreach (var item in items)
-        {
-            if (Quoted(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
-            joined = joined is null ? found.Type : Unify.Join(joined, found.Type);
-        }
-
-        return new(new NamedType(container, joined ?? TypeExpr.Any));
     }
 
     private Inferred Map(MapValue map)
@@ -385,8 +378,9 @@ internal sealed partial class Inference(ITypeSource source)
             return TypeOf(arguments[2]) is { } fallback ? held with { Type = Unify.Join(held.Type, fallback.Type) } : null;
         // get of nil, or of a key that may be left out, gives nil, and strict mode does not yet report what may be nil,
         // so that is left unknown.
-        var shape = Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type))!;
-        var absent = TypeSubstitution.WithoutNil(target.Type) != target.Type
+        var bare = TypeSubstitution.WithoutNil(target.Type);
+        var shape = Intersection.ShapeIn(bare)!;
+        var absent = bare != target.Type
             || shape.Entries.First(e => e.Key == key.Name).Optional;
         return absent ? null : held;
     }

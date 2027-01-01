@@ -68,11 +68,9 @@ internal sealed partial class Server
         // What a name calls, where there is one thing that it can be.
         private (ClosureValue Closure, bool Macro)? Callee(string name)
         {
-            var origin = server._crossFile.OriginOf(file, name);
+            var (origin, defining, definitions) = DefinitionsOf(name);
             // What ships with Lispish has its types in the tables, which its source only adds to for options.
             if (origin?.File.IsBuiltIn == true) return null;
-            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
-            var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList();
             if (definitions is [var definition])
             {
                 if (definition.Broken) return null;
@@ -101,9 +99,7 @@ internal sealed partial class Server
 
         private (string, List)? Test(string name)
         {
-            var origin = server._crossFile.OriginOf(file, name);
-            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
-            var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList();
+            var (origin, defining, definitions) = DefinitionsOf(name);
             // What ships with Lispish, and what only the session has, is read from its value.
             if (origin?.File.IsBuiltIn == true || definitions.Count == 0)
                 return Evaluator.ValueWithoutRunning(name, server.Session) is ClosureValue
@@ -111,7 +107,7 @@ internal sealed partial class Server
                         Parameters: [var taken], Body: [List body], IsAsync: false, IsVariadic: false,
                         OptionalCount: 0, KeyCount: 0
                     }
-                    ? (taken.TrimEnd(), body)
+                    ? (taken.TrimEnd(), Unplaced(body))
                     : null;
 
             if (definitions is not [{ Broken: false } definition]) return null;
@@ -119,22 +115,32 @@ internal sealed partial class Server
             if (FormAt(source, definition.Start) is not { Count: > 3, First: Symbol head } form
                 || Evaluator.Unprefixed(head.Name) is var word && (!DefinitionHeads.IsDefn(word) || DefinitionHeads.IsAsync(word)))
                 return null;
-            var at = DefnLayout.ParametersAt(form);
-            var start = DefnLayout.AfterReturns(form, at + 1);
-            if (form.Count > start + 1 && form[start] is StringValue) start++;
+            var start = DefnLayout.BodyAt(form);
             return form.Count == start + 1 && form[start] is List test
-                && BindingList.Items(form[at]) is [var only]
-                && (only as Symbol ?? (only is List { Count: 3, First: Symbol typed } ? typed : null)) is { } parameter
-                && !parameter.Name.StartsWith('&')
+                && Evaluator.SplitTypes(BindingList.Build([.. TextDefinition.Parameters(form, word)], default)).Parameters
+                    is [Symbol parameter]
                 // A name that the defining file gives another meaning would be read here as the language's own.
                 && (defining.Uri == file.Uri || !Heads(test).Any(h => defining.Named(h).Any()
                     || server._crossFile.OriginOf(defining, h) is not null))
-                ? (parameter.Name, test)
+                ? (parameter.Name, Unplaced(test))
                 : null;
         }
 
         private static IEnumerable<string> Heads(List code) =>
             code.OfType<List>().SelectMany(Heads).Concat(code is { IsEmpty: false, First: Symbol head } ? [head.Name] : []);
+
+        // A body may be of another file, whose positions say nothing of what is looked up in this one. Without one, a
+        // function of the program that the body calls is not followed, so a predicate that calls itself ends.
+        private static List Unplaced(List test) => (List)test.MapPositions(_ => default);
+
+        // Where a name is defined, and what defines it there; a second definition is enough to tell that there is not one.
+        private (Origin? Origin, FileInfo File, System.Collections.Generic.List<Definition> Definitions) DefinitionsOf(
+            string name)
+        {
+            var origin = server._crossFile.OriginOf(file, name);
+            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
+            return (origin, defining, defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList());
+        }
 
         private static List? FormAt(SourceLists source, int offset)
         {
