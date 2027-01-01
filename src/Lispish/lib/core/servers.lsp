@@ -1,9 +1,9 @@
-(needs processes)
+(needs processes assume)
 
 ; Runs the server: takes a message, has the handler answer it, and goes on with the state that gives. The terminate
 ; function is nil unless the server has one, and then it runs as the server ends, however it does.
 ; What a clause gave, which is an error unless it is (reply value state), (noreply state) or one of stop-server.
-(defn %server-check [result]
+(defn %server-check [result] :returns List
   (if (and (list? result)
            (any? (fn [tag] (equals (first result) tag)) (list :reply :noreply :stop :stop-reply)))
       result
@@ -11,7 +11,7 @@
                    (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
                         (pr-str result)))))
 
-(defn-async %server-handle [handler terminate kind message state]
+(defn-async %server-handle [handler terminate kind message state] :returns List
   (if (nil? terminate)
       (%server-check (await (handler kind message state)))
       (try (%server-check (await (handler kind message state)))
@@ -19,11 +19,11 @@
           (await (terminate (list :error (.Message e)) state))
           (throw e)))))
 
-(defn-async %server-end [terminate reason state]
+(defn-async %server-end [terminate reason state] :returns Any
   (unless (nil? terminate) (await (terminate reason state)))
   (exit reason))
 
-(defn-async %server-loop [handler terminate state]
+(defn-async %server-loop [handler terminate state] :returns Any
   (receive
     (list :call from ref request)
     (await (%server-answer handler terminate (await (%server-handle handler terminate :call request state)) from ref))
@@ -35,13 +35,13 @@
     message
     (await (%server-answer handler terminate (await (%server-handle handler terminate :info message state)) nil nil))))
 
-(defn-async %server-answer [handler terminate result from ref]
+(defn-async %server-answer [handler terminate (result :type List) from ref] :returns Any
   (let [tag (if (list? result) (first result) nil)]
-    (cond (equals tag :reply) (do (send from (list :reply ref (second result)))
+    (cond (equals tag :reply) (do (send (%assume Pid from) (list :reply ref (second result)))
                                 (await (%server-loop handler terminate (nth 2 result))))
           (equals tag :noreply) (await (%server-loop handler terminate (second result)))
           (equals tag :stop) (await (%server-end terminate (second result) (nth 2 result)))
-          (equals tag :stop-reply) (do (send from (list :reply ref (nth 2 result)))
+          (equals tag :stop-reply) (do (send (%assume Pid from) (list :reply ref (nth 2 result)))
                                      (await (%server-end terminate (second result) (nth 3 result)))))))
 
 ; (defserver name (init [params] body...) (call pattern state body...) (tell pattern state body...) (info pattern state
@@ -54,10 +54,10 @@
 ; does not stop. Such a server takes exit signals as messages, and those of processes other than its parent are info.
 ; A call, tell or info clause is (kind pattern state body...), or (kind pattern state :when test body...). Both the test
 ; and the body see the names of the pattern and, over them, the state.
-(defn %server-guarded? [clause]
+(defn %server-guarded? [(clause :type List)] :returns Boolean
   (and (> (count clause) 3) (equals (nth 3 clause) :when)))
 
-(defn %server-arm [clause state]
+(defn %server-arm [(clause :type List) state] :returns Seq
   (let [named (fn [code] `(let [~(nth 2 clause) ~state] ~@code))
         guarded (%server-guarded? clause)
         body (drop (if guarded 5 3) clause)]
@@ -67,7 +67,7 @@
 
 (def %server-kinds '("init" "call" "tell" "info" "terminate"))
 
-(defn %server-fail [part title message hint]
+(defn %server-fail [part title message hint] :returns Nothing
   (%syntax-error part title (str "defserver: " message) message hint))
 
 (defn %server-article [kind]
@@ -79,7 +79,7 @@
         (equals kind "terminate") "(terminate reason state body...)"
         :else (str "(" kind " pattern state body...)")))
 
-(defn %server-misshapen [clause kind]
+(defn %server-misshapen [clause kind] :returns Nothing
   (%server-fail clause "Bad clause"
                 (str (%server-article kind) " " kind " clause is " (%server-shape kind))
                 (str "Write it as " (%server-shape kind) ".")))
@@ -92,8 +92,9 @@
 
 ; What a handler does with a message that no call or tell clause fits: it says what the clauses do take, and the nearest
 ; of them. It is put into the handler, not called by it, so that no helper is shown among the calls.
-(defn %server-unfit [name kind message clauses]
-  (let [patterns (apply list (map (fn [clause] (pr-str (second clause))) clauses))
+(defn %server-unfit [name kind message (clauses :type Seq)] :returns List
+  (let [patterns (%assume (Seq String)
+                          (apply list (map (fn [clause] (pr-str (second (%assume List clause)))) clauses)))
         taken (join " " patterns)]
     `(%unknown-pattern (quote ~name) "No clause fits"
                        (str ~(str "defserver: no " kind " clause fits ") (pr-str ~message))
@@ -104,7 +105,7 @@
                             (str "The " kind " clauses take " taken ".")))))
 
 ; A tell, or any other message, has nobody waiting for an answer.
-(defn %server-unanswered [name kind code]
+(defn %server-unanswered [name kind code] :returns List
   `(let [result# ~code]
      (if (and (list? result#) (any? (fn [tag#] (equals (first result#) tag#)) (list :reply :stop-reply)))
          (%syntax-error (quote ~name) "Reply with no caller"
@@ -114,12 +115,13 @@
          result#)))
 
 ; Only a call, tell or info clause takes a guard, after the state.
-(defn %server-check-clause [clause]
+(defn %server-check-clause [clause] :returns Any
   (unless (and (list? clause) (not (empty? clause)) (symbol? (first clause)))
     (%server-fail clause "Bad clause"
                   (str "a clause is a list that starts with init, call, tell, info or terminate, not " (pr-str clause))
                   "Write (init [parameter...] body...), or (call pattern state body...)."))
-  (let [kind (str (first clause))
+  (let [clause (%assume List clause)
+        kind (str (first clause))
         fail (fn [message hint] (%server-fail clause "Bad clause" message hint))
         state-name (fn []
                      (unless (symbol? (nth 2 clause))
@@ -155,31 +157,34 @@
           :else (state-name))))
 
 ; There is one init and at most one terminate, as only the first would be used.
-(defn %server-check-once [clauses kind]
-  (let [found (apply list (filter (fn [clause] (equals (str (first clause)) kind)) clauses))]
+(defn %server-check-once [(clauses :type Seq) kind] :returns Any
+  (let [found (%assume (Seq Any)
+                       (apply list (filter (fn [clause] (equals (str (first (%assume List clause))) kind)) clauses)))]
     (when (> (count found) 1)
       (%syntax-error (second found) "Clause written twice" (str "defserver: there is more than one " kind " clause")
                      (str "a second " kind " clause") (str "Keep one " kind " clause.")
                      (first found) "the first one"))))
 
+(defn %server-clauses [(clauses :type Seq) kind] :returns Seq
+  (filter (fn [clause] (equals (str (first (%assume List clause))) kind)) clauses))
+
 (defmacro defserver [name & clauses]
   "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match. A call, tell or info clause may have :when test after its state name."
   (let [_ (doseq [clause clauses] (%server-check-clause clause))
         _ (doseq [kind '("init" "terminate")] (%server-check-once clauses kind))
-        clauses-of (fn [kind] (filter (fn [clause] (equals (str (first clause)) kind)) clauses))
-        init (first (clauses-of "init"))
-        terminate (first (clauses-of "terminate"))
+        init (first (%server-clauses clauses "init"))
+        terminate (first (%server-clauses clauses "terminate"))
         handler (gensym "handler")
         kind (gensym "kind")
         message (gensym "message")
         state (gensym "state")
         args (gensym "args")
         arms (fn [of]
-               (apply concat (map (fn [clause] (%server-arm clause state)) (clauses-of of))))
+               (apply concat (map (fn [clause] (%server-arm (%assume List clause) state)) (%server-clauses clauses of))))
         otherwise (fn [of]
                     (if (equals of "info")
                         `(:else (noreply ~state))
-                        `(:else ~(%server-unfit name of message (clauses-of of)))))]
+                        `(:else ~(%server-unfit name of message (%server-clauses clauses of)))))]
     (when (nil? init) (%union-fail "defserver" "needs an (init [params] body...) clause"))
     `(defn-async ~name [& ~args]
        (let [~handler (fn-async [~kind ~message ~state]
@@ -192,7 +197,8 @@
          (await (%server-loop ~handler
                               ~(if (nil? terminate)
                                    nil
-                                   `(fn-async [~(second terminate) ~(nth 2 terminate)] ~@(rest (rest (rest terminate)))))
+                                   `(fn-async [~(second (%assume List terminate)) ~(nth 2 (%assume List terminate))]
+                                     ~@(rest (rest (rest (%assume List terminate))))))
                               ~state))))))
 
 ; The words of defendpoints, which is a form of the web host. They are here so that lispish check, which does not load
@@ -202,16 +208,17 @@
 (def %endpoint-shape
   "An endpoint is (verb route [parameter...] body...), as in (get \"/todos\" [] string \"x\").")
 
-(defn %endpoint-fail [part message label hint]
+(defn %endpoint-fail [part message label hint] :returns Nothing
   (%syntax-error part "Bad endpoint" (System.String:Concat "defendpoints: " message) label hint))
 
-(defn %endpoint-one-of? [x xs] (any? (fn [y] (equals x y)) xs))
+(defn %endpoint-one-of? [x (xs :type Seq)] :returns Boolean (any? (fn [y] (equals x y)) xs))
 
 ; What can be told of a clause from its words alone, which lispish check also does.
-(defn %check-endpoint-words [clause]
+(defn %check-endpoint-words [clause] :returns Any
   (unless (and (list? clause) (not (empty? clause)))
     (%endpoint-fail clause "expected (verb route [parameter...] body...)" "this is not an endpoint" %endpoint-shape))
-  (let [verb (first clause)]
+  (let [clause (%assume List clause)
+        verb (first clause)]
     (cond
      (keyword? verb)
      (do

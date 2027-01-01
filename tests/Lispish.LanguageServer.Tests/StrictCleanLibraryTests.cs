@@ -22,8 +22,6 @@ public sealed partial class StrictCleanLibraryTests
         "src/Lispish/lib/core/match.lsp",
         "src/Lispish/lib/core/patterns.lsp",
         "src/Lispish/lib/core/sequences.lsp",
-        "src/Lispish/lib/core/servers.lsp",
-        "src/Lispish/lib/core/supervisors.lsp",
         "src/Lispish/lib/core/unions.lsp",
     ];
 
