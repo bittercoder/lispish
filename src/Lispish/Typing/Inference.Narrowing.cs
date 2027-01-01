@@ -158,6 +158,9 @@ internal sealed partial class Inference
                 return found is null ? null : Some(found);
             case Holds.Is:
                 if (fact.Type!.Equals(TypeExpr.Any)) return found;
+                // What list? holds of may be of several types, but each is a sequence.
+                if (fact.Type is NamedType { Name: "List" } && fact.Value is not null && (found?.Type.Equals(TypeExpr.Any) ?? true))
+                    return new(new NamedType("Seq", TypeExpr.Any), found?.Why, found?.At ?? default);
                 // The members that are of the type say more than it does, such as what a union is applied to.
                 if (found is not null && Kept(found.Type, m => Within(m, fact.Type), out var within))
                     return found with { Type = within, Matched = fact.Matched };
