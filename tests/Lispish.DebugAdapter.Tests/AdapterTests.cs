@@ -239,7 +239,7 @@ public sealed partial class AdapterTests : IDisposable
     {
         var path = Program("(second '(1 2 3))\n");
         const string core = "lispish-embedded:/core/lists.lsp";
-        Start(path, null, (core, [4]));
+        Start(path, null, (core, [5]));
 
         _client.Event("stopped");
         var top = Top();
@@ -260,7 +260,7 @@ public sealed partial class AdapterTests : IDisposable
         var root = Path.Combine(Repository(), "src", "Lispish");
         var real = Path.Combine(root, "lib", "core", "lists.lsp");
         // A breakpoint set in the real file stops in the embedded code.
-        Start(path, new JsonObject { ["lispishSourceRoot"] = root }, (real, [4]));
+        Start(path, new JsonObject { ["lispishSourceRoot"] = root }, (real, [5]));
 
         _client.Event("stopped");
         var top = Top();
