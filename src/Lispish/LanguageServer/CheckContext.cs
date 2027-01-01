@@ -10,8 +10,9 @@ internal sealed partial class Server
         // The names whose types say more than the value written beside them.
         private readonly HashSet<int> _obvious = [];
         private readonly TextIndex _index = new(text);
-        // Where each function that has not been read starts and ends.
-        private readonly SortedList<int, int> _aside = [];
+        // The functions that have not been read, and the calls of each by where it starts.
+        private readonly Spans _functions = new();
+        private readonly Dictionary<int, System.Collections.Generic.List<SymbolResolver.Call>> _unread = [];
         private IReadOnlyDictionary<string, Constraint> _constraints = new Dictionary<string, Constraint>();
         private readonly Dictionary<string, Dictionary<string, TypeExpr>> _programs = [];
         private readonly Dictionary<int, DeclaredParameter> _declaredAt = [];
@@ -64,50 +65,39 @@ internal sealed partial class Server
         {
             _constraints = server.JudgingConstraints(file, text, lists);
             Inference = new Inference(_typeSource) { Reassigned = _reassigned, Strict = strict };
-            if (asking) SetFunctionsAside();
-            var calls = resolver.Calls.Where(c => !IsAside(c.Form)).ToList();
+            var calls = asking ? SetFunctionsAside() : resolver.Calls;
             ReadDefinitions(calls);
             SetUpTypeSource();
             Bind(calls);
         }
 
-        // A question is of one place, so a function is read only once something in it is asked about.
-        private void SetFunctionsAside()
+        // A question is of one place, so a function is read only once something in it is asked about. Gives the calls to
+        // read now.
+        private IReadOnlyList<SymbolResolver.Call> SetFunctionsAside()
         {
             foreach (var node in syntax.Top)
                 if (node is { Head: { } head } && DefinitionHeads.IsDefn(Evaluator.Unprefixed(text[head.Start..head.End])))
-                    _aside.Add(node.Start, node.End);
-        }
+                    _functions.Add(new TextRange(node.Start, node.End));
 
-        private bool IsAside(List form)
-        {
-            if (_aside.Count == 0 || !form.Position.IsKnown) return false;
-            var at = _index.Offset(form.Position);
-            // A cell is typed by every write to it, wherever that is.
-            return AsideAround(at) is not null && !(form is { Count: >= 2, First: Symbol { Name: var name } } && CellUses.Contains(name));
-        }
-
-        private int? AsideAround(int offset)
-        {
-            var (low, high) = (0, _aside.Count);
-            while (low < high)
+            var now = new System.Collections.Generic.List<SymbolResolver.Call>();
+            foreach (var call in resolver.Calls)
             {
-                var middle = (low + high) / 2;
-                if (_aside.GetKeyAtIndex(middle) <= offset) low = middle + 1;
-                else high = middle;
+                // A cell is typed by every write to it, wherever that is.
+                if (!call.Form.Position.IsKnown || FunctionAround(_index.Offset(call.Form.Position)) is not { } start
+                    || call.Form is { Count: >= 2, First: Symbol { Name: var name } } && CellUses.Contains(name))
+                    now.Add(call);
+                else if (_unread.TryGetValue(start, out var calls)) calls.Add(call);
+                else _unread[start] = [call];
             }
 
-            return low > 0 && offset < _aside.GetValueAtIndex(low - 1) ? _aside.GetKeyAtIndex(low - 1) : null;
+            return now;
         }
+
+        private int? FunctionAround(int offset) => _functions.Around(new TextRange(offset, offset))?.Start;
 
         private void Need(int offset)
         {
-            if (AsideAround(offset) is not { } start) return;
-            var end = _aside[start];
-            _aside.Remove(start);
-            var calls = resolver.Calls.Where(c => c.Form.Position.IsKnown
-                && _index.Offset(c.Form.Position) is var at && at >= start && at < end
-                && !(c.Form is { Count: >= 2, First: Symbol { Name: var name } } && CellUses.Contains(name))).ToList();
+            if (_unread.Count == 0 || FunctionAround(offset) is not { } start || !_unread.Remove(start, out var calls)) return;
             ReadDefinitions(calls);
             Bind(calls);
         }
