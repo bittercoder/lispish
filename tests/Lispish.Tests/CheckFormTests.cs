@@ -51,7 +51,7 @@ public sealed class CheckFormTests
     [Theory]
     [InlineData("(check (paint :red :coat 2))", "Unknown keyword")]
     [InlineData("(check (paint))", "Wrong number of arguments")]
-    [InlineData("(check (paint total))", "")]
+    [InlineData("(check (paint total))", "Wrong type")]
     [InlineData("(check (paint :red :coats \"two\"))", "Wrong type")]
     [InlineData("(check (fn [paint] (paint :gren)))", "")]
     [InlineData("(do (defmacro with-name [n body] `(let [~n 1] ~body)) (check (with-name y (+ y 1))))", "")]

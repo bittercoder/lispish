@@ -1,33 +1,11 @@
 namespace Lispish;
 
-/// <summary>Whether a value of one type can go where another is asked for.</summary>
-internal enum Fit
-{
-    /// <summary>None can, so it is an error before running.</summary>
-    Never,
-
-    /// <summary>Some can, so it is checked when the value arrives.</summary>
-    Checked,
-
-    /// <summary>Every one can.</summary>
-    Always
-}
-
 /// <summary>A type as .NET sees it, and the facts that only Lispish knows.</summary>
 internal sealed record CarriedType(System.Type Carrier, bool AllowsNil, TypeExpr Facts);
 
-// The one rule of what converts to what, asked by checks before running and at run time alike. A value of a .NET type is
-// held to what a .NET call would take.
+// What .NET type carries each type and what meets a constraint. How one type stands to another is for Relations.
 internal static class TypeRules
 {
-    // How many bits of whole number each holds, so that a narrower one is known to fit a wider.
-    private static readonly Dictionary<string, int> Whole = new(StringComparer.Ordinal)
-    {
-        ["Byte"] = 8, ["Int16"] = 16, ["Int32"] = 32, ["Int64"] = 64, ["Integer"] = int.MaxValue, ["BigInteger"] = int.MaxValue
-    };
-
-    private static readonly HashSet<string> Fractional = ["Single", "Double", "Decimal", "Ratio"];
-
     internal static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "Map", "LazySeq", "Array", "Seq"];
 
     public static CarriedType Carry(TypeExpr type)
@@ -71,107 +49,7 @@ internal static class TypeRules
         !TryFindConstraint(constraint, out var wanted)
         || (wanted.IsGenericTypeDefinition ? Is(held, wanted) : wanted.IsAssignableFrom(held));
 
-    public static Fit Between(TypeExpr from, TypeExpr to)
-    {
-        if (from.Equals(to) || to.Equals(TypeExpr.Any)) return Fit.Always;
-        switch (from, to)
-        {
-            // A case of a union is a value of it, however the union is named.
-            case (DeclaredType { Record.Union.Name: var union }, DeclaredType { Record: null } asked)
-                when union == asked.ToString().Split('/')[^1]:
-                return Fit.Always;
-            case (UnionType union, _):
-                return Either(union.Choices.Select(c => Between(c, to)));
-            // What the values are is known, so each is asked as it would be when it arrives.
-            case (ValuesType { Open: false } values, _):
-                var each = Either(values.Values.Select(v => Admit.Accepts(v.Value, to) ? Fit.Always : Fit.Never));
-                // A test is not run here, so what has one is never certain to fit.
-                return CallSignature.IsTested(to) ? AtBest(each) : each;
-            case (_, UnionType union):
-                return union.Choices.Max(c => Between(from, c));
-            case (_, IntersectionType all):
-                return all.All.Min(c => Between(from, c));
-            case (IntersectionType all, _):
-                return all.All.Max(c => Between(c, to));
-            case (NamedType { Name: "Any" }, _):
-                return Fit.Checked;
-            case (BoundedType bounded, _):
-                return Between(bounded.Type, to);
-            case (WhereType where, _):
-                return Between(where.Type, to);
-            case (_, BoundedType bounded):
-                return AtBest(Between(from, bounded.Type));
-            case (_, WhereType where):
-                return AtBest(Between(from, where.Type));
-            case (_, ValuesType values):
-                if (values.Open) return Fit.Always;
-                var carrier = Carry(from).Carrier;
-                return values.Values.Any(v => carrier.IsAssignableFrom(CarrierOf(v.Value))) ? Fit.Checked : Fit.Never;
-            case (TupleType held, TupleType asked):
-                return held.Items.Count != asked.Items.Count ? Fit.Never
-                    : held.Items.Zip(asked.Items).Select(p => Between(p.First, p.Second)).DefaultIfEmpty(Fit.Always).Min();
-            case (NamedType named, ShapeType):
-                return named.Name is "Map" or "Object" ? Fit.Checked : Fit.Never;
-            case (ShapeType held, ShapeType asked):
-                return asked.Entries.Min(e => held.Entries.FirstOrDefault(h => h.Key == e.Key) is { } has
-                    ? has.Optional && !e.Optional ? AtBest(Between(has.Type, e.Type)) : Between(has.Type, e.Type)
-                    : e.Optional ? Fit.Always : Fit.Checked);
-            case (ShapeType, NamedType named):
-                return named.Name is "Map" or "Object" && named.Arguments.Count == 0 ? Fit.Always
-                    : named.Name is "Map" ? Fit.Checked : Fit.Never;
-            case (NamedType held, NamedType asked):
-                return BetweenNamed(held, asked);
-            default:
-                return Fit.Checked;
-        }
-    }
-
     internal static System.Type CarrierOf(SExprBase value) => DotNet.Natural(value)?.GetType() ?? value.GetType();
-
-    private static Fit AtBest(Fit fit) => fit == Fit.Never ? Fit.Never : Fit.Checked;
-
-    private static Fit Either(IEnumerable<Fit> fits)
-    {
-        var all = fits.Distinct().ToList();
-        return all is [var one] ? one : Fit.Checked;
-    }
-
-    private static Fit BetweenNamed(NamedType from, NamedType to)
-    {
-        if (from.Name == "nil" || from.Name == "Nothing") return Fit.Never;
-        if (to.Name == "Object") return Fit.Always;
-        if (Whole.TryGetValue(from.Name, out var bits))
-        {
-            if (Whole.TryGetValue(to.Name, out var room)) return bits <= room ? Fit.Always : Fit.Checked;
-            if (to.Name is "Number" or "Single" or "Double" or "Decimal" or "Ratio") return Fit.Always;
-        }
-
-        // These are not .NET types, so what .NET would take for their carriers says nothing.
-        var mayBe = from.Name == "Object" || Find(from.Name) is null ? Fit.Checked : Fit.Never;
-        if (to.Name == "nil") return Fit.Never;
-        if (to.Name == "Number") return Fractional.Contains(from.Name) ? Fit.Always : mayBe;
-        if (to.Name == "Seq" && !Sequences.Contains(from.Name)) return mayBe;
-        if (Fractional.Contains(from.Name) && Whole.ContainsKey(to.Name)) return Fit.Never;
-
-        if (from.Name == to.Name || to.Name == "Seq" && Sequences.Contains(from.Name))
-        {
-            if (to.Arguments.Count == 0) return Fit.Always;
-            return from.Arguments.Count != to.Arguments.Count ? Fit.Checked
-                : from.Arguments.Zip(to.Arguments).Min(p => Between(p.First, p.Second));
-        }
-
-        return Unrelated(from, to);
-    }
-
-    // As .NET has it. Nothing is certain of a name that is not a .NET type, such as a record's.
-    private static Fit Unrelated(NamedType from, NamedType to)
-    {
-        if (Find(from.Name) is not { } held || Find(to.Name) is not { } asked) return Fit.Checked;
-        if (asked.IsAssignableFrom(held)) return Fit.Always;
-        return held.IsAssignableFrom(asked) || asked.IsInterface && !held.IsSealed || held.IsInterface && !asked.IsSealed
-            ? Fit.Checked
-            : Fit.Never;
-    }
 
     internal static System.Type? Find(string name) =>
         BuiltInType.All.GetValueOrDefault(name)?.Carrier ?? (DotNet.TryFindType(name, out var type) ? type : null);

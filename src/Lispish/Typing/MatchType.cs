@@ -101,7 +101,7 @@ internal sealed class MatchType : TypeExpr
             case UnionType union:
                 return union.Choices.Any(choice => Fits(choice, given, filled));
             default:
-                return TypeRules.Between(given, pattern) == Fit.Always;
+                return Relations.Fits(given, pattern);
         }
     }
 }

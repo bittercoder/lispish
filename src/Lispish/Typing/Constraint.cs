@@ -50,7 +50,7 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
     // A built-in one is held to the names it lists. A program's own also takes what always converts to one of them.
     public bool Narrows(TypeExpr type, string head) =>
         On.Any(o => o.Equals(TypeExpr.Any) || o.ToString() == head
-            || !IsBuiltIn && (o.ToString() == type.ToString() || TypeRules.Between(type, o) == Fit.Always));
+            || !IsBuiltIn && (o.ToString() == type.ToString() || Relations.Fits(type, o)));
 
     public static readonly IReadOnlyList<Constraint> BuiltIns =
     [

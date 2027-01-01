@@ -92,7 +92,7 @@ internal static class SumTypes
         if (said is TypeVariable variable)
         {
             // One that is written twice is one type.
-            if (found.TryGetValue(variable.Name, out var already) && Unify.Never(already, asked)) return false;
+            if (found.TryGetValue(variable.Name, out var already) && Relations.Refuses(already, asked)) return false;
             if (!Unify.HasVariables(asked)) found[variable.Name] = asked;
             return true;
         }
@@ -102,7 +102,7 @@ internal static class SumTypes
             return one.Arguments.Zip(other.Arguments).All(p => Fits(p.First, p.Second, found));
         if (said is NamedType { Arguments.Count: > 0 } x && asked is NamedType { Arguments.Count: > 0 } y && x.Name == y.Name)
             return x.Arguments.Zip(y.Arguments).All(p => Fits(p.First, p.Second, found));
-        return !Unify.Never(said, asked);
+        return !Relations.Refuses(said, asked);
     }
 
     /// <summary>Whether a case of the sum can be of the instance.</summary>
@@ -111,22 +111,6 @@ internal static class SumTypes
 
     /// <summary>Whether some case says which instance of the sum it makes.</summary>
     public static bool IsIndexed(TypeDef sum) => sum.Cases.Any(c => c.As is not null);
-
-    // Whether no instance of the one can be of the other, or null where they are not two instances of one sum.
-    public static bool? Never(TypeExpr given, TypeExpr wanted)
-    {
-        if (given.Declared is not { Definition: { Kind: TypeDefKind.Sum } sum, Arguments.Count: > 0 } one
-            || wanted.Declared is not { Arguments.Count: > 0 } other || !SameDefinition(sum, other.Definition)
-            || other.CaseName is not null && one.CaseName != other.CaseName)
-            return null;
-
-        return one.Arguments.Zip(other.Arguments).Select((p, i) => sum.VarianceOf(i) switch
-        {
-            Variance.Unused => false,
-            Variance.Contravariant => Unify.Never(p.Second, p.First),
-            _ => Unify.Never(p.First, p.Second)
-        }).Any(never => never);
-    }
 
     /// <summary>How an instance of the sum relates to another whose argument at the place is wider.</summary>
     public static Variance VarianceOf(this TypeDef definition, int parameter) =>
