@@ -344,7 +344,7 @@ public sealed partial class Evaluator
 
     private static void DefineRecordPredicate(RecordType type, Environment env)
     {
-        var predicate = type.Name + "?";
+        var predicate = type.Predicate;
         env.Define(predicate, new BuiltinFunction(predicate, (args, _) => args.Count == 1
             ? Boolean(args[0] is RecordValue record && record.Type == type)
             : throw EvalException.Misused($"{predicate} takes exactly one argument"))

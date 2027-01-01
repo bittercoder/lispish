@@ -84,8 +84,8 @@ public sealed partial class Evaluator
         try
         {
             var last = await Carry(EvalAllButLastAsync(closure.Body, scope));
-            var expected = new System.Collections.Generic.List<Pending>();
-            if (closure.Returns is not null) Expect(ref expected!, closure, scope, at);
+            var expected = new Promised();
+            if (closure.Returns is not null) Expect(ref expected.Latest, closure, scope, at);
             var result = await Carry(EvalAsync(last, scope, tail: true, expected));
             if (awaitsResult && TaskOf(result) is { } task)
             {
@@ -101,7 +101,7 @@ public sealed partial class Evaluator
                 result = ResultOf(task);
             }
 
-            result = CheckResults(expected, result);
+            if (expected.Latest is { } pending) result = CheckResults(pending, result);
 
             // A task that is the result is only passed on, to whatever awaits this one.
             // A record stays itself, so that no class is made where only Lispish awaits it.
@@ -117,7 +117,7 @@ public sealed partial class Evaluator
     // is that of an async function, so that awaiting a call of another can carry on with its body, and async tail calls
     // use neither stack nor a chain of tasks.
     private async ValueTask<SExprBase> EvalAsync(SExprBase expr, Environment env, bool tail,
-        System.Collections.Generic.List<Pending>? expected = null)
+        Promised? expected = null)
     {
         var expansions = 0; // since a function was last called
         (string Name, SourcePosition At, bool BuiltIn)? expanded = null;
@@ -201,7 +201,7 @@ public sealed partial class Evaluator
                                 {
                                     deferred.Deprecated.Value?.Invoke(call.Position);
                                     (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
-                                    if (next.Returns is not null) Expect(ref expected, next, env, call.Position);
+                                    if (next.Returns is not null) Expect(ref (expected ??= new()).Latest, next, env, call.Position);
                                     expanded = null;
                                     expansions = 0;
                                     continue;
@@ -247,7 +247,7 @@ public sealed partial class Evaluator
                     if (macro.Returns is { } returns)
                     {
                         if (expected is null) expr = CheckedExpansion(macro, expr, list);
-                        else Expect(ref expected, new Pending(macro.Name, returns, macro.Environment, list.Position));
+                        else Expect(ref expected.Latest, macro.Name, returns, macro.Environment, list.Position);
                     }
                     expanded ??= (macro.Name, list.Position, IsBuiltInMacro(macro));
                     continue;
