@@ -155,6 +155,9 @@ internal sealed partial class Inference
             case "check-on-error" when parts.Length == 5:
                 result = TypeOf(parts[4]);
                 return true;
+            case "quote" when parts.Length == 2:
+                result = Quoted(parts[1]);
+                return true;
             case "do":
                 result = Last(parts[1..]);
                 return true;
