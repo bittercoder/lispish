@@ -1,7 +1,7 @@
 # Learn Lispish
 
-This is a hands-on path through Lispish: get it running, then learn the basics by building a small till for a tea shop.
-You need no Lisp experience.
+This is a hands-on path through Lispish for programmers who haven't used a Lisp. You get it running, then learn the
+basics by building a small till for a tea shop. Follow the pages in order.
 
 ```lisp
 (defn order-cost [cups] (* cups 3))
@@ -9,6 +9,8 @@ You need no Lisp experience.
 (order-cost 2)
 ;=> 6
 ```
+
+Afterwards, [the language in depth](language.md) is your map of everything else.
 
 ## Set up
 
@@ -18,7 +20,7 @@ You need no Lisp experience.
 
 ## Learn by example
 
-4. [Values and names](tutorial-values.md)
-5. [Functions and decisions](tutorial-functions.md)
-6. [Working with lists](tutorial-lists.md)
+4. [Values and names](tutorial-values.md): work with numbers and text, and record an order.
+5. [Functions and decisions](tutorial-functions.md): price an order.
+6. [Working with lists](tutorial-lists.md): handle many orders and add them up.
 7. [Writing a program](tutorial-program.md): a project with a test.
