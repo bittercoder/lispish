@@ -236,7 +236,7 @@ internal sealed partial class Server
             string[] names = known switch
             {
                 NamedType { Name: var name } => ExtendedAs(name),
-                RecordStaticType record => [record.Name],
+                DeclaredType { IsRecord: true } record => [record.Name],
                 _ => []
             };
             var at = argument.Position.IsKnown ? argument.Position : function.Position;

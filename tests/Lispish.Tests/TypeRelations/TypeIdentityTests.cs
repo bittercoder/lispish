@@ -38,16 +38,32 @@ public sealed class TypeIdentityTests
     }
 
     [Fact]
+    public void ARecordHasTheSameFieldsWhetherItHasRunOrIsOnlyWritten()
+    {
+        const string Program = "(defrecord Order [(id :type Integer) note])";
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(Program);
+        var run = Assert.IsType<DeclaredType>(evaluator.TypeInSession("Order"));
+        var written = Assert.IsType<DeclaredType>(TextTypes.Named(Program)(new Symbol("Order")));
+
+        static IEnumerable<(string, TypeExpr)> Fields(DeclaredType record) => record.Fields.Select(f => (f.Name, f.Type));
+
+        Assert.Equal(Fields(run), Fields(written));
+    }
+
+    [Fact]
     public void AVariableIsNotTheTypeOfItsName() => Assert.NotEqual<TypeExpr>(new TypeVariable("Integer"), Integer);
 
     [Fact]
     public void AnEnumIsNotTheValuesThatItLists()
     {
         var values = new ValuesType(false, new TypeValue(new KeywordValue("a")));
-        var enumeration = new ValuesType(false, new TypeValue(new KeywordValue("a"))) { IsEnum = true };
+        var enumeration = new ValuesType(false, new TypeValue(new KeywordValue("a"))) { EnumName = "Color" };
+        var other = new ValuesType(false, new TypeValue(new KeywordValue("a"))) { EnumName = "Shade" };
 
         Assert.NotEqual(values, enumeration);
-        Assert.NotEqual(enumeration.Named("Color"), enumeration.Named("Shade"));
+        Assert.NotEqual(enumeration, other);
+        Assert.Equal(enumeration, enumeration.Named("Hue"));
     }
 
     [Theory]
