@@ -107,7 +107,7 @@ public static partial class Exports
     public static string ApplyParinfer(string mode, string previous, string text, int cursor, int previousCursor)
     {
         var chosen = mode switch { "paren" => Lispish.Parinfer.Mode.Paren, "smart" => Lispish.Parinfer.Mode.Smart, _ => Lispish.Parinfer.Mode.Indent };
-        var result = Lispish.Parinfer.Apply(chosen, previous.Length == 0 ? null : previous, text, cursor, previousCursor < 0 ? null : previousCursor);
+        var result = PlaygroundSession.ParinferTyped(chosen, previous.Length == 0 ? null : previous, text, cursor, previousCursor < 0 ? null : previousCursor);
         return JsonSerializer.Serialize(new { text = result.Text, cursor = result.Cursor, success = result.Success }, JsonSerializerOptions.Web);
     }
 

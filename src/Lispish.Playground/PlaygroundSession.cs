@@ -49,6 +49,16 @@ public sealed partial class PlaygroundSession
     public static string? Closers(string source, int cursor) => Brackets.Closers(source, cursor);
 
     /// <summary>
+    /// <see cref="Parinfer.Apply"/> for text that is being typed, which is left alone while a block comment in it is not
+    /// ended.
+    /// </summary>
+    public static Parinfer.Result ParinferTyped(
+        Parinfer.Mode mode, string? previous, string text, int cursor, int? previousCursor) =>
+        Parinfer.InBlockComment(text)
+            ? new Parinfer.Result(text, cursor, false)
+            : Parinfer.Apply(mode, previous, text, cursor, previousCursor);
+
+    /// <summary>
     /// The code laid out to a width, without a final new line, as an editor holds it; null if it does not parse.
     /// </summary>
     public static string? Format(string source, int width)
