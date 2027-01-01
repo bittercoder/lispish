@@ -3,6 +3,6 @@ error: Unknown key
   │
 1 │ (def (home :type {:city String}) {:city "Leeds" :zip "LS1"})
   │                  -------------- home is declared here
-  │                                                 ^^^^ there is no :zip key
+  │                                                 ^^^^ the type of home does not allow a :zip key
 
 Its keys are :city.

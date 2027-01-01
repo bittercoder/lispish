@@ -28,7 +28,7 @@ public sealed partial class Evaluator
         var (shown, kind, expected, must) = Said(declared, given);
         return new EvalException($"expect: {TheValue} {must}, but is {shown}, {kind}", at)
         {
-            Explain = _ => new Diagnostic("Wrong type")
+            Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
             {
                 Primary = new Label(default, $"this is {kind}"),
                 ExpectedIntro = "expect was told to expect:",

@@ -452,7 +452,7 @@ public sealed partial class Evaluator
                 throw EvalException.Blaming($"{type.Name}: {where} {must}, but was given {shown}, {kind}",
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
-                        Fault = ("Wrong type", inside is null ? $"this is {kind}" : $"{where} is {kind}"),
+                        Fault = (TitleFor(said.Type, given), inside is null ? $"this is {kind}" : $"{where} is {kind}"),
                         Hint = Advice(said, given)
                     });
             }

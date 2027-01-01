@@ -273,7 +273,7 @@ public class RecordSequenceTests : IDisposable
             """);
 
         var error = Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse(use)).ToSyntax());
-        Assert.StartsWith("+: not a number", error.Detail);
+        Assert.StartsWith("+: expected a Number", error.Detail);
         Assert.True(error.Position.IsKnown);
     }
 

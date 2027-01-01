@@ -14,7 +14,7 @@ public sealed partial class Evaluator
             var (shown, kind, expected, must) = Said(leaf, wrong.Value);
             return new EvalException($"{name}: {where} {must}, but is {shown}, {kind}", at)
             {
-                Explain = _ => new Diagnostic("Wrong type")
+                Explain = _ => new Diagnostic(TitleFor(wrong.Type, wrong.Value))
                 {
                     Primary = new Label(default, pointsAtIt ? $"this is {kind}" : $"{where} is {kind}"),
                     Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
@@ -36,8 +36,9 @@ public sealed partial class Evaluator
         {
             Trouble.MissingKey => ("Missing key", $"{name}: {where} {Lacks(wrong)}", $"this has no {wrong.Key!.ToSyntax()} key",
                 Remedy(wrong)),
-            Trouble.UnknownKey => ("Unknown key", $"{name}: {where} has no key {wrong.Key!.ToSyntax()}",
-                $"there is no {wrong.Key!.ToSyntax()} key", ""),
+            Trouble.UnknownKey => ("Unknown key",
+                $"{name}: the type of {where} does not allow the key {wrong.Key!.ToSyntax()}",
+                $"the type of {where} does not allow a {wrong.Key!.ToSyntax()} key", ""),
             _ => ("Wrong number of items", $"{name}: {where} {Lacks(wrong)}",
                 $"this has {Counted(TypeRules.Items(wrong.Value)!.Count())}", Remedy(wrong)),
         };
@@ -133,9 +134,38 @@ public sealed partial class Evaluator
     private static TypeExpr TypeOfKey(Mismatch wrong) =>
         ShapeOf(wrong.Type).Entries.First(e => e.Key == ((KeywordValue)wrong.Key!).Name).Type;
 
+    // What the tests have said of the value being refused, so that finding what is wrong with it runs none again.
+    [ThreadStatic] private static Dictionary<(SExprBase Test, SExprBase Value), bool>? _answered;
+
     // Runs a test that was written in a type, as of where.
     private Func<SExprBase, SExprBase, bool> Passes(Environment scope, SourcePosition at) =>
-        (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy;
+        (test, given) => _answered?.TryGetValue((test, given), out var known) == true
+            ? known
+            : Invoke(Eval(test, scope), [given], at).IsTruthy;
+
+    // As Passes, keeping what each test says for the error, should there be one.
+    private bool Asked(SExprBase value, TypeExpr type, Environment scope, SourcePosition at)
+    {
+        var passes = Passes(scope, at);
+        var answers = new Dictionary<(SExprBase, SExprBase), bool>(SameObjects.Instance);
+        _answered = null;
+        var accepted = Admit.Accepts(value, type, (test, given) => answers[(test, given)] = passes(test, given));
+        _answered = accepted ? null : answers;
+        return accepted;
+    }
+
+    // By identity: two values that are equal may still be told apart by a test.
+    private sealed class SameObjects : IEqualityComparer<(SExprBase Test, SExprBase Value)>
+    {
+        public static readonly SameObjects Instance = new();
+
+        public bool Equals((SExprBase Test, SExprBase Value) x, (SExprBase Test, SExprBase Value) y) =>
+            ReferenceEquals(x.Test, y.Test) && ReferenceEquals(x.Value, y.Value);
+
+        public int GetHashCode((SExprBase Test, SExprBase Value) pair) => HashCode.Combine(
+            System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(pair.Test),
+            System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(pair.Value));
+    }
 
     // The error of what is inside a value that was refused, or null if the value as a whole is what is wrong.
     private EvalException? WrongInside(string name, string subject, DeclaredParameter declared, SExprBase value,
