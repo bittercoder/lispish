@@ -81,7 +81,7 @@
 ; ---- small helpers
 
 ; count of an empty vector fails, so this is used instead
-(defn %flow-count [xs] :returns Integer
+(defn %flow-count [xs]
   (let [xs (%assume (or Seq nil) xs)]
     (if (empty? xs) 0 (count xs))))
 ; A function, where data is also accepted: a vector, set or other lookup is taken as data.
@@ -89,7 +89,7 @@
 (defn %flow-nat? [x] :returns Boolean (and (integer? x) (not (neg? x))))
 (defn %flow-pos? [x] :returns Boolean (and (integer? x) (pos? x)))
 (defn %flow-bool? [x] :returns Boolean (or (equals x true) (equals x false)))
-(defn %flow-vec [xs] :returns Vector (apply vector (%assume (or Seq nil) xs)))
+(defn %flow-vec [xs] (%assume Vector (apply vector (%assume (or Seq nil) xs))))
 (defn %flow-kw-name [k] (.Substring (str k) 1))
 
 ; (:a 1 :b 2) -> {:a 1 :b 2}
