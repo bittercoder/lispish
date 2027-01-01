@@ -95,12 +95,13 @@ internal sealed partial class Server
                 else Bodies.Add(member);
                 var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends
                     ? server.ProtocolFunction(file, lists, extends.Name.Split('/')[^1], member.Name)?.Signature?.Types
-                    : null;
+                    : InheritedSignature(member, quiet);
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
                     var (name, type) = member.Parameters[i];
-                    // A method of extend takes what the protocol says.
-                    var said = type ?? (signature is not null && i < signature.Length ? signature[i] : null);
+                    // A method of extend takes what the protocol says, and one that is inherited what its interface does.
+                    var at_ = i - (word != "extend" && member.HasSelf ? 1 : 0);
+                    var said = type ?? (signature is not null && at_ >= 0 && at_ < signature.Length ? signature[at_] : null);
                     if (said is { } written
                         && name.Position.IsKnown)
                         Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
@@ -122,6 +123,37 @@ internal sealed partial class Server
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
                 }
             }
+        }
+
+        // What an :implements or :extends clause gives the parameters of a method, where one method takes as many. A
+        // method that takes as many as none of them do is reported.
+        private SExprBase?[]? InheritedSignature(Server.Member member, Func<Symbol, TypeExpr> named)
+        {
+            if ((member.Clause ?? member.Base) is not { } from || member.Property is not null) return null;
+            var signatures = server.InheritedSignatures(file, lists, from, member.Name,
+                written => Read(written, named).Type is NamedType full && DotNet.TryFindType(full.Name, out var type)
+                    ? type : null);
+            if (signatures is not { Count: > 0 }) return null;
+            var count = member.Parameters.Count - (member.HasSelf ? 1 : 0);
+            var fitting = signatures.Where(s => s.Length == count).ToList();
+            if (fitting.Count == 0) ReportNoSuchParameters(member, from, signatures);
+            return fitting is [var only] ? only : null;
+        }
+
+        private void ReportNoSuchParameters(Server.Member member, SExprBase from, IEnumerable<SExprBase?[]> signatures)
+        {
+            if (!member.Written.Position.IsKnown) return;
+            var name = member.Written.OfType<Symbol>().FirstOrDefault(s => s.Name == member.Name);
+            var at = name?.Position ?? member.Written.Position;
+            var owner = from.ToSyntax();
+            var counts = Suggest.Join([.. signatures.Select(s => s.Length).Distinct().Order().Select(c => c.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
+            var label = $"{owner} has no {member.Name} with these parameters";
+            var self = member.HasSelf ? " after the parameter for the object itself" : "";
+            Emit(new Diagnostic("No inherited member takes these")
+            {
+                Primary = new Label(default, label),
+                Hint = $"{member.Name} of {owner} takes {counts}{self}. Write as many."
+            }, at, label, "wrong-arity", Warning);
         }
 
         private void Assigned(int at, (DeclaredParameter, bool)? held)
