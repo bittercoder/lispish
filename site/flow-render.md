@@ -12,8 +12,8 @@ This page draws the Mermaid. A terminal that shows images [draws the SVG](displa
 the text.
 
 ```lisp
-(defn parse [line] line)
-(defn save [batch] batch)
+(defn parse [(line :type String)] line)
+(defn save [(batch :type (List String))] batch)
 
 (flow orders
   (queue  (flow/source (list "a" "b")))

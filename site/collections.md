@@ -144,7 +144,7 @@ copy of a dictionary or set that you `send`. See [Copying and sharing](process-s
 `mutable-dict` makes a .NET `Dictionary`. Give each entry as `(key value)`. `put!` adds a key or replaces its value.
 
 ```lisp
-(def ages (mutable-dict ("Ada" 36) ("Alan" 41)))
+(def (ages :type System.Collections.Generic.Dictionary<String,Int64>) (mutable-dict ("Ada" 36) ("Alan" 41)))
 
 (get ages "Ada")
 ;=> 36
@@ -198,7 +198,7 @@ Make any other collection with `new`, giving the item types in `<>`. You can cal
 functions read it without changing it.
 
 ```lisp
-(def queue (new System.Collections.Generic.Queue<string> (list "a" "b")))
+(def (queue :type System.Collections.Generic.Queue<string>) (new System.Collections.Generic.Queue<string> (list "a" "b")))
 
 (.Dequeue queue)
 ;=> "a"

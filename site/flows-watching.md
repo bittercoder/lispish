@@ -37,7 +37,7 @@ first snapshot shows `0.0`. The [snapshot reference](flow-snapshots.md#keys) lis
 holds up the source behind it.
 
 ```lisp
-(defn-async wait-for [pred] (while (not (pred)) (<! (timeout 5))))
+(defn-async wait-for [(pred :type Function)] (while (not= true (pred)) (<! (timeout 5))))
 (def gate (promise-chan))
 (def inbox (chan 10))
 (def live

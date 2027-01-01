@@ -3,8 +3,8 @@
 `deprecate` marks a definition that you want its callers to stop using. It keeps working and warns them.
 
 ```lisp
-(defn surface [side] (* side side))
-(defn area [side] (surface side))
+(defn surface [(side :type Number)] (* side side))
+(defn area [(side :type Number)] (surface side))
 
 (deprecate area :since "1.4" :use surface)
 

@@ -126,7 +126,7 @@ The class is what C# calls a sealed record. It has value equality, `==`, `Decons
 json
 ;=> "[{\"Paint\":1,\"Name\":\"Bo\"}]"
 (def type (.MakeArrayType (.GetType (cast object (car :red "")))))
-(first (System.Text.Json.JsonSerializer:Deserialize json type))
+(first (expect System.Array (System.Text.Json.JsonSerializer:Deserialize json type)))
 ;=> #<car :paint :green :name "Bo">
 ```
 
@@ -147,6 +147,9 @@ text
 ```
 
 `$type` says which case of a union was written, so a case written alone can be read back as the union.
+
+`$type` has to be the first property of the object. If you write the JSON yourself, put it before the fields, or reading
+it throws.
 
 JSON says less than Lispish does, so some values come back differently:
 

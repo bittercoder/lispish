@@ -8,8 +8,8 @@ You can pass a function where .NET wants a delegate, such as a `Func`, `Action`,
 
 ```lisp
 (import (System.Collections.Generic List))
-(def numbers (new List<int> (list 3 1 2)))
-(.Sort numbers (fn [a b] (- b a)))
+(def (numbers :type System.Collections.Generic.List<int>) (new List<int> (list 3 1 2)))
+(.Sort numbers (fn [(a :type Integer) (b :type Integer)] (- b a)))
 (map identity numbers)
 ;=> (3 2 1)
 (.Find numbers (fn [x] (< x 3)))
@@ -20,7 +20,7 @@ To make a delegate of a particular type, cast a function to it. A delegate isn't
 with `.Invoke`.
 
 ```lisp
-(def double-it (cast System.Func<int,int> (fn [x] (* x 2))))
+(def double-it (cast System.Func<int,int> (fn [(x :type Integer)] (* x 2))))
 (.Invoke double-it 4)
 ;=> 8
 ```
@@ -33,7 +33,7 @@ or as `Type:Event` for a static one. To remove a handler, pass the same function
 ```lisp
 (def element (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "book")))
 
-(defn changed [sender args]
+(defn changed [sender args] :returns nil
   (System.Console:WriteLine "changed"))
 
 (add! (.Changed element) changed)
