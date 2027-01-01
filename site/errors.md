@@ -1,11 +1,16 @@
 # Throwing and catching
 
-Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET exception, and can
-[define your own](exceptions.md).
+A function sometimes can't do what it was asked, such as withdrawing more money than an account holds. Returning a
+made-up result would hide the problem. Instead, the function *throws* an exception. That stops it, and each caller in
+turn, until one of them *catches* the exception and decides what to do. If none does, the program shows an
+[error message](error-messages.md).
+
+Lispish errors are .NET exceptions, as in C#. You can throw any .NET exception or [define your own](exceptions.md).
 
 ## Throwing
 
-`(throw exception)` takes a .NET exception object, made with `new`. You can't throw a string or a number.
+`(throw exception)` takes a .NET exception object, made with `new`. You can't throw a string or a number. In this
+example, `when` runs the `throw` only if `amount` is more than `balance`.
 
 ```lisp
 (defn withdraw [balance amount]
@@ -19,7 +24,9 @@ Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET 
 ;error> Not enough money
 ```
 
-To report a bad argument, use [`check-arg`](raising-errors.md). It underlines what the caller wrote.
+When the problem is a bad argument, `check-arg` is shorter than `when` and `throw`. Write
+`(check-arg amount (> amount 0) "a positive number")` at the start of `withdraw`. It throws if `amount` isn't more than
+0, and the error underlines what the caller passed. [Raising your own errors](raising-errors.md) shows the message.
 
 ## Catching
 
