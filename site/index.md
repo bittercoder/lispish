@@ -24,7 +24,8 @@
 </div>
 
 Lispish runs on .NET 10 and .NET 11. You can use it from a REPL or write `.lsp` files. Most examples on
-these pages run in your browser, so change the code and watch the result change.
+these pages run in your browser, so change the code and watch the result change. `:type` says what kind of value a
+parameter takes.
 
 ```lisp
 (defn square [(x :type Number)] (* x x))

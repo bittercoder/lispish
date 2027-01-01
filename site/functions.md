@@ -3,6 +3,7 @@
 `(defn name [parameter...] body...)` defines a function. Its parameters go in a vector. It returns the value of the last
 expression in its body.
 There's no `return`.
+`(width :type Number)` declares that `width` is a number.
 
 ```lisp
 (defn area [(width :type Number) (height :type Number)]
@@ -111,7 +112,7 @@ the return value.
   (* System.Math:PI r r))
 
 (doc area-of-circle)
-;out> (area-of-circle r)
+;out> (area-of-circle (r :type Number))
 ;out> Effect: pure.
 ;out> The area of a circle of radius r.
 ;out> It uses pi from System.Math.
@@ -165,7 +166,7 @@ but the answer is always the same.
 A function sees the names around the place where it was written, and keeps them after that code has finished.
 
 ```lisp
-(defn make-adder [(n :type Integer)]
+(defn make-adder [(n :type Integer)] :returns Function
   (fn [(x :type Integer)] (+ x n)))
 
 (def add-three (make-adder 3))

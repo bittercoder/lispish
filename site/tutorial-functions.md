@@ -23,6 +23,9 @@ A function names a calculation so you can use it again. The till needs one that 
 `defn` takes the name, then the parameters in square brackets, then the body. There's no `return`. A function returns
 the value of the last expression in its body.
 
+`(cups :type Integer)` declares that `cups` is a whole number. Lispish then reports a call that passes something else
+before the program runs. [Types](types.md) has more.
+
 ## Choose between several things
 
 `(if test a b)` returns `a` when the test is true and `b` when it isn't. For more than two choices, use `cond`. It
@@ -54,7 +57,7 @@ function only calculates a value.
   (* 2 n))
 
 (doc double)
-;out> (double n)
+;out> (double (n :type Integer))
 ;out> Effect: pure.
 ;out> Twice n.
 ```

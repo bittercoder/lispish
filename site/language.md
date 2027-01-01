@@ -16,7 +16,7 @@ of s-expressions in parentheses. A [form](forms.md) is an s-expression that's me
 item says what to do.
 
 Then learn to give things [names](names.md) and to define [functions](functions.md). Those four pages are enough to read
-most code:
+most code. In this one, `(cups :type Integer)` says that `cups` is a whole number:
 
 ```lisp
 (defn price [(cups :type Integer)]

@@ -1,6 +1,6 @@
 # Functions for C# developers
 
-A Lispish function is like a method without a class. Its [types](csharp-types.md) are optional.
+A Lispish function is like a method without a class. A parameter declares its [type](csharp-types.md) with `:type`.
 [Functions](functions.md) covers parameters, docstrings and scope.
 
 ```compare csharp

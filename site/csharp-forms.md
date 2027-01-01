@@ -19,7 +19,8 @@ size
 
 ## No return
 
-A function returns the value of its last form, so there's no `return`.
+A function returns the value of its last form, so there's no `return`. `(n :type Integer)` is written where C# has
+`int n`.
 
 ```compare csharp
 int Double(int n)

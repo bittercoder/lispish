@@ -1,7 +1,7 @@
 # Naming conventions
 
 Lispish names are lower case with hyphens, as in `hash-map` and `when-let`, not `HashMap` or `hash_map`. The shape of a
-name also says what kind of thing it is. Follow these conventions, so that your names fit in with the built-in ones.
+name also says what kind of thing it is. Follow these conventions, so that your names fit in with the built-in ones. In the examples, `(cart :type (List Integer))` declares that `cart` is a list of whole numbers.
 
 ```lisp
 (defn add-item [(cart :type (List Integer)) item] (cons item cart))
