@@ -248,8 +248,12 @@ internal sealed partial class Inference
                 result = awaited;
                 return true;
             // Each gives a list of maps that describe what was asked about.
-            case "check" or "unknowns" or "strict-check" or "signature":
+            case "check" or "unknowns" or "strict-check" or "signature" or "explain":
                 result = new(new NamedType("List", new NamedType("Map")));
+                return true;
+            // Its items are records of .NET's and of the program's types, which are not maps.
+            case "types":
+                result = new(new NamedType("List", TypeExpr.Any));
                 return true;
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
                 result = held;
@@ -362,8 +366,22 @@ internal sealed partial class Inference
                 }
 
                 break;
+            // A type pattern binds a value of the type that it names.
+            case List { Count: 2, First: Symbol named } typed when PatternTypeName(named.Name) is { } of:
+                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
+                break;
         }
     }
+
+    // Read by name, as reading it as a written type would advise on how it is spelled.
+    private static string? PatternTypeName(string head) => head switch
+    {
+        "string" => "String",
+        "long" => "Int64",
+        "int" => "Int32",
+        "double" => "Double",
+        _ => BuiltInType.All.ContainsKey(head) ? head : null
+    };
 
     // The type of each item that walking a value gives, or of the item at a place.
     public static Inferred? ItemOf(Inferred whole, int at = 0) =>

@@ -10,7 +10,7 @@ Use a macro when a function can't do the job: a form that decides whether, when 
 A function's arguments are all evaluated before it's called. This `my-unless` prints even when it shouldn't.
 
 ```lisp
-(defn my-unless [test value]
+(defn my-unless [(test :type Boolean) value] :returns Any
   (if test nil value))
 
 (my-unless true (println "too late"))
@@ -68,7 +68,7 @@ Redefining the macro expands its calls again.
   (println "expanding")
   x)
 
-(defn run [] (noisy 1))
+(defn run [] :returns Integer (noisy 1))
 
 (run)
 ;out> expanding
