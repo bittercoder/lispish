@@ -254,6 +254,8 @@ internal sealed partial class Server
                 }
         }
 
+        private FileInfo[]? _loadedWith;
+
         private void BindEach(SExprBase name, SExprBase value)
         {
             if (Destructuring.IsPattern(name)) BindPattern(name, () => Inference.TypeOf(value));
@@ -319,9 +321,20 @@ internal sealed partial class Server
             // value can be one, so an agent that has them is left.
             if (value is List { Count: >= 2, First: Symbol { Name: "atom" or "agent" } cell } made && _typeSource.IsLanguage(cell)
                 && (cell.Name == "atom" || made.Count == 2)
-                && DeclarationOf(name) is { } at && (file.ModuleName is null || !file.Exports.Contains(name.Name)))
+                && DeclarationOf(name) is { } at
+                && (file.ModuleName is null ? !SharedWithAnotherFile(name.Name, at) : !file.Exports.Contains(name.Name)))
                 _cells[at] = (name, made[1], cell.Name == "agent");
         }
+
+        // A file with no module shares its globals with the files that are loaded with it, which may write to them.
+        private bool SharedWithAnotherFile(string name, int at) =>
+            file.Definitions.Any(d => d.NameStart == at)
+            && (_loadedWith ??= [.. LoadedWith()]).Any(other => Mentions(other.Text, Syntax.Of(other.Text).Top, name));
+
+        private static bool Mentions(string text, IEnumerable<Node> nodes, string name) =>
+            nodes.Any(n => n.Kind == NodeKind.Atom
+                ? text.AsSpan(n.Start, n.End - n.Start).SequenceEqual(name)
+                : Mentions(text, n.Children, name));
 
         private void BindCells()
         {

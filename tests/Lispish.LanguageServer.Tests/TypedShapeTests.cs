@@ -101,6 +101,21 @@ public class TypedShapeTests
     }
 
     [Fact]
+    public void StrictModeAsksNothingOfAnExamplesStandInNames()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, """
+            (language :types :strict)
+            (defmacro shout [word]
+              (declare (shape (:expr word Integer) (:example (shout (inc (first items))))))
+              `(+ ~word 1))
+            """);
+        Assert.DoesNotContain(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray(),
+            d => (int)d!["severity"]! <= 2);
+    }
+
+    [Fact]
     public void ATemplateThatItsShapeContradictsIsAWarningOnTheMacro()
     {
         var found = Assert.Single(Problems("""
