@@ -35,6 +35,8 @@ public sealed class EverydayInferenceTests
     [InlineData("(def cell (atom 0))\n(text (deref cell))")]
     [InlineData("(text (System.Int32:Parse \"1\"))")]
     [InlineData("(text (apply + [1 2]))")]
+    [InlineData("(def n (atom 0))\n(reset! n (+ @n 1))\n(text @n)")]
+    [InlineData("(defn f [(m :type (Map Keyword Integer))] :returns String (let [{:keys [a] :or {a 0}} m] (text a)))")]
     public void What_is_worked_out_is_checked(string source) => Assert.Equal("wrong-type", Assert.Single(Errors(source)).Code);
 
     [Theory]
@@ -47,6 +49,12 @@ public sealed class EverydayInferenceTests
     [InlineData("(def cell (atom 0))\n(reset! cell \"a\")\n(text (deref cell))")]
     [InlineData("(def cell (atom nil))\n(defn fill [c] :returns Any (reset! c \"a\"))\n(fill cell)\n(text (deref cell))")]
     [InlineData("(def cell (atom 0))\n(swap! cell str)\n(text (deref cell))")]
+    // The inner loop starts from what the outer one has, which widens.
+    [InlineData("(defn f [c d] :returns Any (loop [x 0] (if c (recur (loop [y x] (if d (text y) y))) (if d (recur \"a\") x))))")]
+    [InlineData("(def hook (atom nil))\n(text @hook)")]
+    // Integer.TryParse gives what it parsed beside whether it did.
+    [InlineData("(text (System.Int32:TryParse \"1\" nil))")]
+    [InlineData("(defn f [(p :type (Tuple Integer String))] :returns Any (text (nth p -1)))")]
     public void What_may_be_something_else_is_not_said_to_be_wrong(string source) =>
         Assert.DoesNotContain(Errors(source), f => f.Code == "wrong-type");
 

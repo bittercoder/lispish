@@ -111,17 +111,17 @@ internal static partial class DotNet
         _ => TypeRules.Accepts(value, type)
     };
 
-    /// <summary>
-    /// The signature that the attributes of the public members of a name declare for a call of a number of arguments, or
-    /// null where they declare nothing. A type is given where every overload that may be picked declares the same.
-    /// </summary>
     // What every static method of the name that takes so many arguments is said by .NET to give, where that is a value
     // that Lispish has a type for.
     internal static TypeExpr? StaticResult(Type type, string member, int count)
     {
-        var results = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-            .Where(m => m.Name == member && !m.IsGenericMethod && DotNetDeclarations.Takes(m.GetParameters(), count))
-            .Select(ResultType).Distinct().ToArray();
+        var fitting = StaticMembers(type, member).OfType<MethodInfo>()
+            .Where(m => !m.IsGenericMethod
+                && DotNetDeclarations.Takes([.. m.GetParameters().Where(p => !IsOutOnly(p))], count))
+            .ToArray();
+        // What is passed by reference is given back beside the result.
+        if (fitting.Any(m => m.GetParameters().Any(p => p.ParameterType.IsByRef && !p.IsIn))) return null;
+        var results = fitting.Select(ResultType).Distinct().ToArray();
         return results is [var one] ? one : null;
 
         static TypeExpr? ResultType(MethodInfo method)
@@ -141,12 +141,15 @@ internal static partial class DotNet
             };
             if (name is null) return null;
             TypeExpr result = new NamedType(name);
-            var nullable = valued is not null || returned == typeof(string)
-                && new NullabilityInfoContext().Create(method.ReturnParameter).ReadState != NullabilityState.NotNull;
+            var nullable = valued is not null || returned == typeof(string) && !GivesValue(method);
             return nullable ? TypeSubstitution.Union(result, TypeExpr.Nil) : result;
         }
     }
 
+    /// <summary>
+    /// The signature that the attributes of the public members of a name declare for a call of a number of arguments, or
+    /// null where they declare nothing. A type is given where every overload that may be picked declares the same.
+    /// </summary>
     internal static CallSignature? DeclaredSignature(Type type, string member, bool instance, int count, string name)
     {
         MethodBase[] methods = member == "new"

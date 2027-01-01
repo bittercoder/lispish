@@ -11,41 +11,47 @@ internal sealed partial class Inference
 
     private readonly Dictionary<int, Func<Inferred?>> _cells = [];
 
-    // What has been worked out on an assumption, which is forgotten with it.
-    private List<List>? _probedCalls;
+    private readonly Dictionary<int, Inferred?> _cellTypes = [];
 
+    // What has been worked out on an assumption, which is forgotten with it.
     private List<int>? _probedBindings;
 
     private void Report(string message, SourcePosition at, string label, Inferred origin, string hint)
     {
-        if (_probedCalls is null) source.Report(message, at, label, origin, hint);
+        if (_probedBindings is null) source.Report(message, at, label, origin, hint);
     }
 
     private void ReportStrict(string message, SourcePosition at, string label, Inferred origin, string hint)
     {
-        if (_probedCalls is null) source.ReportStrict(message, at, label, origin, hint);
+        if (_probedBindings is null) source.ReportStrict(message, at, label, origin, hint);
     }
 
     private void UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
         IReadOnlyList<string> near, Inferred origin)
     {
-        if (_probedCalls is null) source.UnknownColumn(message, at, label, hint, name, near, origin);
+        if (_probedBindings is null) source.UnknownColumn(message, at, label, hint, name, near, origin);
     }
 
+    // Calls are typed afresh, as one that is being worked out further out is not yet known there.
     private T Assuming<T>(Func<T> work)
     {
-        var (calls, bindings) = (_probedCalls, _probedBindings);
-        (_probedCalls, _probedBindings) = ([], []);
+        var (calls, bindings) = (_calls, _probedBindings);
+        (_calls, _probedBindings) = (new(ReferenceEqualityComparer.Instance), []);
         try
         {
             return work();
         }
         finally
         {
-            foreach (var call in _probedCalls) _calls.Remove(call);
-            foreach (var binding in _probedBindings) _bound.Remove(binding);
-            (_probedCalls, _probedBindings) = (calls, bindings);
+            Forget();
+            (_calls, _probedBindings) = (calls, bindings);
         }
+    }
+
+    private void Forget()
+    {
+        _calls.Clear();
+        foreach (var binding in _probedBindings!) _bound.Remove(binding);
     }
 
     // A value of a type, or of what else is given to the same name; null where that cannot be told.
@@ -66,6 +72,8 @@ internal sealed partial class Inference
         Inferred?[] Solve()
         {
             if (solved is not null) return solved;
+            // What is worked out on another loop's assumption is not kept.
+            var assumed = _probedBindings is not null;
             var found = new Inferred?[names.Count];
             if (solving) return found;
             solving = true;
@@ -77,7 +85,16 @@ internal sealed partial class Inference
                     return true;
                 });
             solving = false;
-            return solved = found;
+            if (!assumed) solved = found;
+            else
+                // Kept for as long as the assumption, so that each name does not work the loop out again.
+                for (var i = 0; i < names.Count; i++)
+                    if (names[i] is { } name)
+                    {
+                        _bound[name.At] = found[i];
+                        _probedBindings!.Add(name.At);
+                    }
+            return found;
         }
 
         void Settle(Inferred?[] found, List<List> turns)
@@ -97,8 +114,7 @@ internal sealed partial class Inference
             {
                 changed = false;
                 // Each round starts from nothing, as what the last one worked out assumed less.
-                foreach (var call in _probedCalls!) _calls.Remove(call);
-                foreach (var binding in _probedBindings!) _bound.Remove(binding);
+                Forget();
                 foreach (var turn in turns)
                     for (var i = 0; i < names.Count; i++)
                     {
@@ -166,6 +182,8 @@ internal sealed partial class Inference
                 var before = held;
                 foreach (var write in writes)
                 {
+                    // What a write reads of the atom is what it holds so far.
+                    _cellTypes[at] = held;
                     switch (((Symbol)write.First).Name)
                     {
                         case "reset!" when write.Count == 3:
@@ -183,11 +201,11 @@ internal sealed partial class Inference
                 }
 
                 changed = !ReferenceEquals(before, held);
-                foreach (var call in _probedCalls!) _calls.Remove(call);
-                foreach (var binding in _probedBindings!) _bound.Remove(binding);
+                Forget();
             }
 
-            return changed ? null : held;
+            // An atom that only ever holds nil is waiting for something that is written elsewhere.
+            return changed || held?.Type.Equals(TypeExpr.Nil) == true ? null : held;
         });
 
     // (swap! cell f args...) writes what (f held args...) gives.
@@ -209,15 +227,13 @@ internal sealed partial class Inference
         return next;
     }
 
-    private readonly Dictionary<int, Inferred?> _cellTypes = [];
-
     private Inferred? CellOf(Symbol cell)
     {
         if (source.BindingOf(cell) is not { } at || !_cells.TryGetValue(at, out var work)) return null;
         if (_cellTypes.TryGetValue(at, out var known)) return known;
         _cellTypes[at] = null;
         var found = work();
-        if (_probedCalls is null) _cellTypes[at] = found;
+        if (_probedBindings is null) _cellTypes[at] = found;
         else _cellTypes.Remove(at);
         return found;
     }
@@ -265,7 +281,7 @@ internal sealed partial class Inference
         if (TypeOf(coll) is { Type: NamedType { Name: "Integer" } }) (coll, index) = (index, coll);
         if (TypeOf(coll) is not { } whole) return null;
         var item = NotNil(whole.Type) is TupleType
-            ? index is IntValue literal ? ItemOf(whole, (int)literal.Value) : null
+            ? index is IntValue { Value: >= 0 and <= int.MaxValue } literal ? ItemOf(whole, (int)literal.Value) : null
             : ItemOf(whole);
         if (item is null) return null;
         var missing = arguments.Length == 3 ? TypeOf(arguments[2])?.Type : TypeExpr.Nil;
@@ -302,16 +318,17 @@ internal sealed partial class Inference
 
         void Take(SExprBase name, SExprBase under) => BindPattern(name, () =>
         {
-            if (given() is not { } whole || Under(whole, under) is not { } found) return null;
-            if (name is not Symbol || !defaults.Items.TryGetValue(name, out var fallback)) return found;
+            var fallback = name is Symbol && defaults.Items.TryGetValue(name, out var chosen) ? chosen : null;
+            if (given() is not { } whole || Under(whole, under, mayBeMissing: fallback is null) is not { } found) return null;
+            if (fallback is null) return found;
             if (TypeOf(fallback) is not { } other) return null;
             var joined = Unify.Join(found.Type, other.Type);
             return joined.Equals(TypeExpr.Any) ? null : found with { Type = joined };
         }, bind);
     }
 
-    // What a map, or a record, holds under a key.
-    private Inferred? Under(Inferred whole, SExprBase key)
+    // What a map, or a record, holds under a key, with nil where the key may be missing and nothing stands in for it.
+    private Inferred? Under(Inferred whole, SExprBase key, bool mayBeMissing)
     {
         var type = TypeSubstitution.WithoutNil(whole.Type);
         TypeExpr? held = null;
@@ -319,14 +336,14 @@ internal sealed partial class Inference
         {
             var wanted = key is KeywordValue ? "Keyword" : key is StringValue ? "String" : null;
             if (wanted is not null && !Unify.Never(new NamedType(wanted), keys) && !values.Equals(TypeExpr.Any))
-                held = TypeSubstitution.Union(values, TypeExpr.Nil);
+                held = mayBeMissing ? TypeSubstitution.Union(values, TypeExpr.Nil) : values;
         }
         else if (key is KeywordValue keyword)
         {
             if (Intersection.ShapeIn(type) is { } shape)
             {
                 if (shape.Entries.FirstOrDefault(e => e.Key == keyword.Name) is { } entry)
-                    held = entry.Optional ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type;
+                    held = entry.Optional && mayBeMissing ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type;
             }
             else if (CaseOf(type) is { } made && made.Fields.FirstOrDefault(f => f.Name == keyword.Name) is { Type: { } field })
                 held = field;

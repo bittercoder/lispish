@@ -546,7 +546,7 @@ internal sealed partial class Server
                     ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
                     : null;
             if (parameters is null) return;
-            var rest = Array.FindIndex(parameters.ToArray(), p => p is Symbol { Name: "&" or "&rest" });
+            var rest = Array.FindIndex(parameters.ToArray(), Evaluator.IsRestMarker);
             if (rest < 0 || rest + 1 >= parameters.Count) return;
             var (written, type) = parameters[rest + 1] is List annotated && TypeSyntax.IsAnnotated(annotated)
                 ? TypeSyntax.Split(annotated)
@@ -563,27 +563,27 @@ internal sealed partial class Server
         void Cell(Symbol name, SExprBase value)
         {
             if (value is List { Count: >= 2, First: Symbol { Name: "atom" } atom } made && typeSource.IsLanguage(atom)
-                && DeclarationOf(name) is { } at)
+                && DeclarationOf(name) is { } at && (file.ModuleName is null || !file.Exports.Contains(name.Name)))
                 cells[at] = (name, made[1]);
         }
 
         void BindCells()
         {
             if (cells.Count == 0) return;
-            var reads = new Dictionary<int, int>();
+            var uses = new Dictionary<int, int>();
             var writes = cells.Keys.ToDictionary(at => at, _ => new System.Collections.Generic.List<List>());
             foreach (var (form, headIsLocal, _, _) in judged)
                 if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
                     && typeSource.IsLanguage(head) && form[1] is Symbol target && DeclarationOf(target) is { } at
                     && writes.TryGetValue(at, out var written))
                 {
-                    reads[at] = reads.GetValueOrDefault(at) + 1;
+                    uses[at] = uses.GetValueOrDefault(at) + 1;
                     if (head.Name != "deref") written.Add(form);
                 }
 
             foreach (var (at, (name, start)) in cells)
                 if (resolver.Resolve(at) is { } resolution
-                    && resolution.Occurrences.Count(o => !o.IsDeclaration) == reads.GetValueOrDefault(at))
+                    && resolution.Occurrences.Count(o => !o.IsDeclaration) == uses.GetValueOrDefault(at))
                     inference.BindCell(at, name, start, writes[at]);
         }
 
