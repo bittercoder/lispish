@@ -194,7 +194,7 @@ internal static partial class DotNet
         {
             case null:
                 return typeof(object);
-            case DeclaredType { Record: { } other }:
+            case RunRecord { Record: var other }:
                 // A struct cannot hold itself.
                 if (other == record) return record.IsStruct ? typeof(object) : builder;
                 // Another case of the union is being made now too.

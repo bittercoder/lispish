@@ -51,7 +51,7 @@ public sealed partial class Evaluator
     {
         if (args is not [Symbol head] || TypedByLispishOnly(head) is not { } type) return NilValue.Instance;
         // A protocol has no .NET types to list, so union-missing is given the protocol itself.
-        if (type is DeclaredType { Protocol: not null }) return new List([new Symbol("list"), head]);
+        if (type is DeclaredProtocol) return new List([new Symbol("list"), head]);
         return new List([new Symbol("list"), .. Carriers(type).Select(carrier =>
             (SExprBase)new List([new Symbol("typeof"), new Symbol(carrier.FullName!)]))]);
     });

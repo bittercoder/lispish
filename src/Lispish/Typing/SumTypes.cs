@@ -13,7 +13,7 @@ internal static class SumTypes
     // The type as it is with other arguments, spelled with them.
     public static TypeExpr Applied(TypeExpr type, TypeDefUse use)
     {
-        if (type is DeclaredType { IsOnlyWritten: false } declared) return declared.WithArguments(use.Arguments).Declaring(use);
+        if (type is RunType declared) return declared.WithArguments(use.Arguments).Declaring(use);
         if (use.Arguments.Count == 0) return type.Declaring(use);
         var written = type.ToString();
         var head = written.StartsWith('(') ? written[1..written.IndexOf(' ')] : written;

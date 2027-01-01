@@ -121,7 +121,7 @@ public class ExpectTests
     public void A_recursion_over_a_list_checks_each_item_once()
     {
         var checks = 0;
-        var item = new DeclaredType("Item", null, new Symbol("item?"));
+        var item = new DeclaredUnion("Item", new Symbol("item?"));
         var type = new NamedType("List", item);
         var list = new List([.. Enumerable.Range(0, 10_000).Select(i => (SExprBase)new IntValue(i))]);
 
@@ -136,7 +136,7 @@ public class ExpectTests
     public void A_vector_and_its_tails_are_checked_once()
     {
         var checks = 0;
-        var type = new NamedType("Seq", new DeclaredType("Item", null, new Symbol("item?")));
+        var type = new NamedType("Seq", new DeclaredUnion("Item", new Symbol("item?")));
         ISequence rest = new VectorValue([.. Enumerable.Range(0, 100).Select(i => (SExprBase)new IntValue(i))]);
 
         while (rest.TryUncons(out _, out var next))
